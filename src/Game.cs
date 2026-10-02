@@ -15,7 +15,7 @@ public sealed class Game : IDisposable
     private const float ReachDistance = 6f;
     private const float BuildReach = 8f;
     private const double AutosaveSeconds = 20;
-    private const int TestStock = 100;
+    private const int TestStock = 20;
     private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
     private const float FastTimeScale = 60f;     // holding T speeds up the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
@@ -1111,6 +1111,7 @@ public sealed class Game : IDisposable
     // little. _swapOut goes 0 (in place) .. 1 (out of view); _shownItem is the one drawn meanwhile.
     private const float SwapOutSeconds = 0.14f, SwapInSeconds = 0.26f, SwapDrop = 0.6f;
     private Resource? _shownItem;
+    private int _shownCount; // how much of it there is (a jar of seeds shows how full it is)
     private float _swapOut = 1f;
     private bool _swapComing;
 
@@ -1128,6 +1129,7 @@ public sealed class Game : IDisposable
             _swapOut = 1f;
         }
         if (_shownItem is null) return;
+        _shownCount = _inventory[_slot]?.Count ?? 0;
         _swapComing = _swapOut > 0f;
         _swapOut = MathF.Max(0f, _swapOut - dt / SwapInSeconds);
     }
@@ -1167,7 +1169,7 @@ public sealed class Game : IDisposable
         _objectShader.Use();
         _objectShader.Set("uModel", local * cameraToWorld);
         _objectShader.Set("uSnowless", 1f);
-        _objectRenderer.DrawItem(resource);
+        _objectRenderer.DrawItem(resource, _shownCount);
         if (!_objectRenderer.HasGlass(resource))
         {
             _objectShader.Set("uSnowless", 0f);
@@ -1177,9 +1179,9 @@ public sealed class Game : IDisposable
         // Glass (the seed jar's, a glass block's panes) over the rest.
         _objectShader.Set("uGlass", 1f);
         BeginGlass();
-        _objectRenderer.DrawItem(resource, glass: true);
+        _objectRenderer.DrawItem(resource, _shownCount, glass: true);
         GlassBackFacesDone();
-        _objectRenderer.DrawItem(resource, glass: true);
+        _objectRenderer.DrawItem(resource, _shownCount, glass: true);
         EndGlass();
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
@@ -1287,7 +1289,7 @@ public sealed class Game : IDisposable
             if (_inventory[i] is { } stack)
             {
                 float turn = (float)_time * 1.2f + i * 0.7f;
-                _icons.Draw(stack.Resource, SlotX(i) + slotSize / 2f, SlotY(i) + slotSize / 2f - s, slotSize * 0.55f, turn);
+                _icons.Draw(stack.Resource, stack.Count, SlotX(i) + slotSize / 2f, SlotY(i) + slotSize / 2f - s, slotSize * 0.55f, turn);
             }
         _icons.End();
         _hud.Begin(width, height);

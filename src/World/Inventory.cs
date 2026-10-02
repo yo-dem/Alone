@@ -15,6 +15,11 @@ public static class Resources
 {
     /// <summary>Whether a material is seeds (sown, not built with: see Game.Sow), and so carried in a jar.</summary>
     public static bool IsSeeds(this Resource resource) => resource is Resource.Seeds or Resource.ReedSeeds;
+
+    /// <summary>How much of a material one slot holds: a jar of seeds holds <see cref="JarSize"/>; the rest has no limit.</summary>
+    public static int StackLimit(this Resource resource) => resource.IsSeeds() ? JarSize : int.MaxValue;
+
+    public const int JarSize = 100;
 }
 
 /// <summary>A quantity of one material: a line of a recipe or of a harvest.</summary>
@@ -25,7 +30,8 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 
 /// <summary>
 /// What the player carries: <see cref="SlotCount"/> slots, each holding a stack of one material
-/// (any size). Picked-up material joins its stack, or the first empty slot.
+/// (as much as <see cref="Resources.StackLimit"/>: a jar of seeds holds 100). Picked-up material
+/// joins its stack, then the first empty slot.
 /// </summary>
 public sealed class Inventory
 {
@@ -45,18 +51,27 @@ public sealed class Inventory
         return total;
     }
 
-    /// <summary>Whether there is a stack of this material or an empty slot to put it in.</summary>
-    public bool HasRoomFor(Resource resource) => _slots.Any(s => s is null || s.Value.Resource == resource);
+    /// <summary>Whether there is a stack of this material with room left, or an empty slot to put it in.</summary>
+    public bool HasRoomFor(Resource resource) =>
+        _slots.Any(s => s is null || (s.Value.Resource == resource && s.Value.Count < resource.StackLimit()));
 
-    /// <summary>Adds to the material's stack, or to the first empty slot; false if there is no room.</summary>
+    /// <summary>
+    /// Adds to the material's stacks while they have room, then to the first empty slots; false if
+    /// not all of it found room (what did stays).
+    /// </summary>
     public bool Add(Resource resource, int count)
     {
-        if (count <= 0) return true;
-        int index = Array.FindIndex(_slots, s => s is { } a && a.Resource == resource);
-        if (index < 0) index = Array.FindIndex(_slots, s => s is null);
-        if (index < 0) return false;
-        _slots[index] = new Amount(resource, (_slots[index]?.Count ?? 0) + count);
-        return true;
+        int limit = resource.StackLimit();
+        for (int pass = 0; pass < 2 && count > 0; pass++)
+            for (int i = 0; i < SlotCount && count > 0; i++)
+            {
+                if (pass == 0 ? _slots[i] is not { } a || a.Resource != resource : _slots[i] is not null) continue;
+                int have = _slots[i]?.Count ?? 0, put = (int)Math.Min(count, (long)limit - have);
+                if (put <= 0) continue;
+                _slots[i] = new Amount(resource, have + put);
+                count -= put;
+            }
+        return count == 0;
     }
 
     /// <summary>Takes some of a material (from the last stacks first), if there is enough.</summary>

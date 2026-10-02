@@ -18,13 +18,22 @@ internal static class ItemMeshes
         return m.Vertices;
     }
 
-    /// <summary>A material's model as it is held and in the inventory: seeds in their jar, the others as <see cref="Item"/>.</summary>
-    public static List<float> Carried(Resource resource) => resource switch
+    /// <summary>
+    /// A material's model as it is held and in the inventory: seeds in their jar, filled to a
+    /// <paramref name="level"/> (<see cref="JarLevel"/>), the others as <see cref="Item"/>.
+    /// </summary>
+    public static List<float> Carried(Resource resource, int level = JarLevels - 1) => resource switch
     {
-        Resource.Seeds => GrassJar.Value.Solid,
-        Resource.ReedSeeds => ReedJar.Value.Solid,
+        Resource.Seeds => SeedJar(GrassSeeds, level).Solid,
+        Resource.ReedSeeds => SeedJar(ReedSeeds, level).Solid,
         _ => Item(resource),
     };
+
+    /// <summary>How full a jar looks: low, half or full.</summary>
+    public const int JarLevels = 3;
+
+    /// <summary>The level a jar of <paramref name="count"/> seeds shows: low up to 30, half up to 60, full beyond.</summary>
+    public static int JarLevel(int count) => count <= 30 ? 0 : count <= 60 ? 1 : 2;
 
     /// <summary>
     /// The see-through part of a material's model, drawn after its solid part with the glass shading
@@ -33,13 +42,9 @@ internal static class ItemMeshes
     public static List<float>? GlassOf(Resource resource, bool carried) => resource switch
     {
         Resource.Glass => GlassPanes(),
-        Resource.Seeds when carried => GrassJar.Value.Glass,
-        Resource.ReedSeeds when carried => ReedJar.Value.Glass,
+        Resource.Seeds or Resource.ReedSeeds when carried => SeedJar(GrassSeeds, 0).Glass, // (the same glass for both)
         _ => null,
     };
-
-    private static readonly Lazy<(List<float> Solid, List<float> Glass)> GrassJar = new(() => SeedJar(GrassSeeds));
-    private static readonly Lazy<(List<float> Solid, List<float> Glass)> ReedJar = new(() => SeedJar(ReedSeeds));
 
     private static List<float> GlassPanes()
     {
@@ -131,10 +136,10 @@ internal static class ItemMeshes
 
     /// <summary>
     /// The seeds as they are held: a squat glass jar (cubic, or round and faceted: <see cref="JarSides"/>) with a wooden lid and a twine band,
-    /// two thirds full of glowing grains. Two meshes: the solid parts, and the glass (drawn after them,
-    /// see-through, with the object shader's glass mode).
+    /// filled with glowing grains to a level (low, half, full: <see cref="JarLevel"/>). Two meshes:
+    /// the solid parts, and the glass (drawn after them, see-through, with the object shader's glass mode).
     /// </summary>
-    private static (List<float> Solid, List<float> Glass) SeedJar(SeedPalette palette)
+    private static (List<float> Solid, List<float> Glass) SeedJar(SeedPalette palette, int level)
     {
         const int sides = JarSides;
         var solid = new MeshBuilder();
@@ -168,17 +173,20 @@ internal static class ItemMeshes
         // Twine tied round the neck.
         Lathe(solid, [(0f, 0.255f), (0.245f, 0.255f), (0.245f, 0.30f), (0f, 0.30f)], sides, palette.Twine, 0f);
 
-        // The grains, filling two thirds of it, each turned its own way, kept clear of the glass.
+        // The grains, up to the level's height (the full jar to the shoulder), as many as fill it
+        // that far, each turned its own way, kept clear of the glass.
         var random = new Random(11);
+        float top = level switch { 0 => -0.26f, 1 => -0.06f, _ => 0.12f };
+        int count = (int)(240f * (top + 0.42f));
         Grain[] grain = [new(0, 0, 0, false)];
         Grain[] second = [new(0, 0, 0, true)];
         const float inside = 0.34f - 0.08f; // the glass's apothem, less a grain's half-length
-        for (int i = 0; i < 120; i++)
+        for (int i = 0; i < count; i++)
         {
             float x, z;
             do (x, z) = ((random.NextSingle() * 2f - 1f) * inside, (random.NextSingle() * 2f - 1f) * inside);
             while (!InsidePolygon(x, z, sides, inside));
-            float y = -0.42f + 0.5f * random.NextSingle();
+            float y = -0.42f + (top + 0.42f) * random.NextSingle();
             var turn = Quaternion.CreateFromYawPitchRoll(random.NextSingle() * MathF.Tau, (random.NextSingle() - 0.5f) * 2.4f, random.NextSingle() * MathF.Tau);
             var place = Matrix4x4.CreateScale(0.02f) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(x, y, z);
             SeedPixels(solid, i % 2 == 0 ? grain : second, palette, -5, 5, place);

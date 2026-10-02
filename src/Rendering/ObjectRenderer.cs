@@ -19,7 +19,8 @@ public sealed unsafe class ObjectRenderer : IDisposable
     public ObjectRenderer(GL gl)
     {
         _gl = gl;
-        _items = Enum.GetValues<Resource>().Select(r => Upload(ItemMeshes.Carried(r))).ToArray();
+        // Per material and jar level (only the seeds' jars change with it).
+        _items = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _itemGlass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
     }
 
@@ -28,13 +29,15 @@ public sealed unsafe class ObjectRenderer : IDisposable
 
     /// <summary>
     /// Draws the model of a material as held (one unit across, centred on the origin: see
-    /// <see cref="ItemMeshes.Carried"/>): its solid part, or with <paramref name="glass"/> its see-through part.
+    /// <see cref="ItemMeshes.Carried"/>; a jar of seeds as full as <paramref name="count"/> makes it):
+    /// its solid part, or with <paramref name="glass"/> its see-through part.
     /// </summary>
-    public void DrawItem(Resource resource, bool glass = false)
+    public void DrawItem(Resource resource, int count, bool glass = false)
     {
-        if ((glass ? _itemGlass[(int)resource] : _items[(int)resource]) is not var (vao, _, count)) return;
+        int index = (int)resource * ItemMeshes.JarLevels + ItemMeshes.JarLevel(count);
+        if ((glass ? _itemGlass[(int)resource] : _items[index]) is not var (vao, _, vertices)) return;
         _gl.BindVertexArray(vao);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)count);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
     }
 
     private (uint, uint, int) Upload(List<float> vertices)

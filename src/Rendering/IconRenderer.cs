@@ -66,7 +66,8 @@ public sealed unsafe class IconRenderer : IDisposable
     {
         _gl = gl;
         _shader = new Shader(gl, VertexSource, FragmentSource);
-        _models = Enum.GetValues<Resource>().Select(r => Upload(ItemMeshes.Carried(r))).ToArray();
+        // Per material and jar level (only the seeds' jars change with it).
+        _models = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _glass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
     }
 
@@ -84,16 +85,19 @@ public sealed unsafe class IconRenderer : IDisposable
 
     private Matrix4x4 _screen;
 
-    /// <summary>A material's model centred on (x, y), <paramref name="size"/> pixels across, turned by <paramref name="angle"/>.</summary>
-    public void Draw(Resource resource, float x, float y, float size, float angle)
+    /// <summary>
+    /// A material's model centred on (x, y), <paramref name="size"/> pixels across, turned by
+    /// <paramref name="angle"/>; a jar of seeds as full as <paramref name="count"/> makes it.
+    /// </summary>
+    public void Draw(Resource resource, int count, float x, float y, float size, float angle)
     {
         var turn = Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateRotationX(0.45f);
         var transform = turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen;
         _shader.Set("uTransform", transform);
         _shader.Set("uTurn", turn);
-        var (vao, _, count) = _models[(int)resource];
+        var (vao, _, vertices) = _models[(int)resource * ItemMeshes.JarLevels + ItemMeshes.JarLevel(count)];
         _gl.BindVertexArray(vao);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)count);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
         if (_glass[(int)resource] is not var (glassVao, _, glassCount)) return;
 
         // The glass over the rest (the jar's over its grains), blended without writing depth.
