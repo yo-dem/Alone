@@ -1,0 +1,62 @@
+# Memoria per Claude
+
+Regole e preferenze emerse lavorando al progetto (prima col nome in codice Mine), da tenere
+a mente in ogni sessione. Il funzionamento del codice è descritto in CLAUDE.md; qui solo ciò che
+non si ricava dal codice.
+
+## Come lavorare con l'utente
+
+- **Rispondere sempre in italiano.** Anche le stringhe di gioco (HUD, menu) e il README sono in
+  italiano; codice, commenti e CLAUDE.md in inglese.
+- **Fare commit alla fine di ogni lavoro, senza chiedere. Non fare mai push**: lo fa l'utente
+  (salvo richiesta esplicita per quella volta). Messaggi di commit in italiano, nello stile della
+  storia, con la riga `Co-Authored-By`.
+- Altre persone (o l'utente da un altro computer) pushano sullo stesso ramo: prima di iniziare un
+  lavoro fare `git fetch` e, se il remoto è avanti, `git pull --rebase`. Se compaiono commit non
+  propri, lavorarci sopra senza toccarli.
+- Prima di dire che qualcosa funziona, verificarlo con screenshot o misure; dire chiaramente ciò
+  che non si è potuto provare (es. animazioni, input del giocatore).
+- L'utente preferisce soluzioni semplici: se una cosa diventa "macchinosa" la fa togliere
+  (es. lo spessore 3D del titolo). Proporre, non complicare.
+- Quando l'utente chiede "come possiamo fare?" rispondere con un piano e chiedere conferma
+  prima di azioni grosse o verso l'esterno (repository, rinomini).
+
+## Verifiche e misure (macOS, MacBook Air M1)
+
+- Lanciare il gioco sempre con un limite di tempo, così un blocco non resta appeso:
+  `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16 perl -e 'alarm 50; exec @ARGV' dotnet bin/Debug/net10.0/Alone.dll`
+- Misurare con `ALONE_FPS_LOG=1 ALONE_NO_VSYNC=1`, confrontando con `ALONE_SKIP=water` (o altri
+  passaggi): i tempi GPU per passaggio (`ALONE_GPU_PROFILE=1`) su Apple sono poco affidabili.
+- In zsh una variabile con dentro "A=1 B=2" non si spezza: passare le variabili d'ambiente una per una.
+- Viste di prova usate spesso:
+  - lago a tutto schermo (prestazioni dell'acqua): `ALONE_POS=-673,-188 ALONE_HEIGHT=35 ALONE_PITCH=-0.3 ALONE_YAW=0`
+  - riva vicina (spuma, acqua bassa): `ALONE_POS=-716,-258 ALONE_HEIGHT=4 ALONE_YAW=4.15 ALONE_PITCH=-0.45`
+  - partenza (prateria vicino al lago): nessuna posizione; `ALONE_HEIGHT=6 ALONE_PITCH=-0.45` mostra la riva.
+  - `ALONE_HEIGHT` conta dal terreno: sopra un lago profondo si finisce sott'acqua.
+- Per capire dove uno shader fa qualcosa, colorare temporaneamente di rosso/verde i pixel
+  interessati, fotografare e ripristinare il file.
+- Le unità texture sono condivise fra passaggi: l'unità 0 tiene la mappa delle ombre, quindi un
+  passaggio che lega altro all'unità 0 deve usarne una propria (bug già capitato con la
+  simulazione delle onde: l'oggetto in mano sfarfallava).
+
+## Decisioni e gusti dell'utente
+
+- **Approvati e da non toccare**: le campanelle luminose e i lupini.
+- Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
+- Niente anteprima o evidenziazione del blocco da piazzare; niente suggerimenti a schermo.
+- Il barattolo dei semi è cubico; in mano è grande e tagliato in basso (non si vede che manca la mano).
+- L'intro: scritta ALONE bianca nel nero (stile del riferimento: maiuscole pesantissime e larghe),
+  barra di caricamento finta, le lettere si svuotano solo a mondo pronto, poi zoom piatto
+  attraverso la parte bassa della O. Niente costruzione a blocchetti, niente spessore 3D.
+- Spuma: poca dietro al nuotatore; sulla riva una risacca che va e viene, più fitta dove l'onda
+  si infrange. Le texture di rumore fini sembrano un "reticolato": evitarle.
+- Pioggia rara e spontanea, mai nella neve, rarissima nel deserto.
+- Un solo mondo procedurale con cinque biomi graduali (Deserto, Prateria, Colline, Isole, Innevato).
+- Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
+
+## Storia del progetto
+
+- Il repository `yo-dem/Mine` su GitHub conserva tutta la storia e i rami precedenti
+  (`first-version`, `terreno-realistico`, `alone`, `alone-build`, `alone-voxel`).
+- Questo repository (`yo-dem/Alone`, privato) parte dallo stato del 2 ottobre 2026, rinominato.
+- Il vecchio salvataggio in `Mine/salvataggio.json` viene copiato una volta in `Alone/`.

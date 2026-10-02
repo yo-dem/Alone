@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+The user's standing rules and preferences (reply in Italian, commit after every task but never push, how to test, what they approved) are in MEMORIA.md:
+
+@MEMORIA.md
+
 ## Project
 
 An exploration game with smooth, dreamlike landscapes (inspired by Journey, Stray, Genshin Impact), in C# / .NET 10 using Silk.NET 2.23 (windowing, input, OpenGL). It started as a Minecraft clone under the code name Mine: that repository (yo-dem/Mine on GitHub) keeps the whole history and the earlier versions (`first-version`, the block-based one; `terreno-realistico`, the first layered terrain; `alone`, `alone-build`); this repository starts from its state of October 2026, renamed Alone (namespace, project, `ALONE_*` variables, save folder). Targets Windows, Linux and macOS, so portability matters: keep the GL context at **3.3 core + forward-compatible** (macOS caps at 4.1) and avoid platform-specific APIs. The user communicates in Italian; in-game UI strings (window title HUD) and README are in Italian.
