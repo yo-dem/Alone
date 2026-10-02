@@ -34,6 +34,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
         public int Lod = -1;       // detail level of the mesh currently uploaded
         public int VertexCount;
         public int WantedLod = -1; // detail level last requested
+        public float MinY, MaxY;   // height range of the uploaded mesh (for culling)
     }
 
     private readonly GL _gl;
@@ -109,16 +110,16 @@ public sealed unsafe class TerrainRenderer : IDisposable
         }
     }
 
-    /// <summary>Draws the visible tiles, skipping those entirely behind the camera.</summary>
-    public void Draw(Vector3 camera, Vector3 forward)
+    /// <summary>Draws the tiles in view (their boxes inside the frustum of <paramref name="viewProj"/>).</summary>
+    public void Draw(Matrix4x4 viewProj)
     {
-        var flatForward = new Vector2(forward.X, forward.Z);
-        if (flatForward.LengthSquared() > 1e-4f) flatForward = Vector2.Normalize(flatForward);
+        var frustum = new Frustum(viewProj);
         foreach (var (key, tile) in _tiles)
         {
-            var center = new Vector2((key.X + 0.5f) * TileSize - camera.X, (key.Z + 0.5f) * TileSize - camera.Z);
-            // A tile is behind when its centre is over a tile's diagonal behind the camera plane.
-            if (Vector2.Dot(center, flatForward) < -TileSize * 0.75f && MathF.Abs(forward.Y) < 0.9f) continue;
+            if (tile.Lod < 0) continue;
+            var min = new Vector3(key.X * TileSize, tile.MinY, key.Z * TileSize);
+            var max = new Vector3((key.X + 1) * TileSize, tile.MaxY, (key.Z + 1) * TileSize);
+            if (frustum.Outside(min, max)) continue;
             DrawTile(tile);
         }
     }
@@ -257,6 +258,12 @@ public sealed unsafe class TerrainRenderer : IDisposable
         _gl.BindVertexArray(0);
         tile.Lod = lod;
         tile.VertexCount = vertices.Length / FloatsPerVertex;
+        (tile.MinY, tile.MaxY) = (float.MaxValue, float.MinValue);
+        for (int i = 1; i < vertices.Length; i += FloatsPerVertex)
+        {
+            tile.MinY = MathF.Min(tile.MinY, vertices[i]);
+            tile.MaxY = MathF.Max(tile.MaxY, vertices[i]);
+        }
     }
 
     private void DeleteMesh(Tile tile)

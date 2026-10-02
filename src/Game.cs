@@ -905,7 +905,7 @@ public sealed class Game : IDisposable
 
         _profiler.Section("terreno");
         SetWorldUniforms(_terrainShader, view * projection, eye, atmosphere, time);
-        if (On("terrain")) _terrain.Draw(eye, look);
+        if (On("terrain")) _terrain.Draw(view * projection);
 
         _profiler.Section("creature+blocchi");
         // Butterflies, birds and fish (fish before the water, which then refracts them).

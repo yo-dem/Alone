@@ -133,12 +133,7 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader)
     {
-        // The four side planes of the view frustum (row-vector matrices: clip = v * M, so plane j
-        // of the clip volume is column 3 plus or minus column j), each as (normal, distance).
-        var c0 = new Vector4(viewProj.M11, viewProj.M21, viewProj.M31, viewProj.M41);
-        var c1 = new Vector4(viewProj.M12, viewProj.M22, viewProj.M32, viewProj.M42);
-        var c3 = new Vector4(viewProj.M14, viewProj.M24, viewProj.M34, viewProj.M44);
-        Span<Vector4> planes = [c3 + c0, c3 - c0, c3 + c1, c3 - c1];
+        var frustum = new Frustum(viewProj);
         // Nearest tiles first: the near blades fill the depth buffer, so the fragments of the far
         // ones behind them are rejected before shading.
         _order.Clear();
@@ -151,7 +146,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             if (!tile.Ready || tile.Count == 0 || distance > Radius) continue;
             var min = new Vector3(key.X * TileSize - LeanMargin, tile.MinY, key.Z * TileSize - LeanMargin);
             var max = new Vector3((key.X + 1) * TileSize + LeanMargin, tile.MaxY, (key.Z + 1) * TileSize + LeanMargin);
-            if (OutsideFrustum(planes, min, max)) continue;
+            if (frustum.Outside(min, max)) continue;
             // The vertex shader drops the blades whose key is above the share kept at their distance
             // (the same formula as there): none nearer than the tile's nearest point survives, so
             // only that prefix of the sorted blades is drawn. Far tiles skip most of their blades.
@@ -164,17 +159,6 @@ public sealed unsafe class GrassRenderer : IDisposable
             _gl.BindVertexArray(tile.Vao);
             _gl.DrawArraysInstanced(PrimitiveType.TriangleStrip, 0, (uint)vertices, (uint)count);
         }
-    }
-
-    // Whether the box lies wholly outside one of the planes (its corner farthest along the plane's normal is behind it).
-    private static bool OutsideFrustum(ReadOnlySpan<Vector4> planes, Vector3 min, Vector3 max)
-    {
-        foreach (var p in planes)
-        {
-            var corner = new Vector3(p.X > 0 ? max.X : min.X, p.Y > 0 ? max.Y : min.Y, p.Z > 0 ? max.Z : min.Z);
-            if (p.X * corner.X + p.Y * corner.Y + p.Z * corner.Z + p.W < 0) return true;
-        }
-        return false;
     }
 
     private static float SmoothStep(float edge0, float edge1, float x)
