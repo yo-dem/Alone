@@ -6,7 +6,7 @@ namespace Alone.Rendering;
 /// <summary>
 /// Models of the materials as things you hold, see lying on the ground and in the inventory
 /// (object vertex layout, centred on the origin, about one unit across): a wood block with bark
-/// sides and rings on its ends, a speckled stone block, a glowing crystal block, pixel-art grass seeds extruded into relief (held in a glass jar, see <see cref="SeedJar"/>); and the plain cube of a chip,
+/// sides and rings on its ends, a speckled stone block, a glowing crystal block, pixel-art grass and reed seeds extruded into relief (held in glass jars, see <see cref="SeedJar"/>); and the plain cube of a chip,
 /// white, to be tinted.
 /// </summary>
 internal static class ItemMeshes
@@ -18,8 +18,13 @@ internal static class ItemMeshes
         return m.Vertices;
     }
 
-    /// <summary>A material's model as it is held and in the inventory: the seeds in their jar, the others as <see cref="Item"/>.</summary>
-    public static List<float> Carried(Resource resource) => resource == Resource.Seeds ? Jar.Value.Solid : Item(resource);
+    /// <summary>A material's model as it is held and in the inventory: seeds in their jar, the others as <see cref="Item"/>.</summary>
+    public static List<float> Carried(Resource resource) => resource switch
+    {
+        Resource.Seeds => GrassJar.Value.Solid,
+        Resource.ReedSeeds => ReedJar.Value.Solid,
+        _ => Item(resource),
+    };
 
     /// <summary>
     /// The see-through part of a material's model, drawn after its solid part with the glass shading
@@ -28,11 +33,13 @@ internal static class ItemMeshes
     public static List<float>? GlassOf(Resource resource, bool carried) => resource switch
     {
         Resource.Glass => GlassPanes(),
-        Resource.Seeds when carried => Jar.Value.Glass,
+        Resource.Seeds when carried => GrassJar.Value.Glass,
+        Resource.ReedSeeds when carried => ReedJar.Value.Glass,
         _ => null,
     };
 
-    private static readonly Lazy<(List<float> Solid, List<float> Glass)> Jar = new(SeedJar);
+    private static readonly Lazy<(List<float> Solid, List<float> Glass)> GrassJar = new(() => SeedJar(GrassSeeds));
+    private static readonly Lazy<(List<float> Solid, List<float> Glass)> ReedJar = new(() => SeedJar(ReedSeeds));
 
     private static List<float> GlassPanes()
     {
@@ -67,7 +74,10 @@ internal static class ItemMeshes
                 break;
             }
             case Resource.Seeds:
-                Seeds(m);
+                Seeds(m, GrassSeeds);
+                break;
+            case Resource.ReedSeeds:
+                Seeds(m, ReedSeeds);
                 break;
             case Resource.Glass:
             {
@@ -98,21 +108,25 @@ internal static class ItemMeshes
         return m.Vertices;
     }
 
-    // A seed grain: a lozenge on the pixel grid, centred at (X, Y) in pixels (y down), turned by Angle.
-    private readonly record struct Grain(float X, float Y, float Angle, bool Violet);
+    // A seed grain: a lozenge on the pixel grid, centred at (X, Y) in pixels (y down), turned by
+    // Angle, of the palette's first or second colour.
+    private readonly record struct Grain(float X, float Y, float Angle, bool Second);
 
-    private static readonly Vector3 SeedOutline = new(0.20f, 0.13f, 0.30f);
-    private static readonly Vector3 SeedTeal = new(0.30f, 0.85f, 0.75f);
-    private static readonly Vector3 SeedViolet = new(0.66f, 0.46f, 1.0f);
-    private static readonly Vector3 SeedGlint = new(0.92f, 0.95f, 1.0f);
+    /// <summary>The colours of a kind of seeds: outline, the two grain colours, the glint, and the twine round its jar.</summary>
+    private readonly record struct SeedPalette(Vector3 Outline, Vector3 First, Vector3 Second, Vector3 Glint, Vector3 Twine);
 
-    // Grass seeds as they lie on the ground and in the inventory: the pixel-art icon (four lozenge
-    // grains on a 16×16 grid, outlined dark, teal or violet with a pale glint) extruded into relief,
-    // each grain thickest along its middle, one unit across.
-    private static void Seeds(MeshBuilder m)
+    // Grass seeds: teal and violet; reed seeds: rust and amber with a cream glint (the reeds'
+    // bulrush heads), their jar tied with teal twine, so the two jars tell apart at a glance.
+    private static readonly SeedPalette GrassSeeds = new(new(0.20f, 0.13f, 0.30f), new(0.30f, 0.85f, 0.75f), new(0.66f, 0.46f, 1.0f), new(0.92f, 0.95f, 1.0f), new(0.62f, 0.42f, 0.66f));
+    private static readonly SeedPalette ReedSeeds = new(new(0.18f, 0.08f, 0.10f), new(0.86f, 0.40f, 0.26f), new(1.0f, 0.70f, 0.32f), new(1.0f, 0.94f, 0.84f), new(0.30f, 0.62f, 0.66f));
+
+    // Seeds as they lie on the ground and in the inventory: the pixel-art icon (four lozenge grains
+    // on a 16×16 grid, outlined dark, of the palette's two colours with a pale glint) extruded into
+    // relief, each grain thickest along its middle, one unit across.
+    private static void Seeds(MeshBuilder m, SeedPalette palette)
     {
         Grain[] grains = [new(4.5f, 10.5f, -0.7f, false), new(11f, 11f, 0.9f, true), new(6.5f, 4.5f, 0.35f, true), new(12.5f, 4.5f, -1.2f, false)];
-        SeedPixels(m, grains, 0, 16, Matrix4x4.CreateScale(1f / 16) * Matrix4x4.CreateTranslation(-0.5f, 0.5f, 0));
+        SeedPixels(m, grains, palette, 0, 16, Matrix4x4.CreateScale(1f / 16) * Matrix4x4.CreateTranslation(-0.5f, 0.5f, 0));
     }
 
     /// <summary>
@@ -120,7 +134,7 @@ internal static class ItemMeshes
     /// two thirds full of glowing grains. Two meshes: the solid parts, and the glass (drawn after them,
     /// see-through, with the object shader's glass mode).
     /// </summary>
-    public static (List<float> Solid, List<float> Glass) SeedJar()
+    private static (List<float> Solid, List<float> Glass) SeedJar(SeedPalette palette)
     {
         const int sides = JarSides;
         var solid = new MeshBuilder();
@@ -152,12 +166,12 @@ internal static class ItemMeshes
         Lathe(solid, [(0.23f, 0.461f), (0.17f, 0.461f)], sides, wood * 1.15f, 0f);
         Lathe(solid, [(0f, 0.46f), (0.08f, 0.46f), (0.08f, 0.51f), (0.05f, 0.53f), (0f, 0.53f)], sides, wood, 0f);
         // Twine tied round the neck.
-        Lathe(solid, [(0f, 0.255f), (0.245f, 0.255f), (0.245f, 0.30f), (0f, 0.30f)], sides, new Vector3(0.62f, 0.42f, 0.66f), 0f);
+        Lathe(solid, [(0f, 0.255f), (0.245f, 0.255f), (0.245f, 0.30f), (0f, 0.30f)], sides, palette.Twine, 0f);
 
         // The grains, filling two thirds of it, each turned its own way, kept clear of the glass.
         var random = new Random(11);
         Grain[] grain = [new(0, 0, 0, false)];
-        Grain[] violet = [new(0, 0, 0, true)];
+        Grain[] second = [new(0, 0, 0, true)];
         const float inside = 0.34f - 0.08f; // the glass's apothem, less a grain's half-length
         for (int i = 0; i < 120; i++)
         {
@@ -167,7 +181,7 @@ internal static class ItemMeshes
             float y = -0.42f + 0.5f * random.NextSingle();
             var turn = Quaternion.CreateFromYawPitchRoll(random.NextSingle() * MathF.Tau, (random.NextSingle() - 0.5f) * 2.4f, random.NextSingle() * MathF.Tau);
             var place = Matrix4x4.CreateScale(0.02f) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(x, y, z);
-            SeedPixels(solid, i % 2 == 0 ? grain : violet, -5, 5, place);
+            SeedPixels(solid, i % 2 == 0 ? grain : second, palette, -5, 5, place);
         }
         return (solid.Vertices, glass.Vertices);
     }
@@ -192,7 +206,7 @@ internal static class ItemMeshes
     /// <paramref name="place"/> maps pixel space (x right, y up, z out; pixel (px, py) centred at
     /// (px + 0.5, -(py + 0.5))) into the model.
     /// </summary>
-    private static void SeedPixels(MeshBuilder m, Grain[] grains, int from, int to, Matrix4x4 place)
+    private static void SeedPixels(MeshBuilder m, Grain[] grains, SeedPalette palette, int from, int to, Matrix4x4 place)
     {
         const float halfLength = 3.9f, halfWidth = 2.1f;
         for (int py = from; py < to; py++)
@@ -207,11 +221,11 @@ internal static class ItemMeshes
                 float d = MathF.Abs(u) / halfLength + MathF.Abs(v) / halfWidth; // 1 on the lozenge's edge
                 if (d > 1f) continue;
                 thickness = 0.6f + 2.2f * MathF.Sqrt(MathF.Max(1f - d, 0f)); // half-thickness, in pixels
-                if (d > 0.8f) color = SeedOutline;
+                if (d > 0.8f) color = palette.Outline;
                 else
                 {
                     bool shine = u > 0.3f && u < 1.8f && v < 0f && v > -1.1f;
-                    color = shine ? SeedGlint : g.Violet ? SeedViolet : SeedTeal;
+                    color = shine ? palette.Glint : g.Second ? palette.Second : palette.First;
                     emissive = shine ? 0.6f : 0.35f;
                 }
                 break;

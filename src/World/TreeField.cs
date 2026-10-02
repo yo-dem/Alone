@@ -87,7 +87,53 @@ public sealed class TreeField
     /// The cells' instances as they are now: their arrays are never changed, only replaced, so the
     /// snapshot can be read on another thread (TreeRenderer sorts it on the thread pool).
     /// </summary>
-    public TreeInstance[][] Snapshot() => _cells.Values.ToArray();
+    public TreeInstance[][] Snapshot() => [.. _cells.Values, PlantedNow()];
+
+    // ---- Reeds the player planted -----------------------------------------------------------
+
+    // Reed clumps grow from seeds the player sows (Game.Sow): from a sprout (ReedSprout of their
+    // size) to full over ReedGrowSeconds, counted from when they were planted (Unix ms, so they grow
+    // on while the game is closed). While any grows, the set of instances changes every
+    // ReedGrowStep seconds.
+    private const float ReedGrowSeconds = 120f, ReedSprout = 0.12f, ReedGrowStep = 2f;
+    private readonly Dictionary<Vector3, (float Yaw, float Scale, long At)> _plantedReeds = new();
+    private double _reedsGrownAt;
+
+    private static long UnixNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    private static float ReedGrowth(long at) => Math.Clamp(ReedSprout + (UnixNow - at) / (ReedGrowSeconds * 1000f), ReedSprout, 1f);
+
+    private TreeInstance[] PlantedNow()
+    {
+        int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds);
+        return _plantedReeds.Select(r => new TreeInstance(r.Key, r.Value.Yaw, r.Value.Scale * ReedGrowth(r.Value.At), reeds)).ToArray();
+    }
+
+    /// <summary>Plants a reed clump at <paramref name="position"/> (on a tile's top), its build drawn from its place like the wild ones'.</summary>
+    public void PlantReeds(Vector3 position)
+    {
+        var random = new Random(HashCode.Combine(position.X, position.Z));
+        float roll = random.NextSingle();
+        float scale = roll < 0.3f ? 0.35f + 0.3f * random.NextSingle() // as AddReeds: low, middling, towering
+            : roll < 0.85f ? 0.7f + 0.4f * random.NextSingle()
+            : 1.3f + 0.5f * random.NextSingle();
+        _plantedReeds[position] = (random.NextSingle() * MathF.Tau, scale, UnixNow);
+        Version++;
+    }
+
+    /// <summary>The reeds the player planted, for saving.</summary>
+    public List<(Vector3 Position, long At)> SavePlantedReeds() => _plantedReeds.Select(r => (r.Key, r.Value.At)).ToList();
+
+    /// <summary>Restores the reeds the player planted.</summary>
+    public void LoadPlantedReeds(IEnumerable<(Vector3 Position, long At)> reeds)
+    {
+        _plantedReeds.Clear();
+        foreach (var (position, at) in reeds)
+        {
+            PlantReeds(position);
+            _plantedReeds[position] = _plantedReeds[position] with { At = at };
+        }
+    }
 
     public void Update(Vector3 player)
     {
@@ -106,6 +152,13 @@ public sealed class TreeField
             if (_batch.Count == CellsPerTask) Dispatch();
         }
         if (_batch.Count > 0) Dispatch();
+
+        // Planted reeds growing: shown taller now and then.
+        if (Environment.TickCount64 / 1000.0 - _reedsGrownAt > ReedGrowStep && _plantedReeds.Values.Any(r => ReedGrowth(r.At) < 1f))
+        {
+            _reedsGrownAt = Environment.TickCount64 / 1000.0;
+            Version++;
+        }
 
         while (_done.TryDequeue(out var result))
         {
@@ -183,6 +236,7 @@ public sealed class TreeField
     {
         foreach (var tree in gathered)
         {
+            if (_plantedReeds.Remove(tree.Position)) continue; // planted ones are just gone
             _gathered[tree.Position] = true;
             var key = ((int)MathF.Floor(tree.Position.X / CellSize), (int)MathF.Floor(tree.Position.Z / CellSize));
             if (_cells.TryGetValue(key, out var trees)) _cells[key] = trees.Where(t => t != tree).ToArray();
@@ -203,6 +257,9 @@ public sealed class TreeField
                 if (tree.Variant == reeds && tree.Position.X >= min.X && tree.Position.X < max.X && tree.Position.Z >= min.Y && tree.Position.Z < max.Y)
                     found.Add(tree);
         }
+        foreach (var tree in PlantedNow())
+            if (tree.Position.X >= min.X && tree.Position.X < max.X && tree.Position.Z >= min.Y && tree.Position.Z < max.Y)
+                found.Add(tree);
         return found;
     }
 
@@ -283,10 +340,12 @@ public sealed class TreeField
         int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds), lotus = TreeModels.VariantOf(TreeModels.Decoration.Lotus);
         int reach = (int)MathF.Ceiling(radius / CellSize);
         int cx = (int)MathF.Floor(center.X / CellSize), cz = (int)MathF.Floor(center.Z / CellSize);
+        var near = new List<TreeInstance[]> { PlantedNow() };
         for (int dz = -reach; dz <= reach; dz++)
         for (int dx = -reach; dx <= reach; dx++)
+            if (_cells.TryGetValue((cx + dx, cz + dz), out var cell)) near.Add(cell);
+        foreach (var trees in near)
         {
-            if (!_cells.TryGetValue((cx + dx, cz + dz), out var trees)) continue;
             foreach (var tree in trees)
             {
                 bool stands = tree.Variant == lotus || (tree.Variant == reeds && tree.Position.Y < TerrainField.WaterLevel - 0.05f);

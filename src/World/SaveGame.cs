@@ -27,8 +27,12 @@ public sealed class WorldSave
     public List<ColumnSave> TornGrass { get; set; } = new();
     public List<ColumnSave> PlantedGrass { get; set; } = new();
     public List<GatheredSave> Gathered { get; set; } = new();
+    public List<PlantedReedSave> PlantedReeds { get; set; } = new();
     public List<DropSave> Drops { get; set; } = new();
 }
+
+/// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>
+public readonly record struct PlantedReedSave(float X, float Y, float Z, long At);
 
 /// <summary>Something the player broke (by its exact position): it never comes back.</summary>
 public readonly record struct GatheredSave(float X, float Y, float Z);

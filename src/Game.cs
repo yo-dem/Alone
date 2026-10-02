@@ -376,6 +376,7 @@ public sealed class Game : IDisposable
         _blocks.LoadDug(world.Dug);
         _blocks.LoadGrass(world.TornGrass, world.PlantedGrass);
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
+        _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _debris.Load(world.Drops);
     }
 
@@ -420,6 +421,7 @@ public sealed class Game : IDisposable
             TornGrass = _blocks.SaveTorn(),
             PlantedGrass = _blocks.SavePlanted(),
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
+            PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             Drops = _debris.Save(),
         };
         SaveGame.Write(_save);
@@ -518,7 +520,7 @@ public sealed class Game : IDisposable
         if (!_mouseCaptured) return;
         var eye = _player.Eye;
         var look = _player.LookDirection;
-        if (Held is { } material && material != Resource.Seeds) _plan = _blocks.Plan(eye, look, BuildReach, _treeField.TrunkIn, _player.Position, Player.BodyRadius, Player.Height);
+        if (Held is { } material && !material.IsSeeds()) _plan = _blocks.Plan(eye, look, BuildReach, _treeField.TrunkIn, _player.Position, Player.BodyRadius, Player.Height);
         float limit = ReachDistance;
         bool groundHit = _terrainField.Raycast(eye, look, ReachDistance, out var ground);
         if (groundHit) limit = Vector3.Distance(eye, ground) + 0.3f;
@@ -565,7 +567,8 @@ public sealed class Game : IDisposable
     // SowInterval seconds wherever the aim has moved on to another tile.
     private const float MowSeconds = 0.12f, SowFlight = 0.55f, SowInterval = 0.3f;
     private static readonly (Vector3, Vector3) SeedGlow = (new(0.45f, 1.0f, 0.85f), new(0.8f, 0.6f, 1.0f));
-    private readonly List<(Vector3 At, double LandsAt)> _sown = new(); // seeds in the air
+    private static readonly (Vector3, Vector3) ReedSeedGlow = (new(1.0f, 0.6f, 0.35f), new(1.0f, 0.85f, 0.5f));
+    private readonly List<(Vector3 At, double LandsAt, Resource Seeds)> _sown = new(); // seeds in the air
     private Vector3? _lastSown;
     private double _thrownAt = double.NegativeInfinity; // when seeds were last thrown (the jar's flick, see DrawHeldItem)
     private const float FlickSeconds = 0.35f;
@@ -634,34 +637,52 @@ public sealed class Game : IDisposable
     }
 
     /// <summary>
-    /// Throws a seed at the ground aimed at: a glowing handful arcs from the hand, and grass starts
-    /// growing where it lands (see <see cref="Sow(float)"/>). A click warns when nothing can grow
-    /// there; while the button is held, a seed goes only where the aim has moved on.
+    /// Whether a reed clump can be planted on the 2 m tile of a point: none stands there yet, nor
+    /// any block, the ground is no deeper under the water than the wild reeds grow, and not rock.
+    /// </summary>
+    private bool ReedsPlantable(Vector3 ground) =>
+        ground.Y >= TerrainField.WaterLevel - 1.2f && _terrainField.SpireHeight(ground.X, ground.Z) <= 0f
+        && ReedsOn(ground).Count == 0 && Blocks.TileColumns(ground.X, ground.Z).All(c => _blocks.Column(c.X, c.Z) is null);
+
+    /// <summary>
+    /// Throws a seed of the kind in hand at the ground aimed at: a glowing handful arcs from the
+    /// hand, and grass (or a reed clump) starts growing where it lands (see <see cref="Sow(float)"/>).
+    /// Where nothing can grow, no seed goes; while the button is held, a seed goes only where the
+    /// aim has moved on.
     /// </summary>
     private void Sow(bool click)
     {
+        if (Held is not { } seeds || !seeds.IsSeeds()) return;
         var eye = _player.Eye;
         var look = _player.LookDirection;
         if (AimedTile() is not { Center: var ground }) return;
         if (!click && _lastSown == ground) return;
-        if (_sown.Any(s => s.At == ground) || !_blocks.CanPlant(Blocks.TileColumns(ground.X, ground.Z), Plantable))
+        bool reeds = seeds == Resource.ReedSeeds;
+        bool free = reeds
+            ? ReedsPlantable(ground) && !_sown.Any(s => s.Seeds == seeds && ReedsTile(s.At) == ReedsTile(ground))
+            : !_sown.Any(s => s.At == ground) && _blocks.CanPlant(Blocks.TileColumns(ground.X, ground.Z), Plantable);
+        if (!free)
         {
             if (click) _balkedAt = _time; // no seed thrown: the jar's flick starts and stops short
             return;
         }
-        _inventory.Take(Resource.Seeds, 1);
+        _inventory.Take(seeds, 1);
         _lastSown = ground;
         var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY));
         var hand = eye + look * 0.5f + right * 0.35f - Vector3.UnitY * 0.35f;
-        _debris.Throw(hand, ground, SowFlight, 16, SeedGlow.Item1, SeedGlow.Item2);
+        var (glow, glow2) = reeds ? ReedSeedGlow : SeedGlow;
+        _debris.Throw(hand, ground, SowFlight, 16, glow, glow2);
         _thrownAt = _time;
-        _sown.Add((ground, _time + SowFlight));
+        _sown.Add((ground, _time + SowFlight, seeds));
     }
+
+    // The 2 m tile a point is on (reeds grow one clump to a tile).
+    private static (int, int) ReedsTile(Vector3 p) => ((int)MathF.Floor(p.X / TerrainField.TileSize), (int)MathF.Floor(p.Z / TerrainField.TileSize));
 
     /// <summary>Keeps sowing while the right button is held, and plants the seeds that have landed.</summary>
     private void Sow(float dt)
     {
-        bool holding = _mouseCaptured && IntroOver && Held == Resource.Seeds && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+        bool holding = _mouseCaptured && IntroOver && Held is { } seeds && seeds.IsSeeds() && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
         if (!holding) _lastSown = null;
         else if (_time >= _nextSowAt)
         {
@@ -671,9 +692,15 @@ public sealed class Game : IDisposable
         for (int i = _sown.Count - 1; i >= 0; i--)
         {
             if (_sown[i].LandsAt > _time) continue;
-            var at = _sown[i].At;
+            var (at, _, kind) = _sown[i];
             _sown.RemoveAt(i);
-            if (_blocks.Plant(Blocks.TileColumns(at.X, at.Z), Plantable) > 0) _dirty = true;
+            if (kind == Resource.ReedSeeds)
+            {
+                if (!ReedsPlantable(at)) continue;
+                _treeField.PlantReeds(at);
+                _dirty = true;
+            }
+            else if (_blocks.Plant(Blocks.TileColumns(at.X, at.Z), Plantable) > 0) _dirty = true;
         }
     }
 
@@ -745,8 +772,8 @@ public sealed class Game : IDisposable
         }
         else if (_mowTarget is { } mown)
         {
-            // The tile's grass and reeds burst into bits, torn up for good, and leave a seed to
-            // plant elsewhere.
+            // The tile's grass and reeds burst into bits, torn up for good, and leave a seed of each
+            // (grass seeds, reed seeds) to plant elsewhere.
             var reeds = ReedsOn(mown);
             int grassy = _blocks.TearUp(Blocks.TileColumns(mown.X, mown.Z).ToList(), GrassAt);
             if (reeds.Count > 0)
@@ -754,11 +781,12 @@ public sealed class Game : IDisposable
                 _treeField.Gather(reeds);
                 _debris.Burst(mown + new Vector3(0, 0.6f, 0), 1.6f, TerrainField.TileSize * 0.6f, 20 + 10 * Math.Min(reeds.Count, 4), ReedChip, ReedChip2);
             }
-            if (grassy > 0 || reeds.Count > 0)
+            if (grassy > 0)
             {
-                if (grassy > 0) _debris.Burst(mown, 0.9f, TerrainField.TileSize * 0.6f, 40, chip, chip2);
+                _debris.Burst(mown, 0.9f, TerrainField.TileSize * 0.6f, 40, chip, chip2);
                 _debris.Spill(Resource.Seeds, 1, mown, 0.4f);
             }
+            if (reeds.Count > 0) _debris.Spill(Resource.ReedSeeds, 1, mown, 0.4f);
             _mowTarget = null;
         }
         else
@@ -1119,7 +1147,7 @@ public sealed class Game : IDisposable
         float bobX = MathF.Cos(_bobPhase) * 0.012f, bobY = -MathF.Abs(MathF.Sin(_bobPhase)) * 0.018f;
         float chop = _gathering is not null ? 0.5f + 0.5f * MathF.Sin(time * 14f) : 0f;
         // The seed jar is big and low, its bottom out of the view (so no hand is missed).
-        bool jar = resource == Resource.Seeds;
+        bool jar = resource.IsSeeds();
         float lift = jar ? 0.06f : 0f;
         // Throwing seeds, the jar flicks forward and up, tipping its mouth toward the ground aimed at,
         // and swings back.
@@ -1463,7 +1491,7 @@ public sealed class Game : IDisposable
             return;
         }
 
-        if (button == MouseButton.Right && Held == Resource.Seeds)
+        if (button == MouseButton.Right && Held is { } seeds && seeds.IsSeeds())
         {
             Sow(click: true);
             _nextSowAt = _time + SowInterval;

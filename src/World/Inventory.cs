@@ -8,6 +8,13 @@ public enum Resource
     Crystal, // cubes of glowing crystal, from the veins in the rock spires
     Seeds,   // grass seeds, from tearing up meadows: sown elsewhere, where grass springs up (not a block)
     Glass,   // blocks of clear glass, from the veins in the rock spires: windows
+    ReedSeeds, // reed seeds, from tearing up reed clumps: sown elsewhere, where a clump springs up (not a block)
+}
+
+public static class Resources
+{
+    /// <summary>Whether a material is seeds (sown, not built with: see Game.Sow), and so carried in a jar.</summary>
+    public static bool IsSeeds(this Resource resource) => resource is Resource.Seeds or Resource.ReedSeeds;
 }
 
 /// <summary>A quantity of one material: a line of a recipe or of a harvest.</summary>
@@ -22,8 +29,8 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro"];
-    public const int SlotCount = 5;
+    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna"];
+    public const int SlotCount = 8;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];
 
