@@ -163,7 +163,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
     /// </summary>
     private float[] BuildVertices(int tx, int tz, int lod)
     {
-        if (lod == 0) return BuildFine(tx, tz);
+        if (lod <= FineShoresUpTo) return BuildFine(tx, tz, lod);
         float size = TerrainField.TileSize * LodSteps[lod];
         int n = (int)(TileSize / size);
         float x0 = tx * TileSize, z0 = tz * TileSize;
@@ -211,51 +211,78 @@ public sealed unsafe class TerrainRenderer : IDisposable
     // The finest tiles of the shores (TerrainField.TileAt) are a quarter of a terrain tile.
     private const float Fine = TerrainField.TileSize / 4;
 
+    // Up to this detail level the shores keep their own tiles, the finer ones included (beyond,
+    // at 420 m and more, a half-metre step is under a pixel).
+    private const int FineShoresUpTo = 2;
+
     /// <summary>
-    /// The nearest detail level: every terrain tile as it is, the finer tiles along the shores
-    /// included (<see cref="TerrainField.TileAt"/>). The heights are laid out on a grid of the finest
-    /// tiles (with a ring around, for the border walls); each tile's top is one quad, and the walls
-    /// run along the grid lines wherever the heights on either side differ, merged into long stretches.
+    /// The nearer detail levels: blocks of terrain tiles merged per <see cref="LodSteps"/>, except
+    /// along the shores, where each block keeps its own tiles and the finer ones of
+    /// <see cref="TerrainField.TileAt"/> (at the nearest level every block is a single tile). The
+    /// heights are laid out on a grid of the finest tiles (with a ring around, for the border walls);
+    /// each top is one quad, and the walls run along the grid lines wherever the heights on either
+    /// side differ, merged into long stretches.
     /// </summary>
-    private float[] BuildFine(int tx, int tz)
+    private float[] BuildFine(int tx, int tz, int lod)
     {
         const float t = TerrainField.TileSize;
-        const int n = (int)(TileSize / t);        // terrain tiles across the chunk
+        int step = LodSteps[lod];
+        float size = t * step;                    // a block's side
+        int n = (int)(TileSize / size);           // blocks across the chunk
         const int f = (int)(TileSize / Fine);     // fine cells across the chunk
-        const int perTile = (int)(t / Fine);
+        int perBlock = (int)(size / Fine);
         float x0 = tx * TileSize, z0 = tz * TileSize;
 
-        // The smooth height at every tile centre, with a ring (slopes, and the ring of fine cells).
+        // The smooth height at every block centre, with a ring (slopes, and the ring of fine cells).
         var smooth = new float[(n + 2) * (n + 2)];
         for (int j = -1; j <= n; j++)
         for (int i = -1; i <= n; i++)
-            smooth[(j + 1) * (n + 2) + (i + 1)] = _field.SmoothHeight(x0 + (i + 0.5f) * t, z0 + (j + 0.5f) * t);
+            smooth[(j + 1) * (n + 2) + (i + 1)] = _field.SmoothHeight(x0 + (i + 0.5f) * size, z0 + (j + 0.5f) * size);
         float S(int i, int j) => smooth[(j + 1) * (n + 2) + (i + 1)];
 
-        // The height of every fine cell (and a ring of them), and the tiles' tops.
         var fine = new float[(f + 2) * (f + 2)];
         float H(int i, int j) => fine[(j + 1) * (f + 2) + (i + 1)];
+        void SetFine(int fi, int fj, float h)
+        {
+            if (fi >= -1 && fj >= -1 && fi <= f && fj <= f) fine[(fj + 1) * (f + 2) + (fi + 1)] = h;
+        }
         var v = new List<float>(n * n * 6 * FloatsPerVertex * 2);
+        // The smooth heights of the tiles of a block along the shore.
+        var tiles = new float[step * step];
         for (int j = -1; j <= n; j++)
         for (int i = -1; i <= n; i++)
         {
+            // Blocks wholly outside the ring of fine cells need nothing.
+            if ((i + 1) * perBlock < 0 || (j + 1) * perBlock < 0 || i * perBlock > f || j * perBlock > f) continue;
             bool inside = i >= 0 && j >= 0 && i < n && j < n;
             float s = S(i, j);
             float slope = 1f;
             if (inside)
             {
-                float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * t), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * t);
+                float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * size), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * size);
                 slope = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
             }
-            // Walk the tile's fine cells; each finer tile is met at its corner first.
-            for (int b = 0; b < perTile; b++)
-            for (int a = 0; a < perTile; a++)
+            float bx = x0 + i * size, bz = z0 + j * size;
+            if (step > 1 && !ShoreBlock(bx, bz, s, step, tiles))
             {
-                int fi = i * perTile + a, fj = j * perTile + b;
+                // A merged block, flat at the layer of its centre.
+                float h = TerrainField.Layer(s);
+                for (int b = 0; b < perBlock; b++)
+                for (int a = 0; a < perBlock; a++)
+                    SetFine(i * perBlock + a, j * perBlock + b, h);
+                if (inside) Quad(v, new(bx, h, bz), new(bx + size, h, bz), new(bx + size, h, bz + size), new(bx, h, bz + size), Vector3.UnitY, slope, 1, 1, 1, 1);
+                continue;
+            }
+            // The block's own tiles: walk its fine cells; each tile is met at its corner first.
+            for (int b = 0; b < perBlock; b++)
+            for (int a = 0; a < perBlock; a++)
+            {
+                int fi = i * perBlock + a, fj = j * perBlock + b;
                 if (fi < -1 || fj < -1 || fi > f || fj > f) continue;
                 float cx = x0 + (fi + 0.5f) * Fine, cz = z0 + (fj + 0.5f) * Fine;
-                var tile = _field.TileAt(cx, cz, s);
-                fine[(fj + 1) * (f + 2) + (fi + 1)] = tile.Height;
+                float tileSmooth = step == 1 ? s : tiles[(b / 4) * step + a / 4];
+                var tile = _field.TileAt(cx, cz, tileSmooth);
+                SetFine(fi, fj, tile.Height);
                 if (!inside || MathF.Abs(tile.X - (cx - Fine / 2)) > 1e-3f || MathF.Abs(tile.Z - (cz - Fine / 2)) > 1e-3f) continue;
                 float xa = tile.X, xb = xa + tile.Size, za = tile.Z, zb = za + tile.Size, h = tile.Height;
                 Quad(v, new(xa, h, za), new(xb, h, za), new(xb, h, zb), new(xa, h, zb), Vector3.UnitY, slope, 1, 1, 1, 1);
@@ -264,7 +291,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
 
         // Walls along the lines between fine cells, toward the lower side; on the chunk border
         // always, reaching down past the neighbour as a skirt (see BuildVertices).
-        float skirt = t * 1.5f + 1f;
+        float skirt = size * 1.5f + 1f;
         for (int line = 0; line <= f; line++)
         {
             // Across x (between cells line - 1 and line, along z), then across z.
@@ -301,6 +328,28 @@ public sealed unsafe class TerrainRenderer : IDisposable
             else return;
             Wall(v, P(along0), P(along1), top, bottom, normal);
         }
+    }
+
+    /// <summary>
+    /// Whether a merged block (corner bx, bz; smooth height s at its centre) holds a tile split
+    /// along the shore: then it keeps its own tiles, whose smooth heights are left in <paramref name="tiles"/>.
+    /// </summary>
+    private bool ShoreBlock(float bx, float bz, float s, int step, float[] tiles)
+    {
+        const float t = TerrainField.TileSize;
+        // (Only blocks whose centre is not far from the band can hold a tile in it: the land is
+        // gentle, a metre of height per metre across at the very most.)
+        float reach = step * t;
+        if (s < TerrainField.WaterLevel - TerrainField.HalfBelow - reach || s > TerrainField.WaterLevel + TerrainField.HalfAbove + reach) return false;
+        bool shore = false;
+        for (int j = 0; j < step; j++)
+        for (int i = 0; i < step; i++)
+        {
+            float h = _field.SmoothHeight(bx + (i + 0.5f) * t, bz + (j + 0.5f) * t);
+            tiles[j * step + i] = h;
+            if (h > TerrainField.WaterLevel - TerrainField.HalfBelow && h < TerrainField.WaterLevel + TerrainField.HalfAbove) shore = true;
+        }
+        return shore;
     }
 
     private static void Vertex(List<float> v, Vector3 p, Vector3 normal, float slope, float ao)
