@@ -89,7 +89,7 @@ public sealed unsafe class IndoorMap : IDisposable
         {
             int i = x - _corner.X, j = z - _corner.Z;
             if (wet <= 0f || i < 0 || j < 0 || i >= Size || j >= Size) continue;
-            _data[(j * Size + i) * 4 + 3] = wet;
+            _data[(j * Size + i) * 4 + 3] = MathF.Max(_data[(j * Size + i) * 4 + 3], wet);
         }
         _gl.BindTexture(TextureTarget.Texture2D, _texture);
         fixed (float* p = _data)

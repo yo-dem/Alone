@@ -698,6 +698,7 @@ public sealed class Game : IDisposable
             {
                 if (!ReedsPlantable(at)) continue;
                 _treeField.PlantReeds(at);
+                _blocks.Water(Blocks.TileColumns(at.X, at.Z)); // the ground looks watered, as for grass
                 _dirty = true;
             }
             else if (_blocks.Plant(Blocks.TileColumns(at.X, at.Z), Plantable) > 0) _dirty = true;

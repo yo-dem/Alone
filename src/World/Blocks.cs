@@ -103,15 +103,29 @@ public sealed class Blocks
         {
             long now = UnixNow, planted = now - (long)(DrySeconds * 1000);
             var all = _planted;
-            return _plantedGrowing.Any(c => all.TryGetValue(c, out long at) && at > planted);
+            return _plantedGrowing.Any(c => all.TryGetValue(c, out long at) && at > planted) || _watered.Values.Any(at => at > planted);
         }
     }
 
-    /// <summary>How wet the ground of each planted column looks: dark as if watered just after sowing, soon dry.</summary>
+    // Ground watered by other seeds than the grass's (reed seeds: see Water), when (Unix ms); main thread.
+    private readonly Dictionary<(int X, int Z), long> _watered = new();
+
+    /// <summary>Makes some columns look watered, as just sown, without planting grass in them (reed seeds land there).</summary>
+    public void Water(IEnumerable<(int X, int Z)> columns)
+    {
+        long now = UnixNow, dry = now - (long)(DrySeconds * 1000);
+        foreach (var column in _watered.Where(w => w.Value < dry).Select(w => w.Key).ToList()) _watered.Remove(column);
+        foreach (var column in columns) _watered[column] = now;
+        PlantingsVersion++;
+    }
+
+    /// <summary>How wet the ground of each sown column looks: dark as if watered just after sowing, soon dry.</summary>
     public IEnumerable<((int X, int Z) Column, float Wet)> Plantings()
     {
         long now = UnixNow;
-        return _planted.Select(p => (p.Key, 1f - SmoothStep(WetSeconds, DrySeconds, (now - p.Value) / 1000f)));
+        float Wet(long at) => 1f - SmoothStep(WetSeconds, DrySeconds, (now - at) / 1000f);
+        return _planted.Select(p => (p.Key, Wet(p.Value)))
+            .Concat(_watered.Select(w => (w.Key, Wet(w.Value))));
     }
 
     private static float SmoothStep(float a, float b, float x)
