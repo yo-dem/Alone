@@ -204,6 +204,10 @@ public sealed class Game : IDisposable
         _sky = new SkyRenderer(_gl);
         _rippleSim = new RippleSim(_gl);
         _shadowMap = new ShadowMap(_gl);
+        // The world is built on worker threads (terrain, grass, trees) at a lower priority, and the
+        // main thread runs above normal: building the world around (the opening) used to take
+        // every core, and the frames went down to a few a second.
+        Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
         BuildWorld();
         _creatureRenderer = new CreatureRenderer(_gl);
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
@@ -436,10 +440,11 @@ public sealed class Game : IDisposable
     private void OnUpdate(double deltaTime)
     {
         _time += deltaTime;
+        _opening += Math.Min(deltaTime, MaxOpeningStep);
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver; // nothing answers the player during the opening
+        bool playing = _mouseCaptured && IntroOver && !_panelOpen; // nothing answers the player during the opening or in the menu
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -693,7 +698,7 @@ public sealed class Game : IDisposable
     /// <summary>Keeps sowing while the right button is held, and plants the seeds that have landed.</summary>
     private void Sow(float dt)
     {
-        bool holding = _mouseCaptured && IntroOver && Held is { } seeds && seeds.IsSeeds() && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+        bool holding = _mouseCaptured && IntroOver && !_panelOpen && Held is { } seeds && seeds.IsSeeds() && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
         if (!holding) _lastSown = null;
         else if (_time >= _nextSowAt)
         {
@@ -724,7 +729,7 @@ public sealed class Game : IDisposable
     /// </summary>
     private void Gather(float dt)
     {
-        bool holding = _mouseCaptured && IntroOver && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt);
+        bool holding = _mouseCaptured && IntroOver && !_panelOpen && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt);
         object? key = _gatherTarget?.Tree ?? (object?)_aimedBlock?.Block
             ?? (_mowTarget is { } aimedGrass ? new MowKey((int)MathF.Floor(aimedGrass.X), (int)MathF.Floor(aimedGrass.Z)) : null);
         if (!holding || key is null)
@@ -1227,8 +1232,12 @@ public sealed class Game : IDisposable
     private const float TitleStart = 0.3f, TitleInSeconds = 0.6f, WhiteSeconds = 2.2f, FadeOutSeconds = 2.4f;
     private const float LoadingMaxSeconds = 12f, BarFillSeconds = 0.5f, BarPace = 1.8f;
     private double _loadedAt = double.NaN; // (seconds into the opening)
-    private double _openedAt; // when the opening began (a new game plays it again)
-    private double Opening => _time - _openedAt;
+    // How far into the opening (a new game plays it again): it moves on at most MaxOpeningStep a
+    // frame, so a slow frame (the first ones, compiling and creating buffers) slows the title down
+    // instead of making it jump.
+    private double _opening;
+    private const double MaxOpeningStep = 1.0 / 30;
+    private double Opening => _opening;
     private float _blackShown; // how opaque the opening's black is this frame (the grade keeps it black)
 
     // When the fade out starts (never, until the world around is built).
@@ -1527,7 +1536,7 @@ public sealed class Game : IDisposable
     {
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
-        if (_lastMouse is { } last && IntroOver)
+        if (_lastMouse is { } last && IntroOver && !_panelOpen)
         {
             var delta = position - last;
             _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
@@ -1537,7 +1546,7 @@ public sealed class Game : IDisposable
 
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
-        if (!IntroOver) return;
+        if (!IntroOver || _panelOpen) return; // (the menu is worked with the keys)
         if (!_mouseCaptured)
         {
             SetMouseCaptured(true);
@@ -1564,7 +1573,7 @@ public sealed class Game : IDisposable
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");
-        if (!_mouseCaptured || !IntroOver || wheel.Y == 0) return;
+        if (!_mouseCaptured || !IntroOver || _panelOpen || wheel.Y == 0) return;
         // (On the real clock: several events can come within one frame.)
         double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
         if (now - _lastScrollStepAt < ScrollMinInterval) return;
@@ -1699,7 +1708,7 @@ public sealed class Game : IDisposable
         _sown.Clear();
         Respawn();
         _panelOpen = false;
-        _openedAt = _time;
+        _opening = 0;
         _loadedAt = double.NaN;
         SaveState();
     }
