@@ -40,6 +40,8 @@ public sealed unsafe class GrassRenderer : IDisposable
         public uint Vao, Vbo;
         public int Count;
         public bool Ready;
+        // Which of the tile's 1 m columns hold blades (bit (z * 8 + x) of the 8 x 8): what can be mown.
+        public ulong Columns;
         // The blades are sorted by thinning key: Keys[i] is blade i's, so the blades that survive
         // the thinning at a given distance are a prefix (see Draw).
         public float[] Keys = [];
@@ -49,7 +51,7 @@ public sealed unsafe class GrassRenderer : IDisposable
     private readonly GL _gl;
     private readonly TerrainField _terrain;
     private readonly Dictionary<(int X, int Z), Tile> _tiles = new();
-    private readonly ConcurrentQueue<((int X, int Z) Key, (float[] Blades, float[] Keys) Built)> _done = new();
+    private readonly ConcurrentQueue<((int X, int Z) Key, (float[] Blades, float[] Keys, ulong Columns) Built)> _done = new();
     private readonly List<(int X, int Z)> _toRemove = new();
 
     public GrassRenderer(GL gl, TerrainField terrain)
@@ -103,7 +105,11 @@ public sealed unsafe class GrassRenderer : IDisposable
         for (int i = 0; i < UploadsPerFrame && _done.TryDequeue(out var result); i++)
         {
             _rebuilding.Remove(result.Key);
-            if (_tiles.TryGetValue(result.Key, out var tile)) Upload(tile, result.Built.Blades, result.Built.Keys);
+            if (_tiles.TryGetValue(result.Key, out var tile))
+            {
+                Upload(tile, result.Built.Blades, result.Built.Keys);
+                tile.Columns = result.Built.Columns;
+            }
         }
 
         _toRemove.Clear();
@@ -120,6 +126,18 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     /// <summary>Whether every grass tile around the camera has its blades.</summary>
     public bool Ready => _tiles.Count > 0 && _tiles.Values.All(t => t.Ready);
+
+    /// <summary>
+    /// Whether blades grow in the 1 m column (x, z), as last built (so whatever grass is seen can
+    /// be mown); null where the grass is not built (beyond <see cref="Radius"/>).
+    /// </summary>
+    public bool? HasBlades(int x, int z)
+    {
+        int tx = (int)MathF.Floor(x / TileSize), tz = (int)MathF.Floor(z / TileSize);
+        if (!_tiles.TryGetValue((tx, tz), out var tile) || !tile.Ready) return null;
+        int i = x - tx * (int)TileSize, j = z - tz * (int)TileSize;
+        return (tile.Columns >> (j * (int)TileSize + i) & 1) != 0;
+    }
 
     /// <summary>How many blades the last <see cref="Draw"/> sent to the GPU (for measuring).</summary>
     public int DrawnBlades { get; private set; }
@@ -181,7 +199,7 @@ public sealed unsafe class GrassRenderer : IDisposable
         return lo;
     }
 
-    private (float[] Blades, float[] Keys) BuildBlades(int tx, int tz)
+    private (float[] Blades, float[] Keys, ulong Columns) BuildBlades(int tx, int tz)
     {
         // The smooth height at the centre of every terrain tile under this grass tile (plus a ring,
         // for slopes): blades stand on the tile's layer, and the smooth slope picks the material.
@@ -290,6 +308,13 @@ public sealed unsafe class GrassRenderer : IDisposable
                 }
             }
         }
+        // The columns the tufts stand in.
+        ulong columns = 0;
+        for (int at = 0; at < blades.Count; at += FloatsPerBlade)
+        {
+            int i = Math.Clamp((int)MathF.Floor(blades[at] - x0), 0, (int)TileSize - 1), j = Math.Clamp((int)MathF.Floor(blades[at + 2] - z0), 0, (int)TileSize - 1);
+            columns |= 1UL << (j * (int)TileSize + i);
+        }
         // Sorted by thinning key (see Draw).
         int total = blades.Count / FloatsPerBlade;
         var keys = new float[total];
@@ -300,7 +325,7 @@ public sealed unsafe class GrassRenderer : IDisposable
         for (int i = 0; i < total; i++)
             for (int f = 0; f < FloatsPerBlade; f++)
                 sorted[i * FloatsPerBlade + f] = blades[order[i] * FloatsPerBlade + f];
-        return (sorted, keys);
+        return (sorted, keys, columns);
     }
 
     private void Upload(Tile tile, float[] blades, float[] keys)

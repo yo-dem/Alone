@@ -530,10 +530,10 @@ public sealed class Game : IDisposable
         _gatherTarget = _treeField.Pick(eye, look, limit);
         if (_gatherTarget is not null) _aimedBlock = null;
         // Nothing else aimed at: the tile under the crosshair can be mown if any of it holds grass
-        // (as far as seeds can be thrown, and not past a tree).
+        // or reed clumps stand on it (as far as seeds can be thrown, and not past a tree).
         if (_gatherTarget is null && _aimedBlock is null && AimedTile() is { } tile
             && _treeField.Pick(eye, look, tile.Distance) is null
-            && Blocks.TileColumns(tile.Center.X, tile.Center.Z).Any(c => GrassAt(c.X, c.Z)))
+            && (TileHasGrass(tile.Center) || ReedsOn(tile.Center).Count > 0))
             _mowTarget = tile.Center;
     }
 
@@ -604,7 +604,26 @@ public sealed class Game : IDisposable
         return (_terrainField.TileCenter(ground.X + look.X * 0.05f, ground.Z + look.Z * 0.05f), distance);
     }
 
-    private bool GrassAt(int x, int z) => GrassAt(new Vector3(x + 0.5f, _terrainField.Height(x + 0.5f, z + 0.5f), z + 0.5f));
+    /// <summary>
+    /// Whether grass grows in a column, to be mown: wherever the grass renderer put blades (so all
+    /// the grass seen can be torn up), and not already torn up meanwhile; beyond the grass it
+    /// draws, as <see cref="GrassAt(Vector3)"/> says.
+    /// </summary>
+    private bool GrassAt(int x, int z) =>
+        (_grass.HasBlades(x, z) ?? GrassAt(new Vector3(x + 0.5f, _terrainField.Height(x + 0.5f, z + 0.5f), z + 0.5f)))
+        && _blocks.GrassGrowth(x + 0.5f, z + 0.5f) > 0f;
+
+    private bool TileHasGrass(Vector3 center) => Blocks.TileColumns(center.X, center.Z).Any(c => GrassAt(c.X, c.Z));
+
+    /// <summary>The reed clumps standing on the 2 m tile of a point (torn up with its grass).</summary>
+    private List<TreeInstance> ReedsOn(Vector3 p)
+    {
+        const float t = TerrainField.TileSize;
+        var min = new Vector2(MathF.Floor(p.X / t) * t, MathF.Floor(p.Z / t) * t);
+        return _treeField.ReedsIn(min, min + new Vector2(t));
+    }
+
+    private static readonly Vector3 ReedChip = new(0.55f, 0.33f, 0.30f), ReedChip2 = new(0.22f, 0.10f, 0.18f);
 
     /// <summary>Whether grass can be planted in a column: bare ground above the water, not under blocks or rock.</summary>
     private bool Plantable(int x, int z)
@@ -705,7 +724,7 @@ public sealed class Game : IDisposable
         {
             var grass = _mowTarget!.Value;
             var color = GroundMaterials.GrassColor(grass.X, grass.Z);
-            (chip, chip2, seconds) = (color, color * 0.6f, MowSeconds);
+            (chip, chip2, seconds) = TileHasGrass(grass) ? (color, color * 0.6f, MowSeconds) : (ReedChip, ReedChip2, MowSeconds);
             hit = grass + new Vector3(0, 0.4f, 0);
         }
 
@@ -726,12 +745,18 @@ public sealed class Game : IDisposable
         }
         else if (_mowTarget is { } mown)
         {
-            // The tile's grass bursts into bits of blades, torn up for good, and leaves seeds to
+            // The tile's grass and reeds burst into bits, torn up for good, and leave a seed to
             // plant elsewhere.
+            var reeds = ReedsOn(mown);
             int grassy = _blocks.TearUp(Blocks.TileColumns(mown.X, mown.Z).ToList(), GrassAt);
-            if (grassy > 0)
+            if (reeds.Count > 0)
             {
-                _debris.Burst(mown, 0.9f, TerrainField.TileSize * 0.6f, 40, chip, chip2);
+                _treeField.Gather(reeds);
+                _debris.Burst(mown + new Vector3(0, 0.6f, 0), 1.6f, TerrainField.TileSize * 0.6f, 20 + 10 * Math.Min(reeds.Count, 4), ReedChip, ReedChip2);
+            }
+            if (grassy > 0 || reeds.Count > 0)
+            {
+                if (grassy > 0) _debris.Burst(mown, 0.9f, TerrainField.TileSize * 0.6f, 40, chip, chip2);
                 _debris.Spill(Resource.Seeds, 1, mown, 0.4f);
             }
             _mowTarget = null;

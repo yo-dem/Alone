@@ -176,13 +176,34 @@ public sealed class TreeField
     }
 
     /// <summary>Takes a broken instance out of the world for good.</summary>
-    public void Gather(TreeInstance tree)
+    public void Gather(TreeInstance tree) => Gather([tree]);
+
+    /// <summary>Takes broken instances out of the world for good.</summary>
+    public void Gather(IReadOnlyCollection<TreeInstance> gathered)
     {
-        _gathered[tree.Position] = true;
-        var key = ((int)MathF.Floor(tree.Position.X / CellSize), (int)MathF.Floor(tree.Position.Z / CellSize));
-        if (!_cells.TryGetValue(key, out var trees)) return;
-        _cells[key] = trees.Where(t => t != tree).ToArray();
+        foreach (var tree in gathered)
+        {
+            _gathered[tree.Position] = true;
+            var key = ((int)MathF.Floor(tree.Position.X / CellSize), (int)MathF.Floor(tree.Position.Z / CellSize));
+            if (_cells.TryGetValue(key, out var trees)) _cells[key] = trees.Where(t => t != tree).ToArray();
+        }
         Version++;
+    }
+
+    /// <summary>The reed clumps standing in the square min..max (xz), torn up with the grass of a tile.</summary>
+    public List<TreeInstance> ReedsIn(Vector2 min, Vector2 max)
+    {
+        int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds);
+        var found = new List<TreeInstance>();
+        for (int cz = (int)MathF.Floor(min.Y / CellSize); cz <= (int)MathF.Floor(max.Y / CellSize); cz++)
+        for (int cx = (int)MathF.Floor(min.X / CellSize); cx <= (int)MathF.Floor(max.X / CellSize); cx++)
+        {
+            if (!_cells.TryGetValue((cx, cz), out var trees)) continue;
+            foreach (var tree in trees)
+                if (tree.Variant == reeds && tree.Position.X >= min.X && tree.Position.X < max.X && tree.Position.Z >= min.Y && tree.Position.Z < max.Y)
+                    found.Add(tree);
+        }
+        return found;
     }
 
     /// <summary>Where the things broken stood, for saving.</summary>
