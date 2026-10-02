@@ -2,23 +2,24 @@ using System.Text.Json;
 
 namespace Alone.World;
 
-/// <summary>Everything that is saved: the inventory, and for each kind of world what the player changed in it.</summary>
+/// <summary>Everything that is saved: the inventory, the options, and what the player changed in the world.</summary>
 public sealed class SaveData
 {
     /// <summary>The inventory's slots (null: empty); null for a new game.</summary>
     public List<SlotSave?>? Slots { get; set; }
     public GameOptions Options { get; set; } = new();
-    public Dictionary<string, WorldSave> Worlds { get; set; } = new();
+    /// <summary>What the player changed in the world; null for a fresh one.</summary>
+    public WorldSave? World { get; set; }
 }
 
 /// <summary>The options switched in the menu (Esc) (null: not chosen yet, the default applies).</summary>
 public sealed class GameOptions
 {
     public bool? VSync { get; set; }
-    public bool SaveWorld { get; set; } = true; // off: nothing of the worlds is kept, each start is a fresh world
+    public bool SaveWorld { get; set; } = true; // off: nothing of the world is kept, each start is a fresh world
 }
 
-/// <summary>What the player changed in one world (by <see cref="WorldPreset.Name"/>).</summary>
+/// <summary>What the player changed in the world.</summary>
 public sealed class WorldSave
 {
     public List<BlockSave> Blocks { get; set; } = new();
@@ -26,8 +27,6 @@ public sealed class WorldSave
     public List<ColumnSave> TornGrass { get; set; } = new();
     public List<ColumnSave> PlantedGrass { get; set; } = new();
     public List<GatheredSave> Gathered { get; set; } = new();
-    public List<long> TakenObjects { get; set; } = new();
-    public List<PlacedSave> PlacedObjects { get; set; } = new();
     public List<DropSave> Drops { get; set; } = new();
 }
 
@@ -37,10 +36,8 @@ public readonly record struct GatheredSave(float X, float Y, float Z);
 /// <summary>A cube of material lying on the ground, not picked up yet.</summary>
 public readonly record struct DropSave(Resource Resource, float X, float Y, float Z);
 
-public readonly record struct PlacedSave(ObjectKind Kind, float X, float Y, float Z, float Yaw);
-
 /// <summary>
-/// Reads and writes the save file: JSON in the user's application data folder (Alone/salvataggio.json; one in the old Mine folder is copied over once).
+/// Reads and writes the save file: JSON in the user's application data folder (Alone/salvataggio.json).
 /// ALONE_SAVE=path uses another file, ALONE_SAVE=none saves nothing.
 /// </summary>
 public static class SaveGame
@@ -53,20 +50,7 @@ public static class SaveGame
         if (custom == "none") return null;
         if (!string.IsNullOrEmpty(custom)) return custom;
         string folder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        string path = Path.Combine(folder, "Alone", "salvataggio.json");
-        // A save from when the game had its old code name is brought along once.
-        string old = Path.Combine(folder, "Mine", "salvataggio.json");
-        try
-        {
-            if (!File.Exists(path) && File.Exists(old))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.Copy(old, path);
-            }
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        return path;
+        return Path.Combine(folder, "Alone", "salvataggio.json");
     }
 
     /// <summary>The saved game, or null if there is none (or it cannot be read).</summary>

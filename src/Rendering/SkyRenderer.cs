@@ -95,10 +95,6 @@ public sealed class SkyRenderer : IDisposable
         uniform sampler3D uCloudNoise;
         uniform float uCloudTime; // game seconds, so clouds speed up with the clock
         uniform float uSnowCover; // snow lying on the world: 0 = none .. 1 = everything white
-        uniform float uClearSky;  // 0 = the usual clouds .. 1 = hardly any (WorldPreset.ClearSky)
-        uniform float uPlainNight;
-        uniform float uPlanetRim; // 1: the planet's shadow keeps a glowing rim (WorldPreset.PlanetRim) // 1: the planet only as a shadow, no auroras, galaxy or nebulae
-        uniform float uMagic;     // 1 = the full magical night and bioluminescence, lower = more modest (WorldPreset.Magic)
         uniform vec2 uLightningBolt; // azimuth of the bolt (radians), seed of its shape
 
         const vec3 SnowColor = vec3(0.9, 0.93, 1.0);
@@ -127,7 +123,7 @@ public sealed class SkyRenderer : IDisposable
         float cloudThreshold(vec3 p, float lod)
         {
             float macro = textureLod(uCloudNoise, cloudCoords(p) * 0.23 + 0.11, lod + 1.0).r;
-            return 0.6 + (0.5 - macro) * 0.32 + 0.22 * uClearSky - 0.3 * max(uRain, uSnow * 0.85) - 0.1 * max(uStorm, uBlizzard);
+            return 0.6 + (0.5 - macro) * 0.32 - 0.3 * max(uRain, uSnow * 0.85) - 0.1 * max(uStorm, uBlizzard);
         }
 
         // Density before clamping to 0..1 (negative: clear air, the more so the farther from a cloud).
@@ -411,11 +407,10 @@ public sealed class SkyRenderer : IDisposable
         // computing them for every pixel it mirrors the sky in.
         vec3 skyLayers(vec3 d, vec3 c)
         {
-            vec3 layers = nebula(skyTurned(d)) * starVisibilityOf(c) * uMagic * (1.0 - uPlainNight)
-                        + galaxy(d) * mix(0.2, 1.0, uMagic) * (1.0 - uPlainNight);
+            vec3 layers = nebula(skyTurned(d)) * starVisibilityOf(c) + galaxy(d);
             float moonAlpha = smoothstep(-0.02, 0.3, d.y) * uNight;
             if (moonAlpha > 0.0)
-                layers += moonHalo(d, bodyCoords(d, uMoonDir, PlanetSize, -0.35)) * moonAlpha * mix(0.3, 1.0, uMagic) * (1.0 - uPlainNight);
+                layers += moonHalo(d, bodyCoords(d, uMoonDir, PlanetSize, -0.35)) * moonAlpha;
             return layers;
         }
 
@@ -460,26 +455,20 @@ public sealed class SkyRenderer : IDisposable
                                + 0.2 * sin(uTime * 9.3 + phase * 7.3);
                     float twinkle = max(1.0 + wave * mix(0.7, 0.35, up), 0.0);
                     float fade = smoothstep(0.0, 0.25, d.y); // extinction near the horizon
-                    c += vec3(1.8, 1.8, 2.1) * mix(0.5, 1.0, uMagic) * smoothstep(0.45, 0.0, r) * magnitude * twinkle * fade * starVisibility * (1.0 - moon);
+                    c += vec3(1.8, 1.8, 2.1) * smoothstep(0.45, 0.0, r) * magnitude * twinkle * fade * starVisibility * (1.0 - moon);
                 }
             }
 
             // A small square sun, and the round moon with its halo.
             vec2 sq = bodyCoords(d, uSunDir, 0.045, 0.3);
             c += vec3(5.0, 4.4, 3.6) * diskMask(sq, d, uSunDir, 0.0) * aboveHorizon * (1.0 - uNight);
-            if (moon > 0.0 && uPlainNight > 0.5)
-            {
-                // Only its shadow: a dark disk hiding the stars (with a softly glowing rim, if asked).
-                float limb = pow(clamp(dot(mq, mq), 0.0, 1.0), 6.0);
-                c = mix(c, c * 0.25 + vec3(0.55, 0.4, 0.9) * limb * 0.45 * uPlanetRim, moon);
-            }
-            else if (moon > 0.0)
+            if (moon > 0.0)
             {
                 // A faint veil of the night air over the planet, tinged with the sky.
                 vec3 veiled = mix(planetSurface(mq), c * 0.8 + vec3(0.1, 0.08, 0.2), 0.15);
                 c = mix(c, c * 0.2 + veiled, moon);
             }
-            if (moonAlpha > 0.0 && dot(d, uMoonDir) > 0.5 && uPlainNight < 0.5)
+            if (moonAlpha > 0.0 && dot(d, uMoonDir) > 0.5)
             {
                 // Its two small moons, beside it.
                 for (int i = 0; i < 2; i++)
@@ -493,7 +482,7 @@ public sealed class SkyRenderer : IDisposable
                 }
             }
             // Auroras hang in the air, in front of everything in the sky.
-            c += aurora(d) * aboveHorizon * (1.0 - max(uStorm, uBlizzard)) * uMagic * uMagic * (1.0 - uPlainNight);
+            c += aurora(d) * aboveHorizon * (1.0 - max(uStorm, uBlizzard));
             if (uLightning > 0.01) c += lightningBolt(d);
             // Shooting stars burn up in the air, far nearer than anything in the sky: they cross
             // in front of the moon, the galaxy and the nebulae (the clouds still hide them).
@@ -764,10 +753,6 @@ public sealed class SkyRenderer : IDisposable
         shader.Set("uRain", Rain);
         shader.Set("uSnow", Snow);
         shader.Set("uSnowCover", SnowCover);
-        shader.Set("uMagic", WorldPreset.Current.Magic);
-        shader.Set("uClearSky", WorldPreset.Current.ClearSky);
-        shader.Set("uPlainNight", WorldPreset.Current.PlainNight ? 1f : 0f);
-        shader.Set("uPlanetRim", WorldPreset.Current.PlanetRim ? 1f : 0f);
         shader.Set("uStorm", Storm);
         shader.Set("uBlizzard", Blizzard);
         shader.Set("uLightning", Lightning);

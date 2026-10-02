@@ -67,7 +67,6 @@ public static class TerrainShaders
 
         // The climate (GroundMaterials: TemperatureAt, Desert, Snow): hot in the deserts, cold in the
         // snowy lands, mild in between. Keep in sync.
-        uniform float uColorVariety;
         const float HotLow = 0.61, HotHigh = 0.69, ColdHigh = 0.39, ColdLow = 0.31;
 
         float temperature(vec2 xz) { return noise2(xz * 0.0004, 41.0) * 0.75 + noise2(xz * 0.0016, 42.0) * 0.25; }
@@ -107,7 +106,6 @@ public static class TerrainShaders
             // Each biome pulls the patches toward its own hue (indigo, pink, teal, desert straw).
             vec3 tint = vec3(0.20, 0.24, 0.56) * b.x + vec3(0.62, 0.24, 0.50) * b.y + vec3(0.10, 0.44, 0.48) * b.z + vec3(0.60, 0.46, 0.36) * b.w;
             c = mix(c, tint, 0.4);
-            c = mix(vec3(0.36, 0.32, 0.44), c, uColorVariety); // WorldPreset.ColorVariety (GroundMaterials.MutedGrass)
             return c * (0.85 + 0.3 * shade);
         }
 
@@ -179,7 +177,6 @@ public static class TerrainShaders
         uniform float uMistDensity; // soft aerial haze, per metre of distance
         uniform float uVeil;        // far veil toward the sky colour: strength at the view's end (0 = none)
         uniform float uVeilStart;   // where it begins (metres)
-        uniform float uVeilHeight;  // > 0: it lies low, thinning by e over this many metres above the water
         uniform float uUnderwater;  // 1 while the camera is below the water surface
 
         #define MAX_POINT_LIGHTS 16
@@ -312,12 +309,8 @@ public static class TerrainShaders
             color += lightHalos(uCameraPos, rd, dist);
         #endif
 
-            // The far veil: distance melts into the sky's colour (lying low, if uVeilHeight > 0).
-            if (uVeil > 0.0)
-            {
-                float lying = uVeilHeight > 0.0 ? exp(-max(pos.y - 15.0, 0.0) / uVeilHeight) : 1.0; // TerrainField.WaterLevel
-                color = mix(color, sky, uVeil * smoothstep(uVeilStart, uFogEnd, dist) * lying * cutThrough);
-            }
+            // The far veil: distance melts into the sky's colour.
+            color = mix(color, sky, uVeil * smoothstep(uVeilStart, uFogEnd, dist) * cutThrough);
 
             // Edge fog: only the last stretch before the end of the view fades into the sky.
             float edge = smoothstep(uFogStart, uFogEnd, dist) * cutThrough;
@@ -345,7 +338,7 @@ public static class TerrainShaders
             return finishColorSky(color, pos, cutThrough, skyGradient(normalize(pos - uCameraPos)));
         }
 
-        // Clear glass (blocks of glass, the seed jar, translucent crystals), premultiplied alpha:
+        // Clear glass (blocks of glass, the seed jar), premultiplied alpha:
         // a faint tint lit like anything else, the sky mirrored more strongly toward the edges
         // (Fresnel), a sharp glint of the sun or moon; `glow` makes it shine and more opaque (the
         // edges of a block, streaks of light, a crystal's tip).
@@ -587,7 +580,7 @@ public static class TerrainShaders
             albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo * tileEdges(vWorldPos, n, dist);
             // Sown ground looks watered: darker and a touch cooler on the tile's top, drying as the grass grows.
             albedo *= mix(vec3(1.0), vec3(0.42, 0.40, 0.48), wetGround(vWorldPos) * step(0.7, n.y));
-            vec3 color = litColor(albedo, vWorldPos, n, 0.0) + glitter(vWorldPos, n, sandy, dist) * uMagic;
+            vec3 color = litColor(albedo, vWorldPos, n, 0.0) + glitter(vWorldPos, n, sandy, dist);
             color += rockLight(vWorldPos, n, dist);
             FragColor = finishColor(color, vWorldPos, 1.0);
         }
@@ -711,7 +704,6 @@ public static class TerrainShaders
 
         uniform mat4 uViewProj;
         uniform float uTime;
-        uniform float uGlass; // 1 in the see-through pass: only the glass parts are drawn, 0: all but them
         uniform float uFloat; // 1 for what floats on the water (lotus): it rides the swell
         uniform vec3 uCameraPos;
         uniform float uWaterLevel;
@@ -740,13 +732,9 @@ public static class TerrainShaders
             vWorldPos = world;
             vNormal = treeRotate(aNormal, aInstance.w);
             vColor = aColor;
-            // Glass parts (translucent crystals) carry their glow as -1 - glow (TreeModels.Prism).
-            bool glass = aEmissive < -0.5;
-            vEmissive = glass ? -aEmissive - 1.0 : aEmissive;
+            vEmissive = aEmissive;
             vFoliage = step(0.99, aSway);
             gl_Position = uViewProj * vec4(world, 1.0);
-            // Parts of the other pass are dropped (outside the clip volume, so no discard is needed).
-            if (glass != (uGlass > 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }
         """;
 
@@ -758,18 +746,11 @@ public static class TerrainShaders
         in float vEmissive;
         in float vFoliage;
 
-        uniform float uGlass; // the see-through pass (see TreeVertex)
-
         out vec4 FragColor;
 
         void main()
         {
             vec3 n = normalize(vNormal);
-            if (uGlass > 0.5)
-            {
-                FragColor = glassColor(vWorldPos, n, vColor, vEmissive);
-                return;
-            }
             vec3 rd = normalize(vWorldPos - uCameraPos);
             vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - vEmissive));
             vec3 color = litColor(albedo, vWorldPos, n, vFoliage * 0.5);
@@ -1244,37 +1225,6 @@ public static class TerrainShaders
                 glow += mix(vec3(0.6, 0.9, 1.0), vec3(1.0, 0.7, 1.0), hash13(vec3(cell, 3.0)))
                       * sparkle * wax * 1.2 * smoothstep(90.0, 40.0, dist);
             }
-            // Breaking waves: bands rolling in to the shore, laid out along the depth contours of the
-            // smooth sea floor (so they follow every coastline in soft curves, not the layered tiles),
-            // rearing up as the water gets shallow and breaking into glowing pink-white foam that
-            // trails behind each crest, a cyan glow on each rising face. Each wave is stronger or
-            // weaker along its length, and broken up where it is weak. Off for now (BreakingWaves),
-            // on trial: their lines moving over the surface broke up the mirrored sky.
-            const bool BreakingWaves = false;
-            if (BreakingWaves && inMap > 0.0 && seaDepth < 7.0 && uUnderwater < 0.5)
-            {
-                float depth = max(seaDepth, 0.0);
-                float wobble = texture(uCloudNoise, vec3(vWorldPos.xz * 0.012, 0.15)).r;
-                float s = depth / 1.6 + uTime * 0.28 + wobble * 1.5;
-                float f = fract(s), id = floor(s);
-                float strength = smoothstep(0.3, 0.6, texture(uCloudNoise, vec3(vWorldPos.xz * 0.02 + id * 0.37, 0.55)).r);
-                float along = texture(uCloudNoise, vec3(vWorldPos.xz * 0.09 + vec2(id * 0.21, uTime * 0.01), 0.75)).r;
-                float rising = smoothstep(7.0, 2.5, depth);
-                float breaking = smoothstep(2.8, 0.6, depth);
-                float crest = pow(f, mix(9.0, 3.5, breaking));
-                float trail = exp(-f * mix(9.0, 3.0, breaking)) * breaking;
-                // Churned foam: bubbly, not a flat band.
-                float bubbles = texture(uCloudNoise, vec3(vWorldPos.xz * 0.35 + vec2(0.0, uTime * 0.05), 0.35)).r;
-                trail *= 0.55 + 0.9 * bubbles;
-                float broken = smoothstep(0.25, 0.6, along + breaking * 0.3);
-                float surf = min((crest + trail * 0.7) * rising * strength * broken, 1.0) * inMap;
-                float face = smoothstep(0.45, 0.93, f) * (1.0 - crest) * rising * strength * inMap;
-                vec3 foam = mix(vec3(1.0, 0.82, 1.0), vec3(0.95, 0.42, 1.0), 0.4 + 0.3 * sin(vWorldPos.x * 0.05 + vWorldPos.z * 0.04));
-                color = mix(color, foam * mix(1.1, 0.35, uNight), surf * 0.85);
-                // (At night the foam's glow is gentler: it is the brightest thing on the water.)
-                glow += foam * surf * mix(2.4, 0.9, uNight) + vec3(0.25, 0.7, 1.0) * face * mix(0.8, 0.3, uNight);
-            }
-
             // Foam left behind a swimmer, and where the waves break on the shore: white by day, a
             // softer moonlit white at night.
             if (uUnderwater < 0.5 && dist < 150.0)
@@ -1289,7 +1239,7 @@ public static class TerrainShaders
             }
 
             // (At night, softer: the mirrored sky is the show.)
-            color += glow * mix(0.45, 1.0, uNight) * mix(0.15, 1.0, uMagic) * mix(1.0, 0.5, mirror);
+            color += glow * mix(0.45, 1.0, uNight) * mix(1.0, 0.5, mirror);
             // The primordial soup of light, brightest at night, fading far away (where it would
             // only be a haze).
             if (uUnderwater < 0.5 && dist < 400.0)
@@ -1297,7 +1247,7 @@ public static class TerrainShaders
                 // Never brighter than SoupCap (its hue kept), so it cannot dazzle.
                 const float SoupCap = 0.9;
                 // (Away from the shores and from the viewer, like the plankton: offshore.)
-                vec3 light = soup(vWorldPos.xz) * mix(0.4, 1.2, uNight) * mix(0.15, 1.0, uMagic) * smoothstep(400.0, 200.0, dist) * offshore;
+                vec3 light = soup(vWorldPos.xz) * mix(0.4, 1.2, uNight) * smoothstep(400.0, 200.0, dist) * offshore;
                 float peak = max(max(light.r, light.g), light.b);
                 color += light * min(1.0, SoupCap / max(peak, 1e-4));
             }
@@ -1478,8 +1428,6 @@ public static class TerrainShaders
         in vec3 vColor;
         in float vEmissive;
 
-        uniform float uGlow;      // flicker of the object's own light
-        uniform float uHighlight; // 1 while the player aims at the object
         uniform float uGlass;     // 1 for glass: see-through, premultiplied alpha (glassColor)
         uniform float uSnowless;  // 1 for what the player holds: no snow settles on it
 
@@ -1496,8 +1444,7 @@ public static class TerrainShaders
             vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - vEmissive) * (1.0 - uSnowless));
             vec3 color = litColor(albedo, vWorldPos, n, 0.0);
             // Glowing parts shine with their own colour, brighter at night.
-            color = mix(color, vColor * uGlow * mix(1.4, 2.2, uNight), vEmissive);
-            color += vColor * 0.35 * uHighlight;
+            color = mix(color, vColor * mix(1.4, 2.2, uNight), vEmissive);
             FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * vEmissive);
         }
         """;

@@ -50,10 +50,9 @@ public sealed unsafe class GroundMap : IDisposable
     public Vector2 Origin => _origin;
 
     /// <summary>
-    /// Redraws the map around the camera if it has moved far enough. <paramref name="setUniforms"/>
-    /// sets the world's material uniforms on the map shader. Leaves another framebuffer bound.
+    /// Redraws the map around the camera if it has moved far enough. Leaves another framebuffer bound.
     /// </summary>
-    public void Update(Vector3 camera, Action<Shader> setUniforms)
+    public void Update(Vector3 camera)
     {
         var corner = new Vector2(MathF.Round(camera.X / Recenter) * Recenter, MathF.Round(camera.Z / Recenter) * Recenter) - new Vector2(Extent / 2);
         if (corner == _origin) return;
@@ -64,7 +63,6 @@ public sealed unsafe class GroundMap : IDisposable
         _gl.Disable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.Blend);
         _shader.Use();
-        setUniforms(_shader);
         _shader.Set("uOrigin", corner);
         _shader.Set("uStep", Extent / Resolution);
         _gl.BindVertexArray(_vao);

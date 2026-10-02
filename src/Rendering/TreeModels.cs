@@ -55,8 +55,6 @@ public static class TreeModels
     /// <summary>Glowing decorations that share the tree pipeline (instancing, wind, shadows), after the tree styles.</summary>
     public enum Decoration
     {
-        VioletCrystals,
-        CyanCrystals,
         Lotus,
         GlowBells,
         Reeds,
@@ -71,13 +69,7 @@ public static class TreeModels
         Lilies,      // arching strap leaves, leafy stems, glowing trumpets
         TallPalm,    // a very tall, slender palm with a deep curve
         ShortPalm,   // a short, stocky palm with a big crown
-        ClearCrystals, // translucent crystals (real glass, each with a glowing core): mined for glass
     }
-
-    /// <summary>Whether a variant has see-through glass parts, drawn in the translucent pass (TreeRenderer).</summary>
-    public static bool Translucent(int variant) => variant == VariantOf(Decoration.ClearCrystals);
-
-    public static int TreeStyleCount => Styles.Length;
 
     public static int VariantCount => Styles.Length + Enum.GetValues<Decoration>().Length;
 
@@ -105,22 +97,9 @@ public static class TreeModels
     /// <summary>Whether a variant floats on the water, riding the swell (TreeVertex's uFloat).</summary>
     public static bool Floats(int variant) => variant == VariantOf(Decoration.Lotus);
 
-    /// <summary>The colour a decoration lights its surroundings with, or null if it gives no light.</summary>
-    public static System.Numerics.Vector3? GlowColor(int variant) => variant < Styles.Length ? null : (Decoration)(variant - Styles.Length) switch
-    {
-        Decoration.VioletCrystals => new Vector3(0.66f, 0.42f, 1.0f),
-        Decoration.CyanCrystals => new Vector3(0.40f, 0.85f, 1.0f),
-        Decoration.ClearCrystals => new Vector3(0.80f, 0.86f, 1.0f),
-        _ => null,
-    };
-
-    /// <summary>How high above its base a glowing decoration's light sits, before scaling.</summary>
-    public static float GlowHeight(int variant) => 1.4f;
-
     /// <summary>Radius of a variant's trunk at the foot, before instance scaling (for collisions).</summary>
     public static float TrunkRadius(int variant) => variant < Styles.Length ? Styles[variant].TrunkRadius : (Decoration)(variant - Styles.Length) switch
     {
-        Decoration.VioletCrystals or Decoration.CyanCrystals or Decoration.ClearCrystals => 0.7f,
         Decoration.Reeds => 0f,
         Decoration.Palm => 0.24f,
         Decoration.TallPalm => 0.22f,
@@ -335,50 +314,11 @@ public static class TreeModels
     private static float[] BuildDecoration(Decoration decoration, int lod)
     {
         var mesh = new List<float>();
-        var random = new Random(9000 + (int)decoration);
+        // (9002: each decoration keeps the seed its shape was made with, from when two kinds of
+        // crystal clusters came first in the list.)
+        var random = new Random(9002 + (int)decoration);
         switch (decoration)
         {
-            case Decoration.VioletCrystals:
-            case Decoration.CyanCrystals:
-            {
-                var tint = decoration == Decoration.VioletCrystals ? new Vector3(0.66f, 0.42f, 1.0f) : new Vector3(0.40f, 0.85f, 1.0f);
-                Plinth(mesh, CrystalBaseRadius, new Vector3(0.10f, 0.08f, 0.16f), random);
-                int count = 7;
-                for (int i = 0; i < count; i++)
-                {
-                    // The tallest in the middle, the others leaning outward around it.
-                    float a = i * MathF.Tau / count + random.NextSingle() * 0.6f;
-                    float r = i == 0 ? 0f : 0.25f + 0.45f * random.NextSingle();
-                    var foot = new Vector3(MathF.Cos(a) * r, 0.15f, MathF.Sin(a) * r);
-                    var dir = Vector3.Normalize(new Vector3(MathF.Cos(a) * r * 1.2f, 1f, MathF.Sin(a) * r * 1.2f));
-                    float length = i == 0 ? 3.2f : 1.0f + 1.8f * random.NextSingle();
-                    float radius = i == 0 ? 0.38f : 0.16f + 0.16f * random.NextSingle();
-                    var shade = tint * (0.85f + 0.3f * random.NextSingle());
-                    Prism(mesh, foot, dir, length, radius, shade, lod >= 2 ? 4 : 6);
-                }
-                break;
-            }
-            case Decoration.ClearCrystals:
-            {
-                // Clear glass prisms, each with a thin glowing core seen through it.
-                var glass = new Vector3(0.82f, 0.92f, 1.0f);
-                var core = new Vector3(0.86f, 0.80f, 1.0f);
-                Plinth(mesh, CrystalBaseRadius, new Vector3(0.10f, 0.09f, 0.14f), random);
-                int count = 7;
-                int sides = lod >= 2 ? 4 : 6;
-                for (int i = 0; i < count; i++)
-                {
-                    float a = i * MathF.Tau / count + random.NextSingle() * 0.6f;
-                    float r = i == 0 ? 0f : 0.25f + 0.45f * random.NextSingle();
-                    var foot = new Vector3(MathF.Cos(a) * r, 0.15f, MathF.Sin(a) * r);
-                    var dir = Vector3.Normalize(new Vector3(MathF.Cos(a) * r * 1.2f, 1f, MathF.Sin(a) * r * 1.2f));
-                    float length = i == 0 ? 3.2f : 1.0f + 1.8f * random.NextSingle();
-                    float radius = i == 0 ? 0.38f : 0.16f + 0.16f * random.NextSingle();
-                    Prism(mesh, foot, dir, length * 0.8f, radius * 0.3f, core, lod >= 2 ? 4 : 5);
-                    Prism(mesh, foot, dir, length, radius, glass * (0.9f + 0.2f * random.NextSingle()), sides, glass: true);
-                }
-                break;
-            }
             case Decoration.Lotus:
             {
                 // A dark floating pad, two rings of petals glowing at the heart, and a bright core.
@@ -617,16 +557,12 @@ public static class TreeModels
     /// </summary>
     public readonly record struct Yield(string Name, Amount Amount, float Seconds, float PickRadius, float PickHeight, Vector3 Chip, Vector3 Chip2);
 
-    private static readonly Vector3 CrystalChip = new(0.75f, 0.55f, 1.0f), VioletChip = new(0.66f, 0.42f, 1.0f), CyanChip = new(0.45f, 0.85f, 1.0f);
     public static readonly Vector3 GlassChip = new(0.85f, 0.93f, 1.0f), GlassChip2 = new(0.62f, 0.72f, 0.86f);
-
-    /// <summary>A small glowing crystal (<see cref="ObjectKind.Crystal"/>): quick to break, it gives only a couple of cubes.</summary>
-    public static readonly Yield SmallCrystal = new("Cristallo", new Amount(Resource.Crystal, 2), 0.5f, 0.3f, 0.6f, CrystalChip, VioletChip);
 
     /// <summary>
     /// What breaking an instance of <paramref name="variant"/> at <paramref name="scale"/> gives
     /// (bigger ones give more and take longer), or null if it cannot be broken: trees (palms too)
-    /// give wood and crystal clusters give crystal cubes (stone comes from digging the rock spires).
+    /// give wood (stone, glass and crystal come from digging the rock spires).
     /// </summary>
     public static Yield? YieldOf(int variant, float scale)
     {
@@ -644,82 +580,8 @@ public static class TreeModels
         {
             Decoration.Palm or Decoration.TallPalm or Decoration.ShortPalm => new Yield("Palma", new Amount(Resource.Wood, Round(4f * scale)),
                 1.6f * scale, 0.5f, 3f, new Vector3(0.30f, 0.22f, 0.26f), new Vector3(0.16f, 0.22f, 0.34f)),
-            // Crystal clusters (0.6 to 2.3 in scale) give 3 to 12 crystal cubes.
-            Decoration.VioletCrystals or Decoration.CyanCrystals => new Yield("Cristalli giganti", new Amount(Resource.Crystal, Round(5.2f * scale)),
-                1.2f * scale, 0.9f * scale, 2.6f * scale, CrystalChip, (Decoration)(variant - Styles.Length) == Decoration.CyanCrystals ? CyanChip : VioletChip),
-            // Translucent crystals give as many glass blocks.
-            Decoration.ClearCrystals => new Yield("Cristalli traslucidi", new Amount(Resource.Glass, Round(5.2f * scale)),
-                1.2f * scale, 0.9f * scale, 2.6f * scale, GlassChip, GlassChip2),
             _ => null,
         };
-    }
-
-    /// <summary>How far a crystal cluster's base and its leaning crystals reach from its centre, before scaling.</summary>
-    public const float CrystalBaseRadius = 1.0f, CrystalReach = 2.6f;
-
-    /// <summary>
-    /// The base of a crystal cluster: a dark angular plinth, flat faced (nothing round in this
-    /// world): an irregular polygon standing on the ground (bottom at 0, never below), its sides
-    /// sloping in a little, its top a low faceted point.
-    /// </summary>
-    private static void Plinth(List<float> mesh, float radius, Vector3 color, Random random)
-    {
-        const int sides = 7;
-        var bottom = new Vector3[sides];
-        var top = new Vector3[sides];
-        for (int i = 0; i < sides; i++)
-        {
-            float a = (i + 0.35f * random.NextSingle()) * MathF.Tau / sides;
-            float r = radius * (0.8f + 0.2f * random.NextSingle());
-            var d = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
-            bottom[i] = d * r;
-            top[i] = d * r * 0.8f + new Vector3(0, 0.22f + 0.1f * random.NextSingle(), 0);
-        }
-        var peak = new Vector3(0, 0.42f, 0);
-        void Face(Vector3 a, Vector3 b, Vector3 c, float shade)
-        {
-            var n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
-            if (n.Y < -0.01f || Vector3.Dot(n, ((a + b + c) / 3f) with { Y = 0 }) < 0) { (b, c) = (c, b); n = -n; }
-            Vertex(mesh, a, n, color * shade, 0, 0); Vertex(mesh, b, n, color * shade, 0, 0); Vertex(mesh, c, n, color * shade, 0, 0);
-        }
-        for (int i = 0; i < sides; i++)
-        {
-            int j = (i + 1) % sides;
-            float shade = i % 2 == 0 ? 1f : 0.82f; // the facets catch the light unevenly
-            Face(bottom[i], bottom[j], top[j], shade);
-            Face(bottom[i], top[j], top[i], shade);
-            Face(top[i], top[j], peak, 1.15f);
-        }
-    }
-
-    /// <summary>
-    /// A crystal: a hexagonal (or square) prism with a pointed tip. It glows from within: dim at the
-    /// foot, brighter toward the tip, the facets alternating in brightness. A glass one is
-    /// see-through, only faintly glowing toward the tip: its glow is stored as -1 - glow, which
-    /// sends it to the translucent pass (TreeVertex).
-    /// </summary>
-    private static void Prism(List<float> mesh, Vector3 foot, Vector3 axis, float length, float radius, Vector3 color, int sides, bool glass = false)
-    {
-        void Vertex(List<float> mesh, Vector3 p, Vector3 n, Vector3 c, float emissive, float sway) =>
-            TreeModels.Vertex(mesh, p, n, c, glass ? -1f - 0.25f * emissive : emissive, sway);
-        var side = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));
-        var other = Vector3.Cross(axis, side);
-        var shoulder = foot + axis * length * 0.78f;
-        var tip = foot + axis * length;
-        for (int i = 0; i < sides; i++)
-        {
-            float a0 = i * MathF.Tau / sides, a1 = (i + 1) * MathF.Tau / sides;
-            var o0 = side * MathF.Cos(a0) + other * MathF.Sin(a0);
-            var o1 = side * MathF.Cos(a1) + other * MathF.Sin(a1);
-            var b0 = foot + o0 * radius; var b1 = foot + o1 * radius;
-            var s0 = shoulder + o0 * radius; var s1 = shoulder + o1 * radius;
-            var facet = color * (i % 2 == 0 ? 1f : 0.8f);
-            var n = Vector3.Normalize(o0 + o1);
-            Vertex(mesh, b0, n, facet * 0.7f, 0.3f, 0); Vertex(mesh, s1, n, facet, 0.75f, 0); Vertex(mesh, s0, n, facet, 0.75f, 0);
-            Vertex(mesh, b0, n, facet * 0.7f, 0.3f, 0); Vertex(mesh, b1, n, facet * 0.7f, 0.3f, 0); Vertex(mesh, s1, n, facet, 0.75f, 0);
-            var tn = Vector3.Normalize(Vector3.Cross(s1 - s0, tip - s0));
-            Vertex(mesh, s0, tn, facet, 0.8f, 0); Vertex(mesh, s1, tn, facet, 0.8f, 0); Vertex(mesh, tip, tn, color * 1.2f, 1f, 0);
-        }
     }
 
     /// <summary>A ring of cupped petals, both sides visible, glowing more toward the heart of the flower.</summary>

@@ -233,7 +233,6 @@ public sealed unsafe class GrassRenderer : IDisposable
             bool planted = Planted?.Invoke(center.X, center.Z) == true;
             if (!planted && keep > density) continue;
             if (!planted && (normalY < 0.6f || y < water + 1f)) continue; // certainly rock, sand or water: skip early
-            if (_terrain.InPond(center.X, center.Z, 0.5f)) continue; // under a waterfall's pond
             if (!planted && GroundMaterials.GrassWeight(center, normalY) < 0.35f) continue;
             var color = GroundMaterials.GrassColor(center.X, center.Z);
             color = Vector3.Lerp(color, new Vector3(0.55f, 0.38f, 0.62f), tall * 0.4f); // meadows turn lilac-gold

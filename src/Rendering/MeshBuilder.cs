@@ -22,32 +22,6 @@ internal sealed class MeshBuilder
     }
 
     /// <summary>
-    /// An elongated eight-faced gem standing on <paramref name="baseCenter"/>; its tip leans by
-    /// <paramref name="tilt"/> per metre of height. A negative height makes it hang downward.
-    /// </summary>
-    public void Octahedron(Vector3 baseCenter, float radius, float height, Vector3 color, float emissive, Vector3 tilt = default)
-    {
-        bool hanging = height < 0;
-        float middle = height * 0.35f;
-        var bottom = baseCenter;
-        var top = baseCenter + new Vector3(0, height, 0) + tilt * height;
-        var ring = new Vector3[4];
-        for (int i = 0; i < 4; i++)
-        {
-            float a = i * MathF.PI / 2 + MathF.PI / 4;
-            ring[i] = baseCenter + new Vector3(MathF.Cos(a) * radius, middle, MathF.Sin(a) * radius) + tilt * middle;
-        }
-        for (int i = 0; i < 4; i++)
-        {
-            var a = ring[i];
-            var b = ring[(i + 1) % 4];
-            if (hanging) (a, b) = (b, a); // mirrored vertically: keep the faces wound outward
-            Triangle(top, b, a, color, emissive);
-            Triangle(bottom, a, b, color, emissive);
-        }
-    }
-
-    /// <summary>
     /// A box turned any way: its centre and three half-extent vectors (at right angles). Each face is
     /// wound to face away from the centre.
     /// </summary>

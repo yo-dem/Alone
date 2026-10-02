@@ -112,9 +112,9 @@ public sealed unsafe class PostProcess : IDisposable
         uniform float uBloomStrength;
         uniform float uExposure;
         uniform float uNight;
-        uniform float uCold;
+        uniform float uCold;      // snow: 0 = none .. 1 = a cold, pale, blue-grey world
         uniform float uPureBlack; // 1 while the opening's black covers the screen: no tint lifts it
-        uniform float uSaturation; // 1.25 = the usual rich grade (WorldPreset.Saturation) // snow: 0 = none .. 1 = a cold, pale, blue-grey world
+        const float Saturation = 1.25; // the rich grade
         out vec4 FragColor;
 
         // Soft shoulder above 0.7: bright colours saturate instead of clipping to white.
@@ -135,7 +135,7 @@ public sealed unsafe class PostProcess : IDisposable
 
             // Dreamy grade: richer colour, shadows drifting to teal-violet, highlights to gold.
             float luma = dot(color, vec3(0.3, 0.59, 0.11));
-            color = mix(vec3(luma), color, uSaturation);
+            color = mix(vec3(luma), color, Saturation);
             vec3 shadowTint = mix(vec3(0.05, 0.02, 0.10), vec3(0.06, 0.02, 0.13), uNight);
             color += shadowTint * (1.0 - smoothstep(0.0, 0.45, luma)) * (1.0 - uPureBlack);
             color *= mix(vec3(1.0), vec3(1.05, 1.0, 0.92), smoothstep(0.5, 1.0, luma));
@@ -160,12 +160,9 @@ public sealed unsafe class PostProcess : IDisposable
     private readonly uint[] _bloomFbo = new uint[BloomLevels];
     private readonly uint[] _bloomTex = new uint[BloomLevels];
     private readonly (int W, int H)[] _bloomSize = new (int, int)[BloomLevels];
-    private int _width, _height;             // scene buffer size
-    private int _screenWidth, _screenHeight; // window size
+    private int _width, _height; // scene buffer size (the window's)
 
-    public float BloomThreshold = 1.3f;
-    public float BloomStrength = 0.7f;
-    public float Exposure = 1.0f;
+    private const float BloomThreshold = 1.3f, BloomStrength = 0.7f, Exposure = 1.0f;
 
     /// <summary>Width of the scene buffer in pixels.</summary>
     public int SceneWidth => _width;
@@ -186,10 +183,8 @@ public sealed unsafe class PostProcess : IDisposable
     public void Resize(int screenWidth, int screenHeight)
     {
         if (screenWidth <= 0 || screenHeight <= 0) return;
-        if (screenWidth == _screenWidth && screenHeight == _screenHeight) return;
+        if (screenWidth == _width && screenHeight == _height) return;
         DeleteTargets();
-        _screenWidth = screenWidth;
-        _screenHeight = screenHeight;
         int width = screenWidth, height = screenHeight;
         _width = width;
         _height = height;
@@ -290,16 +285,15 @@ public sealed unsafe class PostProcess : IDisposable
         }
         _gl.Disable(EnableCap.Blend);
 
-        // Composite to the screen (scaling the scene up if it was rendered smaller).
+        // Composite to the screen.
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
-        _gl.Viewport(0, 0, (uint)_screenWidth, (uint)_screenHeight);
+        _gl.Viewport(0, 0, (uint)_width, (uint)_height);
         _composite.Use();
         _composite.Set("uScene", 0);
         _composite.Set("uBloom", 1);
         _composite.Set("uBloomStrength", BloomStrength);
         _composite.Set("uExposure", Exposure);
         _composite.Set("uNight", night);
-        _composite.Set("uSaturation", Alone.World.WorldPreset.Current.Saturation);
         _composite.Set("uCold", cold);
         _composite.Set("uPureBlack", pureBlack);
         _gl.ActiveTexture(TextureUnit.Texture0);

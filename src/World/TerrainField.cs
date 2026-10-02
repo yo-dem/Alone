@@ -36,12 +36,6 @@ public sealed class TerrainField
     private const float LakeBank = 130f;
     private const float LakeMinDepth = 4f, LakeMaxDepth = 16f;
 
-    // Ponds under the islands' waterfalls (see Ponds): a basin PondRadius-ish wide, ringed by a
-    // bank at least half a layer above the water, then a slope back down to the land.
-    private const float PondBank = 2f, PondSlope = 6f;
-    // A lot of water falls, so the basins are broad: this plus PondPerWidth times the fall's width.
-    private const float PondMinRadius = 8f, PondPerWidth = 5f;
-
     private const float SpireCell = 180f;      // at most one spire per cell of this size
     private const float SpireChance = 0.45f; // in the heart of the desert
 
@@ -52,12 +46,6 @@ public sealed class TerrainField
     private readonly PerlinNoise _detail;
     private readonly PerlinNoise _lakes;
     private readonly int _seed;
-    private readonly ConcurrentDictionary<(int X, int Z), Pond[]> _ponds = new();
-
-    /// <summary>A pond at the foot of a waterfall: centre, radius and water surface height.</summary>
-    public readonly record struct Pond(float X, float Z, float Radius, float Surface);
-
-    /// <summary>The seed must be the one the islands use, since the ponds lie under their waterfalls.</summary>
     public TerrainField(int seed)
     {
         _seed = seed;
@@ -93,82 +81,15 @@ public sealed class TerrainField
     /// <summary>A height snapped to the nearest layer.</summary>
     public static float Layer(float height) => MathF.Round(height / LayerHeight) * LayerHeight;
 
-    public float SmoothHeight(float x, float z) => Ponds(x, z, BaseHeight(x, z));
-
-    /// <summary>The pond whose basin, bank or slope contains (x, z), if any.</summary>
-    public bool PondAt(float x, float z, out Pond pond)
-    {
-        foreach (var p in PondsIn((int)MathF.Floor(x / IslandField.CellSize), (int)MathF.Floor(z / IslandField.CellSize)))
-        {
-            float dx = x - p.X, dz = z - p.Z;
-            if (dx * dx + dz * dz < (p.Radius + PondBank + PondSlope) * (p.Radius + PondBank + PondSlope)) { pond = p; return true; }
-        }
-        pond = default;
-        return false;
-    }
-
-    /// <summary>Whether (x, z) is in a pond's water, or within <paramref name="margin"/> metres of it.</summary>
-    public bool InPond(float x, float z, float margin = 0f)
-    {
-        if (!PondAt(x, z, out var p)) return false;
-        float dx = x - p.X, dz = z - p.Z;
-        return dx * dx + dz * dz < (p.Radius + margin) * (p.Radius + margin);
-    }
-
     /// <summary>
-    /// The ponds of an island cell, where its waterfalls land on dry land (not into the sea or a
-    /// lake). The water sits a little under the land's layer there, so the basin is dug in.
-    /// </summary>
-    private Pond[] PondsIn(int cx, int cz) => _ponds.GetOrAdd((cx, cz), key =>
-    {
-        if (IslandField.Site(_seed, key.X, key.Z) is not { } site) return [];
-        var ponds = new List<Pond>();
-        for (int i = 0; i < site.FallAngles.Length; i++)
-        {
-            var foot = IslandField.FallFoot(site, i);
-            float ground = BaseHeight(foot.X, foot.Y);
-            if (ground < WaterLevel + 1.5f) continue;
-            float radius = PondMinRadius + PondPerWidth * site.FallWidths[i];
-            float surface = Layer(ground) - 0.2f;
-            // Only on land that can hold it: not by the water, and flat enough that the bank would
-            // not have to be a tall dam on the downhill side.
-            bool fits = true;
-            for (int k = 0; k < 12 && fits; k++)
-            {
-                float a = k * MathF.Tau / 12;
-                float h = BaseHeight(foot.X + MathF.Cos(a) * (radius + PondBank), foot.Y + MathF.Sin(a) * (radius + PondBank));
-                fits = h > WaterLevel + 1f && h > surface - 2.5f;
-            }
-            if (fits) ponds.Add(new Pond(foot.X, foot.Y, radius, surface));
-        }
-        return ponds.ToArray();
-    });
-
-    /// <summary>Digs the ponds: a rounded basin under the water, a bank round it, a slope back to the land.</summary>
-    private float Ponds(float x, float z, float h)
-    {
-        if (!PondAt(x, z, out var p)) return h;
-        float d = MathF.Sqrt((x - p.X) * (x - p.X) + (z - p.Z) * (z - p.Z));
-        if (d < p.Radius)
-        {
-            float f = d / p.Radius;
-            return MathF.Min(h, p.Surface - 0.5f - 2.2f * (1f - f * f));
-        }
-        float bank = p.Surface + 0.45f;
-        if (d < p.Radius + PondBank) return MathF.Max(h, bank);
-        float t = Smooth(p.Radius + PondBank, p.Radius + PondBank + PondSlope, d);
-        return MathF.Max(h, bank + (h - bank) * t);
-    }
-
-    /// <summary>
-    /// The land before the ponds: each biome has its own shape, and the land is their blend by the
+    /// The continuous surface the tiles are cut from: each biome has its own shape, and the land is their blend by the
     /// biomes' shares (<see cref="GroundMaterials.Biomes"/>), so one turns into the next gradually.
     /// The desert: dunes on gentle swells, raised dry above the water. The prairie: a wide, gently
     /// rolling plain. The hills: tall rolling hills. The snowy lands: hills as tall, a little higher.
     /// The islands: sea everywhere but islets (<see cref="IslandShape"/>). Lakes are scooped out of
     /// the result, mostly in the prairie and the hills.
     /// </summary>
-    private float BaseHeight(float x, float z)
+    public float SmoothHeight(float x, float z)
     {
         var b = GroundMaterials.Biomes(x, z);
         // Large, slow swells of the land.
@@ -316,9 +237,6 @@ public sealed class TerrainField
                 total = MathF.Max(total, SpireHeight(spire, x, z));
         return total;
     }
-
-    /// <summary>The land with the spires on it (what used to be the terrain's height).</summary>
-    public float HeightWithSpires(float x, float z) => Height(x, z) + SpireHeight(x, z);
 
     /// <summary>The spires whose rock comes within <paramref name="radius"/> of (x, z).</summary>
     public IEnumerable<Spire> SpiresNear(float x, float z, float radius)

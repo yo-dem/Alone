@@ -100,17 +100,16 @@ public sealed unsafe class TreeRenderer : IDisposable
 
     private readonly bool[] _visible = new bool[Sectors];
 
-    /// <summary>Per detail level, the instances and vertices the last <see cref="Draw"/> (not the see-through pass) sent (for measuring).</summary>
+    /// <summary>Per detail level, the instances and vertices the last <see cref="Draw"/> sent (for measuring).</summary>
     public readonly (int Instances, long Vertices)[] Drawn = new (int, long)[TreeModels.LodCount];
     private int _drawingLod = -1;
 
     /// <summary>
     /// Draws the trees in view: <paramref name="look"/> is the view direction, the field of view
-    /// vertical. With <paramref name="translucent"/>, only the variants with glass parts
-    /// (<see cref="TreeModels.Translucent"/>), for the see-through pass. <paramref name="floating"/>
+    /// vertical. <paramref name="floating"/>
     /// is told, before each variant, whether it floats on the water (<see cref="TreeModels.Floats"/>).
     /// </summary>
-    public void Draw(Vector3 look, float verticalFov, float aspect, bool translucent = false, Action<bool>? floating = null)
+    public void Draw(Vector3 look, float verticalFov, float aspect, Action<bool>? floating = null)
     {
         bool floats = false;
         floating?.Invoke(false);
@@ -127,13 +126,13 @@ public sealed unsafe class TreeRenderer : IDisposable
             _visible[s] = all || delta <= halfView + MathF.PI / Sectors;
         }
 
-        if (!translucent) Array.Clear(Drawn);
+        Array.Clear(Drawn);
         for (int v = 0; v < _batches.GetLength(0); v++)
         for (int lod = 0; lod < _batches.GetLength(1); lod++)
         {
             var batch = _batches[v, lod];
-            _drawingLod = translucent ? -1 : lod;
-            if (batch.InstanceCount == 0 || (translucent && !TreeModels.Translucent(v))) continue;
+            _drawingLod = lod;
+            if (batch.InstanceCount == 0) continue;
             if (TreeModels.Floats(v) != floats) floating?.Invoke(floats = !floats);
             // The near group, then each run of visible slices in one draw (the groups are contiguous).
             int runStart = 0, runEnd = batch.GroupStart[1];

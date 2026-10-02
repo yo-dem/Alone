@@ -15,8 +15,6 @@ public static class GroundMaterials
     private static readonly Vector3 TealHue = new(0.10f, 0.44f, 0.48f);
     private static readonly Vector3 DesertHue = new(0.60f, 0.46f, 0.36f);
     private const float BiomeTint = 0.4f;
-    // The one tone grass drifts to in worlds with little colour variety (WorldPreset.ColorVariety).
-    private static readonly Vector3 MutedGrass = new(0.36f, 0.32f, 0.44f);
 
     /// <summary>How much each of the world's biomes rules at a point; the five sum to 1.</summary>
     public readonly record struct BiomeMix(float Desert, float Prairie, float Hills, float Islands, float Snow)
@@ -78,12 +76,16 @@ public static class GroundMaterials
     /// <summary>The snowy lands' share at (x, z): 0 outside, 1 in their heart (always white, often snowing).</summary>
     public static float Snow(float x, float z) => SmoothStep(ColdHigh, ColdLow, TemperatureAt(x, z));
 
-    /// <summary>The islands' land noise: land where it exceeds WorldPreset.IslandCoast.</summary>
+    // Island shape: the coast is where the land noise crosses IslandCoast; Inland counts
+    // IslandSpan steps of it from there (0 at the coast, 1 well inland).
+    private const float IslandCoast = 0.6f, IslandSpan = 0.12f;
+
+    /// <summary>The islands' land noise: land where it exceeds IslandCoast.</summary>
     public static float IslandLand(float x, float z) =>
         Noise2(x * 0.0065f, z * 0.0065f, 31f) * 0.7f + Noise2(x * 0.02f, z * 0.02f, 32f) * 0.3f;
 
     /// <summary>How far inland a point of an archipelago is: below 0 at sea, 0 at the coast, 1 well inland.</summary>
-    public static float Inland(float x, float z) => (IslandLand(x, z) - WorldPreset.IslandCoast) / WorldPreset.IslandSpan;
+    public static float Inland(float x, float z) => (IslandLand(x, z) - IslandCoast) / IslandSpan;
 
     /// <summary>
     /// How thick the grass grows at (x, z), a share of the usual: thickest on the prairie, sparse
@@ -106,7 +108,6 @@ public static class GroundMaterials
         c = Vector3.Lerp(c, new Vector3(0.16f, 0.32f, 0.58f), SmoothStep(0.68f, 0.74f, patch)); // sky blue
         var b = Biome(x, z);
         c = Vector3.Lerp(c, IndigoHue * b.X + PinkHue * b.Y + TealHue * b.Z + DesertHue * b.W, BiomeTint);
-        c = Vector3.Lerp(MutedGrass, c, WorldPreset.Current.ColorVariety);
         return c * (0.85f + 0.3f * shade);
     }
 

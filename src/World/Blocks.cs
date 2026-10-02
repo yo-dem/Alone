@@ -182,9 +182,6 @@ public sealed class Blocks
     /// <summary>The mineral a spire's block holds (glass or crystal), if it is part of a vein.</summary>
     public Resource? VeinAt(BlockPos p) => _veins.TryGetValue(p, out var r) ? r : null;
 
-    /// <summary>What breaking the block gives: its mineral for a vein, else its own material.</summary>
-    public Resource? MaterialAt(BlockPos p) => VeinAt(p) ?? At(p);
-
     private void Insert(BlockPos p, Resource resource)
     {
         _blocks[p] = resource;
@@ -512,9 +509,6 @@ public sealed class Blocks
     /// <summary>Whether grass was planted at (x, z). Thread-safe.</summary>
     public bool Planted(float x, float z) => _planted.ContainsKey(ColumnOf(x, z));
 
-    /// <summary>Whether the grass at (x, z) was torn up (and not planted again).</summary>
-    public bool Torn(float x, float z) => _torn.Contains(ColumnOf(x, z)) && !Planted(x, z);
-
     /// <summary>The columns of the terrain tile containing (x, z).</summary>
     public static IEnumerable<(int X, int Z)> TileColumns(float x, float z)
     {
@@ -694,7 +688,7 @@ public sealed class Blocks
 
     /// <summary>
     /// The highest block top under a disc of <paramref name="radius"/> around (x, z) among the blocks
-    /// whose bottom is at height <paramref name="y"/> or below (like <see cref="IslandField.GroundBelow"/>):
+    /// whose bottom is at height <paramref name="y"/> or below :
     /// the player stands on a block while overlapping it, and blocks above the head do not count.
     /// </summary>
     public bool GroundBelow(float x, float z, float y, out float top, float radius = 0.2f)

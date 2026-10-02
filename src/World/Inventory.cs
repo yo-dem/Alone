@@ -66,26 +66,6 @@ public sealed class Inventory
         return true;
     }
 
-    public bool Has(IReadOnlyList<Amount> cost)
-    {
-        foreach (var a in cost)
-            if (Count(a.Resource) < a.Count) return false;
-        return true;
-    }
-
-    /// <summary>Takes the materials of <paramref name="cost"/>, if there are enough of all of them.</summary>
-    public bool Spend(IReadOnlyList<Amount> cost)
-    {
-        if (!Has(cost)) return false;
-        foreach (var a in cost) Take(a.Resource, a.Count);
-        return true;
-    }
-
-    public void Refund(IReadOnlyList<Amount> cost)
-    {
-        foreach (var a in cost) Add(a.Resource, a.Count);
-    }
-
     public List<SlotSave?> Save() => _slots.Select(s => s is { } a ? new SlotSave(a.Resource, a.Count) : (SlotSave?)null).ToList();
 
     public void Load(IReadOnlyList<SlotSave?> slots)

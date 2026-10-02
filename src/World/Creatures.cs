@@ -175,7 +175,7 @@ public sealed class Creatures
                 if (i >= butterflies) { b.Active = false; continue; }
                 // Only over grass (where the flowers are too): in deserts butterflies are rare, in the
                 // snowy lands there are none.
-                b.Active = TrySpawn(player, 6f, ButterflyRange * 0.8f, (x, z, h) => h > water + 0.3f && !_terrain.InPond(x, z, 1f)
+                b.Active = TrySpawn(player, 6f, ButterflyRange * 0.8f, (x, z, h) => h > water + 0.3f
                     && GroundMaterials.Snow(x, z) < 0.25f
                     && (GrassFor?.Invoke(x, z) ?? GroundMaterials.GrassWeight(new Vector3(x, h, z), _terrain.Normal(x, z).Y) > 0.5f), out var p);
                 if (!b.Active) continue;
@@ -571,13 +571,8 @@ public sealed class Creatures
 
     private static float Frac(float x) => x - MathF.Floor(x);
 
-    /// <summary>The ground, or the water over it: the sea, or a basin under a waterfall.</summary>
-    private float Surface(float x, float z)
-    {
-        float surface = MathF.Max(_terrain.Height(x, z), TerrainField.WaterLevel);
-        if (_terrain.InPond(x, z, 1f) && _terrain.PondAt(x, z, out var pond)) surface = MathF.Max(surface, pond.Surface);
-        return surface;
-    }
+    /// <summary>The ground, or the water over it.</summary>
+    private float Surface(float x, float z) => MathF.Max(_terrain.Height(x, z), TerrainField.WaterLevel);
 
     private bool TrySpawn(Vector3 player, float minDistance, float maxDistance, Func<float, float, float, bool> accept, out Vector3 position)
     {

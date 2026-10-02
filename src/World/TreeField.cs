@@ -61,8 +61,6 @@ public sealed class TreeField
     private readonly ConcurrentQueue<((int X, int Z) Key, TreeInstance[] Trees)> _done = new();
     private readonly List<(int X, int Z)> _batch = new();
     private readonly List<(int X, int Z)> _toDrop = new();
-    // Instances placed by others (the floating islands' trees, the paths' stones and arches), by source.
-    private readonly Dictionary<string, TreeInstance[]> _fixed = new();
 
     public int Version { get; private set; }
 
@@ -83,14 +81,7 @@ public sealed class TreeField
     /// <summary>Whether every cell around the player has been generated (none waiting on the thread pool).</summary>
     public bool Ready => _cells.Count > 0 && _pending.Count == 0;
 
-    public IEnumerable<TreeInstance> All => _cells.Values.SelectMany(c => c).Concat(_fixed.Values.SelectMany(f => f));
-
-    /// <summary>Replaces the instances from one outside source (they do not come from the cells).</summary>
-    public void SetFixedTrees(string source, IEnumerable<TreeInstance> trees)
-    {
-        _fixed[source] = trees.ToArray();
-        Version++;
-    }
+    public IEnumerable<TreeInstance> All => _cells.Values.SelectMany(c => c);
 
     public void Update(Vector3 player)
     {
@@ -151,13 +142,31 @@ public sealed class TreeField
             {
                 if (Vector3.DistanceSquared(tree.Position, origin) > (maxDistance + 5f) * (maxDistance + 5f)) continue;
                 if (TreeModels.YieldOf(tree.Variant, tree.Scale) is not { } yield) continue;
-                var (t, miss) = WorldObjects.ClosestToSegment(origin, direction, tree.Position, yield.PickHeight);
+                var (t, miss) = ClosestToSegment(origin, direction, tree.Position, yield.PickHeight);
                 if (t < 0 || t > nearest || miss > yield.PickRadius) continue;
                 nearest = t;
                 best = (tree, yield, t);
             }
         }
         return best;
+    }
+
+    /// <summary>
+    /// Closest approach between a ray and the vertical segment [bottom, bottom + height]:
+    /// the ray parameter there and the distance between the two.
+    /// </summary>
+    private static (float T, float Distance) ClosestToSegment(Vector3 origin, Vector3 direction, Vector3 bottom, float height)
+    {
+        var w = origin - bottom;
+        float b = direction.Y;           // dot(direction, up)
+        float d = Vector3.Dot(direction, w);
+        float e = w.Y;                   // dot(up, w)
+        float denom = 1 - b * b;         // |direction| = |up| = 1
+        float s = denom > 1e-5f ? Math.Clamp((e - b * d) / denom, 0, height) : Math.Clamp(e, 0, height);
+        float t = Vector3.Dot(bottom + new Vector3(0, s, 0) - origin, direction);
+        var onRay = origin + direction * MathF.Max(t, 0);
+        var onSegment = bottom + new Vector3(0, Math.Clamp(onRay.Y - bottom.Y, 0, height), 0);
+        return (t, Vector3.Distance(onRay, onSegment));
     }
 
     /// <summary>Takes a broken instance out of the world for good.</summary>
@@ -199,24 +208,6 @@ public sealed class TreeField
             }
         }
         return false;
-    }
-
-    /// <summary>Point lights for the glowing decorations (<see cref="TreeModels.GlowColor"/>) within <paramref name="radius"/>.</summary>
-    public IEnumerable<PointLight> GlowingLights(Vector3 center, float radius)
-    {
-        int reach = (int)MathF.Ceiling(radius / CellSize);
-        int cx = (int)MathF.Floor(center.X / CellSize), cz = (int)MathF.Floor(center.Z / CellSize);
-        for (int dz = -reach; dz <= reach; dz++)
-        for (int dx = -reach; dx <= reach; dx++)
-        {
-            if (!_cells.TryGetValue((cx + dx, cz + dz), out var trees)) continue;
-            foreach (var tree in trees)
-            {
-                if (TreeModels.GlowColor(tree.Variant) is not { } color) continue;
-                if (Vector3.DistanceSquared(tree.Position, center) > radius * radius) continue;
-                yield return new PointLight(tree.Position + new Vector3(0, TreeModels.GlowHeight(tree.Variant) * tree.Scale, 0), color * 1.1f * tree.Scale, 7f * tree.Scale + 3f);
-            }
-        }
     }
 
     /// <summary>
@@ -464,8 +455,6 @@ public sealed class TreeField
     /// <summary>Pushes a point (the player's feet) out of any tree trunk it overlaps.</summary>
     public void ResolveCollision(ref Vector3 position, float radius)
     {
-        foreach (var group in _fixed.Values)
-            foreach (var tree in group) PushOut(ref position, radius, tree);
         int cx = (int)MathF.Floor(position.X / CellSize), cz = (int)MathF.Floor(position.Z / CellSize);
         for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++)
@@ -560,9 +549,8 @@ public sealed class TreeField
         }
 
         AddDecorations(trees, cx, cz, random);
-        // Nothing grows in the ponds under the islands' waterfalls, or in the rock of the spires.
-        trees.RemoveAll(t => _terrain.InPond(t.Position.X, t.Position.Z, 1.5f)
-            || _terrain.SpireHeight(t.Position.X, t.Position.Z) > 0f);
+        // Nothing grows in the rock of the spires.
+        trees.RemoveAll(t => _terrain.SpireHeight(t.Position.X, t.Position.Z) > 0f);
         // What the player broke is gone for good.
         if (!_gathered.IsEmpty) trees.RemoveAll(t => _gathered.ContainsKey(t.Position));
         // No flowers or reeds through the floors.

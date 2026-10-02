@@ -52,6 +52,8 @@ non si ricava dal codice.
   si infrange. Le texture di rumore fini sembrano un "reticolato": evitarle.
 - Pioggia rara e spontanea, mai nella neve, rarissima nel deserto.
 - Un solo mondo procedurale con cinque biomi graduali (Deserto, Prateria, Colline, Isole, Innevato).
+- Isole volanti, cascate, onde frangenti, oggetti da raccogliere e cristalli giganti sono stati
+  tolti (ottobre 2026): non vanno rimessi senza che l'utente lo chieda.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto
@@ -59,4 +61,4 @@ non si ricava dal codice.
 - Il repository `yo-dem/Mine` su GitHub conserva tutta la storia e i rami precedenti
   (`first-version`, `terreno-realistico`, `alone`, `alone-build`, `alone-voxel`).
 - Questo repository (`yo-dem/Alone`, privato) parte dallo stato del 2 ottobre 2026, rinominato.
-- Il vecchio salvataggio in `Mine/salvataggio.json` viene copiato una volta in `Alone/`.
+- I salvataggi vecchi non contano più: il formato si può cambiare senza preoccuparsi di loro.

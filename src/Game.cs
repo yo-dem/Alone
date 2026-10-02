@@ -16,7 +16,6 @@ public sealed class Game : IDisposable
     private const float BuildReach = 8f;
     private const double AutosaveSeconds = 20;
     private const int TestStock = 100;
-    private const float ObjectDrawDistance = 350f;
     private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
     private const float FastTimeScale = 60f;     // holding T speeds up the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
@@ -35,16 +34,12 @@ public sealed class Game : IDisposable
     private TreeField _treeField = null!;
     private TreeRenderer _trees = null!;
     private ObjectRenderer _objectRenderer = null!;
-    private WorldObjects _objects = null!;
     private Crosshair _crosshair = null!;
     private SkyRenderer _sky = null!;
     private RippleSim _rippleSim = null!;
     private ShadowMap _shadowMap = null!;
     private TerrainField _terrainField = null!;
     private TerrainRenderer _terrain = null!;
-    private IslandField _islands = null!;
-    private IslandRenderer _islandRenderer = null!;
-    private WaterfallRenderer _waterfalls = null!;
     private SeaFloorMap _seaFloor = null!;
     private GroundMap _groundMap = null!;
     private Ground _ground = null!;
@@ -86,7 +81,6 @@ public sealed class Game : IDisposable
     private double _lastScrollAt = double.NegativeInfinity, _lastScrollStepAt = double.NegativeInfinity;
     private int _scrollSign;
     private Resource? Held => _inventory[_slot]?.Resource;
-    private WorldObject? _aimed; // the object under the crosshair, within reach
 
     // Gathering: what is aimed at, and how long the button has been held on it.
     private (TreeInstance Tree, TreeModels.Yield Yield, float Distance)? _gatherTarget;
@@ -331,38 +325,21 @@ public sealed class Game : IDisposable
         return fallback ?? Vector2.Zero;
     }
 
-    /// <summary>
-    /// Builds everything that depends on the shape of the world (terrain, grass, trees, islands,
-    /// objects, creatures) for <see cref="WorldPreset.Current"/>, disposing the previous world.
-    /// </summary>
+    /// <summary>Builds everything that depends on the shape of the world (terrain, grass, trees, blocks, creatures).</summary>
     private void BuildWorld()
     {
-        _terrain?.Dispose();
-        _grass?.Dispose();
-        _trees?.Dispose();
-        _islandRenderer?.Dispose();
-        _waterfalls?.Dispose();
-        _seaFloor?.Dispose();
-        _groundMap?.Dispose();
-        _blockRenderer?.Dispose();
-        _cubes?.Dispose();
-
         _terrainField = new TerrainField(seed: 1337);
         _terrain = new TerrainRenderer(_gl, _terrainField);
-        _objects = new WorldObjects(_terrainField, seed: 1337);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, seed: 1337);
         _trees = new TreeRenderer(_gl);
-        _islands = new IslandField(_terrainField, seed: 1337);
-        _islandRenderer = new IslandRenderer(_gl);
-        _waterfalls = new WaterfallRenderer(_gl);
         _seaFloor = new SeaFloorMap(_gl, _terrainField);
         _groundMap = new GroundMap(_gl, TerrainShaders.GroundMapFragment);
         _blocks = new Blocks(_terrainField);
         _blockRenderer = new BlockRenderer(_gl);
         _debris = new Debris();
         _cubes = new CubeRenderer(_gl);
-        _ground = new Ground(_terrainField, _islands, _blocks);
+        _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
@@ -386,13 +363,12 @@ public sealed class Game : IDisposable
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>
     private void LoadWorldState()
     {
-        if (!_save.Options.SaveWorld || !_save.Worlds.TryGetValue(WorldPreset.Current.Name, out var world)) return;
+        if (!_save.Options.SaveWorld || _save.World is not { } world) return;
         _blocks.Load(world.Blocks);
         _blocks.LoadDug(world.Dug);
         _blocks.LoadGrass(world.TornGrass, world.PlantedGrass);
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _debris.Load(world.Drops);
-        _objects.Load(world.TakenObjects, world.PlacedObjects);
     }
 
     /// <summary>
@@ -424,20 +400,12 @@ public sealed class Game : IDisposable
         _blocks.Add(new BlockPos(x0 + 3, floor + Blocks.Tall, z0 + 3), Resource.Crystal);
     }
 
-    /// <summary>Writes the inventory and this world's changes to the save file.</summary>
+    /// <summary>Writes the inventory and the world's changes to the save file.</summary>
     private void SaveState()
     {
         _save.Slots = _inventory.Save();
-        if (!_save.Options.SaveWorld)
-        {
-            // Nothing of the worlds is kept: the next start finds them as they were generated.
-            _save.Worlds.Clear();
-            SaveGame.Write(_save);
-            _dirty = false;
-            _sinceSave = 0;
-            return;
-        }
-        _save.Worlds[WorldPreset.Current.Name] = new WorldSave
+        // With world saving off nothing of the world is kept: the next start finds it as it was generated.
+        _save.World = !_save.Options.SaveWorld ? null : new WorldSave
         {
             Blocks = _blocks.Save(),
             Dug = _blocks.SaveDug(),
@@ -445,8 +413,6 @@ public sealed class Game : IDisposable
             PlantedGrass = _blocks.SavePlanted(),
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             Drops = _debris.Save(),
-            TakenObjects = _objects.SaveTaken(),
-            PlacedObjects = _objects.SavePlaced(),
         };
         SaveGame.Write(_save);
         _dirty = false;
@@ -487,11 +453,6 @@ public sealed class Game : IDisposable
         SkyRenderer.Lightning = _weather.Lightning;
         SkyRenderer.LightningBolt = new Vector2(_weather.LightningAzimuth, _weather.LightningSeed);
 
-        int islandVersion = _islands.Version;
-        _islands.Update(_player.Position);
-        if (_islands.Version != islandVersion) _treeField.SetFixedTrees("islands", _islands.Trees);
-        _islandRenderer.Update(_islands);
-        _waterfalls.Update(_islands);
         _seaFloor.Update(_player.Eye);
         _treeField.Update(_player.Position);
         _treeField.ResolveCollision(ref _player.Position, 0.35f);
@@ -499,7 +460,6 @@ public sealed class Game : IDisposable
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
-        _objects.Update(_player.Position);
         _creatures.Update(_player.Position, _dayCycle.Sample(), dt);
         _creatureRenderer.Update(_creatures);
         UpdateRipples();
@@ -537,13 +497,11 @@ public sealed class Game : IDisposable
     }
 
     /// <summary>
-    /// What is under the crosshair: in building mode, where the piece in hand would go and the piece
-    /// that would be taken apart; otherwise the nearest crystal or gatherable thing in reach (not
-    /// through the ground or a wall).
+    /// What is under the crosshair: where a block of the material in hand would go, and the block,
+    /// tree or grassy tile in reach that would be broken (not through the ground or a wall).
     /// </summary>
     private void Aim()
     {
-        _aimed = null;
         _gatherTarget = null;
         _plan = null;
         _aimedBlock = null;
@@ -560,13 +518,11 @@ public sealed class Game : IDisposable
             limit = block.Distance;
             _aimedBlock = block;
         }
-        _aimed = _objects.Pick(eye, look, limit, out float objectDistance);
-        if (_aimed is not null) _aimedBlock = null;
-        _gatherTarget = _treeField.Pick(eye, look, objectDistance);
-        if (_gatherTarget is not null) (_aimed, _aimedBlock) = (null, null);
+        _gatherTarget = _treeField.Pick(eye, look, limit);
+        if (_gatherTarget is not null) _aimedBlock = null;
         // Nothing else aimed at: the tile under the crosshair can be mown if any of it holds grass
         // (as far as seeds can be thrown, and not past a tree).
-        if (_gatherTarget is null && _aimed is null && _aimedBlock is null && AimedTile() is { } tile
+        if (_gatherTarget is null && _aimedBlock is null && AimedTile() is { } tile
             && _treeField.Pick(eye, look, tile.Distance) is null
             && Blocks.TileColumns(tile.Center.X, tile.Center.Z).Any(c => GrassAt(c.X, c.Z)))
             _mowTarget = tile.Center;
@@ -618,7 +574,6 @@ public sealed class Game : IDisposable
     /// </summary>
     private bool GrassAt(Vector3 p)
     {
-        if (_terrainField.InPond(p.X, p.Z, 0.5f)) return false;
         float growth = _blocks.GrassGrowth(p.X, p.Z);
         if (_blocks.Planted(p.X, p.Z)) return growth > 0f; // even just sown (it gives its seed back)
         if (growth <= 0.2f) return false;
@@ -645,7 +600,7 @@ public sealed class Game : IDisposable
     private bool Plantable(int x, int z)
     {
         float cx = x + 0.5f, cz = z + 0.5f, y = _terrainField.Height(cx, cz);
-        return y > TerrainField.WaterLevel + 0.3f && !_terrainField.InPond(cx, cz, 1f) && _terrainField.SpireHeight(cx, cz) <= 0f
+        return y > TerrainField.WaterLevel + 0.3f && _terrainField.SpireHeight(cx, cz) <= 0f
             && !GrassAt(x, z);
     }
 
@@ -694,15 +649,15 @@ public sealed class Game : IDisposable
     }
 
     /// <summary>
-    /// Holding the left button on a tree, a rock, a crystal (a cluster or a small one) or a block hits it: chips fly off where the blow
-    /// lands, and after a moment it breaks, bursting into chips and cubes of its material (a block
-    /// gives itself back) that fall around and wait to be picked up (see <see cref="Debris"/>).
-    /// Trees, rocks and crystals never come back.
+    /// Holding the left button on a tree, a palm, a block or a grassy tile hits it: chips fly off
+    /// where the blow lands, and after a moment it breaks, bursting into chips and cubes of its
+    /// material (a block gives itself back) that fall around and wait to be picked up (see
+    /// <see cref="Debris"/>). Trees never come back.
     /// </summary>
     private void Gather(float dt)
     {
         bool holding = _mouseCaptured && IntroOver && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt);
-        object? key = _gatherTarget?.Tree ?? _aimed ?? (object?)_aimedBlock?.Block
+        object? key = _gatherTarget?.Tree ?? (object?)_aimedBlock?.Block
             ?? (_mowTarget is { } aimedGrass ? new MowKey((int)MathF.Floor(aimedGrass.X), (int)MathF.Floor(aimedGrass.Z)) : null);
         if (!holding || key is null)
         {
@@ -724,12 +679,6 @@ public sealed class Game : IDisposable
         {
             (chip, chip2, seconds) = (target.Yield.Chip, target.Yield.Chip2, target.Yield.Seconds);
             hit = _player.Eye + look * MathF.Max(target.Distance - target.Yield.PickRadius * 0.3f, 0.3f);
-        }
-        else if (_aimed is { } small)
-        {
-            var yield = TreeModels.SmallCrystal;
-            (chip, chip2, seconds) = (yield.Chip, yield.Chip2, yield.Seconds);
-            hit = small.Position + new Vector3(0, yield.PickHeight * 0.5f, 0) - look * 0.1f;
         }
         else if (_aimedBlock is { } block)
         {
@@ -764,15 +713,6 @@ public sealed class Game : IDisposable
             _debris.Burst(tree.Position, yield.PickHeight * 1.5f, yield.PickRadius * 1.5f, 40 + 10 * Math.Min(yield.Amount.Count, 8), chip, chip2);
             _debris.Spill(yield.Amount.Resource, Math.Min(yield.Amount.Count, 32), tree.Position, MathF.Min(yield.PickHeight, 3f));
             _treeField.Gather(tree);
-        }
-        else if (_aimed is { } small)
-        {
-            // A small crystal shatters into a couple of crystal cubes.
-            var yield = TreeModels.SmallCrystal;
-            _debris.Burst(small.Position, yield.PickHeight, yield.PickRadius, 20, chip, chip2);
-            _debris.Spill(yield.Amount.Resource, yield.Amount.Count, small.Position, yield.PickHeight);
-            _objects.Remove(small);
-            _aimed = null;
         }
         else if (_mowTarget is { } mown)
         {
@@ -902,7 +842,7 @@ public sealed class Game : IDisposable
 
         _profiler.BeginFrame();
         // The terrain's slow materials around the camera (redrawn only after moving far).
-        _groundMap.Update(eye, shader => shader.Set("uColorVariety", WorldPreset.Current.ColorVariety));
+        _groundMap.Update(eye);
 
         // While the opening's black covers the whole screen the world is not drawn at all: it
         // could not be seen, and drawing it while it is being built took the frames down to a
@@ -921,7 +861,7 @@ public sealed class Game : IDisposable
         _profiler.Section("ombre");
         var atmosphere = _dayCycle.Sample();
         float time = (float)_time;
-        _lightCount = _objects.CollectLights(eye, time, _lights, _treeField.GlowingLights(eye, 80f).Concat(_treeField.FlowerLights(eye)).Concat(_waterfalls.Lights(eye)).Concat(_blocks.Lights(eye, 40f)));
+        _lightCount = CollectLights(eye);
         var shadowCenter = _player.Position;
         if (On("shadow")) _shadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
         {
@@ -930,14 +870,7 @@ public sealed class Game : IDisposable
             _trees.DrawShadowCasters();
             _shadowMap.SetInstanced(false);
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
-            _islandRenderer.Draw(); // floating islands throw their shadows on the land
             _blockRenderer.Draw();
-            foreach (var obj in _objects.All)
-            {
-                if (Vector3.DistanceSquared(obj.Position, shadowCenter) > ShadowMap.Radius * ShadowMap.Radius) continue;
-                _shadowMap.SetCasterModel(ObjectRenderer.ModelMatrix(obj));
-                _objectRenderer.Draw(obj.Kind);
-            }
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();
@@ -974,29 +907,14 @@ public sealed class Game : IDisposable
         SetWorldUniforms(_terrainShader, view * projection, eye, atmosphere, time);
         if (On("terrain")) _terrain.Draw(eye, look);
 
-        _profiler.Section("oggetti+creature+isole");
-        SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
-        foreach (var obj in _objects.All)
-        {
-            if (Vector3.DistanceSquared(obj.Position, eye) > ObjectDrawDistance * ObjectDrawDistance) continue;
-            _objectShader.Set("uModel", ObjectRenderer.ModelMatrix(obj));
-            _objectShader.Set("uGlow", WorldObjects.Glow(obj, time));
-            _objectShader.Set("uHighlight", ReferenceEquals(obj, _aimed) ? 1f : 0f);
-            _objectRenderer.Draw(obj.Kind);
-        }
-
+        _profiler.Section("creature+blocchi");
         // Butterflies, birds and fish (fish before the water, which then refracts them).
         SetWorldUniforms(_creatureShader, view * projection, eye, atmosphere, time);
         _creatureRenderer.Draw(_creatureShader);
 
-        // Floating islands use the object shader, their vertices already in world space.
-        _objectShader.Use();
+        // What the player built (and the rock spires): crystal blocks glow steadily.
+        SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
-        _objectShader.Set("uGlow", 1f + 0.15f * MathF.Sin(time * 1.3f));
-        _objectShader.Set("uHighlight", 0f);
-        _islandRenderer.Draw();
-        // What the player built: crystal blocks glow steadily.
-        _objectShader.Set("uGlow", 1f);
         _blockRenderer.Draw();
         _blockRenderer.DrawFar(_blocks);
 
@@ -1006,8 +924,6 @@ public sealed class Game : IDisposable
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
-            _cubeShader.Set("uGlow", 1f);
-            _cubeShader.Set("uHighlight", 0f);
             _cubes.Draw(_cubeList);
         }
 
@@ -1057,15 +973,11 @@ public sealed class Game : IDisposable
         _waterShader.Set("uRippleOrigin", _rippleSim.Origin);
         if (On("water")) _water.Draw();
 
-        // Glass: glass blocks, the glass cubes lying around, the translucent crystals.
+        // Glass: glass blocks and the glass cubes lying around.
         _profiler.Section("vetro");
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
-        _objectShader.Set("uGlow", 1f);
-        _objectShader.Set("uHighlight", 0f);
         _objectShader.Set("uGlass", 1f);
-        SetWorldUniforms(_treeShader, view * projection, eye, atmosphere, time);
-        _treeShader.Set("uGlass", 1f);
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -1081,24 +993,16 @@ public sealed class Game : IDisposable
                 _cubeShader.Use();
                 _cubes.DrawGlass();
             }
-            _treeShader.Use();
-            if (On("trees")) _trees.Draw(look, FieldOfView, (float)size.X / size.Y, translucent: true);
             GlassBackFacesDone();
         }
         EndGlass();
         _objectShader.Use();
         _objectShader.Set("uGlass", 0f);
-        _treeShader.Use();
-        _treeShader.Set("uGlass", 0f);
         if (_cubeList.Count > 0)
         {
             _cubeShader.Use();
             _cubeShader.Set("uGlass", 0f);
         }
-
-        // The islands' waterfalls and their ponds: translucent and glowing, over everything opaque.
-        _profiler.Section("cascate");
-        if (On("falls")) _waterfalls.Draw(view * projection, eye, atmosphere.Night, time, 2f * MathF.Tan(FieldOfView / 2) / _post.SceneHeight);
 
         _profiler.Section("pulviscolo+pioggia");
         float heightAboveGround = eye.Y - _ground.Height(eye.X, eye.Z, eye.Y);
@@ -1199,8 +1103,6 @@ public sealed class Game : IDisposable
         _gl.Clear(ClearBufferMask.DepthBufferBit);
         _objectShader.Use();
         _objectShader.Set("uModel", local * cameraToWorld);
-        _objectShader.Set("uGlow", 1f);
-        _objectShader.Set("uHighlight", 0f);
         _objectShader.Set("uSnowless", 1f);
         _objectRenderer.DrawItem(resource);
         if (!_objectRenderer.HasGlass(resource))
@@ -1336,11 +1238,10 @@ public sealed class Game : IDisposable
 
         // How far the blow has got, while breaking something (nothing is named: the world speaks for itself).
         float centerX = width / 2f;
-        if (_gathering is not null && _gathering is not MowKey && (_gatherTarget is not null || _aimedBlock is not null || _aimed is not null))
+        if (_gathering is not null && _gathering is not MowKey && (_gatherTarget is not null || _aimedBlock is not null))
         {
             var blockMaterial = _aimedBlock is { } aimedBlock ? _blocks.At(aimedBlock.Block) ?? Resource.Wood : Resource.Wood;
-            var yield = _gatherTarget?.Yield ?? (_aimed is not null ? TreeModels.SmallCrystal : (TreeModels.Yield?)null);
-            float seconds = yield?.Seconds ?? BreakSeconds(blockMaterial);
+            float seconds = _gatherTarget?.Yield.Seconds ?? BreakSeconds(blockMaterial);
             float done = Math.Clamp(_gatherProgress / seconds, 0f, 1f);
             float y = height / 2f + 12 * s, barWidth = 50 * s;
             _hud.Rect(centerX - barWidth / 2, y, barWidth, 2 * s, new Vector4(0f, 0f, 0f, 0.5f));
@@ -1401,6 +1302,16 @@ public sealed class Game : IDisposable
         }
     }
 
+    /// <summary>The nearest point lights (of the flowers born of light, the crystal and glowstone blocks) into _lights.</summary>
+    private int CollectLights(Vector3 eye)
+    {
+        int count = 0;
+        foreach (var light in _treeField.FlowerLights(eye).Concat(_blocks.Lights(eye, 40f))
+                     .OrderBy(l => Vector3.DistanceSquared(l.Position, eye)).Take(_lights.Length))
+            _lights[count++] = light;
+        return count;
+    }
+
     /// <summary>Binds a world shader and sets everything it needs for this frame.</summary>
     private void SetWorldUniforms(Shader shader, Matrix4x4 viewProjection, Vector3 eye, in Atmosphere atmosphere, float time)
     {
@@ -1409,7 +1320,6 @@ public sealed class Game : IDisposable
         SkyRenderer.SetUniforms(shader, atmosphere, time, (float)_dayCycle.Elapsed);
         shader.Set("uViewProj", viewProjection);
         shader.Set("uCameraPos", eye);
-        shader.Set("uColorVariety", WorldPreset.Current.ColorVariety);
         // The ground map: the terrain's materials, and the snowy lands for every shader's snow.
         shader.Set("uGroundMap", GroundMap.Unit);
         shader.Set("uGroundMapOrigin", float.IsNaN(_groundMap.Origin.X) ? new Vector2(1e9f) : _groundMap.Origin);
@@ -1430,7 +1340,6 @@ public sealed class Game : IDisposable
         // (far spires turn to pale silhouettes, and the world's edge softens).
         shader.Set("uVeil", 0.85f);
         shader.Set("uVeilStart", 300f);
-        shader.Set("uVeilHeight", 0f);
         shader.Set("uMistDensity", float.Lerp(0.0012f, 0.0025f, atmosphere.Haze) * (1f + 2.5f * MathF.Max(_weather.Rain, _weather.Snow) + 6f * _weather.Blizzard + _weather.Storm)); // more at dawn, dusk, in rain and snow
         shader.Set("uShadowMap", 0);
         shader.Set("uShadowTexel", 1f / ShadowMap.Size);
@@ -1628,8 +1537,6 @@ public sealed class Game : IDisposable
         _cubes?.Dispose();
         _cubeShader?.Dispose();
         _terrain?.Dispose();
-        _islandRenderer?.Dispose();
-        _waterfalls?.Dispose();
         _seaFloor?.Dispose();
         _groundMap?.Dispose();
         _cloudNoise?.Dispose();
