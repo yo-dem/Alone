@@ -56,6 +56,19 @@ public sealed unsafe class Shader : IDisposable
     public void Set(string name, Vector3 value) => _gl.Uniform3(Location(name), value.X, value.Y, value.Z);
     public void Set(string name, Vector4 value) => _gl.Uniform4(Location(name), value.X, value.Y, value.Z, value.W);
 
+    /// <summary>Sets the first elements of a uniform array (<paramref name="name"/> without brackets) at once.</summary>
+    public void Set(string name, ReadOnlySpan<Vector3> values)
+    {
+        if (values.IsEmpty) return;
+        fixed (Vector3* p = values) _gl.Uniform3(Location(name), (uint)values.Length, (float*)p);
+    }
+
+    public void Set(string name, ReadOnlySpan<float> values)
+    {
+        if (values.IsEmpty) return;
+        fixed (float* p = values) _gl.Uniform1(Location(name), (uint)values.Length, p);
+    }
+
     // System.Numerics matrices are row-major with row vectors; uploading them
     // untransposed gives GLSL the equivalent column-vector matrix.
     public void Set(string name, Matrix4x4 value) => _gl.UniformMatrix4(Location(name), 1, false, (float*)&value);

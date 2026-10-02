@@ -862,14 +862,23 @@ public sealed class Blocks
 
     public static readonly Vector3 CrystalLight = new(0.66f, 0.46f, 1.0f);
 
-    /// <summary>The nearest crystal and glowstone blocks within <paramref name="radius"/> (at most <paramref name="max"/>), as point lights.</summary>
-    public IEnumerable<PointLight> Lights(Vector3 center, float radius, int max = 6) => _crystals
-        .Select(p => (Position: p, Color: CrystalLight * 1.5f))
-        .Concat(_glowstones.Select(g => (Position: g.Key, Color: GlowstoneColors[g.Value] * 1.3f)))
-        .Where(l => Vector3.DistanceSquared(l.Position.Center, center) < radius * radius)
-        .OrderBy(l => Vector3.DistanceSquared(l.Position.Center, center))
-        .Take(max)
-        .Select(l => new PointLight(l.Position.Center, l.Color, 7f));
+    /// <summary>Adds the nearest crystal and glowstone blocks within <paramref name="radius"/> (at most <paramref name="max"/>) as point lights.</summary>
+    public void Lights(Vector3 center, float radius, List<PointLight> into, int max = 6)
+    {
+        _lightScratch.Clear();
+        foreach (var p in _crystals) Consider(p, CrystalLight * 1.5f);
+        foreach (var (p, color) in _glowstones) Consider(p, GlowstoneColors[color] * 1.3f);
+        _lightScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+        for (int i = 0; i < Math.Min(max, _lightScratch.Count); i++) into.Add(_lightScratch[i].Light);
+
+        void Consider(BlockPos p, Vector3 color)
+        {
+            float d = Vector3.DistanceSquared(p.Center, center);
+            if (d < radius * radius) _lightScratch.Add((d, new PointLight(p.Center, color, 7f)));
+        }
+    }
+
+    private readonly List<(float Distance, PointLight Light)> _lightScratch = new();
 }
 
 /// <summary>An axis-aligned box in world space.</summary>

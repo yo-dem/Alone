@@ -65,7 +65,11 @@ public sealed class Game : IDisposable
     private readonly List<DebrisCube> _cubeList = new();
     private readonly Player _player = new();
     private readonly DayCycle _dayCycle = new();
-    private readonly PointLight[] _lights = new PointLight[TerrainShaders.MaxPointLights];
+    // The point lights sent this frame (CollectLights), as the shaders' uniform arrays.
+    private readonly List<PointLight> _lightCandidates = new();
+    private readonly Vector3[] _pointPos = new Vector3[TerrainShaders.MaxPointLights];
+    private readonly Vector3[] _pointColor = new Vector3[TerrainShaders.MaxPointLights];
+    private readonly float[] _pointRadius = new float[TerrainShaders.MaxPointLights];
     private int _lightCount;
 
     // Inventory: the slots of materials the player carries, and which slot is in hand.
@@ -975,12 +979,12 @@ public sealed class Game : IDisposable
 
         // Glass: glass blocks and the glass cubes lying around.
         _profiler.Section("vetro");
-        SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
-        _objectShader.Set("uModel", Matrix4x4.Identity);
+        // (The object and cube shaders keep this frame's world uniforms, set for the blocks and cubes.)
+        _objectShader.Use();
         _objectShader.Set("uGlass", 1f);
         if (_cubeList.Count > 0)
         {
-            SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
+            _cubeShader.Use();
             _cubeShader.Set("uGlass", 1f);
         }
         BeginGlass();
@@ -1302,13 +1306,16 @@ public sealed class Game : IDisposable
         }
     }
 
-    /// <summary>The nearest point lights (of the flowers born of light, the crystal and glowstone blocks) into _lights.</summary>
+    /// <summary>The nearest point lights (of the flowers born of light, the crystal and glowstone blocks), into the uniform arrays.</summary>
     private int CollectLights(Vector3 eye)
     {
-        int count = 0;
-        foreach (var light in _treeField.FlowerLights(eye).Concat(_blocks.Lights(eye, 40f))
-                     .OrderBy(l => Vector3.DistanceSquared(l.Position, eye)).Take(_lights.Length))
-            _lights[count++] = light;
+        _lightCandidates.Clear();
+        _treeField.FlowerLights(eye, _lightCandidates);
+        _blocks.Lights(eye, 40f, _lightCandidates);
+        _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
+        int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
+        for (int i = 0; i < count; i++)
+            (_pointPos[i], _pointColor[i], _pointRadius[i]) = (_lightCandidates[i].Position, _lightCandidates[i].Color, _lightCandidates[i].Radius);
         return count;
     }
 
@@ -1346,12 +1353,9 @@ public sealed class Game : IDisposable
         shader.Set("uShadowBias", ShadowMap.DepthBias);
         shader.Set("uLightViewProj", _shadowMap.LightViewProjection);
         shader.Set("uPointCount", _lightCount);
-        for (int i = 0; i < _lightCount; i++)
-        {
-            shader.Set($"uPointPos[{i}]", _lights[i].Position);
-            shader.Set($"uPointColor[{i}]", _lights[i].Color);
-            shader.Set($"uPointRadius[{i}]", _lights[i].Radius);
-        }
+        shader.Set("uPointPos", _pointPos.AsSpan(0, _lightCount));
+        shader.Set("uPointColor", _pointColor.AsSpan(0, _lightCount));
+        shader.Set("uPointRadius", _pointRadius.AsSpan(0, _lightCount));
     }
 
     private void OnFramebufferResize(Vector2D<int> size)

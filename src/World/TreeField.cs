@@ -211,11 +211,11 @@ public sealed class TreeField
     }
 
     /// <summary>
-    /// Coloured lights of the nearest flowers born of light (at most <paramref name="max"/>, within
-    /// <paramref name="radius"/>). Each fades out toward a cutoff that moves smoothly with the
+    /// Adds the coloured lights of the nearest flowers born of light (at most <paramref name="max"/>,
+    /// within <paramref name="radius"/>) to <paramref name="into"/>. Each fades out toward a cutoff that moves smoothly with the
     /// distance of the first flower left out, so lights never pop as the player walks.
     /// </summary>
-    public List<PointLight> FlowerLights(Vector3 center, float radius = 14f, int max = 8)
+    public void FlowerLights(Vector3 center, List<PointLight> into, float radius = 14f, int max = 8)
     {
         _flowerScratch.Clear();
         int reach = (int)MathF.Ceiling(radius / CellSize);
@@ -233,7 +233,6 @@ public sealed class TreeField
         }
         _flowerScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         float cutoff = _flowerScratch.Count > max ? _flowerScratch[max].Distance : radius;
-        var lights = new List<PointLight>(max);
         for (int i = 0; i < Math.Min(max, _flowerScratch.Count); i++)
         {
             var (d, tree) = _flowerScratch[i];
@@ -241,9 +240,8 @@ public sealed class TreeField
             float fade = t * t * (3 - 2 * t);
             if (fade <= 0f) continue;
             var color = TreeModels.FlowerLight(tree.Variant)!.Value;
-            lights.Add(new PointLight(tree.Position + new Vector3(0, 0.8f * tree.Scale, 0), color * 0.7f * fade, 4f * tree.Scale));
+            into.Add(new PointLight(tree.Position + new Vector3(0, 0.8f * tree.Scale, 0), color * 0.7f * fade, 4f * tree.Scale));
         }
-        return lights;
     }
 
     private readonly List<(float Distance, TreeInstance Tree)> _flowerScratch = new();
