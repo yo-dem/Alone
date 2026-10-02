@@ -100,6 +100,25 @@ stormi come gli uccelli; bloom e foschia fanno metà del lavoro).
   la mongolfiera) e scendono in picchiata a colpire.
 - La minaccia naturale del volo: rendono il cielo un luogo da attraversare con cura.
 
+### Animali e creature animate (da valutare)
+
+L'utente vorrebbe anche piccole creature in carne e ossa (polli, topi giganti...), a costo di
+più lavoro. Strada proposta, da provare **prima di decidere** se restare su questo motore o
+passare a uno esistente (Godot 4 con C# sarebbe la scelta):
+- importare modelli animati in **glTF** (`.glb`, con SharpGLTF o Assimp di Silk.NET), con
+  animazione scheletrica nel vertex shader, ossa in una texture per disegnarne tante in
+  istanza, ombre e luce del mondo dallo shader degli oggetti;
+- modelli gratuiti e CC0 già animati (per esempio gli animali low-poly di Quaternius), con i
+  colori portati nella palette del mondo;
+- per creature semplici, in alternativa, animazione procedurale senza scheletro (come pesci e
+  farfalle).
+
+**La prova** (rimandata: prima l'utente vuole consolidare il resto): un pollo da un `.glb` che
+cammina, si ferma e becca sul terreno, poi qualche decina, misurandone il costo. Se va liscia
+(qualche giorno di lavoro), la strada è questa; se diventa macchinosa, valutare Godot. Opinione
+di partenza: restare qui, perché il look (terreno, acqua, cielo) è la parte più difficile da
+rifare, mentre animazioni, audio e rete sono pezzi delimitati da aggiungere.
+
 ## Morte e risveglio
 
 - Si muore quando la salute finisce.
@@ -196,3 +215,4 @@ venire alla tappa 1 con una salute minima.
 - Come si trovano i relitti: visibili da lontano (una luce, una sagoma), indizi, o esplorando.
 - Il materiale dello scafo antico: i materiali di oggi o uno nuovo (metallo antico, da trovare).
 - Il multiplayer: in LAN, via internet con un indirizzo, o con un servizio di incontro.
+- Animali animati da modelli glTF qui, o passare a Godot: decide la prova del pollo (vedi Le creature).
