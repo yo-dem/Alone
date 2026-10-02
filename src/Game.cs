@@ -75,10 +75,12 @@ public sealed class Game : IDisposable
     // Inventory: the slots of materials the player carries, and which slot is in hand.
     private readonly Inventory _inventory = new();
     private int _slot;
-    // The wheel picks the slot one notch at a time. A trackpad sends a stream of small scroll events
-    // (and keeps sending them as the swipe coasts on), so after the first step of a gesture the next
-    // needs ScrollNotch of scrolling and at least ScrollInterval seconds since the last step; a pause
-    // of ScrollGestureGap (or scrolling the other way) starts a new gesture, which steps at once.
+    // The wheel picks the slot one notch at a time: a mouse wheel's notches come as whole numbers,
+    // each a step at once, however fast the wheel is rolled. A trackpad sends a stream of small,
+    // fractional scroll events (and keeps sending them as the swipe coasts on), so after the first
+    // step of a gesture the next needs ScrollNotch of scrolling and at least ScrollInterval seconds
+    // since the last step; a pause of ScrollGestureGap (or scrolling the other way) starts a new
+    // gesture, which steps at once.
     private const float ScrollNotch = 2.5f;
     private const double ScrollInterval = 0.18, ScrollGestureGap = 0.25;
     private float _scrollAccum;
@@ -1512,10 +1514,11 @@ public sealed class Game : IDisposable
     {
         if (!_mouseCaptured || !IntroOver || wheel.Y == 0) return;
         int sign = Math.Sign(wheel.Y);
+        bool notch = MathF.Abs(wheel.Y) >= 1f && wheel.Y == MathF.Round(wheel.Y); // a mouse wheel's
         bool newGesture = _time - _lastScrollAt > ScrollGestureGap || sign != _scrollSign;
         _lastScrollAt = _time;
         _scrollSign = sign;
-        if (newGesture) _scrollAccum = 0f;
+        if (newGesture || notch) _scrollAccum = 0f;
         else
         {
             _scrollAccum += MathF.Abs(wheel.Y);
