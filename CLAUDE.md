@@ -12,6 +12,8 @@ An exploration game with smooth, dreamlike landscapes (inspired by Journey, Stra
 
 Roadmap on this branch: 1) smooth terrain (done), 2) gathering and building with point lights (done; the objects to pick up, crystals, lanterns and torches, were removed), 3) instanced grass and procedural trees swaying in the wind (done), 4) post-processing (bloom, light shafts, grading), volumetric clouds, surreal elements (done). Then the **cosmic direction**, modelled on AI "cosmic purple beach" art the user shared: a violet/indigo/magenta world with cyan accents, a giant spiral galaxy, bioluminescence everywhere, dark silhouettes. The day/night cycle stays, but its brightest moment is a twilight. Phases: A) sky, palette and cycle (done), B) water with sky reflections and a bioluminescent shore (done), C) giant crystal clusters and glowing flowers (done), D) crystal stepping-stone paths (tried, removed: the stones could not be climbed), E) creatures (butterflies, birds, fish) and palms (done).
 
+The game being built on this engine (survival on the planet, creatures of light, ancient wrecks to repair, a ship and later a balloon, co-op up to 8 players) is described in `docs/DESIGN.md` (in Italian): its pillars, mechanics, stages and open questions.
+
 ## Commands
 
 ```
