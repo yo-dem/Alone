@@ -25,6 +25,8 @@ public sealed unsafe class GrassRenderer : IDisposable
     // more in the tall grass meadows (see GroundMaterials.TallGrass).
     private const float MinHeight = 0.6f;
     private const float MaxHeight = 1.45f, ThighHeight = 1.7f, GiantHeight = 2.6f;
+    // ...and in the short meadows (GroundMaterials.ShortGrass) between these.
+    private const float ShortMinHeight = 0.25f, ShortMaxHeight = 0.6f;
     // Blades per tuft, and tufts per clump (tufts crowd together, a hand's width apart).
     private const int MinTuft = 3, MaxTuft = 9, MaxTuftsPerClump = 3;
     private const float ClumpRadius = 0.3f;
@@ -217,7 +219,8 @@ public sealed unsafe class GrassRenderer : IDisposable
             var center = new Vector3(x0 + lx, y - 0.02f, z0 + lz);
             const float water = TerrainField.WaterLevel; // shores and shallows hold reed clumps instead (TreeField)
             bool planted = Planted?.Invoke(center.X, center.Z) == true;
-            if (!planted && keep > density) continue;
+            // (The clearings thin the meadows out by the same key, so they fray at their edges.)
+            if (!planted && keep > density * GroundMaterials.GrassCover(center.X, center.Z)) continue;
             if (!planted && (normalY < 0.6f || y < water + 1f)) continue; // certainly rock, sand or water: skip early
             if (!planted && GroundMaterials.GrassWeight(center, normalY) < 0.35f) continue;
             var color = GroundMaterials.GrassColor(center.X, center.Z);
@@ -226,6 +229,10 @@ public sealed unsafe class GrassRenderer : IDisposable
             float maxHeight = tall <= 0.5f
                 ? float.Lerp(MaxHeight, ThighHeight, tall * 2f)
                 : float.Lerp(ThighHeight, GiantHeight, (tall - 0.5f) * 2f);
+            // In the short meadows the tufts stay low, and more of them carpet the ground.
+            float low = GroundMaterials.ShortGrass(center.X, center.Z);
+            maxHeight = float.Lerp(maxHeight, ShortMaxHeight, low);
+            float minHeight = float.Lerp(MinHeight, ShortMinHeight, low);
             // A clump: a few tufts crowded together, kept on this terrain tile's flat top (so none
             // floats over or sinks under a neighbouring layer).
             float tileX0 = tile.X, tileZ0 = tile.Z, side = tile.Size;
@@ -240,13 +247,13 @@ public sealed unsafe class GrassRenderer : IDisposable
                 // (each leans the way it faces) and share the thinning key, so a whole tuft thins out
                 // together. The middle blades stand tallest and straightest, the outer ones bow out.
                 // Some tufts are short and spreading, carpeting the ground (fewer in tall meadows).
-                bool carpet = random.NextSingle() < 0.25f * (1f - tall);
+                bool carpet = random.NextSingle() < (0.25f + 0.25f * low) * (1f - tall);
                 float size = random.NextSingle();
                 int bladeCount = Math.Min(MinTuft + (int)((MaxTuft - MinTuft + 1) * size), MaxTuft);
                 float r = random.NextSingle();
                 float tuftHeight = carpet
                     ? CarpetMin + (CarpetMax - CarpetMin) * r
-                    : MinHeight + (maxHeight - MinHeight) * (0.6f * r + 0.4f * r * r);
+                    : minHeight + (maxHeight - minHeight) * (0.6f * r + 0.4f * r * r);
                 float thinning = random.NextSingle();
                 float spin = random.NextSingle() * MathF.Tau;
                 int tuftStart = blades.Count;

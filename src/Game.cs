@@ -586,7 +586,8 @@ public sealed class Game : IDisposable
         float growth = _blocks.GrassGrowth(p.X, p.Z);
         if (_blocks.Planted(p.X, p.Z)) return growth > 0f; // even just sown (it gives its seed back)
         if (growth <= 0.2f) return false;
-        return p.Y >= TerrainField.WaterLevel + 1f && GroundMaterials.GrassWeight(p, _terrainField.Normal(p.X, p.Z).Y) >= 0.3f;
+        return p.Y >= TerrainField.WaterLevel + 1f && GroundMaterials.GrassCover(p.X, p.Z) > 0.1f
+            && GroundMaterials.GrassWeight(p, _terrainField.Normal(p.X, p.Z).Y) >= 0.3f;
     }
 
     /// <summary>

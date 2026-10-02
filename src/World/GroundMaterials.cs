@@ -128,6 +128,33 @@ public static class GroundMaterials
         return SmoothStep(0.6f, 0.68f, v) * 0.5f + SmoothStep(0.74f, 0.8f, v) * 0.5f;
     }
 
+    /// <summary>
+    /// How much of the usual grass grows at (x, z): 1 on most of the meadows, thinning to nothing in
+    /// clearings a few tens of metres across scattered over them (bare ground among the grass).
+    /// (C#-only: the shader does not need it.)
+    /// </summary>
+    public static float GrassCover(float x, float z)
+    {
+        float v = Noise2(x * 0.022f, z * 0.022f, 15f) * 0.7f + Noise2(x * 0.07f, z * 0.07f, 16f) * 0.3f;
+        return SmoothStep(ClearingLow, ClearingHigh, v);
+    }
+
+    // The clearings: bare where the clearing noise is under ClearingLow, thin up to ClearingHigh.
+    private const float ClearingLow = 0.24f, ClearingHigh = 0.34f;
+
+    /// <summary>
+    /// Short grass meadows: 0 on ordinary ground, up to 1 where the grass stays below the knee
+    /// (between the tall meadows, never in them). (C#-only.)
+    /// </summary>
+    public static float ShortGrass(float x, float z)
+    {
+        float v = Noise2(x * 0.016f, z * 0.016f, 17f) * 0.7f + Noise2(x * 0.05f, z * 0.05f, 18f) * 0.3f;
+        return SmoothStep(ShortLow, ShortHigh, v) * (1f - SmoothStep(0f, 0.3f, TallGrass(x, z)));
+    }
+
+    // Short meadows where their noise exceeds ShortLow, fully short above ShortHigh.
+    private const float ShortLow = 0.55f, ShortHigh = 0.63f;
+
     /// <summary>How much of the ground is grass (1 on gentle, not-too-low ground; 0 on rock or sand, deserts included).</summary>
     public static float GrassWeight(Vector3 p, float normalY)
     {
