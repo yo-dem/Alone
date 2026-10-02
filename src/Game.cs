@@ -111,17 +111,20 @@ public sealed class Game : IDisposable
     private double _lastRainTap = double.NegativeInfinity, _lastSnowTap = double.NegativeInfinity;
     private bool _sprinting; // latched by double-tapping W, lasts until W is released
 
-    // The inventory stays in place while the player stands still, and slides out of the screen to
-    // the left once they have been on the move for InventoryMovingDelay seconds (faster than
-    // MovingSpeed), over InventoryOutSeconds; it comes back in place (over InventoryInSeconds) when
-    // they stop, and for InventoryHideDelay seconds when the wheel turns or something goes into the
-    // bag. _inventoryShown goes from 0 (out) to 1 (in place).
+    // The inventory stays in place while the player stands still or potters about, and slides out
+    // of the screen to the left (over InventoryOutSeconds) only once they have plainly been on the
+    // run for InventoryRunDelay seconds without a break (faster than RunningSpeed: walking,
+    // swimming, not sneaking); it comes back in place (over InventoryInSeconds) once they have
+    // kept slow (under SlowSpeed) for InventorySlowDelay seconds, and for InventoryHideDelay
+    // seconds when the wheel turns or something goes into the bag. _inventoryShown goes from 0
+    // (out) to 1 (in place).
     // Coming in it springs past its place and settles with little bounces; going out it draws back
     // first (see DrawHud).
     private const float InventoryHideDelay = 3f, InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
-    private const float InventoryMovingDelay = 1f, MovingSpeed = 0.4f;
+    private const float InventoryRunDelay = 2f, RunningSpeed = 3f, InventorySlowDelay = 5f, SlowSpeed = 1.5f;
     private double _inventoryUsedAt = double.NegativeInfinity;
-    private double _stillAt; // when the player was last standing still
+    private double _notRunningAt, _notSlowAt; // when the player was last not running, last not slow
+    private bool _onTheRun; // the inventory is put away
     private float _inventoryShown = 1f;
     private bool _inventoryEntering = true;
 
@@ -504,8 +507,12 @@ public sealed class Game : IDisposable
         if (_player.OnGround) _bobPhase += walk * dt * 1.2f;
         UpdateHeldSwap(dt);
         _toasts.RemoveAll(t => t.Until < _time);
-        if (new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() < MovingSpeed) _stillAt = _time;
-        bool inventoryWanted = _time - _stillAt < InventoryMovingDelay || _time - _inventoryUsedAt < InventoryHideDelay;
+        float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+        if (speed < RunningSpeed) _notRunningAt = _time;
+        if (speed > SlowSpeed) _notSlowAt = _time;
+        if (!_onTheRun && _time - _notRunningAt >= InventoryRunDelay) _onTheRun = true;
+        else if (_onTheRun && _time - _notSlowAt >= InventorySlowDelay) _onTheRun = false;
+        bool inventoryWanted = !_onTheRun || _time - _inventoryUsedAt < InventoryHideDelay;
         _inventoryEntering = inventoryWanted;
         _inventoryShown = inventoryWanted
             ? MathF.Min(1f, _inventoryShown + (float)deltaTime / InventoryInSeconds)
