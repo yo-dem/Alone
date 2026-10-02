@@ -244,6 +244,35 @@ public sealed class TreeField
         Version++;
     }
 
+    /// <summary>
+    /// The reed clump the view ray passes through nearest (within <paramref name="maxDistance"/>),
+    /// each aimed at as a vertical capsule as wide as its stems spread and as tall as they stand,
+    /// so the stems, the base or the ground under them all aim at it; and how far along the ray.
+    /// </summary>
+    public (TreeInstance Reed, float Distance)? PickReed(Vector3 origin, Vector3 direction, float maxDistance)
+    {
+        int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds);
+        (TreeInstance, float)? best = null;
+        float nearest = maxDistance;
+        var near = new List<TreeInstance[]> { PlantedNow() };
+        int reach = (int)MathF.Ceiling(maxDistance / CellSize);
+        int ox = (int)MathF.Floor(origin.X / CellSize), oz = (int)MathF.Floor(origin.Z / CellSize);
+        for (int dz = -reach; dz <= reach; dz++)
+        for (int dx = -reach; dx <= reach; dx++)
+            if (_cells.TryGetValue((ox + dx, oz + dz), out var cell)) near.Add(cell);
+        foreach (var trees in near)
+        foreach (var tree in trees)
+        {
+            if (tree.Variant != reeds || Vector3.DistanceSquared(tree.Position, origin) > (maxDistance + 6f) * (maxDistance + 6f)) continue;
+            // (The stems spread up to 0.9 m and lean out a little more; they stand 2 to 5 m tall.)
+            var (t, miss) = ClosestToSegment(origin, direction, tree.Position - new Vector3(0, 0.3f, 0), 3.5f * tree.Scale);
+            if (t < 0 || t > nearest || miss > 1.0f * tree.Scale) continue;
+            nearest = t;
+            best = (tree, t);
+        }
+        return best;
+    }
+
     /// <summary>The reed clumps standing in the square min..max (xz), torn up with the grass of a tile.</summary>
     public List<TreeInstance> ReedsIn(Vector2 min, Vector2 max)
     {

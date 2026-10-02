@@ -533,6 +533,13 @@ public sealed class Game : IDisposable
             && _treeField.Pick(eye, look, tile.Distance) is null
             && (TileHasGrass(tile.Center) || ReedsOn(tile.Center).Count > 0))
             _mowTarget = tile.Center;
+        // A reed clump is aimed at as a whole (its stems, its base, the ground under them; they
+        // spread over the tiles around its own), nearer than the ground or anything else aimed at:
+        // then its own tile is the one torn up.
+        if (_gatherTarget is null && _aimedBlock is null && _treeField.PickReed(eye, look, BuildReach) is var (reed, reedDistance)
+            && (!groundHit || reedDistance <= Vector3.Distance(eye, ground) + 0.5f) && _treeField.Pick(eye, look, reedDistance) is null
+            && (_blocks.Raycast(eye, look, reedDistance) is null))
+            _mowTarget = _terrainField.TileCenter(reed.Position.X, reed.Position.Z);
     }
 
     private void PlaceBlock(BlockPlan plan)
