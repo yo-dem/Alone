@@ -163,6 +163,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
     /// </summary>
     private float[] BuildVertices(int tx, int tz, int lod)
     {
+        if (lod == 0) return BuildFine(tx, tz);
         float size = TerrainField.TileSize * LodSteps[lod];
         int n = (int)(TileSize / size);
         float x0 = tx * TileSize, z0 = tz * TileSize;
@@ -179,31 +180,6 @@ public sealed unsafe class TerrainRenderer : IDisposable
         float H(int i, int j) => TerrainField.Layer(S(i, j));
 
         var v = new List<float>(n * n * 6 * FloatsPerVertex * 2);
-        void Vertex(Vector3 p, Vector3 normal, float slope, float ao)
-        {
-            v.Add(p.X); v.Add(p.Y); v.Add(p.Z);
-            v.Add(normal.X); v.Add(normal.Y); v.Add(normal.Z);
-            v.Add(slope); v.Add(ao);
-        }
-        // A quad a-b-c-d (in order around it), wound counter-clockwise seen from the normal's side.
-        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, float slope, float aoA, float aoB, float aoC, float aoD)
-        {
-            if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0)
-            {
-                (b, d) = (d, b);
-                (aoB, aoD) = (aoD, aoB);
-            }
-            Vertex(a, normal, slope, aoA); Vertex(b, normal, slope, aoB); Vertex(c, normal, slope, aoC);
-            Vertex(a, normal, slope, aoA); Vertex(c, normal, slope, aoC); Vertex(d, normal, slope, aoD);
-        }
-        // A vertical wall along one block edge, from `top` down to `bottom`, facing `normal`.
-        void Wall(Vector3 edgeA, Vector3 edgeB, float top, float bottom, Vector3 normal)
-        {
-            const float footShade = 0.55f;
-            Quad(edgeA with { Y = top }, edgeB with { Y = top }, edgeB with { Y = bottom }, edgeA with { Y = bottom },
-                normal, 0f, 1f, 1f, footShade, footShade);
-        }
-
         float skirt = size * 1.5f + 1f; // deep enough to cover a neighbour chunk at another level of detail
         for (int j = 0; j < n; j++)
         for (int i = 0; i < n; i++)
@@ -213,23 +189,145 @@ public sealed unsafe class TerrainRenderer : IDisposable
             float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * size), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * size);
             float slope = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
 
-            Quad(new(xa, h, za), new(xb, h, za), new(xb, h, zb), new(xa, h, zb), Vector3.UnitY, slope, 1, 1, 1, 1);
+            Quad(v, new(xa, h, za), new(xb, h, za), new(xb, h, zb), new(xa, h, zb), Vector3.UnitY, slope, 1, 1, 1, 1);
 
             // Walls toward +X and +Z neighbours, on the side of the lower block; on the chunk border
             // (all four sides) always, reaching down past the neighbour as a skirt.
             float hx = H(i + 1, j), hz = H(i, j + 1);
-            if (i == n - 1) Wall(new(xb, 0, za), new(xb, 0, zb), h, MathF.Min(h, hx) - skirt, Vector3.UnitX);
-            else if (h > hx) Wall(new(xb, 0, za), new(xb, 0, zb), h, hx, Vector3.UnitX);
-            else if (hx > h) Wall(new(xb, 0, za), new(xb, 0, zb), hx, h, -Vector3.UnitX);
+            if (i == n - 1) Wall(v, new(xb, 0, za), new(xb, 0, zb), h, MathF.Min(h, hx) - skirt, Vector3.UnitX);
+            else if (h > hx) Wall(v, new(xb, 0, za), new(xb, 0, zb), h, hx, Vector3.UnitX);
+            else if (hx > h) Wall(v, new(xb, 0, za), new(xb, 0, zb), hx, h, -Vector3.UnitX);
 
-            if (j == n - 1) Wall(new(xa, 0, zb), new(xb, 0, zb), h, MathF.Min(h, hz) - skirt, Vector3.UnitZ);
-            else if (h > hz) Wall(new(xa, 0, zb), new(xb, 0, zb), h, hz, Vector3.UnitZ);
-            else if (hz > h) Wall(new(xa, 0, zb), new(xb, 0, zb), hz, h, -Vector3.UnitZ);
+            if (j == n - 1) Wall(v, new(xa, 0, zb), new(xb, 0, zb), h, MathF.Min(h, hz) - skirt, Vector3.UnitZ);
+            else if (h > hz) Wall(v, new(xa, 0, zb), new(xb, 0, zb), h, hz, Vector3.UnitZ);
+            else if (hz > h) Wall(v, new(xa, 0, zb), new(xb, 0, zb), hz, h, -Vector3.UnitZ);
 
-            if (i == 0) Wall(new(xa, 0, za), new(xa, 0, zb), h, MathF.Min(h, H(i - 1, j)) - skirt, -Vector3.UnitX);
-            if (j == 0) Wall(new(xa, 0, za), new(xb, 0, za), h, MathF.Min(h, H(i, j - 1)) - skirt, -Vector3.UnitZ);
+            if (i == 0) Wall(v, new(xa, 0, za), new(xa, 0, zb), h, MathF.Min(h, H(i - 1, j)) - skirt, -Vector3.UnitX);
+            if (j == 0) Wall(v, new(xa, 0, za), new(xb, 0, za), h, MathF.Min(h, H(i, j - 1)) - skirt, -Vector3.UnitZ);
         }
         return v.ToArray();
+    }
+
+    // The finest tiles of the shores (TerrainField.TileAt) are a quarter of a terrain tile.
+    private const float Fine = TerrainField.TileSize / 4;
+
+    /// <summary>
+    /// The nearest detail level: every terrain tile as it is, the finer tiles along the shores
+    /// included (<see cref="TerrainField.TileAt"/>). The heights are laid out on a grid of the finest
+    /// tiles (with a ring around, for the border walls); each tile's top is one quad, and the walls
+    /// run along the grid lines wherever the heights on either side differ, merged into long stretches.
+    /// </summary>
+    private float[] BuildFine(int tx, int tz)
+    {
+        const float t = TerrainField.TileSize;
+        const int n = (int)(TileSize / t);        // terrain tiles across the chunk
+        const int f = (int)(TileSize / Fine);     // fine cells across the chunk
+        const int perTile = (int)(t / Fine);
+        float x0 = tx * TileSize, z0 = tz * TileSize;
+
+        // The smooth height at every tile centre, with a ring (slopes, and the ring of fine cells).
+        var smooth = new float[(n + 2) * (n + 2)];
+        for (int j = -1; j <= n; j++)
+        for (int i = -1; i <= n; i++)
+            smooth[(j + 1) * (n + 2) + (i + 1)] = _field.SmoothHeight(x0 + (i + 0.5f) * t, z0 + (j + 0.5f) * t);
+        float S(int i, int j) => smooth[(j + 1) * (n + 2) + (i + 1)];
+
+        // The height of every fine cell (and a ring of them), and the tiles' tops.
+        var fine = new float[(f + 2) * (f + 2)];
+        float H(int i, int j) => fine[(j + 1) * (f + 2) + (i + 1)];
+        var v = new List<float>(n * n * 6 * FloatsPerVertex * 2);
+        for (int j = -1; j <= n; j++)
+        for (int i = -1; i <= n; i++)
+        {
+            bool inside = i >= 0 && j >= 0 && i < n && j < n;
+            float s = S(i, j);
+            float slope = 1f;
+            if (inside)
+            {
+                float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * t), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * t);
+                slope = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
+            }
+            // Walk the tile's fine cells; each finer tile is met at its corner first.
+            for (int b = 0; b < perTile; b++)
+            for (int a = 0; a < perTile; a++)
+            {
+                int fi = i * perTile + a, fj = j * perTile + b;
+                if (fi < -1 || fj < -1 || fi > f || fj > f) continue;
+                float cx = x0 + (fi + 0.5f) * Fine, cz = z0 + (fj + 0.5f) * Fine;
+                var tile = _field.TileAt(cx, cz, s);
+                fine[(fj + 1) * (f + 2) + (fi + 1)] = tile.Height;
+                if (!inside || MathF.Abs(tile.X - (cx - Fine / 2)) > 1e-3f || MathF.Abs(tile.Z - (cz - Fine / 2)) > 1e-3f) continue;
+                float xa = tile.X, xb = xa + tile.Size, za = tile.Z, zb = za + tile.Size, h = tile.Height;
+                Quad(v, new(xa, h, za), new(xb, h, za), new(xb, h, zb), new(xa, h, zb), Vector3.UnitY, slope, 1, 1, 1, 1);
+            }
+        }
+
+        // Walls along the lines between fine cells, toward the lower side; on the chunk border
+        // always, reaching down past the neighbour as a skirt (see BuildVertices).
+        float skirt = t * 1.5f + 1f;
+        for (int line = 0; line <= f; line++)
+        {
+            // Across x (between cells line - 1 and line, along z), then across z.
+            for (int axis = 0; axis < 2; axis++)
+            {
+                int start = 0;
+                for (int k = 1; k <= f; k++)
+                {
+                    if (k < f && SameWall(axis, line, k - 1, k)) continue;
+                    EmitWall(axis, line, start, k);
+                    start = k;
+                }
+            }
+        }
+        return v.ToArray();
+
+        // Heights on either side of the line at position k along it: the lower cell's and the higher one's.
+        (float A, float B) Sides(int axis, int line, int k) =>
+            axis == 0 ? (H(line - 1, k), H(line, k)) : (H(k, line - 1), H(k, line));
+        bool SameWall(int axis, int line, int k0, int k1) => Sides(axis, line, k0) == Sides(axis, line, k1);
+
+        void EmitWall(int axis, int line, int from, int to)
+        {
+            var (a, b) = Sides(axis, line, from);
+            float pos = (axis == 0 ? x0 : z0) + line * Fine;
+            float along0 = (axis == 0 ? z0 : x0) + from * Fine, along1 = (axis == 0 ? z0 : x0) + to * Fine;
+            Vector3 P(float along) => axis == 0 ? new Vector3(pos, 0, along) : new Vector3(along, 0, pos);
+            var normal = axis == 0 ? Vector3.UnitX : Vector3.UnitZ;
+            float top, bottom;
+            if (line == 0) { top = b; bottom = MathF.Min(a, b) - skirt; normal = -normal; }
+            else if (line == f) { top = a; bottom = MathF.Min(a, b) - skirt; }
+            else if (a > b) { top = a; bottom = b; }
+            else if (b > a) { top = b; bottom = a; normal = -normal; }
+            else return;
+            Wall(v, P(along0), P(along1), top, bottom, normal);
+        }
+    }
+
+    private static void Vertex(List<float> v, Vector3 p, Vector3 normal, float slope, float ao)
+    {
+        v.Add(p.X); v.Add(p.Y); v.Add(p.Z);
+        v.Add(normal.X); v.Add(normal.Y); v.Add(normal.Z);
+        v.Add(slope); v.Add(ao);
+    }
+
+    // A quad a-b-c-d (in order around it), wound counter-clockwise seen from the normal's side.
+    private static void Quad(List<float> v, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, float slope, float aoA, float aoB, float aoC, float aoD)
+    {
+        if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0)
+        {
+            (b, d) = (d, b);
+            (aoB, aoD) = (aoD, aoB);
+        }
+        Vertex(v, a, normal, slope, aoA); Vertex(v, b, normal, slope, aoB); Vertex(v, c, normal, slope, aoC);
+        Vertex(v, a, normal, slope, aoA); Vertex(v, c, normal, slope, aoC); Vertex(v, d, normal, slope, aoD);
+    }
+
+    // A vertical wall along an edge, from `top` down to `bottom`, facing `normal`, darker at its foot.
+    private static void Wall(List<float> v, Vector3 edgeA, Vector3 edgeB, float top, float bottom, Vector3 normal)
+    {
+        const float footShade = 0.55f;
+        Quad(v, edgeA with { Y = top }, edgeB with { Y = top }, edgeB with { Y = bottom }, edgeA with { Y = bottom },
+            normal, 0f, 1f, 1f, footShade, footShade);
     }
 
     private void Upload(Tile tile, int lod, float[] vertices)

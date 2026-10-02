@@ -209,7 +209,9 @@ public sealed unsafe class GrassRenderer : IDisposable
             float tall = GroundMaterials.TallGrass(x0 + lx, z0 + lz);
             if (random.NextSingle() > 0.9f + 0.1f * tall) continue;
             int i = (int)(lx / t), j = (int)(lz / t);
-            float y = TerrainField.Layer(S(i, j));
+            // The tile the clump stands on (finer along the shores: TerrainField.TileAt).
+            var tile = _terrain.TileAt(x0 + lx, z0 + lz, S(i, j));
+            float y = tile.Height;
             float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * t), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * t);
             float normalY = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
             var center = new Vector3(x0 + lx, y - 0.02f, z0 + lz);
@@ -226,14 +228,14 @@ public sealed unsafe class GrassRenderer : IDisposable
                 : float.Lerp(ThighHeight, GiantHeight, (tall - 0.5f) * 2f);
             // A clump: a few tufts crowded together, kept on this terrain tile's flat top (so none
             // floats over or sinks under a neighbouring layer).
-            float tileX0 = (i0 + i) * t, tileZ0 = (j0 + j) * t;
+            float tileX0 = tile.X, tileZ0 = tile.Z, side = tile.Size;
             int tufts = 1 + random.Next(MaxTuftsPerClump);
             for (int q = 0; q < tufts; q++)
             {
                 float a = random.NextSingle() * MathF.Tau, d = ClumpRadius * MathF.Sqrt(random.NextSingle());
                 var root = new Vector3(
-                    Math.Clamp(center.X + MathF.Cos(a) * d, tileX0 + 0.03f, tileX0 + t - 0.03f), center.Y,
-                    Math.Clamp(center.Z + MathF.Sin(a) * d, tileZ0 + 0.03f, tileZ0 + t - 0.03f));
+                    Math.Clamp(center.X + MathF.Cos(a) * d, tileX0 + 0.03f, tileX0 + side - 0.03f), center.Y,
+                    Math.Clamp(center.Z + MathF.Sin(a) * d, tileZ0 + 0.03f, tileZ0 + side - 0.03f));
                 // One tuft: its blades spring from (almost) the same root, fanned out all around it
                 // (each leans the way it faces) and share the thinning key, so a whole tuft thins out
                 // together. The middle blades stand tallest and straightest, the outer ones bow out.

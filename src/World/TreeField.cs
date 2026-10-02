@@ -292,14 +292,12 @@ public sealed class TreeField
         TreeModels.Decoration[] kinds = [TreeModels.Decoration.Irises, TreeModels.Decoration.Poppies, TreeModels.Decoration.Lilies];
         for (int i = 0; i < 45; i++)
         {
-            float x = TerrainField.InsideTile((cx + random.NextSingle()) * CellSize, 0.35f);
-            float z = TerrainField.InsideTile((cz + random.NextSingle()) * CellSize, 0.35f);
+            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.35f);
             float garden = _forest.Fractal(x * 0.012f + 300f, z * 0.012f - 200f, 2);
             // The same forest noise as the trees: the thicker the wood, the more flowers.
             float woods = Math.Clamp((Forest(x, z) - WoodsThreshold(x, z)) / 0.15f, 0f, 1f);
             float density = Math.Clamp(garden / 0.15f, 0f, 1f) * woods;
             if (random.NextSingle() >= density * 0.8f) continue;
-            float y = _terrain.Height(x, z);
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
             // Each wood has its flower: irises in the indigo woods, poppies in the pink, lilies in the
             // turquoise; none in the desert or the snow.
@@ -333,9 +331,7 @@ public sealed class TreeField
         };
         for (int i = 0; i < FlowerSamples; i++)
         {
-            float x = TerrainField.InsideTile((cx + random.NextSingle()) * CellSize, 0.35f);
-            float z = TerrainField.InsideTile((cz + random.NextSingle()) * CellSize, 0.35f);
-            float y = _terrain.Height(x, z);
+            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.35f);
             float roll = random.NextSingle();
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
 
@@ -387,11 +383,9 @@ public sealed class TreeField
         const float start = 0.05f, ramp = 0.2f;
         for (int i = 0; i < 30; i++)
         {
-            float x = TerrainField.InsideTile((cx + random.NextSingle()) * CellSize, 0.5f);
-            float z = TerrainField.InsideTile((cz + random.NextSingle()) * CellSize, 0.5f);
+            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.5f);
             float grove = _forest.Fractal(x * 0.011f - 510f, z * 0.011f + 330f, 2);
             if (grove < start) continue;
-            float y = _terrain.Height(x, z);
             if (y < water + 0.8f) continue;
             float shore = Math.Clamp((water + 12f - y) / 9f, 0f, 1f); // 1 up to 3 m above the water, 0 from 12 m
             var b = GroundMaterials.Biomes(x, z);
@@ -526,9 +520,7 @@ public sealed class TreeField
         {
             bool under = i >= count;
             // Well inside a terrain tile, so the trunk stands on its flat top.
-            float x = TerrainField.InsideTile((cx + random.NextSingle()) * CellSize, 0.6f);
-            float z = TerrainField.InsideTile((cz + random.NextSingle()) * CellSize, 0.6f);
-            float y = _terrain.Height(x, z);
+            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.6f);
             // Gentle ground only, and not on the shore sand or the rock (see the terrain materials).
             if (y < TerrainField.WaterLevel + 5f || _terrain.Normal(x, z, 1f).Y < 0.86f) continue;
             // Tall grass meadows are open land.
@@ -591,9 +583,7 @@ public sealed class TreeField
         bool snowy = GroundMaterials.Snow((cx + 0.5f) * CellSize, (cz + 0.5f) * CellSize) > 0.5f;
         for (int i = 0; i < 20; i++)
         {
-            float x = TerrainField.InsideTile((cx + random.NextSingle()) * CellSize, 0.4f);
-            float z = TerrainField.InsideTile((cz + random.NextSingle()) * CellSize, 0.4f);
-            float y = _terrain.Height(x, z);
+            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.4f);
             float roll = random.NextSingle();
             float yaw = random.NextSingle() * MathF.Tau;
 

@@ -57,26 +57,61 @@ public sealed class TerrainField
         _lakes = new PerlinNoise(seed + 5);
     }
 
-    /// <summary>Height of the tile under (x, z): the smooth height at its centre, snapped to a layer.</summary>
-    public float Height(float x, float z) =>
-        TileHeight((int)MathF.Floor(x / TileSize), (int)MathF.Floor(z / TileSize));
+    // Along the shores the tiles are finer, so the waterline is less square: a 2 m tile whose
+    // smooth height at its centre is within the half band of the water (HalfBelow under it,
+    // HalfAbove over it: the land drops faster under the water, and its first steps show through)
+    // is split into four half tiles (1 m), and a half tile within the quarter band into four
+    // quarter tiles (0.5 m). Each takes the layer of the smooth height at its own centre. Pure,
+    // like everything here. (Mirrored by fineTile in the terrain shader.)
+    public const float HalfBelow = 4f, HalfAbove = 1f, QuarterBelow = 1.5f, QuarterAbove = 0.5f;
 
-    /// <summary>Height of tile (i, j), whose centre is at ((i + 0.5) * TileSize, (j + 0.5) * TileSize).</summary>
-    public float TileHeight(int i, int j) => Layer(SmoothHeight((i + 0.5f) * TileSize, (j + 0.5f) * TileSize));
+    private static bool Within(float smooth, float below, float above) => smooth > WaterLevel - below && smooth < WaterLevel + above;
 
-    /// <summary>A coordinate moved inside its tile, at least <paramref name="margin"/> from the tile's edges.</summary>
-    public static float InsideTile(float x, float margin)
+    /// <summary>A flat tile of the land: its corner (x, z), its side and its height.</summary>
+    public readonly record struct Tile(float X, float Z, float Size, float Height)
     {
-        float start = MathF.Floor(x / TileSize) * TileSize;
-        return start + Math.Clamp(x - start, margin, TileSize - margin);
+        public Vector3 Center => new(X + Size / 2, Height, Z + Size / 2);
+    }
+
+    /// <summary>The tile (2 m, or finer by the shores) under (x, z).</summary>
+    public Tile TileAt(float x, float z)
+    {
+        float x0 = MathF.Floor(x / TileSize) * TileSize, z0 = MathF.Floor(z / TileSize) * TileSize;
+        return TileAt(x, z, SmoothHeight(x0 + TileSize / 2, z0 + TileSize / 2));
+    }
+
+    /// <summary>The tile under (x, z), given the smooth height at the centre of the 2 m tile there.</summary>
+    public Tile TileAt(float x, float z, float smooth)
+    {
+        float x0 = MathF.Floor(x / TileSize) * TileSize, z0 = MathF.Floor(z / TileSize) * TileSize;
+        if (!Within(smooth, HalfBelow, HalfAbove)) return new Tile(x0, z0, TileSize, Layer(smooth));
+        const float half = TileSize / 2, quarter = TileSize / 4;
+        if (x - x0 >= half) x0 += half;
+        if (z - z0 >= half) z0 += half;
+        smooth = SmoothHeight(x0 + quarter, z0 + quarter);
+        if (!Within(smooth, QuarterBelow, QuarterAbove)) return new Tile(x0, z0, half, Layer(smooth));
+        if (x - x0 >= quarter) x0 += quarter;
+        if (z - z0 >= quarter) z0 += quarter;
+        return new Tile(x0, z0, quarter, Layer(SmoothHeight(x0 + quarter / 2, z0 + quarter / 2)));
+    }
+
+    /// <summary>Height of the tile under (x, z): the smooth height at its centre, snapped to a layer.</summary>
+    public float Height(float x, float z) => TileAt(x, z).Height;
+
+    /// <summary>
+    /// (x, z) moved inside its tile, away from the tile's edges by <paramref name="margin"/> (for a
+    /// 2 m tile; less on the finer tiles of the shores), so what stands there sits on its flat top;
+    /// and the tile's height.
+    /// </summary>
+    public (float X, float Z, float Height) InsideTile(float x, float z, float margin)
+    {
+        var tile = TileAt(x, z);
+        margin *= tile.Size / TileSize;
+        return (Math.Clamp(x, tile.X + margin, tile.X + tile.Size - margin), Math.Clamp(z, tile.Z + margin, tile.Z + tile.Size - margin), tile.Height);
     }
 
     /// <summary>The centre of the tile containing (x, z), at the tile's height.</summary>
-    public Vector3 TileCenter(float x, float z)
-    {
-        float cx = (MathF.Floor(x / TileSize) + 0.5f) * TileSize, cz = (MathF.Floor(z / TileSize) + 0.5f) * TileSize;
-        return new Vector3(cx, Height(cx, cz), cz);
-    }
+    public Vector3 TileCenter(float x, float z) => TileAt(x, z).Center;
 
     /// <summary>A height snapped to the nearest layer.</summary>
     public static float Layer(float height) => MathF.Round(height / LayerHeight) * LayerHeight;

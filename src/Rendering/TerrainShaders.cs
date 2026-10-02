@@ -428,13 +428,23 @@ public static class TerrainShaders
         uniform sampler2D uSeaFloor;
         uniform vec2 uSeaFloorOrigin;
 
-        // The layered height of a tile (TerrainField.TileHeight), or -1e4 off the map.
-        float tileHeight(vec2 tile)
+        // The smooth height at the centre of a 2 m tile, or -1e4 off the map.
+        float tileSmooth(vec2 tile)
         {
             ivec2 t = ivec2(tile - floor(uSeaFloorOrigin / 2.0 + 0.5));
             if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, textureSize(uSeaFloor, 0)))) return -1e4;
-            return round(texelFetch(uSeaFloor, t, 0).r / 0.5) * 0.5;
+            return texelFetch(uSeaFloor, t, 0).r;
         }
+
+        // The layered height of a 2 m tile (TerrainField.TileAt away from the shores), or -1e4 off the map.
+        float tileHeight(vec2 tile)
+        {
+            float s = tileSmooth(tile);
+            return s < -1e3 ? s : round(s / 0.5) * 0.5;
+        }
+
+        // Whether the 2 m tile is split into finer tiles along the shore (TerrainField.HalfBelow, HalfAbove).
+        bool fineTile(vec2 tile) { float s = tileSmooth(tile) - uWaterLevel; return s > -4.0 && s < 1.0; }
 
         vec3 rockLight(vec3 p, vec3 n, float dist)
         {
@@ -455,7 +465,9 @@ public static class TerrainShaders
             }
             else
             {
-                // Along the rim of the top, on each side where the rock drops.
+                // Along the rim of the top, on each side where the rock drops (on the 2 m tiles:
+                // the finer ones of the shores light up down their walls only).
+                if (fineTile(tile)) return vec3(0.0);
                 float own = tileHeight(tile);
                 if (own < -1e3) return vec3(0.0); // off the map
                 vec2 local = p.xz - tile * 2.0;
@@ -485,6 +497,8 @@ public static class TerrainShaders
         {
             // (Not under the water: through the shallows the grooves read as a grid.)
             if (n.y < 0.5 || dist > 60.0 || p.y < 14.8) return 1.0;
+            // (Nor on the finer tiles of the shores, whose edges are not on this grid.)
+            if (p.y < 16.5 && fineTile(floor(p.xz / 2.0))) return 1.0;
             vec2 f = fract(p.xz / 2.0); // TerrainField.TileSize
             float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 2.0;
             return mix(1.0, 0.86 + 0.14 * smoothstep(0.0, 0.03, edge), smoothstep(60.0, 20.0, dist));
