@@ -4,7 +4,7 @@ namespace Alone.World;
 
 /// <summary>
 /// C# mirror of the ground material functions in the terrain shader (<c>hash13</c>,
-/// <c>valueNoise3</c>, <c>grassColor</c>, <c>rockSand</c> in TerrainShaders.Materials), so grass
+/// <c>noise2</c>, <c>grassColor</c>, <c>rockSand</c> in TerrainShaders.Materials), so grass
 /// blades can be coloured and culled once on the CPU instead of in every vertex. Keep the two in sync.
 /// </summary>
 public static class GroundMaterials
@@ -140,18 +140,16 @@ public static class GroundMaterials
     // Sand covering the desert, frayed at its edges.
     private static float DesertSand(float x, float z, float mid) => SmoothStep(0.25f, 0.7f, Desert(x, z) + (mid - 0.5f) * 0.3f);
 
-    private static float Noise2(float x, float y, float layer) => ValueNoise3(new Vector3(x, y, layer));
-
-    private static float ValueNoise3(Vector3 p)
+    // 2D value noise on a whole-numbered layer of the 3D hash: the same as a 3D value noise at
+    // z = layer, whose second layer of corners never counts there (it was half the cost).
+    private static float Noise2(float x, float y, float layer)
     {
-        var i = new Vector3(MathF.Floor(p.X), MathF.Floor(p.Y), MathF.Floor(p.Z));
-        var f = p - i;
-        var u = f * f * (new Vector3(3f) - 2f * f);
-        float a = float.Lerp(Hash13(i), Hash13(i + new Vector3(1, 0, 0)), u.X);
-        float b = float.Lerp(Hash13(i + new Vector3(0, 1, 0)), Hash13(i + new Vector3(1, 1, 0)), u.X);
-        float c = float.Lerp(Hash13(i + new Vector3(0, 0, 1)), Hash13(i + new Vector3(1, 0, 1)), u.X);
-        float d = float.Lerp(Hash13(i + new Vector3(0, 1, 1)), Hash13(i + new Vector3(1, 1, 1)), u.X);
-        return float.Lerp(float.Lerp(a, b, u.Y), float.Lerp(c, d, u.Y), u.Z);
+        float ix = MathF.Floor(x), iy = MathF.Floor(y);
+        float fx = x - ix, fy = y - iy;
+        float ux = fx * fx * (3f - 2f * fx), uy = fy * fy * (3f - 2f * fy);
+        float a = float.Lerp(Hash13(new Vector3(ix, iy, layer)), Hash13(new Vector3(ix + 1, iy, layer)), ux);
+        float b = float.Lerp(Hash13(new Vector3(ix, iy + 1, layer)), Hash13(new Vector3(ix + 1, iy + 1, layer)), ux);
+        return float.Lerp(a, b, uy);
     }
 
     private static float Hash13(Vector3 p)

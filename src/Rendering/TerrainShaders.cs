@@ -52,18 +52,15 @@ public static class TerrainShaders
 
     /// <summary>Noise and ground materials; paste after <see cref="SkyRenderer.Hash"/> (or the full sky GLSL, which includes it).</summary>
     private const string Materials = """
-        float valueNoise3(vec3 p)
+        // 2D value noise on a whole-numbered layer of the 3D hash (GroundMaterials.Noise2: keep in sync).
+        float noise2(vec2 p, float layer)
         {
-            vec3 i = floor(p), f = fract(p);
-            vec3 u = f * f * (3.0 - 2.0 * f);
-            float a = mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x);
-            float b = mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x);
-            float c = mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x);
-            float d = mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x);
-            return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
+            vec2 i = floor(p), f = p - i;
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            float a = mix(hash13(vec3(i, layer)), hash13(vec3(i + vec2(1, 0), layer)), u.x);
+            float b = mix(hash13(vec3(i + vec2(0, 1), layer)), hash13(vec3(i + vec2(1, 1), layer)), u.x);
+            return mix(a, b, u.y);
         }
-
-        float noise2(vec2 p, float layer) { return valueNoise3(vec3(p, layer)); }
 
         // The climate (GroundMaterials: TemperatureAt, Desert, Snow): hot in the deserts, cold in the
         // snowy lands, mild in between. Keep in sync.

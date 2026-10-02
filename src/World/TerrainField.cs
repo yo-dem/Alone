@@ -178,6 +178,7 @@ public sealed class TerrainField
         for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++)
         {
+            if (!MayReach(x, z, cx + dx, cz + dz, LakeCell, LakeReach)) continue;
             if (LakeIn(cx + dx, cz + dz) is not var (px, pz, hash)) continue;
             float radius = LakeMinRadius + (LakeMaxRadius - LakeMinRadius) * ((hash >> 24) & 0xF) / 15f;
             float ox = x - px, oz = z - pz;
@@ -233,9 +234,22 @@ public sealed class TerrainField
         // A spire can lean over the border of its cell, so check the neighbours too.
         for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++)
-            if (SpireIn(cx + dx, cz + dz) is { } spire)
+            if (MayReach(x, z, cx + dx, cz + dz, SpireCell, SpireReach) && SpireIn(cx + dx, cz + dz) is { } spire)
                 total = MathF.Max(total, SpireHeight(spire, x, z));
         return total;
+    }
+
+    // The farthest a lake (its banks) and a spire (its rock) reach from their centre.
+    private const float LakeReach = (LakeMaxRadius + LakeBank) * 1.4f, SpireReach = 16f * 1.4f;
+
+    // Whether something centred in cell (cx, cz) and reaching `reach` could touch (x, z): the
+    // centres lie in the middle 60% of their cells (see LakeIn, SpireIn), so most of the
+    // neighbours need not be looked up (every height looks at up to nine cells of each).
+    private static bool MayReach(float x, float z, int cx, int cz, float cell, float reach)
+    {
+        float dx = MathF.Max(MathF.Max((cx + 0.2f) * cell - x, x - (cx + 0.8f) * cell), 0f);
+        float dz = MathF.Max(MathF.Max((cz + 0.2f) * cell - z, z - (cz + 0.8f) * cell), 0f);
+        return dx * dx + dz * dz < reach * reach;
     }
 
     /// <summary>The spires whose rock comes within <paramref name="radius"/> of (x, z).</summary>
