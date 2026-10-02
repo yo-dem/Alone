@@ -5,14 +5,16 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// Draws the chickens, instanced: one faceted low-poly mesh (a dark violet body with glowing comb,
-/// wattle, eyes, wing spots and tail tips), its parts animated in
-/// <see cref="TerrainShaders.ChickenVertex"/> (legs stepping, head bobbing and pecking, tail
-/// wagging) and lit by the object fragment shader. The chicken stands on its feet at the origin,
-/// facing +X, about half a metre tall.
+/// Draws the "chickens", instanced: alien fowl made in the manner of the deep-sea fish, one
+/// low-poly mesh (a smooth near-black body on long thin legs, a row of glowing photophores along
+/// each flank, pectoral fins, a tall dorsal sail and a forked tail glowing at their edges, big
+/// glowing eyes, and an anglerfish's lure: a stalk bending forward from the crown to a glowing
+/// bulb), its parts animated in <see cref="TerrainShaders.ChickenVertex"/> (legs stepping, head
+/// bobbing and pecking, tail wagging, the lure swaying) and lit by the object fragment shader. It
+/// stands on its feet at the origin, facing +X, about 0.65 m tall at scale 1.
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1). Glowing vertices
-/// carry in their colour how much of each of the chicken's two glow colours they take (r: comb
-/// and wattle, g: wing spots and tail tips, b: the eyes' pale light); the shader picks the colours.
+/// carry in their colour how much of each of the creature's two glow colours they take (r: the
+/// lure, g: photophores and fin edges, b: the eyes' pale light); the shader picks the colours.
 /// </summary>
 public sealed unsafe class ChickenRenderer : IDisposable
 {
@@ -20,7 +22,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
     private const int FloatsPerInstance = 10;
 
     // Parts (the shader animates each about its pivot: see ChickenVertex).
-    private const float Body = 0, Head = 1, LegLeft = 2, LegRight = 3, Tail = 4;
+    private const float Body = 0, Head = 1, LegLeft = 2, LegRight = 3, Tail = 4, Lure = 5;
 
     private readonly GL _gl;
     private readonly uint _vao, _meshVbo, _instanceVbo;
@@ -138,68 +140,66 @@ public sealed unsafe class ChickenRenderer : IDisposable
             }
         }
 
-        // Colours: a deep violet-indigo body, darker on the back, a touch lighter underneath; the
+        // A flat fin, seen from both sides (two triangles back to back).
+        void Fin(Vector3 a, Vector3 b, Vector3 c, (Vector3, float) ca, (Vector3, float) cb, (Vector3, float) cc, float part)
+        {
+            var n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            var mid = (a + b + c) / 3f;
+            Tri(a, b, c, mid - n, ca, cb, cc, part);
+            Tri(a, c, b, mid + n, ca, cc, cb, part);
+        }
+
+        // Colours: a near-black indigo body, a touch lighter underneath (as deep-sea fish are); the
         // glow groups (see the summary).
-        var dark = new Vector3(0.09f, 0.06f, 0.16f);
-        var breast = new Vector3(0.16f, 0.1f, 0.24f);
-        var wing = new Vector3(0.07f, 0.05f, 0.14f);
-        var beak = new Vector3(0.55f, 0.42f, 0.25f);
-        var leg = new Vector3(0.3f, 0.2f, 0.18f);
-        var combGlow = (new Vector3(1, 0, 0), 1f);
+        var dark = new Vector3(0.06f, 0.045f, 0.12f);
+        var belly = new Vector3(0.13f, 0.09f, 0.21f);
+        var fin = new Vector3(0.08f, 0.06f, 0.16f);
+        var leg = new Vector3(0.1f, 0.07f, 0.16f);
+        var lureGlow = (new Vector3(1, 0, 0), 1f);
         var spotGlow = (new Vector3(0, 1, 0), 1f);
         var eyeGlow = (new Vector3(0, 0, 1), 1f);
-        (Vector3, float) BodyShade(Vector3 d) => (Vector3.Lerp(dark, breast, Math.Clamp(0.5f - 0.6f * d.Y + 0.4f * d.X, 0f, 1f)), 0f);
+        var finRoot = (fin, 0f);
+        var finEdge = (Vector3.Lerp(fin, new Vector3(0, 1, 0), 0.6f), 0.6f);
+        (Vector3, float) BodyShade(Vector3 d) => (Vector3.Lerp(dark, belly, Math.Clamp(0.45f - 0.7f * d.Y, 0f, 1f)), 0f);
 
-        // Body: a round body, rear raised, with a fuller breast in front.
-        Ellipsoid(new(-0.02f, 0.27f, 0), new(0.17f, 0.12f, 0.12f), 0.2f, 10, 6, BodyShade, Body);
-        Ellipsoid(new(0.08f, 0.25f, 0), new(0.1f, 0.11f, 0.095f), -0.3f, 8, 5, BodyShade, Body);
-        // Wings folded on the flanks, a row of glowing spots along their lower edge.
+        // Body: one smooth, slightly tipped body on long legs.
+        Ellipsoid(new(0, 0.33f, 0), new(0.19f, 0.12f, 0.11f), 0.12f, 7, 5, BodyShade, Body);
+        // A row of glowing photophores along each flank.
         foreach (float side in new[] { 1f, -1f })
-        {
-            var wc = new Vector3(-0.03f, 0.285f, 0.105f * side);
-            Ellipsoid(wc, new(0.13f, 0.065f, 0.03f), 0.22f, 8, 4, _ => (wing, 0f), Body);
             for (int k = 0; k < 5; k++)
             {
-                float x = 0.07f - k * 0.045f;
-                var p = new Vector3(x, 0.252f + 0.012f * k, 0.134f * side);
-                Spindle(p + new Vector3(0.02f, 0, 0), p - new Vector3(0.02f, 0, 0), 0.5f, Vector3.UnitY, 0.022f, 0.012f, spotGlow, spotGlow, spotGlow, Body);
+                float x = 0.13f - k * 0.06f;
+                float z = (0.11f * MathF.Sqrt(MathF.Max(0f, 1f - x * x / (0.19f * 0.19f))) * 0.9f + 0.006f) * side;
+                var p = new Vector3(x, 0.28f + 0.012f * (x < 0 ? -x : 0) * 2f, z);
+                Ellipsoid(p, new(0.014f, 0.014f, 0.008f), 0f, 5, 3, _ => spotGlow, Body);
             }
-        }
-
-        // Neck and head (they peck together), beak, comb, wattle, eyes.
-        Ellipsoid(new(0.12f, 0.35f, 0), new(0.05f, 0.09f, 0.05f), -0.35f, 8, 4, BodyShade, Head);
-        var headCenter = new Vector3(0.155f, 0.445f, 0);
-        Ellipsoid(headCenter, new(0.06f, 0.052f, 0.048f), 0f, 8, 5, BodyShade, Head);
-        Spindle(new(0.2f, 0.448f, 0), new(0.255f, 0.438f, 0), 0.15f, Vector3.UnitZ, 0.03f, 0.022f, (beak, 0.1f), (beak, 0.1f), (beak, 0.2f), Head);
-        for (int k = 0; k < 3; k++)
-        {
-            // The comb: three glowing points standing on the crown, the middle one tallest.
-            float x = 0.12f + 0.035f * k, h = k == 1 ? 0.06f : 0.045f;
-            var foot = new Vector3(x, 0.488f, 0);
-            Spindle(foot - new Vector3(0, 0.01f, 0), foot + new Vector3(0.008f, h, 0), 0.35f, Vector3.UnitX, 0.032f, 0.014f, combGlow, combGlow, combGlow, Head);
-        }
-        Ellipsoid(new(0.195f, 0.4f, 0), new(0.016f, 0.03f, 0.011f), 0.2f, 6, 3, _ => combGlow, Head);
+        // Pectoral fins on the flanks, glowing toward their edges.
         foreach (float side in new[] { 1f, -1f })
-            Ellipsoid(new(0.185f, 0.46f, 0.043f * side), new(0.009f, 0.009f, 0.006f), 0f, 6, 3, _ => eyeGlow, Head);
+            Fin(new(0.07f, 0.3f, 0.095f * side), new(-0.08f, 0.23f, 0.19f * side), new(-0.04f, 0.32f, 0.18f * side), finRoot, finEdge, finEdge, Body);
+        // A tall dorsal sail, glowing along its crest.
+        Fin(new(0.08f, 0.43f, 0), new(-0.07f, 0.6f, 0), new(-0.15f, 0.41f, 0), finRoot, finEdge, finRoot, Body);
 
-        // Tail: a fan of feathers rising up and back, dark at the root, glowing at the tips.
-        for (int k = 0; k < 5; k++)
-        {
-            float f = (k - 2) / 2f; // -1 .. 1 across the fan
-            var root = new Vector3(-0.15f, 0.31f, f * 0.025f);
-            var tip = new Vector3(-0.29f + 0.03f * MathF.Abs(f), 0.5f - 0.06f * f * f, f * 0.075f);
-            Spindle(root, tip, 0.55f, Vector3.UnitZ, 0.045f, 0.012f, (dark, 0f), (Vector3.Lerp(wing, new Vector3(0, 1, 0), 0.5f), 0.5f), spotGlow, Tail);
-        }
+        // Neck and a blunt head with big glowing eyes, and the lure: a thin stalk bending forward
+        // from the crown to a glowing bulb.
+        Ellipsoid(new(0.13f, 0.4f, 0), new(0.05f, 0.075f, 0.05f), -0.5f, 6, 4, BodyShade, Head);
+        Ellipsoid(new(0.19f, 0.47f, 0), new(0.075f, 0.06f, 0.06f), -0.1f, 6, 4, BodyShade, Head);
+        foreach (float side in new[] { 1f, -1f })
+            Ellipsoid(new(0.232f, 0.49f, 0.045f * side), new(0.017f, 0.017f, 0.01f), 0f, 6, 3, _ => eyeGlow, Head);
+        var stalk = (Vector3.Lerp(fin, new Vector3(1, 0, 0), 0.3f), 0.3f);
+        Spindle(new(0.19f, 0.51f, 0), new(0.22f, 0.635f, 0), 0.5f, Vector3.UnitZ, 0.012f, 0.012f, (fin, 0f), stalk, stalk, Lure);
+        Spindle(new(0.22f, 0.63f, 0), new(0.31f, 0.645f, 0), 0.5f, Vector3.UnitZ, 0.01f, 0.01f, stalk, stalk, lureGlow, Lure);
+        Ellipsoid(new(0.32f, 0.635f, 0), new(0.026f, 0.026f, 0.026f), 0f, 6, 4, _ => lureGlow, Lure);
 
-        // Legs: a thigh in the body, a thin shank, three toes forward and one back.
+        // Tail: a forked fin like the deep fish's, glowing at its tips.
+        Fin(new(-0.17f, 0.36f, 0), new(-0.37f, 0.52f, 0), new(-0.3f, 0.37f, 0), finRoot, spotGlow, finEdge, Tail);
+        Fin(new(-0.17f, 0.34f, 0), new(-0.3f, 0.35f, 0), new(-0.36f, 0.22f, 0), finRoot, finEdge, spotGlow, Tail);
+
+        // Legs: long and thin, a small pointed foot.
         foreach (float side in new[] { 1f, -1f })
         {
-            float part = side > 0 ? LegLeft : LegRight, z = 0.05f * side;
-            Spindle(new(0, 0.19f, z), new(-0.005f, 0.012f, z), 0.5f, Vector3.UnitZ, 0.022f, 0.022f, (leg, 0f), (leg, 0f), (leg, 0f), part);
-            var heel = new Vector3(-0.005f, 0.01f, z);
-            foreach (float toe in new[] { -0.45f, 0f, 0.45f })
-                Spindle(heel, heel + new Vector3(MathF.Cos(toe) * 0.06f, -0.008f, MathF.Sin(toe) * 0.06f), 0.3f, Vector3.UnitY, 0.012f, 0.008f, (leg, 0f), (leg, 0f), (leg, 0f), part);
-            Spindle(heel, heel + new Vector3(-0.035f, -0.006f, 0), 0.3f, Vector3.UnitY, 0.01f, 0.008f, (leg, 0f), (leg, 0f), (leg, 0f), part);
+            float part = side > 0 ? LegLeft : LegRight, z = 0.055f * side;
+            Spindle(new(0, 0.29f, z), new(-0.01f, 0.012f, z), 0.4f, Vector3.UnitZ, 0.024f, 0.024f, (leg, 0f), (leg, 0f), (leg, 0f), part);
+            Spindle(new(-0.03f, 0.012f, z), new(0.06f, 0.004f, z), 0.3f, Vector3.UnitY, 0.018f, 0.01f, (leg, 0f), (leg, 0f), (leg, 0f), part);
         }
         return m;
     }

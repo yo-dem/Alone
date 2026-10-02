@@ -152,7 +152,7 @@ public sealed class Chickens
             {
                 Position = new Vector3(at.X, y, at.Y),
                 Heading = _random.NextSingle() * MathF.Tau,
-                Scale = 0.85f + 0.3f * _random.NextSingle(),
+                Scale = 1.05f + 0.35f * _random.NextSingle(),
                 Phase = _random.NextSingle() * 100f,
             };
         }

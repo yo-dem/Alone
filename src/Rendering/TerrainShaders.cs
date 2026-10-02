@@ -1386,7 +1386,7 @@ public static class TerrainShaders
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in vec3 aColor;
         layout(location = 3) in float aEmissive;
-        layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 tail
+        layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 tail, 5 lure
         layout(location = 5) in vec4 aInstance;  // position, heading
         layout(location = 6) in vec4 aState;     // scale, phase, walk, peck
         layout(location = 7) in vec2 aMotion;    // stride (radians stepped), hop (0 on the ground .. 1 at the top)
@@ -1400,8 +1400,9 @@ public static class TerrainShaders
         out vec3 vColor;
         out float vEmissive;
 
-        const vec3 Hip = vec3(0.0, 0.19, 0.0);
-        const vec3 Neck = vec3(0.1, 0.3, 0.0);
+        const vec3 Hip = vec3(0.0, 0.27, 0.0);
+        const vec3 Neck = vec3(0.11, 0.37, 0.0);
+        const vec3 LureRoot = vec3(0.19, 0.51, 0.0);
 
         mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
         // Turns about the Z axis (forward toward up) or the Y axis, round a pivot.
@@ -1414,13 +1415,19 @@ public static class TerrainShaders
             float stride = aMotion.x, hop = aMotion.y;
             int part = int(aPart + 0.5);
             vec3 p = aPos, n = aNormal;
-            if (part == 1)
+            if (part == 5)
+            {
+                // The lure sways on its stalk (then goes with the head).
+                turnZ(p, n, LureRoot, sin(t * 1.6) * 0.15);
+                turnY(p, n, LureRoot, sin(t * 1.1) * 0.25);
+            }
+            if (part == 1 || part == 5)
             {
                 // Looking about when idle, bobbing with the steps, pecking: lowered, jabbing.
                 float idle = (1.0 - walk) * (1.0 - peck);
                 turnY(p, n, Neck, idle * (0.55 * sin(t * 0.7) + 0.25 * sin(t * 1.9)));
                 float jab = pow(max(sin(t * 10.0), 0.0), 3.0);
-                turnZ(p, n, Neck, -peck * (0.8 + 0.5 * jab));
+                turnZ(p, n, Neck, -peck * (1.0 + 0.5 * jab));
                 p.x += walk * 0.03 * sin(stride * 2.0);
             }
             else if (part == 2 || part == 3)
@@ -1431,11 +1438,11 @@ public static class TerrainShaders
             }
             else if (part == 4)
             {
-                turnY(p, n, vec3(-0.14, 0.3, 0.0), sin(t * 2.3) * 0.12);
+                turnY(p, n, vec3(-0.17, 0.35, 0.0), sin(t * 2.3) * 0.15);
             }
             if (part != 2 && part != 3)
             {
-                turnZ(p, n, Hip, -peck * 0.4 + hop * 0.2);
+                turnZ(p, n, Hip, -peck * 0.5 + hop * 0.2);
                 p.y += walk * 0.015 * abs(sin(stride));
             }
 
@@ -1445,13 +1452,13 @@ public static class TerrainShaders
             vWorldPos = world;
             vNormal = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
 
-            // Two glow colours per chicken: comb and wattle; wing spots and tail tips.
+            // Two glow colours each: the lure; the photophores and fin edges.
             float k = fract(aState.y * 0.618);
             vec3 comb = k < 0.34 ? vec3(1.0, 0.3, 0.75) : k < 0.67 ? vec3(1.0, 0.75, 0.3) : vec3(0.3, 0.95, 1.0);
             vec3 spots = k < 0.34 ? vec3(0.3, 0.95, 1.0) : k < 0.67 ? vec3(0.65, 0.45, 1.0) : vec3(1.0, 0.4, 0.8);
             vec3 glow = (aColor.r * comb + aColor.g * spots + aColor.b * vec3(0.85, 1.0, 1.0)) * mix(1.0, 1.7, uNight); // brighter in the dark
             vColor = aEmissive > 0.0 ? mix(aColor, glow, aEmissive) : aColor;
-            vEmissive = aEmissive * (0.85 + 0.15 * sin(t * 1.7));
+            vEmissive = aEmissive * (part == 5 ? 0.75 + 0.25 * sin(t * 2.4) : 0.85 + 0.15 * sin(t * 1.7)); // the lure pulses
             gl_Position = uViewProj * vec4(world, 1.0);
         }
         """;
