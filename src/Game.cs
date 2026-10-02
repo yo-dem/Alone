@@ -1282,7 +1282,7 @@ public sealed class Game : IDisposable
         {
             bool selected = i == _slot;
             _hud.Rect(SlotX(i), SlotY(i), slotSize, slotSize, (selected ? new Vector4(0.30f, 0.10f, 0.28f, 0.8f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f)));
-            _hud.Frame(SlotX(i), SlotY(i), slotSize, slotSize, selected ? s : Math.Max(1, s / 2), (selected ? pink : new Vector4(1f, 1f, 1f, 0.25f)));
+            _hud.Frame(SlotX(i), SlotY(i), slotSize, slotSize, selected ? 2 * s : Math.Max(1, s / 2), (selected ? pink : new Vector4(1f, 1f, 1f, 0.25f)));
         }
         _hud.End();
         _icons.Begin(width, height);
