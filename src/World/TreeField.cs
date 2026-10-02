@@ -83,6 +83,12 @@ public sealed class TreeField
 
     public IEnumerable<TreeInstance> All => _cells.Values.SelectMany(c => c);
 
+    /// <summary>
+    /// The cells' instances as they are now: their arrays are never changed, only replaced, so the
+    /// snapshot can be read on another thread (TreeRenderer sorts it on the thread pool).
+    /// </summary>
+    public TreeInstance[][] Snapshot() => _cells.Values.ToArray();
+
     public void Update(Vector3 player)
     {
         int radius = (int)MathF.Ceiling(Radius / CellSize);

@@ -7,7 +7,8 @@ namespace Alone.Rendering;
 /// <summary>
 /// Draws the trees with instancing: one batch per model variant and level of detail, each a mesh
 /// plus a buffer of instances (position, yaw, scale). The instance lists are re-sorted into
-/// detail levels when the set of trees changes or the camera has moved a few metres.
+/// detail levels when the set of trees changes or the camera has moved a few metres: on the thread
+/// pool (it took ~7 ms for ~100k instances, a hitch every few metres), then uploaded here.
 /// Each batch's instances are grouped by the direction they lie in from the camera (the near ones
 /// first, then <see cref="Sectors"/> slices around it), so <see cref="Draw"/> skips the slices
 /// out of view; the shadow pass still draws them all.
@@ -23,7 +24,7 @@ public sealed unsafe class TreeRenderer : IDisposable
 
     // Direction slices around the camera. Trees nearer than NearRadius are always drawn; farther
     // ones only when their slice is within the view, with SliceMargin to spare for their crowns and
-    // for the camera moving up to ResortDistance before the next sort.
+    // for the camera moving up to ResortDistance (and a frame or two of sorting) before the next sort.
     private const int Sectors = 16;
     private const float NearRadius = 40f;
     private const float SliceMargin = 0.5f;
@@ -32,17 +33,19 @@ public sealed unsafe class TreeRenderer : IDisposable
     {
         public uint Vao, MeshVbo, InstanceVbo;
         public int VertexCount, InstanceCount;
-        public readonly List<float> Instances = new();
-        // Instances per group while sorting: 0 = near, 1.. = the slices.
-        public readonly List<float>[] Groups = Enumerable.Range(0, Sectors + 1).Select(_ => new List<float>()).ToArray();
-        // First instance of each group (and the total at the end).
+        // First instance of each group (0 = near, 1.. = the slices; the total at the end), as uploaded.
         public readonly int[] GroupStart = new int[Sectors + 2];
+        // Filled by the sort on the thread pool, read here once it is done.
+        public readonly List<float>[] Groups = Enumerable.Range(0, Sectors + 1).Select(_ => new List<float>()).ToArray();
+        public readonly List<float> Instances = new();
+        public readonly int[] SortedStart = new int[Sectors + 2];
     }
 
     private readonly GL _gl;
     private readonly Batch[,] _batches;
     private int _version = -1;
     private Vector3 _sortedAt = new(float.MaxValue);
+    private Task? _sorting;
 
     public TreeRenderer(GL gl)
     {
@@ -55,14 +58,28 @@ public sealed unsafe class TreeRenderer : IDisposable
 
     public void Update(TreeField field, Vector3 camera)
     {
+        if (_sorting is { } sorting)
+        {
+            if (!sorting.IsCompleted) return;
+            _sorting = null;
+            sorting.Wait(); // (rethrows what went wrong)
+            Upload();
+        }
         var moved = new Vector2(camera.X - _sortedAt.X, camera.Z - _sortedAt.Z);
         if (field.Version == _version && moved.LengthSquared() < ResortDistance * ResortDistance) return;
         _version = field.Version;
         _sortedAt = camera;
+        var cells = field.Snapshot();
+        _sorting = Task.Run(() => Sort(cells, camera));
+    }
 
+    // Sorts the instances into the batches' groups (on the thread pool: the batches' lists are its own meanwhile).
+    private void Sort(TreeInstance[][] cells, Vector3 camera)
+    {
         foreach (var batch in _batches)
             foreach (var group in batch.Groups) group.Clear();
-        foreach (var tree in field.All)
+        foreach (var trees in cells)
+        foreach (var tree in trees)
         {
             float dx = tree.Position.X - camera.X, dz = tree.Position.Z - camera.Z;
             float distance = MathF.Sqrt(dx * dx + dz * dz);
@@ -83,11 +100,21 @@ public sealed unsafe class TreeRenderer : IDisposable
             batch.Instances.Clear();
             for (int g = 0; g <= Sectors; g++)
             {
-                batch.GroupStart[g] = batch.Instances.Count / FloatsPerInstance;
+                batch.SortedStart[g] = batch.Instances.Count / FloatsPerInstance;
                 batch.Instances.AddRange(batch.Groups[g]);
             }
-            batch.GroupStart[Sectors + 1] = batch.Instances.Count / FloatsPerInstance;
-            batch.InstanceCount = batch.Instances.Count / FloatsPerInstance;
+            batch.SortedStart[Sectors + 1] = batch.Instances.Count / FloatsPerInstance;
+        }
+    }
+
+    private void Upload()
+    {
+        foreach (var batch in _batches)
+        {
+            int count = batch.Instances.Count / FloatsPerInstance;
+            if (count == 0 && batch.InstanceCount == 0) continue;
+            Array.Copy(batch.SortedStart, batch.GroupStart, batch.GroupStart.Length);
+            batch.InstanceCount = count;
             _gl.BindBuffer(BufferTargetARB.ArrayBuffer, batch.InstanceVbo);
             var data = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(batch.Instances);
             fixed (float* p = data)
