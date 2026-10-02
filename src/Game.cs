@@ -115,13 +115,17 @@ public sealed class Game : IDisposable
     private double _lastRainTap = double.NegativeInfinity, _lastSnowTap = double.NegativeInfinity;
     private bool _sprinting; // latched by double-tapping W, lasts until W is released
 
-    // The inventory slides out of the screen to the left when left alone (InventoryHideDelay seconds
-    // after the wheel last turned, over InventoryOutSeconds), and back in place when the wheel turns
-    // (over InventoryInSeconds). _inventoryShown goes from 0 (out) to 1 (in place).
+    // The inventory stays in place while the player stands still, and slides out of the screen to
+    // the left once they have been on the move for InventoryMovingDelay seconds (faster than
+    // MovingSpeed), over InventoryOutSeconds; it comes back in place (over InventoryInSeconds) when
+    // they stop, and for InventoryHideDelay seconds when the wheel turns or something goes into the
+    // bag. _inventoryShown goes from 0 (out) to 1 (in place).
     // Coming in it springs past its place and settles with little bounces; going out it draws back
     // first (see DrawHud).
     private const float InventoryHideDelay = 3f, InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
-    private double _inventoryUsedAt;
+    private const float InventoryMovingDelay = 1f, MovingSpeed = 0.4f;
+    private double _inventoryUsedAt = double.NegativeInfinity;
+    private double _stillAt; // when the player was last standing still
     private float _inventoryShown = 1f;
     private bool _inventoryEntering = true;
 
@@ -489,7 +493,8 @@ public sealed class Game : IDisposable
         if (_player.OnGround) _bobPhase += walk * dt * 1.2f;
         UpdateHeldSwap(dt);
         _toasts.RemoveAll(t => t.Until < _time);
-        bool inventoryWanted = _time - _inventoryUsedAt < InventoryHideDelay;
+        if (new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() < MovingSpeed) _stillAt = _time;
+        bool inventoryWanted = _time - _stillAt < InventoryMovingDelay || _time - _inventoryUsedAt < InventoryHideDelay;
         _inventoryEntering = inventoryWanted;
         _inventoryShown = inventoryWanted
             ? MathF.Min(1f, _inventoryShown + (float)deltaTime / InventoryInSeconds)
@@ -1193,9 +1198,9 @@ public sealed class Game : IDisposable
         var red = new Vector4(1f, 0.45f, 0.5f, 1f);
 
         // The inventory: a column of slots in the middle of the left edge, each with its material
-        // turning in it and the count; the one in hand glows with a pink halo. Left alone, it slides
-        // out of the screen to the left; the mouse wheel brings it back in place.
-        int slotSize = 20 * s, gap = 3 * s;
+        // turning in it and the count; the one in hand glows with a pink halo. On the move, it slides
+        // out of the screen to the left; standing still or turning the wheel brings it back in place.
+        int slotSize = 26 * s, gap = 4 * s;
         // Coming in, a damped spring, 1 - cos(3.5 pi t) e^(-4.5 t): it springs about a quarter of
         // the way past its place to the right, then settles with smaller and smaller bounces (and
         // is exactly in place at t = 1). Going out, 1 - easeInBack(1 - shown): it first draws back
