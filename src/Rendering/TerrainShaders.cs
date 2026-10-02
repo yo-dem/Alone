@@ -1377,7 +1377,7 @@ public static class TerrainShaders
     /// +X forward, Y up, feet at the origin, half a metre tall at scale 1): the legs swing in turn
     /// while walking, the feet lifted as they come forward; the head bobs with the steps, looks
     /// about when idle, and pecks (the head lowered, jabbing) with the body tipped forward; the
-    /// tail wags. Glowing vertices take the chicken's two glow colours (picked by its phase) by
+    /// tail wags; in a hop the legs tuck back and the body tips up. Glowing vertices take the chicken's two glow colours (picked by its phase) by
     /// their colour's weights, pulsing gently. Drawn with <see cref="ObjectFragment"/>.
     /// </summary>
     public const string ChickenVertex = """
@@ -1389,6 +1389,7 @@ public static class TerrainShaders
         layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 tail
         layout(location = 5) in vec4 aInstance;  // position, heading
         layout(location = 6) in vec4 aState;     // scale, phase, walk, peck
+        layout(location = 7) in vec2 aMotion;    // stride (radians stepped), hop (0 on the ground .. 1 at the top)
 
         uniform mat4 uViewProj;
         uniform float uTime;
@@ -1410,7 +1411,7 @@ public static class TerrainShaders
         void main()
         {
             float t = uTime + aState.y, walk = aState.z, peck = aState.w;
-            float stride = t * 8.0;
+            float stride = aMotion.x, hop = aMotion.y;
             int part = int(aPart + 0.5);
             vec3 p = aPos, n = aNormal;
             if (part == 1)
@@ -1425,7 +1426,7 @@ public static class TerrainShaders
             else if (part == 2 || part == 3)
             {
                 float step = stride + (part == 3 ? 3.14159 : 0.0);
-                turnZ(p, n, Hip, walk * 0.55 * sin(step));
+                turnZ(p, n, Hip, walk * 0.55 * sin(step) - hop * 0.8); // tucked back in a hop
                 p.y += walk * 0.04 * max(cos(step), 0.0) * smoothstep(0.08, 0.0, aPos.y); // the foot lifts coming forward
             }
             else if (part == 4)
@@ -1434,7 +1435,7 @@ public static class TerrainShaders
             }
             if (part != 2 && part != 3)
             {
-                turnZ(p, n, Hip, -peck * 0.4);
+                turnZ(p, n, Hip, -peck * 0.4 + hop * 0.2);
                 p.y += walk * 0.015 * abs(sin(stride));
             }
 

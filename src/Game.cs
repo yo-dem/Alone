@@ -46,7 +46,7 @@ public sealed class Game : IDisposable
     private Creatures _creatures = null!;
     private CreatureRenderer _creatureRenderer = null!;
     private Shader _creatureShader = null!;
-    private readonly Chickens _chickens = new();
+    private Chickens _chickens = null!;
     private ChickenRenderer _chickenRenderer = null!;
     private Shader _chickenShader = null!;
     private CloudNoise _cloudNoise = null!;
@@ -243,12 +243,9 @@ public sealed class Game : IDisposable
             _player.Pitch = pitch;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
             _player.Yaw = yaw;
-        // Debug (ALONE_CHICKENS=1): a few chickens 1.6 m ahead, going through their poses.
+        // Debug (ALONE_CHICKENS=1): a flock 5 m ahead, wherever that is.
         if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
-        {
-            var ahead = _player.Position + new Vector3(MathF.Cos(_player.Yaw), 0, MathF.Sin(_player.Yaw)) * 1.6f;
-            _chickens.PlaceDemo(ahead, _terrainField);
-        }
+            _chickens.PlaceFlock(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
 
         _gl.Enable(EnableCap.DepthTest);
         _gl.Enable(EnableCap.CullFace);
@@ -371,6 +368,7 @@ public sealed class Game : IDisposable
         _cubes = new CubeRenderer(_gl);
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
+        _chickens = new Chickens(_terrainField, _ground);
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
         // and nothing from outside gets into the spaces walls close in.
@@ -381,6 +379,8 @@ public sealed class Game : IDisposable
         _creatures.NearBlock = _blocks.Near;
         _creatures.GrassFor = (x, z) => _blocks.Planted(x, z) ? _blocks.GrassGrowth(x, z) >= ButterflyGrass
             : GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
+        _chickens.GrassFor = _creatures.GrassFor;
+        _chickens.TrunkIn = _treeField.TrunkIn;
         _blocks.GroundChanged += (x, z) =>
         {
             _grass.InvalidateCell(x, z, TreeField.CellSize); // raised once per tree cell (Blocks.RaiseGroundChanged)
@@ -495,7 +495,7 @@ public sealed class Game : IDisposable
         _grass.Update(_player.Eye);
         _creatures.Update(_player.Position, _dayCycle.Sample(), dt);
         _creatureRenderer.Update(_creatures);
-        _chickens.Update(dt);
+        _chickens.Update(_player.Position, dt);
         _chickenRenderer.Update(_chickens.All);
         UpdateRipples();
         Aim();
@@ -1766,7 +1766,7 @@ public sealed class Game : IDisposable
         _clock = $"Ore {hours:00}:{minutes:00}";
         string hint = _mouseCaptured ? "" : " | clicca per giocare";
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }

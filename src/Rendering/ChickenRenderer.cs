@@ -17,7 +17,7 @@ namespace Alone.Rendering;
 public sealed unsafe class ChickenRenderer : IDisposable
 {
     private const int FloatsPerVertex = 11;
-    private const int FloatsPerInstance = 8;
+    private const int FloatsPerInstance = 10;
 
     // Parts (the shader animates each about its pivot: see ChickenVertex).
     private const float Body = 0, Head = 1, LegLeft = 2, LegRight = 3, Tail = 4;
@@ -50,8 +50,10 @@ public sealed unsafe class ChickenRenderer : IDisposable
         uint instanceStride = FloatsPerInstance * sizeof(float);
         Attribute(5, 4, instanceStride, 0); // position, heading
         Attribute(6, 4, instanceStride, 4); // scale, phase, walk, peck
+        Attribute(7, 2, instanceStride, 8); // stride, hop
         _gl.VertexAttribDivisor(5, 1);
         _gl.VertexAttribDivisor(6, 1);
+        _gl.VertexAttribDivisor(7, 1);
         _gl.BindVertexArray(0);
     }
 
@@ -62,6 +64,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         {
             _scratch.Add(c.Position.X); _scratch.Add(c.Position.Y); _scratch.Add(c.Position.Z); _scratch.Add(c.Heading);
             _scratch.Add(c.Scale); _scratch.Add(c.Phase); _scratch.Add(c.Walk); _scratch.Add(c.Peck);
+            _scratch.Add(c.Stride); _scratch.Add(c.Hop);
         }
         _instanceCount = chickens.Count;
         if (_instanceCount == 0) return;
