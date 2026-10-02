@@ -46,6 +46,9 @@ public sealed class Game : IDisposable
     private Creatures _creatures = null!;
     private CreatureRenderer _creatureRenderer = null!;
     private Shader _creatureShader = null!;
+    private readonly Chickens _chickens = new();
+    private ChickenRenderer _chickenRenderer = null!;
+    private Shader _chickenShader = null!;
     private CloudNoise _cloudNoise = null!;
     private MoteRenderer _motes = null!;
     private RainRenderer _rain = null!;
@@ -214,6 +217,8 @@ public sealed class Game : IDisposable
         BuildWorld();
         _creatureRenderer = new CreatureRenderer(_gl);
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
+        _chickenRenderer = new ChickenRenderer(_gl);
+        _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -238,6 +243,12 @@ public sealed class Game : IDisposable
             _player.Pitch = pitch;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
             _player.Yaw = yaw;
+        // Debug (ALONE_CHICKENS=1): a few chickens 1.6 m ahead, going through their poses.
+        if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
+        {
+            var ahead = _player.Position + new Vector3(MathF.Cos(_player.Yaw), 0, MathF.Sin(_player.Yaw)) * 1.6f;
+            _chickens.PlaceDemo(ahead, _terrainField);
+        }
 
         _gl.Enable(EnableCap.DepthTest);
         _gl.Enable(EnableCap.CullFace);
@@ -484,6 +495,8 @@ public sealed class Game : IDisposable
         _grass.Update(_player.Eye);
         _creatures.Update(_player.Position, _dayCycle.Sample(), dt);
         _creatureRenderer.Update(_creatures);
+        _chickens.Update(dt);
+        _chickenRenderer.Update(_chickens.All);
         UpdateRipples();
         Aim();
         Gather(dt);
@@ -998,6 +1011,11 @@ public sealed class Game : IDisposable
         // Butterflies, birds and fish (fish before the water, which then refracts them).
         SetWorldUniforms(_creatureShader, view * projection, eye, atmosphere, time);
         _creatureRenderer.Draw(_creatureShader);
+        // The chickens.
+        SetWorldUniforms(_chickenShader, view * projection, eye, atmosphere, time);
+        _chickenShader.Set("uGlass", 0f);
+        _chickenShader.Set("uSnowless", 0f);
+        _chickenRenderer.Draw();
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
@@ -1774,6 +1792,8 @@ public sealed class Game : IDisposable
         _post?.Dispose();
         _waterShader?.Dispose();
         _creatureShader?.Dispose();
+        _chickenShader?.Dispose();
+        _chickenRenderer?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _crosshair?.Dispose();
