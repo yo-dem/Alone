@@ -1405,6 +1405,7 @@ public static class TerrainShaders
         uniform vec3 uHip;
         uniform vec3 uNeck;
         uniform vec2 uShoulder; // the wings' hinge: height and how far out to the side
+        uniform vec3 uPeck;     // a peck: the body tipping forward, the neck turning down, its jab (radians)
         #define Hip uHip
         #define Neck uNeck
 
@@ -1434,7 +1435,7 @@ public static class TerrainShaders
                 float idle = (1.0 - walk) * (1.0 - peck);
                 turnY(p, n, Neck, idle * (0.55 * sin(t * 0.7) + 0.25 * sin(t * 1.9)));
                 float jab = pow(max(sin(t * 10.0), 0.0), 3.0);
-                turnZ(p, n, Neck, -peck * (0.9 + 0.5 * jab));
+                turnZ(p, n, Neck, -peck * (uPeck.y + uPeck.z * jab));
                 p.x += walk * 0.008 * sin(stride * 2.0); // only a little to and fro while walking
             }
             else if (part == 2 || part == 3)
@@ -1452,7 +1453,7 @@ public static class TerrainShaders
             }
             if (part != 2 && part != 3)
             {
-                turnZ(p, n, Hip, -peck * 0.4 + hop * 0.2);
+                turnZ(p, n, Hip, -peck * uPeck.x + hop * 0.2);
                 p.y += walk * 0.015 * abs(sin(stride));
             }
 

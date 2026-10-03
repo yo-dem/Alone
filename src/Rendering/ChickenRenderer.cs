@@ -42,6 +42,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         public readonly List<float> Scratch = new();
         public Vector3 Hip, Neck;
         public Vector2 Shoulder;
+        public Vector3 Peck;
     }
 
     private readonly GL _gl;
@@ -55,18 +56,22 @@ public sealed unsafe class ChickenRenderer : IDisposable
         _models = new Model[4];
         _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
         _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
-        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f + HeadForward, 0.47f, 0), new Vector2(0.40f, WingTop));
-        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.07f + HeadForward, 0.47f, 0), new Vector2(0.40f, WingTop));
+        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.35f, 0), new Vector2(0.37f, WingTop), RoosterPeck);
+        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.35f, 0), new Vector2(0.37f, WingTop), RoosterPeck);
     }
 
-    private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder)
+    // How a peck bends: the body tipping forward about the hip, the neck turning down, and its jab
+    // (radians). The rooster's neck rises from the breast, so it bows deep enough to reach the ground.
+    private static readonly Vector3 BlockPeck = new(0.4f, 0.9f, 0.5f), RoosterPeck = new(0.5f, 1.4f, 0.25f);
+
+    private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder, Vector3? peck = null)
     {
         var mesh = vertices.ToArray();
         var model = new Model
         {
             VertexCount = mesh.Length / FloatsPerVertex,
             Vao = _gl.GenVertexArray(), MeshVbo = _gl.GenBuffer(), InstanceVbo = _gl.GenBuffer(),
-            Hip = hip, Neck = neck, Shoulder = shoulder,
+            Hip = hip, Neck = neck, Shoulder = shoulder, Peck = peck ?? BlockPeck,
         };
         _gl.BindVertexArray(model.Vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, model.MeshVbo);
@@ -120,6 +125,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
             shader.Set("uHip", model.Hip);
             shader.Set("uNeck", model.Neck);
             shader.Set("uShoulder", model.Shoulder);
+            shader.Set("uPeck", model.Peck);
             _gl.BindVertexArray(model.Vao);
             _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, (uint)model.VertexCount, (uint)model.InstanceCount);
         }
@@ -362,11 +368,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
 
     // How far the rooster's and hen's flanks bulge out (half the bust's width), in metres at scale 1.
     private const float Plump = 0.135f;
-    // How far out the wing's hinge (at 0.40 m) and its tip (at 0.26 m) lie: just off the flank there.
-    private const float WingTop = Plump * 0.55f + 0.012f, WingTip = Plump * 0.66f + 0.012f;
-
-    // How far forward the head is moved: all of it, and more for each metre above the neck's foot.
-    private const float HeadForward = 0.03f, HeadLean = 0.5f;
+    // How far out the wing's hinge (at 0.37 m) and its tip (at 0.23 m) lie: just off the flank there.
+    private const float WingTop = Plump * 0.5f + 0.012f, WingTip = Plump * 0.62f + 0.012f;
 
     private static List<float> BuildRooster(bool hen = false)
     {
@@ -379,14 +382,16 @@ public sealed unsafe class ChickenRenderer : IDisposable
         var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f);
         static Vector3 V(float x, float y, float z = 0) => new(x, y, z);
 
-        // The body: the kite A (top, back), N (top, front, where the neck rises), C (the chest's
-        // point), D (the bottom), bulging out to E on each flank.
-        // (Plump: the kite a little larger, and the flanks bulging well out, so the bust has body.)
-        Vector3 A = V(-0.13f, 0.46f), N = V(0.08f, 0.50f), C = V(0.18f, 0.30f), D = V(0.0f, 0.14f);
-        var inside = V(0.02f, 0.34f);
+        // The body, shaped like a real bird's: an egg lying almost level, high at the back where the
+        // tail rises, low at the front where the breast is; the neck grows out of the breast, not
+        // off the back (mounted on the back it looked broken off, and the head sat behind the
+        // chest). A kite: A (the back, up by the tail), N (where the neck's back leaves the body), C
+        // (the breast, low and forward), D (the belly), bulging out to E on each flank.
+        Vector3 A = V(-0.17f, 0.45f), N = V(0.04f, 0.42f), C = V(0.20f, 0.27f), D = V(0.02f, 0.13f);
+        var inside = V(0.02f, 0.30f);
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
-            var e = V(0.02f, 0.33f, Plump * s);
+            var e = V(0.0f, 0.30f, Plump * s);
             Tri(m, A, N, e, inside, kraft, Body);
             Tri(m, N, C, e, inside, kraftDark, Body);
             Tri(m, C, D, e, inside, kraft, Body);
@@ -399,14 +404,18 @@ public sealed unsafe class ChickenRenderer : IDisposable
             // (Lying just off the flank: it is narrower up at the hinge than down at the tip.)
             // (A layer of folded paper with some thickness, its inner face against the flank.)
             float z = WingTop * s, tipZ = WingTip * s;
-            Slab(m, [V(-0.07f, 0.40f, z), V(0.07f, 0.40f, z), V(-0.02f, 0.26f, tipZ)], V(0, 0, 0.018f * s), kraftDark, kraft, Wing);
+            Slab(m, [V(-0.09f, 0.37f, z), V(0.06f, 0.36f, z), V(-0.04f, 0.23f, tipZ)], V(0, 0, 0.018f * s), kraftDark, kraft, Wing);
         }
 
-        // The neck and head: a flattened prism, its side G (back, foot), H (front, foot), I (front,
-        // top), J (back, top).
-        Vector2 G = new(0.01f, 0.45f), H = new(0.12f, 0.47f), I = new(0.15f, 0.64f), J = new(0.07f, 0.67f);
-        Vector3 Q(Vector2 q, float s) => V(q.X, q.Y, s * (q.Y < 0.55f ? 0.045f : 0.03f));
-        var neckInside = V(0.09f, 0.56f);
+        // The neck and head: a flattened prism, its side G (back, foot, inside the body by N), H
+        // (front, foot: on the breast, so the neck's front goes on from the breast's line), I (front,
+        // top), J (back, top): it rises forward from the breast, the head ahead of the body.
+        Vector2 G = new(0.03f, 0.40f), H = new(0.18f, 0.29f), I = new(0.26f, 0.605f), J = new(0.18f, 0.635f);
+        Vector3 Q(Vector2 q, float s) => V(q.X, q.Y, s * (q.Y < 0.5f ? 0.06f : 0.03f));
+        var neckInside = V(0.17f, 0.48f);
+        // The head's features (beak, wattle, eyes, comb) are drawn about the head's first place and
+        // moved with it to the top of the neck.
+        static Vector3 Hd(float x, float y, float z = 0) => new(x + 0.11f, y - 0.035f, z);
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             Tri(m, Q(G, s), Q(H, s), Q(I, s), neckInside, kraft, Head);
@@ -418,22 +427,22 @@ public sealed unsafe class ChickenRenderer : IDisposable
             Tri(m, Q(a, 1), Q(b, -1), Q(a, -1), neckInside, kraftDark, Head);
         }
         // The beak, pointing forward and a little down; the wattle a red flap under it.
-        var tip = V(0.215f, 0.605f);
-        Vector3[] beak = [V(0.15f, 0.64f, 0.02f), V(0.15f, 0.64f, -0.02f), V(0.145f, 0.60f, -0.02f), V(0.145f, 0.60f, 0.02f)];
+        var tip = Hd(0.215f, 0.605f);
+        Vector3[] beak = [Hd(0.15f, 0.64f, 0.02f), Hd(0.15f, 0.64f, -0.02f), Hd(0.145f, 0.60f, -0.02f), Hd(0.145f, 0.60f, 0.02f)];
         for (int i = 0; i < 4; i++)
-            Tri(m, beak[i], beak[(i + 1) % 4], tip, V(0.16f, 0.62f), kraft, Head);
-        var wattleShape = hen ? (ReadOnlySpan<Vector3>)[V(0.145f, 0.60f, -0.011f), V(0.18f, 0.597f, -0.011f), V(0.155f, 0.56f, -0.011f)]
-            : [V(0.14f, 0.60f, -0.013f), V(0.19f, 0.595f, -0.013f), V(0.15f, 0.53f, -0.013f)];
+            Tri(m, beak[i], beak[(i + 1) % 4], tip, Hd(0.16f, 0.62f), kraft, Head);
+        var wattleShape = hen ? (ReadOnlySpan<Vector3>)[Hd(0.145f, 0.60f, -0.011f), Hd(0.18f, 0.597f, -0.011f), Hd(0.155f, 0.56f, -0.011f)]
+            : [Hd(0.14f, 0.60f, -0.013f), Hd(0.19f, 0.595f, -0.013f), Hd(0.15f, 0.53f, -0.013f)];
         Slab(m, wattleShape, V(0, 0, hen ? 0.022f : 0.026f), red, red, Head);
         // The eyes.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             float z = s * 0.033f;
-            Tri(m, V(0.10f, 0.615f, z), V(0.12f, 0.615f, z), V(0.12f, 0.635f, z), V(0.11f, 0.62f), eye, Head);
-            Tri(m, V(0.10f, 0.615f, z), V(0.12f, 0.635f, z), V(0.10f, 0.635f, z), V(0.11f, 0.62f), eye, Head);
+            Tri(m, Hd(0.10f, 0.615f, z), Hd(0.12f, 0.615f, z), Hd(0.12f, 0.635f, z), Hd(0.11f, 0.62f), eye, Head);
+            Tri(m, Hd(0.10f, 0.615f, z), Hd(0.12f, 0.635f, z), Hd(0.10f, 0.635f, z), Hd(0.11f, 0.62f), eye, Head);
         }
         // The comb: a tall red zigzag of five points along the top, flat paper seen from both sides.
-        float TopY(float x) => J.Y + (I.Y - J.Y) * (x - J.X) / (I.X - J.X);
+        float TopY(float x) => 0.67f + (0.64f - 0.67f) * (x - 0.07f) / 0.08f; // (the head's top, before Hd moves it)
         // (The hen's: a low one of three small points.)
         float[] points = hen ? [0.075f, 0.105f, 0.135f, 0.165f] : [0.045f, 0.07f, 0.095f, 0.12f, 0.145f, 0.17f];
         float combHeight = hen ? 0.045f : 0.10f, combMiddle = (points.Length - 2) / 2f;
@@ -442,8 +451,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
         for (int k = 0; k + 1 < points.Length; k++)
         {
             float x0 = points[k], x1 = points[k + 1], xm = (x0 + x1) / 2;
-            Slab(m, [V(x0, TopY(x0) - 0.015f, -combHalf), V(x1, TopY(x1) - 0.015f, -combHalf),
-                     V(xm + 0.006f, TopY(xm) + combHeight - (hen ? 0.01f : 0.018f) * MathF.Abs(k - combMiddle), -combHalf)],
+            Slab(m, [Hd(x0, TopY(x0) - 0.015f, -combHalf), Hd(x1, TopY(x1) - 0.015f, -combHalf),
+                     Hd(xm + 0.006f, TopY(xm) + combHeight - (hen ? 0.01f : 0.018f) * MathF.Abs(k - combMiddle), -combHalf)],
                 V(0, 0, 2 * combHalf), red, red, Head);
         }
 
@@ -479,26 +488,6 @@ public sealed unsafe class ChickenRenderer : IDisposable
             float part = s > 0 ? LegLeft : LegRight, z = 0.05f * s;
             const float legHalf = 0.022f;
             Slab(m, [V(0.0f, 0.18f, z - legHalf), V(0.15f, 0.0f, z - legHalf), V(-0.02f, 0.0f, z - legHalf)], V(0, 0, 2 * legHalf), kraft, kraftDark, part);
-        }
-        // The head leans forward over the chest (a neck rising straight left it set back behind the
-        // breast): the neck and head are sheared forward, more the higher up, the foot a little.
-        for (int v = 0; v < m.Count; v += 3 * FloatsPerVertex)
-        {
-            if (m[v + 10] != Head) continue;
-            var corners = new Vector3[3];
-            for (int k = 0; k < 3; k++)
-            {
-                int at = v + k * FloatsPerVertex;
-                float y = m[at + 1];
-                m[at] += HeadForward + HeadLean * MathF.Max(y - 0.45f, 0f);
-                corners[k] = new Vector3(m[at], m[at + 1], m[at + 2]);
-            }
-            var n = Vector3.Normalize(Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]));
-            for (int k = 0; k < 3; k++)
-            {
-                int at = v + k * FloatsPerVertex;
-                (m[at + 3], m[at + 4], m[at + 5]) = (n.X, n.Y, n.Z);
-            }
         }
         return m;
     }
