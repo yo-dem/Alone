@@ -55,8 +55,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
         _models = new Model[4];
         _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
         _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
-        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, 0.09f));
-        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, 0.09f));
+        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, WingTop));
+        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, WingTop));
     }
 
     private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder)
@@ -338,6 +338,11 @@ public sealed unsafe class ChickenRenderer : IDisposable
     /// neck and legs, but a low comb of three small points, a smaller wattle, and instead of the
     /// great orange tail a short fan of three caramel paper blades rising behind.
     /// </remarks>
+    // How far the rooster's and hen's flanks bulge out (half the bust's width), in metres at scale 1.
+    private const float Plump = 0.135f;
+    // How far out the wing's hinge (at 0.40 m) and its tip (at 0.26 m) lie: just off the flank there.
+    private const float WingTop = Plump * 0.55f + 0.012f, WingTip = Plump * 0.66f + 0.012f;
+
     private static List<float> BuildRooster(bool hen = false)
     {
         var m = new List<float>();
@@ -350,11 +355,12 @@ public sealed unsafe class ChickenRenderer : IDisposable
 
         // The body: the kite A (top, back), N (top, front, where the neck rises), C (the chest's
         // point), D (the bottom), bulging out to E on each flank.
-        Vector3 A = V(-0.11f, 0.45f), N = V(0.08f, 0.50f), C = V(0.16f, 0.30f), D = V(0.0f, 0.15f);
+        // (Plump: the kite a little larger, and the flanks bulging well out, so the bust has body.)
+        Vector3 A = V(-0.13f, 0.46f), N = V(0.08f, 0.50f), C = V(0.18f, 0.30f), D = V(0.0f, 0.14f);
         var inside = V(0.02f, 0.34f);
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
-            var e = V(0.02f, 0.34f, 0.085f * s);
+            var e = V(0.02f, 0.33f, Plump * s);
             Tri(m, A, N, e, inside, kraft, Body);
             Tri(m, N, C, e, inside, kraftDark, Body);
             Tri(m, C, D, e, inside, kraft, Body);
@@ -364,9 +370,10 @@ public sealed unsafe class ChickenRenderer : IDisposable
         // The wings: a small flap on each flank, its top edge the hinge.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
-            float z = 0.09f * s;
-            Tri(m, V(-0.07f, 0.40f, z), V(0.07f, 0.40f, z), V(-0.02f, 0.26f, z * 0.95f), V(0.0f, 0.36f), kraftDark, Wing);
-            Tri(m, V(-0.07f, 0.40f, z), V(-0.02f, 0.26f, z * 0.95f), V(0.07f, 0.40f, z), V(0.0f, 0.36f, z * 3f), kraftDark, Wing);
+            // (Lying just off the flank: it is narrower up at the hinge than down at the tip.)
+            float z = WingTop * s, tipZ = WingTip * s;
+            Tri(m, V(-0.07f, 0.40f, z), V(0.07f, 0.40f, z), V(-0.02f, 0.26f, tipZ), V(0.0f, 0.36f), kraftDark, Wing);
+            Tri(m, V(-0.07f, 0.40f, z), V(-0.02f, 0.26f, tipZ), V(0.07f, 0.40f, z), V(0.0f, 0.36f, z * 3f), kraftDark, Wing);
         }
 
         // The neck and head: a flattened prism, its side G (back, foot), H (front, foot), I (front,
@@ -451,7 +458,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         // The legs: a long pointed fold each, from the bottom of the body forward to the ground.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
-            float part = s > 0 ? LegLeft : LegRight, z = 0.035f * s;
+            float part = s > 0 ? LegLeft : LegRight, z = 0.05f * s;
             Vector3 hip = V(0.0f, 0.18f, z), toe = V(0.15f, 0.0f, z), heel = V(-0.02f, 0.0f, z), crease = V(0.03f, 0.05f, z + 0.012f * s);
             foreach (float face in (ReadOnlySpan<float>)[1f, -1f])
             {
