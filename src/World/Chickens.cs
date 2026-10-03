@@ -21,8 +21,8 @@ public struct Chicken
     public ChickenStyle Style;
 }
 
-/// <summary>How a chicken is made: of blocks (Minecraft style) or folded of paper (origami).</summary>
-public enum ChickenStyle { Blocks, Origami }
+/// <summary>How a chicken is made: of blocks (Minecraft style), or folded of paper (origami): a hen or a rooster.</summary>
+public enum ChickenStyle { Blocks, Origami, Rooster }
 
 /// <summary>
 /// The chickens: bioluminescent fowl scratching about the short grass in small flocks round the
@@ -145,7 +145,7 @@ public sealed class Chickens
     {
         _flocks[f] = new Flock { Active = true, Center = center, MoveAt = _time + 6f + 8f * _random.NextSingle() };
         int count = MinFlock + _random.Next(MaxFlock - MinFlock + 1);
-        // A flock is all of one kind: of blocks or of paper (ALONE_CHICKEN_STYLE=blocks|origami: only that one).
+        // A flock is all of one kind: of blocks or of paper (ALONE_CHICKEN_STYLE=blocks|origami|rooster: only that one).
         var style = ForcedStyle ?? (_random.NextSingle() < 0.5f ? ChickenStyle.Blocks : ChickenStyle.Origami);
         for (int k = 0; k < MaxFlock; k++)
         {
@@ -163,7 +163,8 @@ public sealed class Chickens
                 Heading = _random.NextSingle() * MathF.Tau,
                 Scale = 1.3f + 0.3f * _random.NextSingle(),
                 Phase = _random.NextSingle() * 100f,
-                Style = style,
+                // (A flock of paper hens has its rooster.)
+                Style = style == ChickenStyle.Origami && k == 0 && ForcedStyle is null ? ChickenStyle.Rooster : style,
             };
         }
     }

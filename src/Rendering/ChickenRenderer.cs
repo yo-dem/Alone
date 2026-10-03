@@ -12,7 +12,9 @@ namespace Alone.Rendering;
 /// <item>of blocks (<see cref="BuildBlocks"/>): a Minecraft chicken, glowing in its own colours,
 /// orange beak and legs, red wattle and comb, black eyes (tagged polli-blocchi-v2);</item>
 /// <item>of paper (<see cref="BuildOrigami"/>): an origami hen, flat folded faces like the fish's,
-/// pale paper tinged with its colour, a red zigzag comb and wattle, black eyes.</item>
+/// pale paper tinged with its colour, a red zigzag comb and wattle, black eyes;</item>
+/// <item>the origami rooster (<see cref="BuildRooster"/>): kraft paper, a great tail of orange
+/// paper blades, a tall red comb; one in every flock of paper hens.</item>
 /// </list>
 /// Both stand on their feet at the origin, facing +X, about 0.6 m tall at scale 1 (drawn at 1.3–1.6).
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1). The colour holds
@@ -48,9 +50,10 @@ public sealed unsafe class ChickenRenderer : IDisposable
     {
         _gl = gl;
         _shadowShader = new Shader(gl, TerrainShaders.ChickenVertex, "#version 330 core\nvoid main() { }\n");
-        _models = new Model[2];
+        _models = new Model[3];
         _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
         _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
+        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, 0.09f));
     }
 
     private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder)
@@ -315,6 +318,133 @@ public sealed unsafe class ChickenRenderer : IDisposable
                 Tri(m, a, b with { Y = 0.005f }, a with { Y = 0.005f }, legInside, orange, part);
             }
             Tri(m, V(-0.02f, 0.006f, z - 0.035f), V(-0.02f, 0.006f, z + 0.035f), V(0.07f, 0.006f, z), V(0, -1f, z), orange, part);
+        }
+        return m;
+    }
+
+    /// <summary>
+    /// The origami rooster (after a photo the user shared): folded of kraft paper, flat faces only.
+    /// An upright faceted body (a kite of paper bulging at the flanks) on two legs that are long
+    /// pointed folds reaching forward to the ground; a neck rising at the front with the head on
+    /// top, a little beak, a red wattle and a tall red zigzag comb, black eyes; a small flap on each
+    /// flank for a wing; and a great tail of four long orange paper blades, each folded along its
+    /// middle, arching back and down.
+    /// </summary>
+    private static List<float> BuildRooster()
+    {
+        var m = new List<float>();
+        var kraft = (new Vector3(0.84f, 0.70f, 0.54f), -0.12f);
+        var kraftDark = (new Vector3(0.72f, 0.59f, 0.45f), -0.1f);
+        var tailPaper = (new Vector3(1.0f, 0.52f, 0.14f), -0.15f);
+        var red = (new Vector3(0.92f, 0.10f, 0.12f), -0.35f);
+        var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f);
+        static Vector3 V(float x, float y, float z = 0) => new(x, y, z);
+
+        // The body: the kite A (top, back), N (top, front, where the neck rises), C (the chest's
+        // point), D (the bottom), bulging out to E on each flank.
+        Vector3 A = V(-0.11f, 0.45f), N = V(0.08f, 0.50f), C = V(0.16f, 0.30f), D = V(0.0f, 0.15f);
+        var inside = V(0.02f, 0.34f);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            var e = V(0.02f, 0.34f, 0.085f * s);
+            Tri(m, A, N, e, inside, kraft, Body);
+            Tri(m, N, C, e, inside, kraftDark, Body);
+            Tri(m, C, D, e, inside, kraft, Body);
+            Tri(m, D, A, e, inside, kraftDark, Body);
+        }
+
+        // The wings: a small flap on each flank, its top edge the hinge.
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float z = 0.09f * s;
+            Tri(m, V(-0.07f, 0.40f, z), V(0.07f, 0.40f, z), V(-0.02f, 0.26f, z * 0.95f), V(0.0f, 0.36f), kraftDark, Wing);
+            Tri(m, V(-0.07f, 0.40f, z), V(-0.02f, 0.26f, z * 0.95f), V(0.07f, 0.40f, z), V(0.0f, 0.36f, z * 3f), kraftDark, Wing);
+        }
+
+        // The neck and head: a flattened prism, its side G (back, foot), H (front, foot), I (front,
+        // top), J (back, top).
+        Vector2 G = new(0.01f, 0.45f), H = new(0.12f, 0.47f), I = new(0.15f, 0.64f), J = new(0.07f, 0.67f);
+        Vector3 Q(Vector2 q, float s) => V(q.X, q.Y, s * (q.Y < 0.55f ? 0.045f : 0.03f));
+        var neckInside = V(0.09f, 0.56f);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            Tri(m, Q(G, s), Q(H, s), Q(I, s), neckInside, kraft, Head);
+            Tri(m, Q(G, s), Q(I, s), Q(J, s), neckInside, kraft, Head);
+        }
+        foreach (var (a, b) in (ReadOnlySpan<(Vector2, Vector2)>)[(H, I), (J, G), (I, J)])
+        {
+            Tri(m, Q(a, 1), Q(b, 1), Q(b, -1), neckInside, kraftDark, Head);
+            Tri(m, Q(a, 1), Q(b, -1), Q(a, -1), neckInside, kraftDark, Head);
+        }
+        // The beak, pointing forward and a little down; the wattle a red flap under it.
+        var tip = V(0.215f, 0.605f);
+        Vector3[] beak = [V(0.15f, 0.64f, 0.02f), V(0.15f, 0.64f, -0.02f), V(0.145f, 0.60f, -0.02f), V(0.145f, 0.60f, 0.02f)];
+        for (int i = 0; i < 4; i++)
+            Tri(m, beak[i], beak[(i + 1) % 4], tip, V(0.16f, 0.62f), kraft, Head);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float z = 0.003f * s;
+            Tri(m, V(0.14f, 0.60f, z), V(0.19f, 0.595f, z), V(0.15f, 0.53f, z), V(0.16f, 0.57f, -s), red, Head);
+        }
+        // The eyes.
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float z = s * 0.033f;
+            Tri(m, V(0.10f, 0.615f, z), V(0.12f, 0.615f, z), V(0.12f, 0.635f, z), V(0.11f, 0.62f), eye, Head);
+            Tri(m, V(0.10f, 0.615f, z), V(0.12f, 0.635f, z), V(0.10f, 0.635f, z), V(0.11f, 0.62f), eye, Head);
+        }
+        // The comb: a tall red zigzag of five points along the top, flat paper seen from both sides.
+        float TopY(float x) => J.Y + (I.Y - J.Y) * (x - J.X) / (I.X - J.X);
+        float[] points = [0.045f, 0.07f, 0.095f, 0.12f, 0.145f, 0.17f];
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float z = 0.003f * s;
+            var side = V(0.1f, 0.7f, -s);
+            for (int k = 0; k + 1 < points.Length; k++)
+            {
+                float x0 = points[k], x1 = points[k + 1], xm = (x0 + x1) / 2;
+                Tri(m, V(x0, TopY(x0) - 0.015f, z), V(x1, TopY(x1) - 0.015f, z), V(xm + 0.006f, TopY(xm) + 0.10f - 0.018f * MathF.Abs(k - 2f), z), side, red, Head);
+            }
+        }
+
+        // The tail: four long blades of orange paper fanned behind, each from the back of the body
+        // up to a crest and down to a point, folded along its middle (a raised crease), seen from
+        // both sides.
+        for (int k = 0; k < 4; k++)
+        {
+            float z = (k - 1.5f) * 0.03f;
+            Vector3[] path = [V(-0.08f, 0.40f - 0.03f * k, z), V(-0.24f, 0.54f - 0.035f * k, z), V(-0.40f - 0.03f * k, 0.36f - 0.02f * k, z), V(-0.47f - 0.04f * k, 0.06f + 0.05f * k, z)];
+            float[] widths = [0.045f, 0.04f, 0.028f, 0.0f];
+            for (int i = 0; i + 1 < path.Length; i++)
+            {
+                Vector3 p0 = path[i], p1 = path[i + 1];
+                var d = Vector3.Normalize(p1 - p0);
+                var across = new Vector3(-d.Y, d.X, 0);
+                Vector3 l0 = p0 + across * widths[i], r0 = p0 - across * widths[i], l1 = p1 + across * widths[i + 1], r1 = p1 - across * widths[i + 1];
+                Vector3 c0 = p0 + new Vector3(0, 0, 0.01f), c1 = p1 + new Vector3(0, 0, 0.01f);
+                foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+                {
+                    var from = (p0 + p1) / 2 + new Vector3(0, 0, -s);
+                    Tri(m, l0, c0, c1, from, tailPaper, Body);
+                    Tri(m, l0, c1, l1, from, tailPaper, Body);
+                    Tri(m, c0, r0, r1, from, tailPaper, Body);
+                    Tri(m, c0, r1, c1, from, tailPaper, Body);
+                }
+            }
+        }
+
+        // The legs: a long pointed fold each, from the bottom of the body forward to the ground.
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float part = s > 0 ? LegLeft : LegRight, z = 0.035f * s;
+            Vector3 hip = V(0.0f, 0.18f, z), toe = V(0.15f, 0.0f, z), heel = V(-0.02f, 0.0f, z), crease = V(0.03f, 0.05f, z + 0.012f * s);
+            foreach (float face in (ReadOnlySpan<float>)[1f, -1f])
+            {
+                var from = V(0.04f, 0.06f, z - face * 0.5f);
+                Tri(m, hip, toe, crease, from, kraft, part);
+                Tri(m, hip, crease, heel, from, kraftDark, part);
+                Tri(m, heel, crease, toe, from, kraft, part);
+            }
         }
         return m;
     }
