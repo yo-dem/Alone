@@ -1401,10 +1401,12 @@ public static class TerrainShaders
         out vec3 vColor;
         out float vEmissive;
 
-        // Pivots, in metres (the model's pixels are 0.043 m).
-        const vec3 Hip = vec3(0.0, 0.129, 0.0);
-        const vec3 Neck = vec3(0.13, 0.30, 0.0);
-        const float Shoulder = 0.387; // the wings' top edge
+        // Pivots of the model drawn (ChickenRenderer: each model its own), in metres at scale 1.
+        uniform vec3 uHip;
+        uniform vec3 uNeck;
+        uniform vec2 uShoulder; // the wings' hinge: height and how far out to the side
+        #define Hip uHip
+        #define Neck uNeck
 
         mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
         // Turns about the Z axis (forward toward up), the Y axis or the X axis, round a pivot.
@@ -1446,7 +1448,7 @@ public static class TerrainShaders
                 // The wings flap in a hop, out from their top edge.
                 float side = sign(aPos.z);
                 float flap = hop * (0.9 + 0.6 * sin(uTime * 35.0));
-                turnX(p, n, vec3(0.0, Shoulder, 0.129 * side), -side * flap);
+                turnX(p, n, vec3(0.0, uShoulder.x, uShoulder.y * side), -side * flap);
             }
             if (part != 2 && part != 3)
             {

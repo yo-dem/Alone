@@ -57,6 +57,9 @@ non si ricava dal codice.
 - Polli: la forma a blocchi precedente (gambe più lunghe, becco e bargiglio nel secondo colore
   di luce) è salvata nel tag git locale `polli-blocchi-v1`; dal 3 ottobre 2026 si prova la versione
   più grossa, con gambette corte, becco arancio e bargiglio rosso.
+- Polli: la versione a blocchi "approvata" (gambette corte, zampe e becco arancio, bargiglio e
+  cresta rossi, occhi neri, codina, testa quasi cubica) è nel tag locale `polli-blocchi-v2`. Accanto
+  c'è il pollo origami (dalla foto di galline di carta dell'utente): metà dei gruppetti per tipo.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

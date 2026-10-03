@@ -18,7 +18,11 @@ public struct Chicken
     public float Peck;
     public float Stride;
     public float Hop;
+    public ChickenStyle Style;
 }
+
+/// <summary>How a chicken is made: of blocks (Minecraft style) or folded of paper (origami).</summary>
+public enum ChickenStyle { Blocks, Origami }
 
 /// <summary>
 /// The chickens: bioluminescent fowl scratching about the short grass in small flocks round the
@@ -38,6 +42,9 @@ public sealed class Chickens
     private const float HopSeconds = 0.32f, HopSpeed = 1.3f, MaxUp = 0.55f, MaxDown = 1.05f;
 
     private enum Doing { Idle, Walk, Peck, Flee }
+
+    private static readonly ChickenStyle? ForcedStyle =
+        Enum.TryParse<ChickenStyle>(Environment.GetEnvironmentVariable("ALONE_CHICKEN_STYLE"), true, out var s) ? s : null;
 
     private struct Bird
     {
@@ -138,6 +145,8 @@ public sealed class Chickens
     {
         _flocks[f] = new Flock { Active = true, Center = center, MoveAt = _time + 6f + 8f * _random.NextSingle() };
         int count = MinFlock + _random.Next(MaxFlock - MinFlock + 1);
+        // A flock is all of one kind: of blocks or of paper (ALONE_CHICKEN_STYLE=blocks|origami: only that one).
+        var style = ForcedStyle ?? (_random.NextSingle() < 0.5f ? ChickenStyle.Blocks : ChickenStyle.Origami);
         for (int k = 0; k < MaxFlock; k++)
         {
             int i = f * MaxFlock + k;
@@ -154,6 +163,7 @@ public sealed class Chickens
                 Heading = _random.NextSingle() * MathF.Tau,
                 Scale = 1.3f + 0.3f * _random.NextSingle(),
                 Phase = _random.NextSingle() * 100f,
+                Style = style,
             };
         }
     }

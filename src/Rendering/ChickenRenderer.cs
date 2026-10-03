@@ -5,16 +5,19 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// Draws the chickens, instanced: a Minecraft chicken made of boxes (body, head, beak, wattle,
-/// wings, thin legs with flat feet), wholly bioluminescent like the deep fish: the body glows
-/// softly in the chicken's own colour, the wings a little brighter, beak, wattle and legs in its
-/// second colour, the eyes pale. Its parts are animated in
-/// <see cref="TerrainShaders.ChickenVertex"/> (legs stepping, head bobbing and pecking, wings
-/// flapping in a hop) and lit by the object fragment shader. It stands on its feet at the origin,
-/// facing +X, about 0.56 m tall at scale 1 (they are drawn at 1.3–1.6).
+/// Draws the chickens, instanced, in two kinds (<see cref="ChickenStyle"/>), each its own mesh with
+/// its own pivots, animated alike by <see cref="TerrainShaders.ChickenVertex"/> (legs stepping,
+/// head bobbing and pecking, wings flapping in a hop) and lit by the object fragment shader:
+/// <list type="bullet">
+/// <item>of blocks (<see cref="BuildBlocks"/>): a Minecraft chicken, glowing in its own colours,
+/// orange beak and legs, red wattle and comb, black eyes (tagged polli-blocchi-v2);</item>
+/// <item>of paper (<see cref="BuildOrigami"/>): an origami hen, flat folded faces like the fish's,
+/// pale paper tinged with its colour, a red zigzag comb and wattle, black eyes.</item>
+/// </list>
+/// Both stand on their feet at the origin, facing +X, about 0.6 m tall at scale 1 (drawn at 1.3–1.6).
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1). The colour holds
-/// how much of each glow colour a vertex takes (r: the body's, g: the second, b: the eyes' pale
-/// light); the shader picks the colours.
+/// how much of each glow colour a vertex takes (r: the body's, g: the second, b: a pale light),
+/// or, with a negative emissive, a fixed colour; the shader picks the colours.
 /// </summary>
 public sealed unsafe class ChickenRenderer : IDisposable
 {
@@ -26,24 +29,41 @@ public sealed unsafe class ChickenRenderer : IDisposable
     // The comb, on the head: every chicken has one of the two (the shader drops the other).
     private const float CombSmooth = 5, CombSpiky = 6;
 
+    // A mesh, its instances and its pivots: hip (the legs), neck (the head), the wings' hinge
+    // (height, how far out), in metres at scale 1.
+    private sealed class Model
+    {
+        public uint Vao, MeshVbo, InstanceVbo;
+        public int VertexCount, InstanceCount;
+        public readonly List<float> Scratch = new();
+        public Vector3 Hip, Neck;
+        public Vector2 Shoulder;
+    }
+
     private readonly GL _gl;
     private readonly Shader _shadowShader; // the chicken vertex shader, writing depth only: shadows move with them
-    private readonly uint _vao, _meshVbo, _instanceVbo;
-    private readonly int _vertexCount;
-    private int _instanceCount;
-    private readonly List<float> _scratch = new();
+    private readonly Model[] _models;
 
     public ChickenRenderer(GL gl)
     {
         _gl = gl;
         _shadowShader = new Shader(gl, TerrainShaders.ChickenVertex, "#version 330 core\nvoid main() { }\n");
-        var mesh = BuildMesh().ToArray();
-        _vertexCount = mesh.Length / FloatsPerVertex;
-        _vao = _gl.GenVertexArray();
-        _meshVbo = _gl.GenBuffer();
-        _instanceVbo = _gl.GenBuffer();
-        _gl.BindVertexArray(_vao);
-        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _meshVbo);
+        _models = new Model[2];
+        _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
+        _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
+    }
+
+    private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder)
+    {
+        var mesh = vertices.ToArray();
+        var model = new Model
+        {
+            VertexCount = mesh.Length / FloatsPerVertex,
+            Vao = _gl.GenVertexArray(), MeshVbo = _gl.GenBuffer(), InstanceVbo = _gl.GenBuffer(),
+            Hip = hip, Neck = neck, Shoulder = shoulder,
+        };
+        _gl.BindVertexArray(model.Vao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, model.MeshVbo);
         fixed (float* p = mesh)
             _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(mesh.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
         uint stride = FloatsPerVertex * sizeof(float);
@@ -52,7 +72,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         Attribute(2, 3, stride, 6);
         Attribute(3, 1, stride, 9);
         Attribute(4, 1, stride, 10);
-        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instanceVbo);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, model.InstanceVbo);
         uint instanceStride = FloatsPerInstance * sizeof(float);
         Attribute(5, 4, instanceStride, 0); // position, heading
         Attribute(6, 4, instanceStride, 4); // scale, phase, walk, peck
@@ -61,65 +81,76 @@ public sealed unsafe class ChickenRenderer : IDisposable
         _gl.VertexAttribDivisor(6, 1);
         _gl.VertexAttribDivisor(7, 1);
         _gl.BindVertexArray(0);
+        return model;
     }
 
     public void Update(IReadOnlyList<Chicken> chickens)
     {
-        _scratch.Clear();
+        foreach (var model in _models) model.Scratch.Clear();
         foreach (var c in chickens)
         {
-            _scratch.Add(c.Position.X); _scratch.Add(c.Position.Y); _scratch.Add(c.Position.Z); _scratch.Add(c.Heading);
-            _scratch.Add(c.Scale); _scratch.Add(c.Phase); _scratch.Add(c.Walk); _scratch.Add(c.Peck);
-            _scratch.Add(c.Stride); _scratch.Add(c.Hop);
+            var s = _models[(int)c.Style].Scratch;
+            s.Add(c.Position.X); s.Add(c.Position.Y); s.Add(c.Position.Z); s.Add(c.Heading);
+            s.Add(c.Scale); s.Add(c.Phase); s.Add(c.Walk); s.Add(c.Peck);
+            s.Add(c.Stride); s.Add(c.Hop);
         }
-        _instanceCount = chickens.Count;
-        if (_instanceCount == 0) return;
-        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instanceVbo);
-        var data = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_scratch);
-        fixed (float* p = data)
-            _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.StreamDraw);
+        foreach (var model in _models)
+        {
+            model.InstanceCount = model.Scratch.Count / FloatsPerInstance;
+            if (model.InstanceCount == 0) continue;
+            _gl.BindBuffer(BufferTargetARB.ArrayBuffer, model.InstanceVbo);
+            var data = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(model.Scratch);
+            fixed (float* p = data)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.StreamDraw);
+        }
     }
 
-    /// <summary>Draws them with the chicken shader, which must be bound.</summary>
-    public void Draw()
+    /// <summary>Draws them with <paramref name="shader"/> (the chicken shader, bound, its world uniforms set).</summary>
+    public void Draw(Shader shader)
     {
-        if (_instanceCount == 0) return;
-        _gl.BindVertexArray(_vao);
-        _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, (uint)_vertexCount, (uint)_instanceCount);
+        foreach (var model in _models)
+        {
+            if (model.InstanceCount == 0) continue;
+            shader.Set("uHip", model.Hip);
+            shader.Set("uNeck", model.Neck);
+            shader.Set("uShoulder", model.Shoulder);
+            _gl.BindVertexArray(model.Vao);
+            _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, (uint)model.VertexCount, (uint)model.InstanceCount);
+        }
     }
 
     /// <summary>
     /// Draws them into the shadow map (inside <see cref="ShadowMap.Render"/>'s callback; it leaves
-    /// its own shader unbound, so draw them last there).
+    /// its own shader bound, so draw them last there).
     /// </summary>
     public void DrawShadow(Matrix4x4 lightViewProjection, float time)
     {
-        if (_instanceCount == 0) return;
         _shadowShader.Use();
         _shadowShader.Set("uViewProj", lightViewProjection);
         _shadowShader.Set("uTime", time);
-        Draw();
+        Draw(_shadowShader);
     }
 
-    private static List<float> BuildMesh()
+    // A flat-shaded triangle, wound to face away from `inside`, with colour and glow per vertex.
+    private static void Tri(List<float> m, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, (Vector3 Color, float Glow) look, float part)
+    {
+        var n = Vector3.Cross(b - a, c - a);
+        if (n.LengthSquared() < 1e-12f) return;
+        n = Vector3.Normalize(n);
+        if (Vector3.Dot(n, (a + b + c) / 3f - inside) < 0) { (b, c) = (c, b); n = -n; }
+        foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c])
+        {
+            m.Add(p.X); m.Add(p.Y); m.Add(p.Z);
+            m.Add(n.X); m.Add(n.Y); m.Add(n.Z);
+            m.Add(look.Color.X); m.Add(look.Color.Y); m.Add(look.Color.Z);
+            m.Add(look.Glow); m.Add(part);
+        }
+    }
+
+    /// <summary>The chicken of blocks (Minecraft style).</summary>
+    private static List<float> BuildBlocks()
     {
         var m = new List<float>();
-
-        // A flat-shaded triangle, wound to face away from `inside`, with colour and glow per vertex.
-        void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 inside, (Vector3 Color, float Glow) va, (Vector3 Color, float Glow) vb, (Vector3 Color, float Glow) vc, float part)
-        {
-            var n = Vector3.Cross(b - a, c - a);
-            if (n.LengthSquared() < 1e-12f) return;
-            n = Vector3.Normalize(n);
-            if (Vector3.Dot(n, (a + b + c) / 3f - inside) < 0) { (b, c) = (c, b); (vb, vc) = (vc, vb); n = -n; }
-            foreach (var (p, (color, glow)) in (ReadOnlySpan<(Vector3, (Vector3, float))>)[(a, va), (b, vb), (c, vc)])
-            {
-                m.Add(p.X); m.Add(p.Y); m.Add(p.Z);
-                m.Add(n.X); m.Add(n.Y); m.Add(n.Z);
-                m.Add(color.X); m.Add(color.Y); m.Add(color.Z);
-                m.Add(glow); m.Add(part);
-            }
-        }
 
         // A box from min to max (in pixels of the model, Minecraft style), one glow for the whole of it.
         const float Px = 0.043f; // one pixel of the model, in metres at scale 1 (15 pixels tall: ~0.65 m)
@@ -132,8 +163,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
                 (C(0, 1, 0), C(1, 1, 0), C(1, 1, 1), C(0, 1, 1)), (C(0, 0, 0), C(1, 0, 0), C(1, 0, 1), C(0, 0, 1)),
                 (C(0, 0, 1), C(1, 0, 1), C(1, 1, 1), C(0, 1, 1)), (C(0, 0, 0), C(1, 0, 0), C(1, 1, 0), C(0, 1, 0))])
             {
-                Tri(a, b, c, mid, look, look, look, part);
-                Tri(a, c, d, mid, look, look, look, part);
+                Tri(m, a, b, c, mid, look, part);
+                Tri(m, a, c, d, mid, look, part);
             }
         }
 
@@ -179,6 +210,115 @@ public sealed unsafe class ChickenRenderer : IDisposable
         return m;
     }
 
+    /// <summary>
+    /// The origami hen: folded of paper, flat faces only (like the fish). The body is a tent of two
+    /// sheets meeting along a ridge that rises to the tail's point at the back, closed below; the
+    /// neck a flattened prism rising at the front, the head at its top with a paper beak, a red
+    /// wattle, black eyes and a red comb (smooth or zigzag); a triangular flap on each flank for a
+    /// wing; short legs of folded orange paper. <paramref name="shoulder"/>: the wings' hinge.
+    /// </summary>
+    private static List<float> BuildOrigami(out Vector2 shoulder)
+    {
+        var m = new List<float>();
+        // Pale paper tinged with the chicken's colour, the wings a little more; faint glow at most.
+        var paper = (new Vector3(0.22f, 0, 0.8f), 0.12f);
+        var flap = (new Vector3(0.38f, 0, 0.7f), 0.16f);
+        var red = (new Vector3(0.92f, 0.10f, 0.12f), -0.35f);
+        var orange = (new Vector3(1.0f, 0.5f, 0.12f), -0.2f);
+        var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f);
+        static Vector3 V(float x, float y, float z = 0) => new(x, y, z);
+
+        // The body: the tail's point T, the back and front of its foot B and F (spread to ±w), the
+        // chest C where the ridge comes down to the neck.
+        const float w = 0.13f;
+        Vector2 T = new(-0.27f, 0.52f), B = new(-0.16f, 0.13f), F = new(0.18f, 0.13f), C = new(0.10f, 0.34f);
+        var inside = V(0, 0.24f);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            Tri(m, V(T.X, T.Y), V(B.X, B.Y, w * s), V(F.X, F.Y, w * s), inside, paper, Body);
+            Tri(m, V(T.X, T.Y), V(F.X, F.Y, w * s), V(C.X, C.Y), inside, paper, Body);
+        }
+        Tri(m, V(B.X, B.Y, w), V(F.X, F.Y, w), V(F.X, F.Y, -w), inside, paper, Body);    // the bottom
+        Tri(m, V(B.X, B.Y, w), V(F.X, F.Y, -w), V(B.X, B.Y, -w), inside, paper, Body);
+        Tri(m, V(F.X, F.Y, w), V(F.X, F.Y, -w), V(C.X, C.Y), inside, paper, Body);       // the front
+        Tri(m, V(B.X, B.Y, w), V(B.X, B.Y, -w), V(T.X, T.Y), inside, paper, Body);       // the back
+
+        // The flank's sheet (T, B, F on the +z side) as z of x and y, to lay the wing on it.
+        var n = Vector3.Cross(V(B.X, B.Y, w) - V(T.X, T.Y), V(F.X, F.Y, w) - V(T.X, T.Y));
+        float SheetZ(float x, float y) => -(n.X * (x - T.X) + n.Y * (y - T.Y)) / n.Z;
+        // The wings: a triangular flap on each flank, its top edge the hinge, lying just off the sheet.
+        Vector2 w0 = new(-0.15f, 0.34f), w1 = new(0.06f, 0.30f), w2 = new(-0.10f, 0.19f);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            Vector3 P(Vector2 q) => V(q.X, q.Y, s * (SheetZ(q.X, q.Y) + 0.012f));
+            Tri(m, P(w0), P(w1), P(w2), V(-0.05f, 0.28f), flap, Wing);
+            Tri(m, P(w0), P(w2), P(w1), V(-0.05f, 0.28f, s * 1f), flap, Wing); // (its inner side)
+        }
+        shoulder = new Vector2((w0.Y + w1.Y) / 2, SheetZ((w0.X + w1.X) / 2, (w0.Y + w1.Y) / 2) + 0.012f);
+
+        // The neck and head: a flattened prism, its side G (back, foot), H (front, foot), I (front,
+        // top), J (back, top), thicker at the foot.
+        Vector2 G = new(0.04f, 0.30f), H = new(0.17f, 0.28f), I = new(0.20f, 0.57f), J = new(0.10f, 0.59f);
+        const float foot = 0.06f, top = 0.04f;
+        Vector3 N(Vector2 q, float s) => V(q.X, q.Y, s * (q.Y < 0.4f ? foot : top));
+        var neckInside = V(0.12f, 0.44f);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            Tri(m, N(G, s), N(H, s), N(I, s), neckInside, paper, Head);
+            Tri(m, N(G, s), N(I, s), N(J, s), neckInside, paper, Head);
+        }
+        foreach (var (a, b) in (ReadOnlySpan<(Vector2, Vector2)>)[(H, I), (J, G), (I, J), (G, H)])
+        {
+            Tri(m, N(a, 1), N(b, 1), N(b, -1), neckInside, paper, Head);
+            Tri(m, N(a, 1), N(b, -1), N(a, -1), neckInside, paper, Head);
+        }
+        // The beak: a little paper pyramid from the front of the head; the wattle a red flap under it.
+        var beakTip = V(0.30f, 0.49f);
+        Vector3[] beakBase = [V(0.19f, 0.51f, 0.026f), V(0.19f, 0.51f, -0.026f), V(0.188f, 0.47f, -0.026f), V(0.188f, 0.47f, 0.026f)];
+        for (int i = 0; i < 4; i++)
+            Tri(m, beakBase[i], beakBase[(i + 1) % 4], beakTip, V(0.2f, 0.49f), paper, Head);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+            Tri(m, V(0.19f, 0.47f, 0.003f * s), V(0.235f, 0.47f, 0.003f * s), V(0.205f, 0.415f, 0.003f * s), V(0.21f, 0.45f, -s), red, Head);
+        // The eyes: small black squares on the head's sides.
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float z = s * 0.048f;
+            Tri(m, V(0.14f, 0.49f, z), V(0.165f, 0.49f, z), V(0.165f, 0.515f, z), V(0.15f, 0.5f), eye, Head);
+            Tri(m, V(0.14f, 0.49f, z), V(0.165f, 0.515f, z), V(0.14f, 0.515f, z), V(0.15f, 0.5f), eye, Head);
+        }
+        // The comb along the top edge J-I: a smooth red band, or a zigzag of points (a rooster's),
+        // a flat piece of paper seen from both sides.
+        float TopY(float x) => J.Y + (I.Y - J.Y) * (x - J.X) / (I.X - J.X);
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            var side = V(0.15f, 0.6f, -s);
+            float z = 0.003f * s;
+            Tri(m, V(0.085f, TopY(0.085f) - 0.01f, z), V(0.19f, TopY(0.19f) - 0.01f, z), V(0.17f, TopY(0.17f) + 0.05f, z), side, red, CombSmooth);
+            Tri(m, V(0.085f, TopY(0.085f) - 0.01f, z), V(0.17f, TopY(0.17f) + 0.035f, z), V(0.105f, TopY(0.105f) + 0.05f, z), side, red, CombSmooth);
+            float[] points = [0.085f, 0.11f, 0.135f, 0.16f, 0.19f];
+            for (int k = 0; k + 1 < points.Length; k++)
+            {
+                float x0 = points[k], x1 = points[k + 1], xm = (x0 + x1) / 2;
+                Tri(m, V(x0, TopY(x0) - 0.01f, z), V(x1, TopY(x1) - 0.01f, z), V(xm, TopY(xm) + 0.085f - 0.012f * MathF.Abs(k - 1.5f), z), side, red, CombSpiky);
+            }
+        }
+        // The legs: a strip of folded orange paper each, a little triangular foot.
+        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        {
+            float part = s > 0 ? LegLeft : LegRight, z = 0.05f * s;
+            var legInside = V(0, 0.07f, z);
+            Vector3[] q = [V(-0.012f, 0.14f, z - 0.006f), V(0.012f, 0.14f, z - 0.006f), V(0.012f, 0.14f, z + 0.006f), V(-0.012f, 0.14f, z + 0.006f)];
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 a = q[i], b = q[(i + 1) % 4];
+                Tri(m, a, b, b with { Y = 0.005f }, legInside, orange, part);
+                Tri(m, a, b with { Y = 0.005f }, a with { Y = 0.005f }, legInside, orange, part);
+            }
+            Tri(m, V(-0.02f, 0.006f, z - 0.035f), V(-0.02f, 0.006f, z + 0.035f), V(0.07f, 0.006f, z), V(0, -1f, z), orange, part);
+        }
+        return m;
+    }
+
     private void Attribute(uint index, int size, uint stride, int offsetFloats)
     {
         _gl.VertexAttribPointer(index, size, VertexAttribPointerType.Float, false, stride, (void*)(offsetFloats * sizeof(float)));
@@ -188,8 +328,11 @@ public sealed unsafe class ChickenRenderer : IDisposable
     public void Dispose()
     {
         _shadowShader.Dispose();
-        _gl.DeleteBuffer(_meshVbo);
-        _gl.DeleteBuffer(_instanceVbo);
-        _gl.DeleteVertexArray(_vao);
+        foreach (var model in _models)
+        {
+            _gl.DeleteBuffer(model.MeshVbo);
+            _gl.DeleteBuffer(model.InstanceVbo);
+            _gl.DeleteVertexArray(model.Vao);
+        }
     }
 }

@@ -1016,7 +1016,7 @@ public sealed class Game : IDisposable
         SetWorldUniforms(_chickenShader, view * projection, eye, atmosphere, time);
         _chickenShader.Set("uGlass", 0f);
         _chickenShader.Set("uSnowless", 0f);
-        _chickenRenderer.Draw();
+        _chickenRenderer.Draw(_chickenShader);
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
