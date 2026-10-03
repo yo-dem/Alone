@@ -59,7 +59,11 @@ non si ricava dal codice.
   più grossa, con gambette corte, becco arancio e bargiglio rosso.
 - Polli: la versione a blocchi "approvata" (gambette corte, zampe e becco arancio, bargiglio e
   cresta rossi, occhi neri, codina, testa quasi cubica) è nel tag locale `polli-blocchi-v2`. Accanto
-  c'è il pollo origami (dalla foto di galline di carta dell'utente): metà dei gruppetti per tipo.
+  c'è il pollo origami (dalla foto di galline di carta dell'utente).
+- **Il gallo origami di carta kraft (coda di lame arancio) è il modello preferito in assoluto
+  dall'utente**: non stravolgerlo. Dal 3 ottobre 2026 ogni gruppetto è un gallo kraft con le sue
+  galline kraft (stesso corpo, cresta bassa, codina corta); pollo a blocchi e gallina origami bianca
+  sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

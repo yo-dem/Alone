@@ -22,7 +22,7 @@ public struct Chicken
 }
 
 /// <summary>How a chicken is made: of blocks (Minecraft style), or folded of paper (origami): a hen or a rooster.</summary>
-public enum ChickenStyle { Blocks, Origami, Rooster }
+public enum ChickenStyle { Blocks, Origami, Rooster, KraftHen }
 
 /// <summary>
 /// The chickens: bioluminescent fowl scratching about the short grass in small flocks round the
@@ -145,8 +145,10 @@ public sealed class Chickens
     {
         _flocks[f] = new Flock { Active = true, Center = center, MoveAt = _time + 6f + 8f * _random.NextSingle() };
         int count = MinFlock + _random.Next(MaxFlock - MinFlock + 1);
-        // A flock is all of one kind: of blocks or of paper (ALONE_CHICKEN_STYLE=blocks|origami|rooster: only that one).
-        var style = ForcedStyle ?? (_random.NextSingle() < 0.5f ? ChickenStyle.Blocks : ChickenStyle.Origami);
+        // For now every flock is a kraft rooster with his kraft hens (the user's favourite); the
+        // chickens of blocks and the white paper hens are kept but left out.
+        // (ALONE_CHICKEN_STYLE=blocks|origami|rooster|krafthen: only that one.)
+        var style = ForcedStyle ?? ChickenStyle.KraftHen;
         for (int k = 0; k < MaxFlock; k++)
         {
             int i = f * MaxFlock + k;
@@ -161,10 +163,11 @@ public sealed class Chickens
             {
                 Position = new Vector3(at.X, y, at.Y),
                 Heading = _random.NextSingle() * MathF.Tau,
-                Scale = 1.3f + 0.3f * _random.NextSingle(),
+                // (The hens a little smaller than their rooster.)
+                Scale = (1.3f + 0.3f * _random.NextSingle()) * (k > 0 && style == ChickenStyle.KraftHen ? 0.88f : 1f),
                 Phase = _random.NextSingle() * 100f,
                 // (A flock of paper hens has its rooster.)
-                Style = style == ChickenStyle.Origami && k == 0 && ForcedStyle is null ? ChickenStyle.Rooster : style,
+                Style = k == 0 && ForcedStyle is null ? ChickenStyle.Rooster : style,
             };
         }
     }

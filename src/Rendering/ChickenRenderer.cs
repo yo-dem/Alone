@@ -14,7 +14,9 @@ namespace Alone.Rendering;
 /// <item>of paper (<see cref="BuildOrigami"/>): an origami hen, flat folded faces like the fish's,
 /// pale paper tinged with its colour, a red zigzag comb and wattle, black eyes;</item>
 /// <item>the origami rooster (<see cref="BuildRooster"/>): kraft paper, a great tail of orange
-/// paper blades, a tall red comb; one in every flock of paper hens.</item>
+/// paper blades, a tall red comb; one in every flock;</item>
+/// <item>his hen (<see cref="BuildRooster"/> with hen): the same kraft body, a low comb, a short
+/// fan of a tail.</item>
 /// </list>
 /// Both stand on their feet at the origin, facing +X, about 0.6 m tall at scale 1 (drawn at 1.3–1.6).
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1). The colour holds
@@ -50,10 +52,11 @@ public sealed unsafe class ChickenRenderer : IDisposable
     {
         _gl = gl;
         _shadowShader = new Shader(gl, TerrainShaders.ChickenVertex, "#version 330 core\nvoid main() { }\n");
-        _models = new Model[3];
+        _models = new Model[4];
         _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
         _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
         _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, 0.09f));
+        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, 0.09f));
     }
 
     private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder)
@@ -330,12 +333,17 @@ public sealed unsafe class ChickenRenderer : IDisposable
     /// flank for a wing; and a great tail of four long orange paper blades, each folded along its
     /// middle, arching back and down.
     /// </summary>
-    private static List<float> BuildRooster()
+    /// <remarks>
+    /// With <paramref name="hen"/>, his hen (the user's favourite body, made female): the same body,
+    /// neck and legs, but a low comb of three small points, a smaller wattle, and instead of the
+    /// great orange tail a short fan of three caramel paper blades rising behind.
+    /// </remarks>
+    private static List<float> BuildRooster(bool hen = false)
     {
         var m = new List<float>();
         var kraft = (new Vector3(0.84f, 0.70f, 0.54f), -0.12f);
         var kraftDark = (new Vector3(0.72f, 0.59f, 0.45f), -0.1f);
-        var tailPaper = (new Vector3(1.0f, 0.52f, 0.14f), -0.15f);
+        var tailPaper = hen ? (new Vector3(0.80f, 0.56f, 0.34f), -0.12f) : (new Vector3(1.0f, 0.52f, 0.14f), -0.15f);
         var red = (new Vector3(0.92f, 0.10f, 0.12f), -0.35f);
         var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f);
         static Vector3 V(float x, float y, float z = 0) => new(x, y, z);
@@ -384,7 +392,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             float z = 0.003f * s;
-            Tri(m, V(0.14f, 0.60f, z), V(0.19f, 0.595f, z), V(0.15f, 0.53f, z), V(0.16f, 0.57f, -s), red, Head);
+            if (hen) Tri(m, V(0.145f, 0.60f, z), V(0.18f, 0.597f, z), V(0.155f, 0.56f, z), V(0.16f, 0.58f, -s), red, Head);
+            else Tri(m, V(0.14f, 0.60f, z), V(0.19f, 0.595f, z), V(0.15f, 0.53f, z), V(0.16f, 0.57f, -s), red, Head);
         }
         // The eyes.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
@@ -395,7 +404,9 @@ public sealed unsafe class ChickenRenderer : IDisposable
         }
         // The comb: a tall red zigzag of five points along the top, flat paper seen from both sides.
         float TopY(float x) => J.Y + (I.Y - J.Y) * (x - J.X) / (I.X - J.X);
-        float[] points = [0.045f, 0.07f, 0.095f, 0.12f, 0.145f, 0.17f];
+        // (The hen's: a low one of three small points.)
+        float[] points = hen ? [0.075f, 0.105f, 0.135f, 0.165f] : [0.045f, 0.07f, 0.095f, 0.12f, 0.145f, 0.17f];
+        float combHeight = hen ? 0.045f : 0.10f, combMiddle = (points.Length - 2) / 2f;
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             float z = 0.003f * s;
@@ -403,18 +414,22 @@ public sealed unsafe class ChickenRenderer : IDisposable
             for (int k = 0; k + 1 < points.Length; k++)
             {
                 float x0 = points[k], x1 = points[k + 1], xm = (x0 + x1) / 2;
-                Tri(m, V(x0, TopY(x0) - 0.015f, z), V(x1, TopY(x1) - 0.015f, z), V(xm + 0.006f, TopY(xm) + 0.10f - 0.018f * MathF.Abs(k - 2f), z), side, red, Head);
+                Tri(m, V(x0, TopY(x0) - 0.015f, z), V(x1, TopY(x1) - 0.015f, z), V(xm + 0.006f, TopY(xm) + combHeight - (hen ? 0.01f : 0.018f) * MathF.Abs(k - combMiddle), z), side, red, Head);
             }
         }
 
         // The tail: four long blades of orange paper fanned behind, each from the back of the body
         // up to a crest and down to a point, folded along its middle (a raised crease), seen from
         // both sides.
-        for (int k = 0; k < 4; k++)
+        int blades = hen ? 3 : 4;
+        for (int k = 0; k < blades; k++)
         {
-            float z = (k - 1.5f) * 0.03f;
-            Vector3[] path = [V(-0.08f, 0.40f - 0.03f * k, z), V(-0.24f, 0.54f - 0.035f * k, z), V(-0.40f - 0.03f * k, 0.36f - 0.02f * k, z), V(-0.47f - 0.04f * k, 0.06f + 0.05f * k, z)];
-            float[] widths = [0.045f, 0.04f, 0.028f, 0.0f];
+            float z = (k - (blades - 1) / 2f) * 0.03f;
+            // (The hen's: short, rising up and back from the body to a point, fanned.)
+            Vector3[] path = hen
+                ? [V(-0.08f, 0.40f - 0.02f * k, z), V(-0.18f, 0.52f - 0.02f * k, z), V(-0.25f - 0.03f * k, 0.60f - 0.05f * k, z)]
+                : [V(-0.08f, 0.40f - 0.03f * k, z), V(-0.24f, 0.54f - 0.035f * k, z), V(-0.40f - 0.03f * k, 0.36f - 0.02f * k, z), V(-0.47f - 0.04f * k, 0.06f + 0.05f * k, z)];
+            float[] widths = hen ? [0.045f, 0.035f, 0.0f] : [0.045f, 0.04f, 0.028f, 0.0f];
             for (int i = 0; i + 1 < path.Length; i++)
             {
                 Vector3 p0 = path[i], p1 = path[i + 1];
