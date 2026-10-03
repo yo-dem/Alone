@@ -338,6 +338,28 @@ public sealed unsafe class ChickenRenderer : IDisposable
     /// neck and legs, but a low comb of three small points, a smaller wattle, and instead of the
     /// great orange tail a short fan of three caramel paper blades rising behind.
     /// </remarks>
+    /// <summary>
+    /// A convex piece of paper given thickness (folded paper is never one sheet): the polygon
+    /// <paramref name="face"/> and its copy moved by <paramref name="through"/>, joined by its edges.
+    /// </summary>
+    private static void Slab(List<float> m, ReadOnlySpan<Vector3> face, Vector3 through, (Vector3, float) look, (Vector3, float) edge, float part)
+    {
+        var centre = Vector3.Zero;
+        foreach (var p in face) centre += p;
+        centre = centre / face.Length + through / 2;
+        for (int i = 1; i + 1 < face.Length; i++)
+        {
+            Tri(m, face[0], face[i], face[i + 1], centre, look, part);
+            Tri(m, face[0] + through, face[i] + through, face[i + 1] + through, centre, look, part);
+        }
+        for (int i = 0; i < face.Length; i++)
+        {
+            Vector3 a = face[i], b = face[(i + 1) % face.Length];
+            Tri(m, a, b, b + through, centre, edge, part);
+            Tri(m, a, b + through, a + through, centre, edge, part);
+        }
+    }
+
     // How far the rooster's and hen's flanks bulge out (half the bust's width), in metres at scale 1.
     private const float Plump = 0.135f;
     // How far out the wing's hinge (at 0.40 m) and its tip (at 0.26 m) lie: just off the flank there.
@@ -349,6 +371,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         var kraft = (new Vector3(0.84f, 0.70f, 0.54f), -0.12f);
         var kraftDark = (new Vector3(0.72f, 0.59f, 0.45f), -0.1f);
         var tailPaper = hen ? (new Vector3(0.80f, 0.56f, 0.34f), -0.12f) : (new Vector3(1.0f, 0.52f, 0.14f), -0.15f);
+        var tailEdge = hen ? (new Vector3(0.68f, 0.46f, 0.28f), -0.1f) : (new Vector3(0.86f, 0.42f, 0.10f), -0.12f);
         var red = (new Vector3(0.92f, 0.10f, 0.12f), -0.35f);
         var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f);
         static Vector3 V(float x, float y, float z = 0) => new(x, y, z);
@@ -371,9 +394,9 @@ public sealed unsafe class ChickenRenderer : IDisposable
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             // (Lying just off the flank: it is narrower up at the hinge than down at the tip.)
+            // (A layer of folded paper with some thickness, its inner face against the flank.)
             float z = WingTop * s, tipZ = WingTip * s;
-            Tri(m, V(-0.07f, 0.40f, z), V(0.07f, 0.40f, z), V(-0.02f, 0.26f, tipZ), V(0.0f, 0.36f), kraftDark, Wing);
-            Tri(m, V(-0.07f, 0.40f, z), V(-0.02f, 0.26f, tipZ), V(0.07f, 0.40f, z), V(0.0f, 0.36f, z * 3f), kraftDark, Wing);
+            Slab(m, [V(-0.07f, 0.40f, z), V(0.07f, 0.40f, z), V(-0.02f, 0.26f, tipZ)], V(0, 0, 0.018f * s), kraftDark, kraft, Wing);
         }
 
         // The neck and head: a flattened prism, its side G (back, foot), H (front, foot), I (front,
@@ -396,12 +419,9 @@ public sealed unsafe class ChickenRenderer : IDisposable
         Vector3[] beak = [V(0.15f, 0.64f, 0.02f), V(0.15f, 0.64f, -0.02f), V(0.145f, 0.60f, -0.02f), V(0.145f, 0.60f, 0.02f)];
         for (int i = 0; i < 4; i++)
             Tri(m, beak[i], beak[(i + 1) % 4], tip, V(0.16f, 0.62f), kraft, Head);
-        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
-        {
-            float z = 0.003f * s;
-            if (hen) Tri(m, V(0.145f, 0.60f, z), V(0.18f, 0.597f, z), V(0.155f, 0.56f, z), V(0.16f, 0.58f, -s), red, Head);
-            else Tri(m, V(0.14f, 0.60f, z), V(0.19f, 0.595f, z), V(0.15f, 0.53f, z), V(0.16f, 0.57f, -s), red, Head);
-        }
+        var wattleShape = hen ? (ReadOnlySpan<Vector3>)[V(0.145f, 0.60f, -0.011f), V(0.18f, 0.597f, -0.011f), V(0.155f, 0.56f, -0.011f)]
+            : [V(0.14f, 0.60f, -0.013f), V(0.19f, 0.595f, -0.013f), V(0.15f, 0.53f, -0.013f)];
+        Slab(m, wattleShape, V(0, 0, hen ? 0.022f : 0.026f), red, red, Head);
         // The eyes.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
@@ -414,15 +434,14 @@ public sealed unsafe class ChickenRenderer : IDisposable
         // (The hen's: a low one of three small points.)
         float[] points = hen ? [0.075f, 0.105f, 0.135f, 0.165f] : [0.045f, 0.07f, 0.095f, 0.12f, 0.145f, 0.17f];
         float combHeight = hen ? 0.045f : 0.10f, combMiddle = (points.Length - 2) / 2f;
-        foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
+        // (Each point a red wedge of some thickness, sunk a little into the head.)
+        float combHalf = hen ? 0.011f : 0.014f;
+        for (int k = 0; k + 1 < points.Length; k++)
         {
-            float z = 0.003f * s;
-            var side = V(0.1f, 0.7f, -s);
-            for (int k = 0; k + 1 < points.Length; k++)
-            {
-                float x0 = points[k], x1 = points[k + 1], xm = (x0 + x1) / 2;
-                Tri(m, V(x0, TopY(x0) - 0.015f, z), V(x1, TopY(x1) - 0.015f, z), V(xm + 0.006f, TopY(xm) + combHeight - (hen ? 0.01f : 0.018f) * MathF.Abs(k - combMiddle), z), side, red, Head);
-            }
+            float x0 = points[k], x1 = points[k + 1], xm = (x0 + x1) / 2;
+            Slab(m, [V(x0, TopY(x0) - 0.015f, -combHalf), V(x1, TopY(x1) - 0.015f, -combHalf),
+                     V(xm + 0.006f, TopY(xm) + combHeight - (hen ? 0.01f : 0.018f) * MathF.Abs(k - combMiddle), -combHalf)],
+                V(0, 0, 2 * combHalf), red, red, Head);
         }
 
         // The tail: four long blades of orange paper fanned behind, each from the back of the body
@@ -442,31 +461,21 @@ public sealed unsafe class ChickenRenderer : IDisposable
                 Vector3 p0 = path[i], p1 = path[i + 1];
                 var d = Vector3.Normalize(p1 - p0);
                 var across = new Vector3(-d.Y, d.X, 0);
-                Vector3 l0 = p0 + across * widths[i], r0 = p0 - across * widths[i], l1 = p1 + across * widths[i + 1], r1 = p1 - across * widths[i + 1];
-                Vector3 c0 = p0 + new Vector3(0, 0, 0.01f), c1 = p1 + new Vector3(0, 0, 0.01f);
-                foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
-                {
-                    var from = (p0 + p1) / 2 + new Vector3(0, 0, -s);
-                    Tri(m, l0, c0, c1, from, tailPaper, Body);
-                    Tri(m, l0, c1, l1, from, tailPaper, Body);
-                    Tri(m, c0, r0, r1, from, tailPaper, Body);
-                    Tri(m, c0, r1, c1, from, tailPaper, Body);
-                }
+                // (Each blade a strip of folded paper with some thickness, thinning to its point.)
+                var half = new Vector3(0, 0, 0.011f);
+                Vector3 l0 = p0 + across * widths[i] - half, r0 = p0 - across * widths[i] - half, l1 = p1 + across * widths[i + 1] - half, r1 = p1 - across * widths[i + 1] - half;
+                Slab(m, widths[i + 1] > 0 ? [l0, r0, r1, l1] : [l0, r0, r1], 2 * half, tailPaper, tailEdge, Body);
             }
         }
 
         // The legs: a long pointed fold each, from the bottom of the body forward to the ground.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
+            // (A wedge of folded paper, as thick seen from the front as a toe is wide: it reads
+            // from every side, not only in profile.)
             float part = s > 0 ? LegLeft : LegRight, z = 0.05f * s;
-            Vector3 hip = V(0.0f, 0.18f, z), toe = V(0.15f, 0.0f, z), heel = V(-0.02f, 0.0f, z), crease = V(0.03f, 0.05f, z + 0.012f * s);
-            foreach (float face in (ReadOnlySpan<float>)[1f, -1f])
-            {
-                var from = V(0.04f, 0.06f, z - face * 0.5f);
-                Tri(m, hip, toe, crease, from, kraft, part);
-                Tri(m, hip, crease, heel, from, kraftDark, part);
-                Tri(m, heel, crease, toe, from, kraft, part);
-            }
+            const float legHalf = 0.022f;
+            Slab(m, [V(0.0f, 0.18f, z - legHalf), V(0.15f, 0.0f, z - legHalf), V(-0.02f, 0.0f, z - legHalf)], V(0, 0, 2 * legHalf), kraft, kraftDark, part);
         }
         return m;
     }
