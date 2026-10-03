@@ -164,10 +164,23 @@ public sealed class Chickens
         var away = pos - player;
         if (away.Length() < FleeRadius && b.Doing != Doing.Flee)
         {
-            // Off, away from the player (a little to one side).
+            // Off, away from the player (a little to one side), toward open ground: the first way
+            // that leads somewhere it can stand, trying straight away first, then more and more to
+            // the sides, then not so far. The flock settles there, away from the player; with
+            // nowhere to go (cornered), it just steps back.
             float a = MathF.Atan2(away.Y, away.X) + (_random.NextSingle() - 0.5f) * 0.8f;
-            Begin(ref b, Doing.Flee, FleeSeconds, pos + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 6f);
-            _flocks[b.Flock].Center = b.Target; // and the flock settles there, away from the player
+            Vector2? refuge = null;
+            foreach (float reach in (ReadOnlySpan<float>)[6f, 3f])
+            {
+                foreach (float turn in (ReadOnlySpan<float>)[0f, 0.5f, -0.5f, 1f, -1f, 1.5f, -1.5f])
+                {
+                    var to = pos + new Vector2(MathF.Cos(a + turn), MathF.Sin(a + turn)) * reach;
+                    if (Open(to, b.GroundY)) { refuge = to; break; }
+                }
+                if (refuge is not null) break;
+            }
+            Begin(ref b, Doing.Flee, FleeSeconds, refuge ?? pos + Vector2.Normalize(away + new Vector2(1e-4f)) * 1.5f);
+            if (refuge is { } safe) _flocks[b.Flock].Center = safe;
         }
         if (_time >= b.Until) Choose(ref b, pos);
 
@@ -267,6 +280,17 @@ public sealed class Chickens
 
     // The ground under a point for a chicken at about height y: the terrain, or a block it stands on.
     private float GroundAt(Vector2 p, float y) => _ground.Height(p.X, p.Y, y + 0.6f, 0f);
+
+    // Ground a chicken at about height y could run to and stand on: dry, gentle, no spire or trunk,
+    // and no higher or lower than a few hops.
+    private bool Open(Vector2 p, float y)
+    {
+        float h = GroundAt(p, y);
+        return h > TerrainField.WaterLevel + 0.3f && MathF.Abs(h - y) < 2f
+            && _terrain.Normal(p.X, p.Y).Y > 0.8f
+            && _terrain.SpireHeight(p.X, p.Y) <= 0f
+            && TrunkIn?.Invoke(p - new Vector2(0.4f), p + new Vector2(0.4f)) != true;
+    }
 
     // Short grass, dry, gentle ground with nothing built on it and no spire.
     private bool Meadow(Vector2 p, float shortGrass)

@@ -25,6 +25,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
     private const float Body = 0, Head = 1, LegLeft = 2, LegRight = 3, Wing = 4;
 
     private readonly GL _gl;
+    private readonly Shader _shadowShader; // the chicken vertex shader, writing depth only: shadows move with them
     private readonly uint _vao, _meshVbo, _instanceVbo;
     private readonly int _vertexCount;
     private int _instanceCount;
@@ -33,6 +34,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
     public ChickenRenderer(GL gl)
     {
         _gl = gl;
+        _shadowShader = new Shader(gl, TerrainShaders.ChickenVertex, "#version 330 core\nvoid main() { }\n");
         var mesh = BuildMesh().ToArray();
         _vertexCount = mesh.Length / FloatsPerVertex;
         _vao = _gl.GenVertexArray();
@@ -82,6 +84,19 @@ public sealed unsafe class ChickenRenderer : IDisposable
         if (_instanceCount == 0) return;
         _gl.BindVertexArray(_vao);
         _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, (uint)_vertexCount, (uint)_instanceCount);
+    }
+
+    /// <summary>
+    /// Draws them into the shadow map (inside <see cref="ShadowMap.Render"/>'s callback; it leaves
+    /// its own shader unbound, so draw them last there).
+    /// </summary>
+    public void DrawShadow(Matrix4x4 lightViewProjection, float time)
+    {
+        if (_instanceCount == 0) return;
+        _shadowShader.Use();
+        _shadowShader.Set("uViewProj", lightViewProjection);
+        _shadowShader.Set("uTime", time);
+        Draw();
     }
 
     private static List<float> BuildMesh()
@@ -156,6 +171,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
 
     public void Dispose()
     {
+        _shadowShader.Dispose();
         _gl.DeleteBuffer(_meshVbo);
         _gl.DeleteBuffer(_instanceVbo);
         _gl.DeleteVertexArray(_vao);
