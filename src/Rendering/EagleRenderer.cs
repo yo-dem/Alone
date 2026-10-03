@@ -9,17 +9,17 @@ namespace Alone.Rendering;
 /// paper (about 10 m across the wings at scale 1), flat faces with thickness like the kraft
 /// rooster's: an angular body, a hooked golden beak, small glowing red eyes, broad wings in two
 /// panels (the outer one fingered into long pointed feathers) and a fanned tail. Animated in
-/// <see cref="Vertex"/>: the wings rest in a shallow V and now and then beat slowly, the inner
-/// panel about the shoulder, the outer one more about the elbow; the bird banks into its turn.
+/// <see cref="Vertex"/>: wings beat in flight and fold along the flanks on land; the head looks
+/// and pecks, talons step with distance travelled, and the body pitches and banks in flight.
 /// Lit by the object fragment shader (and drawn into the shadow map: its shadow sweeps over the land).
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1: 0 body, 1 inner
-/// wing, 2 outer wing).
+/// wing, 2 outer wing, 3 head, 4/5 legs, 6 tail).
 /// </summary>
 public sealed unsafe class EagleRenderer : IDisposable
 {
     private const int FloatsPerVertex = 11;
-    private const int FloatsPerInstance = 8;
-    private const float Body = 0, InnerWing = 1, OuterWing = 2;
+    private const int FloatsPerInstance = 15;
+    private const float Body = 0, InnerWing = 1, OuterWing = 2, Head = 3, LeftLeg = 4, RightLeg = 5, Tail = 6;
     // The wings: the shoulder's hinge and the elbow (how far out along z), and their height.
     private const float Shoulder = 0.35f, Elbow = 2.4f, WingY = 0.12f;
 
@@ -31,7 +31,9 @@ public sealed unsafe class EagleRenderer : IDisposable
         layout(location = 3) in float aEmissive;
         layout(location = 4) in float aPart;
         layout(location = 5) in vec4 aInstance; // position, heading
-        layout(location = 6) in vec4 aState;    // bank, scale, phase, (unused)
+        layout(location = 6) in vec4 aState;    // bank, scale, phase, grounded
+        layout(location = 7) in vec4 aPose;     // flap, pitch, walk, peck
+        layout(location = 8) in vec3 aMotion;   // stride, alert, height above ground / scale
 
         uniform mat4 uViewProj;
         uniform float uTime;
@@ -49,15 +51,21 @@ public sealed unsafe class EagleRenderer : IDisposable
         {
             vec3 p = aPos, n = aNormal;
             float t = uTime + aState.z;
+            float ground = aState.w, peck = aPose.w * ground;
             int part = int(aPart + 0.5);
-            if (part > 0)
+            if (part == 1 || part == 2)
             {
                 // Mostly gliding; now and then a few slow, deep beats. The wing turns about the
                 // shoulder (in y and |z|), the outer panel further about the elbow, a little after.
-                float flapping = smoothstep(0.55, 0.85, sin(t * 0.21));
-                float beat = sin(t * 1.9);
-                float a1 = 0.12 + flapping * 0.42 * beat;                       // up: positive
-                float a2 = 0.08 + flapping * 0.35 * sin(t * 1.9 - 0.6);
+                float flapping = aPose.x;
+                float beat = sin(t * 4.3);
+                float a1 = -0.12 + flapping * 0.65 * beat;
+                float a2 = -0.08 + flapping * 0.5 * sin(t * 4.3 - 0.65);
+                // Near touchdown/launch, keep the downstroke above the floor. Positive hinge
+                // angles lower the wings in this yz convention.
+                float room = smoothstep(1.0, 5.0, aMotion.z);
+                a1 = mix(min(a1, 0.0), a1, room);
+                a2 = mix(min(a2, 0.0), a2, room);
                 float side = sign(p.z);
                 vec2 yz = vec2(p.y, abs(p.z)), nyz = vec2(n.y, n.z * side);
                 vec2 hinge = vec2(WingY, Shoulder);
@@ -71,9 +79,56 @@ public sealed unsafe class EagleRenderer : IDisposable
                 nyz = rot(a1) * nyz;
                 p.y = yz.x; p.z = yz.y * side;
                 n.y = nyz.x; n.z = nyz.y * side;
+                // Fold the paper panels back along the flanks. Grounded wings neither keep
+                // flapping nor penetrate the terrain; the blend unfolds them during launch.
+                vec3 folded = vec3(-0.6 + aPos.x * 0.35 - abs(aPos.z) * 0.35,
+                    0.15 + abs(aPos.z) * 0.05, side * (0.4 + (abs(aPos.z) - Shoulder) * 0.10));
+                p = mix(p, folded, ground);
+                vec3 foldedNormal = normalize(vec3(aNormal.x / 0.35, aNormal.y,
+                    (aNormal.z + side * aNormal.x) / 0.10));
+                n = normalize(mix(n, foldedNormal, ground));
             }
+            else if (part == 3)
+            {
+                vec3 pivot = vec3(1.15, 0.12, 0.0);
+                float nod = -peck * (0.55 + 0.12 * sin(t * 7.0))
+                    + ground * aPose.z * 0.05 * sin(aMotion.x * 2.0);
+                p.xy = pivot.xy + rot(nod) * (p.xy - pivot.xy);
+                n.xy = rot(nod) * n.xy;
+                float look = ground * (1.0 - peck) * sin(t * 1.2) * (0.10 + 0.14 * aMotion.y);
+                p.xz = pivot.xz + rot(look) * (p.xz - pivot.xz);
+                n.xz = rot(look) * n.xz;
+            }
+            else if (part == 4 || part == 5)
+            {
+                // Extend the legs from the hip rather than detach them from the belly.
+                p.y -= ground * 0.4 * (1.0 - smoothstep(-0.55, -0.2, aPos.y));
+                vec2 hip = vec2(0.1, -0.3);
+                float step = sin(aMotion.x + (part == 4 ? 0.0 : 3.141593));
+                float swing = ground * aPose.z * step * 0.3;
+                p.xy = hip + rot(swing) * (p.xy - hip);
+                n.xy = rot(swing) * n.xy;
+                p.y += ground * aPose.z * max(step, 0.0) * 0.12;
+            }
+            else if (part == 6)
+            {
+                float fan = sin(t * 1.6) * 0.06 + aState.x * 0.25;
+                p.xz = vec2(-0.95, 0.0) + rot(fan) * (p.xz - vec2(-0.95, 0.0));
+                n.xz = rot(fan) * n.xz;
+            }
+            // A grounded bird bows from the hips to forage; feet keep their contact point.
+            if (part < 4 || part == 6)
+            {
+                float bow = -peck * 0.25;
+                p.xy = vec2(0.1, -0.45) + rot(bow) * (p.xy - vec2(0.1, -0.45));
+                n.xy = rot(bow) * n.xy;
+                p.y += ground * aPose.z * abs(sin(aMotion.x)) * 0.035;
+            }
+            float pitch = aPose.y * (1.0 - ground);
+            p.xy = rot(pitch) * p.xy;
+            n.xy = rot(pitch) * n.xy;
             // Banked into the turn (about its length), then turned to its heading.
-            mat2 bank = rot(aState.x);
+            mat2 bank = rot(aState.x * smoothstep(2.0, 6.0, aMotion.z));
             p.yz = bank * p.yz;
             n.yz = bank * n.yz;
             float c = cos(aInstance.w), s = sin(aInstance.w);
@@ -82,7 +137,7 @@ public sealed unsafe class EagleRenderer : IDisposable
             vWorldPos = world;
             vNormal = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
             vColor = aColor;
-            vEmissive = aEmissive;
+            vEmissive = aEmissive * (1.0 + aMotion.y * 0.25);
             gl_Position = uViewProj * vec4(world, 1.0);
         }
         """;
@@ -118,8 +173,12 @@ public sealed unsafe class EagleRenderer : IDisposable
         uint instanceStride = FloatsPerInstance * sizeof(float);
         Attribute(5, 4, instanceStride, 0);
         Attribute(6, 4, instanceStride, 4);
+        Attribute(7, 4, instanceStride, 8);
+        Attribute(8, 3, instanceStride, 12);
         gl.VertexAttribDivisor(5, 1);
         gl.VertexAttribDivisor(6, 1);
+        gl.VertexAttribDivisor(7, 1);
+        gl.VertexAttribDivisor(8, 1);
         gl.BindVertexArray(0);
     }
 
@@ -132,7 +191,10 @@ public sealed unsafe class EagleRenderer : IDisposable
         foreach (var e in eagles)
         {
             _scratch.Add(e.Position.X); _scratch.Add(e.Position.Y); _scratch.Add(e.Position.Z); _scratch.Add(e.Heading);
-            _scratch.Add(e.Bank); _scratch.Add(e.Scale); _scratch.Add(e.Phase); _scratch.Add(0f);
+            _scratch.Add(e.Bank); _scratch.Add(e.Scale); _scratch.Add(e.Phase); _scratch.Add(e.Grounded);
+            _scratch.Add(e.Flap); _scratch.Add(e.Pitch); _scratch.Add(e.Walk); _scratch.Add(e.Peck);
+            _scratch.Add(e.Stride); _scratch.Add(e.Alert);
+            _scratch.Add(e.AirHeight);
         }
         _instanceCount = eagles.Count;
         if (_instanceCount == 0) return;
@@ -233,19 +295,22 @@ public sealed unsafe class EagleRenderer : IDisposable
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             var cheek = V(1.3f, 0.22f, 0.24f * s);
-            Tri(m, nose, crown, cheek, headInside, fold, 0, Body);
-            Tri(m, nose, cheek, chin, headInside, paper, 0, Body);
-            Tri(m, crown, headTip, cheek, headInside, paper, 0, Body);
-            Tri(m, cheek, headTip, chin, headInside, fold, 0, Body);
+            Tri(m, nose, crown, cheek, headInside, fold, 0, Head);
+            Tri(m, nose, cheek, chin, headInside, paper, 0, Head);
+            Tri(m, crown, headTip, cheek, headInside, paper, 0, Head);
+            Tri(m, cheek, headTip, chin, headInside, fold, 0, Head);
         }
         Slab(m, [V(1.68f, 0.34f, -0.07f), V(2.05f, 0.22f, -0.07f), V(1.98f, -0.04f, -0.07f), V(1.86f, 0.10f, -0.07f), V(1.66f, 0.08f, -0.07f)],
-            V(0, 0, 0.14f), gold, gold * 0.8f, 0.05f, Body);
+            V(0, 0, 0.14f), gold, gold * 0.8f, 0.05f, Head);
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
             float z = 0.19f * s;
             Vector3 a = V(1.5f, 0.31f, z), b = V(1.58f, 0.36f, z * 0.9f), c = V(1.64f, 0.31f, z * 0.85f), d = V(1.57f, 0.27f, z * 0.9f);
-            Tri(m, a, b, c, V(1.4f, 0.3f), eyeRed, 1.2f, Body);
-            Tri(m, a, c, d, V(1.4f, 0.3f), eyeRed, 1.2f, Body);
+            Tri(m, a, b, c, V(1.4f, 0.3f), eyeRed, 1.2f, Head);
+            Tri(m, a, c, d, V(1.4f, 0.3f), eyeRed, 1.2f, Head);
+            // A sharp dark brow shades the red eye: a watchful, predatory expression.
+            Slab(m, [V(1.40f, 0.41f, 0.18f * s), V(1.66f, 0.34f, 0.15f * s), V(1.63f, 0.43f, 0.15f * s)],
+                V(0, 0.03f, 0.015f * s), edge, paper, 0, Head);
         }
 
         // The tail: a fan of three pointed blades of paper behind.
@@ -253,7 +318,7 @@ public sealed unsafe class EagleRenderer : IDisposable
         {
             float z = k * 0.32f;
             Slab(m, [V(-0.95f, 0.06f, z * 0.3f - 0.18f), V(-2.05f, 0.0f, z - 0.25f), V(-2.3f, -0.02f, z), V(-2.05f, 0.0f, z + 0.25f), V(-0.95f, 0.06f, z * 0.3f + 0.18f)],
-                V(0, 0.05f, 0), k == 0 ? fold : paper, edge, 0, Body);
+                V(0, 0.05f, 0), k == 0 ? fold : paper, edge, 0, Tail);
         }
 
         // The wings, each in two panels of paper with some thickness: the inner one from the
@@ -272,7 +337,7 @@ public sealed unsafe class EagleRenderer : IDisposable
         // The feet: two golden hooked talons tucked under the belly.
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
             Slab(m, [V(0.1f, -0.2f, 0.12f * s - 0.04f), V(0.45f, -0.45f, 0.12f * s - 0.04f), V(0.3f, -0.55f, 0.12f * s - 0.04f), V(0.0f, -0.3f, 0.12f * s - 0.04f)],
-                V(0, 0, 0.08f), gold * 0.9f, gold * 0.7f, 0.05f, Body);
+                V(0, 0, 0.08f), gold * 0.9f, gold * 0.7f, 0.05f, s > 0 ? LeftLeg : RightLeg);
         return m;
     }
 

@@ -372,7 +372,9 @@ public sealed class Game : IDisposable
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
-        _eagles = new Eagles(_terrainField);
+        _eagles = new Eagles(_terrainField, _ground);
+        _eagles.TrunkIn = _treeField.TrunkIn;
+        _eagles.NearBlock = _blocks.Near;
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
         // and nothing from outside gets into the spaces walls close in.
@@ -1024,7 +1026,7 @@ public sealed class Game : IDisposable
         _chickenShader.Set("uGlass", 0f);
         _chickenShader.Set("uSnowless", 0f);
         _chickenRenderer.Draw(_chickenShader);
-        // The great origami eagles circling the sky.
+        // The great origami eagles, in flight and foraging on the ground.
         SetWorldUniforms(_eagleRenderer.Shader, view * projection, eye, atmosphere, time);
         _eagleRenderer.Draw();
 
@@ -1805,6 +1807,7 @@ public sealed class Game : IDisposable
         string hint = _mouseCaptured ? "" : " | clicca per giocare";
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
         if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud && Environment.GetEnvironmentVariable("ALONE_EAGLES") == "1") Console.WriteLine($"Aquile: {_eagles.DebugState}");
         _titleTimer = 0;
         _frames = 0;
     }

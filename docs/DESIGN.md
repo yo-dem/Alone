@@ -96,6 +96,13 @@ stormi come gli uccelli; bloom e foschia fanno metà del lavoro).
 
 ### Creature alate di luce (i cieli)
 
+Prototipo attuale: due grandi aquile origami di carta scura, con becco adunco e occhi rossi.
+Alternano volo, atterraggio in spazi aperti, camminata, beccate e osservazione a terra. Se il
+giocatore si avvicina smettono di cercare cibo e lo guardano; entro circa 13 m decollano e si
+allontanano. Ripartono anche spontaneamente e possono tornare ad atterrare dopo un periodo di
+volo. Sono la base visiva e comportamentale del futuro nemico alato; attacchi e danni restano
+da collegare alla sopravvivenza descritta nel documento.
+
 - Volano alte, come gli stormi di oggi; puntano chi sta in alto (pinnacoli, colline, e in futuro
   la mongolfiera) e scendono in picchiata a colpire.
 - La minaccia naturale del volo: rendono il cielo un luogo da attraversare con cura.
