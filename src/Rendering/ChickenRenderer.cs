@@ -148,7 +148,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         var legs = beak; // the legs and feet orange like the beak
         var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f); // black, not glowing
 
-        // A Minecraft chicken: body 8 long, 6 wide, 6 tall on short legs 3 high; a head 3 deep, 4
+        // A Minecraft chicken: body 8 long, 6 wide, 6 tall on short legs 3 high; a head 5 deep, 4
         // wide, 6 tall at the front; an orange beak, a red wattle under it; black eyes; orange legs; a
         // little cube of a tail at the back; wings flat on the flanks.
         // (The first version, on legs 5 high and all of a glow, is tagged polli-blocchi-v1.)
@@ -156,7 +156,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         Box(-5.5f, 6, -1, -4, 8, 1, wing, Body); // a little tail, a cube at the back like a rabbit's
         foreach (float side in new[] { 1f, -1f })
             Box(-3, 5, side > 0 ? 3 : -4, 3, 9, side > 0 ? 4 : -3, wing, Wing);
-        Box(3, 7, -2, 6, 13, 2, body, Head);
+        Box(1, 7, -2, 6, 13, 2, body, Head); // (5 deep: drawn back over the nape, nearly a cube)
         Box(6, 9, -2, 8, 11, 2, beak, Head);
         Box(6, 7, -1, 7, 9, 1, wattle, Head);
         foreach (float side in new[] { 1f, -1f })
