@@ -55,7 +55,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
         _workers = new Thread[Math.Clamp(Environment.ProcessorCount - 1, 1, 4)];
         for (int i = 0; i < _workers.Length; i++)
         {
-            _workers[i] = new Thread(BuildLoop) { IsBackground = true, Name = $"Terrain {i}" };
+            _workers[i] = new Thread(BuildLoop) { IsBackground = true, Name = $"Terrain {i}", Priority = ThreadPriority.BelowNormal };
             _workers[i].Start();
         }
     }

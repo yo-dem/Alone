@@ -1370,6 +1370,101 @@ public static class TerrainShaders
         }
         """;
 
+    // ---- Chickens ------------------------------------------------------------------------
+
+    /// <summary>
+    /// The chickens (ChickenRenderer): each part turns about its pivot (in the chicken's own frame:
+    /// +X forward, Y up, feet at the origin, ~0.65 m tall at scale 1): the legs swing in turn
+    /// while walking, the feet lifted as they come forward; the head bobs with the steps, looks
+    /// about when idle, and pecks (the head lowered, jabbing) with the body tipped forward; in a
+    /// hop the legs tuck back, the body tips up and the wings flap. Every vertex glows: the
+    /// colour's weights take the chicken's two glow colours (picked by its phase) and the eyes'
+    /// pale light, pulsing gently. Drawn with <see cref="ObjectFragment"/>.
+    /// </summary>
+    public const string ChickenVertex = """
+        #version 330 core
+        layout(location = 0) in vec3 aPos;
+        layout(location = 1) in vec3 aNormal;
+        layout(location = 2) in vec3 aColor;
+        layout(location = 3) in float aEmissive;
+        layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 wings
+        layout(location = 5) in vec4 aInstance;  // position, heading
+        layout(location = 6) in vec4 aState;     // scale, phase, walk, peck
+        layout(location = 7) in vec2 aMotion;    // stride (radians stepped), hop (0 on the ground .. 1 at the top)
+
+        uniform mat4 uViewProj;
+        uniform float uTime;
+        uniform float uNight;
+
+        out vec3 vWorldPos;
+        out vec3 vNormal;
+        out vec3 vColor;
+        out float vEmissive;
+
+        // Pivots, in metres (the model's pixels are 0.043 m).
+        const vec3 Hip = vec3(0.0, 0.215, 0.0);
+        const vec3 Neck = vec3(0.13, 0.39, 0.0);
+        const float Shoulder = 0.47; // the wings' top edge
+
+        mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+        // Turns about the Z axis (forward toward up), the Y axis or the X axis, round a pivot.
+        void turnZ(inout vec3 p, inout vec3 n, vec3 pivot, float a) { mat2 r = rot(a); p.xy = pivot.xy + r * (p.xy - pivot.xy); n.xy = r * n.xy; }
+        void turnY(inout vec3 p, inout vec3 n, vec3 pivot, float a) { mat2 r = rot(a); p.xz = pivot.xz + r * (p.xz - pivot.xz); n.xz = r * n.xz; }
+        void turnX(inout vec3 p, inout vec3 n, vec3 pivot, float a) { mat2 r = rot(a); p.yz = pivot.yz + r * (p.yz - pivot.yz); n.yz = r * n.yz; }
+
+        void main()
+        {
+            float t = uTime + aState.y, walk = aState.z, peck = aState.w;
+            float stride = aMotion.x, hop = aMotion.y;
+            int part = int(aPart + 0.5);
+            vec3 p = aPos, n = aNormal;
+            if (part == 1)
+            {
+                // Looking about when idle, bobbing with the steps, pecking: lowered, jabbing.
+                float idle = (1.0 - walk) * (1.0 - peck);
+                turnY(p, n, Neck, idle * (0.55 * sin(t * 0.7) + 0.25 * sin(t * 1.9)));
+                float jab = pow(max(sin(t * 10.0), 0.0), 3.0);
+                turnZ(p, n, Neck, -peck * (0.9 + 0.5 * jab));
+                p.x += walk * 0.03 * sin(stride * 2.0);
+            }
+            else if (part == 2 || part == 3)
+            {
+                float step = stride + (part == 3 ? 3.14159 : 0.0);
+                turnZ(p, n, Hip, walk * 0.55 * sin(step) - hop * 0.8); // tucked back in a hop
+                p.y += walk * 0.04 * max(cos(step), 0.0) * smoothstep(0.08, 0.0, aPos.y); // the foot lifts coming forward
+            }
+            else if (part == 4)
+            {
+                // The wings flap in a hop, out from their top edge.
+                float side = sign(aPos.z);
+                float flap = hop * (0.9 + 0.6 * sin(uTime * 35.0));
+                turnX(p, n, vec3(0.0, Shoulder, 0.129 * side), -side * flap);
+            }
+            if (part != 2 && part != 3)
+            {
+                turnZ(p, n, Hip, -peck * 0.4 + hop * 0.2);
+                p.y += walk * 0.015 * abs(sin(stride));
+            }
+
+            float c = cos(aInstance.w), s = sin(aInstance.w);
+            p *= aState.x;
+            vec3 world = aInstance.xyz + vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
+            vWorldPos = world;
+            vNormal = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
+
+            // Two glow colours each (the body's, the second), in pairs: cyan and pink, violet and
+            // gold, pink and cyan, gold and violet.
+            float k = fract(aState.y * 0.618);
+            vec3 cyan = vec3(0.3, 1.0, 0.9), violet = vec3(0.55, 0.45, 1.0), pink = vec3(1.0, 0.4, 0.8), gold = vec3(1.0, 0.8, 0.4);
+            vec3 main = k < 0.25 ? cyan : k < 0.5 ? violet : k < 0.75 ? pink : gold;
+            vec3 second = k < 0.25 ? pink : k < 0.5 ? gold : k < 0.75 ? cyan : violet;
+            vec3 glow = (aColor.r * main + aColor.g * second + aColor.b * vec3(0.9, 1.0, 1.0)) * mix(1.0, 1.7, uNight); // brighter in the dark
+            vColor = aEmissive > 0.0 ? glow : aColor;
+            vEmissive = aEmissive * (0.85 + 0.15 * sin(t * 1.7));
+            gl_Position = uViewProj * vec4(world, 1.0);
+        }
+        """;
+
     // ---- Objects -------------------------------------------------------------------------
 
     public const string ObjectVertex = """

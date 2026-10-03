@@ -46,6 +46,9 @@ public sealed class Game : IDisposable
     private Creatures _creatures = null!;
     private CreatureRenderer _creatureRenderer = null!;
     private Shader _creatureShader = null!;
+    private Chickens _chickens = null!;
+    private ChickenRenderer _chickenRenderer = null!;
+    private Shader _chickenShader = null!;
     private CloudNoise _cloudNoise = null!;
     private MoteRenderer _motes = null!;
     private RainRenderer _rain = null!;
@@ -111,27 +114,37 @@ public sealed class Game : IDisposable
     private double _lastRainTap = double.NegativeInfinity, _lastSnowTap = double.NegativeInfinity;
     private bool _sprinting; // latched by double-tapping W, lasts until W is released
 
-    // The inventory stays in place while the player stands still, and slides out of the screen to
-    // the left once they have been on the move for InventoryMovingDelay seconds (faster than
-    // MovingSpeed), over InventoryOutSeconds; it comes back in place (over InventoryInSeconds) when
-    // they stop, and for InventoryHideDelay seconds when the wheel turns or something goes into the
-    // bag. _inventoryShown goes from 0 (out) to 1 (in place).
+    // The inventory stays in place while the player stands still or potters about, and slides out
+    // of the screen to the left (over InventoryOutSeconds) only once they have plainly been on the
+    // run for InventoryRunDelay seconds without a break (faster than RunningSpeed: walking,
+    // swimming, not sneaking); it comes back in place (over InventoryInSeconds) once they have
+    // kept slow (under SlowSpeed) for InventorySlowDelay seconds, and for InventoryHideDelay
+    // seconds when the wheel turns or something goes into the bag. _inventoryShown goes from 0
+    // (out) to 1 (in place).
     // Coming in it springs past its place and settles with little bounces; going out it draws back
     // first (see DrawHud).
     private const float InventoryHideDelay = 3f, InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
-    private const float InventoryMovingDelay = 1f, MovingSpeed = 0.4f;
+    private const float InventoryRunDelay = 2f, RunningSpeed = 3f, InventorySlowDelay = 5f, SlowSpeed = 1.5f;
     private double _inventoryUsedAt = double.NegativeInfinity;
-    private double _stillAt; // when the player was last standing still
+    private double _notRunningAt, _notSlowAt; // when the player was last not running, last not slow
+    private bool _onTheRun; // the inventory is put away
     private float _inventoryShown = 1f;
     private bool _inventoryEntering = true;
 
-    // The menu (Esc): the game's state (what the window title shows) and the options, switched by
-    // their keys only while it is open.
+    // The menu (Esc): the game's state (what the window title shows) over pages of entries, chosen
+    // with the arrows or Tab and Enter; Esc goes back a page, and from the first closes the menu.
+    private enum MenuPage { Main, NewGame, Graphics, Settings }
+    private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Grafica", "Settings", "Esci dal gioco"];
+    private const int NewGameEntry = 0, LoadEntry = 1, GraphicsEntry = 2, SettingsEntry = 3, QuitEntry = 4;
+    private static readonly string[] GraphicsEntries = ["Sincronizzazione verticale", "Schermo intero"];
+    private static readonly string[] SettingsEntries = ["Salvataggio del mondo"];
+    private const int SeedDigits = 9; // (any nine digits fit an int)
     private bool _panelOpen = Environment.GetEnvironmentVariable("ALONE_MENU") == "1"; // ALONE_MENU=1: open from the start
+    private MenuPage _menuPage;
+    private int _menuIndex; // the entry chosen on the page (on Nuova partita: 0 the seed, 1 Vai)
+    private string _seedText = "";
     private string[] _info = [];
-    private static readonly (Key Key, string Name)[] OptionKeys =
-        [(Key.V, "Sincronizzazione verticale"), (Key.M, "Salvataggio del mondo"), (Key.I, "Schermo intero"), (Key.X, "Esci dal gioco")];
-    private const int VSyncOption = 0, SaveWorldOption = 1, FullscreenOption = 2, QuitOption = 3; // quitting is an action, not a switch
+    private string _clock = "";
 
     public Game()
     {
@@ -161,6 +174,7 @@ public sealed class Game : IDisposable
         _input = _window.CreateInput();
         _keyboard = _input.Keyboards[0];
         _keyboard.KeyDown += OnKeyDown;
+        _keyboard.KeyChar += OnKeyChar;
 
         foreach (var mouse in _input.Mice)
         {
@@ -196,9 +210,15 @@ public sealed class Game : IDisposable
         _sky = new SkyRenderer(_gl);
         _rippleSim = new RippleSim(_gl);
         _shadowMap = new ShadowMap(_gl);
+        // The world is built on worker threads (terrain, grass, trees) at a lower priority, and the
+        // main thread runs above normal: building the world around (the opening) used to take
+        // every core, and the frames went down to a few a second.
+        Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
         BuildWorld();
         _creatureRenderer = new CreatureRenderer(_gl);
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
+        _chickenRenderer = new ChickenRenderer(_gl);
+        _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -223,6 +243,9 @@ public sealed class Game : IDisposable
             _player.Pitch = pitch;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
             _player.Yaw = yaw;
+        // Debug (ALONE_CHICKENS=1): a flock 5 m ahead, wherever that is.
+        if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
+            _chickens.PlaceFlock(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
 
         _gl.Enable(EnableCap.DepthTest);
         _gl.Enable(EnableCap.CullFace);
@@ -332,10 +355,10 @@ public sealed class Game : IDisposable
     /// <summary>Builds everything that depends on the shape of the world (terrain, grass, trees, blocks, creatures).</summary>
     private void BuildWorld()
     {
-        _terrainField = new TerrainField(seed: 1337);
+        _terrainField = new TerrainField(_save.Seed);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
-        _treeField = new TreeField(_terrainField, seed: 1337);
+        _treeField = new TreeField(_terrainField, _save.Seed);
         _trees = new TreeRenderer(_gl);
         _seaFloor = new SeaFloorMap(_gl, _terrainField);
         _groundMap = new GroundMap(_gl, TerrainShaders.GroundMapFragment);
@@ -345,6 +368,7 @@ public sealed class Game : IDisposable
         _cubes = new CubeRenderer(_gl);
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
+        _chickens = new Chickens(_terrainField, _ground);
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
         // and nothing from outside gets into the spaces walls close in.
@@ -355,6 +379,8 @@ public sealed class Game : IDisposable
         _creatures.NearBlock = _blocks.Near;
         _creatures.GrassFor = (x, z) => _blocks.Planted(x, z) ? _blocks.GrassGrowth(x, z) >= ButterflyGrass
             : GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
+        _chickens.GrassFor = _creatures.GrassFor;
+        _chickens.TrunkIn = _treeField.TrunkIn;
         _blocks.GroundChanged += (x, z) =>
         {
             _grass.InvalidateCell(x, z, TreeField.CellSize); // raised once per tree cell (Blocks.RaiseGroundChanged)
@@ -428,10 +454,11 @@ public sealed class Game : IDisposable
     private void OnUpdate(double deltaTime)
     {
         _time += deltaTime;
+        _opening += Math.Min(deltaTime, MaxOpeningStep);
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver; // nothing answers the player during the opening
+        bool playing = _mouseCaptured && IntroOver && !_panelOpen; // nothing answers the player during the opening or in the menu
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -468,6 +495,8 @@ public sealed class Game : IDisposable
         _grass.Update(_player.Eye);
         _creatures.Update(_player.Position, _dayCycle.Sample(), dt);
         _creatureRenderer.Update(_creatures);
+        _chickens.Update(_player.Position, dt);
+        _chickenRenderer.Update(_chickens.All);
         UpdateRipples();
         Aim();
         Gather(dt);
@@ -482,17 +511,21 @@ public sealed class Game : IDisposable
         _blockRenderer.UpdateFar(_player.Eye, _blocks, _terrainField);
         _blocks.Update();
         _indoor.Update(_blocks, _player.Eye, _time);
-        if (double.IsNaN(_loadedAt) && ((_terrain.Ready && _grass.Ready && _treeField.Ready) || _time > LoadingMaxSeconds))
+        if (double.IsNaN(_loadedAt) && ((_terrain.Ready && _grass.Ready && _treeField.Ready) || Opening > LoadingMaxSeconds))
         {
-            _loadedAt = _time;
-            if (LogHud) Console.WriteLine($"Mondo caricato in {_time:0.0} s");
+            _loadedAt = Opening;
+            if (LogHud) Console.WriteLine($"Mondo caricato in {Opening:0.0} s");
         }
         var walk = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         if (_player.OnGround) _bobPhase += walk * dt * 1.2f;
         UpdateHeldSwap(dt);
         _toasts.RemoveAll(t => t.Until < _time);
-        if (new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() < MovingSpeed) _stillAt = _time;
-        bool inventoryWanted = _time - _stillAt < InventoryMovingDelay || _time - _inventoryUsedAt < InventoryHideDelay;
+        float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+        if (speed < RunningSpeed) _notRunningAt = _time;
+        if (speed > SlowSpeed) _notSlowAt = _time;
+        if (!_onTheRun && _time - _notRunningAt >= InventoryRunDelay) _onTheRun = true;
+        else if (_onTheRun && _time - _notSlowAt >= InventorySlowDelay) _onTheRun = false;
+        bool inventoryWanted = !_onTheRun || _time - _inventoryUsedAt < InventoryHideDelay;
         _inventoryEntering = inventoryWanted;
         _inventoryShown = inventoryWanted
             ? MathF.Min(1f, _inventoryShown + (float)deltaTime / InventoryInSeconds)
@@ -685,7 +718,7 @@ public sealed class Game : IDisposable
     /// <summary>Keeps sowing while the right button is held, and plants the seeds that have landed.</summary>
     private void Sow(float dt)
     {
-        bool holding = _mouseCaptured && IntroOver && Held is { } seeds && seeds.IsSeeds() && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+        bool holding = _mouseCaptured && IntroOver && !_panelOpen && Held is { } seeds && seeds.IsSeeds() && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
         if (!holding) _lastSown = null;
         else if (_time >= _nextSowAt)
         {
@@ -716,7 +749,7 @@ public sealed class Game : IDisposable
     /// </summary>
     private void Gather(float dt)
     {
-        bool holding = _mouseCaptured && IntroOver && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt);
+        bool holding = _mouseCaptured && IntroOver && !_panelOpen && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt);
         object? key = _gatherTarget?.Tree ?? (object?)_aimedBlock?.Block
             ?? (_mowTarget is { } aimedGrass ? new MowKey((int)MathF.Floor(aimedGrass.X), (int)MathF.Floor(aimedGrass.Z)) : null);
         if (!holding || key is null)
@@ -978,6 +1011,11 @@ public sealed class Game : IDisposable
         // Butterflies, birds and fish (fish before the water, which then refracts them).
         SetWorldUniforms(_creatureShader, view * projection, eye, atmosphere, time);
         _creatureRenderer.Draw(_creatureShader);
+        // The chickens.
+        SetWorldUniforms(_chickenShader, view * projection, eye, atmosphere, time);
+        _chickenShader.Set("uGlass", 0f);
+        _chickenShader.Set("uSnowless", 0f);
+        _chickenRenderer.Draw();
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
@@ -1218,33 +1256,40 @@ public sealed class Game : IDisposable
     // built. It is drawn into the scene before the post-processing, so its letters glow (bloom).
     private const float TitleStart = 0.3f, TitleInSeconds = 0.6f, WhiteSeconds = 2.2f, FadeOutSeconds = 2.4f;
     private const float LoadingMaxSeconds = 12f, BarFillSeconds = 0.5f, BarPace = 1.8f;
-    private double _loadedAt = double.NaN;
+    private double _loadedAt = double.NaN; // (seconds into the opening)
+    // How far into the opening (a new game plays it again): it moves on at most MaxOpeningStep a
+    // frame, so a slow frame (the first ones, compiling and creating buffers) slows the title down
+    // instead of making it jump.
+    private double _opening;
+    private const double MaxOpeningStep = 1.0 / 30;
+    private double Opening => _opening;
     private float _blackShown; // how opaque the opening's black is this frame (the grade keeps it black)
 
     // When the fade out starts (never, until the world around is built).
     private double FadeFrom => double.IsNaN(_loadedAt) ? double.PositiveInfinity : Math.Max(_loadedAt + BarFillSeconds, WhiteSeconds);
 
     /// <summary>Whether the opening's black still covers the whole screen (the world is not drawn then).</summary>
-    private bool OpeningOpaque => _time < FadeFrom;
+    private bool OpeningOpaque => Opening < FadeFrom;
 
     /// <summary>Whether the opening (title and fade from black) is over: until then the game answers no input at all.</summary>
-    private bool IntroOver => _time >= FadeFrom + FadeOutSeconds;
+    private bool IntroOver => Opening >= FadeFrom + FadeOutSeconds;
 
     private void DrawLoadingFade(int width, int height)
     {
         static float Smooth(double t) { float x = (float)Math.Clamp(t, 0.0, 1.0); return x * x * (3f - 2f * x); }
         _blackShown = 0f;
         if (IntroOver) return;
-        float shown = 1f - Smooth((_time - FadeFrom) / FadeOutSeconds);
+        double t = Opening;
+        float shown = 1f - Smooth((t - FadeFrom) / FadeOutSeconds);
         _blackShown = shown;
-        float white = Smooth((_time - TitleStart) / TitleInSeconds);
+        float white = Smooth((t - TitleStart) / TitleInSeconds);
         // The loading bar is a show: it creeps toward 90% while the world is built, then fills up.
         static float Creep(double t) => 0.9f * (1f - MathF.Exp(-(float)t / BarPace));
-        float progress = double.IsNaN(_loadedAt) ? Creep(_time) : float.Lerp(Creep(_loadedAt), 1f, Smooth((_time - _loadedAt) / BarFillSeconds));
+        float progress = double.IsNaN(_loadedAt) ? Creep(t) : float.Lerp(Creep(_loadedAt), 1f, Smooth((t - _loadedAt) / BarFillSeconds));
         // (The letters stay white, under the bloom's threshold, so they stay crisp; the glow
         // round them is drawn brighter, for the bloom to blur.)
         _hud.Begin(width, height);
-        TitleCard.Draw(_hud, width, height, shown, new Vector4(white, white, white, shown), progress, white * shown, white * shown, (float)_time);
+        TitleCard.Draw(_hud, width, height, shown, new Vector4(white, white, white, shown), progress, white * shown, white * shown, (float)t);
         _hud.End();
     }
 
@@ -1331,42 +1376,76 @@ public sealed class Game : IDisposable
     }
 
     /// <summary>
-    /// The menu, at the top in the middle of the screen: the game's state (the position first) in
-    /// one column, the options and their keys in the next.
+    /// The menu, at the top in the middle of the screen: the game's state (the position first, the
+    /// time of day on the right), and under it the entries of the page open.
     /// </summary>
     private void DrawPanel(int s, Vector4 white, Vector4 soft, int screenWidth)
     {
+        var pink = new Vector4(1f, 0.45f, 0.85f, 1f);
         var on = new Vector4(0.55f, 1f, 0.8f, 1f);
         var off = new Vector4(1f, 0.55f, 0.6f, 1f);
-        float line = 10 * s, pad = 6 * s, gap = 16 * s, stateGap = 8 * s;
-        const string stateOn = "SI", stateOff = "NO";
+        float line = 10 * s, row = 13 * s, pad = 8 * s;
+        float width = 210 * s;
+        // As tall as the longest page, so it keeps its size from page to page.
+        float height = (1 + _info.Length) * line + 9 * s + (1 + MainEntries.Length) * row;
+        float x = MathF.Round((screenWidth - width) / 2f), y = 8 * s + pad, right = x + width;
+        _hud.Rect(x - pad, y - pad, width + 2 * pad, height + 2 * pad, new Vector4(0.05f, 0.03f, 0.1f, 0.7f));
 
-        var info = new List<(string Text, Vector4 Color)> { ("Info", white) };
-        info.AddRange(_info.Select(i => (i, soft)));
-        var options = new List<(string Text, Vector4 Color)> { ("Opzioni", white) };
-        options.AddRange(OptionKeys.Select(o => ($"[{o.Key}] {o.Name}", soft)));
-        options.Add(("Esc: torna al gioco", soft));
+        _hud.Text("Info", x, y, s, white);
+        _hud.Text(_clock, right - Hud.TextWidth(_clock, s), y, s, white);
+        for (int i = 0; i < _info.Length; i++)
+            _hud.Text(_info[i], x, y + (i + 1) * line, s, soft);
+        y += (1 + _info.Length) * line + 2 * s;
+        _hud.Rect(x, y, width, Math.Max(1, s / 2), new Vector4(1f, 1f, 1f, 0.2f));
+        y += 7 * s;
 
-        float infoWidth = info.Max(r => Hud.TextWidth(r.Text, s));
-        float optionsWidth = MathF.Max(options.Max(r => Hud.TextWidth(r.Text, s)),
-            OptionKeys.Max(o => Hud.TextWidth($"[{o.Key}] {o.Name}", s)) + stateGap + Hud.TextWidth(stateOff, s));
-        int rows = Math.Max(info.Count, options.Count);
-        float total = infoWidth + gap + optionsWidth, height = rows * line - 2 * s;
-        float x = MathF.Round((screenWidth - total) / 2f), y = 8 * s + pad;
-        _hud.Rect(x - pad, y - pad, total + 2 * pad, height + 2 * pad, new Vector4(0.05f, 0.03f, 0.1f, 0.7f));
-
-        for (int i = 0; i < info.Count; i++)
-            _hud.Text(info[i].Text, x, y + i * line, s, info[i].Color);
-        float ox = x + infoWidth + gap;
-        for (int i = 0; i < options.Count; i++)
+        // A chosen entry stands on a pink band.
+        void Entry(string text, int index, float ey, string? state = null, bool enabled = false)
         {
-            _hud.Text(options[i].Text, ox, y + i * line, s, options[i].Color);
-            int option = i - 1;
-            if (option >= 0 && option < OptionKeys.Length && option != QuitOption)
+            bool chosen = index == _menuIndex;
+            if (chosen) _hud.Rect(x - 3 * s, ey - 3 * s, width + 6 * s, row - s, new Vector4(0.45f, 0.12f, 0.4f, 0.55f));
+            _hud.Text(text, x, ey, s, chosen ? white : soft);
+            if (state is not null) _hud.Text(state, right - Hud.TextWidth(state, s), ey, s, enabled ? on : off);
+        }
+        void Toggles(string title, string[] entries, Func<int, bool> state)
+        {
+            _hud.Text(title, x, y, s, pink);
+            for (int i = 0; i < entries.Length; i++)
             {
-                bool enabled = OptionOn(option);
-                string state = enabled ? stateOn : stateOff;
-                _hud.Text(state, ox + optionsWidth - Hud.TextWidth(state, s), y + i * line, s, enabled ? on : off);
+                bool enabled = state(i);
+                Entry(entries[i], i, y + (i + 1) * row, enabled ? "SI" : "NO", enabled);
+            }
+        }
+
+        switch (_menuPage)
+        {
+            case MenuPage.Main:
+                for (int i = 0; i < MainEntries.Length; i++) Entry(MainEntries[i], i, y + i * row);
+                break;
+            case MenuPage.Graphics:
+                Toggles("Grafica", GraphicsEntries, GraphicsOn);
+                break;
+            case MenuPage.Settings:
+                Toggles("Settings", SettingsEntries, _ => _save.Options.SaveWorld);
+                break;
+            case MenuPage.NewGame:
+            {
+                _hud.Text("Nuova partita", x, y, s, pink);
+                // The seed, in a box (a blinking caret while it is being typed), and the Vai button.
+                float ey = y + row, labelWidth = Hud.TextWidth("Seed", s) + 8 * s;
+                _hud.Text("Seed", x, ey, s, soft);
+                float boxX = x + labelWidth, boxW = width - labelWidth, boxH = 11 * s;
+                bool typing = _menuIndex == 0;
+                _hud.Rect(boxX, ey - 2 * s, boxW, boxH, new Vector4(0f, 0f, 0f, 0.45f));
+                _hud.Frame(boxX, ey - 2 * s, boxW, boxH, Math.Max(1, s / 2), typing ? pink : new Vector4(1f, 1f, 1f, 0.3f));
+                float textEnd = boxX + 3 * s + _hud.Text(_seedText, boxX + 3 * s, ey, s, white);
+                if (typing && _time % 1.0 < 0.55) _hud.Rect(textEnd + s, ey, s, 7 * s, white);
+                float goY = ey + row + 2 * s, goW = Hud.TextWidth("Vai", s) + 12 * s;
+                bool go = _menuIndex == 1;
+                _hud.Rect(boxX, goY - 2 * s, goW, boxH, go ? new Vector4(0.45f, 0.12f, 0.4f, 0.8f) : new Vector4(0f, 0f, 0f, 0.45f));
+                _hud.Frame(boxX, goY - 2 * s, goW, boxH, Math.Max(1, s / 2), go ? pink : new Vector4(1f, 1f, 1f, 0.3f));
+                _hud.Text("Vai", boxX + 6 * s, goY, s, go ? white : soft);
+                break;
             }
         }
     }
@@ -1433,16 +1512,18 @@ public sealed class Game : IDisposable
     private void OnKeyDown(IKeyboard keyboard, Key key, int scancode)
     {
         if (!IntroOver) return; // no keys during the opening (not even Esc)
-        if (key == Key.Escape)
+        if (key == Key.Escape && !_panelOpen)
         {
             // The menu lies over the game, which goes on as if nothing were open.
-            _panelOpen = !_panelOpen;
+            OpenMenu();
             if (!_mouseCaptured) SetMouseCaptured(true);
             return;
         }
-        if (_panelOpen && Array.FindIndex(OptionKeys, o => o.Key == key) is var option and >= 0)
+        bool altEnter = key == Key.Enter && (keyboard.IsKeyPressed(Key.AltLeft) || keyboard.IsKeyPressed(Key.AltRight));
+        if (_panelOpen && !altEnter && key is not (Key.F10 or Key.F11))
         {
-            ToggleOption(option);
+            // While the menu is open the keys are its own (moving and looking still go on).
+            MenuKey(key, keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight));
             return;
         }
         switch (key)
@@ -1480,7 +1561,7 @@ public sealed class Game : IDisposable
     {
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
-        if (_lastMouse is { } last && IntroOver)
+        if (_lastMouse is { } last && IntroOver && !_panelOpen)
         {
             var delta = position - last;
             _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
@@ -1490,7 +1571,7 @@ public sealed class Game : IDisposable
 
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
-        if (!IntroOver) return;
+        if (!IntroOver || _panelOpen) return; // (the menu is worked with the keys)
         if (!_mouseCaptured)
         {
             SetMouseCaptured(true);
@@ -1517,7 +1598,7 @@ public sealed class Game : IDisposable
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");
-        if (!_mouseCaptured || !IntroOver || wheel.Y == 0) return;
+        if (!_mouseCaptured || !IntroOver || _panelOpen || wheel.Y == 0) return;
         // (On the real clock: several events can come within one frame.)
         double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
         if (now - _lastScrollStepAt < ScrollMinInterval) return;
@@ -1528,35 +1609,133 @@ public sealed class Game : IDisposable
         _inventoryUsedAt = _time; // the inventory shows fully again
     }
 
-    private bool OptionOn(int option) => option switch
+    private void OpenMenu()
     {
-        VSyncOption => _window.VSync,
-        FullscreenOption => _window.WindowState == WindowState.Fullscreen,
-        _ => _save.Options.SaveWorld,
+        _panelOpen = true;
+        _menuPage = MenuPage.Main;
+        _menuIndex = 0;
+    }
+
+    private int MenuEntryCount => _menuPage switch
+    {
+        MenuPage.Main => MainEntries.Length,
+        MenuPage.Graphics => GraphicsEntries.Length,
+        MenuPage.Settings => SettingsEntries.Length,
+        _ => 2, // the seed and Vai
     };
 
-    /// <summary>Switches an option of the menu, and saves the choice (or quits the game).</summary>
-    private void ToggleOption(int option)
+    /// <summary>A key while the menu is open: arrows and Tab choose, Enter acts, Esc goes back a page.</summary>
+    private void MenuKey(Key key, bool shift)
     {
-        if (option == QuitOption)
+        int count = MenuEntryCount;
+        switch (key)
         {
-            _window.Close(); // the game is saved on closing
-            return;
+            case Key.Escape when _menuPage == MenuPage.Main:
+                _panelOpen = false;
+                break;
+            case Key.Escape:
+                // Back to the first page, on the entry that led here.
+                _menuIndex = _menuPage switch { MenuPage.NewGame => NewGameEntry, MenuPage.Graphics => GraphicsEntry, _ => SettingsEntry };
+                _menuPage = MenuPage.Main;
+                break;
+            case Key.Up:
+            case Key.Tab when shift:
+                _menuIndex = (_menuIndex + count - 1) % count;
+                break;
+            case Key.Down:
+            case Key.Tab:
+                _menuIndex = (_menuIndex + 1) % count;
+                break;
+            case Key.Backspace when _menuPage == MenuPage.NewGame && _menuIndex == 0 && _seedText.Length > 0:
+                _seedText = _seedText[..^1];
+                break;
+            case Key.Enter:
+            case Key.KeypadEnter:
+                MenuEnter();
+                break;
         }
-        bool on = !OptionOn(option);
-        if (option == FullscreenOption) SetFullscreen(on); // not saved: the game starts windowed (for now, debugging)
-        else if (option == VSyncOption)
+    }
+
+    private void MenuEnter()
+    {
+        switch (_menuPage)
         {
-            _window.VSync = on;
-            _save.Options.VSync = on;
-            SaveGame.Write(_save);
+            case MenuPage.Main:
+                switch (_menuIndex)
+                {
+                    case NewGameEntry:
+                        // The seed starts as the standard one, ready to be changed.
+                        _seedText = SaveData.DefaultSeed.ToString();
+                        (_menuPage, _menuIndex) = (MenuPage.NewGame, 0);
+                        break;
+                    case LoadEntry:
+                        break; // (not yet)
+                    case GraphicsEntry:
+                        (_menuPage, _menuIndex) = (MenuPage.Graphics, 0);
+                        break;
+                    case SettingsEntry:
+                        (_menuPage, _menuIndex) = (MenuPage.Settings, 0);
+                        break;
+                    case QuitEntry:
+                        _window.Close(); // the game is saved on closing
+                        break;
+                }
+                break;
+            case MenuPage.Graphics when _menuIndex == 0:
+                _window.VSync = !_window.VSync;
+                _save.Options.VSync = _window.VSync;
+                SaveGame.Write(_save);
+                break;
+            case MenuPage.Graphics:
+                SetFullscreen(_window.WindowState != WindowState.Fullscreen); // not saved: the game starts windowed (for now, debugging)
+                break;
+            case MenuPage.Settings:
+                // Saving the world back on writes this world at once; off, the file forgets every world.
+                _save.Options.SaveWorld = !_save.Options.SaveWorld;
+                SaveState();
+                break;
+            case MenuPage.NewGame:
+                // Enter on the seed or on Vai starts the game (an empty seed is the standard one).
+                StartNewGame(int.TryParse(_seedText, out int seed) ? seed : SaveData.DefaultSeed);
+                break;
         }
-        else
-        {
-            // Saving the world back on writes this world at once; off, the file forgets every world.
-            _save.Options.SaveWorld = on;
-            SaveState();
-        }
+    }
+
+    private bool GraphicsOn(int entry) => entry == 0 ? _window.VSync : _window.WindowState == WindowState.Fullscreen;
+
+    /// <summary>The seed being typed (Nuova partita): digits, and a minus in front.</summary>
+    private void OnKeyChar(IKeyboard keyboard, char c)
+    {
+        if (!_panelOpen || _menuPage != MenuPage.NewGame || _menuIndex != 0) return;
+        int digits = _seedText.Count(char.IsAsciiDigit);
+        if (char.IsAsciiDigit(c) && digits < SeedDigits) _seedText += c;
+        else if (c == '-' && _seedText.Length == 0) _seedText = "-";
+    }
+
+    /// <summary>
+    /// A new game in the world of <paramref name="seed"/>: everything built from the world is made
+    /// anew with nothing of the old world's changes (the inventory is kept), the player starts
+    /// over in a prairie, and the opening plays again over the building.
+    /// </summary>
+    private void StartNewGame(int seed)
+    {
+        _terrain.Dispose();
+        _grass.Dispose();
+        _trees.Dispose();
+        _seaFloor.Dispose();
+        _groundMap.Dispose();
+        _blockRenderer.Dispose();
+        _cubes.Dispose();
+        _save.Seed = seed;
+        _save.World = null;
+        BuildWorld();
+        (_gatherTarget, _gathering, _gatherProgress, _plan, _aimedBlock) = (null, null, 0f, null, null);
+        _sown.Clear();
+        Respawn();
+        _panelOpen = false;
+        _opening = 0;
+        _loadedAt = double.NaN;
+        SaveState();
     }
 
     private void SetMouseCaptured(bool captured)
@@ -1582,11 +1761,12 @@ public sealed class Game : IDisposable
             $"Posizione: {p.X:0} {p.Y:0} {p.Z:0}",
             $"{fps} FPS",
             $"Bioma: {GroundMaterials.BiomeMix.Names[GroundMaterials.Biomes(p.X, p.Z).Dominant()]}",
-            $"Ore {hours:00}:{minutes:00}, {weather}",
+            $"Tempo: {weather}",
         ];
+        _clock = $"Ore {hours:00}:{minutes:00}";
         string hint = _mouseCaptured ? "" : " | clicca per giocare";
-        _window.Title = $"Alone | {string.Join(" | ", _info)}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }
@@ -1612,6 +1792,8 @@ public sealed class Game : IDisposable
         _post?.Dispose();
         _waterShader?.Dispose();
         _creatureShader?.Dispose();
+        _chickenShader?.Dispose();
+        _chickenRenderer?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _crosshair?.Dispose();

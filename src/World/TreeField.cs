@@ -592,8 +592,10 @@ public sealed class TreeField
         _batch.Clear();
         ThreadPool.QueueUserWorkItem(_ =>
         {
+            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; // below the main thread (see Game)
             foreach (var key in keys)
                 _done.Enqueue((key, Generate(key.X, key.Z)));
+            Thread.CurrentThread.Priority = ThreadPriority.Normal;
         });
     }
 

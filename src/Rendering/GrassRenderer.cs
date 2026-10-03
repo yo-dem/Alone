@@ -99,7 +99,13 @@ public sealed unsafe class GrassRenderer : IDisposable
             if (_tiles.ContainsKey((tx, tz)) || DistanceToTile(camera, tx, tz) > Radius) continue;
             _tiles[(tx, tz)] = new Tile();
             var key = (tx, tz);
-            ThreadPool.QueueUserWorkItem(_ => _done.Enqueue((key, BuildBlades(key.tx, key.tz))));
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                // Below the main thread, so the frames go on while the meadows around are built.
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                _done.Enqueue((key, BuildBlades(key.tx, key.tz)));
+                Thread.CurrentThread.Priority = ThreadPriority.Normal;
+            });
         }
 
         for (int i = 0; i < UploadsPerFrame && _done.TryDequeue(out var result); i++)

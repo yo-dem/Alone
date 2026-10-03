@@ -5,6 +5,10 @@ namespace Alone.World;
 /// <summary>Everything that is saved: the inventory, the options, and what the player changed in the world.</summary>
 public sealed class SaveData
 {
+    /// <summary>The seed a new game starts with, unless the player types another (menu, Nuova partita).</summary>
+    public const int DefaultSeed = 1337;
+    /// <summary>The seed of the world being played.</summary>
+    public int Seed { get; set; } = DefaultSeed;
     /// <summary>The inventory's slots (null: empty); null for a new game.</summary>
     public List<SlotSave?>? Slots { get; set; }
     public GameOptions Options { get; set; } = new();
