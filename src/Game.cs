@@ -48,6 +48,8 @@ public sealed class Game : IDisposable
     private Shader _creatureShader = null!;
     private Chickens _chickens = null!;
     private ChickenRenderer _chickenRenderer = null!;
+    private Eagles _eagles = null!;
+    private EagleRenderer _eagleRenderer = null!;
     private Shader _chickenShader = null!;
     private CloudNoise _cloudNoise = null!;
     private MoteRenderer _motes = null!;
@@ -218,6 +220,7 @@ public sealed class Game : IDisposable
         _creatureRenderer = new CreatureRenderer(_gl);
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
+        _eagleRenderer = new EagleRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
@@ -369,6 +372,7 @@ public sealed class Game : IDisposable
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
+        _eagles = new Eagles(_terrainField);
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
         // and nothing from outside gets into the spaces walls close in.
@@ -497,6 +501,8 @@ public sealed class Game : IDisposable
         _creatureRenderer.Update(_creatures);
         _chickens.Update(_player.Position, dt);
         _chickenRenderer.Update(_chickens.All);
+        _eagles.Update(_player.Position, dt, (float)_time);
+        _eagleRenderer.Update(_eagles.All);
         UpdateRipples();
         Aim();
         Gather(dt);
@@ -971,7 +977,8 @@ public sealed class Game : IDisposable
             _shadowMap.SetInstanced(false);
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw();
-            _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // (last: it binds its own shader)
+            _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // (last: these bind their own shaders)
+            _eagleRenderer.DrawShadow(_shadowMap.LightViewProjection, time);
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();
@@ -1017,6 +1024,9 @@ public sealed class Game : IDisposable
         _chickenShader.Set("uGlass", 0f);
         _chickenShader.Set("uSnowless", 0f);
         _chickenRenderer.Draw(_chickenShader);
+        // The great origami eagles circling the sky.
+        SetWorldUniforms(_eagleRenderer.Shader, view * projection, eye, atmosphere, time);
+        _eagleRenderer.Draw();
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
@@ -1822,6 +1832,7 @@ public sealed class Game : IDisposable
         _creatureShader?.Dispose();
         _chickenShader?.Dispose();
         _chickenRenderer?.Dispose();
+        _eagleRenderer?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _crosshair?.Dispose();

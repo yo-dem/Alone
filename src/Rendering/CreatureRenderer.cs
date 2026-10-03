@@ -84,6 +84,18 @@ public sealed unsafe class CreatureRenderer : IDisposable
             V(c.X, c.Y, c.Z, color, emissive, anim);
         }
 
+        // An eye: a small black diamond standing just off the flank (its emissive -1 marks it: the
+        // shader draws it black whatever the creature's colours).
+        void Eye(float x, float y, float z, float size)
+        {
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Vector3 a = new(x + size, y, z * side), b = new(x, y + size, z * side), c = new(x - size, y, z * side), d = new(x, y - size, z * side);
+                Tri(a, b, c, Vector3.Zero, -1f, 0);
+                Tri(a, c, d, Vector3.Zero, -1f, 0);
+            }
+        }
+
         switch (kind)
         {
             case CreatureKind.Butterfly:
@@ -151,6 +163,7 @@ public sealed unsafe class CreatureRenderer : IDisposable
                 // Long forked tail.
                 F(tail, 0, new(-0.6f, 0.2f, 0), 1, new(-0.46f, 0.02f, 0), 0.5f);
                 F(tail, 0, new(-0.46f, -0.02f, 0), 0.5f, new(-0.6f, -0.2f, 0), 1);
+                Eye(0.205f, 0.012f, 0.031f, 0.017f);
                 break;
             }
             case CreatureKind.DeepFish:
@@ -185,6 +198,7 @@ public sealed unsafe class CreatureRenderer : IDisposable
                         T(p0, p1, p2, 1f); T(p0, p2, p3, 1f);
                     }
                 }
+                Eye(0.255f, 0.035f, 0.036f, 0.022f);
                 break;
             }
         }

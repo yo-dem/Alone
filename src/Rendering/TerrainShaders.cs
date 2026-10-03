@@ -1349,6 +1349,7 @@ public static class TerrainShaders
                 vColor = aColor * hue;
                 vEmissive = aEmissive;
             }
+            if (aEmissive < 0.0) { vColor = vec3(0.01, 0.01, 0.015); vEmissive = 0.0; } // an eye: black
             vWorldPos = world;
             gl_Position = uViewProj * vec4(world, 1.0);
         }
