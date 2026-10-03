@@ -1425,7 +1425,7 @@ public static class TerrainShaders
                 turnY(p, n, Neck, idle * (0.55 * sin(t * 0.7) + 0.25 * sin(t * 1.9)));
                 float jab = pow(max(sin(t * 10.0), 0.0), 3.0);
                 turnZ(p, n, Neck, -peck * (0.9 + 0.5 * jab));
-                p.x += walk * 0.03 * sin(stride * 2.0);
+                p.x += walk * 0.008 * sin(stride * 2.0); // only a little to and fro while walking
             }
             else if (part == 2 || part == 3)
             {
@@ -1458,10 +1458,10 @@ public static class TerrainShaders
             vec3 cyan = vec3(0.3, 1.0, 0.9), violet = vec3(0.55, 0.45, 1.0), pink = vec3(1.0, 0.4, 0.8), gold = vec3(1.0, 0.8, 0.4);
             vec3 main = k < 0.25 ? cyan : k < 0.5 ? violet : k < 0.75 ? pink : gold;
             vec3 second = k < 0.25 ? pink : k < 0.5 ? gold : k < 0.75 ? cyan : violet;
-            vec3 glow = (aColor.r * main + aColor.g * second + aColor.b * vec3(0.9, 1.0, 1.0)) * mix(1.0, 1.7, uNight); // brighter in the dark
+            vec3 glow = (aColor.r * main + aColor.g * second + aColor.b * vec3(0.9, 1.0, 1.0)) * mix(1.0, 0.75, uNight); // (at night a soft glow, not a lamp)
             // (A negative glow: a fixed colour, the beak's and the wattle's, glowing that much.)
             vColor = aEmissive < 0.0 ? aColor * mix(1.0, 0.7, uNight) : aEmissive > 0.0 ? glow : aColor;
-            vEmissive = abs(aEmissive) * (0.85 + 0.15 * sin(t * 1.7));
+            vEmissive = abs(aEmissive) * (0.85 + 0.15 * sin(t * 1.7)) * mix(1.0, 0.45, uNight);
             gl_Position = uViewProj * vec4(world, 1.0);
         }
         """;

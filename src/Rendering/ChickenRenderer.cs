@@ -145,13 +145,15 @@ public sealed unsafe class ChickenRenderer : IDisposable
         // marks a fixed colour (the colour itself, glowing that much: see ChickenVertex).
         var beak = (new Vector3(1.0f, 0.45f, 0.08f), -0.6f);
         var wattle = (new Vector3(0.95f, 0.08f, 0.10f), -0.6f);
-        var legs = (new Vector3(0, 0.7f, 0), 0.6f);
-        var eye = (new Vector3(0, 0, 1), 1f);
+        var legs = beak; // the legs and feet orange like the beak
+        var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f); // black, not glowing
 
         // A Minecraft chicken: body 8 long, 6 wide, 6 tall on short legs 3 high; a head 3 deep, 4
-        // wide, 6 tall at the front; an orange beak, a red wattle under it; wings flat on the flanks.
+        // wide, 6 tall at the front; an orange beak, a red wattle under it; black eyes; orange legs; a
+        // little cube of a tail at the back; wings flat on the flanks.
         // (The first version, on legs 5 high and all of a glow, is tagged polli-blocchi-v1.)
         Box(-4, 3, -3, 4, 9, 3, body, Body);
+        Box(-5.5f, 6, -1, -4, 8, 1, wing, Body); // a little tail, a cube at the back like a rabbit's
         foreach (float side in new[] { 1f, -1f })
             Box(-3, 5, side > 0 ? 3 : -4, 3, 9, side > 0 ? 4 : -3, wing, Wing);
         Box(3, 7, -2, 6, 13, 2, body, Head);
