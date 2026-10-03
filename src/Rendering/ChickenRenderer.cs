@@ -23,6 +23,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
 
     // Parts (the shader animates each about its pivot: see ChickenVertex).
     private const float Body = 0, Head = 1, LegLeft = 2, LegRight = 3, Wing = 4;
+    // The comb, on the head: every chicken has one of the two (the shader drops the other).
+    private const float CombSmooth = 5, CombSpiky = 6;
 
     private readonly GL _gl;
     private readonly Shader _shadowShader; // the chicken vertex shader, writing depth only: shadows move with them
@@ -149,7 +151,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         var eye = (new Vector3(0.02f, 0.02f, 0.03f), 0f); // black, not glowing
 
         // A Minecraft chicken: body 8 long, 6 wide, 6 tall on short legs 3 high; a head 5 deep, 4
-        // wide, 6 tall at the front; an orange beak, a red wattle under it; black eyes; orange legs; a
+        // wide, 6 tall at the front, a red comb on top (smooth or pointed); an orange beak, a red wattle under it; black eyes; orange legs; a
         // little cube of a tail at the back; wings flat on the flanks.
         // (The first version, on legs 5 high and all of a glow, is tagged polli-blocchi-v1.)
         Box(-4, 3, -3, 4, 9, 3, body, Body);
@@ -161,6 +163,13 @@ public sealed unsafe class ChickenRenderer : IDisposable
         Box(6, 7, -1, 7, 9, 1, wattle, Head);
         foreach (float side in new[] { 1f, -1f })
             Box(5.9f, 11, side > 0 ? 1 : -2, 6.1f, 12, side > 0 ? 2 : -1, eye, Head);
+        // A red comb, a thin strip along the middle of the head: smooth on some chickens, on others
+        // with points like a rooster's.
+        Box(1.5f, 13, -0.5f, 5.5f, 14, 0.5f, wattle, CombSmooth);
+        Box(1.5f, 13, -0.5f, 5.5f, 13.6f, 0.5f, wattle, CombSpiky);
+        Box(1.8f, 13.6f, -0.5f, 2.6f, 14.6f, 0.5f, wattle, CombSpiky);
+        Box(3.1f, 13.6f, -0.5f, 3.9f, 15.2f, 0.5f, wattle, CombSpiky);
+        Box(4.4f, 13.6f, -0.5f, 5.2f, 14.8f, 0.5f, wattle, CombSpiky);
         foreach (float side in new[] { 1f, -1f })
         {
             float part = side > 0 ? LegLeft : LegRight, z = 1.5f * side;

@@ -1387,7 +1387,7 @@ public static class TerrainShaders
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in vec3 aColor;
         layout(location = 3) in float aEmissive;
-        layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 wings
+        layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 wings, 5/6 the comb (smooth, pointed)
         layout(location = 5) in vec4 aInstance;  // position, heading
         layout(location = 6) in vec4 aState;     // scale, phase, walk, peck
         layout(location = 7) in vec2 aMotion;    // stride (radians stepped), hop (0 on the ground .. 1 at the top)
@@ -1417,6 +1417,14 @@ public static class TerrainShaders
             float t = uTime + aState.y, walk = aState.z, peck = aState.w;
             float stride = aMotion.x, hop = aMotion.y;
             int part = int(aPart + 0.5);
+            // The comb: smooth on some chickens, pointed on others (by the phase); it moves with
+            // the head, and the one this chicken does not have is dropped (collapsed to a point).
+            if (part >= 5)
+            {
+                bool pointed = fract(aState.y * 0.37) < 0.5;
+                if (pointed != (part == 6)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+                part = 1;
+            }
             vec3 p = aPos, n = aNormal;
             if (part == 1)
             {
