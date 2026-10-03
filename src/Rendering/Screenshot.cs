@@ -4,25 +4,37 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// Debug aid (ALONE_SHOT=file.png, ALONE_SHOT_AT=seconds, default 15): after that long, saves the
+/// Saves the finished frame as a PNG: Ctrl+S in game (<see cref="Folder"/>), and as a debug aid
+/// (ALONE_SHOT=file.png, ALONE_SHOT_AT=seconds, default 15): after that long, saves the
 /// finished frame as a PNG and closes the game. Reads the game's own framebuffer, so it works even
 /// where the screen cannot be captured (locked screen, no screen-recording permission).
 /// </summary>
 public static unsafe class Screenshot
 {
     public static readonly string? Path = Environment.GetEnvironmentVariable("ALONE_SHOT");
+
+    /// <summary>Where Ctrl+S saves: the user's Pictures folder, in Alone.</summary>
+    public static string Folder => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Alone");
     public static readonly double At = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SHOT_AT"),
         System.Globalization.CultureInfo.InvariantCulture, out double at) ? at : 15;
 
     /// <summary>Saves the default framebuffer (width × height) as an RGB PNG.</summary>
-    public static void Save(GL gl, int width, int height, string path)
+    public static void Save(GL gl, int width, int height, string path) => Write(Capture(gl, width, height), width, height, path);
+
+    /// <summary>The default framebuffer's pixels (RGBA, bottom row first): quick, on the GL thread.</summary>
+    public static byte[] Capture(GL gl, int width, int height)
     {
         var pixels = new byte[width * height * 4];
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         gl.PixelStore(PixelStoreParameter.PackAlignment, 1);
         fixed (byte* p = pixels)
             gl.ReadPixels(0, 0, (uint)width, (uint)height, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+        return pixels;
+    }
 
+    /// <summary>Writes captured pixels as an RGB PNG (any thread: the slow part, compressing).</summary>
+    public static void Write(byte[] pixels, int width, int height, string path)
+    {
         // PNG rows: a filter byte, then RGB, top row first (GL reads bottom up).
         var raw = new byte[height * (1 + width * 3)];
         for (int y = 0; y < height; y++)

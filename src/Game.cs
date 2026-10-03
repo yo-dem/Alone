@@ -462,7 +462,7 @@ public sealed class Game : IDisposable
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
-            if (_keyboard.IsKeyPressed(Key.S)) move.Y -= 1;
+            if (_keyboard.IsKeyPressed(Key.S) && !Ctrl) move.Y -= 1; // (Ctrl+S takes a screenshot)
             if (_keyboard.IsKeyPressed(Key.D)) move.X += 1;
             if (_keyboard.IsKeyPressed(Key.A)) move.X -= 1;
         }
@@ -1136,8 +1136,32 @@ public sealed class Game : IDisposable
         SaveScreenshot(size.X, size.Y);
     }
 
+    private bool Ctrl => _keyboard.IsKeyPressed(Key.ControlLeft) || _keyboard.IsKeyPressed(Key.ControlRight)
+        || _keyboard.IsKeyPressed(Key.SuperLeft) || _keyboard.IsKeyPressed(Key.SuperRight); // (Cmd on the Mac)
+
+    // Ctrl+S: the frame being drawn is saved as a PNG once finished (everything seen, the interface
+    // too), compressed and written on the thread pool so the game does not stop.
+    private bool _shotWanted;
+
     private void SaveScreenshot(int width, int height)
     {
+        if (_shotWanted)
+        {
+            _shotWanted = false;
+            var pixels = Screenshot.Capture(_gl, width, height);
+            string folder = Screenshot.Folder, file = Path.Combine(folder, $"Alone {DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
+            Task.Run(() =>
+            {
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    Screenshot.Write(pixels, width, height, file);
+                }
+                catch (Exception e) { Console.Error.WriteLine($"Screenshot non salvato: {e.Message}"); }
+            });
+            Toast("Screenshot salvato", new Vector4(0.8f, 1f, 0.9f, 1f));
+            if (LogHud) Console.WriteLine($"Screenshot: {file}");
+        }
         if (Screenshot.Path is { } shot && _time > Screenshot.At)
         {
             Screenshot.Save(_gl, width, height, shot);
@@ -1550,6 +1574,9 @@ public sealed class Game : IDisposable
             case Key.F11:
             case Key.Enter when keyboard.IsKeyPressed(Key.AltLeft) || keyboard.IsKeyPressed(Key.AltRight):
                 SetFullscreen(_window.WindowState != WindowState.Fullscreen);
+                break;
+            case Key.S when Ctrl:
+                _shotWanted = true;
                 break;
             case Key.F:
                 _player.Flying = !_player.Flying;
