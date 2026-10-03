@@ -55,8 +55,8 @@ public sealed unsafe class ChickenRenderer : IDisposable
         _models = new Model[4];
         _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
         _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
-        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, WingTop));
-        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.07f, 0.47f, 0), new Vector2(0.40f, WingTop));
+        _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.07f + HeadForward, 0.47f, 0), new Vector2(0.40f, WingTop));
+        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.07f + HeadForward, 0.47f, 0), new Vector2(0.40f, WingTop));
     }
 
     private Model Create(List<float> vertices, Vector3 hip, Vector3 neck, Vector2 shoulder)
@@ -365,6 +365,9 @@ public sealed unsafe class ChickenRenderer : IDisposable
     // How far out the wing's hinge (at 0.40 m) and its tip (at 0.26 m) lie: just off the flank there.
     private const float WingTop = Plump * 0.55f + 0.012f, WingTip = Plump * 0.66f + 0.012f;
 
+    // How far forward the head is moved: all of it, and more for each metre above the neck's foot.
+    private const float HeadForward = 0.03f, HeadLean = 0.5f;
+
     private static List<float> BuildRooster(bool hen = false)
     {
         var m = new List<float>();
@@ -476,6 +479,26 @@ public sealed unsafe class ChickenRenderer : IDisposable
             float part = s > 0 ? LegLeft : LegRight, z = 0.05f * s;
             const float legHalf = 0.022f;
             Slab(m, [V(0.0f, 0.18f, z - legHalf), V(0.15f, 0.0f, z - legHalf), V(-0.02f, 0.0f, z - legHalf)], V(0, 0, 2 * legHalf), kraft, kraftDark, part);
+        }
+        // The head leans forward over the chest (a neck rising straight left it set back behind the
+        // breast): the neck and head are sheared forward, more the higher up, the foot a little.
+        for (int v = 0; v < m.Count; v += 3 * FloatsPerVertex)
+        {
+            if (m[v + 10] != Head) continue;
+            var corners = new Vector3[3];
+            for (int k = 0; k < 3; k++)
+            {
+                int at = v + k * FloatsPerVertex;
+                float y = m[at + 1];
+                m[at] += HeadForward + HeadLean * MathF.Max(y - 0.45f, 0f);
+                corners[k] = new Vector3(m[at], m[at + 1], m[at + 2]);
+            }
+            var n = Vector3.Normalize(Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]));
+            for (int k = 0; k < 3; k++)
+            {
+                int at = v + k * FloatsPerVertex;
+                (m[at + 3], m[at + 4], m[at + 5]) = (n.X, n.Y, n.Z);
+            }
         }
         return m;
     }
