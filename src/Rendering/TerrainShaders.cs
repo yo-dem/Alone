@@ -1402,9 +1402,9 @@ public static class TerrainShaders
         out float vEmissive;
 
         // Pivots, in metres (the model's pixels are 0.043 m).
-        const vec3 Hip = vec3(0.0, 0.215, 0.0);
-        const vec3 Neck = vec3(0.13, 0.39, 0.0);
-        const float Shoulder = 0.47; // the wings' top edge
+        const vec3 Hip = vec3(0.0, 0.129, 0.0);
+        const vec3 Neck = vec3(0.13, 0.30, 0.0);
+        const float Shoulder = 0.387; // the wings' top edge
 
         mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
         // Turns about the Z axis (forward toward up), the Y axis or the X axis, round a pivot.
@@ -1459,8 +1459,9 @@ public static class TerrainShaders
             vec3 main = k < 0.25 ? cyan : k < 0.5 ? violet : k < 0.75 ? pink : gold;
             vec3 second = k < 0.25 ? pink : k < 0.5 ? gold : k < 0.75 ? cyan : violet;
             vec3 glow = (aColor.r * main + aColor.g * second + aColor.b * vec3(0.9, 1.0, 1.0)) * mix(1.0, 1.7, uNight); // brighter in the dark
-            vColor = aEmissive > 0.0 ? glow : aColor;
-            vEmissive = aEmissive * (0.85 + 0.15 * sin(t * 1.7));
+            // (A negative glow: a fixed colour, the beak's and the wattle's, glowing that much.)
+            vColor = aEmissive < 0.0 ? aColor * mix(1.0, 0.7, uNight) : aEmissive > 0.0 ? glow : aColor;
+            vEmissive = abs(aEmissive) * (0.85 + 0.15 * sin(t * 1.7));
             gl_Position = uViewProj * vec4(world, 1.0);
         }
         """;

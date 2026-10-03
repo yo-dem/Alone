@@ -11,7 +11,7 @@ namespace Alone.Rendering;
 /// second colour, the eyes pale. Its parts are animated in
 /// <see cref="TerrainShaders.ChickenVertex"/> (legs stepping, head bobbing and pecking, wings
 /// flapping in a hop) and lit by the object fragment shader. It stands on its feet at the origin,
-/// facing +X, about 0.65 m tall at scale 1.
+/// facing +X, about 0.56 m tall at scale 1 (they are drawn at 1.3–1.6).
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1). The colour holds
 /// how much of each glow colour a vertex takes (r: the body's, g: the second, b: the eyes' pale
 /// light); the shader picks the colours.
@@ -141,23 +141,28 @@ public sealed unsafe class ChickenRenderer : IDisposable
         var body = (new Vector3(0.6f, 0, 0), 0.45f);
         var wing = (new Vector3(0.85f, 0, 0), 0.6f);
         var accent = (new Vector3(0, 1, 0), 0.9f);
+        // The beak orange and the wattle red, whatever the chicken's glow colours: a negative glow
+        // marks a fixed colour (the colour itself, glowing that much: see ChickenVertex).
+        var beak = (new Vector3(1.0f, 0.45f, 0.08f), -0.6f);
+        var wattle = (new Vector3(0.95f, 0.08f, 0.10f), -0.6f);
         var legs = (new Vector3(0, 0.7f, 0), 0.6f);
         var eye = (new Vector3(0, 0, 1), 1f);
 
-        // A Minecraft chicken: body 8 long, 6 wide, 6 tall on legs 5 high; a head 3 deep, 4 wide,
-        // 6 tall at the front; a beak, a wattle under it; wings flat on the flanks.
-        Box(-4, 5, -3, 4, 11, 3, body, Body);
+        // A Minecraft chicken: body 8 long, 6 wide, 6 tall on short legs 3 high; a head 3 deep, 4
+        // wide, 6 tall at the front; an orange beak, a red wattle under it; wings flat on the flanks.
+        // (The first version, on legs 5 high and all of a glow, is tagged polli-blocchi-v1.)
+        Box(-4, 3, -3, 4, 9, 3, body, Body);
         foreach (float side in new[] { 1f, -1f })
-            Box(-3, 7, side > 0 ? 3 : -4, 3, 11, side > 0 ? 4 : -3, wing, Wing);
-        Box(3, 9, -2, 6, 15, 2, body, Head);
-        Box(6, 11, -2, 8, 13, 2, accent, Head);
-        Box(6, 9, -1, 7, 11, 1, accent, Head);
+            Box(-3, 5, side > 0 ? 3 : -4, 3, 9, side > 0 ? 4 : -3, wing, Wing);
+        Box(3, 7, -2, 6, 13, 2, body, Head);
+        Box(6, 9, -2, 8, 11, 2, beak, Head);
+        Box(6, 7, -1, 7, 9, 1, wattle, Head);
         foreach (float side in new[] { 1f, -1f })
-            Box(5.9f, 13, side > 0 ? 1 : -2, 6.1f, 14, side > 0 ? 2 : -1, eye, Head);
+            Box(5.9f, 11, side > 0 ? 1 : -2, 6.1f, 12, side > 0 ? 2 : -1, eye, Head);
         foreach (float side in new[] { 1f, -1f })
         {
             float part = side > 0 ? LegLeft : LegRight, z = 1.5f * side;
-            Box(-0.5f, 0.5f, z - 0.5f, 0.5f, 5, z + 0.5f, legs, part);
+            Box(-0.5f, 0.5f, z - 0.5f, 0.5f, 3, z + 0.5f, legs, part);
             Box(-1, 0, z - 1.5f, 2, 0.5f, z + 1.5f, legs, part);
         }
         return m;

@@ -54,6 +54,9 @@ non si ricava dal codice.
 - Un solo mondo procedurale con cinque biomi graduali (Deserto, Prateria, Colline, Isole, Innevato).
 - Isole volanti, cascate, onde frangenti, oggetti da raccogliere e cristalli giganti sono stati
   tolti (ottobre 2026): non vanno rimessi senza che l'utente lo chieda.
+- Polli: la forma a blocchi precedente (gambe più lunghe, becco e bargiglio nel secondo colore
+  di luce) è salvata nel tag git locale `polli-blocchi-v1`; dal 3 ottobre 2026 si prova la versione
+  più grossa, con gambette corte, becco arancio e bargiglio rosso.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto
