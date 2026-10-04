@@ -164,7 +164,7 @@ public sealed class Chickens
                 Position = new Vector3(at.X, y, at.Y),
                 Heading = _random.NextSingle() * MathF.Tau,
                 // (The hens a little smaller than their rooster.)
-                Scale = (1.3f + 0.3f * _random.NextSingle()) * (k > 0 && style == ChickenStyle.KraftHen ? 0.88f : 1f),
+                Scale = 1.15f * (1.3f + 0.3f * _random.NextSingle()) * (k > 0 && style == ChickenStyle.KraftHen ? 0.88f : 1f),
                 Phase = _random.NextSingle() * 100f,
                 // (A flock of paper hens has its rooster.)
                 Style = k == 0 && ForcedStyle is null ? ChickenStyle.Rooster : style,

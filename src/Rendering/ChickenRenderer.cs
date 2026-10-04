@@ -18,7 +18,7 @@ namespace Alone.Rendering;
 /// <item>his hen (<see cref="BuildRooster"/> with hen): the same kraft body, a low comb, a short
 /// fan of a tail.</item>
 /// </list>
-/// Both stand on their feet at the origin, facing +X, about 0.6 m tall at scale 1 (drawn at 1.3–1.6).
+/// Both stand on their feet at the origin, facing +X, about 0.6 m tall at scale 1 (drawn at about 1.5–1.84, hens 12% smaller).
 /// Vertex layout: position (3), normal (3), colour (3), emissive (1), part (1). The colour holds
 /// how much of each glow colour a vertex takes (r: the body's, g: the second, b: a pale light),
 /// or, with a negative emissive, a fixed colour; the shader picks the colours.
@@ -57,7 +57,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         _models[(int)ChickenStyle.Blocks] = Create(BuildBlocks(), new Vector3(0, 0.129f, 0), new Vector3(0.13f, 0.30f, 0), new Vector2(0.387f, 0.129f));
         _models[(int)ChickenStyle.Origami] = Create(BuildOrigami(out var shoulder), new Vector3(0, 0.13f, 0), new Vector3(0.10f, 0.30f, 0), shoulder);
         _models[(int)ChickenStyle.Rooster] = Create(BuildRooster(), new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.35f, 0), new Vector2(0.37f, WingTop), RoosterPeck);
-        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.35f, 0), new Vector2(0.37f, WingTop), RoosterPeck);
+        _models[(int)ChickenStyle.KraftHen] = Create(BuildRooster(hen: true), new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.35f, 0), new Vector2(0.37f, HenWingTop), RoosterPeck);
     }
 
     // How a peck bends: the body tipping forward about the hip, the neck turning down, and its jab
@@ -336,13 +336,13 @@ public sealed unsafe class ChickenRenderer : IDisposable
     /// An upright faceted body (a kite of paper bulging at the flanks) on two legs that are long
     /// pointed folds reaching forward to the ground; a neck rising at the front with the head on
     /// top, a little beak, a red wattle and a tall red zigzag comb, black eyes; a small flap on each
-    /// flank for a wing; and a great tail of four long orange paper blades, each folded along its
+    /// flank for a wing; and a great symmetric tail of seven orange paper blades, each folded along its
     /// middle, arching back and down.
     /// </summary>
     /// <remarks>
-    /// With <paramref name="hen"/>, his hen (the user's favourite body, made female): the same body,
+    /// With <paramref name="hen"/>, his hen (the user's favourite body, made female): a fuller body,
     /// neck and legs, but a low comb of three small points, a smaller wattle, and instead of the
-    /// great orange tail a short fan of three caramel paper blades rising behind.
+    /// great orange tail a short symmetric fan of five caramel paper blades rising behind.
     /// </remarks>
     /// <summary>
     /// A convex piece of paper given thickness (folded paper is never one sheet): the polygon
@@ -367,9 +367,10 @@ public sealed unsafe class ChickenRenderer : IDisposable
     }
 
     // How far the rooster's and hen's flanks bulge out (half the bust's width), in metres at scale 1.
-    private const float Plump = 0.135f;
+    private const float Plump = 0.135f, HenPlump = Plump * 1.25f;
     // How far out the wing's hinge (at 0.37 m) and its tip (at 0.23 m) lie: just off the flank there.
     private const float WingTop = Plump * 0.5f + 0.012f, WingTip = Plump * 0.62f + 0.012f;
+    private const float HenWingTop = HenPlump * 0.5f + 0.012f, HenWingTip = HenPlump * 0.62f + 0.012f;
 
     private static List<float> BuildRooster(bool hen = false)
     {
@@ -388,10 +389,16 @@ public sealed unsafe class ChickenRenderer : IDisposable
         // chest). A kite: A (the back, up by the tail), N (where the neck's back leaves the body), C
         // (the breast, low and forward), D (the belly), bulging out to E on each flank.
         Vector3 A = V(-0.17f, 0.45f), N = V(0.04f, 0.42f), C = V(0.20f, 0.27f), D = V(0.02f, 0.13f);
+        if (hen)
+        {
+            A.X -= 0.025f; A.Y += 0.015f;
+            C.X += 0.015f;
+            D.X -= 0.005f;
+        }
         var inside = V(0.02f, 0.30f);
         foreach (float s in (ReadOnlySpan<float>)[1f, -1f])
         {
-            var e = V(0.0f, 0.30f, Plump * s);
+            var e = V(0.0f, 0.30f, (hen ? HenPlump : Plump) * s);
             Tri(m, A, N, e, inside, kraft, Body);
             Tri(m, N, C, e, inside, kraftDark, Body);
             Tri(m, C, D, e, inside, kraft, Body);
@@ -403,7 +410,7 @@ public sealed unsafe class ChickenRenderer : IDisposable
         {
             // (Lying just off the flank: it is narrower up at the hinge than down at the tip.)
             // (A layer of folded paper with some thickness, its inner face against the flank.)
-            float z = WingTop * s, tipZ = WingTip * s;
+            float z = (hen ? HenWingTop : WingTop) * s, tipZ = (hen ? HenWingTip : WingTip) * s;
             Slab(m, [V(-0.09f, 0.37f, z), V(0.06f, 0.36f, z), V(-0.04f, 0.23f, tipZ)], V(0, 0, 0.018f * s), kraftDark, kraft, Wing);
         }
 
@@ -456,17 +463,19 @@ public sealed unsafe class ChickenRenderer : IDisposable
                 V(0, 0, 2 * combHalf), red, red, Head);
         }
 
-        // The tail: four long blades of orange paper fanned behind, each from the back of the body
+        // The tail: seven symmetric blades of orange paper fanned behind, each from the back of the body
         // up to a crest and down to a point, folded along its middle (a raised crease), seen from
         // both sides.
-        int blades = hen ? 3 : 4;
+        // Keep every original profile, mirrored around a single central blade.
+        int layers = hen ? 3 : 4, blades = 2 * layers - 1;
         for (int k = 0; k < blades; k++)
         {
-            float z = (k - (blades - 1) / 2f) * 0.03f;
+            int layer = Math.Abs(k - (layers - 1));
+            float z = (k - (layers - 1)) * 0.03f;
             // (The hen's: short, rising up and back from the body to a point, fanned.)
             Vector3[] path = hen
-                ? [V(-0.08f, 0.40f - 0.02f * k, z), V(-0.18f, 0.52f - 0.02f * k, z), V(-0.25f - 0.03f * k, 0.60f - 0.05f * k, z)]
-                : [V(-0.08f, 0.40f - 0.03f * k, z), V(-0.24f, 0.54f - 0.035f * k, z), V(-0.40f - 0.03f * k, 0.36f - 0.02f * k, z), V(-0.47f - 0.04f * k, 0.06f + 0.05f * k, z)];
+                ? [V(-0.08f, 0.40f - 0.02f * layer, z), V(-0.18f, 0.52f - 0.02f * layer, z), V(-0.25f - 0.03f * layer, 0.60f - 0.05f * layer, z)]
+                : [V(-0.08f, 0.40f - 0.03f * layer, z), V(-0.24f, 0.54f - 0.035f * layer, z), V(-0.40f - 0.03f * layer, 0.36f - 0.02f * layer, z), V(-0.47f - 0.04f * layer, 0.06f + 0.05f * layer, z)];
             float[] widths = hen ? [0.045f, 0.035f, 0.0f] : [0.045f, 0.04f, 0.028f, 0.0f];
             for (int i = 0; i + 1 < path.Length; i++)
             {
