@@ -28,8 +28,8 @@ seguito, fino a 8 giocatori insieme.
 
 Un solo pianeta procedurale, deterministico dal seme, con cinque biomi graduali (deserto,
 prateria, colline, isole, terre innevate), laghi, mare, pinnacoli di roccia di blocchi con vene
-di vetro e cristallo, glowstone sui fondali, ciclo giorno/notte di 20 minuti con il crepuscolo
-come momento più luminoso, meteo (pioggia, neve, temporali, bufere). Vedi `CLAUDE.md`.
+di vetro e cristallo, glowstone sui fondali, ciclo giorno/notte di 20 minuti con alba alle 5 e tramonto alle 19,
+ore diurne chiare e colori del terreno più tenui, notti di bioluminescenza intensa, meteo (pioggia, neve, temporali, bufere). Vedi `CLAUDE.md`.
 
 Cosa aggiunge il gioco al mondo:
 - **Pericolo leggibile per luogo e ora**: notti più o meno cariche di fantasmi, laghi abitati

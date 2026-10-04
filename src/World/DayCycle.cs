@@ -20,19 +20,14 @@ public readonly record struct Atmosphere(
     float SkyAngle);
 
 /// <summary>
-/// Game clock and colour palette of a cosmic world: the day/night cycle breathes between long
-/// pink-gold twilights under a violet sky, when the sun hangs low, a short bright noon, when it
-/// climbs to ~50 degrees and shines stronger, and a deep cosmic night, when the galaxy fills
-/// the sky. Time of day is in [0, 1): 0 = midnight, 0.5 = noon.
+/// Game clock and cosmic palette: sunrise at 05:00, sunset at 19:00, a symmetric solar arc
+/// peaking at 60 degrees at noon, and a vivid cosmic night. Time is in [0, 1): 0 = midnight.
 /// </summary>
 public sealed class DayCycle
 {
     public const float DayLength = 1200f; // seconds for a full cycle
 
-    // Sun elevation (sine of the angle): Mid + Swing * w + Peak * w⁴ with w = sin(...) when positive.
-    // The twilights keep the sun low; around noon the steep extra term lifts it to ~54 degrees
-    // for a few minutes of full, bright day (above 30 degrees for about a sixth of the cycle).
-    private const float SunMid = -0.12f, SunSwing = 0.55f, SunPeak = 0.38f;
+    public const float SunriseHour = 5f, SunsetHour = 19f;
 
     /// <param name="Horizon">Horizon colour away from the sun.</param>
     /// <param name="SunHorizon">Horizon colour below the sun.</param>
@@ -45,25 +40,25 @@ public sealed class DayCycle
     private static readonly Keyframe Dawn = new(0, Rgb(30, 14, 72), Rgb(120, 48, 140), Rgb(255, 90, 130), Rgb(235, 95, 125), Rgb(88, 54, 128), 0.6f);
     private static readonly Keyframe Twilight = new(0, Rgb(48, 30, 116), Rgb(196, 92, 172), Rgb(255, 160, 95), Rgb(255, 176, 128), Rgb(126, 88, 156), 0.75f);
     // The bright hours around noon: warm light under a still violet sky, never a plain blue noon.
-    private static readonly Keyframe Day = new(0, Rgb(70, 62, 165), Rgb(214, 128, 176), Rgb(255, 190, 125), Rgb(255, 196, 135), Rgb(172, 122, 145), 0.5f);
+    private static readonly Keyframe Day = new(0, Rgb(70, 62, 165), Rgb(214, 128, 176), Rgb(255, 190, 125), Rgb(235, 214, 197), Rgb(154, 142, 166), 0.5f);
     // Noon, the sun high: clearer violet sky, thinner haze, and warm golden sunlight (a white sun
     // with the blue sky's fill read as a cold, bluish light).
-    private static readonly Keyframe Noon = new(0, Rgb(88, 96, 205), Rgb(225, 165, 205), Rgb(255, 215, 170), Rgb(255, 214, 160), Rgb(192, 152, 142), 0.35f);
+    private static readonly Keyframe Noon = new(0, Rgb(88, 96, 205), Rgb(225, 165, 205), Rgb(255, 215, 170), Rgb(240, 224, 210), Rgb(174, 164, 179), 0.35f);
     private static readonly Keyframe Dusk = new(0, Rgb(34, 14, 78), Rgb(150, 50, 150), Rgb(255, 80, 115), Rgb(245, 90, 130), Rgb(96, 56, 134), 0.65f);
 
     private static readonly Keyframe[] Keyframes =
     [
         Night with { Time = 0f },
-        Night with { Time = 0.24f },
-        Dawn with { Time = 0.30f },
-        Twilight with { Time = 0.36f },
-        Day with { Time = 0.43f },
-        Noon with { Time = 0.47f },
-        Noon with { Time = 0.53f },
-        Day with { Time = 0.57f },
-        Twilight with { Time = 0.64f },
-        Dusk with { Time = 0.70f },
-        Night with { Time = 0.76f },
+        Night with { Time = 4f / 24f },
+        Dawn with { Time = SunriseHour / 24f },
+        Twilight with { Time = 6f / 24f },
+        Day with { Time = 8f / 24f },
+        Noon with { Time = 11.5f / 24f },
+        Noon with { Time = 12.5f / 24f },
+        Day with { Time = 16f / 24f },
+        Twilight with { Time = 18f / 24f },
+        Dusk with { Time = SunsetHour / 24f },
+        Night with { Time = 20f / 24f },
         Night with { Time = 1f },
     ];
 
@@ -82,11 +77,17 @@ public sealed class DayCycle
 
     public Atmosphere Sample()
     {
-        // The sun circles low around the horizon: it peeks above it from ~0.36 to ~0.64.
+        // A single tilted orbital plane: opposite horizon crossings and a centred noon summit.
+        // The upper half takes 14 hours; the lower half closes continuously over the other 10.
+        float hour = TimeOfDay * 24f;
+        float solarPhase = hour >= SunriseHour && hour <= SunsetHour
+            ? MathF.PI * (hour - SunriseHour) / (SunsetHour - SunriseHour)
+            : MathF.PI + MathF.PI * ((hour - SunsetHour + 24f) % 24f) / (24f - SunsetHour + SunriseHour);
+        float solarWave = MathF.Sin(solarPhase);
+        var sun = new Vector3(MathF.Cos(solarPhase), solarWave * MathF.Sqrt(0.75f), solarWave * 0.5f);
+        // Retain the established moon trajectory and full-night lighting.
         float azimuth = (TimeOfDay - 0.25f) * MathF.Tau;
         float wave = MathF.Sin(azimuth);
-        float high = MathF.Max(wave, 0f);
-        var sun = Direction(azimuth, SunMid + SunSwing * wave + SunPeak * high * high * high * high);
         // The moon rides opposite, high in the night sky.
         var moon = Direction(azimuth + MathF.PI, 0.2f - 0.37f * wave);
         // Stars, nebulae and the galaxy turn slowly with the elapsed time, which never wraps (an angle
@@ -104,9 +105,10 @@ public sealed class DayCycle
         var sunColor = Vector3.Lerp(a.Sun, b.Sun, t);
         bool sunUp = sun.Y >= 0;
         var lightDirection = sunUp ? sun : moon;
-        var lightColor = (sunUp ? sunColor : MoonLight) * SmoothStep(-0.02f, 0.1f, lightDirection.Y);
-        // A high sun shines stronger.
-        if (sunUp) lightColor *= 1f + 0.35f * SmoothStep(0.45f, 0.75f, sun.Y);
+        var lightColor = (sunUp ? sunColor : MoonLight) * SmoothStep(sunUp ? 0f : -0.02f, 0.1f, lightDirection.Y);
+        // Clear diffuse daylight without the old high-sun amplification that washed out the ground.
+        if (sunUp) lightColor *= 0.7f;
+        else lightColor *= 1f - SmoothStep(-0.15f, 0f, sun.Y);
         float night = SmoothStep(0.02f, -0.25f, sun.Y);
 
         return new Atmosphere(

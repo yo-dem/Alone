@@ -64,6 +64,8 @@ non si ricava dal codice.
   dall'utente**: non stravolgerlo. Dal 3 ottobre 2026 ogni gruppetto è un gallo kraft con le sue
   galline kraft (stesso corpo, cresta bassa, codina corta); pollo a blocchi e gallina origami bianca
   sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
+- Sole: alba alle 5, tramonto alle 19, arco simmetrico centrato sul mezzogiorno. Giorno chiaro,
+  terreno non abbagliante e leggermente meno saturo; di notte mantenere i colori intensi.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

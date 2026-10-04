@@ -274,6 +274,12 @@ public static class TerrainShaders
             return litColorSky(albedo, pos, n, wrap, skyFill(n), shadowAt(pos, n));
         }
 
+        vec3 groundDayColor(vec3 albedo)
+        {
+            float luma = dot(albedo, vec3(0.3, 0.59, 0.11));
+            return mix(vec3(luma), albedo, mix(0.85, 1.0, uNight));
+        }
+
         // Gentle aerial haze with a faint, slowly drifting variation.
         float mist(vec3 ro, vec3 rd, float dist)
         {
@@ -591,6 +597,7 @@ public static class TerrainShaders
             albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo * tileEdges(vWorldPos, n, dist);
             // Sown ground looks watered: darker and a touch cooler on the tile's top, drying as the grass grows.
             albedo *= mix(vec3(1.0), vec3(0.42, 0.40, 0.48), wetGround(vWorldPos) * step(0.7, n.y));
+            albedo = groundDayColor(albedo);
             vec3 color = litColor(albedo, vWorldPos, n, 0.0) + glitter(vWorldPos, n, sandy, dist);
             color += rockLight(vWorldPos, n, dist);
             FragColor = finishColor(color, vWorldPos, 1.0);
@@ -691,6 +698,7 @@ public static class TerrainShaders
             // Blades are seen from both sides: turn the normal toward the camera, but keep it pointing up.
             if (dot(n.xz, toCamera.xz) < 0.0) n.xz = -n.xz;
             vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, 1.0) * 0.85);
+            albedo = groundDayColor(albedo);
             float shadow = shadowAt(vWorldPos, n);
             vec3 color = litColorSky(albedo, vWorldPos, n, 0.6, vSkyFill, shadow);
             // Sunlight shining through the blades when looking toward the sun.
