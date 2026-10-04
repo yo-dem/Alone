@@ -91,7 +91,7 @@ public static class TreeModels
 
     /// <summary>Whether a variant is drawn into the shadow map: small flowers are not worth it.</summary>
     public static bool CastsShadow(int variant) => variant < Styles.Length || (Decoration)(variant - Styles.Length) is not
-        (Decoration.Lotus or Decoration.GlowBells or Decoration.Daisies or Decoration.Tulips or Decoration.Starflowers or Decoration.Lupins
+        (Decoration.Lotus or Decoration.Daisies or Decoration.Tulips or Decoration.Starflowers
          or Decoration.Irises or Decoration.Poppies or Decoration.Lilies);
 
     /// <summary>Whether a variant floats on the water, riding the swell (TreeVertex's uFloat).</summary>

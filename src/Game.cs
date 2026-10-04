@@ -971,7 +971,8 @@ public sealed class Game : IDisposable
             _shadowMap.SetInstanced(false);
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw();
-            _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // (last: these bind their own shaders)
+            _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
+            if (On("grass")) _grass.DrawShadow(eye, _shadowMap.LightViewProjection, time);
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();

@@ -9,8 +9,8 @@ namespace Alone.Rendering;
 /// </summary>
 public sealed unsafe class ShadowMap : IDisposable
 {
-    public const int Size = 2048;
-    public const float Radius = 150f; // half-width of the shadowed area, in metres
+    public const int Size = 4096;
+    public const float Radius = 120f; // half-width; ~6 cm texels resolve nearby stalks
     private const float DepthRange = 256f; // metres in front of and behind the player, along the light
 
     /// <summary>
@@ -101,7 +101,9 @@ public sealed unsafe class ShadowMap : IDisposable
         // the player (snapped to a coarse grid, so walking does not move it), where the grid barely
         // drifts: a few hundredths of a texel per frame.
         var pivot = new Vector3(MathF.Round(center.X / PivotCell), MathF.Round(center.Y / PivotCell), MathF.Round(center.Z / PivotCell)) * PivotCell;
-        var view = Matrix4x4.CreateLookAt(pivot, pivot - lightDirection, Vector3.UnitY);
+        // Z stays perpendicular to the sun's vertical orbital plane, including exact zenith.
+        var up = MathF.Abs(lightDirection.Z) > 0.95f ? Vector3.UnitX : Vector3.UnitZ;
+        var view = Matrix4x4.CreateLookAt(pivot, pivot - lightDirection, up);
 
         // Snap the centre to whole shadow texels so the edges don't shimmer as the player moves.
         var c = Vector3.Transform(center, view);

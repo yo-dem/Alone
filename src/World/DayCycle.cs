@@ -21,7 +21,7 @@ public readonly record struct Atmosphere(
 
 /// <summary>
 /// Game clock and cosmic palette: sunrise at 05:00, sunset at 19:00, a symmetric solar arc
-/// peaking at 60 degrees at noon, and a vivid cosmic night. Time is in [0, 1): 0 = midnight.
+/// reaching the zenith at noon, and a vivid cosmic night. Time is in [0, 1): 0 = midnight.
 /// </summary>
 public sealed class DayCycle
 {
@@ -41,8 +41,7 @@ public sealed class DayCycle
     private static readonly Keyframe Twilight = new(0, Rgb(48, 30, 116), Rgb(196, 92, 172), Rgb(255, 160, 95), Rgb(255, 176, 128), Rgb(126, 88, 156), 0.75f);
     // The bright hours around noon: warm light under a still violet sky, never a plain blue noon.
     private static readonly Keyframe Day = new(0, Rgb(70, 62, 165), Rgb(214, 128, 176), Rgb(255, 190, 125), Rgb(235, 214, 197), Rgb(154, 142, 166), 0.5f);
-    // Noon, the sun high: clearer violet sky, thinner haze, and warm golden sunlight (a white sun
-    // with the blue sky's fill read as a cold, bluish light).
+    // Clear daytime: soft ivory sunlight and a neutral fill, with distinct cast shadows.
     private static readonly Keyframe Noon = new(0, Rgb(88, 96, 205), Rgb(225, 165, 205), Rgb(255, 215, 170), Rgb(240, 224, 210), Rgb(174, 164, 179), 0.35f);
     private static readonly Keyframe Dusk = new(0, Rgb(34, 14, 78), Rgb(150, 50, 150), Rgb(255, 80, 115), Rgb(245, 90, 130), Rgb(96, 56, 134), 0.65f);
 
@@ -54,8 +53,8 @@ public sealed class DayCycle
         Twilight with { Time = 6f / 24f },
         Day with { Time = 8f / 24f },
         Noon with { Time = 11.5f / 24f },
-        Noon with { Time = 12.5f / 24f },
-        Day with { Time = 16f / 24f },
+        Noon with { Time = 15.5f / 24f },
+        Day with { Time = 17f / 24f },
         Twilight with { Time = 18f / 24f },
         Dusk with { Time = SunsetHour / 24f },
         Night with { Time = 20f / 24f },
@@ -77,14 +76,14 @@ public sealed class DayCycle
 
     public Atmosphere Sample()
     {
-        // A single tilted orbital plane: opposite horizon crossings and a centred noon summit.
+        // A vertical orbital plane: opposite horizon crossings and the zenith at noon.
         // The upper half takes 14 hours; the lower half closes continuously over the other 10.
         float hour = TimeOfDay * 24f;
         float solarPhase = hour >= SunriseHour && hour <= SunsetHour
             ? MathF.PI * (hour - SunriseHour) / (SunsetHour - SunriseHour)
             : MathF.PI + MathF.PI * ((hour - SunsetHour + 24f) % 24f) / (24f - SunsetHour + SunriseHour);
         float solarWave = MathF.Sin(solarPhase);
-        var sun = new Vector3(MathF.Cos(solarPhase), solarWave * MathF.Sqrt(0.75f), solarWave * 0.5f);
+        var sun = new Vector3(MathF.Cos(solarPhase), solarWave, 0f);
         // Retain the established moon trajectory and full-night lighting.
         float azimuth = (TimeOfDay - 0.25f) * MathF.Tau;
         float wave = MathF.Sin(azimuth);
@@ -107,7 +106,7 @@ public sealed class DayCycle
         var lightDirection = sunUp ? sun : moon;
         var lightColor = (sunUp ? sunColor : MoonLight) * SmoothStep(sunUp ? 0f : -0.02f, 0.1f, lightDirection.Y);
         // Clear diffuse daylight without the old high-sun amplification that washed out the ground.
-        if (sunUp) lightColor *= 0.7f;
+        if (sunUp) lightColor *= 0.9f;
         else lightColor *= 1f - SmoothStep(-0.15f, 0f, sun.Y);
         float night = SmoothStep(0.02f, -0.25f, sun.Y);
 
@@ -115,7 +114,7 @@ public sealed class DayCycle
             Zenith: Vector3.Lerp(a.Zenith, b.Zenith, t),
             Horizon: Vector3.Lerp(a.Horizon, b.Horizon, t),
             SunHorizon: Vector3.Lerp(a.SunHorizon, b.SunHorizon, t),
-            Ambient: Vector3.Lerp(a.Ambient, b.Ambient, t),
+            Ambient: Vector3.Lerp(a.Ambient, b.Ambient, t) * (1f - 0.2f * SmoothStep(0.1f, 0.45f, sun.Y)),
             LightColor: lightColor,
             LightDirection: lightDirection,
             SunDirection: sun,

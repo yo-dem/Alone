@@ -194,10 +194,14 @@ public static class TerrainShaders
             return mix(texture(uShadowMap, vec3(p.xy, p.z - uShadowBias)), 1.0, smoothstep(0.8, 1.0, border));
         #endif
 
+            // Clear daylight: the hardware 2x2 filter keeps an attached, crisp edge.
+            if (uNight < 0.5)
+                return mix(texture(uShadowMap, vec3(p.xy, p.z - uShadowBias)), 1.0, smoothstep(0.8, 1.0, border));
+
             float sum = 0.0;
             for (int y = -1; y <= 1; y++)
             for (int x = -1; x <= 1; x++)
-                sum += texture(uShadowMap, vec3(p.xy + vec2(x, y) * uShadowTexel * 1.5, p.z - uShadowBias));
+                sum += texture(uShadowMap, vec3(p.xy + vec2(x, y) * uShadowTexel * 3.75, p.z - uShadowBias));
             return mix(sum / 9.0, 1.0, smoothstep(0.8, 1.0, border));
         }
 
@@ -248,7 +252,7 @@ public static class TerrainShaders
         {
             float t = ((CloudBottom + CloudTop) * 0.5 - pos.y) / max(uLightDir.y, 0.15);
             float d = cloudDensity(pos + uLightDir * t, false, 1.5);
-            return 1.0 - 0.7 * smoothstep(0.0, 0.6, d);
+            return 1.0 - mix(0.45, 0.7, uNight) * smoothstep(0.0, 0.6, d);
         }
 
         // The sky light a surface facing n picks up (see litColorSky).

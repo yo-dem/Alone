@@ -53,8 +53,11 @@ public sealed class SkyRenderer : IDisposable
 
             // The horizon is warmer toward the sun and cooler on the opposite side.
             vec2 flatDir = normalize(d.xz + vec2(1e-5, 0.0));
-            vec2 flatSun = normalize(uSunDir.xz + vec2(1e-5, 0.0));
+            vec2 sunHorizontal = mix(uSunDir.xz, -uMoonDir.xz, uNight);
+            vec2 flatSun = normalize(sunHorizontal + vec2(1e-5, 0.0));
             float sunSide = pow(clamp(0.5 + 0.5 * dot(flatDir, flatSun), 0.0, 1.0), 2.5);
+            // At zenith there is no preferred horizon side; blend smoothly across noon.
+            sunSide = mix(0.5, sunSide, mix(smoothstep(0.0, 0.25, length(sunHorizontal)), 1.0, uNight));
             vec3 horizon = mix(uHorizon, uSunHorizon, sunSide);
             vec3 c = mix(horizon, uZenith, pow(up, 0.45));
 
