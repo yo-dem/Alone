@@ -97,8 +97,8 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | Click sinistro | Tieni premuto per rompere alberi e palme (legno), cristalli (cubetti di cristallo), le guglie di roccia (pietra) e i blocchi, o per estirpare l'erba (semi d'erba) |
 | Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia) |
 | Rotella | Scegli la casella dell'inventario (il materiale in mano) |
-| Esc | Apre e chiude il menu, in alto al centro: info (posizione, FPS, mondo, ora e meteo) e opzioni; col menu aperto si continua a giocare come se niente fosse |
-| V / M / X (solo col menu aperto) | Sincronizzazione verticale; salvataggio del mondo (se disattivato, a ogni avvio il mondo torna com'era stato generato); esci dal gioco. Le scelte vengono salvate |
+| Esc | Apre il menu e mette il gioco in pausa; torna alla pagina precedente o chiude il menu dalla pagina principale |
+| Frecce o Tab, Invio (menu) | Scegli e attiva le voci del menu; in modalità finestra il mouse resta libero. Dopo essere passati a un'altra applicazione, clicca sulla finestra del gioco per tornare a navigare il menu |
 | F11 o Alt+Invio | Schermo intero / finestra (per ora il gioco parte in finestra, per il debug; `ALONE_FULLSCREEN=1` lo avvia a schermo intero) |
 | F10 | Sposta il gioco sul monitor successivo |
 | 1 | Fai partire una stella cadente davanti a te (debug) |

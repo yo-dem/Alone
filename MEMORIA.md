@@ -74,6 +74,8 @@ non si ricava dal codice.
   a una nuova minaccia. Tempi e reazioni individuali, senza arresti sincronizzati.
   Quando osservano il giocatore, mettersi di tre quarti o di fianco per guardarlo con un occhio;
   sguardi frontali solo raramente.
+- Menu: mettere in pausa mondo, orologio e animazioni; in finestra liberare il puntatore per usare
+  altre applicazioni. Dopo aver perso il focus, un clic sulla finestra riattiva i tasti del menu.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

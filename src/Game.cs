@@ -140,6 +140,8 @@ public sealed class Game : IDisposable
     private static readonly string[] SettingsEntries = ["Salvataggio del mondo"];
     private const int SeedDigits = 9; // (any nine digits fit an int)
     private bool _panelOpen = Environment.GetEnvironmentVariable("ALONE_MENU") == "1"; // ALONE_MENU=1: open from the start
+    private bool _windowFocused = true, _menuInputActive = true;
+    private bool Paused => _panelOpen && IntroOver;
     private MenuPage _menuPage;
     private int _menuIndex; // the entry chosen on the page (on Nuova partita: 0 the seed, 1 Vai)
     private string _seedText = "";
@@ -163,6 +165,7 @@ public sealed class Game : IDisposable
         _window.Render += OnRender;
         _window.FramebufferResize += OnFramebufferResize;
         _window.Closing += OnClosing;
+        _window.FocusChanged += OnFocusChanged;
     }
 
     public void Run() => _window.Run();
@@ -182,7 +185,7 @@ public sealed class Game : IDisposable
             mouse.MouseDown += OnMouseDown;
             mouse.Scroll += OnScroll;
         }
-        SetMouseCaptured(true);
+        SetMouseCaptured(!_panelOpen && _windowFocused);
 
         _terrainShader = new Shader(_gl, TerrainShaders.TerrainVertex, TerrainShaders.TerrainFragment);
         _objectShader = new Shader(_gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
@@ -453,6 +456,11 @@ public sealed class Game : IDisposable
 
     private void OnUpdate(double deltaTime)
     {
+        if (Paused)
+        {
+            UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen
+            return;
+        }
         _time += deltaTime;
         _opening += Math.Min(deltaTime, MaxOpeningStep);
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
@@ -1059,7 +1067,7 @@ public sealed class Game : IDisposable
         if (On("water"))
         {
             _sky.DrawLayers(atmosphere, time, (float)_dayCycle.Elapsed);
-            if (On("ripples"))
+            if (On("ripples") && !Paused)
             {
                 int sources = RippleSources();
                 _rippleSim.Step(eye, (float)deltaTime, _rippleSources.AsSpan(0, sources), _rippleFoam.AsSpan(0, sources));
@@ -1558,18 +1566,17 @@ public sealed class Game : IDisposable
 
     private void OnKeyDown(IKeyboard keyboard, Key key, int scancode)
     {
+        if (!_windowFocused || (_panelOpen && !_menuInputActive)) return;
         if (!IntroOver) return; // no keys during the opening (not even Esc)
         if (key == Key.Escape && !_panelOpen)
         {
-            // The menu lies over the game, which goes on as if nothing were open.
             OpenMenu();
-            if (!_mouseCaptured) SetMouseCaptured(true);
             return;
         }
         bool altEnter = key == Key.Enter && (keyboard.IsKeyPressed(Key.AltLeft) || keyboard.IsKeyPressed(Key.AltRight));
         if (_panelOpen && !altEnter && key is not (Key.F10 or Key.F11))
         {
-            // While the menu is open the keys are its own (moving and looking still go on).
+            // While the menu is active the keys are its own; the world stays paused.
             MenuKey(key, keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight));
             return;
         }
@@ -1621,7 +1628,12 @@ public sealed class Game : IDisposable
 
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
-        if (!IntroOver || _panelOpen) return; // (the menu is worked with the keys)
+        if (!_windowFocused || !IntroOver) return;
+        if (_panelOpen)
+        {
+            _menuInputActive = true; // an explicit click reactivates navigation after leaving the app
+            return; // keep the cursor free while the menu is open
+        }
         if (!_mouseCaptured)
         {
             SetMouseCaptured(true);
@@ -1662,6 +1674,9 @@ public sealed class Game : IDisposable
     private void OpenMenu()
     {
         _panelOpen = true;
+        _menuInputActive = true;
+        _sprinting = false;
+        SetMouseCaptured(false);
         _menuPage = MenuPage.Main;
         _menuIndex = 0;
     }
@@ -1682,6 +1697,7 @@ public sealed class Game : IDisposable
         {
             case Key.Escape when _menuPage == MenuPage.Main:
                 _panelOpen = false;
+                SetMouseCaptured(true);
                 break;
             case Key.Escape:
                 // Back to the first page, on the entry that led here.
@@ -1756,7 +1772,7 @@ public sealed class Game : IDisposable
     /// <summary>The seed being typed (Nuova partita): digits, and a minus in front.</summary>
     private void OnKeyChar(IKeyboard keyboard, char c)
     {
-        if (!_panelOpen || _menuPage != MenuPage.NewGame || _menuIndex != 0) return;
+        if (!_windowFocused || !_menuInputActive || !_panelOpen || _menuPage != MenuPage.NewGame || _menuIndex != 0) return;
         int digits = _seedText.Count(char.IsAsciiDigit);
         if (char.IsAsciiDigit(c) && digits < SeedDigits) _seedText += c;
         else if (c == '-' && _seedText.Length == 0) _seedText = "-";
@@ -1783,6 +1799,7 @@ public sealed class Game : IDisposable
         _sown.Clear();
         Respawn();
         _panelOpen = false;
+        SetMouseCaptured(true);
         _opening = 0;
         _loadedAt = double.NaN;
         SaveState();
@@ -1794,6 +1811,14 @@ public sealed class Game : IDisposable
         _lastMouse = null;
         foreach (var mouse in _input.Mice)
             mouse.Cursor.CursorMode = captured ? CursorMode.Raw : CursorMode.Normal;
+    }
+
+    private void OnFocusChanged(bool focused)
+    {
+        _windowFocused = focused;
+        if (focused) return; // focus alone is insufficient: require a click to reactivate the menu
+        _menuInputActive = false;
+        if (_input is not null) SetMouseCaptured(false);
     }
 
     private void UpdateTitle(double deltaTime)
@@ -1814,7 +1839,9 @@ public sealed class Game : IDisposable
             $"Tempo: {weather}",
         ];
         _clock = $"Ore {hours:00}:{minutes:00}";
-        string hint = _mouseCaptured ? "" : " | clicca per giocare";
+        string hint = _panelOpen
+            ? (_menuInputActive ? "" : " | clicca per usare il menu")
+            : (_mouseCaptured ? "" : " | clicca per giocare");
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
         if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
