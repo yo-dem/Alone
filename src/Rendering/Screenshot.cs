@@ -17,6 +17,12 @@ public static unsafe class Screenshot
     public static string Folder => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Alone");
     public static readonly double At = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SHOT_AT"),
         System.Globalization.CultureInfo.InvariantCulture, out double at) ? at : 15;
+    // Optional bounded frame sequence for checking animation, using the same framebuffer capture.
+    public static readonly int Frames = int.TryParse(Environment.GetEnvironmentVariable("ALONE_SHOT_FRAMES"), out int frames)
+        ? Math.Clamp(frames, 1, 300) : 1;
+    public static readonly double Step = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SHOT_STEP"),
+        System.Globalization.CultureInfo.InvariantCulture, out double step) && double.IsFinite(step)
+        ? Math.Clamp(step, 0.02, 1.0) : 1.0 / 12.0;
 
     /// <summary>Saves the default framebuffer (width × height) as an RGB PNG.</summary>
     public static void Save(GL gl, int width, int height, string path) => Write(Capture(gl, width, height), width, height, path);

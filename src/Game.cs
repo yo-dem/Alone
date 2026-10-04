@@ -1154,6 +1154,8 @@ public sealed class Game : IDisposable
     // Ctrl+S: the frame being drawn is saved as a PNG once finished (everything seen, the interface
     // too), compressed and written on the thread pool so the game does not stop.
     private bool _shotWanted;
+    private int _shotFrame;
+    private Task _shotWriting = Task.CompletedTask;
 
     private void SaveScreenshot(int width, int height)
     {
@@ -1174,10 +1176,27 @@ public sealed class Game : IDisposable
             Toast("Screenshot salvato", new Vector4(0.8f, 1f, 0.9f, 1f));
             if (LogHud) Console.WriteLine($"Screenshot: {file}");
         }
-        if (Screenshot.Path is { } shot && _time > Screenshot.At)
+        if (Screenshot.Path is { } shot && _time > Screenshot.At + _shotFrame * Screenshot.Step)
         {
-            Screenshot.Save(_gl, width, height, shot);
-            _window.Close();
+            // A sequence has at most one PNG encoder in flight, so verification does not stall
+            // movement or build up an unbounded queue of full-resolution frame buffers.
+            if (!_shotWriting.IsCompleted) return;
+            _shotWriting.GetAwaiter().GetResult();
+            if (_shotFrame >= Screenshot.Frames) { _window.Close(); return; }
+            string file = Screenshot.Frames == 1 ? shot : Path.Combine(Path.GetDirectoryName(shot) ?? "",
+                $"{Path.GetFileNameWithoutExtension(shot)}-{_shotFrame:000}{Path.GetExtension(shot)}");
+            if (Screenshot.Frames == 1)
+            {
+                Screenshot.Save(_gl, width, height, file);
+                _window.Close();
+            }
+            else
+            {
+                var pixels = Screenshot.Capture(_gl, width, height);
+                _shotWriting = Task.Run(() => Screenshot.Write(pixels, width, height, file));
+                if (LogHud) Console.WriteLine($"Fotogramma {_shotFrame:000} t={_time.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}");
+                _shotFrame++;
+            }
         }
     }
 

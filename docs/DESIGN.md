@@ -96,7 +96,11 @@ stormi come gli uccelli; bloom e foschia fanno metà del lavoro).
 
 ### Creature alate di luce (i cieli)
 
-Prototipo attuale: due grandi aquile origami di carta scura, con becco adunco e occhi rossi.
+Prototipo attuale: due grandi aquile sfaccettate, modellate sul riferimento dell'utente, con
+corpo bruno, testa e coda chiare, becco adunco e artigli articolati. Il volo ha inerzia, planate
+alternate a battiti, gomiti e penne con un lieve ritardo rispetto alle spalle; in atterraggio
+frenano e assorbono il contatto, mentre prima di decollare caricano le zampe e aprono le ali.
+A terra i piedi restano appoggiati durante il passo e le beccate hanno pause e ritmi diversi.
 Alternano volo, atterraggio in spazi aperti, camminata, beccate e osservazione a terra. Se il
 giocatore si avvicina smettono di cercare cibo e lo guardano; entro circa 13 m decollano e si
 allontanano. Ripartono anche spontaneamente e possono tornare ad atterrare dopo un periodo di
