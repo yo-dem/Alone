@@ -68,6 +68,8 @@ non si ricava dal codice.
   terreno non abbagliante e leggermente meno saturo; di notte mantenere i colori intensi.
 - Ombre: niente ombre dei singoli fili di erba, producono puntini che sfarfallano. Mantenerle
   per alberi, canne e steli più spessi.
+- Polli: reagire alla vicinanza con un breve spostamento di pochi metri, poi tornare calmi;
+  evitare fughe prolungate, svolte frequenti e dispersione esagerata.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

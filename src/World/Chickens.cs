@@ -37,7 +37,7 @@ public sealed class Chickens
 {
     private const int FlockCount = 4, MinFlock = 3, MaxFlock = 6;
     private const float SpawnMin = 22f, SpawnMax = 45f, ForgetDistance = 60f;
-    private const float WalkSpeed = 0.55f, RunSpeed = 4f, FleeRadius = 6f, FleeSeconds = 4.5f;
+    private const float WalkSpeed = 0.55f, RunSpeed = 4f, FleeRadius = 3.2f, FleeSeconds = 1.2f;
     private const float FlockRoam = 6f, FlockSpread = 2.5f; // how far a centre wanders at a time; how far round it they walk
     private const float HopSeconds = 0.32f, HopSpeed = 1.3f, MaxUp = 0.55f, MaxDown = 1.05f;
 
@@ -59,6 +59,7 @@ public sealed class Chickens
         public float HopFrom, HopTo, HopT;
         public float EscapeSpeed, EscapeTurn, RetryAt;
         public float EscapeNext, EscapePace, EscapeHeading, Speed;
+        public float EscapeRemaining, CalmUntil;
     }
 
     private struct Flock
@@ -187,7 +188,7 @@ public sealed class Chickens
             // Spread speeds across the flock so random draws cannot make everyone equally fast.
             float pace = ((k + paceOffset) % count + 0.15f + 0.7f * _random.NextSingle()) / count;
             _birds[i].EscapeSpeed = RunSpeed + 4f * pace;
-            _birds[i].EscapeTurn = (_random.NextSingle() - 0.5f) * 1.9f;
+            _birds[i].EscapeTurn = (_random.NextSingle() - 0.5f) * 0.8f;
             if (!Fits(_chickens[i], at, y, _chickens[i].Heading)) _birds[i].Active = false;
         }
     }
@@ -195,16 +196,23 @@ public sealed class Chickens
     private void UpdateBird(ref Bird b, ref Chicken c, Vector2 player, float dt)
     {
         var pos = new Vector2(c.Position.X, c.Position.Z);
+        var previousPos = pos;
         var away = pos - player;
         bool threatened = away.LengthSquared() < FleeRadius * FleeRadius;
-        if (threatened && (b.Doing != Doing.Flee || _time >= b.Until))
+        if (b.Doing == Doing.Flee && (b.EscapeRemaining <= 0.1f || _time >= b.Until))
+        {
+            b.CalmUntil = _time + 2f;
+            b.Speed = 0f;
+            _flocks[b.Flock].Center = Vector2.Lerp(_flocks[b.Flock].Center, pos, 0.25f);
+            Begin(ref b, Doing.Idle, 1.5f + _random.NextSingle(), pos);
+        }
+        if (threatened && b.Doing != Doing.Flee && _time >= b.CalmUntil)
         {
             Begin(ref b, Doing.Flee, FleeSeconds * (0.85f + 0.5f * _random.NextSingle()), pos);
+            b.EscapeRemaining = 3.5f + _random.NextSingle();
             b.EscapeHeading = MathF.Atan2(away.Y, away.X) + b.EscapeTurn;
             RedirectEscape(ref b, c, pos, player);
         }
-        if (b.Doing == Doing.Flee && away.LengthSquared() < 12f * 12f)
-            b.Until = MathF.Max(b.Until, _time + 1f);
         if (_time >= b.Until) Choose(ref b, pos);
         if (b.Doing == Doing.Flee && !b.Hopping && _time >= MathF.Max(b.EscapeNext, b.RetryAt))
             RedirectEscape(ref b, c, pos, player);
@@ -230,6 +238,7 @@ public sealed class Chickens
                 float heading = c.Heading + Math.Clamp(turn, -rate * dt, rate * dt);
                 if (Fits(c, pos, c.Position.Y, heading)) c.Heading = heading;
                 speed = (b.Doing == Doing.Flee ? b.EscapePace : WalkSpeed) * MathF.Max(0f, MathF.Cos(turn));
+                if (b.Doing == Doing.Flee) speed = MathF.Min(speed, MathF.Sqrt(36f * b.EscapeRemaining));
             }
         }
         // Each runner changes pace in its own bursts, with acceleration rather than instant jumps.
@@ -302,6 +311,8 @@ public sealed class Chickens
             if (_time >= b.RetryAt) Detour(ref b, c, pos, player);
         }
         c.Position = new Vector3(pos.X, y, pos.Y);
+        if (b.Doing == Doing.Flee)
+            b.EscapeRemaining = MathF.Max(0f, b.EscapeRemaining - Vector2.Distance(previousPos, pos));
         b.Speed = speed;
 
         // The poses, eased; the legs step with the ground covered (faster when running).
@@ -384,8 +395,8 @@ public sealed class Chickens
             // Most decisions keep the course. Turns choose either side independently; no forced zigzag.
             b.EscapeNext = _time + 1.1f + 1.7f * _random.NextSingle();
             b.EscapePace = Math.Clamp(b.EscapeSpeed * (0.95f + 0.12f * _random.NextSingle()), 4f, 8f);
-            if (_random.NextSingle() < 0.4f)
-                angle += (_random.NextSingle() < 0.5f ? -1f : 1f) * (0.35f + 0.55f * _random.NextSingle());
+            if (_random.NextSingle() < 0.15f)
+                angle += (_random.NextSingle() < 0.5f ? -1f : 1f) * (0.2f + 0.2f * _random.NextSingle());
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
             Vector2 separate = Vector2.Zero;
             for (int i = b.Flock * MaxFlock; i < (b.Flock + 1) * MaxFlock; i++)
@@ -396,11 +407,11 @@ public sealed class Chickens
                 if (distance2 < 1e-6f || distance2 >= 2.2f * 2.2f) continue;
                 float distance = MathF.Sqrt(distance2);
                 separate += delta / distance * (1f - distance / 2.2f);
-        }
-        direction += separate * 1.4f;
-        angle = MathF.Atan2(direction.Y, direction.X);
-        // Scatter sideways while still moving generally away from the pursuer.
-        angle = away + Math.Clamp(MathF.IEEERemainder(angle - away, MathF.Tau), -1.3f, 1.3f);
+            }
+            direction += separate * 0.55f;
+            angle = MathF.Atan2(direction.Y, direction.X);
+            // A small sideways spread, rather than a large panicked swerve.
+            angle = away + Math.Clamp(MathF.IEEERemainder(angle - away, MathF.Tau), -0.65f, 0.65f);
         }
         foreach (float turn in (ReadOnlySpan<float>)[0f, 0.45f, -0.45f, 0.9f, -0.9f])
         {

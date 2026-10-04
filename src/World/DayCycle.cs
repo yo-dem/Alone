@@ -106,7 +106,7 @@ public sealed class DayCycle
         var lightDirection = sunUp ? sun : moon;
         var lightColor = (sunUp ? sunColor : MoonLight) * SmoothStep(sunUp ? 0f : -0.02f, 0.1f, lightDirection.Y);
         // Clear diffuse daylight without the old high-sun amplification that washed out the ground.
-        if (sunUp) lightColor *= 0.9f;
+        if (sunUp) lightColor *= 1.15f;
         else lightColor *= 1f - SmoothStep(-0.15f, 0f, sun.Y);
         float night = SmoothStep(0.02f, -0.25f, sun.Y);
 
@@ -114,7 +114,7 @@ public sealed class DayCycle
             Zenith: Vector3.Lerp(a.Zenith, b.Zenith, t),
             Horizon: Vector3.Lerp(a.Horizon, b.Horizon, t),
             SunHorizon: Vector3.Lerp(a.SunHorizon, b.SunHorizon, t),
-            Ambient: Vector3.Lerp(a.Ambient, b.Ambient, t) * (1f - 0.2f * SmoothStep(0.1f, 0.45f, sun.Y)),
+            Ambient: Vector3.Lerp(a.Ambient, b.Ambient, t) * (1f - 0.3f * SmoothStep(0.1f, 0.45f, sun.Y)),
             LightColor: lightColor,
             LightDirection: lightDirection,
             SunDirection: sun,
