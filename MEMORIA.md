@@ -69,7 +69,9 @@ non si ricava dal codice.
 - Ombre: niente ombre dei singoli fili di erba, producono puntini che sfarfallano. Mantenerle
   per alberi, canne e steli più spessi.
 - Polli: reagire alla vicinanza con un breve spostamento di pochi metri, poi tornare calmi;
-  evitare fughe prolungate, svolte frequenti e dispersione esagerata.
+  evitare fughe prolungate, svolte frequenti e dispersione esagerata. Nessuna pausa obbligata mentre
+  vengono inseguiti: rallentare in base alla sicurezza, osservare chi si avvicina e reagire subito
+  a una nuova minaccia. Tempi e reazioni individuali, senza arresti sincronizzati.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto
