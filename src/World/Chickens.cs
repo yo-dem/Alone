@@ -37,7 +37,7 @@ public sealed class Chickens
 {
     private const int FlockCount = 4, MinFlock = 3, MaxFlock = 6;
     private const float SpawnMin = 22f, SpawnMax = 45f, ForgetDistance = 60f;
-    private const float WalkSpeed = 0.55f, RunSpeed = 9f, FleeRadius = 6f, FleeSeconds = 4.5f;
+    private const float WalkSpeed = 0.55f, RunSpeed = 4f, FleeRadius = 6f, FleeSeconds = 4.5f;
     private const float FlockRoam = 6f, FlockSpread = 2.5f; // how far a centre wanders at a time; how far round it they walk
     private const float HopSeconds = 0.32f, HopSpeed = 1.3f, MaxUp = 0.55f, MaxDown = 1.05f;
 
@@ -186,7 +186,7 @@ public sealed class Chickens
             };
             // Spread speeds across the flock so random draws cannot make everyone equally fast.
             float pace = ((k + paceOffset) % count + 0.15f + 0.7f * _random.NextSingle()) / count;
-            _birds[i].EscapeSpeed = RunSpeed + 3.5f * pace;
+            _birds[i].EscapeSpeed = RunSpeed + 4f * pace;
             _birds[i].EscapeTurn = (_random.NextSingle() - 0.5f) * 1.9f;
             if (!Fits(_chickens[i], at, y, _chickens[i].Heading)) _birds[i].Active = false;
         }
@@ -383,7 +383,7 @@ public sealed class Chickens
         {
             // Most decisions keep the course. Turns choose either side independently; no forced zigzag.
             b.EscapeNext = _time + 1.1f + 1.7f * _random.NextSingle();
-            b.EscapePace = Math.Clamp(b.EscapeSpeed * (0.95f + 0.12f * _random.NextSingle()), 8.5f, 13.8f);
+            b.EscapePace = Math.Clamp(b.EscapeSpeed * (0.95f + 0.12f * _random.NextSingle()), 4f, 8f);
             if (_random.NextSingle() < 0.4f)
                 angle += (_random.NextSingle() < 0.5f ? -1f : 1f) * (0.35f + 0.55f * _random.NextSingle());
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
