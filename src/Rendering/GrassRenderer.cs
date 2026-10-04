@@ -49,7 +49,6 @@ public sealed unsafe class GrassRenderer : IDisposable
     }
 
     private readonly GL _gl;
-    private readonly Shader _shadowShader;
     private readonly TerrainField _terrain;
     private readonly Dictionary<(int X, int Z), Tile> _tiles = new();
     private readonly ConcurrentQueue<((int X, int Z) Key, (float[] Blades, float[] Keys, ulong Columns) Built)> _done = new();
@@ -59,7 +58,6 @@ public sealed unsafe class GrassRenderer : IDisposable
     {
         _gl = gl;
         _terrain = terrain;
-        _shadowShader = new Shader(gl, TerrainShaders.GrassVertex, "#version 330 core\nvoid main() { }\n");
     }
 
     /// <summary>
@@ -159,7 +157,7 @@ public sealed unsafe class GrassRenderer : IDisposable
     // Blades lean and sway out of their tile by up to this much.
     private const float LeanMargin = 1.5f;
 
-    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader, float maxDistance = Radius)
+    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader)
     {
         var frustum = new Frustum(viewProj);
         // Nearest tiles first: the near blades fill the depth buffer, so the fragments of the far
@@ -171,7 +169,7 @@ public sealed unsafe class GrassRenderer : IDisposable
         int lastVertices = 0;
         foreach (var (distance, tile, key) in _order)
         {
-            if (!tile.Ready || tile.Count == 0 || distance > maxDistance) continue;
+            if (!tile.Ready || tile.Count == 0 || distance > Radius) continue;
             var min = new Vector3(key.X * TileSize - LeanMargin, tile.MinY, key.Z * TileSize - LeanMargin);
             var max = new Vector3((key.X + 1) * TileSize + LeanMargin, tile.MaxY, (key.Z + 1) * TileSize + LeanMargin);
             if (frustum.Outside(min, max)) continue;
@@ -187,19 +185,6 @@ public sealed unsafe class GrassRenderer : IDisposable
             _gl.BindVertexArray(tile.Vao);
             _gl.DrawArraysInstanced(PrimitiveType.TriangleStrip, 0, (uint)vertices, (uint)count);
         }
-    }
-
-    /// <summary>Nearby blades cast depth using the same shape, wind and thinning as the scene.</summary>
-    public void DrawShadow(Vector3 camera, Matrix4x4 lightViewProj, float time)
-    {
-        _shadowShader.Use();
-        _shadowShader.Set("uViewProj", lightViewProj);
-        _shadowShader.Set("uCameraPos", camera);
-        _shadowShader.Set("uGrassRadius", Radius);
-        _shadowShader.Set("uTime", time);
-        _gl.Disable(EnableCap.CullFace);
-        Draw(camera, lightViewProj, _shadowShader, maxDistance: 36f);
-        _gl.Enable(EnableCap.CullFace);
     }
 
     private static float SmoothStep(float edge0, float edge1, float x)
@@ -397,7 +382,6 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     public void Dispose()
     {
-        _shadowShader.Dispose();
         foreach (var tile in _tiles.Values)
         {
             if (!tile.Ready) continue;

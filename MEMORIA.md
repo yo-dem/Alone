@@ -66,6 +66,8 @@ non si ricava dal codice.
   sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
 - Sole: alba alle 5, tramonto alle 19, arco simmetrico con il sole allo zenit a mezzogiorno. Giorno chiaro,
   terreno non abbagliante e leggermente meno saturo; di notte mantenere i colori intensi.
+- Ombre: niente ombre dei singoli fili di erba, producono puntini che sfarfallano. Mantenerle
+  per alberi, canne e steli più spessi.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto
