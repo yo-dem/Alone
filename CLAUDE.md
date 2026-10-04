@@ -67,8 +67,8 @@ spread across 4-8 m/s within each flock. Approaching player velocity increases i
 slightly; stationary proximity produces only a short retreat. Its desired speed eases down as it
 reaches its individual safe distance (startle distance + 1.8-3 m). There is no travel budget,
 forced stop or immunity cooldown: close pursuit keeps it moving, and a renewed approach can
-interrupt watchfulness immediately. Once clear and moving slowly it enters `Alert`, turns toward
-the player with collision-safe body rotation, then resumes foraging after an individual settling
+interrupt watchfulness immediately. Once clear and moving slowly it enters `Alert`, turns sideways to inspect the player with one eye (a stable preferred side, 66-89 degrees
+off the frontal direction, with 8% of glances nearly frontal), using collision-safe body rotation, then resumes foraging after an individual settling
 interval when the player is no longer approaching. Every 1.1-2.8 s it independently reconsiders
 its escape course: 85% of decisions keep the heading, 15% choose a small turn to either side.
 Nearby flock mates encourage restrained separation. Reaching an intermediate waypoint extends

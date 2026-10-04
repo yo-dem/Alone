@@ -72,6 +72,8 @@ non si ricava dal codice.
   evitare fughe prolungate, svolte frequenti e dispersione esagerata. Nessuna pausa obbligata mentre
   vengono inseguiti: rallentare in base alla sicurezza, osservare chi si avvicina e reagire subito
   a una nuova minaccia. Tempi e reazioni individuali, senza arresti sincronizzati.
+  Quando osservano il giocatore, mettersi di tre quarti o di fianco per guardarlo con un occhio;
+  sguardi frontali solo raramente.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

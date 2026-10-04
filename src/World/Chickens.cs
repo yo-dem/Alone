@@ -60,6 +60,7 @@ public sealed class Chickens
         public float EscapeSpeed, EscapeTurn, RetryAt;
         public float EscapeNext, EscapePace, EscapeHeading, Speed;
         public float StartleDistance, SafeDistance, SettleSeconds;
+        public float WatchSide, WatchOffset;
     }
 
     private struct Flock
@@ -201,6 +202,7 @@ public sealed class Chickens
             _birds[i].StartleDistance = 2.6f + 1.2f * _random.NextSingle();
             _birds[i].SafeDistance = _birds[i].StartleDistance + 1.8f + 1.2f * _random.NextSingle();
             _birds[i].SettleSeconds = 0.6f + 1.4f * _random.NextSingle();
+            _birds[i].WatchSide = _random.NextSingle() < 0.5f ? -1f : 1f;
             if (!Fits(_chickens[i], at, y, _chickens[i].Heading)) _birds[i].Active = false;
         }
     }
@@ -222,14 +224,19 @@ public sealed class Chickens
         if (b.Doing == Doing.Flee && distance >= safe - 0.12f && b.Speed < 0.3f && !b.Hopping && _time >= b.Until)
         {
             _flocks[b.Flock].Center = Vector2.Lerp(_flocks[b.Flock].Center, pos, 0.25f);
+            // Usually inspect sideways with one eye; keep the chosen pose for this whole glance.
+            b.WatchOffset = _random.NextSingle() < 0.08f
+                ? (_random.NextSingle() - 0.5f) * 0.3f
+                : b.WatchSide * (1.15f + 0.4f * _random.NextSingle());
             Begin(ref b, Doing.Alert, b.SettleSeconds + _random.NextSingle(), pos);
         }
         if (b.Doing == Doing.Alert)
         {
-            // Once clear, turn to watch the approaching animal before resuming foraging.
+            // Once clear, present one eye rather than squaring the body toward the player.
             if (b.Speed < 0.4f && !b.Hopping)
             {
-                float want = MathF.Atan2(-away.Y, -away.X) + 0.12f * MathF.Sin(_time * 1.3f + c.Phase);
+                float want = MathF.Atan2(-away.Y, -away.X) + b.WatchOffset
+                    + 0.08f * MathF.Sin(_time * 1.3f + c.Phase);
                 float turn = Math.Clamp(MathF.IEEERemainder(want - c.Heading, MathF.Tau), -2.5f * dt, 2.5f * dt);
                 if (Fits(c, pos, c.Position.Y, c.Heading + turn)) c.Heading += turn;
             }
