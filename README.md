@@ -92,6 +92,7 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | Shift sinistro | Cammina furtivo: lento, visuale bassa (in volo: scendi) |
 | Ctrl sinistro | Corri |
 | T (tenuto) | Fai scorrere il tempo più veloce |
+| R (tenuto) | Fai scorrere il tempo all'indietro alla stessa velocità di T |
 | F | Attiva/disattiva il volo |
 | Click sinistro | Tieni premuto per rompere alberi e palme (legno), cristalli (cubetti di cristallo), le guglie di roccia (pietra) e i blocchi, o per estirpare l'erba (semi d'erba) |
 | Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia) |

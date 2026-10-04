@@ -65,12 +65,13 @@ public sealed class DayCycle
 
     public float TimeOfDay = (float)DateTime.Now.TimeOfDay.TotalDays; // the game starts at the real local time (then runs at its own pace)
 
-    /// <summary>Game seconds since start; runs faster while time is sped up (drives the clouds).</summary>
+    /// <summary>Signed game seconds since start; follows time controls (drives the clouds).</summary>
     public double Elapsed { get; private set; }
 
     public void Update(float seconds)
     {
         TimeOfDay = (TimeOfDay + seconds / DayLength) % 1f;
+        if (TimeOfDay < 0f) TimeOfDay += 1f;
         Elapsed += seconds;
     }
 

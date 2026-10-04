@@ -17,7 +17,7 @@ public sealed class Game : IDisposable
     private const double AutosaveSeconds = 20;
     private const int TestStock = 20;
     private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
-    private const float FastTimeScale = 60f;     // holding T speeds up the day
+    private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
     private const float NearPlane = 0.1f, FarPlane = 4000f;
 
@@ -476,7 +476,10 @@ public sealed class Game : IDisposable
             sprint: _sprinting || _keyboard.IsKeyPressed(Key.ControlLeft));
 
         bool fastTime = playing && _keyboard.IsKeyPressed(Key.T);
-        _dayCycle.Update((float)deltaTime * (fastTime ? FastTimeScale : 1f));
+        bool reverseTime = playing && _keyboard.IsKeyPressed(Key.R);
+        float timeScale = fastTime || reverseTime
+            ? ((fastTime ? 1f : 0f) - (reverseTime ? 1f : 0f)) * FastTimeScale : 1f;
+        _dayCycle.Update((float)deltaTime * timeScale);
         _weather.Update(dt, GroundMaterials.Snow(_player.Position.X, _player.Position.Z), GroundMaterials.Desert(_player.Position.X, _player.Position.Z));
         SkyRenderer.Rain = _weather.Rain;
         SkyRenderer.Snow = _weather.Snow;
