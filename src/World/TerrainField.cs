@@ -242,16 +242,16 @@ public sealed class TerrainField
     // A share of the cells hold one, by the biomes there: many in the prairie and the hills, some in
     // the snowy lands, hardly any in the desert, none among the islands (all sea); and none up in
     // the high lands, where the banks would have to be cliffs. Cached: every height looks at nine.
-    private (float X, float Z, uint Hash)? LakeIn(int cx, int cz) => _lakeCells.GetOrAdd((cx, cz), key =>
+    private (float X, float Z, uint Hash)? LakeIn(int cx, int cz) => _lakeCells.GetOrAdd((cx, cz), static (key, field) =>
     {
-        uint hash = Hash(key.X + 9001, key.Z - 4507);
+        uint hash = field.Hash(key.X + 9001, key.Z - 4507);
         float px = (key.X + 0.2f + 0.6f * ((hash >> 8) & 0xFF) / 255f) * LakeCell;
         float pz = (key.Z + 0.2f + 0.6f * ((hash >> 16) & 0xFF) / 255f) * LakeCell;
         var b = GroundMaterials.Biomes(px, pz);
         float chance = 0.6f * b.Prairie + 0.55f * b.Hills + 0.35f * b.Snow + 0.02f * b.Desert;
-        if ((hash & 0xFFFF) / 65536f > chance || _continent.Fractal(px * 0.0006f, pz * 0.0006f, 3) > 0.2f) return null;
+        if ((hash & 0xFFFF) / 65536f > chance || field._continent.Fractal(px * 0.0006f, pz * 0.0006f, 3) > 0.2f) return null;
         return (px, pz, hash);
-    });
+    }, this);
 
     private readonly ConcurrentDictionary<(int X, int Z), (float X, float Z, uint Hash)?> _lakeCells = new();
 
@@ -303,9 +303,9 @@ public sealed class TerrainField
 
     // At most one spire per cell: the desert is full of them, the hills and snowy lands have a few
     // (by the biomes where it stands; cached, since every height query looks at nine cells).
-    private Spire? SpireIn(int cx, int cz) => _spires.GetOrAdd((cx, cz), key =>
+    private Spire? SpireIn(int cx, int cz) => _spires.GetOrAdd((cx, cz), static (key, field) =>
     {
-        uint h = Hash(key.X, key.Z);
+        uint h = field.Hash(key.X, key.Z);
         float px = (key.X + 0.2f + 0.6f * ((h >> 8) & 0xFF) / 255f) * SpireCell;
         float pz = (key.Z + 0.2f + 0.6f * ((h >> 16) & 0xFF) / 255f) * SpireCell;
         var b = GroundMaterials.Biomes(px, pz);
@@ -313,7 +313,7 @@ public sealed class TerrainField
         if ((h & 0xFFFF) / 65536f > chance) return null;
         float radius = 7f + 9f * ((h >> 24) & 0xF) / 15f;
         return new Spire(px, pz, radius * 1.4f, h);
-    });
+    }, this);
 
     private readonly ConcurrentDictionary<(int X, int Z), Spire?> _spires = new();
 

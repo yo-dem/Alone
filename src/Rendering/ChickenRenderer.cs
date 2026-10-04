@@ -185,7 +185,6 @@ public sealed unsafe class ChickenRenderer : IDisposable
         // (The colour holds the weights of the glow colours: see the summary.)
         var body = (new Vector3(0.6f, 0, 0), 0.45f);
         var wing = (new Vector3(0.85f, 0, 0), 0.6f);
-        var accent = (new Vector3(0, 1, 0), 0.9f);
         // The beak orange and the wattle red, whatever the chicken's glow colours: a negative glow
         // marks a fixed colour (the colour itself, glowing that much: see ChickenVertex).
         var beak = (new Vector3(1.0f, 0.45f, 0.08f), -0.6f);
@@ -332,19 +331,6 @@ public sealed unsafe class ChickenRenderer : IDisposable
     }
 
     /// <summary>
-    /// The origami rooster (after a photo the user shared): folded of kraft paper, flat faces only.
-    /// An upright faceted body (a kite of paper bulging at the flanks) on two legs that are long
-    /// pointed folds reaching forward to the ground; a neck rising at the front with the head on
-    /// top, a little beak, a red wattle and a tall red zigzag comb, black eyes; a small flap on each
-    /// flank for a wing; and a great symmetric tail of seven orange paper blades, each folded along its
-    /// middle, arching back and down.
-    /// </summary>
-    /// <remarks>
-    /// With <paramref name="hen"/>, his hen (the user's favourite body, made female): a fuller body,
-    /// neck and legs, but a low comb of three small points, a smaller wattle, and instead of the
-    /// great orange tail a short symmetric fan of five caramel paper blades rising behind.
-    /// </remarks>
-    /// <summary>
     /// A convex piece of paper given thickness (folded paper is never one sheet): the polygon
     /// <paramref name="face"/> and its copy moved by <paramref name="through"/>, joined by its edges.
     /// </summary>
@@ -372,6 +358,19 @@ public sealed unsafe class ChickenRenderer : IDisposable
     private const float WingTop = Plump * 0.5f + 0.012f, WingTip = Plump * 0.62f + 0.012f;
     private const float HenWingTop = HenPlump * 0.5f + 0.012f, HenWingTip = HenPlump * 0.62f + 0.012f;
 
+    /// <summary>
+    /// The origami rooster (after a photo the user shared): folded of kraft paper, flat faces only.
+    /// An upright faceted body (a kite of paper bulging at the flanks) on two legs that are long
+    /// pointed folds reaching forward to the ground; a neck rising at the front with the head on
+    /// top, a little beak, a red wattle and a tall red zigzag comb, black eyes; a small flap on each
+    /// flank for a wing; and a great symmetric tail of seven orange paper blades, each folded along its
+    /// middle, arching back and down.
+    /// </summary>
+    /// <remarks>
+    /// With <paramref name="hen"/>, his hen (the user's favourite body, made female): a fuller body,
+    /// neck and legs, but a low comb of three small points, a smaller wattle, and instead of the
+    /// great orange tail a short symmetric fan of five caramel paper blades rising behind.
+    /// </remarks>
     private static List<float> BuildRooster(bool hen = false)
     {
         var m = new List<float>();

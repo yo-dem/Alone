@@ -19,4 +19,7 @@ public sealed class Ground(TerrainField terrain, Blocks blocks)
 
     /// <summary>Whether a point is inside a block (small things falling bounce off them).</summary>
     public bool Solid(Vector3 p) => blocks.Inside(p);
+
+    /// <summary>Whether a body overlaps placed or natural blocks.</summary>
+    public bool Blocked(Vector3 min, Vector3 max) => blocks.Overlaps(min, max);
 }

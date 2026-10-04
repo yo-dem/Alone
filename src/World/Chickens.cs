@@ -44,7 +44,8 @@ public sealed class Chickens
     private enum Doing { Idle, Walk, Peck, Flee }
 
     private static readonly ChickenStyle? ForcedStyle =
-        Enum.TryParse<ChickenStyle>(Environment.GetEnvironmentVariable("ALONE_CHICKEN_STYLE"), true, out var s) ? s : null;
+        Enum.TryParse<ChickenStyle>(Environment.GetEnvironmentVariable("ALONE_CHICKEN_STYLE"), true, out var s)
+        && Enum.IsDefined(s) ? s : null;
 
     private struct Bird
     {
@@ -56,6 +57,7 @@ public sealed class Chickens
         public float GroundY;   // the height of the ground under it (between hops)
         public bool Hopping;
         public float HopFrom, HopTo, HopT;
+        public float EscapeSpeed, EscapeTurn, RetryAt;
     }
 
     private struct Flock
@@ -71,7 +73,7 @@ public sealed class Chickens
     private readonly Flock[] _flocks = new Flock[FlockCount];
     private readonly Bird[] _birds = new Bird[FlockCount * MaxFlock];
     private readonly Chicken[] _chickens = new Chicken[FlockCount * MaxFlock];
-    private readonly List<Chicken> _shown = new();
+    private readonly List<Chicken> _shown = new(FlockCount * MaxFlock);
     private float _time;
 
     public Chickens(TerrainField terrain, Ground ground)
@@ -94,12 +96,23 @@ public sealed class Chickens
 
     public void Update(Vector3 player, float dt)
     {
+        // Bound movement per collision check even when a rendering frame stalls.
+        while (dt > 0f)
+        {
+            float step = MathF.Min(dt, 1f / 60f);
+            Step(player, step);
+            dt -= step;
+        }
+    }
+
+    private void Step(Vector3 player, float dt)
+    {
         _time += dt;
         var me = new Vector2(player.X, player.Z);
         for (int f = 0; f < FlockCount; f++)
         {
             ref var flock = ref _flocks[f];
-            if (flock.Active && Vector2.Distance(flock.Center, me) > ForgetDistance)
+            if (flock.Active && Vector2.DistanceSquared(flock.Center, me) > ForgetDistance * ForgetDistance)
             {
                 flock.Active = false;
                 for (int i = f * MaxFlock; i < (f + 1) * MaxFlock; i++) _birds[i].Active = false;
@@ -169,6 +182,9 @@ public sealed class Chickens
                 // (A flock of paper hens has its rooster.)
                 Style = k == 0 && ForcedStyle is null ? ChickenStyle.Rooster : style,
             };
+            _birds[i].EscapeSpeed = RunSpeed * (0.75f + 0.5f * _random.NextSingle());
+            _birds[i].EscapeTurn = (_random.NextSingle() - 0.5f) * 1.5f;
+            if (!Fits(_chickens[i], at, y, _chickens[i].Heading)) _birds[i].Active = false;
         }
     }
 
@@ -176,24 +192,25 @@ public sealed class Chickens
     {
         var pos = new Vector2(c.Position.X, c.Position.Z);
         var away = pos - player;
-        if (away.Length() < FleeRadius && b.Doing != Doing.Flee)
+        bool threatened = away.LengthSquared() < FleeRadius * FleeRadius;
+        if (threatened && (b.Doing != Doing.Flee || _time >= b.Until))
         {
             // Off, away from the player (a little to one side), toward open ground: the first way
             // that leads somewhere it can stand, trying straight away first, then more and more to
             // the sides, then not so far. The flock settles there, away from the player; with
             // nowhere to go (cornered), it just steps back.
-            float a = MathF.Atan2(away.Y, away.X) + (_random.NextSingle() - 0.5f) * 0.8f;
+            float a = MathF.Atan2(away.Y, away.X) + b.EscapeTurn + (_random.NextSingle() - 0.5f) * 0.3f;
             Vector2? refuge = null;
             foreach (float reach in (ReadOnlySpan<float>)[6f, 3f])
             {
                 foreach (float turn in (ReadOnlySpan<float>)[0f, 0.5f, -0.5f, 1f, -1f, 1.5f, -1.5f])
                 {
                     var to = pos + new Vector2(MathF.Cos(a + turn), MathF.Sin(a + turn)) * reach;
-                    if (Open(to, b.GroundY)) { refuge = to; break; }
+                    if (Open(to, b.GroundY) && RouteClear(c, pos, to, b.GroundY)) { refuge = to; break; }
                 }
                 if (refuge is not null) break;
             }
-            Begin(ref b, Doing.Flee, FleeSeconds, refuge ?? pos + Vector2.Normalize(away + new Vector2(1e-4f)) * 1.5f);
+            Begin(ref b, Doing.Flee, FleeSeconds * (0.8f + 0.4f * _random.NextSingle()), refuge ?? pos);
             if (refuge is { } safe) _flocks[b.Flock].Center = safe;
         }
         if (_time >= b.Until) Choose(ref b, pos);
@@ -203,14 +220,22 @@ public sealed class Chickens
         if (b.Doing is Doing.Walk or Doing.Flee)
         {
             var to = b.Target - pos;
-            if (to.Length() < 0.15f && !b.Hopping) Choose(ref b, pos);
+            if (to.LengthSquared() < 0.15f * 0.15f && !b.Hopping)
+            {
+                if (b.Doing == Doing.Flee && threatened)
+                {
+                    if (_time >= b.RetryAt) Detour(ref b, c, pos, player);
+                }
+                else Choose(ref b, pos);
+            }
             else
             {
                 float want = MathF.Atan2(to.Y, to.X);
                 float turn = MathF.IEEERemainder(want - c.Heading, MathF.Tau);
                 float rate = b.Doing == Doing.Flee ? 10f : 5f;
-                c.Heading += Math.Clamp(turn, -rate * dt, rate * dt);
-                speed = (b.Doing == Doing.Flee ? RunSpeed : WalkSpeed) * MathF.Max(0f, MathF.Cos(turn));
+                float heading = c.Heading + Math.Clamp(turn, -rate * dt, rate * dt);
+                if (Fits(c, pos, c.Position.Y, heading)) c.Heading = heading;
+                speed = (b.Doing == Doing.Flee ? b.EscapeSpeed : WalkSpeed) * MathF.Max(0f, MathF.Cos(turn));
             }
         }
         var facing = new Vector2(MathF.Cos(c.Heading), MathF.Sin(c.Heading));
@@ -222,7 +247,7 @@ public sealed class Chickens
             if (!b.Hopping)
             {
                 // A step just ahead: hop it if it is low enough, else turn back.
-                var probe = pos + facing * 0.25f;
+                var probe = pos + facing * MathF.Max(0.25f, 0.38f * c.Scale);
                 float ahead = GroundAt(probe, b.GroundY);
                 float rise = ahead - b.GroundY;
                 bool blocked = rise > MaxUp || rise < -MaxDown || ahead < TerrainField.WaterLevel + 0.2f
@@ -230,7 +255,7 @@ public sealed class Chickens
                 if (blocked)
                 {
                     speed = 0f;
-                    Choose(ref b, pos, turnedBack: true);
+                    if (_time >= b.RetryAt) Detour(ref b, c, pos, player);
                 }
                 else if (MathF.Abs(rise) > 0.05f)
                 {
@@ -238,16 +263,23 @@ public sealed class Chickens
                     (b.HopFrom, b.HopTo, b.HopT) = (b.GroundY, ahead, 0f);
                 }
             }
-            if (speed > 0f) pos = next;
+            // The entire body, including its forward head and rear tail, must stay outside walls.
+            // A hop can rise in place until the body clears a low ledge; it never disables collision.
+            float nextY = b.Hopping ? HopHeight(b, dt) : GroundAt(next, b.GroundY);
+            if (speed > 0f && Fits(c, next, nextY, c.Heading)) pos = next;
+            else
+            {
+                speed = 0f;
+                if (!b.Hopping && _time >= b.RetryAt) Detour(ref b, c, pos, player);
+            }
         }
 
         float y;
         if (b.Hopping)
         {
+            y = HopHeight(b, dt);
             b.HopT += dt / HopSeconds;
             float u = MathF.Min(b.HopT, 1f);
-            float arc = 0.12f + 0.5f * MathF.Max(0f, b.HopTo - b.HopFrom);
-            y = float.Lerp(b.HopFrom, b.HopTo, u * u * (3f - 2f * u)) + 4f * u * (1f - u) * arc;
             c.Hop = MathF.Sin(MathF.PI * u);
             if (b.HopT >= 1f)
             {
@@ -262,20 +294,33 @@ public sealed class Chickens
             b.GroundY = GroundAt(pos, b.GroundY);
             y = b.GroundY;
         }
+        if (!Fits(c, pos, y, c.Heading))
+        {
+            // Reject vertical contact too (e.g. hopping under a low roof).
+            pos = new Vector2(c.Position.X, c.Position.Z);
+            y = c.Position.Y;
+            b.Hopping = false;
+            b.GroundY = GroundAt(pos, y);
+            c.Hop = 0f;
+            speed = 0f;
+            if (_time >= b.RetryAt) Detour(ref b, c, pos, player);
+        }
         c.Position = new Vector3(pos.X, y, pos.Y);
 
         // The poses, eased; the legs step with the ground covered (faster when running).
         float ease = 1f - MathF.Exp(-dt * 7f);
         c.Walk += ((speed > 0.05f && !b.Hopping ? 1f : 0f) - c.Walk) * ease;
+        float previousPeck = c.Peck;
         c.Peck += ((b.Doing == Doing.Peck ? 1f : 0f) - c.Peck) * ease;
+        if (c.Peck > previousPeck && !Fits(c, pos, y, c.Heading)) c.Peck = previousPeck;
         if (speed > 0.05f) c.Stride += dt * (4f + 6f * speed);
     }
 
     // What next: walk to a spot near the flock's centre, peck, or stand looking about.
-    private void Choose(ref Bird b, Vector2 pos, bool turnedBack = false)
+    private void Choose(ref Bird b, Vector2 pos)
     {
         float roll = _random.NextSingle();
-        if (turnedBack || roll < 0.4f)
+        if (roll < 0.4f)
         {
             var center = _flocks[b.Flock].Center;
             float a = _random.NextSingle() * MathF.Tau, r = FlockSpread * MathF.Sqrt(_random.NextSingle());
@@ -290,6 +335,64 @@ public sealed class Chickens
         b.Doing = doing;
         b.Until = _time + seconds;
         b.Target = target;
+    }
+
+    private static float HopHeight(Bird b, float dt)
+    {
+        float u = MathF.Min(b.HopT + dt / HopSeconds, 1f);
+        float arc = 0.12f + 0.5f * MathF.Max(0f, b.HopTo - b.HopFrom);
+        return float.Lerp(b.HopFrom, b.HopTo, u * u * (3f - 2f * u)) + 4f * u * (1f - u) * arc;
+    }
+
+    // Conservative bounds contain the head, flank and tail even while looking around or pecking.
+    private bool Fits(Chicken c, Vector2 pos, float y, float heading)
+    {
+        float rear = c.Style == ChickenStyle.Rooster ? 0.64f : 0.36f;
+        float front = 0.43f + 0.22f * c.Peck;
+        const float halfWidth = 0.21f;
+        float cos = MathF.Cos(heading), sin = MathF.Sin(heading);
+        float halfLength = (rear + front) * 0.5f * c.Scale;
+        var centre = pos + new Vector2(cos, sin) * ((front - rear) * 0.5f * c.Scale);
+        var extent = new Vector2(MathF.Abs(cos) * halfLength + MathF.Abs(sin) * halfWidth * c.Scale,
+            MathF.Abs(sin) * halfLength + MathF.Abs(cos) * halfWidth * c.Scale) + new Vector2(0.015f);
+        return !_ground.Blocked(new Vector3(centre.X - extent.X, y + 0.02f, centre.Y - extent.Y),
+            new Vector3(centre.X + extent.X, y + 0.72f * c.Scale, centre.Y + extent.Y))
+            && TrunkIn?.Invoke(centre - extent, centre + extent) != true;
+    }
+
+    private bool RouteClear(Chicken c, Vector2 from, Vector2 to, float y)
+    {
+        Vector2 delta = to - from;
+        float heading = MathF.Atan2(delta.Y, delta.X);
+        if (!Fits(c, from, y, heading)) return false;
+        int steps = Math.Max(1, (int)MathF.Ceiling(delta.Length() / 0.4f));
+        for (int i = 1; i <= steps; i++)
+        {
+            var point = from + delta * (i / (float)steps);
+            float nextY = GroundAt(point, y), rise = nextY - y;
+            if (rise > MaxUp || rise < -MaxDown || nextY < TerrainField.WaterLevel + 0.2f
+                || !Fits(c, point, nextY, heading)) return false;
+            y = nextY;
+        }
+        return true;
+    }
+
+    private void Detour(ref Bird b, Chicken c, Vector2 pos, Vector2 player)
+    {
+        b.RetryAt = _time + 0.3f; // do not repeat the route search every frame against a wall
+        float heading = b.Doing == Doing.Flee
+            ? MathF.Atan2(pos.Y - player.Y, pos.X - player.X) + b.EscapeTurn : c.Heading;
+        float side = b.EscapeTurn < 0f ? -1f : 1f;
+        foreach (float turn in (ReadOnlySpan<float>)[0.6f, -0.6f, 1.2f, -1.2f, 1.8f, -1.8f, 2.4f, -2.4f, MathF.PI])
+        {
+            float angle = heading + turn * side;
+            var target = pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 1.5f;
+            if (!RouteClear(c, pos, target, b.GroundY)) continue;
+            b.Target = target;
+            if (b.Doing != Doing.Flee) Begin(ref b, Doing.Walk, 4f, target);
+            return;
+        }
+        b.Target = pos; // cornered: stay outside the wall and try again after the cooldown
     }
 
     // The ground under a point for a chicken at about height y: the terrain, or a block it stands on.

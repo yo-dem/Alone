@@ -700,6 +700,19 @@ public sealed class Blocks
     public bool Inside(Vector3 p) =>
         _columns.TryGetValue(ColumnOf(p.X, p.Z), out var list) && list.Any(y => y * Step <= p.Y && p.Y < y * Step + Size);
 
+    /// <summary>Whether an axis-aligned body overlaps a solid block; touching faces are allowed.</summary>
+    public bool Overlaps(Vector3 min, Vector3 max)
+    {
+        for (int z = (int)MathF.Floor(min.Z); z < (int)MathF.Ceiling(max.Z); z++)
+        for (int x = (int)MathF.Floor(min.X); x < (int)MathF.Ceiling(max.X); x++)
+        {
+            if (!_columns.TryGetValue((x, z), out var column)) continue;
+            foreach (int y in column)
+                if (max.Y > y * Step && min.Y < y * Step + Size) return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// The highest block top under a disc of <paramref name="radius"/> around (x, z) among the blocks
     /// whose bottom is at height <paramref name="y"/> or below :
