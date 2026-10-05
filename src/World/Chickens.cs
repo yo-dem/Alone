@@ -57,7 +57,7 @@ public sealed class Chickens
         public float GroundY;   // the height of the ground under it (between hops)
         public bool Hopping;
         public float HopFrom, HopTo, HopT;
-        public float EscapeSpeed, EscapeTurn, RetryAt;
+        public float EscapeSpeed, EscapeTurn, EscapeSide, RetryAt;
         public float EscapeNext, EscapePace, EscapeHeading, Speed;
         public float StartleDistance, SafeDistance, SettleSeconds;
         public float WatchSide, WatchOffset;
@@ -199,6 +199,7 @@ public sealed class Chickens
             float pace = ((k + paceOffset) % count + 0.15f + 0.7f * _random.NextSingle()) / count;
             _birds[i].EscapeSpeed = RunSpeed + 4f * pace;
             _birds[i].EscapeTurn = (_random.NextSingle() - 0.5f) * 0.8f;
+            _birds[i].EscapeSide = _random.NextSingle() < 0.5f ? -1f : 1f;
             _birds[i].StartleDistance = 2.6f + 1.2f * _random.NextSingle();
             _birds[i].SafeDistance = _birds[i].StartleDistance + 1.8f + 1.2f * _random.NextSingle();
             _birds[i].SettleSeconds = 0.6f + 1.4f * _random.NextSingle();
@@ -415,13 +416,28 @@ public sealed class Chickens
 
     private void RedirectEscape(ref Bird b, Chicken c, Vector2 pos, Vector2 player, bool reconsider = true)
     {
-        float away = MathF.Atan2(pos.Y - player.Y, pos.X - player.X);
+        Vector2 fromPlayer = pos - player;
+        float distance = fromPlayer.Length();
+        float approach = distance > 0.01f ? MathF.Max(0f, Vector2.Dot(_playerVelocity, fromPlayer / distance)) : 0f;
+        float pressure = Math.Clamp((b.SafeDistance - distance) / 2f, 0f, 1f)
+            * Math.Clamp(approach / 4f, 0f, 1f);
+        // Look ahead while being chased and veer consistently to one side. Each bird keeps its
+        // own side, so it avoids the pursuer without reversing direction every few steps.
+        float lookAhead = MathF.Min(0.25f + 0.2f * pressure,
+            distance / (2f * _playerVelocity.Length() + 0.01f));
+        Vector2 threat = player + _playerVelocity * lookAhead;
+        Vector2 awayVector = pos - threat;
+        if (awayVector.LengthSquared() < 0.01f) awayVector = fromPlayer;
+        float away = MathF.Atan2(awayVector.Y, awayVector.X);
         float angle = b.EscapeHeading;
         if (reconsider)
         {
-            // Most decisions keep the course. Turns choose either side independently; no forced zigzag.
-            b.EscapeNext = _time + 1.1f + 1.7f * _random.NextSingle();
+            // Reconsider sooner under pursuit; relax back to the usual short retreat once clear.
+            b.EscapeNext = _time + float.Lerp(1.1f + 1.7f * _random.NextSingle(),
+                0.4f + 0.35f * _random.NextSingle(), pressure);
             b.EscapePace = Math.Clamp(b.EscapeSpeed * (0.95f + 0.12f * _random.NextSingle()), 4f, 8f);
+            angle = away + b.EscapeTurn * (1f - pressure)
+                + b.EscapeSide * (0.6f + 0.25f * MathF.Abs(b.EscapeTurn)) * pressure;
             if (_random.NextSingle() < 0.15f)
                 angle += (_random.NextSingle() < 0.5f ? -1f : 1f) * (0.2f + 0.2f * _random.NextSingle());
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
@@ -432,13 +448,13 @@ public sealed class Chickens
                 Vector2 delta = pos - new Vector2(_chickens[i].Position.X, _chickens[i].Position.Z);
                 float distance2 = delta.LengthSquared();
                 if (distance2 < 1e-6f || distance2 >= 2.2f * 2.2f) continue;
-                float distance = MathF.Sqrt(distance2);
-                separate += delta / distance * (1f - distance / 2.2f);
+                float neighborDistance = MathF.Sqrt(distance2);
+                separate += delta / neighborDistance * (1f - neighborDistance / 2.2f);
             }
             direction += separate * 0.55f;
             angle = MathF.Atan2(direction.Y, direction.X);
             // A small sideways spread, rather than a large panicked swerve.
-            angle = away + Math.Clamp(MathF.IEEERemainder(angle - away, MathF.Tau), -0.65f, 0.65f);
+            angle = away + Math.Clamp(MathF.IEEERemainder(angle - away, MathF.Tau), -0.95f, 0.95f);
         }
         foreach (float turn in (ReadOnlySpan<float>)[0f, 0.45f, -0.45f, 0.9f, -0.9f])
         {
