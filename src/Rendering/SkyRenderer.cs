@@ -755,8 +755,8 @@ public sealed class SkyRenderer : IDisposable
         shader.Set("uGalaxyDir", atmosphere.GalaxyDirection);
         shader.Set("uGalaxyGlow", atmosphere.GalaxyGlow);
         shader.Set("uTime", time);
-        shader.Set("uSatelliteA", SatelliteOrbit(cloudTime, 330f, 0.65f, 1.28f, 0.28f, -0.2f, 0.09f));
-        shader.Set("uSatelliteB", SatelliteOrbit(cloudTime, 390f, 2.7f, 1.65f, 0.75f, 0.3f, 0.065f));
+        shader.Set("uSatelliteA", SatelliteOrbit(cloudTime, 150f, 0.65f, 1.28f, 0.28f, -0.2f, 0.09f));
+        shader.Set("uSatelliteB", SatelliteOrbit(cloudTime, 220f, 2.7f, 1.65f, 0.75f, 0.3f, 0.065f));
         shader.Set("uRain", Rain);
         shader.Set("uSnow", Snow);
         shader.Set("uSnowCover", SnowCover);
