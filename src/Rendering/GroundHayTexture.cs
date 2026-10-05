@@ -7,7 +7,7 @@ namespace Alone.Rendering;
 public sealed unsafe class GroundHayTexture : IDisposable
 {
     public const int Unit = 10;
-    private const int Size = 512;
+    private const int Size = 1024;
     public const float Metres = 8f;
     private readonly GL _gl;
     private readonly uint _texture;
@@ -16,33 +16,46 @@ public sealed unsafe class GroundHayTexture : IDisposable
     {
         _gl = gl;
         var values = new float[Size * Size];
+        Array.Fill(values, 128f);
         var random = new Random(7319);
-        // Short irregular fibres, each with a dark edge and a lighter centre. Wrap drawing
-        // across the image boundary, rather than clipping straws into a visible repeat seam.
-        for (int i = 0; i < 4200; i++)
+        // A dense bed of long, tapered ribbons, painted over one another rather than
+        // outlined capsules. Bright and dark fibres cover the entire surface; their tips
+        // narrow naturally. All drawing wraps so the texture has no border seam.
+        for (int i = 0; i < 22000; i++)
         {
-            var center = new Vector2(random.NextSingle() * Size, random.NextSingle() * Size);
+            var start = new Vector2(random.NextSingle() * Size, random.NextSingle() * Size);
             float angle = random.NextSingle() * MathF.Tau;
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            float halfLength = 3f + random.NextSingle() * 13f;
-            float width = 0.45f + random.NextSingle() * 0.6f;
-            float strength = 0.6f + random.NextSingle() * 0.4f;
-            var extent = Vector2.Abs(direction) * halfLength + new Vector2(width + 1f);
-            for (int y = (int)MathF.Floor(center.Y - extent.Y); y <= (int)MathF.Ceiling(center.Y + extent.Y); y++)
-            for (int x = (int)MathF.Floor(center.X - extent.X); x <= (int)MathF.Ceiling(center.X + extent.X); x++)
+            var normal = new Vector2(-direction.Y, direction.X);
+            float length = 55f + random.NextSingle() * 115f;
+            float width = 0.65f + random.NextSingle() * 0.85f;
+            float bend = (random.NextSingle() - 0.5f) * 12f;
+            float shade = 80f + random.NextSingle() * 96f;
+            int steps = (int)(length * 1.5f);
+            for (int step = 0; step <= steps; step++)
             {
-                var delta = new Vector2(x + 0.5f, y + 0.5f) - center;
-                float along = Math.Clamp(Vector2.Dot(delta, direction), -halfLength, halfLength);
-                float distance = (delta - direction * along).Length();
-                float edge = Math.Clamp(width + 0.9f - distance, 0f, 1f);
-                float core = Math.Clamp(width + 0.25f - distance, 0f, 1f);
-                values[((y + Size) % Size) * Size + (x + Size) % Size] += (core * 26f - edge * 18f) * strength;
+                float t = step / (float)steps;
+                var center = start + direction * (length * t) + normal * (bend * 4f * t * (1f - t));
+                float taper = Math.Clamp(MathF.Min(t, 1f - t) * 12f, 0f, 1f);
+                float radius = width * taper;
+                int x0 = (int)MathF.Floor(center.X), y0 = (int)MathF.Floor(center.Y);
+                for (int y = y0 - 2; y <= y0 + 2; y++)
+                for (int x = x0 - 2; x <= x0 + 2; x++)
+                {
+                    float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), center);
+                    float alpha = Math.Clamp(radius + 0.5f - distance, 0f, 1f) * taper;
+                    if (alpha <= 0f) continue;
+                    int index = ((y + Size) % Size) * Size + (x + Size) % Size;
+                    // A restrained highlight on the fibre itself, without a dark outline.
+                    float light = shade + 6f * Math.Clamp(1f - distance / MathF.Max(radius, 0.1f), 0f, 1f);
+                    values[index] = float.Lerp(values[index], light, alpha);
+                }
             }
         }
         float mean = values.Average();
         var data = new byte[values.Length];
         for (int i = 0; i < data.Length; i++)
-            data[i] = (byte)Math.Clamp(128f + values[i] - mean, 96f, 160f);
+            data[i] = (byte)Math.Clamp(MathF.Round(128f + values[i] - mean), 72f, 184f);
 
         _texture = gl.GenTexture();
         Bind();

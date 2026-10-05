@@ -563,7 +563,12 @@ public static class TerrainShaders
             if (uGroundHayEnabled > 0.5 && slope > 0.6 && dist < 45.0 && p.y > uWaterLevel + 1.0)
             {
                 float detail = texture(uGroundHay, xz / uGroundHayMetres).r * 255.0 / 128.0 - 1.0;
-                grass *= 1.0 + detail * (1.0 - smoothstep(15.0, 45.0, dist));
+                // Leave only a narrow clean joint on regular 2 m tiles. The existing
+                // tileEdges shading then draws the groove over the dense fibre bed.
+                vec2 tile = fract(xz / 2.0);
+                float joint = min(min(tile.x, 1.0 - tile.x), min(tile.y, 1.0 - tile.y)) * 2.0;
+                float fibres = p.y >= 16.5 ? smoothstep(0.015, 0.045, joint) : 1.0;
+                grass *= 1.0 + detail * fibres * (1.0 - smoothstep(15.0, 45.0, dist));
             }
             vec3 albedo = mix(mix(grass, sand, w.y), rock, w.x);
             return albedo * (0.75 + 0.5 * fine);
