@@ -281,12 +281,7 @@ public static class TerrainShaders
         vec3 groundDayColor(vec3 albedo)
         {
             float luma = dot(albedo, vec3(0.3, 0.59, 0.11));
-            // Replace the daytime purple/teal ground palette with copper and gold at the same
-            // luminance. Both hue vectors have unit luminance; the source still picks the hue.
-            vec3 warmHue = mix(vec3(1.69, 0.789, 0.251), vec3(1.25, 1.0, 0.32),
-                               smoothstep(-0.1, 0.16, albedo.g - albedo.r));
-            vec3 warm = mix(vec3(luma), warmHue * luma, 0.9);
-            return mix(warm, albedo, uNight);
+            return mix(vec3(luma), albedo, mix(0.85, 1.0, uNight));
         }
 
         // Gentle aerial haze with a faint, slowly drifting variation.
@@ -602,10 +597,11 @@ public static class TerrainShaders
                 }
             }
             float sandy;
-            vec3 albedo = groundDayColor(terrainAlbedo(vWorldPos, vSlope, dist, sandy));
+            vec3 albedo = terrainAlbedo(vWorldPos, vSlope, dist, sandy);
             albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo * tileEdges(vWorldPos, n, dist);
             // Sown ground looks watered: darker and a touch cooler on the tile's top, drying as the grass grows.
             albedo *= mix(vec3(1.0), vec3(0.42, 0.40, 0.48), wetGround(vWorldPos) * step(0.7, n.y));
+            albedo = groundDayColor(albedo);
             vec3 color = litColor(albedo, vWorldPos, n, 0.0) + glitter(vWorldPos, n, sandy, dist);
             color += rockLight(vWorldPos, n, dist);
             FragColor = finishColor(color, vWorldPos, 1.0);
@@ -711,14 +707,9 @@ public static class TerrainShaders
                      + vec3(0.0, height * t * (1.0 - pressed * 0.4 * t), 0.0)
                      + (lean + push * min(height, 1.2)) * curve;
 
-            // Keep the original hues, with some olive-green blades in daylight. Reuse the
-            // stable instance variation so colours do not change with wind, growth or LOD.
-            float luma = dot(aColor, vec3(0.3, 0.59, 0.11));
-            vec3 leaf = mix(aColor, vec3(0.55, 1.32, 0.48) * luma,
-                            smoothstep(0.2, 0.4, aShape.w) * (1.0 - uNight));
-            // Tips are lighter and sometimes sun-bleached.
-            vec3 tip = mix(leaf * 1.3, leaf * vec3(1.35, 1.25, 0.8), aShape.w);
-            vColor = mix(leaf * 0.9, tip, t);
+            // Roots match the ground, tips are lighter and sometimes sun-bleached.
+            vec3 tip = mix(aColor * 1.3, aColor * vec3(1.35, 1.25, 0.8), aShape.w);
+            vColor = mix(aColor * 0.9, tip, t);
             vNormal = normalize(facing * 0.6 + vec3(0.0, 0.8, 0.0));
             vWorldPos = pos;
             vTip = t;
@@ -749,16 +740,14 @@ public static class TerrainShaders
             vec3 n = normalize(vNormal);
             // Blades are seen from both sides: turn the normal toward the camera, but keep it pointing up.
             if (dot(n.xz, toCamera.xz) < 0.0) n.xz = -n.xz;
-            // Grass keeps its own palette; only the terrain receives the copper/gold remap.
-            float luma = dot(vColor, vec3(0.3, 0.59, 0.11));
-            vec3 leafColor = mix(vec3(luma), vColor, mix(0.85, 1.0, uNight));
-            vec3 albedo = mix(leafColor, SnowColor, snowCover(vWorldPos, 1.0) * 0.85);
+            vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, 1.0) * 0.85);
+            albedo = groundDayColor(albedo);
             float shadow = shadowAt(vWorldPos, n);
             vec3 color = litColorSky(albedo, vWorldPos, n, 0.6, vSkyFill, shadow);
             // Sunlight shining through the blades when looking toward the sun.
             vec3 rd = normalize(-toCamera);
             float through = pow(max(dot(rd, uLightDir), 0.0), 3.0) * vTip;
-            color += leafColor * uLightColor * through * 0.6 * shadow;
+            color += vColor * uLightColor * through * 0.6 * shadow;
             FragColor = finishColorSky(color, vWorldPos, 1.0, vFogSky);
         }
         """;

@@ -65,9 +65,9 @@ non si ricava dal codice.
   galline kraft (stesso corpo, cresta bassa, codina corta); pollo a blocchi e gallina origami bianca
   sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
 - Sole: alba alle 5, tramonto alle 19, arco simmetrico con il sole allo zenit a mezzogiorno. Giorno chiaro,
-  terreno non abbagliante; palette diurna **molto più calda**: terreno in arancio, rame
-  e oro, luce ambrata e cielo terracotta/albicocca. L’erba tutta arancione è eccessiva:
-  mantenere le sue tinte precedenti con fili verdi mescolati per un effetto autunnale.
+  terreno non abbagliante; mantenere soltanto il primo riscaldamento delicato della luce
+  diurna (ambrata) e del cielo (rosa-prugna, orizzonti pesca). Le prove con terreno ed erba
+  arancioni e fili verdi sono state rifiutate: terreno ed erba conservano le tinte iniziali.
   Di notte mantenere i colori intensi precedenti.
 - Ombre: niente ombre dei singoli fili di erba, producono puntini che sfarfallano. Mantenerle
   per alberi, canne e steli più spessi.
