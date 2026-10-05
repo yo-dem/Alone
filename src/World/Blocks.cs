@@ -902,14 +902,23 @@ public sealed class Blocks
 
     public static readonly Vector3 CrystalLight = new(0.66f, 0.46f, 1.0f);
 
-    /// <summary>Adds the nearest crystal and glowstone blocks within <paramref name="radius"/> (at most <paramref name="max"/>) as point lights.</summary>
+    /// <summary>Adds the nearest crystal and glowstone blocks, fading before the distance or light-budget cutoff.</summary>
     public void Lights(Vector3 center, float radius, List<PointLight> into, int max = 6)
     {
         _lightScratch.Clear();
         foreach (var p in _crystals) Consider(p, CrystalLight * 1.5f);
         foreach (var (p, color) in _glowstones) Consider(p, GlowstoneColors[color] * 1.3f);
         _lightScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        for (int i = 0; i < Math.Min(max, _lightScratch.Count); i++) into.Add(_lightScratch[i].Light);
+        if (max <= 0 || radius <= 0f) return;
+        // Follow the first omitted light so nearest-light swaps also happen at zero intensity.
+        float cutoff = _lightScratch.Count > max ? MathF.Sqrt(_lightScratch[max].Distance) : radius;
+        for (int i = 0; i < Math.Min(max, _lightScratch.Count); i++)
+        {
+            var (distanceSquared, light) = _lightScratch[i];
+            float t = Math.Clamp((cutoff - MathF.Sqrt(distanceSquared)) / MathF.Max(cutoff * 0.25f, 0.001f), 0f, 1f);
+            float fade = t * t * (3f - 2f * t);
+            if (fade > 0f) into.Add(new PointLight(light.Position, light.Color * fade, light.Radius));
+        }
 
         void Consider(BlockPos p, Vector3 color)
         {

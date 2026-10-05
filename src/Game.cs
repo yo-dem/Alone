@@ -1507,7 +1507,7 @@ public sealed class Game : IDisposable
     {
         _lightCandidates.Clear();
         _treeField.FlowerLights(eye, _lightCandidates);
-        _blocks.Lights(eye, 40f, _lightCandidates);
+        _blocks.Lights(eye, 64f, _lightCandidates);
         _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
         int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
         for (int i = 0; i < count; i++)
