@@ -116,7 +116,7 @@ public static class GroundMaterials
 
     /// <summary>
     /// Tall grass meadows: 0 on ordinary ground, 0.5 where the grass grows thigh-high, 1 in the
-    /// rare hearts where it towers over the player; more likely on the prairie, hardly any in the
+    /// hearts of the meadows where it towers over the player; many on the prairie, hardly any in the
     /// snow or the desert. (C#-only: the shader does not need it.)
     /// </summary>
     public static float TallGrass(float x, float z)
@@ -125,7 +125,7 @@ public static class GroundMaterials
         // The prairie is their home; the snowy lands and the desert have hardly any.
         var biomes = Biomes(x, z);
         v += 0.1f * biomes.Prairie - 0.15f * (biomes.Snow + biomes.Desert);
-        return SmoothStep(0.78f, 0.86f, v) * 0.5f + SmoothStep(0.90f, 0.96f, v) * 0.5f;
+        return SmoothStep(0.6f, 0.68f, v) * 0.5f + SmoothStep(0.74f, 0.8f, v) * 0.5f;
     }
 
     /// <summary>
@@ -147,17 +147,17 @@ public static class GroundMaterials
     private const float ClearingLow = 0.24f, ClearingHigh = 0.34f;
 
     /// <summary>
-    /// Short grass is the default, below the knee as in chicken meadows. Rare noise peaks
-    /// leave medium-height patches, and tall meadows override it with soft borders. (C#-only.)
+    /// Short grass meadows: 0 on ordinary ground, up to 1 where the grass stays below the knee
+    /// (between the tall meadows, never in them). (C#-only.)
     /// </summary>
     public static float ShortGrass(float x, float z)
     {
         float v = Noise2(x * 0.016f, z * 0.016f, 17f) * 0.7f + Noise2(x * 0.05f, z * 0.05f, 18f) * 0.3f;
-        return (1f - SmoothStep(ShortLow, ShortHigh, v)) * (1f - SmoothStep(0f, 0.3f, TallGrass(x, z)));
+        return SmoothStep(ShortLow, ShortHigh, v) * (1f - SmoothStep(0f, 0.3f, TallGrass(x, z)));
     }
 
-    // Fully short below ShortLow; only the high peaks become medium grass above ShortHigh.
-    private const float ShortLow = 0.72f, ShortHigh = 0.82f;
+    // Short meadows where their noise exceeds ShortLow, fully short above ShortHigh.
+    private const float ShortLow = 0.55f, ShortHigh = 0.63f;
 
     /// <summary>How much of the ground is grass (1 on gentle, not-too-low ground; 0 on rock or sand, deserts included).</summary>
     public static float GrassWeight(Vector3 p, float normalY)

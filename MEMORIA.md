@@ -69,9 +69,9 @@ non si ricava dal codice.
   diurna (ambrata) e del cielo (rosa-prugna, orizzonti pesca). Le prove con terreno ed erba
   arancioni e fili verdi sono state rifiutate: terreno ed erba conservano le tinte iniziali.
   Di notte mantenere i colori intensi precedenti.
-- Erba: la normalità è corta, come nelle zone in cui spawnano i polli (circa 25–60 cm).
-  Lasciare porzioni meno comuni di erba media e rarissime porzioni di erba altissima,
-  con distribuzione naturale e passaggi graduali.
+- Erba: ripristinata la distribuzione precedente delle altezze. La prova con erba corta
+  predominante e prati alti rari è stata rifiutata; mantenere i prati ordinari, le zone corte
+  dei polli e le zone di erba alta originali.
 - Ombre: niente ombre dei singoli fili di erba, producono puntini che sfarfallano. Mantenerle
   per alberi, canne e steli più spessi.
 - Polli: reagire alla vicinanza con un breve spostamento di pochi metri, poi tornare calmi;
