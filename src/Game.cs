@@ -114,22 +114,21 @@ public sealed class Game : IDisposable
     private double _lastRainTap = double.NegativeInfinity, _lastSnowTap = double.NegativeInfinity;
     private bool _sprinting; // latched by double-tapping W, lasts until W is released
 
-    // The inventory stays in place while the player stands still or potters about, and slides out
+    // The inventory opens only when the wheel turns or something goes into the bag, stays in
+    // place while the player stands still or potters about, and slides out
     // of the screen to the left (over InventoryOutSeconds) only once they have plainly been on the
     // run for InventoryRunDelay seconds without a break (faster than RunningSpeed: walking,
-    // swimming, not sneaking); it comes back in place (over InventoryInSeconds) once they have
-    // kept slow (under SlowSpeed) for InventorySlowDelay seconds, and for InventoryHideDelay
-    // seconds when the wheel turns or something goes into the bag. _inventoryShown goes from 0
+    // swimming, not sneaking). Opening it resets that delay, even while moving.
+    // It comes in over InventoryInSeconds. _inventoryShown goes from 0
     // (out) to 1 (in place).
     // Coming in it springs past its place and settles with little bounces; going out it draws back
     // first (see DrawHud).
-    private const float InventoryHideDelay = 3f, InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
-    private const float InventoryRunDelay = 2f, RunningSpeed = 3f, InventorySlowDelay = 5f, SlowSpeed = 1.5f;
-    private double _inventoryUsedAt = double.NegativeInfinity;
-    private double _notRunningAt, _notSlowAt; // when the player was last not running, last not slow
-    private bool _onTheRun; // the inventory is put away
-    private float _inventoryShown = 1f;
-    private bool _inventoryEntering = true;
+    private const float InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
+    private const float InventoryRunDelay = 2f, RunningSpeed = 3f;
+    private double _notRunningAt; // when the player was last not running, or opened the inventory
+    private bool _inventoryOpen;
+    private float _inventoryShown;
+    private bool _inventoryEntering;
 
     // The menu (Esc): the game's state (what the window title shows) over pages of entries, chosen
     // with the arrows or Tab and Enter; Esc goes back a page, and from the first closes the menu.
@@ -515,7 +514,7 @@ public sealed class Game : IDisposable
         if (_debris.Update(dt, _ground, _player.Position, _inventory) > 0)
         {
             _dirty = true;
-            _inventoryUsedAt = _time; // something went into the bag: the inventory slides in to show it
+            ShowInventory();
         }
         _blocks.UpdateSpires(_player.Position);
         _blockRenderer.Update(_blocks);
@@ -533,12 +532,9 @@ public sealed class Game : IDisposable
         _toasts.RemoveAll(t => t.Until < _time);
         float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         if (speed < RunningSpeed) _notRunningAt = _time;
-        if (speed > SlowSpeed) _notSlowAt = _time;
-        if (!_onTheRun && _time - _notRunningAt >= InventoryRunDelay) _onTheRun = true;
-        else if (_onTheRun && _time - _notSlowAt >= InventorySlowDelay) _onTheRun = false;
-        bool inventoryWanted = !_onTheRun || _time - _inventoryUsedAt < InventoryHideDelay;
-        _inventoryEntering = inventoryWanted;
-        _inventoryShown = inventoryWanted
+        if (_time - _notRunningAt >= InventoryRunDelay) _inventoryOpen = false;
+        _inventoryEntering = _inventoryOpen;
+        _inventoryShown = _inventoryOpen
             ? MathF.Min(1f, _inventoryShown + (float)deltaTime / InventoryInSeconds)
             : MathF.Max(0f, _inventoryShown - (float)deltaTime / InventoryOutSeconds);
 
@@ -1668,7 +1664,13 @@ public sealed class Game : IDisposable
         int sign = Math.Sign(wheel.Y);
         int step = -sign;
         _slot = (_slot + step + Inventory.SlotCount) % Inventory.SlotCount;
-        _inventoryUsedAt = _time; // the inventory shows fully again
+        ShowInventory();
+    }
+
+    private void ShowInventory()
+    {
+        _inventoryOpen = true;
+        _notRunningAt = _time;
     }
 
     private void OpenMenu()
@@ -1802,6 +1804,9 @@ public sealed class Game : IDisposable
         SetMouseCaptured(true);
         _opening = 0;
         _loadedAt = double.NaN;
+        _inventoryOpen = false;
+        _inventoryShown = 0f;
+        _inventoryEntering = false;
         SaveState();
     }
 
