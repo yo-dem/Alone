@@ -151,6 +151,8 @@ public sealed class SkyRenderer : IDisposable
         uniform vec3 uGalaxyDir;
         uniform float uGalaxyGlow;
         uniform float uTime;
+        uniform vec4 uSatelliteA; // centre on the planet's disk, radius, near/far side
+        uniform vec4 uSatelliteB;
 
         // Coordinates of d on a square facing `center`, tilted by `tilt`: |q| < 1 is inside.
         vec2 bodyCoords(vec3 d, vec3 center, float halfSize, float tilt)
@@ -201,7 +203,7 @@ public sealed class SkyRenderer : IDisposable
         // The moon is a giant planet, seen as a crescent: lit from behind and to one side, so most
         // of its face is in shadow (deep violet, cratered, with faint glowing cracks) and only a
         // thin crescent catches the light, while its limb glows lilac-magenta all round, brightest
-        // on the lit side. Two small moons of the same kind hang beside it.
+        // on the lit side. Two small moons orbit it.
         const float PlanetSize = 0.36; // tangent of its angular radius (about 20 degrees)
         const vec3 PlanetLight = vec3(-0.55, -0.4, -0.75); // mostly from behind: a thin crescent
 
@@ -473,14 +475,14 @@ public sealed class SkyRenderer : IDisposable
             }
             if (moonAlpha > 0.0 && dot(d, uMoonDir) > 0.5)
             {
-                // Its two small moons, beside it.
+                // On the far half of an orbit the giant planet hides the moon's disk.
                 for (int i = 0; i < 2; i++)
                 {
-                    vec2 center = i == 0 ? vec2(1.3, 0.95) : vec2(0.62, -1.3);
-                    float size = i == 0 ? 0.09 : 0.065;
-                    vec2 lq = (mq - center) / size;
+                    vec4 satellite = i == 0 ? uSatelliteA : uSatelliteB;
+                    vec2 lq = (mq - satellite.xy) / satellite.z;
                     float w = min(fwidth(lq.x) + fwidth(lq.y), 0.5);
                     float m = (1.0 - smoothstep(1.0 - w, 1.0 + w, length(lq))) * moonAlpha;
+                    if (satellite.w < 0.0) m *= 1.0 - moon;
                     if (m > 0.0) c = mix(c, planetSurface(lq), m);
                 }
             }
@@ -753,6 +755,8 @@ public sealed class SkyRenderer : IDisposable
         shader.Set("uGalaxyDir", atmosphere.GalaxyDirection);
         shader.Set("uGalaxyGlow", atmosphere.GalaxyGlow);
         shader.Set("uTime", time);
+        shader.Set("uSatelliteA", SatelliteOrbit(cloudTime, 330f, 0.65f, 1.28f, 0.28f, -0.2f, 0.09f));
+        shader.Set("uSatelliteB", SatelliteOrbit(cloudTime, 540f, 2.7f, 1.65f, 0.36f, 0.3f, 0.065f));
         shader.Set("uRain", Rain);
         shader.Set("uSnow", Snow);
         shader.Set("uSnowCover", SnowCover);
@@ -763,6 +767,19 @@ public sealed class SkyRenderer : IDisposable
         shader.Set("uManualStar", _manualStar.Time);
         shader.Set("uManualSeed", _manualStar.Seed);
         shader.Set("uManualStart", _manualStar.Start);
+    }
+
+    // Project an inclined circular orbit onto the giant planet's disk. The depth changes both
+    // the apparent size and which body covers the other when their disks overlap.
+    private static Vector4 SatelliteOrbit(float time, float period, float phase, float radius,
+        float inclination, float tilt, float size)
+    {
+        float angle = time % period / period * MathF.Tau + phase;
+        float x = radius * MathF.Cos(angle);
+        float y = radius * MathF.Sin(angle) * inclination;
+        float depth = MathF.Sin(angle);
+        float c = MathF.Cos(tilt), s = MathF.Sin(tilt);
+        return new Vector4(c * x - s * y, s * x + c * y, size * (1f + 0.12f * depth), depth);
     }
 
     /// <summary>How hard it is raining (0..1, see <see cref="Weather"/>), sent with the sky uniforms.</summary>
