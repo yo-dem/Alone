@@ -139,6 +139,10 @@ public static class GroundMaterials
         return SmoothStep(ClearingLow, ClearingHigh, v);
     }
 
+    /// <summary>Small irregular gaps between clumps, independent of the broad meadow clearings.</summary>
+    public static float GrassDetailCover(float x, float z) =>
+        0.45f + 0.55f * SmoothStep(0.25f, 0.65f, Noise2(x * 0.32f, z * 0.32f, 19f));
+
     // The clearings: bare where the clearing noise is under ClearingLow, thin up to ClearingHigh.
     private const float ClearingLow = 0.24f, ClearingHigh = 0.34f;
 

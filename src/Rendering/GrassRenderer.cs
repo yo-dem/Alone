@@ -6,7 +6,7 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// Grass blades around the camera, drawn with instancing. The ground is cut into 32 m tiles;
+/// Grass blades around the camera, drawn with instancing. The ground is cut into 8 m tiles;
 /// each tile's blades are grouped in tufts (a few blades sharing one root and fanning out from
 /// it) scattered on the thread pool (standing on the flat terrain tiles,
 /// kept only where the ground is painted as grass, coloured like it) and uploaded as one
@@ -32,14 +32,17 @@ public sealed unsafe class GrassRenderer : IDisposable
     private const float ClumpRadius = 0.3f;
     // Short, spreading tufts that carpet the ground between the taller ones.
     private const float CarpetMin = 0.25f, CarpetMax = 0.5f;
-    private const int FloatsPerBlade = 11;
+    private const int FloatsPerBlade = 15;
     private const int UploadsPerFrame = 4;
 
     private sealed class Tile
     {
         public uint Vao, Vbo;
         public int Count;
-        public bool Ready;
+        public bool Ready, Building;
+        public int Revision;
+        public long BuiltAt;
+        public float GrowthElapsed;
         // Which of the tile's 1 m columns hold blades (bit (z * 8 + x) of the 8 x 8): what can be mown.
         public ulong Columns;
         // The blades are sorted by thinning key: Keys[i] is blade i's, so the blades that survive
@@ -51,7 +54,10 @@ public sealed unsafe class GrassRenderer : IDisposable
     private readonly GL _gl;
     private readonly TerrainField _terrain;
     private readonly Dictionary<(int X, int Z), Tile> _tiles = new();
-    private readonly ConcurrentQueue<((int X, int Z) Key, (float[] Blades, float[] Keys, ulong Columns) Built)> _done = new();
+    private readonly record struct BuildResult((int X, int Z) Key, Tile Tile, int Revision, long BuiltAt,
+        (float[] Blades, float[] Keys, ulong Columns) Built);
+    private readonly ConcurrentQueue<BuildResult> _done = new();
+    private volatile bool _disposed;
     private readonly List<(int X, int Z)> _toRemove = new();
 
     public GrassRenderer(GL gl, TerrainField terrain)
@@ -64,23 +70,61 @@ public sealed unsafe class GrassRenderer : IDisposable
     /// How grown the grass is at (x, z): 0 where a building cleared it, up to 1 as it grows back
     /// (shorter and sparser meanwhile). Called from worker threads.
     /// </summary>
-    public Func<float, float, float>? Growth { get; set; }
+    public Func<float, float, (float Growth, float Rate)>? GrowthState { get; set; }
 
     /// <summary>Whether grass was planted at (x, z): it grows there whatever the ground (sand, bare earth).</summary>
     public Func<float, float, bool>? Planted { get; set; }
 
-    // Tiles being rebuilt (so a burst of requests for one tile builds it once).
-    private readonly HashSet<(int X, int Z)> _rebuilding = new();
-
-    /// <summary>Rebuilds the grass tile around (x, z) (while planted grass grows); the old blades stay until then.</summary>
-    public void Invalidate(float x, float z)
+    // At most one job per tile. Changes during a job invalidate its result and schedule the latest
+    // revision when it finishes. Tile identity also rejects results from evicted/recreated tiles.
+    private void QueueBuild((int X, int Z) key, Tile tile)
     {
-        var key = ((int)MathF.Floor(x / TileSize), (int)MathF.Floor(z / TileSize));
-        if (!_tiles.ContainsKey(key) || !_rebuilding.Add(key)) return;
-        ThreadPool.QueueUserWorkItem(_ => _done.Enqueue((key, BuildBlades(key.Item1, key.Item2))));
+        if (_disposed || tile.Building) return;
+        tile.Building = true;
+        int revision = tile.Revision;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            var priority = Thread.CurrentThread.Priority;
+            try
+            {
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                if (_disposed) return;
+                long builtAt = Environment.TickCount64;
+                var built = BuildBlades(key.X, key.Z, builtAt);
+                if (!_disposed) _done.Enqueue(new BuildResult(key, tile, revision, builtAt, built));
+            }
+            finally { Thread.CurrentThread.Priority = priority; }
+        });
     }
 
-    /// <summary>Rebuilds every grass tile in the square <paramref name="cell"/> metres wide holding (x, z) (the ground changed somewhere in it).</summary>
+    // This decision runs on the main thread, before any OpenGL calls.
+    private Tile? FinishBuild(BuildResult result)
+    {
+        if (_disposed || !_tiles.TryGetValue(result.Key, out var tile) || !ReferenceEquals(tile, result.Tile))
+            return null;
+        tile.Building = false;
+        if (result.Revision == tile.Revision) return tile;
+        QueueBuild(result.Key, tile);
+        return null;
+    }
+
+    /// <summary>Rebuilds the tile and its bordering tufts; keeps the old mesh until the latest job completes.</summary>
+    public void Invalidate(float x, float z)
+    {
+        // Include the changed 1 m column and the 0.3 m reach of neighbouring clumps.
+        int x0 = (int)MathF.Floor((x - 0.85f) / TileSize), x1 = (int)MathF.Floor((x + 0.85f) / TileSize);
+        int z0 = (int)MathF.Floor((z - 0.85f) / TileSize), z1 = (int)MathF.Floor((z + 0.85f) / TileSize);
+        for (int tz = z0; tz <= z1; tz++)
+        for (int tx = x0; tx <= x1; tx++)
+        {
+            var key = (tx, tz);
+            if (!_tiles.TryGetValue(key, out var tile)) continue;
+            tile.Revision++;
+            QueueBuild(key, tile);
+        }
+    }
+
+    /// <summary>Rebuilds every grass tile in the square <paramref name="cell"/> metres wide holding (x, z).</summary>
     public void InvalidateCell(float x, float z, float cell)
     {
         float x0 = MathF.Floor(x / cell) * cell, z0 = MathF.Floor(z / cell) * cell;
@@ -97,35 +141,34 @@ public sealed unsafe class GrassRenderer : IDisposable
         for (int tx = ctx - radius; tx <= ctx + radius; tx++)
         {
             if (_tiles.ContainsKey((tx, tz)) || DistanceToTile(camera, tx, tz) > Radius) continue;
-            _tiles[(tx, tz)] = new Tile();
-            var key = (tx, tz);
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                // Below the main thread, so the frames go on while the meadows around are built.
-                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
-                _done.Enqueue((key, BuildBlades(key.tx, key.tz)));
-                Thread.CurrentThread.Priority = ThreadPriority.Normal;
-            });
+            var tile = new Tile();
+            _tiles[(tx, tz)] = tile;
+            QueueBuild((tx, tz), tile);
         }
 
         for (int i = 0; i < UploadsPerFrame && _done.TryDequeue(out var result); i++)
         {
-            _rebuilding.Remove(result.Key);
-            if (_tiles.TryGetValue(result.Key, out var tile))
-            {
-                Upload(tile, result.Built.Blades, result.Built.Keys);
-                tile.Columns = result.Built.Columns;
-            }
+            var tile = FinishBuild(result);
+            if (tile is null) continue;
+            Upload(tile, result.Built.Blades, result.Built.Keys);
+            tile.Columns = result.Built.Columns;
+            tile.BuiltAt = result.BuiltAt;
         }
+        long now = Environment.TickCount64;
+        foreach (var tile in _tiles.Values)
+            tile.GrowthElapsed = Math.Max(0f, (now - tile.BuiltAt) / 1000f);
 
         _toRemove.Clear();
         foreach (var (key, tile) in _tiles)
-            if (tile.Ready && DistanceToTile(camera, key.X, key.Z) > Radius + TileSize) _toRemove.Add(key);
+            if (DistanceToTile(camera, key.X, key.Z) > Radius + TileSize) _toRemove.Add(key);
         foreach (var key in _toRemove)
         {
             var tile = _tiles[key];
-            _gl.DeleteBuffer(tile.Vbo);
-            _gl.DeleteVertexArray(tile.Vao);
+            if (tile.Ready)
+            {
+                _gl.DeleteBuffer(tile.Vbo);
+                _gl.DeleteVertexArray(tile.Vao);
+            }
             _tiles.Remove(key);
         }
     }
@@ -150,14 +193,16 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     private readonly List<(float Distance, Tile Tile, (int X, int Z) Key)> _order = new();
 
-    // Blades are shaped in the vertex shader from gl_VertexID (no vertex data): 7 vertices (three
-    // segments) near, 5 farther, 3 (a plain triangle) far away, where the curve no longer shows.
-    private const float FiveVertexDistance = 12f, ThreeVertexDistance = 28f;
+    // End distances of the shader morphs (10-16 m and 26-34 m): only switch vertex count
+    // once its extra rows have collapsed. Keep these values in sync with GrassVertex.
+    private const float FiveVertexDistance = 16f, ThreeVertexDistance = 34f;
 
-    // Blades lean and sway out of their tile by up to this much.
-    private const float LeanMargin = 1.5f;
+    // Conservative bounds include the tallest blades, wind and contact displacement.
+    private const float LeanMargin = 5f;
+    private readonly Vector3[] _interactors = new Vector3[5];
+    private readonly float[] _interactionRadii = new float[5];
 
-    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader)
+    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader, Vector3 player, IReadOnlyList<Chicken> chickens)
     {
         var frustum = new Frustum(viewProj);
         // Nearest tiles first: the near blades fill the depth buffer, so the fragments of the far
@@ -182,6 +227,26 @@ public sealed unsafe class GrassRenderer : IDisposable
             DrawnBlades += count;
             int vertices = distance < FiveVertexDistance ? 7 : distance < ThreeVertexDistance ? 5 : 3;
             if (vertices != lastVertices) shader.Set("uBladeVertices", lastVertices = vertices);
+            shader.Set("uGrowthElapsed", tile.GrowthElapsed);
+            int interactions = 0;
+            if (DistanceToTile(player, key.X, key.Z) < 1.15f)
+            {
+                _interactors[interactions] = player;
+                _interactionRadii[interactions++] = 1.15f;
+            }
+            foreach (var chicken in chickens)
+            {
+                if (interactions == _interactors.Length) break;
+                if (DistanceToTile(chicken.Position, key.X, key.Z) >= 0.65f) continue;
+                _interactors[interactions] = chicken.Position;
+                _interactionRadii[interactions++] = 0.65f;
+            }
+            shader.Set("uInteractorCount", interactions);
+            if (interactions > 0)
+            {
+                shader.Set("uInteractors", _interactors.AsSpan(0, interactions));
+                shader.Set("uInteractionRadii", _interactionRadii.AsSpan(0, interactions));
+            }
             _gl.BindVertexArray(tile.Vao);
             _gl.DrawArraysInstanced(PrimitiveType.TriangleStrip, 0, (uint)vertices, (uint)count);
         }
@@ -205,7 +270,22 @@ public sealed unsafe class GrassRenderer : IDisposable
         return lo;
     }
 
-    private (float[] Blades, float[] Keys, ulong Columns) BuildBlades(int tx, int tz)
+    // Independent streams per clump keep untouched grass stable when planting changes eligibility.
+    // A small value-type generator avoids allocating hundreds of Random instances per sector.
+    private struct ClumpRandom(uint seed)
+    {
+        private uint _state = seed == 0 ? 0x9e3779b9u : seed;
+        public float NextSingle()
+        {
+            _state ^= _state << 13;
+            _state ^= _state >> 17;
+            _state ^= _state << 5;
+            return (_state >> 8) * (1f / 16777216f);
+        }
+        public int Next(int max) => (int)(NextSingle() * max);
+    }
+
+    private (float[] Blades, float[] Keys, ulong Columns) BuildBlades(int tx, int tz, long builtAt)
     {
         // The smooth height at the centre of every terrain tile under this grass tile (plus a ring,
         // for slopes): blades stand on the tile's layer, and the smooth slope picks the material.
@@ -219,7 +299,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             smooth[j * n + i] = _terrain.SmoothHeight((i0 + i - 1 + 0.5f) * t, (j0 + j - 1 + 0.5f) * t);
         float S(int i, int j) => smooth[(j + 1) * n + (i + 1)];
 
-        var random = new Random(tx * 73856093 ^ tz * 19349663);
+        uint seed = unchecked((uint)(tx * 73856093 ^ tz * 19349663));
         // Tall meadows are a little denser: more attempts everywhere, some dropped on ordinary ground.
         const float averageClump = 11f; // blades per clump on average: ~2 tufts of ~5.5 blades
         // The biomes thin the grass (GroundMaterials.GrassDensity, up to MaxDensity on the prairie);
@@ -230,6 +310,7 @@ public sealed unsafe class GrassRenderer : IDisposable
         var blades = new List<float>((int)(count * averageClump * 0.7f) * FloatsPerBlade);
         for (int b = 0; b < count; b++)
         {
+            var random = new ClumpRandom(seed ^ unchecked((uint)(b + 1) * 0x9e3779b9u));
             float lx = random.NextSingle() * TileSize, lz = random.NextSingle() * TileSize;
             float keep = random.NextSingle();
             float tall = GroundMaterials.TallGrass(x0 + lx, z0 + lz);
@@ -244,7 +325,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             const float water = TerrainField.WaterLevel; // shores and shallows hold reed clumps instead (TreeField)
             bool planted = Planted?.Invoke(center.X, center.Z) == true;
             // (The clearings thin the meadows out by the same key, so they fray at their edges.)
-            if (!planted && keep > density * GroundMaterials.GrassCover(center.X, center.Z)) continue;
+            if (!planted && keep > density * GroundMaterials.GrassCover(center.X, center.Z) * GroundMaterials.GrassDetailCover(center.X, center.Z)) continue;
             if (!planted && (normalY < 0.6f || y < water + 1f)) continue; // certainly rock, sand or water: skip early
             if (!planted && GroundMaterials.GrassWeight(center, normalY) < 0.35f) continue;
             var color = GroundMaterials.GrassColor(center.X, center.Z);
@@ -275,6 +356,8 @@ public sealed unsafe class GrassRenderer : IDisposable
                 float size = random.NextSingle();
                 int bladeCount = Math.Min(MinTuft + (int)((MaxTuft - MinTuft + 1) * size), MaxTuft);
                 float r = random.NextSingle();
+                float variety = random.NextSingle();
+                float flexibility = 0.55f + 0.45f * random.NextSingle();
                 float tuftHeight = carpet
                     ? CarpetMin + (CarpetMax - CarpetMin) * r
                     : minHeight + (maxHeight - minHeight) * (0.6f * r + 0.4f * r * r);
@@ -298,19 +381,27 @@ public sealed unsafe class GrassRenderer : IDisposable
                     blades.Add(color.X);
                     blades.Add(color.Y);
                     blades.Add(color.Z);
+                    blades.Add(variety);
+                    blades.Add(flexibility);
+                    blades.Add(1f); // growth at build time
+                    blades.Add(0f); // growth per second
                 }
                 // Where a building cleared the ground, no tuft; where the grass grows back, shorter
                 // tufts, fewer of them (the thinning key picks which come first). The tuft is changed
                 // after drawing its random numbers, so the rest of the tile stays exactly as it was.
                 // (Planted grass: the clump's own place, so tufts spilling past the patch grow with it.)
                 var growAt = planted ? center : root;
-                float growth = Growth?.Invoke(growAt.X, growAt.Z) ?? 1f;
-                if (growth < 1f)
+                var state = GrowthState?.Invoke(growAt.X, growAt.Z) ?? (Growth: 1f, Rate: 0f);
+                if (state.Growth <= 0f && state.Rate <= 0f)
+                    blades.RemoveRange(tuftStart, blades.Count - tuftStart);
+                else
                 {
-                    if (thinning > growth * 1.2f) blades.RemoveRange(tuftStart, blades.Count - tuftStart);
-                    else
-                        for (int at = tuftStart; at < blades.Count; at += FloatsPerBlade)
-                            blades[at + 5] *= 0.2f + 0.8f * growth; // height
+                    float elapsed = (Environment.TickCount64 - builtAt) / 1000f;
+                    for (int at = tuftStart; at < blades.Count; at += FloatsPerBlade)
+                    {
+                        blades[at + 13] = state.Growth - elapsed * state.Rate;
+                        blades[at + 14] = state.Rate;
+                    }
                 }
             }
         }
@@ -360,6 +451,10 @@ public sealed unsafe class GrassRenderer : IDisposable
         _gl.VertexAttribDivisor(2, 1);
         _gl.VertexAttribDivisor(3, 1);
 
+        _gl.VertexAttribPointer(4, 4, VertexAttribPointerType.Float, false, stride, (void*)(11 * sizeof(float)));
+        _gl.EnableVertexAttribArray(4);
+        _gl.VertexAttribDivisor(4, 1);
+
         _gl.BindVertexArray(0);
         tile.Count = blades.Length / FloatsPerBlade;
         tile.Keys = keys;
@@ -382,6 +477,7 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         foreach (var tile in _tiles.Values)
         {
             if (!tile.Ready) continue;
@@ -389,5 +485,6 @@ public sealed unsafe class GrassRenderer : IDisposable
             _gl.DeleteVertexArray(tile.Vao);
         }
         _tiles.Clear();
+        while (_done.TryDequeue(out _)) { }
     }
 }

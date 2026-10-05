@@ -374,7 +374,7 @@ public sealed class Game : IDisposable
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
         // and nothing from outside gets into the spaces walls close in.
-        _grass.Growth = _blocks.GrassGrowth;
+        _grass.GrowthState = _blocks.GrassGrowthState;
         _grass.Planted = _blocks.Planted;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
         _creatures.Indoors = _blocks.Indoors;
@@ -383,12 +383,8 @@ public sealed class Game : IDisposable
             : GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
         _chickens.GrassFor = _creatures.GrassFor;
         _chickens.TrunkIn = _treeField.TrunkIn;
-        _blocks.GroundChanged += (x, z) =>
-        {
-            _grass.InvalidateCell(x, z, TreeField.CellSize); // raised once per tree cell (Blocks.RaiseGroundChanged)
-            _treeField.Refresh(x, z);
-        };
-        _blocks.GrassGrowing += _grass.Invalidate;
+        _blocks.GroundChanged += _treeField.Refresh;
+        _blocks.GrassChanged += _grass.Invalidate;
         LoadWorldState();
     }
 
@@ -1008,7 +1004,7 @@ public sealed class Game : IDisposable
         SetWorldUniforms(_grassShader, view * projection, eye, atmosphere, time);
         _grassShader.Set("uGrassRadius", GrassRenderer.Radius);
         _gl.Disable(EnableCap.CullFace);
-        if (On("grass")) _grass.Draw(eye, view * projection, _grassShader);
+        if (On("grass")) _grass.Draw(eye, view * projection, _grassShader, _player.Position, _chickens.All);
         _gl.Enable(EnableCap.CullFace);
 
         _profiler.Section("terreno");

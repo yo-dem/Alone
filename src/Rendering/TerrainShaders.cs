@@ -619,11 +619,16 @@ public static class TerrainShaders
         layout(location = 1) in vec4 aBase;  // root position, bend
         layout(location = 2) in vec4 aShape; // facing angle, height, thinning key, colour variation
         layout(location = 3) in vec3 aColor; // ground grass colour at the root
+        layout(location = 4) in vec4 aDetail; // variety, flexibility, initial growth, growth/second
 
         uniform mat4 uViewProj;
         uniform vec3 uCameraPos;
         uniform float uGrassRadius;
         uniform float uTime;
+        uniform float uGrowthElapsed;
+        uniform int uInteractorCount;
+        uniform vec3 uInteractors[5]; // feet; only actors touching this sector are sent
+        uniform float uInteractionRadii[5];
         uniform int uBladeVertices; // 7, 5 or 3: fewer segments for far blades (GrassRenderer.Draw)
 
         out vec3 vWorldPos;
@@ -658,15 +663,49 @@ public static class TerrainShaders
                 return;
             }
 
-            // Full height up to the last stretch before the edge of the grass, then fading out.
-            float height = aShape.y * smoothstep(uGrassRadius, uGrassRadius * 0.92, dist);
+            // Collapse rows continuously before changing topology: 7 -> 5 -> 3 vertices.
+            // At the switch the extra rows are duplicates, so both strips draw the same surface.
             float t = blade.y;
+            if (uBladeVertices == 7 && t > 0.0 && t < 1.0)
+                t = mix(t, 0.5, smoothstep(10.0, 16.0, dist));
+            else if (uBladeVertices == 5 && t < 1.0)
+                t *= 1.0 - smoothstep(26.0, 34.0, dist);
+            float growth = clamp(aDetail.z + aDetail.w * uGrowthElapsed, 0.0, 1.0);
+            float growing = smoothstep(aShape.z / 1.2, aShape.z / 1.2 + 0.08, growth);
+            // Each tuft shrinks before being culled; no whole-height popping or inverted smoothstep.
+            float thinning = smoothstep(aShape.z, aShape.z + 0.05, keep);
+            float edge = 1.0 - smoothstep(uGrassRadius * 0.88, uGrassRadius, dist);
+            float height = aShape.y * (0.2 + 0.8 * growth) * growing * thinning * edge;
             vec3 facing = vec3(cos(aShape.x), 0.0, sin(aShape.x));
             vec3 across = vec3(-facing.z, 0.0, facing.x);
             // Taller blades are also broader, so tall grass reads as thick stalks, not threads.
-            float width = 0.03 * (1.0 - t * 0.85) * min(inversesqrt(keep), 3.2) * clamp(aShape.y / 0.5, 1.0, 2.6);
-            vec3 lean = facing * (0.15 + aBase.w * 0.45) * height + windOffset(root, uTime) * 0.25 * height;
-            vec3 pos = root + across * blade.x * width + vec3(0.0, height * t, 0.0) + lean * t * t;
+            // Thin, broad and arching leaves share a strip, with continuous shape variation.
+            float broad = smoothstep(0.3, 0.7, aDetail.x);
+            float arch = smoothstep(0.7, 1.0, aDetail.x);
+            float width = 0.03 * (1.0 - t * mix(0.9, 0.72, broad)) * mix(0.7, 1.15, broad)
+                        * min(inversesqrt(keep), 3.2) * clamp(aShape.y / 0.5, 1.0, 2.6)
+                        * growing * thinning * edge;
+            float flexibility = aDetail.y * mix(0.65, 1.0, clamp(aShape.y / 1.7, 0.0, 1.0));
+            // Keep the shared gust direction; height and stiffness change the individual response.
+            vec3 wind = windOffset(root, uTime) * (0.16 + 0.12 * flexibility);
+            vec3 lean = facing * (0.15 + aBase.w * 0.45 + arch * 0.18) * height + wind * height;
+            vec3 push = vec3(0.0);
+            float pressed = 0.0;
+            for (int i = 0; i < uInteractorCount; i++)
+            {
+                vec2 delta = root.xz - uInteractors[i].xz;
+                float d = length(delta);
+                float contact = (1.0 - smoothstep(0.0, uInteractionRadii[i], d))
+                              * (1.0 - smoothstep(0.5, 1.5, abs(root.y - uInteractors[i].y)));
+                push.xz += delta / max(d, 0.1) * contact * 0.65;
+                pressed = max(pressed, contact);
+            }
+            // Several birds can overlap: bound their combined push and the sector's culling margin.
+            push /= max(1.0, length(push) / 0.9);
+            float curve = t * t;
+            vec3 pos = root + across * blade.x * width
+                     + vec3(0.0, height * t * (1.0 - pressed * 0.4 * t), 0.0)
+                     + (lean + push * min(height, 1.2)) * curve;
 
             // Roots match the ground, tips are lighter and sometimes sun-bleached.
             vec3 tip = mix(aColor * 1.3, aColor * vec3(1.35, 1.25, 0.8), aShape.w);

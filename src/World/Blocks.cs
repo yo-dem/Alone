@@ -148,8 +148,8 @@ public sealed class Blocks
     /// <summary>Raised with a column's centre when its ground gets cleared, or has grown back fully.</summary>
     public event Action<float, float>? GroundChanged;
 
-    /// <summary>Raised now and then with the centre of each column whose grass is growing back.</summary>
-    public event Action<float, float>? GrassGrowing;
+    /// <summary>Each changed column, for grass meshes; trees still use grouped GroundChanged events.</summary>
+    public event Action<float, float>? GrassChanged;
 
     // ---- Adding and removing -----------------------------------------------------------------
 
@@ -506,15 +506,26 @@ public sealed class Blocks
     // ---- The grass around the blocks -----------------------------------------------------------
 
     /// <summary>How grown the grass is at (x, z): 0 where blocks cleared it, up to 1 where it is untouched. Thread-safe.</summary>
-    public float GrassGrowth(float x, float z)
+    public float GrassGrowth(float x, float z) => GrassGrowthState(x, z).Growth;
+
+    /// <summary>Growth and its rate, sampled together by grass workers for continuous GPU growth.</summary>
+    public (float Growth, float Rate) GrassGrowthState(float x, float z)
     {
-        if (_terrain.SpireHeight(x, z) > 0f) return 0f; // nothing grows in the rock of the spires
+        if (_terrain.SpireHeight(x, z) > 0f) return (0f, 0f);
         var column = ColumnOf(x, z);
-        if (_cleared.Contains(column)) return 0f;
-        if (_planted.TryGetValue(column, out long planted)) return PlantedGrowth(planted);
-        if (_torn.Contains(column)) return 0f;
-        if (_regrowing.TryGetValue(column, out long start)) return Math.Clamp((Environment.TickCount64 - start) / (RegrowSeconds * 1000f), 0f, 1f);
-        return 1f;
+        if (_cleared.Contains(column)) return (0f, 0f);
+        if (_planted.TryGetValue(column, out long planted))
+        {
+            float growth = PlantedGrowth(planted);
+            return (growth, growth < 1f ? 1f / PlantGrowSeconds : 0f);
+        }
+        if (_torn.Contains(column)) return (0f, 0f);
+        if (_regrowing.TryGetValue(column, out long start))
+        {
+            float growth = Math.Clamp((Environment.TickCount64 - start) / (RegrowSeconds * 1000f), 0f, 1f);
+            return (growth, growth < 1f ? 1f / RegrowSeconds : 0f);
+        }
+        return (1f, 0f);
     }
 
     // Small when just planted, full grown after PlantGrowSeconds.
@@ -600,12 +611,13 @@ public sealed class Blocks
         PlantingsVersion++;
     }
 
-    // One GroundChanged per 32 m cell (the size of the tree cells, which rebuild whole; the grass
-    // rebuilds its tiles in the cell): a mown patch or a stretch of grass grown back spans only a few.
+    // Grass receives every changed column; trees receive one notification per 32 m cell.
     private void RaiseGroundChanged(IEnumerable<(int X, int Z)> columns)
     {
         const int cell = 32;
-        foreach (var column in columns.DistinctBy(c => (Math.Floor(c.X / (double)cell), Math.Floor(c.Z / (double)cell))))
+        var changed = columns.Distinct().ToList();
+        foreach (var column in changed) GrassChanged?.Invoke(column.X + 0.5f, column.Z + 0.5f);
+        foreach (var column in changed.DistinctBy(c => (Math.Floor(c.X / (double)cell), Math.Floor(c.Z / (double)cell))))
             GroundChanged?.Invoke(column.X + 0.5f, column.Z + 0.5f);
     }
 
@@ -623,7 +635,6 @@ public sealed class Blocks
             var grown = _plantedGrowing.Where(c => !planted.TryGetValue(c, out long at) || PlantedGrowth(at) >= 1f).ToList();
             foreach (var column in grown) _plantedGrowing.Remove(column);
             if (grown.Count > 0) RaiseGroundChanged(grown);
-            foreach (var column in _plantedGrowing) GrassGrowing?.Invoke(column.X + 0.5f, column.Z + 0.5f);
         }
         var done = regrowing.Where(r => now - r.Value >= RegrowSeconds * 1000).Select(r => r.Key).ToList();
         if (done.Count > 0)
@@ -633,7 +644,6 @@ public sealed class Blocks
             _regrowing = next;
             RaiseGroundChanged(done);
         }
-        foreach (var column in _regrowing.Keys) GrassGrowing?.Invoke(column.X + 0.5f, column.Z + 0.5f);
     }
 
     private void UpdateCleared()
@@ -646,7 +656,10 @@ public sealed class Blocks
         foreach (var column in after) regrowing.Remove(column);
         _regrowing = regrowing;
         foreach (var column in before.Where(c => !after.Contains(c)).Concat(after.Where(c => !before.Contains(c))))
+        {
+            GrassChanged?.Invoke(column.X + 0.5f, column.Z + 0.5f);
             GroundChanged?.Invoke(column.X + 0.5f, column.Z + 0.5f);
+        }
     }
 
     // A placed block near the ground clears its column and the ring around it, so no blade pokes
