@@ -34,6 +34,8 @@ public sealed unsafe class GrassRenderer : IDisposable
     private const float CarpetMin = 0.25f, CarpetMax = 0.5f;
     private const int FloatsPerBlade = 15;
     private const int UploadsPerFrame = 4;
+    // Immutable, shared noise makes complementary species gather in irregular patches.
+    private static readonly PerlinNoise SpeciesNoise = new(9281);
 
     private sealed class Tile
     {
@@ -402,6 +404,39 @@ public sealed unsafe class GrassRenderer : IDisposable
                         blades[at + 14] = state.Rate;
                     }
                 }
+            }
+            // Extra species use their own stream: adding them never rearranges existing grass.
+            var extra = new ClumpRandom(seed ^ unchecked((uint)(b + 1) * 0x85ebca6bu));
+            float patch = SpeciesNoise.Noise(center.X * 0.085f, center.Z * 0.085f);
+            if (extra.NextSingle() > 0.16f + 0.12f * SmoothStep(-0.4f, 0.4f, patch)) continue;
+            bool rosette = extra.NextSingle() < 0.6f + 0.2f * patch;
+            int leaves = rosette ? 5 + extra.Next(3) : 4 + extra.Next(3);
+            float spinExtra = extra.NextSingle() * MathF.Tau;
+            float keyExtra = extra.NextSingle();
+            float shapeExtra = (rosette ? 1f : 2f) + extra.NextSingle();
+            // Short clearings keep both additions low; tall meadows retain the old canopy.
+            float heightExtra = (rosette ? 0.55f : 0.9f) * (0.8f + extra.NextSingle() * 0.4f) * float.Lerp(1f, 0.55f, low);
+            var growthExtra = GrowthState?.Invoke(center.X, center.Z) ?? (Growth: 1f, Rate: 0f);
+            if (growthExtra.Growth <= 0f && growthExtra.Rate <= 0f) continue;
+            float elapsedExtra = (Environment.TickCount64 - builtAt) / 1000f;
+            for (int k = 0; k < leaves; k++)
+            {
+                float facing = spinExtra + (k + extra.NextSingle() * 0.35f) * MathF.Tau / leaves;
+                blades.Add(center.X);
+                blades.Add(center.Y);
+                blades.Add(center.Z);
+                blades.Add(0.6f + extra.NextSingle() * 0.35f);
+                blades.Add(facing);
+                blades.Add(heightExtra * (0.8f + extra.NextSingle() * 0.3f));
+                blades.Add(keyExtra);
+                blades.Add(extra.NextSingle());
+                blades.Add(color.X);
+                blades.Add(color.Y);
+                blades.Add(color.Z);
+                blades.Add(shapeExtra);
+                blades.Add(rosette ? 0.55f : 0.95f);
+                blades.Add(growthExtra.Growth - elapsedExtra * growthExtra.Rate);
+                blades.Add(growthExtra.Rate);
             }
         }
         // The columns the tufts stand in.

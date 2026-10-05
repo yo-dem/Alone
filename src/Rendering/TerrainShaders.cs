@@ -637,7 +637,7 @@ public static class TerrainShaders
         layout(location = 1) in vec4 aBase;  // root position, bend
         layout(location = 2) in vec4 aShape; // facing angle, height, thinning key, colour variation
         layout(location = 3) in vec3 aColor; // ground grass colour at the root
-        layout(location = 4) in vec4 aDetail; // variety, flexibility, initial growth, growth/second
+        layout(location = 4) in vec4 aDetail; // species + variety, flexibility, initial growth, growth/second
 
         uniform mat4 uViewProj;
         uniform vec3 uCameraPos;
@@ -694,12 +694,15 @@ public static class TerrainShaders
             float thinning = smoothstep(aShape.z, aShape.z + 0.05, keep);
             float edge = 1.0 - smoothstep(uGrassRadius * 0.88, uGrassRadius, dist);
             float height = aShape.y * (0.2 + 0.8 * growth) * growing * thinning * edge;
+            // 0: established meadow blades; 1: broad basal fans; 2: fine curled tussocks.
+            float species = floor(aDetail.x);
+            float variety = fract(aDetail.x);
             vec3 facing = vec3(cos(aShape.x), 0.0, sin(aShape.x));
             vec3 across = vec3(-facing.z, 0.0, facing.x);
             // Taller blades are also broader, so tall grass reads as thick stalks, not threads.
             // Thin, broad and arching leaves share a strip, with continuous shape variation.
-            float broad = smoothstep(0.3, 0.7, aDetail.x);
-            float arch = smoothstep(0.7, 1.0, aDetail.x);
+            float broad = smoothstep(0.3, 0.7, variety);
+            float arch = smoothstep(0.7, 1.0, variety);
             float width = 0.03 * (1.0 - t * mix(0.9, 0.72, broad)) * mix(0.7, 1.15, broad)
                         * min(inversesqrt(keep), 3.2) * clamp(aShape.y / 0.5, 1.0, 2.6)
                         * growing * thinning * edge;
@@ -707,6 +710,24 @@ public static class TerrainShaders
             // Keep the shared gust direction; height and stiffness change the individual response.
             vec3 wind = windOffset(root, uTime) * (0.16 + 0.12 * flexibility);
             vec3 lean = facing * (0.15 + aBase.w * 0.45 + arch * 0.18) * height + wind * height;
+            float rise = t;
+            if (species > 0.5)
+            {
+                if (species < 1.5)
+                {
+                    // Broad leaves widen above a narrow base, arch low and spread from one crown.
+                    width *= 2.3 * (0.18 + 3.0 * t * (1.0 - t));
+                    rise = t * (1.0 - 0.62 * t);
+                    lean += facing * height * (0.65 + variety * 0.25);
+                }
+                else
+                {
+                    // Fine leaves stand higher, with a recurved tip and a sideways curl.
+                    width *= 0.48;
+                    rise = t * (1.0 - (0.2 + variety * 0.15) * t * t);
+                    lean += across * height * (variety - 0.5) * 0.7;
+                }
+            }
             vec3 push = vec3(0.0);
             float pressed = 0.0;
             for (int i = 0; i < uInteractorCount; i++)
@@ -722,13 +743,15 @@ public static class TerrainShaders
             push /= max(1.0, length(push) / 0.9);
             float curve = t * t;
             vec3 pos = root + across * blade.x * width
-                     + vec3(0.0, height * t * (1.0 - pressed * 0.4 * t), 0.0)
+                     + vec3(0.0, height * rise * (1.0 - pressed * 0.4 * t), 0.0)
                      + (lean + push * min(height, 1.2)) * curve;
 
             // Roots match the ground, tips are lighter and sometimes sun-bleached.
             vec3 tip = aColor * mix(1.2, 1.35, aShape.w);
             vColor = mix(aColor * 0.9, tip, t);
             vNormal = normalize(facing * 0.6 + vec3(0.0, 0.8, 0.0));
+            if (species > 0.5 && species < 1.5)
+                vNormal = normalize(facing * (0.35 - 0.55 * t) + vec3(0.0, 0.95, 0.0));
             vWorldPos = pos;
             vTip = t;
             // The same turn toward the camera as the fragment shader's, for the sky light.
