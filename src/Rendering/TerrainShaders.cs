@@ -711,9 +711,14 @@ public static class TerrainShaders
                      + vec3(0.0, height * t * (1.0 - pressed * 0.4 * t), 0.0)
                      + (lean + push * min(height, 1.2)) * curve;
 
-            // Roots match the ground, tips are lighter and sometimes sun-bleached.
-            vec3 tip = mix(aColor * 1.3, aColor * vec3(1.35, 1.25, 0.8), aShape.w);
-            vColor = mix(aColor * 0.9, tip, t);
+            // Keep the original hues, with some olive-green blades in daylight. Reuse the
+            // stable instance variation so colours do not change with wind, growth or LOD.
+            float luma = dot(aColor, vec3(0.3, 0.59, 0.11));
+            vec3 leaf = mix(aColor, vec3(0.55, 1.32, 0.48) * luma,
+                            smoothstep(0.2, 0.4, aShape.w) * (1.0 - uNight));
+            // Tips are lighter and sometimes sun-bleached.
+            vec3 tip = mix(leaf * 1.3, leaf * vec3(1.35, 1.25, 0.8), aShape.w);
+            vColor = mix(leaf * 0.9, tip, t);
             vNormal = normalize(facing * 0.6 + vec3(0.0, 0.8, 0.0));
             vWorldPos = pos;
             vTip = t;
@@ -744,8 +749,9 @@ public static class TerrainShaders
             vec3 n = normalize(vNormal);
             // Blades are seen from both sides: turn the normal toward the camera, but keep it pointing up.
             if (dot(n.xz, toCamera.xz) < 0.0) n.xz = -n.xz;
-            // Warm the leaf before adding snow; its transmitted light uses the same colour.
-            vec3 leafColor = groundDayColor(vColor);
+            // Grass keeps its own palette; only the terrain receives the copper/gold remap.
+            float luma = dot(vColor, vec3(0.3, 0.59, 0.11));
+            vec3 leafColor = mix(vec3(luma), vColor, mix(0.85, 1.0, uNight));
             vec3 albedo = mix(leafColor, SnowColor, snowCover(vWorldPos, 1.0) * 0.85);
             float shadow = shadowAt(vWorldPos, n);
             vec3 color = litColorSky(albedo, vWorldPos, n, 0.6, vSkyFill, shadow);
