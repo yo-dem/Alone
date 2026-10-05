@@ -3,7 +3,7 @@ using Silk.NET.OpenGL;
 
 namespace Alone.Rendering;
 
-/// <summary>A neutral, seamless litter texture for the temporary grassy-ground experiment.</summary>
+/// <summary>A neutral, seamless fibre texture for grassy ground and damp bare shores.</summary>
 public sealed unsafe class GroundHayTexture : IDisposable
 {
     public const int Unit = 10;

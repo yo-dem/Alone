@@ -111,6 +111,26 @@ public static class GroundMaterials
         return c * (0.85f + 0.3f * shade);
     }
 
+    /// <summary>Damp shore soil fades to dry above the water; mirrored in GLSL.</summary>
+    public static float ShoreDamp(float height) => 1f - SmoothStep(15.1f, 19f, height);
+
+    /// <summary>Terrain base albedo for blades, including sand/rock transitions and damp shores.
+    /// Mirrors TerrainShaders.terrainAlbedo; grain, fibres, snow and lighting are applied separately.</summary>
+    public static Vector3 SurfaceColor(Vector3 p, float normalY)
+    {
+        float broad = Noise2(p.X * 0.0035f, p.Z * 0.0035f, 0f);
+        float mid = Noise2(p.X * 0.045f, p.Z * 0.045f, 2f);
+        float desert = Desert(p.X, p.Z);
+        float rockWeight = SmoothStep(0.30f, 0.46f, 1f - normalY + (mid - 0.5f) * 0.12f);
+        float sandWeight = MathF.Max(SmoothStep(19.5f, 14f, p.Y + (mid - 0.5f) * 4f), DesertSand(p.X, p.Z, mid)) * (1f - rockWeight);
+        float strata = 0.5f + 0.5f * MathF.Sin(p.Y * 0.45f + mid * 6f + broad * 4f);
+        var rock = Vector3.Lerp(new(0.30f, 0.23f, 0.36f), new(0.46f, 0.35f, 0.50f), 0.5f + (strata - 0.5f) * 0.45f);
+        // Blades grow near the camera, where the desert ripple's distance fade is fully on.
+        float ripples = 0.5f + 0.5f * MathF.Sin(p.X * 0.9f + p.Z * 0.45f + mid * 9f);
+        var sand = Vector3.Lerp(new(0.62f, 0.48f, 0.68f), new Vector3(0.78f, 0.56f, 0.52f) * (0.93f + 0.07f * ripples), desert);
+        return Vector3.Lerp(Vector3.Lerp(GrassColor(p.X, p.Z), sand, sandWeight), rock, rockWeight) * (1f - 0.32f * ShoreDamp(p.Y));
+    }
+
     /// <summary>Reed beds: 0 where none grow, up to 1 in the thickest ones (only near the water).</summary>
     public static float Reeds(float x, float z) => SmoothStep(0.3f, 0.45f, Noise2(x * 0.05f, z * 0.05f, 14f));
 

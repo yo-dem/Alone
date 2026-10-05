@@ -82,10 +82,12 @@ non si ricava dal codice.
   sguardi frontali solo raramente.
 - Menu: mettere in pausa mondo, orologio e animazioni; in finestra liberare il puntatore per usare
   altre applicazioni. Dopo aver perso il focus, un clic sulla finestra riattiva i tasti del menu.
-- Prova temporanea richiesta: trama simile a fieno sulle piastrelle erbose, dello stesso colore
+- Trama approvata e permanente: simile a fieno sulle piastrelle erbose, dello stesso colore
   del suolo. I segmenti corti bordati sono stati rifiutati perché sembravano batteri:
   usare fili lunghi chiari e scuri, fitti e sovrapposti, che coprano la piastrella lasciando
-  leggibili le giunzioni. Confrontabile con F8 o nel menu Grafica; non ancora approvata.
+  leggibili le giunzioni. Tolti F8 e toggle nel menu Grafica. Anche il terreno senza erba
+  deve avere la trama, più tenue e scura sulle rive per dare l’idea di umidità. Erba e
+  piastrella sottostante devono condividere il colore, variando solo le sfumature.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

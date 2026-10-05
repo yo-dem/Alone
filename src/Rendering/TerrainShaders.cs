@@ -120,6 +120,9 @@ public static class TerrainShaders
             return vec2(rockW, sandW);
         }
 
+        // Mirrored in GroundMaterials.ShoreDamp; neutral darkening preserves ground/blade hue.
+        float shoreDamp(float height) { return 1.0 - smoothstep(15.1, 19.0, height); }
+
         vec2 rockSand(vec3 p, float normalY) { return rockSandFor(p, normalY, noise2(p.xz * 0.045, 2.0), desertWeight(p.xz)); }
 
         // The ground map (GroundMap): grass colour (rgb) and the desert's share minus the snowy
@@ -425,7 +428,6 @@ public static class TerrainShaders
 
         uniform float uWaterLevel;
         uniform sampler2D uGroundHay;
-        uniform float uGroundHayEnabled;
         uniform float uGroundHayMetres;
 
         out vec4 FragColor;
@@ -558,19 +560,20 @@ public static class TerrainShaders
 
             vec2 w = rockSandFor(p, slope, mid, desert);
             sandy = w.y;
-            // Neutral litter fibres on grassy tops only: no new hue, no moving noise.
-            // Mipmaps filter subpixel strands, and the detail fades before distant tiles.
-            if (uGroundHayEnabled > 0.5 && slope > 0.6 && dist < 45.0 && p.y > uWaterLevel + 1.0)
+            vec3 albedo = mix(mix(grass, sand, w.y), rock, w.x);
+            // Damp shore soil keeps its hue but is darker, with softer pressed-down fibres.
+            float damp = shoreDamp(p.y);
+            albedo *= 1.0 - 0.32 * damp;
+            if (slope > 0.6 && dist < 45.0)
             {
                 float detail = texture(uGroundHay, xz / uGroundHayMetres).r * 255.0 / 128.0 - 1.0;
-                // Leave only a narrow clean joint on regular 2 m tiles. The existing
-                // tileEdges shading then draws the groove over the dense fibre bed.
                 vec2 tile = fract(xz / 2.0);
                 float joint = min(min(tile.x, 1.0 - tile.x), min(tile.y, 1.0 - tile.y)) * 2.0;
                 float fibres = p.y >= 16.5 ? smoothstep(0.015, 0.045, joint) : 1.0;
-                grass *= 1.0 + detail * fibres * (1.0 - smoothstep(15.0, 45.0, dist));
+                // Texture the bare shore and dry sand too; rocks retain their own strata.
+                float strength = mix(1.0, 0.35, w.y) * mix(1.0, 0.45, damp) * (1.0 - w.x);
+                albedo *= 1.0 + detail * fibres * strength * (1.0 - smoothstep(15.0, 45.0, dist));
             }
-            vec3 albedo = mix(mix(grass, sand, w.y), rock, w.x);
             return albedo * (0.75 + 0.5 * fine);
         }
 
@@ -723,7 +726,7 @@ public static class TerrainShaders
                      + (lean + push * min(height, 1.2)) * curve;
 
             // Roots match the ground, tips are lighter and sometimes sun-bleached.
-            vec3 tip = mix(aColor * 1.3, aColor * vec3(1.35, 1.25, 0.8), aShape.w);
+            vec3 tip = aColor * mix(1.2, 1.35, aShape.w);
             vColor = mix(aColor * 0.9, tip, t);
             vNormal = normalize(facing * 0.6 + vec3(0.0, 0.8, 0.0));
             vWorldPos = pos;

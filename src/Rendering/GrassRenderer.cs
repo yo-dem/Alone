@@ -328,8 +328,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             if (!planted && keep > density * GroundMaterials.GrassCover(center.X, center.Z) * GroundMaterials.GrassDetailCover(center.X, center.Z)) continue;
             if (!planted && (normalY < 0.6f || y < water + 1f)) continue; // certainly rock, sand or water: skip early
             if (!planted && GroundMaterials.GrassWeight(center, normalY) < 0.35f) continue;
-            var color = GroundMaterials.GrassColor(center.X, center.Z);
-            color = Vector3.Lerp(color, new Vector3(0.55f, 0.38f, 0.62f), tall * 0.4f); // meadows turn lilac-gold
+            var color = GroundMaterials.SurfaceColor(center + new Vector3(0, 0.02f, 0), normalY);
 
             float maxHeight = tall <= 0.5f
                 ? float.Lerp(MaxHeight, ThighHeight, tall * 2f)
