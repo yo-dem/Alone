@@ -39,10 +39,10 @@ public sealed class DayCycle
     private static readonly Keyframe Night = new(0, Rgb(8, 4, 30), Rgb(42, 18, 84), Rgb(70, 30, 110), Vector3.Zero, Rgb(52, 34, 104), 0.3f);
     private static readonly Keyframe Dawn = new(0, Rgb(30, 14, 72), Rgb(120, 48, 140), Rgb(255, 90, 130), Rgb(235, 95, 125), Rgb(88, 54, 128), 0.6f);
     private static readonly Keyframe Twilight = new(0, Rgb(48, 30, 116), Rgb(196, 92, 172), Rgb(255, 160, 95), Rgb(255, 176, 128), Rgb(126, 88, 156), 0.75f);
-    // Warm daytime: plum overhead, peach horizons and golden light, at similar luminance.
-    private static readonly Keyframe Day = new(0, Rgb(94, 62, 143), Rgb(224, 141, 148), Rgb(255, 199, 131), Rgb(240, 211, 177), Rgb(171, 146, 142), 0.5f);
-    // Noon keeps clear cast shadows, with a warm rose sky and a soft amber fill.
-    private static readonly Keyframe Noon = new(0, Rgb(118, 83, 166), Rgb(238, 180, 166), Rgb(255, 221, 169), Rgb(245, 221, 183), Rgb(191, 169, 148), 0.35f);
+    // Strong warm daylight: terracotta overhead, apricot horizons and amber illumination.
+    private static readonly Keyframe Day = new(0, Rgb(132, 73, 78), Rgb(230, 151, 105), Rgb(255, 194, 110), Rgb(245, 207, 156), Rgb(182, 149, 122), 0.5f);
+    // Clear noon with honey-coloured light and distinct shadows, without a violet sky fill.
+    private static readonly Keyframe Noon = new(0, Rgb(172, 108, 94), Rgb(245, 189, 130), Rgb(255, 222, 158), Rgb(250, 219, 161), Rgb(202, 172, 137), 0.35f);
     private static readonly Keyframe Dusk = new(0, Rgb(34, 14, 78), Rgb(150, 50, 150), Rgb(255, 80, 115), Rgb(245, 90, 130), Rgb(96, 56, 134), 0.65f);
 
     private static readonly Keyframe[] Keyframes =

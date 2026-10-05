@@ -65,8 +65,9 @@ non si ricava dal codice.
   galline kraft (stesso corpo, cresta bassa, codina corta); pollo a blocchi e gallina origami bianca
   sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
 - Sole: alba alle 5, tramonto alle 19, arco simmetrico con il sole allo zenit a mezzogiorno. Giorno chiaro,
-  terreno non abbagliante e leggermente meno saturo; palette diurna più calda (luce ambrata,
-  orizzonti pesca e cielo rosa-prugna); di notte mantenere i colori intensi.
+  terreno non abbagliante; palette diurna **molto più calda**: terreno ed erba in arancio, rame
+  e oro al posto dei viola, luce ambrata e cielo terracotta/albicocca. Scaldare soltanto la luce
+  non basta all’utente; di notte mantenere i colori intensi precedenti.
 - Ombre: niente ombre dei singoli fili di erba, producono puntini che sfarfallano. Mantenerle
   per alberi, canne e steli più spessi.
 - Polli: reagire alla vicinanza con un breve spostamento di pochi metri, poi tornare calmi;
