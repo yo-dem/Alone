@@ -424,6 +424,9 @@ public static class TerrainShaders
         in float vAo;
 
         uniform float uWaterLevel;
+        uniform sampler2D uGroundHay;
+        uniform float uGroundHayEnabled;
+        uniform float uGroundHayMetres;
 
         out vec4 FragColor;
 
@@ -555,6 +558,13 @@ public static class TerrainShaders
 
             vec2 w = rockSandFor(p, slope, mid, desert);
             sandy = w.y;
+            // Neutral litter fibres on grassy tops only: no new hue, no moving noise.
+            // Mipmaps filter subpixel strands, and the detail fades before distant tiles.
+            if (uGroundHayEnabled > 0.5 && slope > 0.6 && dist < 45.0 && p.y > uWaterLevel + 1.0)
+            {
+                float detail = texture(uGroundHay, xz / uGroundHayMetres).r * 255.0 / 128.0 - 1.0;
+                grass *= 1.0 + detail * (1.0 - smoothstep(15.0, 45.0, dist));
+            }
             vec3 albedo = mix(mix(grass, sand, w.y), rock, w.x);
             return albedo * (0.75 + 0.5 * fine);
         }

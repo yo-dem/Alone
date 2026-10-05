@@ -79,6 +79,8 @@ non si ricava dal codice.
   sguardi frontali solo raramente.
 - Menu: mettere in pausa mondo, orologio e animazioni; in finestra liberare il puntatore per usare
   altre applicazioni. Dopo aver perso il focus, un clic sulla finestra riattiva i tasti del menu.
+- Prova temporanea richiesta: trama simile a fieno sulle piastrelle erbose, dello stesso colore
+  del suolo. Confrontabile con F8 o nel menu Grafica; non considerarla ancora approvata.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

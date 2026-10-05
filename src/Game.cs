@@ -135,7 +135,9 @@ public sealed class Game : IDisposable
     private enum MenuPage { Main, NewGame, Graphics, Settings }
     private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Grafica", "Settings", "Esci dal gioco"];
     private const int NewGameEntry = 0, LoadEntry = 1, GraphicsEntry = 2, SettingsEntry = 3, QuitEntry = 4;
-    private static readonly string[] GraphicsEntries = ["Sincronizzazione verticale", "Schermo intero"];
+    private static readonly string[] GraphicsEntries = ["Sincronizzazione verticale", "Schermo intero", "Trama fieno sul terreno"];
+    private bool _groundHayEnabled = Environment.GetEnvironmentVariable("ALONE_GROUND_HAY") != "0";
+    private GroundHayTexture _groundHay = null!;
     private static readonly string[] SettingsEntries = ["Salvataggio del mondo"];
     private const int SeedDigits = 9; // (any nine digits fit an int)
     private bool _panelOpen = Environment.GetEnvironmentVariable("ALONE_MENU") == "1"; // ALONE_MENU=1: open from the start
@@ -187,6 +189,7 @@ public sealed class Game : IDisposable
         SetMouseCaptured(!_panelOpen && _windowFocused);
 
         _terrainShader = new Shader(_gl, TerrainShaders.TerrainVertex, TerrainShaders.TerrainFragment);
+        _groundHay = new GroundHayTexture(_gl);
         _objectShader = new Shader(_gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
         _cubeShader = new Shader(_gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         _objectRenderer = new ObjectRenderer(_gl);
@@ -1009,6 +1012,10 @@ public sealed class Game : IDisposable
 
         _profiler.Section("terreno");
         SetWorldUniforms(_terrainShader, view * projection, eye, atmosphere, time);
+        _terrainShader.Set("uGroundHayEnabled", _groundHayEnabled ? 1f : 0f);
+        _terrainShader.Set("uGroundHay", GroundHayTexture.Unit);
+        _terrainShader.Set("uGroundHayMetres", GroundHayTexture.Metres);
+        if (_groundHayEnabled) _groundHay.Bind();
         if (On("terrain")) _terrain.Draw(view * projection);
 
         _profiler.Section("creature+blocchi");
@@ -1592,6 +1599,9 @@ public sealed class Game : IDisposable
             case Key.F10:
                 NextMonitor();
                 break;
+            case Key.F8: // temporary A/B comparison without opening the menu
+                _groundHayEnabled = !_groundHayEnabled;
+                break;
             case Key.F11:
             case Key.Enter when keyboard.IsKeyPressed(Key.AltLeft) || keyboard.IsKeyPressed(Key.AltRight):
                 SetFullscreen(_window.WindowState != WindowState.Fullscreen);
@@ -1750,8 +1760,11 @@ public sealed class Game : IDisposable
                 _save.Options.VSync = _window.VSync;
                 SaveGame.Write(_save);
                 break;
-            case MenuPage.Graphics:
+            case MenuPage.Graphics when _menuIndex == 1:
                 SetFullscreen(_window.WindowState != WindowState.Fullscreen); // not saved: the game starts windowed (for now, debugging)
+                break;
+            case MenuPage.Graphics:
+                _groundHayEnabled = !_groundHayEnabled; // temporary experiment, not saved
                 break;
             case MenuPage.Settings:
                 // Saving the world back on writes this world at once; off, the file forgets every world.
@@ -1765,7 +1778,12 @@ public sealed class Game : IDisposable
         }
     }
 
-    private bool GraphicsOn(int entry) => entry == 0 ? _window.VSync : _window.WindowState == WindowState.Fullscreen;
+    private bool GraphicsOn(int entry) => entry switch
+    {
+        0 => _window.VSync,
+        1 => _window.WindowState == WindowState.Fullscreen,
+        _ => _groundHayEnabled
+    };
 
     /// <summary>The seed being typed (Nuova partita): digits, and a minus in front.</summary>
     private void OnKeyChar(IKeyboard keyboard, char c)
@@ -1879,6 +1897,7 @@ public sealed class Game : IDisposable
         _rippleSim?.Dispose();
         _shadowMap?.Dispose();
         _terrainShader?.Dispose();
+        _groundHay?.Dispose();
         _objectShader?.Dispose();
         _objectRenderer?.Dispose();
         _grassShader?.Dispose();
