@@ -95,7 +95,25 @@ public static class GroundMaterials
         float patch = GrassNoise(x * 0.012f, z * 0.012f, 11u) * 0.75f + GrassNoise(x * 0.04f, z * 0.04f, 12u) * 0.25f;
         float shade = GrassNoise(x * 0.09f, z * 0.09f, 13u);
         // Hay dominates, with green meadows as the second most common colour.
-        var c = Vector3.Lerp(new Vector3(0.48f, 0.41f, 0.28f), new Vector3(0.22f, 0.40f, 0.16f), SmoothStep(0.56f, 0.66f, patch));
+        var c = Vector3.Lerp(new Vector3(0.46f, 0.40f, 0.32f), new Vector3(0.29f, 0.35f, 0.23f), SmoothStep(0.56f, 0.66f, patch));
+        var (island, pick) = GrassAccent(x, z, patch);
+        var accent = pick < 0.4f ? new Vector3(0.34f, 0.22f, 0.54f)
+            : pick < 0.6f ? new Vector3(0.56f, 0.20f, 0.46f)
+            : pick < 0.8f ? new Vector3(0.14f, 0.34f, 0.38f)
+            : new Vector3(0.16f, 0.32f, 0.58f);
+        c = Vector3.Lerp(c, accent, island);
+        return c * (0.85f + 0.3f * shade);
+    }
+
+    /// <summary>Strength of the bounded cosmic grass colour patch, also used to select its flowers.</summary>
+    public static float GrassAccentWeight(float x, float z)
+    {
+        float patch = GrassNoise(x * 0.012f, z * 0.012f, 11u) * 0.75f + GrassNoise(x * 0.04f, z * 0.04f, 12u) * 0.25f;
+        return GrassAccent(x, z, patch).Weight;
+    }
+
+    private static (float Weight, float Pick) GrassAccent(float x, float z, float patch)
+    {
         // One isolated, jittered colour island per 160 m cell. Its maximum radius is 44 m,
         // so neighbouring islands cannot join into continent-wide coloured bands.
         int cx = (int)MathF.Floor(x / 160f), cz = (int)MathF.Floor(z / 160f);
@@ -107,12 +125,7 @@ public static class GroundMaterials
         // The hue noise frays the boundary without growing past the maximum radius.
         float edge = distance / radius + 0.12f * (patch - 0.5f);
         float island = pick < 0.2f ? 0f : 1f - SmoothStep(0.65f, 0.94f, edge);
-        var accent = pick < 0.4f ? new Vector3(0.34f, 0.22f, 0.54f)
-            : pick < 0.6f ? new Vector3(0.56f, 0.20f, 0.46f)
-            : pick < 0.8f ? new Vector3(0.14f, 0.34f, 0.38f)
-            : new Vector3(0.16f, 0.32f, 0.58f);
-        c = Vector3.Lerp(c, accent, island);
-        return c * (0.85f + 0.3f * shade);
+        return (island, pick);
     }
 
     // Integer hashing is identical on CPU and GPU; floating hash rounding must not pick

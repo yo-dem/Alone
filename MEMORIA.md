@@ -70,6 +70,9 @@ non si ricava dal codice.
   arancioni è stata rifiutata. La richiesta successiva cambia la palette del prato:
   fieno predominante, verde come seconda tinta più comune, viola/rosa/blu/turchese
   soltanto in macchie casuali circoscritte. Erba e suolo condividono la palette.
+  Usare fieno e verde oliva smorzati come negli screenshot del 6 ottobre (07:53 e 07:54),
+  evitando giallo acceso e verde troppo saturo. Margherite e tulipani predominano sui prati
+  fieno/verdi; i fiori luminescenti si concentrano sui prati viola, rosa, ciano e simili.
   Di notte mantenere la luce e il cielo intensi precedenti.
 - Erba: ripristinata la distribuzione precedente delle altezze. La prova con erba corta
   predominante e prati alti rari è stata rifiutata; mantenere i prati ordinari, le zone corte

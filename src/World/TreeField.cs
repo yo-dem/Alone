@@ -403,9 +403,10 @@ public sealed class TreeField
         {
             var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.35f);
             float garden = _forest.Fractal(x * 0.012f + 300f, z * 0.012f - 200f, 2);
-            // The same forest noise as the trees: the thicker the wood, the more flowers.
+            // Cosmic grass patches host light gardens even outside woods; natural woods retain a few.
             float woods = Math.Clamp((Forest(x, z) - WoodsThreshold(x, z)) / 0.15f, 0f, 1f);
-            float density = Math.Clamp(garden / 0.15f, 0f, 1f) * woods;
+            float accent = GroundMaterials.GrassAccentWeight(x, z);
+            float density = Math.Clamp(garden / 0.15f, 0f, 1f) * float.Lerp(woods * 0.04f, 1f, accent);
             if (random.NextSingle() >= density * 0.8f) continue;
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
             // Each wood has its flower: irises in the indigo woods, poppies in the pink, lilies in the
@@ -419,9 +420,9 @@ public sealed class TreeField
     }
 
     /// <summary>
-    /// Flowers mixed with the grass: in the meadows, patches where one of the biome's kinds dominates
-    /// (daisies, tulips, lupins, starflowers) with a few others mixed in; under the woods, glowing
-    /// starflowers and bells; in the deserts, the odd starflower.
+    /// Flowers follow the grass palette: mostly daisies and tulips on natural meadows,
+    /// mostly glowing bells, lupins and starflowers in cosmic colour islands.
+    /// Deserts and snow retain their rare starflowers.
     /// </summary>
     // Points of a cell where a flower may grow (AddFlowers).
     private const int FlowerSamples = 70;
@@ -429,15 +430,7 @@ public sealed class TreeField
     private void AddFlowers(List<TreeInstance> list, int cx, int cz, Random random)
     {
         const float water = TerrainField.WaterLevel;
-        // The flowers born of light grow only in their gardens (AddLightGardens). Each biome has its
-        // meadow flowers (indigo: lupins and starflowers, pink: tulips and daisies, turquoise:
-        // starflowers and daisies); the deserts only the odd starflower.
-        var meadows = new[]
-        {
-            new[] { TreeModels.Decoration.Lupins, TreeModels.Decoration.Starflowers, TreeModels.Decoration.Lupins, TreeModels.Decoration.Daisies },
-            new[] { TreeModels.Decoration.Tulips, TreeModels.Decoration.Daisies, TreeModels.Decoration.Tulips, TreeModels.Decoration.Lupins },
-            new[] { TreeModels.Decoration.Starflowers, TreeModels.Decoration.Daisies, TreeModels.Decoration.Starflowers, TreeModels.Decoration.Tulips },
-        };
+        TreeModels.Decoration[] glowing = [TreeModels.Decoration.Lupins, TreeModels.Decoration.GlowBells, TreeModels.Decoration.Starflowers];
         for (int i = 0; i < FlowerSamples; i++)
         {
             var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.35f);
@@ -452,26 +445,21 @@ public sealed class TreeField
                 if (roll > (biome == SnowBiome ? 0.01f : 0.015f)) continue;
                 kind = TreeModels.Decoration.Starflowers;
             }
-            else if (Forest(x, z) > WoodsThreshold(x, z))
-            {
-                // Under the woods.
-                // Under the woods: thick with flowers, glowing starflowers and bells, and the
-                // biome's own meadow flowers among them.
-                if (roll > 0.8f) continue;
-                float pick = random.NextSingle();
-                kind = pick < 0.45f ? TreeModels.Decoration.Starflowers : pick < 0.7f ? TreeModels.Decoration.GlowBells
-                    : meadows[biome][random.Next(meadows[biome].Length)];
-            }
             else
             {
-                // Everywhere in moderation, a little thicker in patches.
+                bool woods = Forest(x, z) > WoodsThreshold(x, z);
                 float patch = _forest.Fractal(x * 0.015f + 90f, z * 0.015f - 30f, 2);
-                if (roll > 0.4f + 0.25f * Math.Clamp(patch + 0.1f, 0f, 1f)) continue;
-                var meadow = meadows[biome];
-                float species = _forest.Fractal(x * 0.008f - 70f, z * 0.008f + 55f, 2);
-                // Bands of the species noise (it mostly spans about -0.4..0.4), one per kind of flower.
-                int dominant = Math.Clamp((int)((species + 0.35f) / 0.7f * meadow.Length), 0, meadow.Length - 1);
-                kind = meadow[random.NextSingle() < 0.2f ? random.Next(meadow.Length) : dominant];
+                if (roll > (woods ? 0.8f : 0.4f + 0.25f * Math.Clamp(patch + 0.1f, 0f, 1f))) continue;
+                float accent = GroundMaterials.GrassAccentWeight(x, z);
+                if (random.NextSingle() < float.Lerp(0.06f, 0.9f, accent))
+                    kind = glowing[random.Next(glowing.Length)];
+                else
+                {
+                    // Natural meadows favour daisies and tulips, including beneath the woods.
+                    float species = _forest.Fractal(x * 0.008f - 70f, z * 0.008f + 55f, 2);
+                    float tulips = 0.5f + 0.3f * Math.Clamp(species / 0.4f, -1f, 1f);
+                    kind = random.NextSingle() < tulips ? TreeModels.Decoration.Tulips : TreeModels.Decoration.Daisies;
+                }
             }
             // Daisies, tulips and starflowers stand a little lower than the glow bells (~0.9 m on average).
             float scale = kind is TreeModels.Decoration.Daisies or TreeModels.Decoration.Tulips or TreeModels.Decoration.Starflowers
@@ -712,7 +700,8 @@ public sealed class TreeField
                     list.Add(RandomPalm(x, y, z, yaw, random));
             }
             else if (y >= water + 2f && !desert && !snowy && roll < 0.3f && _terrain.Normal(x, z, 1f).Y >= 0.75f
-                && _forest.Fractal(x * 0.02f + 40f, z * 0.02f, 2) > 0.0f)
+                && _forest.Fractal(x * 0.02f + 40f, z * 0.02f, 2) > 0.0f
+                && random.NextSingle() < float.Lerp(0.04f, 1f, GroundMaterials.GrassAccentWeight(x, z)))
             {
                 // Meadows: glowing bells, in patches.
                 list.Add(new TreeInstance(new Vector3(x, y - 0.05f, z), yaw, 0.8f + 0.6f * random.NextSingle(),
