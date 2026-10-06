@@ -22,18 +22,18 @@ public sealed unsafe class IconRenderer : IDisposable
         layout(location = 3) in float aEmissive;
         uniform mat4 uTransform; // model to screen
         uniform mat4 uTurn;      // the model's rotation, for the normals (in screen space, y down)
-        uniform float uSpread;   // outlines only (see Outline): how far each copy is moved along its normal
+        uniform float uSpread;   // outlines only (see Outline): how far each copy is moved, on the screen, the way its normal says
         out vec3 vNormal;
         out vec3 vColor;
         out float vEmissive;
         out float vAcross;
         void main()
         {
-            vAcross = aPos.x;
+            vAcross = (mat3(uTurn) * aPos).x;
             vNormal = mat3(uTurn) * aNormal;
             vColor = aColor;
             vEmissive = aEmissive;
-            gl_Position = uTransform * vec4(aPos + aNormal * uSpread, 1.0);
+            gl_Position = uTransform * vec4(aPos + (aNormal * mat3(uTurn)) * uSpread, 1.0); // (v * M: turned back into the model's space)
         }
         """;
 
@@ -44,7 +44,7 @@ public sealed unsafe class IconRenderer : IDisposable
         in float vEmissive;
         in float vAcross;
         uniform float uGlass; // 1 for glass: see-through, brighter at its edges (premultiplied alpha)
-        uniform float uFill;  // the model is itself left of this x (its own space), a dark grey shape of itself right of it
+        uniform float uFill;  // the model is itself left of this x (as it is turned on the screen), a dark grey shape of itself right of it
         uniform float uBlack; // 1: plain black (the outline drawn round a health apple)
         out vec4 FragColor;
         void main()
@@ -84,11 +84,6 @@ public sealed unsafe class IconRenderer : IDisposable
     }
 
     /// <summary>
-    /// A health apple centred on (x, y), <paramref name="size"/> pixels across, seen from the
-    /// front (turned by <paramref name="tilt"/>, in radians, while it hops): itself
-    /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
-    /// </summary>
-    /// <summary>
     /// The black outline of an apple, <paramref name="width"/> pixels wide: its shape
     /// in black moved that far eight ways (one mesh holding the eight copies, <see cref="Outline"/>:
     /// one draw), without writing depth, so the icon drawn afterwards with <see cref="DrawNeed"/>
@@ -97,12 +92,11 @@ public sealed unsafe class IconRenderer : IDisposable
     public void DrawNeedOutline(float x, float y, float size, float tilt, float width)
     {
         var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
-        // (The copies are OutlineReach apart in the model's space: scaled here to the width asked for.)
-        float reach = width / (size * OutlineReach);
         var (vao, _, vertices) = _appleOutline;
         _shader.Set("uBlack", 1f);
         _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
-        _shader.Set("uSpread", reach);
+        _shader.Set("uTurn", turn);
+        _shader.Set("uSpread", width / size);
         _gl.DepthMask(false);
         _gl.BindVertexArray(vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
@@ -111,19 +105,22 @@ public sealed unsafe class IconRenderer : IDisposable
         _shader.Set("uSpread", 0f);
     }
 
-    private const float NeedTurnY = 0f, NeedTurnX = 0f, OutlineReach = 1f; // seen from the front (a little in profile was tried)
+    // The apples are the inventory's fruit, standing still at three quarters and seen a little
+    // from above, so three of their sides show (seen from the front they looked flat).
+    private const float NeedTurnY = 0.5f, NeedTurnX = 0.45f;
+    // Half the width of the apple turned so, in its own units: where the fill starts and ends.
+    private const float NeedHalfWidth = 0.54f;
 
     // Eight copies of a model in one mesh, each carrying in its normal which way it is moved (a
-    // unit step on the screen, turned back into the model's space for the icons' usual tilt): the
-    // vertex shader adds uSpread times it to the position.
+    // unit step on the screen): the vertex shader turns it back into the model's space and adds
+    // uSpread times it to the position.
     private static List<float> Outline(List<float> model)
     {
-        Matrix4x4.Invert(Matrix4x4.CreateRotationY(NeedTurnY) * Matrix4x4.CreateRotationX(NeedTurnX), out var back);
         var mesh = new List<float>(model.Count * 8);
         for (int i = 0; i < 8; i++)
         {
             float a = i * MathF.Tau / 8;
-            var step = Vector3.TransformNormal(new Vector3(MathF.Cos(a), MathF.Sin(a), 0f), back) * OutlineReach;
+            var step = new Vector3(MathF.Cos(a), MathF.Sin(a), 0f);
             for (int v = 0; v < model.Count; v += FloatsPerVertex)
             {
                 mesh.Add(model[v]); mesh.Add(model[v + 1]); mesh.Add(model[v + 2]);
@@ -134,13 +131,18 @@ public sealed unsafe class IconRenderer : IDisposable
         return mesh;
     }
 
+    /// <summary>
+    /// A health apple centred on (x, y), its model <paramref name="size"/> pixels a unit, at three
+    /// quarters (turned by <paramref name="tilt"/>, in radians, while it hops): itself
+    /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
+    /// </summary>
     public void DrawNeed(float x, float y, float size, float fill, float tilt)
     {
         _shader.Set("uBlack", 0f);
         var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
         _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
         _shader.Set("uTurn", turn);
-        _shader.Set("uFill", fill >= 1f ? 10f : fill - 0.5f);
+        _shader.Set("uFill", fill >= 1f ? 10f : (2f * fill - 1f) * NeedHalfWidth);
         var (vao, _, vertices) = _apple;
         _gl.BindVertexArray(vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);

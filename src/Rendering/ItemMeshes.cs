@@ -103,19 +103,19 @@ internal static class ItemMeshes
                 // A round fruit of light: a 4×4×4 cube of voxels without its corners, coral glowing
                 // warmer toward the top, a dark stalk and a small teal leaf.
                 var skin = new Vector3(0.95f, 0.33f, 0.30f);
-                const float size = 0.2f;
+                const float size = FruitVoxel;
                 for (int y = 0; y < 4; y++)
                 for (int z = 0; z < 4; z++)
                 for (int x = 0; x < 4; x++)
                 {
                     int ends = (x is 0 or 3 ? 1 : 0) + (y is 0 or 3 ? 1 : 0) + (z is 0 or 3 ? 1 : 0);
                     if (ends == 3) continue;
-                    var min = new Vector3(x - 2, y - 2, z - 2) * size + new Vector3(0, -0.06f, 0);
+                    var min = new Vector3(x - 2, y - 2, z - 2) * size + new Vector3(0, -FruitDrop, 0);
                     float up = y / 3f;
                     m.Box(min, min + new Vector3(size), skin * (0.75f + 0.35f * up) * ((x + y + z) % 2 == 0 ? 1f : 0.93f), 0.25f + 0.2f * up);
                 }
-                m.Box(new Vector3(-0.04f, 0.32f, -0.04f), new Vector3(0.04f, 0.5f, 0.04f), new Vector3(0.24f, 0.15f, 0.2f));
-                m.Box(new Vector3(0.04f, 0.4f, -0.07f), new Vector3(0.3f, 0.46f, 0.07f), new Vector3(0.2f, 0.75f, 0.66f), 0.3f);
+                m.Box(FruitStalk.Min, FruitStalk.Max, new Vector3(0.24f, 0.15f, 0.2f));
+                m.Box(FruitLeaf.Min, FruitLeaf.Max, new Vector3(0.2f, 0.75f, 0.66f), 0.3f);
                 break;
             }
             default:
@@ -303,74 +303,27 @@ internal static class ItemMeshes
         }
     }
 
-    // The health apple as pixel art: X body, H glint, S stalk, L leaf. Rows from the top.
-    private static readonly string[] ApplePixels =
-    [
-        ".....LL..",
-        "....SLL..",
-        ".XXXSXXX.",
-        "XXXXXXXXX",
-        "XHHXXXXXX",
-        "XHXXXXXXX",
-        "XXXXXXXXX",
-        ".XXXXXXX.",
-        "..XX.XX..",
-    ];
+    // The fruit's voxels, how far its ball hangs below the middle (room for the stalk), its stalk and its leaf.
+    private const float FruitVoxel = 0.2f, FruitDrop = 0.06f;
+    private static readonly (Vector3 Min, Vector3 Max) FruitStalk = (new(-0.04f, 0.32f, -0.04f), new(0.04f, 0.5f, 0.04f));
+    private static readonly (Vector3 Min, Vector3 Max) FruitLeaf = (new(0.04f, 0.4f, -0.07f), new(0.3f, 0.46f, 0.07f));
 
-    /// <summary>The health apple: coral like the fruit of the trees, with a stalk and a teal leaf.</summary>
-    public static List<float> Apple() => Relief(ApplePixels, c => c switch
-    {
-        'H' => new Vector3(1f, 0.72f, 0.60f),
-        'S' => new Vector3(0.42f, 0.27f, 0.24f),
-        'L' => new Vector3(0.22f, 0.78f, 0.66f),
-        _ => new Vector3(0.96f, 0.34f, 0.28f),
-    });
+    /// <summary>The health apple: the fruit itself, as it is held and shown in the inventory.</summary>
+    public static List<float> Apple() => Item(Resource.Fruit);
 
     /// <summary>
-    /// The plain shape of the apple, for its outline: one box for each run of
-    /// pixels along a row, as thick as the relief at its edge, so the rim is even all round (a tenth of the vertices).
+    /// The plain shape of the apple, for its outline: the ball of voxels without its corners is
+    /// three slabs crossing, plus the stalk and the leaf (a tenth of the vertices).
     /// </summary>
-    public static List<float> AppleShape() => Shape(ApplePixels);
-
-    private static List<float> Shape(string[] rows)
+    public static List<float> AppleShape()
     {
         var m = new MeshBuilder();
-        int w = rows[0].Length, h = rows.Length;
-        float size = 1f / Math.Max(w, h), half = size * (ReliefBase + ReliefStep);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w;)
-            {
-                if (rows[y][x] == '.') { x++; continue; }
-                int end = x;
-                while (end < w && rows[y][end] != '.') end++;
-                m.Box(new Vector3((x - w / 2f) * size, (h / 2f - y - 1) * size, -half), new Vector3((end - w / 2f) * size, (h / 2f - y) * size, half), Vector3.Zero);
-                x = end;
-            }
-        return m.Vertices;
-    }
-
-    private const float ReliefBase = 0.5f, ReliefStep = 0.55f;
-
-    // Pixel art pushed into relief: a box per pixel, centred on the origin and one unit across,
-    // thicker and lighter the farther the pixel is from the edge of the drawing (so the shape bulges
-    // like a cushion, seen from the front too), each row a touch darker toward the bottom.
-    private static List<float> Relief(string[] rows, Func<char, Vector3> color)
-    {
-        var m = new MeshBuilder();
-        int w = rows[0].Length, h = rows.Length;
-        float size = 1f / Math.Max(w, h);
-        bool Filled(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && rows[y][x] != '.';
-        for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-        {
-            if (!Filled(x, y)) continue;
-            // How many pixels in from the edge (1 on the outline, up to 3).
-            int depth = 1;
-            while (depth < 3 && Enumerable.Range(-depth, 2 * depth + 1).All(dy => Enumerable.Range(-depth, 2 * depth + 1).All(dx => Filled(x + dx, y + dy)))) depth++;
-            float half = size * (ReliefBase + ReliefStep * depth);
-            var min = new Vector3((x - w / 2f) * size, (h / 2f - y - 1) * size, -half);
-            m.Box(min, min + new Vector3(size, size, 2 * half), color(rows[y][x]) * (1f - 0.22f * y / h) * (0.76f + 0.12f * depth));
-        }
+        float full = 2 * FruitVoxel, inner = FruitVoxel;
+        var drop = new Vector3(0, FruitDrop, 0);
+        foreach (var half in (ReadOnlySpan<Vector3>)[new(inner, full, full), new(full, inner, full), new(full, full, inner)])
+            m.Box(-half - drop, half - drop, Vector3.Zero);
+        m.Box(FruitStalk.Min, FruitStalk.Max, Vector3.Zero);
+        m.Box(FruitLeaf.Min, FruitLeaf.Max, Vector3.Zero);
         return m.Vertices;
     }
 

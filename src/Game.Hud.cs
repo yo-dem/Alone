@@ -67,7 +67,7 @@ public sealed partial class Game
 
     private void DrawHealth(int width, int height, int s)
     {
-        float size = 15 * s, pitch = 18 * s, y = height - 14 * s;
+        float size = 14 * s, pitch = 19 * s, y = height - 14 * s;
         float per = Vitals.Max / NeedIcons;
         float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
         for (int i = 0; i < NeedIcons; i++)
