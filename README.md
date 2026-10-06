@@ -74,14 +74,16 @@ terra.
 
 ## Sopravvivere
 
-In basso al centro ci sono dieci cuori, la **salute**, e dieci mele, la **fame**, in rilievo: si svuotano da destra man mano che calano e fanno un saltello quando cambiano. La fame cala
-piano col tempo, più in fretta correndo o nuotando; da sazi la salute torna da sola, a digiuno se ne va.
-Cadere da più di quattro metri fa male, da molto in alto uccide. Si mangia la **frutta**: alcuni alberi a
-chioma larga, alberelli e arbusti portano frutti luminosi color corallo sotto la chioma; un colpo breve
-(tasto sinistro per un attimo) li fa cadere senza abbattere l'albero, e ricrescono dopo una decina di
-minuti. Col frutto in mano, il tasto destro lo mangia. Se la salute finisce si lascia a terra metà dei
-materiali, da tornare a prendere, e ci si risveglia al punto di partenza. In volo (F, per il debug) fame
-e cadute non contano.
+In basso al centro ci sono dieci **mele**, che rappresentano la salute: si svuotano da destra
+quando il personaggio si fa male e fanno un saltello quando cambiano. La salute non cala col
+tempo e non torna da sola. Cadere da più di quattro metri fa male, da molto in alto uccide.
+Si mangia la **frutta** per curarsi: alcuni alberi a chioma larga, alberelli e arbusti portano
+frutti luminosi color corallo sotto la chioma; un colpo breve (tasto sinistro per un attimo)
+li fa cadere senza abbattere l'albero, e ricrescono dopo una decina di minuti. Col frutto in
+mano, il tasto destro lo mangia e recupera 20 punti di salute. In futuro anche le erbe
+medicinali potranno curare. Se la salute finisce si lascia a terra metà dei materiali, da
+tornare a prendere, e ci si risveglia al punto di partenza. In volo (F, per il debug) le
+cadute non fanno danni.
 
 ## Avvio
 
@@ -140,7 +142,7 @@ src/
     Debris.cs             schegge e cubetti di materiale: volano, rimbalzano, vengono attirati e raccolti
     Blocks.cs             blocchi da costruzione: posa, collisioni, mira, erba tolta e ricresciuta, cosa sta sotto un tetto
     SaveGame.cs           salvataggio (inventario, costruzioni, cose rotte, cubetti a terra)
-    Vitals.cs             salute e fame
+    Vitals.cs             salute
     Fruits.cs             i frutti sugli alberi: quali, dove, quando ricrescono
   Rendering/
     TerrainRenderer.cs    tessere del terreno con livelli di dettaglio, costruite in background
@@ -178,7 +180,7 @@ src/
 dotnet run --project tests/Alone.Checks
 ```
 
-prova senza finestra le regole del gioco (mondo deterministico dal seme, inventario, salute e fame,
+prova senza finestra le regole del gioco (mondo deterministico dal seme, inventario, salute,
 menu, salvataggio, raccolta e semina). La documentazione tecnica per chi lavora al codice è in
 `CLAUDE.md` e `docs/engine/`.
 

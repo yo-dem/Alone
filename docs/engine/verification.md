@@ -38,3 +38,7 @@ Bounded Windows captures at about 08:15, 12:15, 16:45 and 18:15 showed a blue da
 ## Thicker health outline
 
 A bounded Windows screenshot at 65 health and 45 hunger confirmed the thicker black health-bar outline over bright grass; the pink fill and ten divisions remained visible. `dotnet build` and `dotnet run --project tests/Alone.Checks` passed. FPS comparison was omitted at the user's request.
+
+## Health only
+
+A bounded Windows screenshot with `ALONE_HEALTH=65` showed six full apples, one partly filled apple and three empty apples at the bottom centre, with no bar. Headless checks covered time without health drift, injury, fruit healing and its cap, death, revival, interaction consumption and loading an older save containing `Hunger`; all passed, as did `dotnet build`. FPS measurements were omitted at the user's request.

@@ -12,7 +12,7 @@ public sealed class SaveData
     /// <summary>The inventory's slots (null: empty); null for a new game.</summary>
     public List<SlotSave?>? Slots { get; set; }
     public GameOptions Options { get; set; } = new();
-    /// <summary>The player's health and hunger (null: a fresh start, both full).</summary>
+    /// <summary>The player's health (null: a fresh start at full health).</summary>
     public VitalsSave? Vitals { get; set; }
     /// <summary>What the player changed in the world; null for a fresh one.</summary>
     public WorldSave? World { get; set; }

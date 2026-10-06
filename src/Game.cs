@@ -85,13 +85,12 @@ public sealed partial class Game : IDisposable
 
     // What the player does with their hands (aiming, breaking, placing, sowing): made with each world.
     private Interaction _hands = null!;
-    // Health and hunger (kept from world to world, reset by a new game), and the fruit on this world's trees.
+    // Health (kept from world to world, reset by a new game), and the fruit on this world's trees.
     private readonly Vitals _vitals = new();
     private Fruits _fruits = null!;
     private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
-    private const float EffortSpeed = 7f; // faster than this on foot is running (hunger grows faster), like swimming
 
     // Short messages over the crosshair ("+4 Legno"), and the swing of the hand while walking.
     private readonly List<(string Text, Vector4 Color, double Until)> _toasts = new();
@@ -189,8 +188,9 @@ public sealed partial class Game : IDisposable
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Slots is { } slots) _inventory.Load(slots);
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
-        // Debug (ALONE_VITALS=health,hunger): starts with those.
-        if (ParsePosition(Environment.GetEnvironmentVariable("ALONE_VITALS")) is { } needs) _vitals.Load(new VitalsSave(needs.X, needs.Y));
+        // Debug (ALONE_HEALTH=60): start injured, without changing the save.
+        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
+            _vitals.Load(new VitalsSave(health));
         // For now, while building is being tried out: exactly TestStock of everything at every start.
         foreach (var resource in Enum.GetValues<Resource>())
         {
@@ -324,22 +324,23 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>
-    /// Hunger and health move on: hunger faster running or swimming, a hard landing hurts. Not in
-    /// flight (a debugging aid: no needs and no falls) nor during the opening.
+    /// The damage flash fades; a hard landing hurts. Debug flight has no fall damage.
     /// </summary>
     private void UpdateVitals(float dt)
     {
-        if (_player.Flying || !IntroOver) return;
-        float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
-        _vitals.Update(dt, speed > EffortSpeed || (_player.Swimming && speed > 1f) ? 1f : 0f);
+        if (!IntroOver) return;
+        _vitals.Update(dt);
+        if (_player.Flying) return;
+        float healthBefore = _vitals.Health;
         _vitals.Land(_player.Impact);
+        if (_vitals.Health != healthBefore) _dirty = true;
         if (_vitals.Dead) Die();
     }
 
     /// <summary>
     /// Dying: half of every material carried (at most <see cref="DeathDropMax"/> of each) is left
     /// where the player fell, as cubes to go back for, and the player wakes up where the game
-    /// starts, half healthy and half fed, the screen coming back from black.
+    /// starts at half health, the screen coming back from black.
     /// </summary>
     private void Die()
     {
@@ -804,7 +805,7 @@ public sealed partial class Game : IDisposable
             ? (_menu.InputActive ? "" : " | clicca per usare il menu")
             : (_mouseCaptured ? "" : " | clicca per giocare");
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | salute {_vitals.Health:0} fame {_vitals.Hunger:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }

@@ -18,7 +18,7 @@ var checks = new List<(string Name, Action Run)>
     ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
     ("inventario: pile, barattoli da 100, prelievi", Checks.InventoryStacks),
-    ("bisogni: fame, digiuno, cibo, cadute, risveglio", Checks.VitalsRules),
+    ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -144,47 +144,37 @@ static class Checks
     public static void VitalsRules()
     {
         var v = new Vitals();
-        for (int i = 0; i < 600; i++) v.Update(1f, 0f);
-        Near(v.Hunger, Vitals.Max * (1f - 600f / Vitals.HungerSeconds), 0.5f, "fame dopo 10 minuti da fermo");
-        var runner = new Vitals();
-        for (int i = 0; i < 600; i++) runner.Update(1f, 1f);
-        Require(runner.Hunger < v.Hunger - 20f, "correre non mette più fame");
-        Near(v.Health, Vitals.Max, 0.01f, "salute da sazi");
+        v.Update(2400f);
+        Near(v.Health, Vitals.Max, 0.01f, "la salute cala da sola");
+        v.Damage(35f);
+        Near(v.Health, 65f, 0.01f, "il danno non riduce la salute");
+        Require(v.Hurt == 1f, "il colpo non si vede");
+        v.Update(2400f);
+        Near(v.Health, 65f, 0.01f, "la salute cambia col tempo");
+        Require(v.Hurt == 0f, "l'effetto del colpo non svanisce");
 
-        // Starving: health goes, slowly, to death.
-        var starving = new Vitals();
-        starving.Load(new VitalsSave(100f, 0f));
-        for (int i = 0; i < Vitals.StarveSeconds - 5; i++) starving.Update(1f, 0f);
-        Require(!starving.Dead && starving.Health < 5f, $"a digiuno la salute è {starving.Health}");
-        for (int i = 0; i < 10; i++) starving.Update(1f, 0f);
-        Require(starving.Dead, "non si muore di fame");
-        Require(!starving.Eat(), "si mangia da morti");
-        starving.Revive();
-        Require(starving.Health == Vitals.Max / 2 && starving.Hunger == Vitals.Max / 2, "risveglio non a metà");
+        Require(v.Eat(), "non si riesce a mangiare da feriti");
+        Near(v.Health, 65f + Vitals.FruitHealth, 0.01f, "il frutto non cura");
+        Require(v.Eat() && v.Health == Vitals.Max, "il frutto supera la salute massima");
+        Require(!v.Eat(), "si mangia a salute piena");
+        v.Load(new VitalsSave(99.5f));
+        Require(v.Eat() && v.Health == Vitals.Max, "non si cura una ferita piccola");
 
-        // Food, and healing when fed.
-        var hurt = new Vitals();
-        hurt.Load(new VitalsSave(40f, 45f));
-        hurt.Update(60f, 0f);
-        Near(hurt.Health, 40f, 0.01f, "si guarisce con poca fame in corpo");
-        Require(hurt.Eat() && hurt.Hunger > 60f && hurt.Health > 40f, "un frutto non nutre");
-        hurt.Update(60f, 0f);
-        Require(hurt.Health > 60f, "da sazi non si guarisce");
-        var full = new Vitals();
-        Require(!full.Eat(), "si mangia da sazi");
-
-        // Falls.
         var faller = new Vitals();
         faller.Land(Vitals.SafeLanding - 1f);
         Require(faller.Health == Vitals.Max && faller.Hurt == 0f, "un atterraggio dolce fa male");
         faller.Land(Vitals.SafeLanding + 5f);
         Near(faller.Health, Vitals.Max - 5f * Vitals.FallDamage, 0.01f, "danno da caduta");
-        Require(faller.Hurt == 1f, "il colpo non si vede");
         faller.Land(60f);
-        Require(faller.Dead, "una caduta enorme non uccide");
+        Require(faller.Dead && !faller.Eat(), "si mangia da morti");
+        faller.Revive();
+        Require(faller.Health == Vitals.Max / 2, "risveglio non a metà salute");
+
         var loaded = new Vitals();
-        loaded.Load(new VitalsSave(0f, 30f));
-        Require(!loaded.Dead, "un salvataggio da morti non si risveglia");
+        loaded.Load(new VitalsSave(0f));
+        Require(!loaded.Dead && loaded.Health == Vitals.Max / 2, "un salvataggio da morti non si risveglia");
+        loaded.Load(new VitalsSave(40f));
+        Near(loaded.Health, 40f, 0.01f, "la salute salvata non torna");
     }
 
     public static void FallsHurt()
@@ -264,7 +254,7 @@ static class Checks
         {
             Seed = 99,
             Slots = [new SlotSave(Resource.Fruit, 3), null],
-            Vitals = new VitalsSave(61f, 27f),
+            Vitals = new VitalsSave(61f),
             World = new WorldSave
             {
                 Blocks = [new BlockSave(Resource.Glass, 1, 2, 3)],
@@ -274,7 +264,9 @@ static class Checks
         };
         data.Options.SaveWorld = false;
         var back = JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(data))!;
-        Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld, "seme, bisogni o opzioni persi");
+        Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld, "seme, salute o opzioni persi");
+        var previous = JsonSerializer.Deserialize<SaveData>("""{"Vitals":{"Health":61,"Hunger":27}}""")!;
+        Require(previous.Vitals?.Health == 61f, "la salute di un salvataggio con fame non si legge");
         Require(back.Slots![0] == data.Slots[0] && back.Slots[1] is null, "borsa persa");
         Require(back.World!.Blocks[0] == data.World.Blocks[0] && back.World.PickedFruit[0] == data.World.PickedFruit[0]
             && back.World.Drops[0] == data.World.Drops[0], "mondo perso");
@@ -366,9 +358,9 @@ static class Checks
         // Eating the fruit in hand (not when full).
         bag.Add(Resource.Fruit, 2);
         Require(hands.RightClick(At(eye, trunk, Resource.Fruit)) is null && bag.Count(Resource.Fruit) == 2 && hands.BalkedAt == time, "si mangia da sazi");
-        vitals.Load(new VitalsSave(50f, 40f));
+        vitals.Load(new VitalsSave(50f));
         hands.RightClick(At(eye, trunk, Resource.Fruit));
-        Require(bag.Count(Resource.Fruit) == 1 && vitals.Hunger == 40f + Vitals.FruitHunger && hands.ThrownAt == time, "il frutto non si mangia");
+        Require(bag.Count(Resource.Fruit) == 1 && vitals.Health == 50f + Vitals.FruitHealth && hands.ThrownAt == time, "il frutto non cura");
         Require(blocks.Count == 0, "un frutto è stato posato come blocco");
 
         // Placing a block on the ground aimed at, and breaking it again.

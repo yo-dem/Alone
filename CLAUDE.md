@@ -10,7 +10,7 @@ The user's standing rules and tastes (reply in Italian, commit after every task 
 
 Alone: an exploration and survival game with smooth, dreamlike, cosmic landscapes (violet/indigo/magenta, bioluminescence, a galaxy in the night sky; hay and olive meadows by day), in C# / .NET 10 with Silk.NET 2.23 (windowing, input, OpenGL). One procedural world from a seed, five biomes that blend (desert, prairie, hills, islands, snow), layered terrain of 2 m tiles in 0.5 m steps, 1 m building blocks, a 20-minute day. Units are metres; Y is up. It targets Windows, Linux and macOS: keep the GL context at **3.3 core + forward-compatible** and avoid platform-specific APIs. In-game strings and README are in Italian; code, comments and these docs in English.
 
-Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, hunger, fruit, death); the next stages are not started. The earlier history is in the repository yo-dem/Mine.
+Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, fruit, death); the next stages are not started. The earlier history is in the repository yo-dem/Mine.
 
 ## Commands
 
@@ -34,7 +34,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
 | Aiming, breaking, placing, sowing, eating | `src/Interaction.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
-| Health, hunger, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
+| Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Inventory, blocks, spires, debris, save file | `World/Inventory.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Terrain shape, biomes, ground colours | `World/TerrainField.cs`, `GroundMaterials.cs` | `docs/engine/world.md` |
 | Terrain, shaders, sky, clouds, shadows, post | `Rendering/TerrainRenderer.cs`, `TerrainShaders.cs`, `SkyRenderer.cs`, `ShadowMap.cs`, `PostProcess.cs` | `rendering.md` |

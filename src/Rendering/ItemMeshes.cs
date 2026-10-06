@@ -303,19 +303,7 @@ internal static class ItemMeshes
         }
     }
 
-    // The hearts and apples of the interface (health and hunger), as pixel art: X body, H its
-    // glint, S the apple's stalk, L its leaf. Rows from the top.
-    private static readonly string[] HeartPixels =
-    [
-        ".XX...XX.",
-        "XHHX.XXXX",
-        "XHXXXXXXX",
-        "XXXXXXXXX",
-        ".XXXXXXX.",
-        "..XXXXX..",
-        "...XXX...",
-        "....X....",
-    ];
+    // The health apple as pixel art: X body, H glint, S stalk, L leaf. Rows from the top.
     private static readonly string[] ApplePixels =
     [
         ".....LL..",
@@ -329,10 +317,7 @@ internal static class ItemMeshes
         "..XX.XX..",
     ];
 
-    /// <summary>The heart of the health row: pink, one unit across, in relief (see <see cref="Relief"/>).</summary>
-    public static List<float> Heart() => Relief(HeartPixels, c => c == 'H' ? new Vector3(1f, 0.74f, 0.88f) : new Vector3(1f, 0.30f, 0.60f));
-
-    /// <summary>The apple of the hunger row: coral like the fruit of the trees, with a stalk and a teal leaf.</summary>
+    /// <summary>The health apple: coral like the fruit of the trees, with a stalk and a teal leaf.</summary>
     public static List<float> Apple() => Relief(ApplePixels, c => c switch
     {
         'H' => new Vector3(1f, 0.72f, 0.60f),
@@ -342,10 +327,9 @@ internal static class ItemMeshes
     });
 
     /// <summary>
-    /// The plain shapes of the heart and the apple, for their outlines: one box for each run of
+    /// The plain shape of the apple, for its outline: one box for each run of
     /// pixels along a row, as thick as the relief at its edge, so the rim is even all round (a tenth of the vertices).
     /// </summary>
-    public static List<float> HeartShape() => Shape(HeartPixels);
     public static List<float> AppleShape() => Shape(ApplePixels);
 
     private static List<float> Shape(string[] rows)

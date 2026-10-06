@@ -39,22 +39,21 @@ Cosa aggiunge il gioco al mondo:
 
 ## Sopravvivenza
 
-### Bisogni
+### Salute
 
-| Bisogno | Cala con | Si recupera con | Se si esaurisce |
+| Risorsa | Cala con | Si recupera con | Se si esaurisce |
 |---|---|---|---|
-| **Salute** | colpi delle creature, cadute, freddo estremo | riposo al riparo, fiori luminosi, cibo | si muore |
-| **Fame** | il tempo (lentamente), lo sforzo (corsa, nuoto) | frutti, pesci, radici | la salute cala piano |
+| **Salute** | colpi delle creature, cadute, freddo estremo | frutti; in futuro erbe mediche e altre cure | si muore |
 
-Due sole barre all'inizio. La sete si può aggiungere in seguito (l'acqua c'è ovunque: forse
-non serve). L'HUD le mostra in modo discreto, nello stile dell'inventario (5×7 pixel, rosa).
+La salute non cala col tempo né si rigenera da sola. All'inizio soltanto i frutti la
+ripristinano; l'HUD la mostra con dieci mele al centro in basso, senza altre barre.
 
 ### Cibo e cure
 
 - **Frutti** sugli alberi e sui cespugli (da raccogliere senza abbattere: un nuovo modo di
   "colpire" un albero), che ricrescono col tempo.
 - **Pesci** dei laghi: si pescano (prima versione semplice: avvicinarsi in acqua e prenderli).
-- **Fiori luminosi** come medicina: i fiori nati dalla luce (iris, papaveri, gigli) curano.
+- **Erbe mediche e fiori luminosi** come medicine future: potranno curare.
 - In seguito: cucinare vicino a un fuoco, coltivare (i semi e la semina ci sono già).
 
 ### Riparo e clima
@@ -122,7 +121,7 @@ rifare, mentre animazioni, audio e rete sono pezzi delimitati da aggiungere.
 ## Morte e risveglio
 
 - Si muore quando la salute finisce.
-- Ci si risveglia al proprio letto (o, se non c'è, al punto di partenza), con salute e fame a metà.
+- Ci si risveglia al proprio letto (o, se non c'è, al punto di partenza), con salute a metà.
 - Una parte di ciò che si portava resta dove si è morti, in un mucchietto luminoso da andare a
   riprendere; il resto si conserva. Quanto si perde è da bilanciare.
 
@@ -164,7 +163,7 @@ Cooperativa: un giocatore ospita la partita (fa da server), gli altri si collega
 - **Il mondo non si trasmette**: è deterministico dal seme, ognuno lo genera uguale. Si
   scambiano solo i cambiamenti, gli stessi che il salvataggio già registra (blocchi, scavato,
   erba strappata e piantata, cose raccolte, canne piantate, materiali a terra).
-- **Il server decide** salute, fame, creature, meteo e ora del giorno; i giocatori mandano le
+- **Il server decide** salute, creature, meteo e ora del giorno; i giocatori mandano le
   proprie azioni e ricevono lo stato.
 - **Gli altri giocatori** si vedono come figure luminose stilizzate, coerenti con le creature e
   senza animazioni pesanti.
@@ -188,10 +187,10 @@ una libreria portabile (Windows, Linux, macOS), per esempio OpenAL tramite Silk.
 
 Ognuna giocabile, ognuna con un commit e una misura.
 
-1. **Bisogni di base** (in parte fatta, in forma minima: salute e fame con due barre, frutti da
+1. **Salute e cure** (in parte fatta, in forma minima: salute con dieci mele, frutti da
    scuotere dagli alberi, cadute, morte con metà dei materiali lasciata a terra e risveglio alla
-   partenza; mancano pesci, fiori che curano, freddo, letto). Salute e fame (stato del giocatore, HUD), cibo (frutti sugli alberi e
-   sui cespugli, pesci), cura (fiori luminosi), morte e risveglio.
+   partenza; mancano pesci, erbe mediche, freddo, letto). Salute (stato del giocatore, HUD), cibo
+   (frutti sugli alberi e sui cespugli, pesci), cure future, morte e risveglio.
    Tocca: `Player`, `Game` (HUD, raccolta), `TreeField`/`TreeModels` (frutti), `Creatures` (pesca),
    `SaveGame` (stato del giocatore).
 2. **La notte e i fantasmi.** Le prime creature, la luce come difesa (raggio delle luci, lampo di
@@ -211,7 +210,6 @@ venire alla tappa 1 con una salute minima.
 ## Questioni aperte
 
 - Quanto si perde morendo, e quanto dura la notte rispetto al giorno ora che è pericolosa.
-- La sete: serve o basta la fame?
 - Il clima: quanto pesa il freddo, e se il caldo del deserto fa qualcosa.
 - Il "lampo" di cristallo: unica difesa attiva o anche un attrezzo da brandire?
 - Come si trovano i relitti: visibili da lontano (una luce, una sagoma), indizi, o esplorando.

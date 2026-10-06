@@ -112,13 +112,13 @@ non si ricava dal codice.
   piastrella sottostante devono condividere il colore, variando solo le sfumature.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
   l'ha ancora provata né approvata nei dettagli): dieci mele tridimensionali, ombreggiate e
-  frontali al centro in basso per la fame, con un saltello quando cambiano stato e l'interno grigio
-  scuro da vuote. Subito sotto, una barra graduata con bordo nero molto grosso per la salute: niente cuoricini. L'utente ha
-  rifiutato i due vassoi negli angoli superiori e preferisce la collocazione precedente in basso.
-  Le prime due file di cuori e mele col bordo nero largo ricordavano troppo Minecraft; le due barre
-  sottili originarie non erano abbastanza chiare. Frutti corallo sotto la chioma di un albero su tre:
-  un colpo breve li fa cadere, tasto destro per mangiare; morte con metà dei materiali a terra e
-  risveglio alla partenza. Numeri e aspetto restano da tarare con l'utente.
+  frontali al centro in basso rappresentano soltanto la salute, con un saltello quando cambiano
+  stato e l'interno grigio scuro da vuote. Nessuna barra, cuoricino o valore separato di fame.
+  La salute non cala col tempo né si rigenera da sola: diminuisce per danni e si ripristina
+  mangiando frutti; in futuro potranno esserci erbe mediche e altre cure. L'utente ha rifiutato
+  i vassoi negli angoli, le due file in basso troppo simili a Minecraft e la barra della salute.
+  Frutti corallo sotto la chioma di un albero su tre: un colpo breve li fa cadere, tasto destro
+  per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

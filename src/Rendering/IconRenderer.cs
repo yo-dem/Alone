@@ -45,7 +45,7 @@ public sealed unsafe class IconRenderer : IDisposable
         in float vAcross;
         uniform float uGlass; // 1 for glass: see-through, brighter at its edges (premultiplied alpha)
         uniform float uFill;  // the model is itself left of this x (its own space), a dark grey shape of itself right of it
-        uniform float uBlack; // 1: plain black (the outline drawn round a heart or an apple)
+        uniform float uBlack; // 1: plain black (the outline drawn round a health apple)
         out vec4 FragColor;
         void main()
         {
@@ -69,11 +69,8 @@ public sealed unsafe class IconRenderer : IDisposable
     private readonly Shader _shader;
     private readonly (uint Vao, uint Vbo, int Count)[] _models;
     private readonly (uint Vao, uint Vbo, int Count)?[] _glass; // see-through parts (ItemMeshes.GlassOf)
-    private readonly (uint Vao, uint Vbo, int Count)[] _needs;  // the heart and the apple
-    private readonly (uint Vao, uint Vbo, int Count)[] _needOutlines; // and their outlines (Outline)
-
-    /// <summary>The icons of the player's needs (<see cref="DrawNeed"/>).</summary>
-    public enum Need { Heart, Apple }
+    private readonly (uint Vao, uint Vbo, int Count) _apple;
+    private readonly (uint Vao, uint Vbo, int Count) _appleOutline;
 
     public IconRenderer(GL gl)
     {
@@ -82,27 +79,27 @@ public sealed unsafe class IconRenderer : IDisposable
         // Per material and jar level (only the seeds' jars change with it).
         _models = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _glass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
-        _needs = [Upload(ItemMeshes.Heart()), Upload(ItemMeshes.Apple())];
-        _needOutlines = [Upload(Outline(ItemMeshes.HeartShape())), Upload(Outline(ItemMeshes.AppleShape()))];
+        _apple = Upload(ItemMeshes.Apple());
+        _appleOutline = Upload(Outline(ItemMeshes.AppleShape()));
     }
 
     /// <summary>
-    /// A heart or an apple centred on (x, y), <paramref name="size"/> pixels across, seen from the
+    /// A health apple centred on (x, y), <paramref name="size"/> pixels across, seen from the
     /// front (turned by <paramref name="tilt"/>, in radians, while it hops): itself
     /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
     /// </summary>
     /// <summary>
-    /// The black outline of a heart or an apple, <paramref name="width"/> pixels wide: its shape
+    /// The black outline of an apple, <paramref name="width"/> pixels wide: its shape
     /// in black moved that far eight ways (one mesh holding the eight copies, <see cref="Outline"/>:
     /// one draw), without writing depth, so the icon drawn afterwards with <see cref="DrawNeed"/>
     /// covers all but the rim. Draw every outline of a row before its icons.
     /// </summary>
-    public void DrawNeedOutline(Need need, float x, float y, float size, float tilt, float width)
+    public void DrawNeedOutline(float x, float y, float size, float tilt, float width)
     {
         var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
         // (The copies are OutlineReach apart in the model's space: scaled here to the width asked for.)
         float reach = width / (size * OutlineReach);
-        var (vao, _, vertices) = _needOutlines[(int)need];
+        var (vao, _, vertices) = _appleOutline;
         _shader.Set("uBlack", 1f);
         _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
         _shader.Set("uSpread", reach);
@@ -137,14 +134,14 @@ public sealed unsafe class IconRenderer : IDisposable
         return mesh;
     }
 
-    public void DrawNeed(Need need, float x, float y, float size, float fill, float tilt)
+    public void DrawNeed(float x, float y, float size, float fill, float tilt)
     {
         _shader.Set("uBlack", 0f);
         var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
         _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
         _shader.Set("uTurn", turn);
         _shader.Set("uFill", fill >= 1f ? 10f : fill - 0.5f);
-        var (vao, _, vertices) = _needs[(int)need];
+        var (vao, _, vertices) = _apple;
         _gl.BindVertexArray(vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
         _shader.Set("uFill", 10f);
@@ -217,7 +214,7 @@ public sealed unsafe class IconRenderer : IDisposable
 
     public void Dispose()
     {
-        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Concat(_needs).Concat(_needOutlines))
+        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Append(_apple).Append(_appleOutline))
         {
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);
