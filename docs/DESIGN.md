@@ -46,7 +46,7 @@ Cosa aggiunge il gioco al mondo:
 | **Salute** | colpi delle creature, cadute, freddo estremo | frutti; in futuro erbe mediche e altre cure | si muore |
 
 La salute non cala col tempo né si rigenera da sola. All'inizio soltanto i frutti la
-ripristinano; l'HUD la mostra con una mela e la percentuale al centro in basso, senza altre barre.
+ripristinano; l'HUD la mostra con una mela e la percentuale in alto a destra, senza altre barre.
 
 ### Cibo e cure
 

@@ -74,7 +74,7 @@ terra.
 
 ## Sopravvivere
 
-In basso al centro una **mela** che ruota e, accanto, la percentuale di salute: la mela fa un
+In alto a destra una **mela** che ruota e, accanto, la percentuale di salute: la mela fa un
 saltello quando la salute cambia. La salute non cala col
 tempo e non torna da sola. Cadere da più di quattro metri fa male, da molto in alto uccide.
 Si mangia la **frutta** per curarsi: alcuni alberi a chioma larga, alberelli e arbusti portano

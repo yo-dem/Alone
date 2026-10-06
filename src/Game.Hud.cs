@@ -57,7 +57,7 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // Health: one apple at the bottom centre, turning like the inventory's materials, with the
+    // Health: one apple in the top right corner, turning like the inventory's materials, with the
     // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
     private const float HealthHopSeconds = 0.55f;
     private float _healthShown = -1f;
@@ -75,7 +75,7 @@ public sealed partial class Game
             swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
         }
         float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
-        _icons.Draw(Resource.Fruit, 1, width / 2f - 14 * s, height - 18 * s - hop, 20 * s * swell * throb, (float)_time * 1.2f);
+        _icons.Draw(Resource.Fruit, 1, width - 70 * s, 20 * s - hop, 20 * s * swell * throb, (float)_time * 1.2f);
     }
 
     /// <summary>The interface: the materials column, the progress of a blow, messages and the menu.</summary>
@@ -143,7 +143,7 @@ public sealed partial class Game
 
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
-        _hud.Text(health, width / 2f, height - 25 * s, 2 * s, _vitals.Health < Vitals.Max / 4 ? red : white);
+        _hud.Text(health, width - 56 * s, 13 * s, 2 * s, _vitals.Health < Vitals.Max / 4 ? red : white);
 
         // How far the blow has got, while breaking something (nothing is named: the world speaks for itself).
         float centerX = width / 2f;

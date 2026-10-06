@@ -111,7 +111,7 @@ non si ricava dal codice.
   deve avere la trama, più tenue e scura sulle rive per dare l’idea di umidità. Erba e
   piastrella sottostante devono condividere il colore, variando solo le sfumature.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
-  l'ha ancora provata né approvata nei dettagli): una sola mela al centro in basso, il modello
+  l'ha ancora provata né approvata nei dettagli): una sola mela in alto a destra, il modello
   a cubetti del frutto che ruota come in inventario, con accanto la percentuale di salute (scelta
   dell'utente del 6 ottobre 2026). Le dieci mele in fila, sia in rilievo frontale sia a cubetti di
   tre quarti, sono state rifiutate. Nessuna barra, cuoricino o valore separato di fame.
