@@ -87,26 +87,48 @@ public static class TerrainShaders
             return biomeWeightsFor(xz, smoothstep(HotLow, HotHigh, t), smoothstep(ColdHigh, ColdLow, t));
         }
 
-        // Cosmic grass in patches of one hue each: teal, violet, magenta, lilac gold, sky blue.
-        // A slow noise picks the hue (with soft borders between patches), a faster one varies it.
-        // Mirrored in C# by GroundMaterials.GrassColor: keep the two in sync.
-        // b: biomeWeights(xz), when already known.
-        vec3 grassColorFor(vec2 xz, vec4 b)
+        // Exact CPU/GPU mirror for colour-island placement and palette selection.
+        float grassCellRandom(ivec2 cell, uint salt)
         {
-            float hue = noise2(xz * 0.012, 11.0) * 0.75 + noise2(xz * 0.04, 12.0) * 0.25;
-            float shade = noise2(xz * 0.09, 13.0);
-            vec3 c = vec3(0.14, 0.34, 0.38);                                 // teal
-            c = mix(c, vec3(0.34, 0.22, 0.54), smoothstep(0.30, 0.36, hue)); // violet
-            c = mix(c, vec3(0.56, 0.20, 0.46), smoothstep(0.44, 0.50, hue)); // magenta
-            c = mix(c, vec3(0.58, 0.46, 0.42), smoothstep(0.56, 0.62, hue)); // lilac gold
-            c = mix(c, vec3(0.16, 0.32, 0.58), smoothstep(0.68, 0.74, hue)); // sky blue
-            // Each biome pulls the patches toward its own hue (indigo, pink, teal, desert straw).
-            vec3 tint = vec3(0.20, 0.24, 0.56) * b.x + vec3(0.62, 0.24, 0.50) * b.y + vec3(0.10, 0.44, 0.48) * b.z + vec3(0.60, 0.46, 0.36) * b.w;
-            c = mix(c, tint, 0.4);
+            uint h = uint(cell.x) * 0x8da6b343u ^ uint(cell.y) * 0xd8163841u ^ salt * 0xcb1ab31fu;
+            h ^= h >> 16;
+            h *= 0x7feb352du;
+            h ^= h >> 15;
+            h *= 0x846ca68bu;
+            h ^= h >> 16;
+            return float(h >> 8) * (1.0 / 16777216.0);
+        }
+
+        float grassNoise(vec2 p, uint salt)
+        {
+            ivec2 i = ivec2(floor(p));
+            vec2 f = p - vec2(i), u = f * f * (3.0 - 2.0 * f);
+            float a = mix(grassCellRandom(i, salt), grassCellRandom(i + ivec2(1, 0), salt), u.x);
+            float b = mix(grassCellRandom(i + ivec2(0, 1), salt), grassCellRandom(i + ivec2(1, 1), salt), u.x);
+            return mix(a, b, u.y);
+        }
+
+        // Hay and green meadows, with isolated cosmic colour islands. Mirrored in C#.
+        vec3 grassColorFor(vec2 xz)
+        {
+            float hue = grassNoise(xz * 0.012, 11u) * 0.75 + grassNoise(xz * 0.04, 12u) * 0.25;
+            float shade = grassNoise(xz * 0.09, 13u);
+            vec3 c = mix(vec3(0.48, 0.41, 0.28), vec3(0.22, 0.40, 0.16), smoothstep(0.56, 0.66, hue));
+            ivec2 cell = ivec2(floor(xz / 160.0));
+            float pick = grassCellRandom(cell, 51u);
+            vec2 center = (vec2(cell) + 0.3 + 0.4 * vec2(grassCellRandom(cell, 52u), grassCellRandom(cell, 53u))) * 160.0;
+            float radius = 26.0 + 18.0 * grassCellRandom(cell, 54u);
+            float edge = distance(xz, center) / radius + 0.12 * (hue - 0.5);
+            float island = pick < 0.2 ? 0.0 : 1.0 - smoothstep(0.65, 0.94, edge);
+            vec3 accent = pick < 0.4 ? vec3(0.34, 0.22, 0.54)
+                : pick < 0.6 ? vec3(0.56, 0.20, 0.46)
+                : pick < 0.8 ? vec3(0.14, 0.34, 0.38)
+                : vec3(0.16, 0.32, 0.58);
+            c = mix(c, accent, island);
             return c * (0.85 + 0.3 * shade);
         }
 
-        vec3 grassColor(vec2 xz) { return grassColorFor(xz, biomeWeights(xz)); }
+        vec3 grassColor(vec2 xz) { return grassColorFor(xz); }
 
         // How much of the ground is rock (x, steep slopes) and sand (y, lowlands); the rest is grass.
         // mid: noise2(p.xz * 0.045, 2.0) and desert: desertWeight(p.xz), when already known.
@@ -387,7 +409,7 @@ public static class TerrainShaders
             vec2 xz = uOrigin + gl_FragCoord.xy * uStep; // gl_FragCoord is at the texel's centre
             float t = temperature(xz);
             float desert = smoothstep(HotLow, HotHigh, t), snow = smoothstep(ColdHigh, ColdLow, t);
-            FragColor = vec4(grassColorFor(xz, biomeWeightsFor(xz, desert, snow)), desert - snow);
+            FragColor = vec4(grassColorFor(xz), desert - snow);
         }
         """;
 
@@ -538,7 +560,7 @@ public static class TerrainShaders
             {
                 float t = temperature(xz);
                 desert = smoothstep(HotLow, HotHigh, t);
-                grass = grassColorFor(xz, biomeWeightsFor(xz, desert, smoothstep(ColdHigh, ColdLow, t)));
+                grass = grassColorFor(xz);
             }
             float broad = noise2(xz * 0.0035, 0.0);
             float mid = noise2(xz * 0.045, 2.0);

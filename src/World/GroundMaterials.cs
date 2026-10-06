@@ -9,13 +9,6 @@ namespace Alone.World;
 /// </summary>
 public static class GroundMaterials
 {
-    // Grass tints of the biomes (see Biome): each biome pulls its patches of colour toward its hue.
-    private static readonly Vector3 IndigoHue = new(0.20f, 0.24f, 0.56f);
-    private static readonly Vector3 PinkHue = new(0.62f, 0.24f, 0.50f);
-    private static readonly Vector3 TealHue = new(0.10f, 0.44f, 0.48f);
-    private static readonly Vector3 DesertHue = new(0.60f, 0.46f, 0.36f);
-    private const float BiomeTint = 0.4f;
-
     /// <summary>How much each of the world's biomes rules at a point; the five sum to 1.</summary>
     public readonly record struct BiomeMix(float Desert, float Prairie, float Hills, float Islands, float Snow)
     {
@@ -99,16 +92,53 @@ public static class GroundMaterials
 
     public static Vector3 GrassColor(float x, float z)
     {
-        float patch = Noise2(x * 0.012f, z * 0.012f, 11f) * 0.75f + Noise2(x * 0.04f, z * 0.04f, 12f) * 0.25f;
-        float shade = Noise2(x * 0.09f, z * 0.09f, 13f);
-        var c = new Vector3(0.14f, 0.34f, 0.38f);                                              // teal
-        c = Vector3.Lerp(c, new Vector3(0.34f, 0.22f, 0.54f), SmoothStep(0.30f, 0.36f, patch)); // violet
-        c = Vector3.Lerp(c, new Vector3(0.56f, 0.20f, 0.46f), SmoothStep(0.44f, 0.50f, patch)); // magenta
-        c = Vector3.Lerp(c, new Vector3(0.58f, 0.46f, 0.42f), SmoothStep(0.56f, 0.62f, patch)); // lilac gold
-        c = Vector3.Lerp(c, new Vector3(0.16f, 0.32f, 0.58f), SmoothStep(0.68f, 0.74f, patch)); // sky blue
-        var b = Biome(x, z);
-        c = Vector3.Lerp(c, IndigoHue * b.X + PinkHue * b.Y + TealHue * b.Z + DesertHue * b.W, BiomeTint);
+        float patch = GrassNoise(x * 0.012f, z * 0.012f, 11u) * 0.75f + GrassNoise(x * 0.04f, z * 0.04f, 12u) * 0.25f;
+        float shade = GrassNoise(x * 0.09f, z * 0.09f, 13u);
+        // Hay dominates, with green meadows as the second most common colour.
+        var c = Vector3.Lerp(new Vector3(0.48f, 0.41f, 0.28f), new Vector3(0.22f, 0.40f, 0.16f), SmoothStep(0.56f, 0.66f, patch));
+        // One isolated, jittered colour island per 160 m cell. Its maximum radius is 44 m,
+        // so neighbouring islands cannot join into continent-wide coloured bands.
+        int cx = (int)MathF.Floor(x / 160f), cz = (int)MathF.Floor(z / 160f);
+        float pick = GrassCellRandom(cx, cz, 51u);
+        float px = (cx + 0.3f + 0.4f * GrassCellRandom(cx, cz, 52u)) * 160f;
+        float pz = (cz + 0.3f + 0.4f * GrassCellRandom(cx, cz, 53u)) * 160f;
+        float radius = 26f + 18f * GrassCellRandom(cx, cz, 54u);
+        float distance = Vector2.Distance(new Vector2(x, z), new Vector2(px, pz));
+        // The hue noise frays the boundary without growing past the maximum radius.
+        float edge = distance / radius + 0.12f * (patch - 0.5f);
+        float island = pick < 0.2f ? 0f : 1f - SmoothStep(0.65f, 0.94f, edge);
+        var accent = pick < 0.4f ? new Vector3(0.34f, 0.22f, 0.54f)
+            : pick < 0.6f ? new Vector3(0.56f, 0.20f, 0.46f)
+            : pick < 0.8f ? new Vector3(0.14f, 0.34f, 0.38f)
+            : new Vector3(0.16f, 0.32f, 0.58f);
+        c = Vector3.Lerp(c, accent, island);
         return c * (0.85f + 0.3f * shade);
+    }
+
+    // Integer hashing is identical on CPU and GPU; floating hash rounding must not pick
+    // different centres or colour families for the grass and its underlying tile.
+    private static float GrassCellRandom(int x, int z, uint salt)
+    {
+        unchecked
+        {
+            uint h = (uint)x * 0x8da6b343u ^ (uint)z * 0xd8163841u ^ salt * 0xcb1ab31fu;
+            h ^= h >> 16;
+            h *= 0x7feb352du;
+            h ^= h >> 15;
+            h *= 0x846ca68bu;
+            h ^= h >> 16;
+            return (h >> 8) * (1f / 16777216f);
+        }
+    }
+
+    private static float GrassNoise(float x, float z, uint salt)
+    {
+        int ix = (int)MathF.Floor(x), iz = (int)MathF.Floor(z);
+        float fx = x - ix, fz = z - iz;
+        float ux = fx * fx * (3f - 2f * fx), uz = fz * fz * (3f - 2f * fz);
+        float a = float.Lerp(GrassCellRandom(ix, iz, salt), GrassCellRandom(ix + 1, iz, salt), ux);
+        float b = float.Lerp(GrassCellRandom(ix, iz + 1, salt), GrassCellRandom(ix + 1, iz + 1, salt), ux);
+        return float.Lerp(a, b, uz);
     }
 
     /// <summary>Damp shore soil fades to dry above the water; mirrored in GLSL.</summary>

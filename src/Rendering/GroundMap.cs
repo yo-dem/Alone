@@ -6,7 +6,7 @@ namespace Alone.Rendering;
 /// <summary>
 /// The slowly varying part of the terrain's materials around the camera, drawn by the GPU into a
 /// texture the terrain shader reads instead of computing it per pixel: the grass colour of the
-/// ground (<c>grassColorFor</c>, from the biome and hue noises) and the desert's share minus the
+/// ground (<c>grassColorFor</c>, from hue noises and bounded colour islands) and the desert's share minus the
 /// snowy lands' (<c>desertWeight</c>, <c>snowWeight</c>: they never meet), one texel per 2 m (a
 /// terrain tile); every world shader reads the snowy lands from it (<c>snowCover</c>). Those were seven value noises a
 /// pixel, most of the terrain's cost; they vary over tens of metres, so the texture's bilinear

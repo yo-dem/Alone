@@ -66,9 +66,11 @@ non si ricava dal codice.
   sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
 - Sole: alba alle 5, tramonto alle 19, arco simmetrico con il sole allo zenit a mezzogiorno. Giorno chiaro,
   terreno non abbagliante; mantenere soltanto il primo riscaldamento delicato della luce
-  diurna (ambrata) e del cielo (rosa-prugna, orizzonti pesca). Le prove con terreno ed erba
-  arancioni e fili verdi sono state rifiutate: terreno ed erba conservano le tinte iniziali.
-  Di notte mantenere i colori intensi precedenti.
+  diurna (ambrata) e del cielo (rosa-prugna, orizzonti pesca). La prova con terreno ed erba
+  arancioni è stata rifiutata. La richiesta successiva cambia la palette del prato:
+  fieno predominante, verde come seconda tinta più comune, viola/rosa/blu/turchese
+  soltanto in macchie casuali circoscritte. Erba e suolo condividono la palette.
+  Di notte mantenere la luce e il cielo intensi precedenti.
 - Erba: ripristinata la distribuzione precedente delle altezze. La prova con erba corta
   predominante e prati alti rari è stata rifiutata; mantenere i prati ordinari, le zone corte
   dei polli e le zone di erba alta originali.
