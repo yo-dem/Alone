@@ -110,14 +110,14 @@ non si ricava dal codice.
   deve avere la trama, più tenue e scura sulle rive per dare l’idea di umidità. Erba e
   piastrella sottostante devono condividere il colore, variando solo le sfumature.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
-  l'ha ancora provata né approvata nei dettagli): dieci cuoricini per la salute e dieci mele per la
-  fame, tridimensionali, ombreggiati, frontali, con un saltello quando cambiano stato e l'interno
-  grigio scuro da vuoti. Le prime due file in basso con bordo nero largo ricordavano troppo
-  Minecraft: ora si provano due vassoi discreti di caselline negli angoli superiori, accordati
-  all'inventario, con bordo fine. Le barre sottili precedenti non erano abbastanza chiare.
-  Frutti corallo sotto la chioma di un albero su tre: un colpo breve li fa cadere, tasto destro
-  per mangiare; morte con metà dei materiali a terra e risveglio alla partenza. Numeri e aspetto
-  restano da tarare con l'utente.
+  l'ha ancora provata né approvata nei dettagli): dieci mele tridimensionali, ombreggiate e
+  frontali al centro in basso per la fame, con un saltello quando cambiano stato e l'interno grigio
+  scuro da vuote. Subito sotto, una barra graduata per la salute: niente cuoricini. L'utente ha
+  rifiutato i due vassoi negli angoli superiori e preferisce la collocazione precedente in basso.
+  Le prime due file di cuori e mele col bordo nero largo ricordavano troppo Minecraft; le due barre
+  sottili originarie non erano abbastanza chiare. Frutti corallo sotto la chioma di un albero su tre:
+  un colpo breve li fa cadere, tasto destro per mangiare; morte con metà dei materiali a terra e
+  risveglio alla partenza. Numeri e aspetto restano da tarare con l'utente.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

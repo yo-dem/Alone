@@ -26,3 +26,7 @@ Muted palette / flower verification: deterministic generation checked over 441 c
 ## Vitals trays
 
 The new upper-corner health and hunger trays were inspected in a bounded Windows screenshot at 65 health and 45 hunger: the partial and empty icons remain legible, and the inventory sits below the left tray. Matching Release captures on an RTX 2060 at noon, `ALONE_NO_VSYNC=1`, measured the median of the last five half-second FPS samples before/after: spawn 343/342, woods 330/329, lake 299/297, shore 313/312, menu 303/303. These short whole-frame samples show no material performance change; they do not isolate the HUD's cost. `dotnet build` and `dotnet run --project tests/Alone.Checks` passed. Manual input and other platforms were not tested.
+
+## Bottom hunger and health
+
+A bounded Windows screenshot at 65 health and 45 hunger confirmed ten apples centred near the bottom, a partially filled apple, and a continuously filled ten-division health bar directly below, with no heart icons. Matching Release captures against the previous commit in a separate worktree on an RTX 2060 at noon, `ALONE_NO_VSYNC=1`, measured median FPS from the last five half-second samples before/after: spawn 336/339, woods 318/318, lake 297/297, shore 303/302, menu 302/302. These brief whole-frame measurements show no material performance change. `dotnet build` and `dotnet run --project tests/Alone.Checks` passed. Manual input and other platforms were not tested.

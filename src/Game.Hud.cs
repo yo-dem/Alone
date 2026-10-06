@@ -57,79 +57,71 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // Two compact trays in the top corners hold the ten hearts and ten apples. Each icon is
-    // worth a tenth; its fill and brief hop still show changes at a glance.
+    // The ten apples stay centred above a graduated health bar at the bottom of the screen.
+    // Each apple represents a tenth of hunger and briefly hops when its state changes.
     private const int NeedIcons = 10;
     private const float NeedHopSeconds = 0.55f;
-    private readonly float[,] _needShown = new float[2, NeedIcons];
-    private readonly double[,] _needHopAt = new double[2, NeedIcons];
+    private readonly float[] _needShown = new float[NeedIcons];
+    private readonly double[] _needHopAt = new double[NeedIcons];
     private bool _needsSeen;
-    private readonly (float X, float Y, float Size, float Fill, float Tilt)[] _needPlaced = new (float, float, float, float, float)[2 * NeedIcons];
+    private readonly (float X, float Y, float Size, float Fill, float Tilt)[] _needPlaced = new (float, float, float, float, float)[NeedIcons];
 
-    private void DrawNeedTrays(int width, int s)
+    private void DrawHealthBar(int width, int height, int s)
     {
-        float margin = 10 * s, cell = 17 * s, gap = 2 * s, pad = 4 * s;
-        float trayWidth = 5 * cell + 4 * gap + 2 * pad;
-        float trayHeight = 2 * cell + gap + 2 * pad;
-        for (int row = 0; row < 2; row++)
+        float barWidth = 176 * s, barHeight = 8 * s;
+        float x = (width - barWidth) / 2f, y = height - 13 * s;
+        float inset = Math.Max(1, s / 2);
+        float insideWidth = barWidth - 2 * inset, insideHeight = barHeight - 2 * inset;
+        float filled = insideWidth * Math.Clamp(_vitals.Health / Vitals.Max, 0f, 1f);
+
+        _hud.Rect(x, y, barWidth, barHeight, new Vector4(0.08f, 0.05f, 0.14f, 0.76f));
+        _hud.Rect(x + inset, y + inset, filled, insideHeight, new Vector4(0.9f, 0.26f, 0.55f, 0.95f));
+        _hud.Rect(x + inset, y + inset, filled, inset, new Vector4(1f, 0.68f, 0.83f, 0.52f));
+        for (int i = 1; i < NeedIcons; i++)
         {
-            float x = row == 0 ? margin : width - margin - trayWidth;
-            float y = margin;
-            var accent = row == 0 ? new Vector4(1f, 0.45f, 0.85f, 0.65f) : new Vector4(1f, 0.69f, 0.43f, 0.65f);
-            _hud.Rect(x, y, trayWidth, trayHeight, new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-            _hud.Frame(x, y, trayWidth, trayHeight, Math.Max(1, s / 2), accent with { W = 0.34f });
-            for (int i = 0; i < NeedIcons; i++)
-            {
-                float cx = x + pad + i % 5 * (cell + gap);
-                float cy = y + pad + i / 5 * (cell + gap);
-                _hud.Rect(cx, cy, cell, cell, new Vector4(0.04f, 0.03f, 0.09f, 0.38f));
-                _hud.Frame(cx, cy, cell, cell, Math.Max(1, s / 2), accent with { W = 0.2f });
-            }
+            float tickX = x + inset + insideWidth * i / NeedIcons;
+            _hud.Rect(tickX, y + inset, Math.Max(1, s / 2), insideHeight,
+                new Vector4(0.08f, 0.05f, 0.14f, 0.65f));
         }
+        _hud.Frame(x, y, barWidth, barHeight, inset, new Vector4(1f, 0.66f, 0.84f, 0.75f));
     }
 
-    private void DrawNeeds(int width, int s)
+    private void DrawHunger(int width, int height, int s)
     {
-        float margin = 10 * s, cell = 17 * s, gap = 2 * s, pad = 4 * s;
-        float trayWidth = 5 * cell + 4 * gap + 2 * pad;
-        float size = 12 * s;
+        float size = 15 * s, pitch = 18 * s, y = height - 27 * s;
         float per = Vitals.Max / NeedIcons;
-        for (int row = 0; row < 2; row++)
+        float throb = _vitals.Hunger < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
+        for (int i = 0; i < NeedIcons; i++)
         {
-            float value = row == 0 ? _vitals.Health : _vitals.Hunger;
-            float throb = value < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
-            for (int i = 0; i < NeedIcons; i++)
-            {
-                float fill = Math.Clamp((value - i * per) / per, 0f, 1f), was = _needShown[row, i];
-                static int State(float f) => f <= 0f ? 0 : f >= 1f ? 2 : 1;
-                if (!_needsSeen) _needHopAt[row, i] = double.NegativeInfinity;
-                else if (State(fill) != State(was) || MathF.Abs(fill - was) > 0.2f) _needHopAt[row, i] = _time;
-                _needShown[row, i] = fill;
+            float fill = Math.Clamp((_vitals.Hunger - i * per) / per, 0f, 1f), was = _needShown[i];
+            static int State(float f) => f <= 0f ? 0 : f >= 1f ? 2 : 1;
+            if (!_needsSeen) _needHopAt[i] = double.NegativeInfinity;
+            else if (State(fill) != State(was) || MathF.Abs(fill - was) > 0.2f) _needHopAt[i] = _time;
+            _needShown[i] = fill;
 
-                float t = (float)(_time - _needHopAt[row, i]) / NeedHopSeconds;
-                float hop = 0f, swell = 1f, tilt = 0f;
-                if (t is >= 0f and < 1f)
-                {
-                    hop = MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 7 * s;
-                    swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
-                    tilt = 0.5f * MathF.Sin(MathF.Tau * t) * (1f - t);
-                }
-                float trayX = row == 0 ? margin : width - margin - trayWidth;
-                float x = trayX + pad + cell / 2 + i % 5 * (cell + gap);
-                float y = margin + pad + cell / 2 + i / 5 * (cell + gap);
-                _needPlaced[row * NeedIcons + i] = (x, y - hop * 0.55f, size * swell * throb, fill, tilt);
+            float t = (float)(_time - _needHopAt[i]) / NeedHopSeconds;
+            float hop = 0f, swell = 1f, tilt = 0f;
+            if (t is >= 0f and < 1f)
+            {
+                hop = MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 7 * s;
+                swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
+                tilt = 0.5f * MathF.Sin(MathF.Tau * t) * (1f - t);
             }
+            float x = width / 2f + (i - (NeedIcons - 1) / 2f) * pitch;
+            _needPlaced[i] = (x, y - hop, size * swell * throb, fill, tilt);
         }
         _needsSeen = true;
-        // The black rims first (they write no depth), then the icons over them.
-        float rim = MathF.Max(1f, 0.4f * s);
-        for (int pass = 0; pass < 2; pass++)
-        for (int k = 0; k < _needPlaced.Length; k++)
+        // The outlines write no depth; drawing them first keeps neighbouring apples uncovered.
+        float rim = MathF.Max(3f, 1.25f * s);
+        for (int i = 0; i < NeedIcons; i++)
         {
-            var need = k < NeedIcons ? IconRenderer.Need.Heart : IconRenderer.Need.Apple;
-            var p = _needPlaced[k];
-            if (pass == 0) _icons.DrawNeedOutline(need, p.X, p.Y, p.Size, p.Tilt, rim);
-            else _icons.DrawNeed(need, p.X, p.Y, p.Size, p.Fill, p.Tilt);
+            var p = _needPlaced[i];
+            _icons.DrawNeedOutline(IconRenderer.Need.Apple, p.X, p.Y, p.Size, p.Tilt, rim);
+        }
+        for (int i = 0; i < NeedIcons; i++)
+        {
+            var p = _needPlaced[i];
+            _icons.DrawNeed(IconRenderer.Need.Apple, p.X, p.Y, p.Size, p.Fill, p.Tilt);
         }
     }
 
@@ -146,7 +138,7 @@ public sealed partial class Game
         float asleep = 1f - (float)Math.Clamp((_time - _wokeAt) / WakeSeconds, 0, 1);
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
-        DrawNeedTrays(width, s);
+        DrawHealthBar(width, height, s);
 
         // The inventory: a column of slots in the middle of the left edge, each with its material
         // turning in it and the count; the one in hand glows with a pink halo. On the move, it slides
@@ -186,7 +178,7 @@ public sealed partial class Game
                 float turn = (float)_time * 1.2f + i * 0.7f;
                 _icons.Draw(stack.Resource, stack.Count, SlotX(i) + slotSize / 2f, SlotY(i) + slotSize / 2f - s, slotSize * 0.55f, turn);
             }
-        DrawNeeds(width, s);
+        DrawHunger(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
         for (int i = 0; i < Inventory.SlotCount; i++)
