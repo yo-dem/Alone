@@ -35,6 +35,11 @@ non si ricava dal codice.
   `ALONE_SAVE=none ALONE_CHECK=groundmap dotnet bin/Debug/net10.0/Alone.dll`.
 - Lanciare il gioco sempre con un limite di tempo, così un blocco non resta appeso:
   `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16 perl -e 'alarm 50; exec @ARGV' dotnet bin/Debug/net10.0/Alone.dll`
+- **Le prestazioni sono il centro di ogni verifica** (ribadito il 6 ottobre 2026). Ogni modifica
+  va confrontata prima/dopo in Release sulle stesse viste (partenza, bosco, lago, riva, menu), con
+  il commit precedente compilato in un `git worktree` a parte, e i numeri riportati all'utente.
+  Mai lanciare il gioco o build mentre l'utente potrebbe star giocando: due istanze sulla stessa
+  GPU dimezzano gli FPS (64 → 30 circa) e sembra una regressione. Avvisare prima di misurare.
 - Misurare con `ALONE_FPS_LOG=1 ALONE_NO_VSYNC=1`, confrontando con `ALONE_SKIP=water` (o altri
   passaggi): i tempi GPU per passaggio (`ALONE_GPU_PROFILE=1`) su Apple sono poco affidabili.
 - In zsh una variabile con dentro "A=1 B=2" non si spezza: passare le variabili d'ambiente una per una.
