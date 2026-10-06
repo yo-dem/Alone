@@ -6,7 +6,7 @@ namespace Alone.Rendering;
 /// <summary>A neutral, seamless fibre texture for grassy ground and damp bare shores.</summary>
 public sealed unsafe class GroundHayTexture : IDisposable
 {
-    public const int Unit = 10;
+    public const int Unit = 11; // (10 is the ripples': RippleSim.Unit)
     private const int Size = 1024;
     public const float Metres = 8f;
     private readonly GL _gl;
