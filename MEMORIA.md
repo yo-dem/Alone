@@ -112,8 +112,8 @@ non si ricava dal codice.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
   l'ha ancora provata né approvata nei dettagli): in basso dieci cuoricini per la salute e dieci mele per la fame (chiesti dall'utente il
   6 ottobre: le due barre sottili non si capivano; li vuole grandi, tridimensionali, ombreggiati,
-  con un saltello quando cambiano stato, un bordino nero di circa 3 px e l'interno grigio scuro
-  da vuoti, col bordo ancora distinguibile), frutti corallo sotto la chioma di un albero su tre, un colpo breve li fa cadere, tasto
+  con un saltello quando cambiano stato, visti di fronte (non di profilo), un bordino nero di circa 5 px e l'interno
+  grigio scuro da vuoti, col bordo ancora distinguibile), frutti corallo sotto la chioma di un albero su tre, un colpo breve li fa cadere, tasto
   destro per mangiare, morte con metà dei materiali a terra e risveglio alla partenza. Numeri e
   aspetto sono una prima proposta da tarare con l'utente.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

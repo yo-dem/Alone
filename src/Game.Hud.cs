@@ -59,7 +59,7 @@ public sealed partial class Game
 
     // Health and hunger: ten hearts and ten apples at the bottom, in the middle (3D models in
     // relief, lit: IconRenderer.DrawNeed), each worth a tenth and emptying from its right side to
-    // a dark grey shape of itself, with a black rim round it (about 3 pixels). One hops (NeedHopSeconds: two small bounces, swelling and
+    // a dark grey shape of itself, with a black rim round it (about 5 pixels). One hops (NeedHopSeconds: two small bounces, swelling and
     // turning a little) when it changes state (full, partly eaten, empty) or by a good share
     // at once (a fruit eaten, a blow); under a quarter the whole row throbs.
     private const int NeedIcons = 10;
@@ -71,7 +71,7 @@ public sealed partial class Game
 
     private void DrawNeeds(int width, int height, int s)
     {
-        float size = 15 * s, pitch = 16 * s, between = 10 * s, y = height - 14 * s;
+        float size = 15 * s, pitch = 18 * s, between = 10 * s, y = height - 14 * s;
         float per = Vitals.Max / NeedIcons;
         for (int row = 0; row < 2; row++)
         {
@@ -99,7 +99,7 @@ public sealed partial class Game
         }
         _needsSeen = true;
         // The black rims first (they write no depth), then the icons over them.
-        float rim = MathF.Max(2f, 0.75f * s); // about 3 pixels on a Retina screen
+        float rim = MathF.Max(3f, 1.25f * s); // about 5 pixels on a Retina screen
         for (int pass = 0; pass < 2; pass++)
         for (int k = 0; k < _needPlaced.Length; k++)
         {

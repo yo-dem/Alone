@@ -87,8 +87,8 @@ public sealed unsafe class IconRenderer : IDisposable
     }
 
     /// <summary>
-    /// A heart or an apple centred on (x, y), <paramref name="size"/> pixels across, turned a
-    /// little so its relief shows (<paramref name="tilt"/> more, in radians, while it hops): itself
+    /// A heart or an apple centred on (x, y), <paramref name="size"/> pixels across, seen from the
+    /// front (turned by <paramref name="tilt"/>, in radians, while it hops): itself
     /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
     /// </summary>
     /// <summary>
@@ -114,7 +114,7 @@ public sealed unsafe class IconRenderer : IDisposable
         _shader.Set("uSpread", 0f);
     }
 
-    private const float NeedTurnY = -0.45f, NeedTurnX = 0.3f, OutlineReach = 1f;
+    private const float NeedTurnY = 0f, NeedTurnX = 0f, OutlineReach = 1f; // seen from the front (a little in profile was tried)
 
     // Eight copies of a model in one mesh, each carrying in its normal which way it is moved (a
     // unit step on the screen, turned back into the model's space for the icons' usual tilt): the
