@@ -57,68 +57,46 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // The hearts and apples of health and hunger, in pixels of the HUD's scale: X body, H its
-    // glint, S the apple's stalk, L its leaf. Rows from the top; both stand on the same line.
-    private const int NeedIcons = 10, NeedIconWidth = 9;
-    private static readonly string[] Heart =
-    [
-        ".XX...XX.",
-        "XHHX.XXXX",
-        "XHXXXXXXX",
-        "XXXXXXXXX",
-        ".XXXXXXX.",
-        "..XXXXX..",
-        "...XXX...",
-        "....X....",
-    ];
-    private static readonly string[] Apple =
-    [
-        ".....LL..",
-        "....SLL..",
-        ".XXXSXXX.",
-        "XXXXXXXXX",
-        "XHHXXXXXX",
-        "XHXXXXXXX",
-        "XXXXXXXXX",
-        ".XXXXXXX.",
-        "..XX.XX..",
-    ];
-    private static readonly Vector4 NeedEmpty = new(0.06f, 0.04f, 0.12f, 0.6f);
-    private static readonly Dictionary<char, Vector4> HeartColors = new()
-    {
-        ['X'] = new(1f, 0.36f, 0.66f, 1f), ['H'] = new(1f, 0.78f, 0.9f, 1f),
-    };
-    private static readonly Dictionary<char, Vector4> AppleColors = new()
-    {
-        ['X'] = new(0.96f, 0.36f, 0.30f, 1f), ['H'] = new(1f, 0.74f, 0.62f, 1f),
-        ['S'] = new(0.42f, 0.27f, 0.24f, 1f), ['L'] = new(0.25f, 0.78f, 0.68f, 1f),
-    };
+    // Health and hunger: ten hearts and ten apples at the bottom, in the middle (3D models in
+    // relief, lit: IconRenderer.DrawNeed), each worth a tenth and emptying from its right side to
+    // a dark shape of itself. One hops (NeedHopSeconds: two small bounces, swelling and
+    // turning a little) when it changes state (full, partly eaten, empty) or by a good share
+    // at once (a fruit eaten, a blow); under a quarter the whole row throbs.
+    private const int NeedIcons = 10;
+    private const float NeedHopSeconds = 0.55f;
+    private readonly float[,] _needShown = new float[2, NeedIcons];
+    private readonly double[,] _needHopAt = new double[2, NeedIcons];
+    private bool _needsSeen;
 
-    /// <summary>
-    /// One heart or apple, its bottom left at (x, bottom): the columns left of <paramref name="fill"/>
-    /// (0..1 of its width) in its colours, the rest a dark outline of it. Runs of one colour along
-    /// a row are a single rectangle.
-    /// </summary>
-    private void DrawNeedIcon(string[] rows, Dictionary<char, Vector4> colors, float x, float bottom, int s, float fill, float alpha)
+    private void DrawNeeds(int width, int height, int s)
     {
-        float filled = fill * NeedIconWidth;
-        float top = bottom - rows.Length * s;
-        for (int r = 0; r < rows.Length; r++)
+        float size = 15 * s, pitch = 16 * s, between = 10 * s, y = height - 14 * s;
+        float per = Vitals.Max / NeedIcons;
+        for (int row = 0; row < 2; row++)
         {
-            string row = rows[r];
-            for (int c = 0; c < row.Length;)
+            float value = row == 0 ? _vitals.Health : _vitals.Hunger;
+            float throb = value < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
+            for (int i = 0; i < NeedIcons; i++)
             {
-                if (row[c] == '.') { c++; continue; }
-                // (The stalk and the leaf stay while anything of the apple is left.)
-                Vector4 Color(int column) => (row[column] is 'S' or 'L' ? fill > 0f : column + 0.5f < filled)
-                    ? colors[row[column]] with { W = alpha } : NeedEmpty;
-                var color = Color(c);
-                int end = c + 1;
-                while (end < row.Length && row[end] != '.' && Color(end) == color) end++;
-                _hud.Rect(x + c * s, top + r * s, (end - c) * s, s, color);
-                c = end;
+                float fill = Math.Clamp((value - i * per) / per, 0f, 1f), was = _needShown[row, i];
+                static int State(float f) => f <= 0f ? 0 : f >= 1f ? 2 : 1;
+                if (!_needsSeen) _needHopAt[row, i] = double.NegativeInfinity;
+                else if (State(fill) != State(was) || MathF.Abs(fill - was) > 0.2f) _needHopAt[row, i] = _time;
+                _needShown[row, i] = fill;
+
+                float t = (float)(_time - _needHopAt[row, i]) / NeedHopSeconds;
+                float hop = 0f, swell = 1f, tilt = 0f;
+                if (t is >= 0f and < 1f)
+                {
+                    hop = MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 7 * s;
+                    swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
+                    tilt = 0.5f * MathF.Sin(MathF.Tau * t) * (1f - t);
+                }
+                float x = row == 0 ? width / 2f - between / 2 - (NeedIcons - i - 0.5f) * pitch : width / 2f + between / 2 + (i + 0.5f) * pitch;
+                _icons.DrawNeed(row == 0 ? IconRenderer.Need.Heart : IconRenderer.Need.Apple, x, y - hop, size * swell * throb, fill, tilt);
             }
         }
+        _needsSeen = true;
     }
 
     /// <summary>The interface: the materials column, the progress of a blow, messages and the menu.</summary>
@@ -134,22 +112,6 @@ public sealed partial class Game
         float asleep = 1f - (float)Math.Clamp((_time - _wokeAt) / WakeSeconds, 0, 1);
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
-
-        // Health and hunger: ten little hearts and ten apples at the bottom, in the middle, each
-        // worth a tenth and emptying from its right side to a dark outline (a low row pulses).
-        {
-            int pitch = (NeedIconWidth + 1) * s;
-            float between = 8 * s, bottom = height - 8 * s;
-            float pulseLow = 0.6f + 0.4f * MathF.Sin((float)_time * 7f);
-            for (int i = 0; i < NeedIcons; i++)
-            {
-                float per = Vitals.Max / NeedIcons;
-                DrawNeedIcon(Heart, HeartColors, width / 2f - between / 2 - (NeedIcons - i) * pitch + s, bottom, s,
-                    Math.Clamp((_vitals.Health - i * per) / per, 0f, 1f), _vitals.Health < Vitals.Max / 4 ? pulseLow : 1f);
-                DrawNeedIcon(Apple, AppleColors, width / 2f + between / 2 + i * pitch, bottom, s,
-                    Math.Clamp((_vitals.Hunger - i * per) / per, 0f, 1f), _vitals.Hunger < Vitals.Max / 4 ? pulseLow : 1f);
-            }
-        }
 
         // The inventory: a column of slots in the middle of the left edge, each with its material
         // turning in it and the count; the one in hand glows with a pink halo. On the move, it slides
@@ -189,6 +151,7 @@ public sealed partial class Game
                 float turn = (float)_time * 1.2f + i * 0.7f;
                 _icons.Draw(stack.Resource, stack.Count, SlotX(i) + slotSize / 2f, SlotY(i) + slotSize / 2f - s, slotSize * 0.55f, turn);
             }
+        DrawNeeds(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
         for (int i = 0; i < Inventory.SlotCount; i++)

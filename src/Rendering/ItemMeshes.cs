@@ -303,6 +303,67 @@ internal static class ItemMeshes
         }
     }
 
+    // The hearts and apples of the interface (health and hunger), as pixel art: X body, H its
+    // glint, S the apple's stalk, L its leaf. Rows from the top.
+    private static readonly string[] HeartPixels =
+    [
+        ".XX...XX.",
+        "XHHX.XXXX",
+        "XHXXXXXXX",
+        "XXXXXXXXX",
+        ".XXXXXXX.",
+        "..XXXXX..",
+        "...XXX...",
+        "....X....",
+    ];
+    private static readonly string[] ApplePixels =
+    [
+        ".....LL..",
+        "....SLL..",
+        ".XXXSXXX.",
+        "XXXXXXXXX",
+        "XHHXXXXXX",
+        "XHXXXXXXX",
+        "XXXXXXXXX",
+        ".XXXXXXX.",
+        "..XX.XX..",
+    ];
+
+    /// <summary>The heart of the health row: pink, one unit across, in relief (see <see cref="Relief"/>).</summary>
+    public static List<float> Heart() => Relief(HeartPixels, c => c == 'H' ? new Vector3(1f, 0.74f, 0.88f) : new Vector3(1f, 0.30f, 0.60f));
+
+    /// <summary>The apple of the hunger row: coral like the fruit of the trees, with a stalk and a teal leaf.</summary>
+    public static List<float> Apple() => Relief(ApplePixels, c => c switch
+    {
+        'H' => new Vector3(1f, 0.72f, 0.60f),
+        'S' => new Vector3(0.42f, 0.27f, 0.24f),
+        'L' => new Vector3(0.22f, 0.78f, 0.66f),
+        _ => new Vector3(0.96f, 0.34f, 0.28f),
+    });
+
+    // Pixel art pushed into relief: a box per pixel, centred on the origin and one unit across,
+    // thicker the farther the pixel is from the edge of the drawing (so the shape bulges like a
+    // cushion and catches the light), each row a touch darker toward the bottom.
+    private static List<float> Relief(string[] rows, Func<char, Vector3> color)
+    {
+        var m = new MeshBuilder();
+        int w = rows[0].Length, h = rows.Length;
+        float size = 1f / Math.Max(w, h);
+        bool Filled(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && rows[y][x] != '.';
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            if (!Filled(x, y)) continue;
+            // How many pixels in from the edge (1 on the outline, up to 3).
+            int depth = 1;
+            while (depth < 3 && Enumerable.Range(-depth, 2 * depth + 1).All(dy => Enumerable.Range(-depth, 2 * depth + 1).All(dx => Filled(x + dx, y + dy)))) depth++;
+            float half = size * (0.5f + 0.55f * depth);
+            var min = new Vector3((x - w / 2f) * size, (h / 2f - y - 1) * size, -half);
+            m.Box(min, min + new Vector3(size, size, 2 * half), color(rows[y][x]) * (1f - 0.22f * y / h));
+        }
+        return m.Vertices;
+    }
+
     // The outer voxels of a 4×4×4 cube, each coloured by `shade(x, y, z, random 0..1)` (colour, emissive).
     private static void Voxels(MeshBuilder m, Func<int, int, int, float, (Vector3 Color, float Emissive)> shade)
     {

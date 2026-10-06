@@ -74,7 +74,7 @@ terra.
 
 ## Sopravvivere
 
-In basso al centro ci sono dieci cuoricini, la **salute**, e dieci mele, la **fame**: si svuotano da destra man mano che calano. La fame cala
+In basso al centro ci sono dieci cuori, la **salute**, e dieci mele, la **fame**, in rilievo: si svuotano da destra man mano che calano e fanno un saltello quando cambiano. La fame cala
 piano col tempo, più in fretta correndo o nuotando; da sazi la salute torna da sola, a digiuno se ne va.
 Cadere da più di quattro metri fa male, da molto in alto uccide. Si mangia la **frutta**: alcuni alberi a
 chioma larga, alberelli e arbusti portano frutti luminosi color corallo sotto la chioma; un colpo breve

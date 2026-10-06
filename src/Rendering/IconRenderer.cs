@@ -25,8 +25,10 @@ public sealed unsafe class IconRenderer : IDisposable
         out vec3 vNormal;
         out vec3 vColor;
         out float vEmissive;
+        out float vAcross;
         void main()
         {
+            vAcross = aPos.x;
             vNormal = mat3(uTurn) * aNormal;
             vColor = aColor;
             vEmissive = aEmissive;
@@ -39,7 +41,9 @@ public sealed unsafe class IconRenderer : IDisposable
         in vec3 vNormal;
         in vec3 vColor;
         in float vEmissive;
+        in float vAcross;
         uniform float uGlass; // 1 for glass: see-through, brighter at its edges (premultiplied alpha)
+        uniform float uFill;  // the model is itself left of this x (its own space), a dark shape of itself right of it
         out vec4 FragColor;
         void main()
         {
@@ -53,6 +57,7 @@ public sealed unsafe class IconRenderer : IDisposable
             }
             float light = 0.45 + 0.75 * max(dot(n, normalize(vec3(-0.4, 0.8, 0.5))), 0.0);
             vec3 color = mix(vColor * light * 1.2, vColor * 1.7, vEmissive * 0.6);
+            if (vAcross > uFill) color = vec3(0.10, 0.07, 0.17) * (0.5 + 0.9 * light);
             FragColor = vec4(min(color, vec3(1.0)), 1.0);
         }
         """;
@@ -61,6 +66,10 @@ public sealed unsafe class IconRenderer : IDisposable
     private readonly Shader _shader;
     private readonly (uint Vao, uint Vbo, int Count)[] _models;
     private readonly (uint Vao, uint Vbo, int Count)?[] _glass; // see-through parts (ItemMeshes.GlassOf)
+    private readonly (uint Vao, uint Vbo, int Count)[] _needs;  // the heart and the apple
+
+    /// <summary>The icons of the player's needs (<see cref="DrawNeed"/>).</summary>
+    public enum Need { Heart, Apple }
 
     public IconRenderer(GL gl)
     {
@@ -69,6 +78,24 @@ public sealed unsafe class IconRenderer : IDisposable
         // Per material and jar level (only the seeds' jars change with it).
         _models = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _glass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
+        _needs = [Upload(ItemMeshes.Heart()), Upload(ItemMeshes.Apple())];
+    }
+
+    /// <summary>
+    /// A heart or an apple centred on (x, y), <paramref name="size"/> pixels across, turned a
+    /// little so its relief shows (<paramref name="tilt"/> more, in radians, while it hops): itself
+    /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
+    /// </summary>
+    public void DrawNeed(Need need, float x, float y, float size, float fill, float tilt)
+    {
+        var turn = Matrix4x4.CreateRotationY(-0.45f + tilt) * Matrix4x4.CreateRotationX(0.3f);
+        _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
+        _shader.Set("uTurn", turn);
+        _shader.Set("uFill", fill >= 1f ? 10f : fill - 0.5f);
+        var (vao, _, vertices) = _needs[(int)need];
+        _gl.BindVertexArray(vao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
+        _shader.Set("uFill", 10f);
     }
 
     /// <summary>Starts drawing icons over a screen of this size (depth cleared, so each model sorts its own faces).</summary>
@@ -80,6 +107,7 @@ public sealed unsafe class IconRenderer : IDisposable
         _gl.Enable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace); // the screen's y points down: faces come out mirrored
         _shader.Use();
+        _shader.Set("uFill", 10f);
         _screen = Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, -1000, 1000);
     }
 
@@ -135,7 +163,7 @@ public sealed unsafe class IconRenderer : IDisposable
 
     public void Dispose()
     {
-        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()))
+        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Concat(_needs))
         {
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);
