@@ -72,6 +72,17 @@ terra.
 > Nato come clone di Minecraft con il nome in codice Mine: la storia completa e le versioni precedenti
 > sono nel repository `Mine`.
 
+## Sopravvivere
+
+In basso al centro ci sono due barre sottili: la **salute** (rosa) e la **fame** (ambra). La fame cala
+piano col tempo, più in fretta correndo o nuotando; da sazi la salute torna da sola, a digiuno se ne va.
+Cadere da più di quattro metri fa male, da molto in alto uccide. Si mangia la **frutta**: alcuni alberi a
+chioma larga, alberelli e arbusti portano frutti luminosi color corallo sotto la chioma; un colpo breve
+(tasto sinistro per un attimo) li fa cadere senza abbattere l'albero, e ricrescono dopo una decina di
+minuti. Col frutto in mano, il tasto destro lo mangia. Se la salute finisce si lascia a terra metà dei
+materiali, da tornare a prendere, e ci si risveglia al punto di partenza. In volo (F, per il debug) fame
+e cadute non contano.
+
 ## Avvio
 
 ```
@@ -95,7 +106,7 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | R (tenuto) | Fai scorrere il tempo all'indietro alla stessa velocità di T |
 | F | Attiva/disattiva il volo |
 | Click sinistro | Tieni premuto per rompere alberi e palme (legno), cristalli (cubetti di cristallo), le guglie di roccia (pietra) e i blocchi, o per estirpare l'erba (semi d'erba) |
-| Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia) |
+| Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia); con un frutto in mano lo mangia |
 | Rotella | Scegli la casella dell'inventario (il materiale in mano) |
 | Esc | Apre il menu e mette il gioco in pausa; torna alla pagina precedente o chiude il menu dalla pagina principale |
 | Frecce o Tab, Invio (menu) | Scegli e attiva le voci del menu; in modalità finestra il mouse resta libero. Dopo essere passati a un'altra applicazione, clicca sulla finestra del gioco per tornare a navigare il menu |
@@ -110,24 +121,27 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 ```
 src/
   Program.cs              punto di ingresso
-  Game.cs                 finestra, input, loop, rendering
-  Player.cs               movimento sul terreno, pendii, inerzia
+  Game.cs                 finestra, costruzione del mondo, loop, input, salvataggio
+  Game.Render.cs          i passaggi di disegno di un fotogramma
+  Game.Hud.cs             titolo d'apertura e interfaccia
+  Menu.cs                 il menu (stato e tasti), separato dal gioco
+  Interaction.cs          le mani del giocatore: mira, raccolta, blocchi, semina, mangiare
+  Player.cs               movimento sul terreno, pendii, inerzia, nuoto, cadute
   World/
     Noise.cs              Perlin noise 2D
     TerrainField.cs       forma del terreno: altezza in ogni punto
     DayCycle.cs           orologio e colori di cielo e luce per ogni ora
     Weather.cs            pioggia (tasto 2) e neve (tasto 3), intensità che sale e scende piano, neve che si accumula e si scioglie
-    WorldObjects.cs       oggetti sparsi nel mondo e le loro luci (per ora nessuno)
-    IslandField.cs        isole fluttuanti: dove sono, forma, alberi in cima
     Ground.cs             dove si può camminare: terreno, cime delle isole, blocchi
     Creatures.cs          farfalle, pesci e stormi di uccelli (simulazione)
     TreeField.cs          dove crescono alberi, fiori e cristalli, per bioma; ciò che si rompe sparisce per sempre; collisione con i tronchi
     GroundMaterials.cs    biomi, colore e copertura dell'erba (copia in C# delle funzioni dello shader)
-    WorldPreset.cs        aspetto del mondo (magia, saturazione, cielo); i biomi sono in GroundMaterials
-    Inventory.cs          materiali (legno, pietra, cristallo, semi d'erba) e inventario a 5 caselle
+    Inventory.cs          materiali (legno, pietra, cristallo, semi d'erba) e inventario a 8 caselle
     Debris.cs             schegge e cubetti di materiale: volano, rimbalzano, vengono attirati e raccolti
     Blocks.cs             blocchi da costruzione: posa, collisioni, mira, erba tolta e ricresciuta, cosa sta sotto un tetto
     SaveGame.cs           salvataggio (inventario, costruzioni, cose rotte, cubetti a terra)
+    Vitals.cs             salute e fame
+    Fruits.cs             i frutti sugli alberi: quali, dove, quando ricrescono
   Rendering/
     TerrainRenderer.cs    tessere del terreno con livelli di dettaglio, costruite in background
     TerrainShaders.cs     shader di terreno e oggetti: materiali, luce, ombre, luci, foschia
@@ -157,6 +171,16 @@ src/
     ShadowMap.cs          mappa delle ombre vista dal sole
     Shader.cs, Crosshair.cs
 ```
+
+## Verifiche
+
+```
+dotnet run --project tests/Alone.Checks
+```
+
+prova senza finestra le regole del gioco (mondo deterministico dal seme, inventario, salute e fame,
+menu, salvataggio, raccolta e semina). La documentazione tecnica per chi lavora al codice è in
+`CLAUDE.md` e `docs/engine/`.
 
 ## Pubblicare un eseguibile
 

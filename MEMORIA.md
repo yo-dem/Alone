@@ -20,9 +20,19 @@ non si ricava dal codice.
   (es. lo spessore 3D del titolo). Proporre, non complicare.
 - Quando l'utente chiede "come possiamo fare?" rispondere con un piano e chiedere conferma
   prima di azioni grosse o verso l'esterno (repository, rinomini).
+- **CLAUDE.md deve restare corto** (richiesta del 6 ottobre 2026, per non sprecare token: viene
+  letto a ogni sessione): solo ciò che serve sempre. Il funzionamento di ogni parte sta in
+  `docs/engine/` (un file per area, da leggere e aggiornare quando si tocca quell'area), le misure
+  passate in `docs/engine/verification.md`. Niente cronaca dei tentativi in CLAUDE.md.
+- Il 6 ottobre 2026 l'utente ha dato carta bianca per: spezzare `Game.cs`, la tappa 1 del design in
+  forma minima, le verifiche headless, lo snellimento di CLAUDE.md. Non vale come via libera
+  permanente per rifattorizzazioni grosse: chiedere come sempre.
 
 ## Verifiche e misure (macOS, MacBook Air M1)
 
+- Prima di ogni commit: `dotnet build` e `dotnet run --project tests/Alone.Checks` (verifiche
+  senza finestra, circa 6 s). Dopo aver toccato i materiali del terreno (shader o `GroundMaterials`):
+  `ALONE_SAVE=none ALONE_CHECK=groundmap dotnet bin/Debug/net10.0/Alone.dll`.
 - Lanciare il gioco sempre con un limite di tempo, così un blocco non resta appeso:
   `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16 perl -e 'alarm 50; exec @ARGV' dotnet bin/Debug/net10.0/Alone.dll`
 - Misurare con `ALONE_FPS_LOG=1 ALONE_NO_VSYNC=1`, confrontando con `ALONE_SKIP=water` (o altri
@@ -45,9 +55,10 @@ non si ricava dal codice.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - Niente anteprima o evidenziazione del blocco da piazzare; niente suggerimenti a schermo.
 - Il barattolo dei semi è cubico; in mano è grande e tagliato in basso (non si vede che manca la mano).
-- L'intro: scritta ALONE bianca nel nero (stile del riferimento: maiuscole pesantissime e larghe),
-  barra di caricamento finta, le lettere si svuotano solo a mondo pronto, poi zoom piatto
-  attraverso la parte bassa della O. Niente costruzione a blocchetti, niente spessore 3D.
+- L'intro: scritta ALONE bianca nel nero (stile del riferimento: maiuscole pesantissime e larghe)
+  con alone rosa, barra di caricamento finta, poi a mondo pronto tutto lo schermo sfuma verso il
+  mondo. Lettere che si svuotano, zoom attraverso la O, costruzione a blocchetti e spessore 3D sono
+  stati provati e tolti.
 - Spuma: poca dietro al nuotatore; sulla riva una risacca che va e viene, più fitta dove l'onda
   si infrange. Le texture di rumore fini sembrano un "reticolato": evitarle.
 - Pioggia rara e spontanea, mai nella neve, rarissima nel deserto.
@@ -93,6 +104,11 @@ non si ricava dal codice.
   leggibili le giunzioni. Tolti F8 e toggle nel menu Grafica. Anche il terreno senza erba
   deve avere la trama, più tenue e scura sulle rive per dare l’idea di umidità. Erba e
   piastrella sottostante devono condividere il colore, variando solo le sfumature.
+- Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
+  l'ha ancora provata né approvata nei dettagli): due barre sottili in basso (salute rosa, fame
+  ambra), frutti corallo sotto la chioma di un albero su tre, un colpo breve li fa cadere, tasto
+  destro per mangiare, morte con metà dei materiali a terra e risveglio alla partenza. Numeri e
+  aspetto sono una prima proposta da tarare con l'utente.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

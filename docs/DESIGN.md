@@ -188,7 +188,9 @@ una libreria portabile (Windows, Linux, macOS), per esempio OpenAL tramite Silk.
 
 Ognuna giocabile, ognuna con un commit e una misura.
 
-1. **Bisogni di base.** Salute e fame (stato del giocatore, HUD), cibo (frutti sugli alberi e
+1. **Bisogni di base** (in parte fatta, in forma minima: salute e fame con due barre, frutti da
+   scuotere dagli alberi, cadute, morte con metà dei materiali lasciata a terra e risveglio alla
+   partenza; mancano pesci, fiori che curano, freddo, letto). Salute e fame (stato del giocatore, HUD), cibo (frutti sugli alberi e
    sui cespugli, pesci), cura (fiori luminosi), morte e risveglio.
    Tocca: `Player`, `Game` (HUD, raccolta), `TreeField`/`TreeModels` (frutti), `Creatures` (pesca),
    `SaveGame` (stato del giocatore).

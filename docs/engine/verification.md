@@ -1,0 +1,24 @@
+# Verification log
+
+What was measured and how, for changes whose numbers may matter again. Whole-frame observations on a MacBook Air M1 unless said otherwise; add an entry only when a later decision could depend on it.
+
+## Grass rewrite
+
+Verification on Apple M1, default spawn, `ALONE_SAVE=none ALONE_TIME=0.5 ALONE_NO_VSYNC=1`, 20-second bounded captures: previous implementation ~64-65 FPS / 131281 blades submitted, new implementation ~63-64 FPS / 112803 blades. These are whole-frame observations from one view, not isolated grass GPU timings. Day/night sequences and a scripted sideways camera traversal were inspected (sparse captures, not a manual keyboard test); Windows/Linux were not exercised. Headless checks cover deterministic generation, preservation of untouched blades after mowing, growth samples, precise grass/grouped tree events, stale revisions, tile identity and disposal.
+
+## Ground fibre texture
+
+Verification: clean build and isolated, bounded noon captures inspected for the tall meadow (-660,-549) and shore (-716,-258; height 4, yaw 4.15, pitch -0.45). Tall meadow ~73–74 FPS after warmup, shore ~46–47 FPS; different views and no matching baseline, so these do not establish a performance delta. World loading ~3.1–3.2 s. Removed toggle references were checked in source. Stills do not validate animation; Windows/Linux were not exercised.
+
+## Grass variety
+
+Grass variety verification: bounded matching noon captures on Apple M1 at the default spawn, pitch -0.85: 95007 leaves before and 104894 after (+10.4%), approximately 73-76 FPS before and 75 FPS after settling. The matching tall-meadow view (-660,-549, pitch -0.35) went from 126208 to 139519 submitted leaves, around 73-75 FPS before and 73 after settling. These are whole-frame comparisons, not isolated GPU benchmarks. Headless checks compare all original blade records against the previous generator (unchanged, ignoring ordering among equal thinning keys), confirm both additions and deterministic rebuilds, and exercise mowing, growth, revision rejection and disposal.
+A four-frame night sequence (20.0-21.2 s, default spawn, pitch -0.35) was inspected for wind/contact with nearby chickens, around 60-63 FPS. Sparse captures do not establish full animation smoothness; manual player contact and Windows/Linux were not tested.
+
+## Hay and green palette
+
+Palette verification: a deterministic 1002001-point, 8 m grid over an 8 km square classified approximately 65.3% hay, 28.4% green and 6.2% strong cosmic accents by RGB dominance (including soft transitions, not actual vegetated-area coverage). Direct GPU ground-map readback compared 21609 texel centres against CPU `GrassColor`, with no colour-vector differences above 0.025. Three bounded noon captures were inspected: hay (-776,-347), green (-768,-339), and an elevated colour-island boundary (-752,-291). The scripted views measured roughly 71-75, 70-72 and 58-61 FPS respectively; they are different views, without an identical baseline, so no performance delta is established. Build passed; Windows/Linux and manual input were not tested for this palette change.
+
+## Muted palette and flowers
+
+Muted palette / flower verification: deterministic generation checked over 441 cells near the starting region. Of mild-meadow flowers outside colour islands, 9605/10261 (93.6%) were daisies or tulips; in full cosmic patch cores, 977/1030 (94.9%) were glowing kinds. GPU map vs CPU palette comparison passed at 21609 texel centres. Three noon captures were inspected: muted hay (-776,-347), olive green (-760,-331), and the cosmic boundary (-752,-291, height 12). Hay ~76-77 FPS, green ~73-77, boundary ~59-67. A bounded night capture at the same boundary (height 6, yaw 0, pitch -0.45, with the lake visible) was inspected, ~47 FPS. Different views and brief observations without identical baselines; these do not establish a performance delta. Windows/Linux and player input were not tested.
