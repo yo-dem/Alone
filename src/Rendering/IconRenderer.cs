@@ -22,6 +22,7 @@ public sealed unsafe class IconRenderer : IDisposable
         layout(location = 3) in float aEmissive;
         uniform mat4 uTransform; // model to screen
         uniform mat4 uTurn;      // the model's rotation, for the normals (in screen space, y down)
+        uniform float uSpread;   // outlines only (see Outline): how far each copy is moved along its normal
         out vec3 vNormal;
         out vec3 vColor;
         out float vEmissive;
@@ -32,7 +33,7 @@ public sealed unsafe class IconRenderer : IDisposable
             vNormal = mat3(uTurn) * aNormal;
             vColor = aColor;
             vEmissive = aEmissive;
-            gl_Position = uTransform * vec4(aPos, 1.0);
+            gl_Position = uTransform * vec4(aPos + aNormal * uSpread, 1.0);
         }
         """;
 
@@ -43,10 +44,12 @@ public sealed unsafe class IconRenderer : IDisposable
         in float vEmissive;
         in float vAcross;
         uniform float uGlass; // 1 for glass: see-through, brighter at its edges (premultiplied alpha)
-        uniform float uFill;  // the model is itself left of this x (its own space), a dark shape of itself right of it
+        uniform float uFill;  // the model is itself left of this x (its own space), a dark grey shape of itself right of it
+        uniform float uBlack; // 1: plain black (the outline drawn round a heart or an apple)
         out vec4 FragColor;
         void main()
         {
+            if (uBlack > 0.5) { FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
             vec3 n = normalize(vNormal);
             if (uGlass > 0.5)
             {
@@ -57,7 +60,7 @@ public sealed unsafe class IconRenderer : IDisposable
             }
             float light = 0.45 + 0.75 * max(dot(n, normalize(vec3(-0.4, 0.8, 0.5))), 0.0);
             vec3 color = mix(vColor * light * 1.2, vColor * 1.7, vEmissive * 0.6);
-            if (vAcross > uFill) color = vec3(0.10, 0.07, 0.17) * (0.5 + 0.9 * light);
+            if (vAcross > uFill) color = vec3(0.25, 0.24, 0.27) * (0.55 + 0.6 * light);
             FragColor = vec4(min(color, vec3(1.0)), 1.0);
         }
         """;
@@ -67,6 +70,7 @@ public sealed unsafe class IconRenderer : IDisposable
     private readonly (uint Vao, uint Vbo, int Count)[] _models;
     private readonly (uint Vao, uint Vbo, int Count)?[] _glass; // see-through parts (ItemMeshes.GlassOf)
     private readonly (uint Vao, uint Vbo, int Count)[] _needs;  // the heart and the apple
+    private readonly (uint Vao, uint Vbo, int Count)[] _needOutlines; // and their outlines (Outline)
 
     /// <summary>The icons of the player's needs (<see cref="DrawNeed"/>).</summary>
     public enum Need { Heart, Apple }
@@ -79,6 +83,7 @@ public sealed unsafe class IconRenderer : IDisposable
         _models = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _glass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
         _needs = [Upload(ItemMeshes.Heart()), Upload(ItemMeshes.Apple())];
+        _needOutlines = [Upload(Outline(ItemMeshes.HeartShape())), Upload(Outline(ItemMeshes.AppleShape()))];
     }
 
     /// <summary>
@@ -86,9 +91,56 @@ public sealed unsafe class IconRenderer : IDisposable
     /// little so its relief shows (<paramref name="tilt"/> more, in radians, while it hops): itself
     /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
     /// </summary>
+    /// <summary>
+    /// The black outline of a heart or an apple, <paramref name="width"/> pixels wide: its shape
+    /// in black moved that far eight ways (one mesh holding the eight copies, <see cref="Outline"/>:
+    /// one draw), without writing depth, so the icon drawn afterwards with <see cref="DrawNeed"/>
+    /// covers all but the rim. Draw every outline of a row before its icons.
+    /// </summary>
+    public void DrawNeedOutline(Need need, float x, float y, float size, float tilt, float width)
+    {
+        var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
+        // (The copies are OutlineReach apart in the model's space: scaled here to the width asked for.)
+        float reach = width / (size * OutlineReach);
+        var (vao, _, vertices) = _needOutlines[(int)need];
+        _shader.Set("uBlack", 1f);
+        _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
+        _shader.Set("uSpread", reach);
+        _gl.DepthMask(false);
+        _gl.BindVertexArray(vao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
+        _gl.DepthMask(true);
+        _shader.Set("uBlack", 0f);
+        _shader.Set("uSpread", 0f);
+    }
+
+    private const float NeedTurnY = -0.45f, NeedTurnX = 0.3f, OutlineReach = 1f;
+
+    // Eight copies of a model in one mesh, each carrying in its normal which way it is moved (a
+    // unit step on the screen, turned back into the model's space for the icons' usual tilt): the
+    // vertex shader adds uSpread times it to the position.
+    private static List<float> Outline(List<float> model)
+    {
+        Matrix4x4.Invert(Matrix4x4.CreateRotationY(NeedTurnY) * Matrix4x4.CreateRotationX(NeedTurnX), out var back);
+        var mesh = new List<float>(model.Count * 8);
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * MathF.Tau / 8;
+            var step = Vector3.TransformNormal(new Vector3(MathF.Cos(a), MathF.Sin(a), 0f), back) * OutlineReach;
+            for (int v = 0; v < model.Count; v += FloatsPerVertex)
+            {
+                mesh.Add(model[v]); mesh.Add(model[v + 1]); mesh.Add(model[v + 2]);
+                mesh.Add(step.X); mesh.Add(step.Y); mesh.Add(step.Z);
+                for (int k = 6; k < FloatsPerVertex; k++) mesh.Add(model[v + k]);
+            }
+        }
+        return mesh;
+    }
+
     public void DrawNeed(Need need, float x, float y, float size, float fill, float tilt)
     {
-        var turn = Matrix4x4.CreateRotationY(-0.45f + tilt) * Matrix4x4.CreateRotationX(0.3f);
+        _shader.Set("uBlack", 0f);
+        var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
         _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
         _shader.Set("uTurn", turn);
         _shader.Set("uFill", fill >= 1f ? 10f : fill - 0.5f);
@@ -108,6 +160,8 @@ public sealed unsafe class IconRenderer : IDisposable
         _gl.Disable(EnableCap.CullFace); // the screen's y points down: faces come out mirrored
         _shader.Use();
         _shader.Set("uFill", 10f);
+        _shader.Set("uBlack", 0f);
+        _shader.Set("uSpread", 0f);
         _screen = Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, -1000, 1000);
     }
 
@@ -163,7 +217,7 @@ public sealed unsafe class IconRenderer : IDisposable
 
     public void Dispose()
     {
-        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Concat(_needs))
+        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Concat(_needs).Concat(_needOutlines))
         {
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);

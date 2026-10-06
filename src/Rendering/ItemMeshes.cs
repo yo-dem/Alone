@@ -341,6 +341,32 @@ internal static class ItemMeshes
         _ => new Vector3(0.96f, 0.34f, 0.28f),
     });
 
+    /// <summary>
+    /// The plain shapes of the heart and the apple, for their outlines: one box for each run of
+    /// pixels along a row, as thick as the relief at its edge, so the rim is even all round (a tenth of the vertices).
+    /// </summary>
+    public static List<float> HeartShape() => Shape(HeartPixels);
+    public static List<float> AppleShape() => Shape(ApplePixels);
+
+    private static List<float> Shape(string[] rows)
+    {
+        var m = new MeshBuilder();
+        int w = rows[0].Length, h = rows.Length;
+        float size = 1f / Math.Max(w, h), half = size * (ReliefBase + ReliefStep);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w;)
+            {
+                if (rows[y][x] == '.') { x++; continue; }
+                int end = x;
+                while (end < w && rows[y][end] != '.') end++;
+                m.Box(new Vector3((x - w / 2f) * size, (h / 2f - y - 1) * size, -half), new Vector3((end - w / 2f) * size, (h / 2f - y) * size, half), Vector3.Zero);
+                x = end;
+            }
+        return m.Vertices;
+    }
+
+    private const float ReliefBase = 0.5f, ReliefStep = 0.55f;
+
     // Pixel art pushed into relief: a box per pixel, centred on the origin and one unit across,
     // thicker the farther the pixel is from the edge of the drawing (so the shape bulges like a
     // cushion and catches the light), each row a touch darker toward the bottom.
@@ -357,7 +383,7 @@ internal static class ItemMeshes
             // How many pixels in from the edge (1 on the outline, up to 3).
             int depth = 1;
             while (depth < 3 && Enumerable.Range(-depth, 2 * depth + 1).All(dy => Enumerable.Range(-depth, 2 * depth + 1).All(dx => Filled(x + dx, y + dy)))) depth++;
-            float half = size * (0.5f + 0.55f * depth);
+            float half = size * (ReliefBase + ReliefStep * depth);
             var min = new Vector3((x - w / 2f) * size, (h / 2f - y - 1) * size, -half);
             m.Box(min, min + new Vector3(size, size, 2 * half), color(rows[y][x]) * (1f - 0.22f * y / h));
         }

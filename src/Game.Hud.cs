@@ -59,7 +59,7 @@ public sealed partial class Game
 
     // Health and hunger: ten hearts and ten apples at the bottom, in the middle (3D models in
     // relief, lit: IconRenderer.DrawNeed), each worth a tenth and emptying from its right side to
-    // a dark shape of itself. One hops (NeedHopSeconds: two small bounces, swelling and
+    // a dark grey shape of itself, with a black rim round it (about 3 pixels). One hops (NeedHopSeconds: two small bounces, swelling and
     // turning a little) when it changes state (full, partly eaten, empty) or by a good share
     // at once (a fruit eaten, a blow); under a quarter the whole row throbs.
     private const int NeedIcons = 10;
@@ -67,6 +67,7 @@ public sealed partial class Game
     private readonly float[,] _needShown = new float[2, NeedIcons];
     private readonly double[,] _needHopAt = new double[2, NeedIcons];
     private bool _needsSeen;
+    private readonly (float X, float Y, float Size, float Fill, float Tilt)[] _needPlaced = new (float, float, float, float, float)[2 * NeedIcons];
 
     private void DrawNeeds(int width, int height, int s)
     {
@@ -93,10 +94,20 @@ public sealed partial class Game
                     tilt = 0.5f * MathF.Sin(MathF.Tau * t) * (1f - t);
                 }
                 float x = row == 0 ? width / 2f - between / 2 - (NeedIcons - i - 0.5f) * pitch : width / 2f + between / 2 + (i + 0.5f) * pitch;
-                _icons.DrawNeed(row == 0 ? IconRenderer.Need.Heart : IconRenderer.Need.Apple, x, y - hop, size * swell * throb, fill, tilt);
+                _needPlaced[row * NeedIcons + i] = (x, y - hop, size * swell * throb, fill, tilt);
             }
         }
         _needsSeen = true;
+        // The black rims first (they write no depth), then the icons over them.
+        float rim = MathF.Max(2f, 0.75f * s); // about 3 pixels on a Retina screen
+        for (int pass = 0; pass < 2; pass++)
+        for (int k = 0; k < _needPlaced.Length; k++)
+        {
+            var need = k < NeedIcons ? IconRenderer.Need.Heart : IconRenderer.Need.Apple;
+            var p = _needPlaced[k];
+            if (pass == 0) _icons.DrawNeedOutline(need, p.X, p.Y, p.Size, p.Tilt, rim);
+            else _icons.DrawNeed(need, p.X, p.Y, p.Size, p.Fill, p.Tilt);
+        }
     }
 
     /// <summary>The interface: the materials column, the progress of a blow, messages and the menu.</summary>
