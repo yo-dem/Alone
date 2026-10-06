@@ -68,15 +68,15 @@ public sealed partial class Game
 
     private void DrawHealthBar(int width, int height, int s)
     {
-        float barWidth = 176 * s, barHeight = 8 * s;
-        float x = (width - barWidth) / 2f, y = height - 13 * s;
-        float inset = s;
+        float barWidth = 176 * s, barHeight = 12 * s;
+        float x = (width - barWidth) / 2f, y = height - 15 * s;
+        float inset = 2.5f * s;
         float insideWidth = barWidth - 2 * inset, insideHeight = barHeight - 2 * inset;
         float filled = insideWidth * Math.Clamp(_vitals.Health / Vitals.Max, 0f, 1f);
 
         _hud.Rect(x, y, barWidth, barHeight, new Vector4(0.08f, 0.05f, 0.14f, 0.76f));
         _hud.Rect(x + inset, y + inset, filled, insideHeight, new Vector4(0.9f, 0.26f, 0.55f, 0.95f));
-        _hud.Rect(x + inset, y + inset, filled, inset, new Vector4(1f, 0.68f, 0.83f, 0.52f));
+        _hud.Rect(x + inset, y + inset, filled, Math.Max(1, s / 2), new Vector4(1f, 0.68f, 0.83f, 0.52f));
         for (int i = 1; i < NeedIcons; i++)
         {
             float tickX = x + inset + insideWidth * i / NeedIcons;

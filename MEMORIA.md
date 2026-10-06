@@ -113,7 +113,7 @@ non si ricava dal codice.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
   l'ha ancora provata né approvata nei dettagli): dieci mele tridimensionali, ombreggiate e
   frontali al centro in basso per la fame, con un saltello quando cambiano stato e l'interno grigio
-  scuro da vuote. Subito sotto, una barra graduata con bordino nero per la salute: niente cuoricini. L'utente ha
+  scuro da vuote. Subito sotto, una barra graduata con bordo nero molto grosso per la salute: niente cuoricini. L'utente ha
   rifiutato i due vassoi negli angoli superiori e preferisce la collocazione precedente in basso.
   Le prime due file di cuori e mele col bordo nero largo ricordavano troppo Minecraft; le due barre
   sottili originarie non erano abbastanza chiare. Frutti corallo sotto la chioma di un albero su tre:

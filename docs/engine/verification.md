@@ -34,3 +34,7 @@ A bounded Windows screenshot at 65 health and 45 hunger confirmed ten apples cen
 ## Blue daytime sky and health outline
 
 Bounded Windows captures at about 08:15, 12:15, 16:45 and 18:15 showed a blue daytime sky returning to saturated violet at twilight; a 65%-filled health bar had a visible black outline over bright grass. On an RTX 2060, matching noon Release captures against the previous commit in a separate worktree with `ALONE_NO_VSYNC=1` yielded median FPS (last five half-second samples, before/after): spawn 315/317, woods 298/296, lake 271/272, shore 284/279, menu 261/248. The shore and menu results fluctuated, so reversed-order repeats gave shore 273/284 and menu 280/282. The opposite direction of those changes indicates run-to-run GPU variability; no consistent regression was observed. `dotnet build` and `dotnet run --project tests/Alone.Checks` passed. Manual input and other platforms were not tested.
+
+## Thicker health outline
+
+A bounded Windows screenshot at 65 health and 45 hunger confirmed the thicker black health-bar outline over bright grass; the pink fill and ten divisions remained visible. `dotnet build` and `dotnet run --project tests/Alone.Checks` passed. FPS comparison was omitted at the user's request.
