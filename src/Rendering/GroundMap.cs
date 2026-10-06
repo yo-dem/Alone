@@ -1,4 +1,5 @@
 using System.Numerics;
+using Alone.World;
 using Silk.NET.OpenGL;
 
 namespace Alone.Rendering;
@@ -69,6 +70,32 @@ public sealed unsafe class GroundMap : IDisposable
         _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
         _gl.Enable(EnableCap.DepthTest);
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+    }
+
+    /// <summary>
+    /// Debug (ALONE_CHECK=groundmap): reads the map back and compares it, a texel in every
+    /// <paramref name="every"/>, with the C# mirror of its shader (<see cref="GroundMaterials"/>:
+    /// the grass colour, and the desert's share minus the snow's). Returns the largest difference
+    /// and how many texels were compared; the two must be kept in sync by hand.
+    /// </summary>
+    public (float Worst, int Compared) CompareWithMirror(int every = 7)
+    {
+        var pixels = new float[Resolution * Resolution * 4];
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
+        fixed (float* p = pixels) _gl.ReadPixels(0, 0, Resolution, Resolution, PixelFormat.Rgba, PixelType.Float, p);
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        float worst = 0f, step = Extent / Resolution;
+        int compared = 0;
+        for (int j = every / 2; j < Resolution; j += every)
+        for (int i = every / 2; i < Resolution; i += every)
+        {
+            float x = _origin.X + (i + 0.5f) * step, z = _origin.Y + (j + 0.5f) * step;
+            var gpu = new Vector4(pixels.AsSpan((j * Resolution + i) * 4, 4));
+            var cpu = new Vector4(GroundMaterials.GrassColor(x, z), GroundMaterials.Desert(x, z) - GroundMaterials.Snow(x, z));
+            worst = MathF.Max(worst, (gpu - cpu).Length());
+            compared++;
+        }
+        return (worst, compared);
     }
 
     public void Bind()

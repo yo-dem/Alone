@@ -1,0 +1,452 @@
+using System.Numerics;
+using System.Text.Json;
+using Alone;
+using Alone.Rendering;
+using Alone.World;
+using Silk.NET.Input;
+
+// Headless checks of the game's rules: everything here runs without a window or a GPU.
+// Run them all with `dotnet run --project tests/Alone.Checks`, or only those whose name
+// contains a word with `dotnet run --project tests/Alone.Checks -- word`. Exit code 1 if any fails.
+// (What needs the GPU, the ground map against its C# mirror, is checked by the game itself:
+// ALONE_CHECK=groundmap.)
+
+var checks = new List<(string Name, Action Run)>
+{
+    ("terreno: stesso seme, stesso mondo", Checks.TerrainIsDeterministic),
+    ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
+    ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
+    ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
+    ("inventario: pile, barattoli da 100, prelievi", Checks.InventoryStacks),
+    ("bisogni: fame, digiuno, cibo, cadute, risveglio", Checks.VitalsRules),
+    ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
+    ("menu: pagine, seme, azioni", Checks.MenuNavigates),
+    ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
+    ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
+    ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
+};
+
+int failed = 0;
+foreach (var (name, run) in checks)
+{
+    if (args.Length > 0 && !args.Any(a => name.Contains(a, StringComparison.OrdinalIgnoreCase))) continue;
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    try
+    {
+        run();
+        Console.WriteLine($"ok      {name} ({watch.ElapsedMilliseconds} ms)");
+    }
+    catch (Exception e)
+    {
+        failed++;
+        Console.WriteLine($"FALLITO {name}: {e.Message}");
+    }
+}
+Console.WriteLine(failed == 0 ? "Tutte le verifiche passano." : $"{failed} verifiche fallite.");
+return failed == 0 ? 0 : 1;
+
+static class Checks
+{
+    private static void Require(bool condition, string what)
+    {
+        if (!condition) throw new Exception(what);
+    }
+
+    private static void Near(float actual, float expected, float tolerance, string what) =>
+        Require(MathF.Abs(actual - expected) <= tolerance, $"{what}: {actual} invece di {expected} (±{tolerance})");
+
+    // A grid of points over the land round the start.
+    private static IEnumerable<(float X, float Z)> Grid(float half, float step)
+    {
+        for (float z = -half; z <= half; z += step)
+        for (float x = -half; x <= half; x += step)
+            yield return (x, z);
+    }
+
+    public static void TerrainIsDeterministic()
+    {
+        var a = new TerrainField(1337);
+        var b = new TerrainField(1337);
+        var other = new TerrainField(42);
+        int different = 0;
+        foreach (var (x, z) in Grid(3000f, 97f))
+        {
+            Require(a.Height(x, z) == b.Height(x, z), $"altezze diverse in {x},{z} con lo stesso seme");
+            Require(a.SmoothHeight(x, z) == b.SmoothHeight(x, z), $"superficie diversa in {x},{z} con lo stesso seme");
+            if (a.Height(x, z) != other.Height(x, z)) different++;
+            float layers = a.Height(x, z) / TerrainField.LayerHeight;
+            Near(layers, MathF.Round(layers), 1e-3f, "altezza non a strati di mezzo metro");
+        }
+        Require(different > 100, "un altro seme dà lo stesso mondo");
+    }
+
+    public static void BiomesBlend()
+    {
+        var seen = new bool[GroundMaterials.BiomeMix.Names.Length];
+        foreach (var (x, z) in Grid(8000f, 160f))
+        {
+            var mix = GroundMaterials.Biomes(x, z);
+            Near(mix.Desert + mix.Prairie + mix.Hills + mix.Islands + mix.Snow, 1f, 1e-3f, $"quote dei biomi in {x},{z}");
+            Require(GroundMaterials.Desert(x, z) * GroundMaterials.Snow(x, z) == 0f, $"deserto e neve insieme in {x},{z}");
+            seen[mix.Dominant()] = true;
+        }
+        Require(seen.All(s => s), "non tutti i biomi compaiono in 16 km");
+    }
+
+    public static void MeadowPalette()
+    {
+        int hay = 0, green = 0, accent = 0, total = 0;
+        foreach (var (x, z) in Grid(4000f, 40f))
+        {
+            var c = GroundMaterials.GrassColor(x, z);
+            Require(c == GroundMaterials.GrassColor(x, z), "colore dell'erba non stabile");
+            Require(c.X is >= 0f and <= 1.2f && c.Y is >= 0f and <= 1.2f && c.Z is >= 0f and <= 1.2f, $"colore fuori scala in {x},{z}: {c}");
+            total++;
+            if (c.X >= c.Y && c.X >= c.Z && c.Y > c.Z) hay++;
+            else if (c.Y >= c.X && c.Y >= c.Z) green++;
+            else accent++;
+        }
+        Require(hay > green && green > accent, $"proporzioni del prato: fieno {hay}, verde {green}, altro {accent} su {total}");
+        Require(accent * 100 / total < 15, $"troppe macchie cosmiche: {accent * 100 / total}%");
+    }
+
+    public static void SunFollowsTheClock()
+    {
+        var day = new DayCycle();
+        float SunHeight(float hour) { day.TimeOfDay = hour / 24f; return day.Sample().SunDirection.Y; }
+        Near(SunHeight(DayCycle.SunriseHour), 0f, 0.02f, "sole all'alba");
+        Near(SunHeight(DayCycle.SunsetHour), 0f, 0.02f, "sole al tramonto");
+        Near(SunHeight(12f), 1f, 0.01f, "sole a mezzogiorno");
+        Require(SunHeight(9f) > 0.3f && SunHeight(23f) < -0.3f, "sole alto di notte o basso di giorno");
+        Near(SunHeight(8f), SunHeight(16f), 0.02f, "arco del sole non simmetrico");
+        day.TimeOfDay = 0.01f;
+        day.Update(-DayCycle.DayLength * 0.02f);
+        Require(day.TimeOfDay is > 0.98f and < 1f, "l'ora non torna indietro oltre la mezzanotte");
+    }
+
+    public static void InventoryStacks()
+    {
+        var bag = new Inventory();
+        Require(bag.Add(Resource.Wood, 1500) && bag.Count(Resource.Wood) == 1500 && bag[0]?.Count == 1500, "il legno non sta in una pila sola");
+        Require(bag.Add(Resource.Seeds, 250), "i semi non entrano");
+        Require(bag[1]?.Count == Resources.JarSize && bag[2]?.Count == Resources.JarSize && bag[3]?.Count == 50, "barattoli non da 100");
+        Require(bag.Take(Resource.Seeds, 60) && bag.Count(Resource.Seeds) == 190 && bag[3] is null, "i semi non si tolgono dall'ultimo barattolo");
+        Require(!bag.Take(Resource.Stone, 1), "si toglie pietra che non c'è");
+        for (int i = 0; i < Inventory.SlotCount; i++) bag.Add(Resource.ReedSeeds, Resources.JarSize);
+        Require(!bag.HasRoomFor(Resource.Fruit) && bag.HasRoomFor(Resource.Wood), "posto libero calcolato male a borsa piena");
+        var copy = new Inventory();
+        copy.Load(bag.Save());
+        Require(Enumerable.Range(0, Inventory.SlotCount).All(i => copy[i] == bag[i]), "la borsa salvata non torna uguale");
+        Require(!Resource.Fruit.IsPlaceable() && !Resource.Seeds.IsPlaceable() && Resource.Glass.IsPlaceable(), "cosa si posa come blocco");
+        Require(Inventory.Names.Length == Enum.GetValues<Resource>().Length, "nomi dei materiali non allineati");
+    }
+
+    public static void VitalsRules()
+    {
+        var v = new Vitals();
+        for (int i = 0; i < 600; i++) v.Update(1f, 0f);
+        Near(v.Hunger, Vitals.Max * (1f - 600f / Vitals.HungerSeconds), 0.5f, "fame dopo 10 minuti da fermo");
+        var runner = new Vitals();
+        for (int i = 0; i < 600; i++) runner.Update(1f, 1f);
+        Require(runner.Hunger < v.Hunger - 20f, "correre non mette più fame");
+        Near(v.Health, Vitals.Max, 0.01f, "salute da sazi");
+
+        // Starving: health goes, slowly, to death.
+        var starving = new Vitals();
+        starving.Load(new VitalsSave(100f, 0f));
+        for (int i = 0; i < Vitals.StarveSeconds - 5; i++) starving.Update(1f, 0f);
+        Require(!starving.Dead && starving.Health < 5f, $"a digiuno la salute è {starving.Health}");
+        for (int i = 0; i < 10; i++) starving.Update(1f, 0f);
+        Require(starving.Dead, "non si muore di fame");
+        Require(!starving.Eat(), "si mangia da morti");
+        starving.Revive();
+        Require(starving.Health == Vitals.Max / 2 && starving.Hunger == Vitals.Max / 2, "risveglio non a metà");
+
+        // Food, and healing when fed.
+        var hurt = new Vitals();
+        hurt.Load(new VitalsSave(40f, 45f));
+        hurt.Update(60f, 0f);
+        Near(hurt.Health, 40f, 0.01f, "si guarisce con poca fame in corpo");
+        Require(hurt.Eat() && hurt.Hunger > 60f && hurt.Health > 40f, "un frutto non nutre");
+        hurt.Update(60f, 0f);
+        Require(hurt.Health > 60f, "da sazi non si guarisce");
+        var full = new Vitals();
+        Require(!full.Eat(), "si mangia da sazi");
+
+        // Falls.
+        var faller = new Vitals();
+        faller.Land(Vitals.SafeLanding - 1f);
+        Require(faller.Health == Vitals.Max && faller.Hurt == 0f, "un atterraggio dolce fa male");
+        faller.Land(Vitals.SafeLanding + 5f);
+        Near(faller.Health, Vitals.Max - 5f * Vitals.FallDamage, 0.01f, "danno da caduta");
+        Require(faller.Hurt == 1f, "il colpo non si vede");
+        faller.Land(60f);
+        Require(faller.Dead, "una caduta enorme non uccide");
+        var loaded = new Vitals();
+        loaded.Load(new VitalsSave(0f, 30f));
+        Require(!loaded.Dead, "un salvataggio da morti non si risveglia");
+    }
+
+    public static void FallsHurt()
+    {
+        var terrain = new TerrainField(1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        var (x, z) = DryPlace(terrain);
+        float Drop(float height)
+        {
+            var player = new Player { Position = new Vector3(x, terrain.Height(x, z) + height, z) };
+            float impact = 0f;
+            for (int i = 0; i < 600 && !player.OnGround; i++)
+            {
+                player.Update(ground, 1f / 60f, Vector2.Zero, up: false, down: false, sprint: false);
+                impact = MathF.Max(impact, player.Impact);
+            }
+            Require(player.OnGround, $"da {height} m non si arriva a terra");
+            return impact;
+        }
+        Require(Drop(1.5f) < Vitals.SafeLanding, "un salto fa male");
+        Require(Drop(3f) < Vitals.SafeLanding, "tre metri fanno male");
+        Require(Drop(8f) > Vitals.SafeLanding, "otto metri non fanno male");
+        var vitals = new Vitals();
+        vitals.Land(Drop(30f));
+        Require(vitals.Dead, "trenta metri non uccidono");
+    }
+
+    public static void MenuNavigates()
+    {
+        var menu = new Menu();
+        Require(!menu.Open, "il menu parte aperto");
+        menu.Show();
+        Require(menu.Open && menu.Current == Menu.Page.Main && menu.Index == 0, "il menu non si apre sulla prima voce");
+        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 4, "la freccia su non gira");
+        Require(menu.Press(Key.Enter, false) == MenuAction.Quit, "Esci non esce");
+        menu.Press(Key.Tab, false);
+        menu.Press(Key.Tab, true);
+        Require(menu.Index == 4, "Tab e Maiusc+Tab non si annullano");
+
+        // Graphics and settings toggles, and back.
+        menu.Show();
+        menu.Press(Key.Down, false); menu.Press(Key.Down, false);
+        menu.Press(Key.Enter, false);
+        Require(menu.Current == Menu.Page.Graphics, "Grafica non si apre");
+        Require(menu.Press(Key.Enter, false) == MenuAction.ToggleVSync, "la prima voce di Grafica non è il vsync");
+        menu.Press(Key.Down, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.ToggleFullscreen, "la seconda voce di Grafica non è lo schermo intero");
+        Require(menu.Press(Key.Escape, false) == MenuAction.None && menu.Current == Menu.Page.Main && menu.Index == 2, "Esc non torna sulla voce Grafica");
+        menu.Press(Key.Down, false); menu.Press(Key.Enter, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.ToggleSaveWorld, "Settings non cambia il salvataggio del mondo");
+        menu.Press(Key.Escape, false);
+
+        // A new game with a typed seed.
+        menu.Show();
+        menu.Press(Key.Enter, false);
+        Require(menu.Current == Menu.Page.NewGame && menu.Seed == SaveData.DefaultSeed, "Nuova partita non propone il seme standard");
+        for (int i = 0; i < 4; i++) menu.Press(Key.Backspace, false);
+        Require(menu.SeedText == "" && menu.Seed == SaveData.DefaultSeed, "un seme vuoto non è quello standard");
+        foreach (char c in "-4x2") menu.Char(c);
+        Require(menu.SeedText == "-42", $"seme digitato: {menu.SeedText}");
+        foreach (char c in "1234567890") menu.Char(c);
+        Require(menu.SeedText.Count(char.IsAsciiDigit) == 9, "il seme supera le nove cifre");
+        menu.InputActive = false;
+        menu.Char('7');
+        Require(menu.SeedText.Count(char.IsAsciiDigit) == 9, "si scrive nel menu senza focus");
+        menu.InputActive = true;
+        for (int i = 0; i < 7; i++) menu.Press(Key.Backspace, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.NewGame && menu.Seed == -42 && !menu.Open, "Invio non avvia la partita col seme digitato");
+
+        menu.Show();
+        Require(menu.Press(Key.Escape, false) == MenuAction.Close && !menu.Open, "Esc non chiude il menu");
+    }
+
+    public static void SaveRoundTrips()
+    {
+        var data = new SaveData
+        {
+            Seed = 99,
+            Slots = [new SlotSave(Resource.Fruit, 3), null],
+            Vitals = new VitalsSave(61f, 27f),
+            World = new WorldSave
+            {
+                Blocks = [new BlockSave(Resource.Glass, 1, 2, 3)],
+                PickedFruit = [new PickedFruitSave(1.5f, 2f, 3.5f, 123456789)],
+                Drops = [new DropSave(Resource.Fruit, 1, 2, 3)],
+            },
+        };
+        data.Options.SaveWorld = false;
+        var back = JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(data))!;
+        Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld, "seme, bisogni o opzioni persi");
+        Require(back.Slots![0] == data.Slots[0] && back.Slots[1] is null, "borsa persa");
+        Require(back.World!.Blocks[0] == data.World.Blocks[0] && back.World.PickedFruit[0] == data.World.PickedFruit[0]
+            && back.World.Drops[0] == data.World.Drops[0], "mondo perso");
+        // An old save (before health and fruit) still loads, with the defaults.
+        var old = JsonSerializer.Deserialize<SaveData>("""{"Seed":5,"World":{"Blocks":[]}}""")!;
+        Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld, "un salvataggio vecchio non si legge");
+    }
+
+    public static void TreesAndFruitAreDeterministic()
+    {
+        var a = Grown(1337, out var center);
+        var b = Grown(1337, out _);
+        var near = new List<TreeInstance>();
+        var again = new List<TreeInstance>();
+        a.Near(center, 400f, near);
+        b.Near(center, 400f, again);
+        Require(near.Count > 200, $"pochi alberi intorno alla partenza: {near.Count}");
+        Require(near.OrderBy(Key).SequenceEqual(again.OrderBy(Key)), "alberi diversi con lo stesso seme");
+
+        // Fruit: only on some trees of the styles that bear it, always the same, within the model's spots.
+        var bearing = near.Where(t => TreeModels.FruitSpots(t.Variant).Count > 0).ToList();
+        var withFruit = bearing.Where(t => Fruits.CountOn(t) > 0).ToList();
+        Require(bearing.Count > 30, $"pochi alberi da frutto: {bearing.Count}");
+        float share = withFruit.Count / (float)bearing.Count;
+        Require(share is > 0.2f and < 0.5f, $"alberi con frutti: {share:P0} invece di circa un terzo");
+        Require(near.Where(t => TreeModels.FruitSpots(t.Variant).Count == 0).All(t => Fruits.CountOn(t) == 0), "frutti su piante che non ne fanno");
+        foreach (var tree in withFruit)
+        {
+            int count = Fruits.CountOn(tree);
+            Require(count is >= 2 and <= TreeModels.MaxFruit && count == Fruits.CountOn(tree), "numero di frutti instabile");
+            for (int i = 0; i < count; i++)
+            {
+                var spot = Fruits.Spot(tree, i);
+                Require(spot.Y > tree.Position.Y + 0.3f && Vector3.Distance(spot, tree.Position) < 20f * tree.Scale, $"frutto fuori dall'albero: {spot}");
+                for (int j = 0; j < i; j++) Require(Fruits.Spot(tree, j) != spot, "due frutti nello stesso punto");
+            }
+        }
+
+        // Picking and growing back.
+        var fruits = new Fruits();
+        var picked = withFruit[0];
+        long now = 1_000_000_000_000;
+        Require(fruits.Pick(picked, now) == Fruits.CountOn(picked) && fruits.RipeOn(picked, now + 1000) == 0 && fruits.Pick(picked, now + 1000) == 0, "i frutti colti restano");
+        Require(fruits.RipeOn(withFruit[1], now) > 0, "cogliere un albero spoglia gli altri");
+        Require(fruits.RipeOn(picked, now + (long)(Fruits.RegrowSeconds * 1000) + 1) == Fruits.CountOn(picked), "i frutti non ricrescono");
+
+        static (float, float, int) Key(TreeInstance t) => (t.Position.X, t.Position.Z, t.Variant);
+    }
+
+    public static void HandsChangeTheWorld()
+    {
+        var terrain = new TerrainField(1337);
+        var blocks = new Blocks(terrain);
+        var trees = Grown(1337, out var center, terrain);
+        var debris = new Debris();
+        var bag = new Inventory();
+        var fruits = new Fruits();
+        var vitals = new Vitals();
+        var hands = new Interaction(terrain, blocks, trees, debris, bag, fruits, vitals, (_, _) => null);
+        double time = 0;
+        Hands At(Vector3 eye, Vector3 target, Resource? held, bool left = false, bool right = false) =>
+            new(eye, Vector3.Normalize(target - eye), eye - new Vector3(0, Player.EyeHeight, 0), held, true, left, right, time, 1f / 60f);
+        void Hold(Func<Hands> frame, float seconds)
+        {
+            for (int i = 0; i < seconds * 60; i++)
+            {
+                time += 1.0 / 60;
+                hands.Update(frame());
+            }
+        }
+
+        // A short blow on a tree bearing fruit shakes it down; the tree stands. A long one fells it.
+        var near = new List<TreeInstance>();
+        trees.Near(center, 400f, near);
+        var tree = near.Where(t => Fruits.CountOn(t) > 0 && TreeModels.FruitSpots(t.Variant)[0].Y > 3f).OrderBy(t => Vector3.Distance(t.Position, center)).First();
+        var eye = tree.Position + new Vector3(3f, Player.EyeHeight, 0f);
+        var trunk = tree.Position + new Vector3(0, 1.2f, 0);
+        Hold(() => At(eye, trunk, Resource.Wood, left: true), 0.4f);
+        Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f, "il colpo sull'albero non parte");
+        int fallen = debris.Save().Count(d => d.Resource == Resource.Fruit);
+        Require(fallen == Fruits.CountOn(tree), $"frutti caduti: {fallen} invece di {Fruits.CountOn(tree)}");
+        Require(fruits.RipeOn(tree, Fruits.Now) == 0 && hands.TakeChanged(), "i frutti restano sull'albero");
+        hands.Update(At(eye, trunk, Resource.Wood));
+        Require(!hands.Hitting && Standing(trees, tree), "l'albero cade al primo colpo");
+        Hold(() => At(eye, trunk, Resource.Wood, left: true), 3f);
+        Require(!Standing(trees, tree) && debris.Save().Any(d => d.Resource == Resource.Wood), "l'albero non si abbatte");
+        Require(debris.Save().Count(d => d.Resource == Resource.Fruit) == fallen, "l'albero spoglio dà altri frutti");
+
+        // Eating the fruit in hand (not when full).
+        bag.Add(Resource.Fruit, 2);
+        Require(hands.RightClick(At(eye, trunk, Resource.Fruit)) is null && bag.Count(Resource.Fruit) == 2 && hands.BalkedAt == time, "si mangia da sazi");
+        vitals.Load(new VitalsSave(50f, 40f));
+        hands.RightClick(At(eye, trunk, Resource.Fruit));
+        Require(bag.Count(Resource.Fruit) == 1 && vitals.Hunger == 40f + Vitals.FruitHunger && hands.ThrownAt == time, "il frutto non si mangia");
+        Require(blocks.Count == 0, "un frutto è stato posato come blocco");
+
+        // Placing a block on the ground aimed at, and breaking it again.
+        var (x, z) = DryPlace(terrain);
+        var feet = new Vector3(x, terrain.Height(x, z), z);
+        var head = feet + new Vector3(0, Player.EyeHeight, 0);
+        var ahead = new Vector3(x + 3f, terrain.Height(x + 3f, z), z);
+        bag.Add(Resource.Stone, 1);
+        hands.Update(At(head, ahead, Resource.Stone));
+        Require(hands.RightClick(At(head, ahead, Resource.Stone)) is null && blocks.Count == 1 && bag.Count(Resource.Stone) == 0, "il blocco non si posa");
+        hands.Update(At(head, ahead, Resource.Stone));
+        Require(hands.RightClick(At(head, ahead, Resource.Stone)) == "Mancano materiali" || blocks.Count == 1, "si posa senza materiali");
+        var placed = blocks.All.First().Key;
+        Hold(() => At(head, placed.Center, null, left: true), 1f);
+        Require(blocks.Count == 0 && debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco non si rompe");
+
+        // Tearing up grass gives a seed; sown elsewhere, the seed plants grass.
+        var meadow = Meadow(terrain, hands);
+        var over = meadow + new Vector3(0.3f, Player.EyeHeight, 0.3f);
+        Require(hands.GrassAt(meadow), "il prato trovato non ha erba");
+        Hold(() => At(over, meadow, null, left: true), 0.5f);
+        Require(blocks.GrassGrowth(meadow.X, meadow.Z) == 0f && debris.Save().Any(d => d.Resource == Resource.Seeds), "l'erba non si strappa");
+        bag.Add(Resource.Seeds, 1);
+        hands.Update(At(over, meadow, Resource.Seeds));
+        hands.RightClick(At(over, meadow, Resource.Seeds));
+        Require(bag.Count(Resource.Seeds) == 0, "il seme non parte");
+        Hold(() => At(over, meadow, Resource.Seeds), 1f);
+        Require(blocks.Planted(meadow.X, meadow.Z), "il seme non attecchisce");
+    }
+
+    private static bool Standing(TreeField trees, TreeInstance tree)
+    {
+        var near = new List<TreeInstance>();
+        trees.Near(tree.Position, 1f, near);
+        return near.Contains(tree);
+    }
+
+    // The trees of a world round its first dry prairie, all generated.
+    private static TreeField Grown(int seed, out Vector3 center, TerrainField? terrain = null)
+    {
+        terrain ??= new TerrainField(seed);
+        var (x, z) = DryPlace(terrain);
+        center = new Vector3(x, terrain.Height(x, z), z);
+        var trees = new TreeField(terrain, seed);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            trees.Update(center);
+            Thread.Sleep(5);
+            Require(watch.Elapsed.TotalSeconds < 120, "gli alberi non finiscono di generarsi");
+        } while (!trees.Ready);
+        return trees;
+    }
+
+    // Dry, gentle ground near the origin, clear of spires and well above the water.
+    private static (float X, float Z) DryPlace(TerrainField terrain)
+    {
+        for (float r = 0; r < 3000f; r += 24f)
+        for (float a = 0; a < MathF.Tau; a += 0.2f)
+        {
+            float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
+            if (terrain.Height(x, z) > TerrainField.WaterLevel + 3f && terrain.Normal(x, z).Y > 0.95f && terrain.SpireHeight(x, z) <= 0f
+                && terrain.Height(x + 3f, z) == terrain.Height(x, z)) return (x, z);
+        }
+        throw new Exception("nessun terreno asciutto");
+    }
+
+    // The centre of a grassy tile.
+    private static Vector3 Meadow(TerrainField terrain, Interaction hands)
+    {
+        for (float r = 0; r < 3000f; r += 10f)
+        for (float a = 0; a < MathF.Tau; a += 0.3f)
+        {
+            var p = terrain.TileCenter(MathF.Cos(a) * r, MathF.Sin(a) * r);
+            if (terrain.SpireHeight(p.X, p.Z) <= 0f && terrain.Normal(p.X, p.Z).Y > 0.97f
+                && Blocks.TileColumns(p.X, p.Z).All(c => hands.GrassAt(new Vector3(c.X + 0.5f, terrain.Height(c.X + 0.5f, c.Z + 0.5f), c.Z + 0.5f))))
+                return p;
+        }
+        throw new Exception("nessun prato");
+    }
+}

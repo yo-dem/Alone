@@ -12,6 +12,8 @@ namespace Alone;
 // Drawing a frame: the passes in order, the held item, the glass, the lights and the shaders' uniforms.
 public sealed partial class Game
 {
+    private static readonly bool CheckGroundMap = Environment.GetEnvironmentVariable("ALONE_CHECK") == "groundmap";
+    private const float GroundMapTolerance = 0.025f;
     private const float FlickSeconds = 0.35f, BalkSeconds = 0.22f; // the jar's flick when seeds are thrown, or cannot be
 
     // The small waves on the water (RippleSim): every RipplerRefresh seconds the reed clumps,
@@ -115,6 +117,16 @@ public sealed partial class Game
         _profiler.BeginFrame();
         // The terrain's slow materials around the camera (redrawn only after moving far).
         _groundMap.Update(eye);
+        if (CheckGroundMap)
+        {
+            // Debug (ALONE_CHECK=groundmap): the GPU's ground map against its C# mirror, then quit
+            // (exit code 1 if they differ by more than GroundMapTolerance).
+            var (worst, compared) = _groundMap.CompareWithMirror();
+            Console.WriteLine($"Mappa del suolo: {compared} texel confrontati, differenza massima {worst.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)} (tolleranza {GroundMapTolerance})");
+            Environment.ExitCode = worst <= GroundMapTolerance ? 0 : 1;
+            _window.Close();
+            return;
+        }
 
         // While the opening's black covers the whole screen the world is not drawn at all: it
         // could not be seen, and drawing it while it is being built took the frames down to a
