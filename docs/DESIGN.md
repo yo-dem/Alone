@@ -46,7 +46,7 @@ Cosa aggiunge il gioco al mondo:
 | **Salute** | colpi delle creature, cadute, freddo estremo | frutti; in futuro erbe mediche e altre cure | si muore |
 
 La salute non cala col tempo né si rigenera da sola. All'inizio soltanto i frutti la
-ripristinano; l'HUD la mostra con dieci mele al centro in basso, senza altre barre.
+ripristinano; l'HUD la mostra con una mela e la percentuale al centro in basso, senza altre barre.
 
 ### Cibo e cure
 
@@ -187,7 +187,7 @@ una libreria portabile (Windows, Linux, macOS), per esempio OpenAL tramite Silk.
 
 Ognuna giocabile, ognuna con un commit e una misura.
 
-1. **Salute e cure** (in parte fatta, in forma minima: salute con dieci mele, frutti da
+1. **Salute e cure** (in parte fatta, in forma minima: salute con una mela e la percentuale, frutti da
    scuotere dagli alberi, cadute, morte con metà dei materiali lasciata a terra e risveglio alla
    partenza; mancano pesci, erbe mediche, freddo, letto). Salute (stato del giocatore, HUD), cibo
    (frutti sugli alberi e sui cespugli, pesci), cure future, morte e risveglio.

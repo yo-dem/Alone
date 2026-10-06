@@ -26,7 +26,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_RAIN=1`, `ALONE_STORM=1`, `ALONE_SNOW=1`, `ALONE_BLIZZARD=1` | start in that weather (snow already lying) |
 | `ALONE_GIVE=1` | 99 of every material (fruit too) |
 | `ALONE_SLOT=seeds` | starts with that material in hand (wood, stone, crystal, seeds, glass, reedseeds, fruit) |
-| `ALONE_HEALTH=60` | starts at that health for checking partial apples or damage; 0 revives at half health |
+| `ALONE_HEALTH=60` | starts at that health for checking the percentage or damage; 0 revives at half health |
 | `ALONE_BREAK=10` | acts as if the left button were held from 10 s on (to film breaking, shaking fruit) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |

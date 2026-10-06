@@ -57,51 +57,25 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // Ten apples at the bottom show health. Each represents a tenth and briefly hops on change.
-    private const int NeedIcons = 10;
-    private const float NeedHopSeconds = 0.55f;
-    private readonly float[] _needShown = new float[NeedIcons];
-    private readonly double[] _needHopAt = new double[NeedIcons];
-    private bool _needsSeen;
-    private readonly (float X, float Y, float Size, float Fill, float Tilt)[] _needPlaced = new (float, float, float, float, float)[NeedIcons];
+    // Health: one apple at the bottom centre, turning like the inventory's materials, with the
+    // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
+    private const float HealthHopSeconds = 0.55f;
+    private float _healthShown = -1f;
+    private double _healthHopAt = double.NegativeInfinity;
 
-    private void DrawHealth(int width, int height, int s)
+    private void DrawHealthApple(int width, int height, int s)
     {
-        float size = 14 * s, pitch = 19 * s, y = height - 14 * s;
-        float per = Vitals.Max / NeedIcons;
+        if (_healthShown >= 0f && _vitals.Health != _healthShown) _healthHopAt = _time;
+        _healthShown = _vitals.Health;
+        float t = (float)(_time - _healthHopAt) / HealthHopSeconds;
+        float hop = 0f, swell = 1f;
+        if (t is >= 0f and < 1f)
+        {
+            hop = MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 7 * s;
+            swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
+        }
         float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
-        for (int i = 0; i < NeedIcons; i++)
-        {
-            float fill = Math.Clamp((_vitals.Health - i * per) / per, 0f, 1f), was = _needShown[i];
-            static int State(float f) => f <= 0f ? 0 : f >= 1f ? 2 : 1;
-            if (!_needsSeen) _needHopAt[i] = double.NegativeInfinity;
-            else if (State(fill) != State(was) || MathF.Abs(fill - was) > 0.2f) _needHopAt[i] = _time;
-            _needShown[i] = fill;
-
-            float t = (float)(_time - _needHopAt[i]) / NeedHopSeconds;
-            float hop = 0f, swell = 1f, tilt = 0f;
-            if (t is >= 0f and < 1f)
-            {
-                hop = MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 7 * s;
-                swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
-                tilt = 0.5f * MathF.Sin(MathF.Tau * t) * (1f - t);
-            }
-            float x = width / 2f + (i - (NeedIcons - 1) / 2f) * pitch;
-            _needPlaced[i] = (x, y - hop, size * swell * throb, fill, tilt);
-        }
-        _needsSeen = true;
-        // The outlines write no depth; drawing them first keeps neighbouring apples uncovered.
-        float rim = MathF.Max(3f, 1.25f * s);
-        for (int i = 0; i < NeedIcons; i++)
-        {
-            var p = _needPlaced[i];
-            _icons.DrawNeedOutline(p.X, p.Y, p.Size, p.Tilt, rim);
-        }
-        for (int i = 0; i < NeedIcons; i++)
-        {
-            var p = _needPlaced[i];
-            _icons.DrawNeed(p.X, p.Y, p.Size, p.Fill, p.Tilt);
-        }
+        _icons.Draw(Resource.Fruit, 1, width / 2f - 14 * s, height - 18 * s - hop, 20 * s * swell * throb, (float)_time * 1.2f);
     }
 
     /// <summary>The interface: the materials column, the progress of a blow, messages and the menu.</summary>
@@ -156,7 +130,7 @@ public sealed partial class Game
                 float turn = (float)_time * 1.2f + i * 0.7f;
                 _icons.Draw(stack.Resource, stack.Count, SlotX(i) + slotSize / 2f, SlotY(i) + slotSize / 2f - s, slotSize * 0.55f, turn);
             }
-        DrawHealth(width, height, s);
+        DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
         for (int i = 0; i < Inventory.SlotCount; i++)
@@ -166,6 +140,10 @@ public sealed partial class Game
             string number = stack.Count < 1000 ? stack.Count.ToString() : $"{stack.Count / 1000}K";
             _hud.Text(number, SlotX(i) + slotSize - Hud.TextWidth(number, s) - s, SlotY(i) + slotSize - 8 * s, s, (white));
         }
+
+        // (Rounded up: any health left never reads 0%.)
+        string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
+        _hud.Text(health, width / 2f, height - 25 * s, 2 * s, _vitals.Health < Vitals.Max / 4 ? red : white);
 
         // How far the blow has got, while breaking something (nothing is named: the world speaks for itself).
         float centerX = width / 2f;

@@ -111,10 +111,10 @@ non si ricava dal codice.
   deve avere la trama, più tenue e scura sulle rive per dare l’idea di umidità. Erba e
   piastrella sottostante devono condividere il colore, variando solo le sfumature.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
-  l'ha ancora provata né approvata nei dettagli): dieci mele tridimensionali al centro in basso
-  rappresentano soltanto la salute: dal 6 ottobre 2026, su richiesta dell'utente, sono lo stesso
-  modello a cubetti del frutto in inventario, ferme di tre quarti (non più il rilievo frontale), con un saltello quando cambiano
-  stato e l'interno grigio scuro da vuote. Nessuna barra, cuoricino o valore separato di fame.
+  l'ha ancora provata né approvata nei dettagli): una sola mela al centro in basso, il modello
+  a cubetti del frutto che ruota come in inventario, con accanto la percentuale di salute (scelta
+  dell'utente del 6 ottobre 2026). Le dieci mele in fila, sia in rilievo frontale sia a cubetti di
+  tre quarti, sono state rifiutate. Nessuna barra, cuoricino o valore separato di fame.
   La salute non cala col tempo né si rigenera da sola: diminuisce per danni e si ripristina
   mangiando frutti; in futuro potranno esserci erbe mediche e altre cure. L'utente ha rifiutato
   i vassoi negli angoli, le due file in basso troppo simili a Minecraft e la barra della salute.

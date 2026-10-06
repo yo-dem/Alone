@@ -22,18 +22,15 @@ public sealed unsafe class IconRenderer : IDisposable
         layout(location = 3) in float aEmissive;
         uniform mat4 uTransform; // model to screen
         uniform mat4 uTurn;      // the model's rotation, for the normals (in screen space, y down)
-        uniform float uSpread;   // outlines only (see Outline): how far each copy is moved, on the screen, the way its normal says
         out vec3 vNormal;
         out vec3 vColor;
         out float vEmissive;
-        out float vAcross;
         void main()
         {
-            vAcross = (mat3(uTurn) * aPos).x;
             vNormal = mat3(uTurn) * aNormal;
             vColor = aColor;
             vEmissive = aEmissive;
-            gl_Position = uTransform * vec4(aPos + (aNormal * mat3(uTurn)) * uSpread, 1.0); // (v * M: turned back into the model's space)
+            gl_Position = uTransform * vec4(aPos, 1.0);
         }
         """;
 
@@ -42,14 +39,10 @@ public sealed unsafe class IconRenderer : IDisposable
         in vec3 vNormal;
         in vec3 vColor;
         in float vEmissive;
-        in float vAcross;
         uniform float uGlass; // 1 for glass: see-through, brighter at its edges (premultiplied alpha)
-        uniform float uFill;  // the model is itself left of this x (as it is turned on the screen), a dark grey shape of itself right of it
-        uniform float uBlack; // 1: plain black (the outline drawn round a health apple)
         out vec4 FragColor;
         void main()
         {
-            if (uBlack > 0.5) { FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
             vec3 n = normalize(vNormal);
             if (uGlass > 0.5)
             {
@@ -60,7 +53,6 @@ public sealed unsafe class IconRenderer : IDisposable
             }
             float light = 0.45 + 0.75 * max(dot(n, normalize(vec3(-0.4, 0.8, 0.5))), 0.0);
             vec3 color = mix(vColor * light * 1.2, vColor * 1.7, vEmissive * 0.6);
-            if (vAcross > uFill) color = vec3(0.25, 0.24, 0.27) * (0.55 + 0.6 * light);
             FragColor = vec4(min(color, vec3(1.0)), 1.0);
         }
         """;
@@ -69,8 +61,6 @@ public sealed unsafe class IconRenderer : IDisposable
     private readonly Shader _shader;
     private readonly (uint Vao, uint Vbo, int Count)[] _models;
     private readonly (uint Vao, uint Vbo, int Count)?[] _glass; // see-through parts (ItemMeshes.GlassOf)
-    private readonly (uint Vao, uint Vbo, int Count) _apple;
-    private readonly (uint Vao, uint Vbo, int Count) _appleOutline;
 
     public IconRenderer(GL gl)
     {
@@ -79,74 +69,6 @@ public sealed unsafe class IconRenderer : IDisposable
         // Per material and jar level (only the seeds' jars change with it).
         _models = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _glass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
-        _apple = Upload(ItemMeshes.Apple());
-        _appleOutline = Upload(Outline(ItemMeshes.AppleShape()));
-    }
-
-    /// <summary>
-    /// The black outline of an apple, <paramref name="width"/> pixels wide: its shape
-    /// in black moved that far eight ways (one mesh holding the eight copies, <see cref="Outline"/>:
-    /// one draw), without writing depth, so the icon drawn afterwards with <see cref="DrawNeed"/>
-    /// covers all but the rim. Draw every outline of a row before its icons.
-    /// </summary>
-    public void DrawNeedOutline(float x, float y, float size, float tilt, float width)
-    {
-        var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
-        var (vao, _, vertices) = _appleOutline;
-        _shader.Set("uBlack", 1f);
-        _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
-        _shader.Set("uTurn", turn);
-        _shader.Set("uSpread", width / size);
-        _gl.DepthMask(false);
-        _gl.BindVertexArray(vao);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
-        _gl.DepthMask(true);
-        _shader.Set("uBlack", 0f);
-        _shader.Set("uSpread", 0f);
-    }
-
-    // The apples are the inventory's fruit, standing still at three quarters and seen a little
-    // from above, so three of their sides show (seen from the front they looked flat).
-    private const float NeedTurnY = 0.5f, NeedTurnX = 0.45f;
-    // Half the width of the apple turned so, in its own units: where the fill starts and ends.
-    private const float NeedHalfWidth = 0.54f;
-
-    // Eight copies of a model in one mesh, each carrying in its normal which way it is moved (a
-    // unit step on the screen): the vertex shader turns it back into the model's space and adds
-    // uSpread times it to the position.
-    private static List<float> Outline(List<float> model)
-    {
-        var mesh = new List<float>(model.Count * 8);
-        for (int i = 0; i < 8; i++)
-        {
-            float a = i * MathF.Tau / 8;
-            var step = new Vector3(MathF.Cos(a), MathF.Sin(a), 0f);
-            for (int v = 0; v < model.Count; v += FloatsPerVertex)
-            {
-                mesh.Add(model[v]); mesh.Add(model[v + 1]); mesh.Add(model[v + 2]);
-                mesh.Add(step.X); mesh.Add(step.Y); mesh.Add(step.Z);
-                for (int k = 6; k < FloatsPerVertex; k++) mesh.Add(model[v + k]);
-            }
-        }
-        return mesh;
-    }
-
-    /// <summary>
-    /// A health apple centred on (x, y), its model <paramref name="size"/> pixels a unit, at three
-    /// quarters (turned by <paramref name="tilt"/>, in radians, while it hops): itself
-    /// in the left <paramref name="fill"/> (0..1) of its width, a dark shape of itself in the rest.
-    /// </summary>
-    public void DrawNeed(float x, float y, float size, float fill, float tilt)
-    {
-        _shader.Set("uBlack", 0f);
-        var turn = Matrix4x4.CreateRotationY(NeedTurnY + tilt) * Matrix4x4.CreateRotationX(NeedTurnX);
-        _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
-        _shader.Set("uTurn", turn);
-        _shader.Set("uFill", fill >= 1f ? 10f : (2f * fill - 1f) * NeedHalfWidth);
-        var (vao, _, vertices) = _apple;
-        _gl.BindVertexArray(vao);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)vertices);
-        _shader.Set("uFill", 10f);
     }
 
     /// <summary>Starts drawing icons over a screen of this size (depth cleared, so each model sorts its own faces).</summary>
@@ -158,9 +80,6 @@ public sealed unsafe class IconRenderer : IDisposable
         _gl.Enable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace); // the screen's y points down: faces come out mirrored
         _shader.Use();
-        _shader.Set("uFill", 10f);
-        _shader.Set("uBlack", 0f);
-        _shader.Set("uSpread", 0f);
         _screen = Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, -1000, 1000);
     }
 
@@ -216,7 +135,7 @@ public sealed unsafe class IconRenderer : IDisposable
 
     public void Dispose()
     {
-        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Append(_apple).Append(_appleOutline))
+        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()))
         {
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);

@@ -308,25 +308,6 @@ internal static class ItemMeshes
     private static readonly (Vector3 Min, Vector3 Max) FruitStalk = (new(-0.04f, 0.32f, -0.04f), new(0.04f, 0.5f, 0.04f));
     private static readonly (Vector3 Min, Vector3 Max) FruitLeaf = (new(0.04f, 0.4f, -0.07f), new(0.3f, 0.46f, 0.07f));
 
-    /// <summary>The health apple: the fruit itself, as it is held and shown in the inventory.</summary>
-    public static List<float> Apple() => Item(Resource.Fruit);
-
-    /// <summary>
-    /// The plain shape of the apple, for its outline: the ball of voxels without its corners is
-    /// three slabs crossing, plus the stalk and the leaf (a tenth of the vertices).
-    /// </summary>
-    public static List<float> AppleShape()
-    {
-        var m = new MeshBuilder();
-        float full = 2 * FruitVoxel, inner = FruitVoxel;
-        var drop = new Vector3(0, FruitDrop, 0);
-        foreach (var half in (ReadOnlySpan<Vector3>)[new(inner, full, full), new(full, inner, full), new(full, full, inner)])
-            m.Box(-half - drop, half - drop, Vector3.Zero);
-        m.Box(FruitStalk.Min, FruitStalk.Max, Vector3.Zero);
-        m.Box(FruitLeaf.Min, FruitLeaf.Max, Vector3.Zero);
-        return m.Vertices;
-    }
-
     // The outer voxels of a 4×4×4 cube, each coloured by `shade(x, y, z, random 0..1)` (colour, emissive).
     private static void Voxels(MeshBuilder m, Func<int, int, int, float, (Vector3 Color, float Emissive)> shade)
     {
