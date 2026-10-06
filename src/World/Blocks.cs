@@ -494,7 +494,7 @@ public sealed class Blocks
         foreach (var b in blocks)
         {
             var p = new BlockPos(b.X, b.Y, b.Z);
-            if (!Enum.IsDefined(b.Resource) || b.Resource.IsSeeds() || Overlaps(p)) continue;
+            if (!Enum.IsDefined(b.Resource) || !b.Resource.IsPlaceable() || Overlaps(p)) continue;
             Insert(p, b.Resource);
             _placed[(p.X, p.Z)] = _placed.GetValueOrDefault((p.X, p.Z)) + 1;
             _dirty.Add(ChunkOf(p.X, p.Z));

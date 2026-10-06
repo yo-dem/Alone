@@ -12,6 +12,8 @@ public sealed class SaveData
     /// <summary>The inventory's slots (null: empty); null for a new game.</summary>
     public List<SlotSave?>? Slots { get; set; }
     public GameOptions Options { get; set; } = new();
+    /// <summary>The player's health and hunger (null: a fresh start, both full).</summary>
+    public VitalsSave? Vitals { get; set; }
     /// <summary>What the player changed in the world; null for a fresh one.</summary>
     public WorldSave? World { get; set; }
 }
@@ -33,6 +35,7 @@ public sealed class WorldSave
     public List<GatheredSave> Gathered { get; set; } = new();
     public List<PlantedReedSave> PlantedReeds { get; set; } = new();
     public List<DropSave> Drops { get; set; } = new();
+    public List<PickedFruitSave> PickedFruit { get; set; } = new();
 }
 
 /// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>

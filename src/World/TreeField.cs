@@ -364,6 +364,20 @@ public sealed class TreeField
     /// <paramref name="radius"/>, added to <paramref name="into"/> with its distance, each as x, z,
     /// the radius of what stands there and a phase of its own (negative for reed clumps).
     /// </summary>
+    /// <summary>The trees and plants within <paramref name="radius"/> of a point (by the cells generated so far).</summary>
+    public void Near(Vector3 center, float radius, List<TreeInstance> into)
+    {
+        int reach = (int)MathF.Ceiling(radius / CellSize);
+        int cx = (int)MathF.Floor(center.X / CellSize), cz = (int)MathF.Floor(center.Z / CellSize);
+        for (int dz = -reach; dz <= reach; dz++)
+        for (int dx = -reach; dx <= reach; dx++)
+        {
+            if (!_cells.TryGetValue((cx + dx, cz + dz), out var cell)) continue;
+            foreach (var tree in cell)
+                if (Vector3.DistanceSquared(tree.Position, center) < radius * radius) into.Add(tree);
+        }
+    }
+
     public void WaterRipplers(Vector3 center, float radius, List<(float Distance, Vector4 Rippler)> into)
     {
         int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds), lotus = TreeModels.VariantOf(TreeModels.Decoration.Lotus);

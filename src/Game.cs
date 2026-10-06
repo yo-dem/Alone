@@ -85,6 +85,13 @@ public sealed partial class Game : IDisposable
 
     // What the player does with their hands (aiming, breaking, placing, sowing): made with each world.
     private Interaction _hands = null!;
+    // Health and hunger (kept from world to world, reset by a new game), and the fruit on this world's trees.
+    private readonly Vitals _vitals = new();
+    private Fruits _fruits = null!;
+    private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
+    private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
+    private const float WakeSeconds = 2.5f;
+    private const float EffortSpeed = 7f; // faster than this on foot is running (hunger grows faster), like swimming
 
     // Short messages over the crosshair ("+4 Legno"), and the swing of the hand while walking.
     private readonly List<(string Text, Vector4 Color, double Until)> _toasts = new();
@@ -181,16 +188,17 @@ public sealed partial class Game : IDisposable
         // The saved game: the inventory now, each world's changes as it is built.
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Slots is { } slots) _inventory.Load(slots);
+        if (_save.Vitals is { } vitals) _vitals.Load(vitals);
+        // Debug (ALONE_VITALS=health,hunger): starts with those.
+        if (ParsePosition(Environment.GetEnvironmentVariable("ALONE_VITALS")) is { } needs) _vitals.Load(new VitalsSave(needs.X, needs.Y));
         // For now, while building is being tried out: exactly TestStock of everything at every start.
         foreach (var resource in Enum.GetValues<Resource>())
         {
+            if (resource == Resource.Fruit) continue; // (food is found, not given)
             int have = _inventory.Count(resource);
             if (have > TestStock) _inventory.Take(resource, have - TestStock);
             else _inventory.Add(resource, TestStock - have);
         }
-        // ALONE_SLOT=seeds (or wood, stone, crystal): starts with that material in hand.
-        if (Enum.TryParse<Resource>(Environment.GetEnvironmentVariable("ALONE_SLOT"), true, out var inHand))
-            _slot = Math.Max(Enumerable.Range(0, Inventory.SlotCount).FirstOrDefault(i => _inventory[i]?.Resource == inHand, -1), 0);
         _sky = new SkyRenderer(_gl);
         _rippleSim = new RippleSim(_gl);
         _shadowMap = new ShadowMap(_gl);
@@ -215,7 +223,10 @@ public sealed partial class Game : IDisposable
 
         Respawn();
         if (Environment.GetEnvironmentVariable("ALONE_GIVE") == "1")
-            foreach (var resource in Enum.GetValues<Resource>()) _inventory.Add(resource, 99);
+            foreach (var resource in Enum.GetValues<Resource>()) _inventory.Add(resource, 99 - _inventory.Count(resource));
+        // ALONE_SLOT=seeds (or wood, stone, crystal, fruit...): starts with that material in hand.
+        if (Enum.TryParse<Resource>(Environment.GetEnvironmentVariable("ALONE_SLOT"), true, out var inHand))
+            _slot = Math.Max(Enumerable.Range(0, Inventory.SlotCount).FirstOrDefault(i => _inventory[i]?.Resource == inHand, -1), 0);
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
@@ -303,14 +314,49 @@ public sealed partial class Game : IDisposable
     private static readonly float SpawnHeight = float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEIGHT"),
         System.Globalization.CultureInfo.InvariantCulture, out float height) ? height : 0f;
 
-    private void Respawn()
+    private void Respawn(bool afterDeath = false)
     {
-        var spawn = SpawnAt ?? FindSpawn();
+        var spawn = SpawnAt ?? (_spawn ??= FindSpawn());
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
         _player.Velocity = Vector3.Zero;
-        _player.Flying = SpawnHeight > 0f;
-        _player.Position += new Vector3(0, SpawnHeight, 0);
+        _player.Flying = SpawnHeight > 0f && !afterDeath;
+        if (_player.Flying) _player.Position += new Vector3(0, SpawnHeight, 0);
     }
+
+    /// <summary>
+    /// Hunger and health move on: hunger faster running or swimming, a hard landing hurts. Not in
+    /// flight (a debugging aid: no needs and no falls) nor during the opening.
+    /// </summary>
+    private void UpdateVitals(float dt)
+    {
+        if (_player.Flying || !IntroOver) return;
+        float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+        _vitals.Update(dt, speed > EffortSpeed || (_player.Swimming && speed > 1f) ? 1f : 0f);
+        _vitals.Land(_player.Impact);
+        if (_vitals.Dead) Die();
+    }
+
+    /// <summary>
+    /// Dying: half of every material carried (at most <see cref="DeathDropMax"/> of each) is left
+    /// where the player fell, as cubes to go back for, and the player wakes up where the game
+    /// starts, half healthy and half fed, the screen coming back from black.
+    /// </summary>
+    private void Die()
+    {
+        foreach (var resource in Enum.GetValues<Resource>())
+        {
+            int lost = Math.Min(_inventory.Count(resource) / 2, DeathDropMax);
+            if (lost == 0 || !_inventory.Take(resource, lost)) continue;
+            _debris.Spill(resource, lost, _player.Position, 0.5f);
+        }
+        if (LogHud) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
+        Respawn(afterDeath: true);
+        _vitals.Revive();
+        _wokeAt = _time;
+        _sprinting = false;
+        _dirty = true;
+    }
+    private const int DeathDropMax = 32;
 
     /// <summary>
     /// A place to start: the dry, gentle ground nearest the origin in the heart of a prairie (or
@@ -339,6 +385,7 @@ public sealed partial class Game : IDisposable
     /// <summary>Builds everything that depends on the shape of the world (terrain, grass, trees, blocks, creatures).</summary>
     private void BuildWorld()
     {
+        _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
@@ -349,6 +396,7 @@ public sealed partial class Game : IDisposable
         _blocks = new Blocks(_terrainField);
         _blockRenderer = new BlockRenderer(_gl);
         _debris = new Debris();
+        _fruits = new Fruits();
         _cubes = new CubeRenderer(_gl);
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
@@ -361,7 +409,7 @@ public sealed partial class Game : IDisposable
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
         _creatures.Indoors = _blocks.Indoors;
         _creatures.NearBlock = _blocks.Near;
-        _hands = new Interaction(_terrainField, _blocks, _treeField, _debris, _inventory, _grass.HasBlades);
+        _hands = new Interaction(_terrainField, _blocks, _treeField, _debris, _inventory, _fruits, _vitals, _grass.HasBlades);
         _creatures.GrassFor = (x, z) => _blocks.Planted(x, z) ? _blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
             : _hands.GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
         _chickens.GrassFor = _creatures.GrassFor;
@@ -381,6 +429,7 @@ public sealed partial class Game : IDisposable
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _debris.Load(world.Drops);
+        _fruits.Load(world.PickedFruit);
     }
 
     /// <summary>
@@ -416,6 +465,7 @@ public sealed partial class Game : IDisposable
     private void SaveState()
     {
         _save.Slots = _inventory.Save();
+        _save.Vitals = _vitals.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
         _save.World = !_save.Options.SaveWorld ? null : new WorldSave
         {
@@ -426,6 +476,7 @@ public sealed partial class Game : IDisposable
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             Drops = _debris.Save(),
+            PickedFruit = _fruits.Save(),
         };
         SaveGame.Write(_save);
         _dirty = false;
@@ -460,6 +511,8 @@ public sealed partial class Game : IDisposable
             up: playing && _keyboard.IsKeyPressed(Key.Space),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
             sprint: _sprinting || _keyboard.IsKeyPressed(Key.ControlLeft));
+
+        UpdateVitals(dt);
 
         bool fastTime = playing && _keyboard.IsKeyPressed(Key.T);
         bool reverseTime = playing && _keyboard.IsKeyPressed(Key.R);
@@ -700,6 +753,7 @@ public sealed partial class Game : IDisposable
         _cubes.Dispose();
         _save.Seed = seed;
         _save.World = null;
+        _vitals.Reset();
         BuildWorld();
         Respawn();
         _menu.Close();
@@ -750,7 +804,7 @@ public sealed partial class Game : IDisposable
             ? (_menu.InputActive ? "" : " | clicca per usare il menu")
             : (_mouseCaptured ? "" : " | clicca per giocare");
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | salute {_vitals.Health:0} fame {_vitals.Hunger:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }

@@ -29,23 +29,24 @@ public static class TreeModels
         bool Stacked = false, // cypress: blobs stacked up the trunk
         bool Flat = false,    // umbrella: wide, flat crown on long, low branches
         bool Weeping = false, // willow: long blobs hanging below the branch tips
-        bool Bare = false);   // dry tree: no leaves, branches forking into twigs
+        bool Bare = false,    // dry tree: no leaves, branches forking into twigs
+        bool Fruit = false);  // some of them bear fruit (see World.Fruits)
 
     private static readonly Style[] Styles =
     [
-        new("Indaco", 7f, 0.36f, 4, 2.6f, new(1f, 0.85f, 1f), new(0.10f, 0.12f, 0.28f), new(0.30f, 0.36f, 0.68f), new(0.22f, 0.16f, 0.24f)),
+        new("Indaco", 7f, 0.36f, 4, 2.6f, new(1f, 0.85f, 1f), new(0.10f, 0.12f, 0.28f), new(0.30f, 0.36f, 0.68f), new(0.22f, 0.16f, 0.24f), Fruit: true),
         new("Cipresso", 10f, 0.28f, 0, 1.5f, new(1f, 1.5f, 1f), new(0.06f, 0.08f, 0.18f), new(0.20f, 0.24f, 0.46f), new(0.18f, 0.13f, 0.20f), Stacked: true),
-        new("Rosa", 8f, 0.38f, 5, 2.8f, new(1f, 0.8f, 1f), new(0.42f, 0.12f, 0.34f), new(1.0f, 0.56f, 0.80f), new(0.24f, 0.16f, 0.24f)),
-        new("Turchese", 9f, 0.32f, 4, 2.5f, new(1f, 0.9f, 1f), new(0.05f, 0.24f, 0.30f), new(0.40f, 0.86f, 0.86f), new(0.20f, 0.18f, 0.26f)),
-        new("Fiori lilla", 6.5f, 0.30f, 5, 2.4f, new(1f, 0.8f, 1f), new(0.40f, 0.22f, 0.50f), new(0.96f, 0.70f, 0.96f), new(0.24f, 0.18f, 0.26f)),
+        new("Rosa", 8f, 0.38f, 5, 2.8f, new(1f, 0.8f, 1f), new(0.42f, 0.12f, 0.34f), new(1.0f, 0.56f, 0.80f), new(0.24f, 0.16f, 0.24f), Fruit: true),
+        new("Turchese", 9f, 0.32f, 4, 2.5f, new(1f, 0.9f, 1f), new(0.05f, 0.24f, 0.30f), new(0.40f, 0.86f, 0.86f), new(0.20f, 0.18f, 0.26f), Fruit: true),
+        new("Fiori lilla", 6.5f, 0.30f, 5, 2.4f, new(1f, 0.8f, 1f), new(0.40f, 0.22f, 0.50f), new(0.96f, 0.70f, 0.96f), new(0.24f, 0.18f, 0.26f), Fruit: true),
         new("Lucciole", 7.5f, 0.36f, 4, 2.6f, new(1f, 0.85f, 1f), new(0.08f, 0.10f, 0.24f), new(0.28f, 0.28f, 0.62f), new(0.20f, 0.15f, 0.24f), Orbs: new(1.0f, 0.82f, 0.42f)),
         new("Sfere azzurre", 8.5f, 0.32f, 4, 2.5f, new(1f, 0.9f, 1f), new(0.24f, 0.16f, 0.46f), new(0.64f, 0.54f, 0.98f), new(0.22f, 0.18f, 0.28f), Orbs: new(0.45f, 0.92f, 1.0f)),
         new("Ombrello", 8f, 0.30f, 5, 2.8f, new(1.3f, 0.42f, 1.3f), new(0.18f, 0.10f, 0.32f), new(0.56f, 0.36f, 0.80f), new(0.20f, 0.14f, 0.24f), Flat: true),
         new("Gigante", 15f, 0.62f, 6, 4.0f, new(1f, 0.8f, 1f), new(0.14f, 0.08f, 0.30f), new(0.52f, 0.36f, 0.86f), new(0.18f, 0.12f, 0.22f)),
         new("Salice", 7.5f, 0.34f, 7, 2.0f, new(0.8f, 1.5f, 0.8f), new(0.04f, 0.20f, 0.26f), new(0.30f, 0.78f, 0.80f), new(0.18f, 0.14f, 0.22f), Weeping: true),
         new("Pino", 12f, 0.30f, 0, 2.7f, new(1f, 0.55f, 1f), new(0.05f, 0.07f, 0.20f), new(0.18f, 0.30f, 0.60f), new(0.16f, 0.12f, 0.20f), Stacked: true),
-        new("Alberello", 3.6f, 0.16f, 3, 1.3f, new(1f, 0.85f, 1f), new(0.40f, 0.12f, 0.36f), new(1.0f, 0.55f, 0.85f), new(0.22f, 0.15f, 0.22f)),
-        new("Arbusto", 1.4f, 0.10f, 2, 1.0f, new(1.2f, 0.7f, 1.2f), new(0.10f, 0.14f, 0.30f), new(0.32f, 0.42f, 0.72f), new(0.18f, 0.14f, 0.22f)),
+        new("Alberello", 3.6f, 0.16f, 3, 1.3f, new(1f, 0.85f, 1f), new(0.40f, 0.12f, 0.36f), new(1.0f, 0.55f, 0.85f), new(0.22f, 0.15f, 0.22f), Fruit: true),
+        new("Arbusto", 1.4f, 0.10f, 2, 1.0f, new(1.2f, 0.7f, 1.2f), new(0.10f, 0.14f, 0.30f), new(0.32f, 0.42f, 0.72f), new(0.18f, 0.14f, 0.22f), Fruit: true),
         // Dry trees of the deserts: bleached, twisted, bare.
         new("Secco", 6.5f, 0.30f, 5, 0f, Vector3.One, default, default, new(0.50f, 0.42f, 0.50f), Bare: true),
         new("Contorto", 4.2f, 0.36f, 4, 0f, Vector3.One, default, default, new(0.30f, 0.22f, 0.30f), Bare: true),
@@ -69,6 +70,39 @@ public static class TreeModels
         Lilies,      // arching strap leaves, leafy stems, glowing trumpets
         TallPalm,    // a very tall, slender palm with a deep curve
         ShortPalm,   // a short, stocky palm with a big crown
+    }
+
+    /// <summary>How many fruits a tree bears at most (see <see cref="FruitSpots"/>).</summary>
+    public const int MaxFruit = 4;
+    private static readonly Vector3[]?[] FruitSpotsOf = new Vector3[]?[32];
+
+    /// <summary>
+    /// Where fruit hangs on the styles that bear it (the broad-crowned trees, the sapling and the
+    /// shrub; empty for the others), in the model's space: up to <see cref="MaxFruit"/> points on
+    /// the underside of the crown's blobs, outside every other blob, the lowest first and well
+    /// apart, so they show from the ground. An instance turns them by its yaw (as the tree
+    /// shader's treeRotate does) and scales them.
+    /// </summary>
+    public static IReadOnlyList<Vector3> FruitSpots(int variant)
+    {
+        if (variant >= Styles.Length || !Styles[variant].Fruit) return [];
+        if (FruitSpotsOf[variant] is { } known) return known;
+        var blobs = new List<Blob>();
+        Build(variant, LodCount - 1, blobs);
+        var candidates = new List<Vector3>();
+        foreach (var blob in blobs)
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * MathF.Tau / 8 + blob.Seed;
+                var dir = Vector3.Normalize(new Vector3(MathF.Cos(a) * 0.8f, -0.6f, MathF.Sin(a) * 0.8f));
+                var p = blob.Center + dir * blob.Radius * blob.Scale * 1.02f;
+                bool inside = blobs.Any(other => other != blob && ((p - other.Center) / (other.Radius * other.Scale)).Length() < 1.05f);
+                if (!inside) candidates.Add(p);
+            }
+        var spots = new List<Vector3>();
+        foreach (var p in candidates.OrderBy(p => p.Y))
+            if (spots.Count < MaxFruit && spots.All(s => Vector3.Distance(s, p) > 0.6f * Styles[variant].CrownRadius)) spots.Add(p);
+        return FruitSpotsOf[variant] = spots.ToArray();
     }
 
     public static int VariantCount => Styles.Length + Enum.GetValues<Decoration>().Length;
@@ -111,13 +145,16 @@ public static class TreeModels
     private readonly record struct Blob(Vector3 Center, float Radius, Vector3 Scale, float Seed, float Shade);
     private readonly record struct Orb(Vector3 Center, float Radius);
 
-    public static float[] Build(int variant, int lod)
+    public static float[] Build(int variant, int lod) => Build(variant, lod, null);
+
+    // (crown: the list the crown's blobs are added to, for those who need the tree's shape.)
+    private static float[] Build(int variant, int lod, List<Blob>? crown)
     {
         if (variant >= Styles.Length) return BuildDecoration((Decoration)(variant - Styles.Length), lod);
         var style = Styles[variant];
         var random = new Random(variant * 7919 + 11);
         var segments = new List<Segment>();
-        var blobs = new List<Blob>();
+        var blobs = crown ?? new List<Blob>();
         var orbs = new List<Orb>();
         float h = style.Height;
         float Sway(float y) => MathF.Pow(Math.Clamp(y / h, 0, 1), 2) * 0.6f;

@@ -70,6 +70,8 @@ public sealed class Player
     public bool OnGround { get; private set; }
     public bool Sneaking { get; private set; }
     public bool Swimming { get; private set; }
+    /// <summary>How fast (m/s, downward) the ground was hit in the last step; 0 when nothing was hit.</summary>
+    public float Impact { get; private set; }
 
     private float _eyeHeight = EyeHeight;
 
@@ -94,6 +96,7 @@ public sealed class Player
     /// <param name="down">Descends while flying, sneaks while walking.</param>
     public void Update(Ground ground, float dt, Vector2 move, bool up, bool down, bool sprint)
     {
+        Impact = 0f;
         Swimming = !Flying && Position.Y < TerrainField.WaterLevel - SwimDepth;
         Sneaking = down && !Flying && !Swimming;
         float eyeTarget = Sneaking ? SneakEyeHeight : EyeHeight;
@@ -174,6 +177,7 @@ public sealed class Player
             float rise = ground - startY;
             if (rise > 0.05f && !Flying) _stepOffset -= rise; // the camera eases up the step
             Position.Y = ground;
+            if (Velocity.Y < 0 && !Flying && !Swimming) Impact = -Velocity.Y;
             if (Velocity.Y < 0) Velocity.Y = 0;
             OnGround = !Flying && !Swimming;
         }

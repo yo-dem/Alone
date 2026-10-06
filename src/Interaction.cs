@@ -15,7 +15,7 @@ public readonly record struct Hands(Vector3 Eye, Vector3 Look, Vector3 Feet, Res
 /// <see cref="TreeField"/>, <see cref="Debris"/> and the <see cref="Inventory"/> (so one day the
 /// same steps can come from the network). Made anew with each world.
 /// </summary>
-public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField trees, Debris debris, Inventory inventory, Func<int, int, bool?> hasBlades)
+public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField trees, Debris debris, Inventory inventory, Fruits fruits, Vitals vitals, Func<int, int, bool?> hasBlades)
 {
     public const float ReachDistance = 6f, BuildReach = 8f;
 
@@ -55,6 +55,10 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     private readonly record struct MowKey(int X, int Z); // what is being mown (for the progress of the blow)
     private static readonly Vector3 ReedChip = new(0.55f, 0.33f, 0.30f), ReedChip2 = new(0.22f, 0.10f, 0.18f);
 
+    // A blow this long on a tree bearing fruit shakes it down (the tree stands unless the blow goes on).
+    private const float ShakeSeconds = 0.25f;
+    private static readonly Vector3 FruitChip = new(1.0f, 0.5f, 0.4f);
+
     private Hands _hands;
 
     /// <summary>Whether something in the world changed since this was last asked (the game then saves).</summary>
@@ -69,7 +73,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     /// <summary>Whether something is being hit (the held item chops).</summary>
     public bool Hitting => _gathering is not null;
 
-    /// <summary>When seeds were last thrown (the jar's flick), and when a throw was cut short (nothing can be sown there).</summary>
+    /// <summary>When seeds were last thrown or a fruit eaten (the held thing flicks), and when a throw was cut short (nothing can be sown there).</summary>
     public double ThrownAt { get; private set; } = double.NegativeInfinity;
     public double BalkedAt { get; private set; } = double.NegativeInfinity;
 
@@ -102,6 +106,18 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     {
         _hands = hands;
         if (hands.Held is not { } held) return null;
+        if (held == Resource.Fruit)
+        {
+            // Eaten (not when full: the hand starts and stops short).
+            if (!vitals.Eat()) BalkedAt = hands.Time;
+            else
+            {
+                inventory.Take(held, 1);
+                ThrownAt = hands.Time;
+                _changed = true;
+            }
+            return null;
+        }
         if (held.IsSeeds())
         {
             Sow(click: true);
@@ -130,7 +146,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         if (!_hands.Active) return;
         var eye = _hands.Eye;
         var look = _hands.Look;
-        if (_hands.Held is { } material && !material.IsSeeds()) _plan = blocks.Plan(eye, look, BuildReach, trees.TrunkIn, _hands.Feet, Player.BodyRadius, Player.Height);
+        if (_hands.Held is { } material && material.IsPlaceable()) _plan = blocks.Plan(eye, look, BuildReach, trees.TrunkIn, _hands.Feet, Player.BodyRadius, Player.Height);
         float limit = ReachDistance;
         bool groundHit = terrain.Raycast(eye, look, ReachDistance, out var ground);
         if (groundHit) limit = Vector3.Distance(eye, ground) + 0.3f;
@@ -314,6 +330,19 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         {
             (chip, chip2, seconds) = (target.Yield.Chip, target.Yield.Chip2, target.Yield.Seconds);
             hit = _hands.Eye + look * MathF.Max(target.Distance - target.Yield.PickRadius * 0.3f, 0.3f);
+            // The first of the blow shakes the fruit down, if the tree bears any.
+            if (_gatherProgress >= ShakeSeconds && fruits.Pick(target.Tree, Fruits.Now) is > 0 and var ripe)
+            {
+                // (They fall from where they hung, a little toward the trunk so they land within reach.)
+                for (int i = 0; i < ripe; i++)
+                {
+                    var hung = Fruits.Spot(target.Tree, i);
+                    var from = Vector3.Lerp(hung, target.Tree.Position with { Y = hung.Y }, 0.4f);
+                    debris.Burst(from - new Vector3(0, 0.3f, 0), 0.6f, 0.3f, 5, target.Yield.Chip2, FruitChip);
+                    debris.Spill(Resource.Fruit, 1, from - new Vector3(0, 0.8f, 0), 0.2f);
+                }
+                _changed = true;
+            }
         }
         else if (_aimedBlock is { } block)
         {

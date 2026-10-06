@@ -98,6 +98,26 @@ internal static class ItemMeshes
                 }
                 break;
             }
+            case Resource.Fruit:
+            {
+                // A round fruit of light: a 4×4×4 cube of voxels without its corners, coral glowing
+                // warmer toward the top, a dark stalk and a small teal leaf.
+                var skin = new Vector3(0.95f, 0.33f, 0.30f);
+                const float size = 0.2f;
+                for (int y = 0; y < 4; y++)
+                for (int z = 0; z < 4; z++)
+                for (int x = 0; x < 4; x++)
+                {
+                    int ends = (x is 0 or 3 ? 1 : 0) + (y is 0 or 3 ? 1 : 0) + (z is 0 or 3 ? 1 : 0);
+                    if (ends == 3) continue;
+                    var min = new Vector3(x - 2, y - 2, z - 2) * size + new Vector3(0, -0.06f, 0);
+                    float up = y / 3f;
+                    m.Box(min, min + new Vector3(size), skin * (0.75f + 0.35f * up) * ((x + y + z) % 2 == 0 ? 1f : 0.93f), 0.25f + 0.2f * up);
+                }
+                m.Box(new Vector3(-0.04f, 0.32f, -0.04f), new Vector3(0.04f, 0.5f, 0.04f), new Vector3(0.24f, 0.15f, 0.2f));
+                m.Box(new Vector3(0.04f, 0.4f, -0.07f), new Vector3(0.3f, 0.46f, 0.07f), new Vector3(0.2f, 0.75f, 0.66f), 0.3f);
+                break;
+            }
             default:
             {
                 // The crystal block as it is placed: violet glass glowing brighter toward the middle

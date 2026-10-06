@@ -202,6 +202,7 @@ public sealed partial class Game
         // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
         _debris.Collect(_cubeList, time);
+        _fruits.Collect(_treeField, eye, _cubeList);
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -413,10 +414,10 @@ public sealed partial class Game
         // Throwing seeds, the jar flicks forward and up, tipping its mouth toward the ground aimed at,
         // and swings back.
         float since = (float)(_time - _hands.ThrownAt) / FlickSeconds;
-        float flick = jar && since is >= 0f and < 1f ? MathF.Sin(MathF.PI * since) * (1f - 0.3f * since) : 0f;
+        float flick = (jar || resource == Resource.Fruit) && since is >= 0f and < 1f ? MathF.Sin(MathF.PI * since) * (1f - 0.3f * since) : 0f;
         // Where nothing can be sown (grass there already), the flick is cut short: a small start, and back.
         float balked = (float)(_time - _hands.BalkedAt) / BalkSeconds;
-        if (jar && balked is >= 0f and < 1f) flick = MathF.Max(flick, 0.28f * MathF.Sin(MathF.PI * MathF.Sqrt(balked)));
+        if ((jar || resource == Resource.Fruit) && balked is >= 0f and < 1f) flick = MathF.Max(flick, 0.28f * MathF.Sin(MathF.PI * MathF.Sqrt(balked)));
         var local = Matrix4x4.CreateScale(jar ? 0.6f : 0.34f) * Matrix4x4.CreateRotationY(-0.55f)
                     * Matrix4x4.CreateRotationX(0.2f + chop * 0.5f - flick * 0.75f + swap * 0.5f) * Matrix4x4.CreateRotationZ(flick * 0.2f - swap * 0.35f)
                     * Matrix4x4.CreateTranslation(0.42f + bobX - flick * 0.04f + swap * 0.08f, -0.38f + lift + bobY - chop * 0.05f + flick * 0.07f - swap * SwapDrop,

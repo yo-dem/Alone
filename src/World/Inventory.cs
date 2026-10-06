@@ -9,12 +9,16 @@ public enum Resource
     Seeds,   // grass seeds, from tearing up meadows: sown elsewhere, where grass springs up (not a block)
     Glass,   // blocks of clear glass, from the veins in the rock spires: windows
     ReedSeeds, // reed seeds, from tearing up reed clumps: sown elsewhere, where a clump springs up (not a block)
+    Fruit,   // glowing fruit shaken down from some trees and shrubs: eaten (not a block)
 }
 
 public static class Resources
 {
     /// <summary>Whether a material is seeds (sown, not built with: see Game.Sow), and so carried in a jar.</summary>
     public static bool IsSeeds(this Resource resource) => resource is Resource.Seeds or Resource.ReedSeeds;
+
+    /// <summary>Whether a material is built with: placed in the world as a block (seeds are sown, fruit is eaten).</summary>
+    public static bool IsPlaceable(this Resource resource) => !resource.IsSeeds() && resource != Resource.Fruit;
 
     /// <summary>How much of a material one slot holds: a jar of seeds holds <see cref="JarSize"/>; the rest has no limit.</summary>
     public static int StackLimit(this Resource resource) => resource.IsSeeds() ? JarSize : int.MaxValue;
@@ -35,7 +39,7 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna"];
+    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti"];
     public const int SlotCount = 8;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];

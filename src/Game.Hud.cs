@@ -66,6 +66,26 @@ public sealed partial class Game
         var soft = new Vector4(0.9f, 0.86f, 1f, 0.75f);
         var red = new Vector4(1f, 0.45f, 0.5f, 1f);
 
+        // Waking up after dying, the screen comes back from black; a blow reddens it for a moment.
+        float asleep = 1f - (float)Math.Clamp((_time - _wokeAt) / WakeSeconds, 0, 1);
+        if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
+        if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
+
+        // Health and hunger: two thin bars at the bottom, in the middle (health pink, hunger amber;
+        // a low one pulses).
+        {
+            float barWidth = 56 * s, barHeight = 3 * s, between = 6 * s, y = height - 12 * s;
+            void Need(float x, float value, Vector4 color)
+            {
+                float share = value / Vitals.Max;
+                if (share < 0.25f) color.W *= 0.55f + 0.45f * MathF.Sin((float)_time * 7f);
+                _hud.Rect(x - s, y - s, barWidth + 2 * s, barHeight + 2 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.55f));
+                _hud.Rect(x, y, barWidth * share, barHeight, color);
+            }
+            Need(width / 2f - between / 2 - barWidth, _vitals.Health, new Vector4(1f, 0.45f, 0.85f, 0.95f));
+            Need(width / 2f + between / 2, _vitals.Hunger, new Vector4(1f, 0.74f, 0.38f, 0.95f));
+        }
+
         // The inventory: a column of slots in the middle of the left edge, each with its material
         // turning in it and the count; the one in hand glows with a pink halo. On the move, it slides
         // out of the screen to the left; standing still or turning the wheel brings it back in place.
