@@ -22,3 +22,7 @@ Palette verification: a deterministic 1002001-point, 8 m grid over an 8 km squar
 ## Muted palette and flowers
 
 Muted palette / flower verification: deterministic generation checked over 441 cells near the starting region. Of mild-meadow flowers outside colour islands, 9605/10261 (93.6%) were daisies or tulips; in full cosmic patch cores, 977/1030 (94.9%) were glowing kinds. GPU map vs CPU palette comparison passed at 21609 texel centres. Three noon captures were inspected: muted hay (-776,-347), olive green (-760,-331), and the cosmic boundary (-752,-291, height 12). Hay ~76-77 FPS, green ~73-77, boundary ~59-67. A bounded night capture at the same boundary (height 6, yaw 0, pitch -0.45, with the lake visible) was inspected, ~47 FPS. Different views and brief observations without identical baselines; these do not establish a performance delta. Windows/Linux and player input were not tested.
+
+## Vitals trays
+
+The new upper-corner health and hunger trays were inspected in a bounded Windows screenshot at 65 health and 45 hunger: the partial and empty icons remain legible, and the inventory sits below the left tray. Matching Release captures on an RTX 2060 at noon, `ALONE_NO_VSYNC=1`, measured the median of the last five half-second FPS samples before/after: spawn 343/342, woods 330/329, lake 299/297, shore 313/312, menu 303/303. These short whole-frame samples show no material performance change; they do not isolate the HUD's cost. `dotnet build` and `dotnet run --project tests/Alone.Checks` passed. Manual input and other platforms were not tested.
