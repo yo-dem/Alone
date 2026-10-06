@@ -81,8 +81,9 @@ non si ricava dal codice.
   galline kraft (stesso corpo, cresta bassa, codina corta); pollo a blocchi e gallina origami bianca
   sono esclusi dal gioco per ora (il codice resta: `ALONE_CHICKEN_STYLE`).
 - Sole: alba alle 5, tramonto alle 19, arco simmetrico con il sole allo zenit a mezzogiorno. Giorno chiaro,
-  terreno non abbagliante; mantenere soltanto il primo riscaldamento delicato della luce
-  diurna (ambrata) e del cielo (rosa-prugna, orizzonti pesca). La prova con terreno ed erba
+  terreno non abbagliante; mantenere il riscaldamento delicato della luce diurna (ambrata).
+  Il cielo deve essere azzurro naturale e rilassante nelle ore centrali, mentre alba e tramonto
+  conservano rosa, prugna, pesca e gli altri colori saturi precedenti. La prova con terreno ed erba
   arancioni è stata rifiutata. La richiesta successiva cambia la palette del prato:
   fieno predominante, verde come seconda tinta più comune, viola/rosa/blu/turchese
   soltanto in macchie casuali circoscritte. Erba e suolo condividono la palette.
@@ -112,7 +113,7 @@ non si ricava dal codice.
 - Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
   l'ha ancora provata né approvata nei dettagli): dieci mele tridimensionali, ombreggiate e
   frontali al centro in basso per la fame, con un saltello quando cambiano stato e l'interno grigio
-  scuro da vuote. Subito sotto, una barra graduata per la salute: niente cuoricini. L'utente ha
+  scuro da vuote. Subito sotto, una barra graduata con bordino nero per la salute: niente cuoricini. L'utente ha
   rifiutato i due vassoi negli angoli superiori e preferisce la collocazione precedente in basso.
   Le prime due file di cuori e mele col bordo nero largo ricordavano troppo Minecraft; le due barre
   sottili originarie non erano abbastanza chiare. Frutti corallo sotto la chioma di un albero su tre:

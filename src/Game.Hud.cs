@@ -70,7 +70,7 @@ public sealed partial class Game
     {
         float barWidth = 176 * s, barHeight = 8 * s;
         float x = (width - barWidth) / 2f, y = height - 13 * s;
-        float inset = Math.Max(1, s / 2);
+        float inset = s;
         float insideWidth = barWidth - 2 * inset, insideHeight = barHeight - 2 * inset;
         float filled = insideWidth * Math.Clamp(_vitals.Health / Vitals.Max, 0f, 1f);
 
@@ -83,7 +83,7 @@ public sealed partial class Game
             _hud.Rect(tickX, y + inset, Math.Max(1, s / 2), insideHeight,
                 new Vector4(0.08f, 0.05f, 0.14f, 0.65f));
         }
-        _hud.Frame(x, y, barWidth, barHeight, inset, new Vector4(1f, 0.66f, 0.84f, 0.75f));
+        _hud.Frame(x, y, barWidth, barHeight, inset, new Vector4(0f, 0f, 0f, 0.95f));
     }
 
     private void DrawHunger(int width, int height, int s)
