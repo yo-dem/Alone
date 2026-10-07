@@ -31,7 +31,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_EAT=10` | one click of the right button at 10 s (to film eating the fruit in hand: with `ALONE_SLOT=fruit ALONE_HEALTH=50`) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
-| `ALONE_GHOSTS=1` | three ghosts 6–7 m ahead of the player, whatever the hour (by day they dissolve at once; with `ALONE_TIME=0.92 ALONE_SHOT_AT=10.2` they are caught on their way) |
+| `ALONE_WALKERS=1` | three walkers 6–7 m ahead of the player, whatever the hour (by day they sink away at once; with `ALONE_TIME=0.92 ALONE_SHOT_AT=10.6` they are caught on their way) |
 | `ALONE_CHICKENS=1` | a flock 5 m ahead of the player; `ALONE_CHICKEN_STYLE=blocks\|origami\|rooster\|krafthen` shows only one kind |
 | `ALONE_WAKE_TEST=1` | something swims round a circle ahead of the player, to watch the wake |
 | `ALONE_SCROLL_LOG=1` | prints every scroll event (what a wheel or trackpad sends) |

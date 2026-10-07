@@ -49,9 +49,8 @@ public sealed partial class Game : IDisposable
     private Shader _chickenShader = null!;
     private CloudNoise _cloudNoise = null!;
     private MoteRenderer _motes = null!;
-    private Ghosts _ghosts = null!;
-    private GhostRenderer _ghostRenderer = null!;
-    private readonly List<Vector3> _ghostLights = new();
+    private Walkers _walkers = null!;
+    private readonly List<Vector3> _walkerLights = new();
     private RainRenderer _rain = null!;
     private SnowRenderer _snow = null!;
     private readonly Weather _weather = new();
@@ -216,7 +215,6 @@ public sealed partial class Game : IDisposable
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
-        _ghostRenderer = new GhostRenderer(_gl);
         _rain = new RainRenderer(_gl);
         _snow = new SnowRenderer(_gl);
         _post = new PostProcess(_gl);
@@ -242,12 +240,12 @@ public sealed partial class Game : IDisposable
             _player.Pitch = pitch;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
             _player.Yaw = yaw;
-        // Debug (ALONE_GHOSTS=1): three ghosts a few metres ahead, whatever the hour (they dissolve by day).
-        if (Environment.GetEnvironmentVariable("ALONE_GHOSTS") == "1")
+        // Debug (ALONE_WALKERS=1): three walkers a few metres ahead, whatever the hour (by day they sink away).
+        if (Environment.GetEnvironmentVariable("ALONE_WALKERS") == "1")
             for (int i = -1; i <= 1; i++)
             {
                 float a = _player.Yaw + i * 0.35f, d = 6f + MathF.Abs(i);
-                _ghosts.Summon(_player.Position.X + MathF.Cos(a) * d, _player.Position.Z + MathF.Sin(a) * d);
+                _walkers.Summon(_player.Position.X + MathF.Cos(a) * d, _player.Position.Z + MathF.Sin(a) * d);
             }
         // Debug (ALONE_CHICKENS=1): a flock 5 m ahead, wherever that is.
         if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
@@ -353,15 +351,15 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>
-    /// The ghosts of the night come for the player (not during the opening, nor in debug flight);
+    /// The walkers of the night come for the player (not during the opening, nor in debug flight);
     /// the lit blocks around keep them away.
     /// </summary>
-    private void UpdateGhosts(float dt)
+    private void UpdateWalkers(float dt)
     {
         if (!IntroOver || _player.Flying) return;
-        _ghostLights.Clear();
-        _blocks.LightsNear(_player.Position, Ghosts.LostBeyond + Ghosts.LightRadius, _ghostLights);
-        float damage = _ghosts.Update(_player.Position, _dayCycle.Dark, _blocks.Indoors(_player.Eye), _ghostLights, dt);
+        _walkerLights.Clear();
+        _blocks.LightsNear(_player.Position, Walkers.LostBeyond + Walkers.LightRadius, _walkerLights);
+        float damage = _walkers.Update(_player.Position, _dayCycle.Dark, _blocks.Indoors(_player.Eye), _walkerLights, dt);
         if (damage <= 0f) return;
         _vitals.Damage(damage);
         _dirty = true;
@@ -383,7 +381,7 @@ public sealed partial class Game : IDisposable
         }
         if (LogHud) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
         Respawn(afterDeath: true);
-        _ghosts.Clear();
+        _walkers.Clear();
         _vitals.Revive();
         _wokeAt = _time;
         _sprinting = false;
@@ -434,7 +432,7 @@ public sealed partial class Game : IDisposable
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
-        _ghosts = new Ghosts(_terrainField);
+        _walkers = new Walkers(_ground, _blocks);
 
         // Nothing grows under and around the buildings (the grass grows back slowly when they go),
         // and nothing from outside gets into the spaces walls close in.
@@ -573,7 +571,7 @@ public sealed partial class Game : IDisposable
         _creatureRenderer.Update(_creatures);
         _chickens.Update(_player.Position, dt);
         _chickenRenderer.Update(_chickens.All);
-        UpdateGhosts(dt);
+        UpdateWalkers(dt);
         UpdateRipples();
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -865,7 +863,6 @@ public sealed partial class Game : IDisposable
         _groundMap?.Dispose();
         _cloudNoise?.Dispose();
         _motes?.Dispose();
-        _ghostRenderer?.Dispose();
         _rain?.Dispose();
         _snow?.Dispose();
         _post?.Dispose();

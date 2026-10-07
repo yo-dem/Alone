@@ -130,9 +130,11 @@ non si ricava dal codice.
   cambio di grana con la distanza era troppo netto); non riproporla.
 - La mela resta a cubetti ("pixellosa"): la prova della mela tonda, anche rossa e lucida, è stata
   rifiutata il 7 ottobre 2026 ("molto meglio quelle di prima") e tolta dal codice.
-- Fantasmi (tappa 2, piano approvato il 7 ottobre 2026; l'utente non li ha ancora visti in gioco):
-  solo i blocchi di cristallo e glowstone li tengono lontani (non i fiori luminosi); il letto viene
-  dopo; lampo, avviso a schermo e suoni sono fuori dalla prima versione.
+- Creature della notte (tappa 2, piano approvato il 7 ottobre 2026): solo i blocchi di cristallo e
+  glowstone le tengono lontane (non i fiori luminosi); il letto viene dopo; lampo, avviso a schermo
+  e suoni sono fuori dalla prima versione. I fantasmi velati di luce non sono piaciuti ("ma bastano
+  a provare le dinamiche"): l'utente ha voluto un essere concreto a blocchetti, come gli zombi di
+  Minecraft, che si avvicina e non torna indietro dopo aver colpito. Non ancora visto in gioco.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

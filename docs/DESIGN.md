@@ -193,9 +193,10 @@ Ognuna giocabile, ognuna con un commit e una misura.
    (frutti sugli alberi e sui cespugli, pesci), cure future, morte e risveglio.
    Tocca: `Player`, `Game` (HUD, raccolta), `TreeField`/`TreeModels` (frutti), `Creatures` (pesca),
    `SaveGame` (stato del giocatore).
-2. **La notte e i fantasmi** (iniziata il 7 ottobre 2026 in forma minima: fantasmi di notte che
-   tolgono salute a contatto e sono tenuti lontani dai blocchi di cristallo e glowstone; mancano
-   lampo, avviso, suoni e letto). Le prime creature, la luce come difesa (raggio delle luci, lampo di
+2. **La notte e i fantasmi** (iniziata il 7 ottobre 2026 in forma minima: di notte dei camminatori a
+   blocchetti, tipo zombi, che colpiscono senza ritirarsi e sono tenuti lontani dai blocchi di
+   cristallo e glowstone; i fantasmi di luce velati sono stati provati e scartati dall'utente;
+   mancano lampo, avviso, suoni e letto). Le prime creature, la luce come difesa (raggio delle luci, lampo di
    cristallo), il riparo illuminato, il letto.
    Tocca: nuova classe per le creature ostili (simulazione separata dal disegno), un renderer
    additivo come `MoteRenderer`, `Blocks.Lights`/`Indoors`.

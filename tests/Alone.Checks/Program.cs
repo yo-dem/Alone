@@ -17,7 +17,7 @@ var checks = new List<(string Name, Action Run)>
     ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
     ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
-    ("fantasmi: solo di notte, fermati dalla luce, un tocco fa male", Checks.GhostsFearTheLight),
+    ("camminatori: solo di notte, fermati dalla luce e dai muri, colpiscono senza ritirarsi", Checks.WalkersFearTheLight),
     ("inventario: pile, barattoli da 100, prelievi", Checks.InventoryStacks),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
@@ -139,62 +139,82 @@ static class Checks
         Require(day.Dark, "giorno a mezzanotte meno un'ora");
     }
 
-    public static void GhostsFearTheLight()
+    public static void WalkersFearTheLight()
     {
         var terrain = new TerrainField(1337);
-        var player = new Vector3(40f, terrain.Height(40f, 25f), 25f);
+        var blocks = new Blocks(terrain);
+        var ground = new Ground(terrain, blocks);
+        // (A stretch of land well above the water all round, so they can rise anywhere.)
+        var (px, pz) = Grid(400f, 40f).First(g => Grid(48f, 12f).All(o => terrain.Height(g.X + o.X, g.Z + o.Z) > TerrainField.WaterLevel + 0.5f));
+        var player = new Vector3(px, terrain.Height(px, pz), pz);
         Vector3[] none = [];
         const float dt = 1f / 30f;
 
         // By day none appears.
-        var ghosts = new Ghosts(terrain);
+        var walkers = new Walkers(ground, blocks);
         float damage = 0f;
-        for (float t = 0f; t < 60f; t += dt) damage += ghosts.Update(player, night: false, sheltered: false, none, dt);
-        Require(ghosts.All.Count == 0 && damage == 0f, "fantasmi di giorno");
+        for (float t = 0f; t < 60f; t += dt) damage += walkers.Update(player, night: false, sheltered: false, none, dt);
+        Require(walkers.Count == 0 && damage == 0f, "camminatori di giorno");
 
-        // By night they appear far off, a few, and come: a touch takes health, then they draw back.
-        float nearest = float.MaxValue;
-        int hits = 0;
-        for (float t = 0f; t < 3f; t += dt) ghosts.Update(player, night: true, sheltered: false, none, dt);
-        Require(ghosts.All.Count == 1, $"fantasmi dopo tre secondi di notte: {ghosts.All.Count}");
-        float born = Vector3.Distance(ghosts.All[0].Position, player);
-        Require(born > Ghosts.SpawnNear - 4f && born < Ghosts.SpawnFar + 4f, $"fantasma nato a {born} m");
-        for (float t = 0f; t < 90f; t += dt)
+        // By night they rise far off, a few, and come.
+        for (float t = 0f; t < 3f; t += dt) walkers.Update(player, night: true, sheltered: false, none, dt);
+        Require(walkers.Count == 1, $"camminatori dopo tre secondi di notte: {walkers.Count}");
+        float born = Vector3.Distance(walkers.Positions.First(), player);
+        Require(born > Walkers.SpawnNear - 6f && born < Walkers.SpawnFar + 6f, $"camminatore nato a {born} m");
+        // Once there they strike again and again, without drawing back.
+        int blows = 0;
+        float farthestAfterFirst = 0f;
+        for (float t = 0f; t < 60f; t += dt)
         {
-            float hurt = ghosts.Update(player, night: true, sheltered: false, none, dt);
-            if (hurt > 0f) hits++;
-            Require(hurt == 0f || hurt % Ghosts.Damage == 0f, $"danno di un tocco: {hurt}");
+            float hurt = walkers.Update(player, night: true, sheltered: false, none, dt);
+            Require(hurt == 0f || hurt % Walkers.Damage == 0f, $"danno di un colpo: {hurt}");
+            if (hurt > 0f) blows += (int)(hurt / Walkers.Damage);
             damage += hurt;
-            Require(ghosts.All.Count <= Ghosts.Max, "troppi fantasmi");
+            Require(walkers.Count <= Walkers.Max, "troppi camminatori");
+            if (blows > 0) farthestAfterFirst = MathF.Max(farthestAfterFirst, walkers.Positions.Min(p => Vector2.Distance(new(p.X, p.Z), new(player.X, player.Z))));
         }
-        Require(hits >= 2 && damage >= 2 * Ghosts.Damage, $"i fantasmi non toccano: {hits} tocchi");
-        Require(damage < 90f / 2f * Ghosts.Max * Ghosts.Damage, $"tocchi senza tregua: {damage}");
+        Require(blows >= 10, $"i camminatori colpiscono poco: {blows} colpi in un minuto");
+        Require(farthestAfterFirst < Walkers.Reach, $"il camminatore si allontana dopo il colpo: {farthestAfterFirst} m");
+        Require(damage <= 60f / Walkers.StrikeEvery * Walkers.Max * Walkers.Damage + Walkers.Max * Walkers.Damage, $"colpi senza tregua: {damage}");
 
-        // At dawn they all dissolve.
-        for (float t = 0f; t < 3f; t += dt) ghosts.Update(player, night: false, sheltered: false, none, dt);
-        Require(ghosts.All.Count == 0, "fantasmi dopo l'alba");
+        // At dawn they all sink away.
+        for (float t = 0f; t < 3f; t += dt) walkers.Update(player, night: false, sheltered: false, none, dt);
+        Require(walkers.Count == 0, "camminatori dopo l'alba");
 
-        // A light by the player: none appears; one already about never comes within its reach, nor touches.
+        // A light by the player: none appears; one already about never comes within its reach, nor strikes.
         Vector3[] lamp = [player + new Vector3(1f, 1f, 0f)];
-        ghosts = new Ghosts(terrain);
+        walkers = new Walkers(ground, blocks);
         damage = 0f;
-        for (float t = 0f; t < 30f; t += dt) damage += ghosts.Update(player, night: true, sheltered: false, lamp, dt);
-        Require(ghosts.All.Count == 0 && damage == 0f, "fantasmi accanto a una luce");
-        ghosts.Summon(player.X + 20f, player.Z);
+        for (float t = 0f; t < 30f; t += dt) damage += walkers.Update(player, night: true, sheltered: false, lamp, dt);
+        Require(walkers.Count == 0 && damage == 0f, "camminatori accanto a una luce");
+        walkers.Summon(player.X + 20f, player.Z);
+        float nearest = float.MaxValue;
         for (float t = 0f; t < 40f; t += dt)
         {
-            damage += ghosts.Update(player, night: true, sheltered: false, lamp, dt);
-            foreach (var g in ghosts.All) nearest = MathF.Min(nearest, Vector3.Distance(g.Position, lamp[0]));
+            damage += walkers.Update(player, night: true, sheltered: false, lamp, dt);
+            foreach (var p in walkers.Positions) nearest = MathF.Min(nearest, Vector3.Distance(p, lamp[0]));
         }
-        Require(damage == 0f && ghosts.All.Count == 1, "la luce non ferma il fantasma");
-        Require(nearest >= Ghosts.LightRadius - 0.01f && nearest < Ghosts.LightRadius + 1.5f, $"il fantasma si ferma a {nearest} m dalla luce");
-        // Lit where it stands, it dissolves; under a roof, none appears.
-        Vector3[] onIt = [ghosts.All[0].Position];
-        for (float t = 0f; t < 3f; t += dt) ghosts.Update(player, night: true, sheltered: true, onIt, dt); // (sheltered: no new ones meanwhile)
-        Require(ghosts.All.Count == 0, "un fantasma resta nella luce");
-        ghosts = new Ghosts(terrain);
-        for (float t = 0f; t < 30f; t += dt) ghosts.Update(player, night: true, sheltered: true, none, dt);
-        Require(ghosts.All.Count == 0, "fantasmi mentre si è al coperto");
+        Require(damage == 0f && walkers.Count == 1, "la luce non ferma il camminatore");
+        Require(nearest >= Walkers.LightRadius - 0.01f && nearest < Walkers.LightRadius + 1.5f, $"il camminatore si ferma a {nearest} m dalla luce");
+        // Lit where it stands, it sinks away; under a roof, none appears.
+        Vector3[] onIt = [walkers.Positions.First()];
+        for (float t = 0f; t < 3f; t += dt) walkers.Update(player, night: true, sheltered: true, onIt, dt); // (sheltered: no new ones meanwhile)
+        Require(walkers.Count == 0, "un camminatore resta nella luce");
+        for (float t = 0f; t < 30f; t += dt) walkers.Update(player, night: true, sheltered: true, none, dt);
+        Require(walkers.Count == 0, "camminatori mentre si è al coperto");
+
+        // A wall two blocks high between it and the player stops it.
+        walkers.Summon(player.X + 8f, player.Z);
+        for (int z = -6; z <= 6; z++)
+        for (int y = 0; y < 3; y++)
+        {
+            int wx = (int)MathF.Floor(player.X + 4f), wz = (int)MathF.Floor(player.Z) + z;
+            blocks.Add(new BlockPos(wx, (int)MathF.Floor(terrain.Height(wx + 0.5f, wz + 0.5f) / Blocks.Step) + y * (int)(Blocks.Size / Blocks.Step), wz), Resource.Stone);
+        }
+        damage = 0f;
+        for (float t = 0f; t < 20f; t += dt) damage += walkers.Update(player, night: true, sheltered: true, none, dt);
+        float behind = walkers.Positions.First().X - player.X;
+        Require(damage == 0f && behind > 4f, $"il muro non ferma il camminatore: è a {behind} m, danno {damage}");
     }
 
     public static void InventoryStacks()

@@ -927,7 +927,7 @@ public sealed class Blocks
         }
     }
 
-    /// <summary>Adds where the crystal and glowstone blocks within <paramref name="radius"/> are (what the ghosts keep away from).</summary>
+    /// <summary>Adds where the crystal and glowstone blocks within <paramref name="radius"/> are (what the walkers of the night keep away from).</summary>
     public void LightsNear(Vector3 center, float radius, List<Vector3> into)
     {
         foreach (var p in _crystals)
