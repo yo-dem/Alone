@@ -299,7 +299,7 @@ public static class TreeModels
             Cylinder(mesh, s, sides, style.Bark);
         }
         if (VoxelCrowns && blobs.Count > 0)
-            VoxelFoliage(mesh, blobs, crownCenter, style, (style.CrownRadius < 1.45f ? 0.25f : 0.5f) * (1 << Math.Min(lod, 2)));
+            VoxelFoliage(mesh, blobs, crownCenter, style, (style.CrownRadius < 1.45f ? 0.25f : 0.5f) * (lod <= 1 ? 1 : 2));
         else
         {
             var sphere = Icosphere(lod switch { 0 => 2, 1 => 1, _ => 0 });
@@ -403,8 +403,9 @@ public static class TreeModels
     /// <summary>
     /// The crown as cubes of <paramref name="size"/> metres: every cell of a grid whose centre lies
     /// in a blob (lumpy, as <see cref="Foliage"/> shapes it) is a cube of one colour, and only the
-    /// faces looking out of the crown are built. The grids of the levels of detail are nested (each
-    /// size twice the one before), so the crown keeps its place when the level changes.
+    /// faces looking out of the crown are built. The two nearest levels of detail share one size (a
+    /// change of size at 50 m jumped to the eye); the third doubles it on a nested grid, so the
+    /// crown keeps its place.
     /// </summary>
     private static void VoxelFoliage(List<float> mesh, List<Blob> blobs, Vector3 crownCenter, Style style, float size)
     {
