@@ -307,14 +307,20 @@ static class Checks
 
         // Picking and growing back.
         var fruits = new Fruits();
-        var picked = withFruit[0];
         long now = 1_000_000_000_000;
-        Require(fruits.Pick(picked, now) == Fruits.CountOn(picked) && fruits.RipeOn(picked, now + 1000) == 0 && fruits.Pick(picked, now + 1000) == 0, "i frutti colti restano");
-        Require(fruits.RipeOn(withFruit[1], now) > 0, "cogliere un albero spoglia gli altri");
-        Require(fruits.RipeOn(picked, now + (long)(Fruits.RegrowSeconds * 1000) + 1) == Fruits.CountOn(picked), "i frutti non ricrescono");
+        // No fruit grows where a neighbouring tree is in the way; most have room.
+        var all = withFruit.SelectMany(t => Enumerable.Range(0, Fruits.CountOn(t)).Select(i => (Tree: t, Index: i))).ToList();
+        var crowded = all.Where(f => fruits.Crowded(a, f.Tree, f.Index)).ToList();
+        Require(crowded.Count < all.Count / 2, $"troppi frutti tolti dagli alberi vicini: {crowded.Count} su {all.Count}");
+        Require(crowded.All(f => !fruits.Ripe(a, f.Tree, f.Index, now) && !fruits.PickOne(a, f.Tree, f.Index, now)), "un frutto cresce dentro un albero vicino");
+        withFruit = withFruit.Where(t => fruits.RipeOn(a, t, now) == Fruits.CountOn(t)).ToList();
+        var picked = withFruit[0];
+        Require(fruits.Pick(a, picked, now) == Fruits.CountOn(picked) && fruits.RipeOn(a, picked, now + 1000) == 0 && fruits.Pick(a, picked, now + 1000) == 0, "i frutti colti restano");
+        Require(fruits.RipeOn(a, withFruit[1], now) > 0, "cogliere un albero spoglia gli altri");
+        Require(fruits.RipeOn(a, picked, now + (long)(Fruits.RegrowSeconds * 1000) + 1) == Fruits.CountOn(picked), "i frutti non ricrescono");
         // One fruit at a time, each with its own clock; and found along a ray through it.
         var single = withFruit[1];
-        Require(fruits.PickOne(single, 0, now) && !fruits.PickOne(single, 0, now + 1) && fruits.RipeOn(single, now + 1) == Fruits.CountOn(single) - 1, "un frutto colto da solo");
+        Require(fruits.PickOne(a, single, 0, now) && !fruits.PickOne(a, single, 0, now + 1) && fruits.RipeOn(a, single, now + 1) == Fruits.CountOn(single) - 1, "un frutto colto da solo");
         var hanging = Fruits.Spot(single, 1);
         var from = hanging + new Vector3(2f, -1f, 1f);
         var aimed = fruits.Aim(a, from, Vector3.Normalize(hanging - from), 6f, now + 1);
@@ -351,13 +357,13 @@ static class Checks
         // the rest down; the tree stands. A long one fells it.
         var near = new List<TreeInstance>();
         trees.Near(center, 400f, near);
-        var tree = near.Where(t => Fruits.CountOn(t) > 0 && TreeModels.FruitSpots(t.Variant)[0].Y > 3f).OrderBy(t => Vector3.Distance(t.Position, center)).First();
+        var tree = near.Where(t => Fruits.CountOn(t) > 0 && TreeModels.FruitSpots(t.Variant)[0].Y > 3f && fruits.RipeOn(trees, t, Fruits.Now) == Fruits.CountOn(t)).OrderBy(t => Vector3.Distance(t.Position, center)).First();
         var fruit = Fruits.Spot(tree, 0);
         var under = fruit + new Vector3(0.4f, -3f, 0.3f);
         Hold(() => At(under, fruit, Resource.Wood, left: true), 0.2f);
-        Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f && fruits.RipeOn(tree, Fruits.Now) == Fruits.CountOn(tree), "il colpo sul frutto non parte");
+        Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f && fruits.RipeOn(trees, tree, Fruits.Now) == Fruits.CountOn(tree), "il colpo sul frutto non parte");
         Hold(() => At(under, fruit, Resource.Wood, left: true), 0.6f);
-        Require(debris.Save().Count(d => d.Resource == Resource.Fruit) == 1 && fruits.RipeOn(tree, Fruits.Now) == Fruits.CountOn(tree) - 1 && Standing(trees, tree) && hands.TakeChanged(), "il frutto non si stacca da solo");
+        Require(debris.Save().Count(d => d.Resource == Resource.Fruit) == 1 && fruits.RipeOn(trees, tree, Fruits.Now) == Fruits.CountOn(tree) - 1 && Standing(trees, tree) && hands.TakeChanged(), "il frutto non si stacca da solo");
         hands.Update(At(under, fruit, Resource.Wood));
         var eye = tree.Position + new Vector3(3f, Player.EyeHeight, 0f);
         var trunk = tree.Position + new Vector3(0, 1.2f, 0);
@@ -365,7 +371,7 @@ static class Checks
         Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f, "il colpo sull'albero non parte");
         int fallen = debris.Save().Count(d => d.Resource == Resource.Fruit);
         Require(fallen == Fruits.CountOn(tree), $"frutti caduti: {fallen} invece di {Fruits.CountOn(tree)}");
-        Require(fruits.RipeOn(tree, Fruits.Now) == 0 && hands.TakeChanged(), "i frutti restano sull'albero");
+        Require(fruits.RipeOn(trees, tree, Fruits.Now) == 0 && hands.TakeChanged(), "i frutti restano sull'albero");
         hands.Update(At(eye, trunk, Resource.Wood));
         Require(!hands.Hitting && Standing(trees, tree), "l'albero cade al primo colpo");
         Hold(() => At(eye, trunk, Resource.Wood, left: true), 3f);

@@ -11,8 +11,9 @@ public readonly record struct PickedFruitSave(float X, float Y, float Z, long At
 /// (<see cref="TreeModels.FruitSpots"/>) carries a few glowing fruits under its crown, always the
 /// same ones (from its position), swaying with its leaves (<see cref="Wind"/>). A couple of blows on
 /// a fruit pick it, a short blow on the tree shakes them all down (see Interaction); each grows back
-/// <see cref="RegrowSeconds"/> later, on the real clock like planted grass. Only what was picked is
-/// stored and saved.
+/// <see cref="RegrowSeconds"/> later, on the real clock like planted grass. A fruit that would hang
+/// in a neighbouring tree's trunk, branches or foliage never grows (<see cref="Crowded"/>). Only
+/// what was picked is stored and saved.
 /// </summary>
 public sealed class Fruits
 {
@@ -23,12 +24,18 @@ public sealed class Fruits
     private const float HangDrop = 0.2f;
     // How near the view ray must pass to a fruit to aim at it, and how far a fruit can hang from its tree's foot.
     private const float AimRadius = 0.3f, CrownReach = 12f;
+    // How far a fruit's centre keeps from the surface of a neighbouring tree's trunk and branches.
+    private const float NeighbourClearance = 0.4f;
 
     private readonly Dictionary<(Vector3 Tree, int Index), long> _picked = new();
     // What is drawn: the fruit hanging near the camera, gathered again only when something changes.
     private readonly List<(Vector3 Position, Vector3 Root, float Scale, float Turn)> _shown = new();
     private readonly List<TreeInstance> _near = new();
     private readonly List<TreeInstance> _aimNear = new();
+    // Which of a tree's fruits a neighbour is in the way of (a bit each), for the trees as they are now.
+    private readonly Dictionary<Vector3, int> _crowded = new();
+    private readonly List<TreeInstance> _neighbours = new();
+    private int _crowdedVersion = -1;
     private Vector3 _shownFrom = new(float.NaN);
     private int _shownVersion = -1;
     private long _shownAt;
@@ -43,34 +50,70 @@ public sealed class Fruits
         return spots == 0 || h % OneIn != 0 ? 0 : Math.Min(spots, 2 + (int)((h >> 8) % 3));
     }
 
+    /// <summary>
+    /// Whether a neighbouring tree is in the way of a tree's fruit number <paramref name="index"/>:
+    /// its trunk or a branch would run through the fruit, or its foliage would swallow it.
+    /// </summary>
+    public bool Crowded(TreeField trees, TreeInstance tree, int index)
+    {
+        if (_crowdedVersion != trees.Version)
+        {
+            _crowded.Clear();
+            _crowdedVersion = trees.Version;
+        }
+        if (!_crowded.TryGetValue(tree.Position, out int mask))
+        {
+            _neighbours.Clear();
+            trees.Near(tree.Position, 2f * CrownReach, _neighbours);
+            for (int i = CountOn(tree) - 1; i >= 0; i--)
+            {
+                var at = Spot(tree, i);
+                foreach (var other in _neighbours)
+                {
+                    if (other.Position == tree.Position || other.Scale <= 0f) continue;
+                    // Into the neighbour's model space (the inverse of Spot's turn and scale).
+                    var d = at - other.Position;
+                    float c = MathF.Cos(other.Yaw), s = MathF.Sin(other.Yaw);
+                    var local = new Vector3(c * d.X + s * d.Z, d.Y, c * d.Z - s * d.X) / other.Scale;
+                    if (!TreeModels.Touches(other.Variant, local, NeighbourClearance / other.Scale)) continue;
+                    mask |= 1 << i;
+                    break;
+                }
+            }
+            _crowded[tree.Position] = mask;
+        }
+        return (mask & 1 << index) != 0;
+    }
+
     /// <summary>Whether a tree's fruit number <paramref name="index"/> hangs on it now.</summary>
-    public bool Ripe(TreeInstance tree, int index, long now) =>
-        index < CountOn(tree) && !(_picked.TryGetValue((tree.Position, index), out long at) && now - at < RegrowSeconds * 1000);
+    public bool Ripe(TreeField trees, TreeInstance tree, int index, long now) =>
+        index < CountOn(tree) && !(_picked.TryGetValue((tree.Position, index), out long at) && now - at < RegrowSeconds * 1000)
+        && !Crowded(trees, tree, index);
 
     /// <summary>How many fruits hang on a tree now.</summary>
-    public int RipeOn(TreeInstance tree, long now)
+    public int RipeOn(TreeField trees, TreeInstance tree, long now)
     {
         int ripe = 0;
         for (int i = CountOn(tree) - 1; i >= 0; i--)
-            if (Ripe(tree, i, now)) ripe++;
+            if (Ripe(trees, tree, i, now)) ripe++;
         return ripe;
     }
 
     /// <summary>Takes one fruit of a tree (it grows back later); false if it does not hang there.</summary>
-    public bool PickOne(TreeInstance tree, int index, long now)
+    public bool PickOne(TreeField trees, TreeInstance tree, int index, long now)
     {
-        if (!Ripe(tree, index, now)) return false;
+        if (!Ripe(trees, tree, index, now)) return false;
         _picked[(tree.Position, index)] = now;
         _shownVersion = -1;
         return true;
     }
 
     /// <summary>Takes all of a tree's fruit; returns how many there were.</summary>
-    public int Pick(TreeInstance tree, long now)
+    public int Pick(TreeField trees, TreeInstance tree, long now)
     {
         int count = 0;
         for (int i = CountOn(tree) - 1; i >= 0; i--)
-            if (PickOne(tree, i, now)) count++;
+            if (PickOne(trees, tree, i, now)) count++;
         return count;
     }
 
@@ -86,7 +129,7 @@ public sealed class Fruits
                 var at = Spot(tree, i);
                 float along = Vector3.Dot(at - origin, direction);
                 if (along < 0f || along > maxDistance || (best is var (_, _, _, nearest) && along >= nearest)) continue;
-                if (Vector3.DistanceSquared(origin + direction * along, at) > AimRadius * AimRadius || !Ripe(tree, i, now)) continue;
+                if (Vector3.DistanceSquared(origin + direction * along, at) > AimRadius * AimRadius || !Ripe(trees, tree, i, now)) continue;
                 best = (tree, i, at, along);
             }
         return best;
@@ -135,7 +178,7 @@ public sealed class Fruits
             trees.Near(eye, ShownRadius, _near);
             foreach (var tree in _near)
                 for (int i = CountOn(tree) - 1; i >= 0; i--)
-                    if (Ripe(tree, i, now)) _shown.Add((Spot(tree, i), tree.Position, tree.Scale, tree.Yaw + i * 1.3f));
+                    if (Ripe(trees, tree, i, now)) _shown.Add((Spot(tree, i), tree.Position, tree.Scale, tree.Yaw + i * 1.3f));
         }
         int model = Debris.ModelOf(Resource.Fruit);
         foreach (var (position, root, scale, turn) in _shown)

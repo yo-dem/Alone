@@ -87,9 +87,7 @@ public static class TreeModels
     {
         if (variant >= Styles.Length || !Styles[variant].Fruit) return [];
         if (FruitSpotsOf[variant] is { } known) return known;
-        var blobs = new List<Blob>();
-        var limbs = new List<Segment>();
-        Build(variant, LodCount - 1, blobs, limbs);
+        var (blobs, limbs) = ShapeOf(variant);
         var candidates = new List<Vector3>();
         foreach (var blob in blobs)
             for (int i = 0; i < 8; i++)
@@ -112,6 +110,34 @@ public static class TreeModels
         foreach (var p in candidates.OrderBy(p => p.Y))
             if (spots.Count < MaxFruit && spots.All(s => Vector3.Distance(s, p) > 0.6f * Styles[variant].CrownRadius)) spots.Add(p);
         return FruitSpotsOf[variant] = spots.ToArray();
+    }
+
+    private static readonly (List<Blob> Blobs, List<Segment> Limbs)?[] Shapes = new (List<Blob>, List<Segment>)?[32];
+
+    // The crown's blobs and the trunk's and branches' segments of a tree style, in the model's space.
+    private static (List<Blob> Blobs, List<Segment> Limbs) ShapeOf(int variant)
+    {
+        if (Shapes[variant] is { } known) return known;
+        var shape = (new List<Blob>(), new List<Segment>());
+        Build(variant, LodCount - 1, shape.Item1, shape.Item2);
+        Shapes[variant] = shape;
+        return shape;
+    }
+
+    /// <summary>
+    /// Whether a point in a tree style's model space lies in its foliage, or within
+    /// <paramref name="clearance"/> of the surface of its trunk or branches (never for decorations):
+    /// for keeping a neighbour's fruit out of it (see <see cref="World.Fruits"/>).
+    /// </summary>
+    public static bool Touches(int variant, Vector3 point, float clearance)
+    {
+        if (variant >= Styles.Length) return false;
+        var (blobs, limbs) = ShapeOf(variant);
+        foreach (var limb in limbs)
+            if (DistanceToSegment(point, limb.A, limb.B) < MathF.Max(limb.RadiusA, limb.RadiusB) + clearance) return true;
+        foreach (var blob in blobs)
+            if (((point - blob.Center) / (blob.Radius * blob.Scale)).Length() < 1.1f) return true;
+        return false;
     }
 
     public static int VariantCount => Styles.Length + Enum.GetValues<Decoration>().Length;

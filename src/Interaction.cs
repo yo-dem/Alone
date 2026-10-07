@@ -386,12 +386,12 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
             (chip, chip2, seconds) = (target.Yield.Chip, target.Yield.Chip2, target.Yield.Seconds);
             hit = _hands.Eye + look * MathF.Max(target.Distance - target.Yield.PickRadius * 0.3f, 0.3f);
             // The first of the blow shakes the fruit down, if the tree bears any.
-            if (_gatherProgress >= ShakeSeconds && fruits.RipeOn(target.Tree, Fruits.Now) > 0)
+            if (_gatherProgress >= ShakeSeconds && fruits.RipeOn(trees, target.Tree, Fruits.Now) > 0)
             {
                 // (They fall from where they hung, a little toward the trunk so they land within reach.)
                 for (int i = Fruits.CountOn(target.Tree) - 1; i >= 0; i--)
                 {
-                    if (!fruits.PickOne(target.Tree, i, Fruits.Now)) continue;
+                    if (!fruits.PickOne(trees, target.Tree, i, Fruits.Now)) continue;
                     var hung = Fruits.Spot(target.Tree, i);
                     var from = Vector3.Lerp(hung, target.Tree.Position with { Y = hung.Y }, 0.4f);
                     debris.Burst(from - new Vector3(0, 0.3f, 0), 0.6f, 0.3f, 5, target.Yield.Chip2, FruitChip);
@@ -429,7 +429,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         if (_aimedFruit is { } plucked)
         {
             // The fruit comes off and drops as a cube to pick up, like a block.
-            if (fruits.PickOne(plucked.Tree, plucked.Index, Fruits.Now))
+            if (fruits.PickOne(trees, plucked.Tree, plucked.Index, Fruits.Now))
             {
                 debris.Burst(plucked.At - new Vector3(0, 0.2f, 0), 0.4f, 0.2f, 8, chip, chip2);
                 debris.Spill(Resource.Fruit, 1, plucked.At - new Vector3(0, 0.4f, 0), 0f);
