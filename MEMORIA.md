@@ -131,7 +131,9 @@ non si ricava dal codice.
   agli alberi originali per confrontare): spenta di default, si accende con `ALONE_CROWNS=cubes`.
   Non approvata: non riaccenderla senza che l'utente lo chieda.
 - Mela tonda (prova del 7 ottobre 2026, chiesta dall'utente per accompagnare le chiome tonde;
-  non ancora approvata): liscia, con fossette, picciolo e fogliolina. `ALONE_FRUIT=cubes` rimette
+  non ancora approvata): liscia, con fossette, picciolo e fogliolina. Su richiesta dello stesso giorno
+  ha "più carattere": rosso pieno (non più corallo), fossetta gialla, riflesso bianco dipinto,
+  e in mano è più grossa. `ALONE_FRUIT=cubes` rimette
   quella a cubetti, che all'utente piaceva molto.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 

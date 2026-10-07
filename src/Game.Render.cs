@@ -428,9 +428,10 @@ public sealed partial class Game
         Matrix4x4.Invert(view, out var cameraToWorld);
         float bobX = MathF.Cos(_bobPhase) * 0.012f, bobY = -MathF.Abs(MathF.Sin(_bobPhase)) * 0.018f;
         float chop = _hands.Hitting ? 0.5f + 0.5f * MathF.Sin(time * 14f) : 0f;
-        // The seed jar is big and low, its bottom out of the view (so no hand is missed).
+        // The seed jar is big and low, its bottom out of the view (so no hand is missed); the fruit
+        // is held large too.
         bool jar = resource.IsSeeds();
-        float lift = jar ? 0.06f : 0f;
+        float lift = jar ? 0.06f : resource == Resource.Fruit ? 0.07f : 0f;
         // Throwing seeds, the jar flicks forward and up, tipping its mouth toward the ground aimed at,
         // and swings back.
         float since = (float)(_time - _hands.ThrownAt) / FlickSeconds;
@@ -438,7 +439,7 @@ public sealed partial class Game
         // Where nothing can be sown (grass there already), the flick is cut short: a small start, and back.
         float balked = (float)(_time - _hands.BalkedAt) / BalkSeconds;
         if ((jar || resource == Resource.Fruit) && balked is >= 0f and < 1f) flick = MathF.Max(flick, 0.28f * MathF.Sin(MathF.PI * MathF.Sqrt(balked)));
-        var local = Matrix4x4.CreateScale(jar ? 0.6f : 0.34f) * Matrix4x4.CreateRotationY(-0.55f)
+        var local = Matrix4x4.CreateScale(jar ? 0.6f : resource == Resource.Fruit ? 0.5f : 0.34f) * Matrix4x4.CreateRotationY(-0.55f)
                     * Matrix4x4.CreateRotationX(0.2f + chop * 0.5f - flick * 0.75f + swap * 0.5f) * Matrix4x4.CreateRotationZ(flick * 0.2f - swap * 0.35f)
                     * Matrix4x4.CreateTranslation(0.42f + bobX - flick * 0.04f + swap * 0.08f, -0.38f + lift + bobY - chop * 0.05f + flick * 0.07f - swap * SwapDrop,
                         -0.72f - chop * 0.06f - flick * 0.12f);

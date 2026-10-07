@@ -100,17 +100,22 @@ internal static class ItemMeshes
             }
             case Resource.Fruit when RoundFruit:
             {
-                // A round fruit of light: an apple (broader at the shoulders, dimpled at both ends),
-                // coral glowing warmer toward the top, a dark stalk and a small teal leaf.
-                var skin = new Vector3(0.95f, 0.33f, 0.30f);
-                const int around = 16, rings = 10;
+                // A round fruit of light: an apple (broad shoulders, a deep dimple round the stalk,
+                // five soft lobes underneath), deep red and darker below, streaked, yellow in the
+                // dimple, with a glint of light on one shoulder (painted on: it turns with the fruit),
+                // a crooked stalk and a folded teal leaf.
+                var skin = new Vector3(0.86f, 0.07f, 0.09f);
+                var blush = new Vector3(0.95f, 0.72f, 0.22f);
+                var glintFrom = Vector3.Normalize(new Vector3(-0.3f, 0.55f, 0.78f));
+                const int around = 24, rings = 14;
                 // (u: 0 at the bottom, 1 at the top; v: once round.)
                 Vector3 Skin(float u, float v)
                 {
                     float polar = u * MathF.PI, sin = MathF.Sin(polar), cos = -MathF.Cos(polar);
-                    float radius = 0.4f * sin * (1f + 0.12f * cos);
-                    float dimple = MathF.Exp(-sin * sin / 0.12f) * (cos > 0f ? -0.08f : 0.05f);
-                    return new Vector3(MathF.Cos(v * MathF.Tau) * radius, 0.36f * cos + dimple - FruitDrop, MathF.Sin(v * MathF.Tau) * radius);
+                    float lobes = 1f + 0.05f * MathF.Cos(v * MathF.Tau * 5f) * (1f - u) * (1f - u);
+                    float radius = 0.4f * sin * (1f + 0.2f * cos) * lobes;
+                    float dimple = MathF.Exp(-sin * sin / 0.14f) * (cos > 0f ? -0.12f : 0.06f);
+                    return new Vector3(MathF.Cos(v * MathF.Tau) * radius, 0.38f * cos + dimple - FruitDrop, MathF.Sin(v * MathF.Tau) * radius);
                 }
                 void Corner(int i, int j)
                 {
@@ -119,7 +124,12 @@ internal static class ItemMeshes
                     float u0 = MathF.Max(u - 0.01f, 0.002f), u1 = MathF.Min(u + 0.01f, 0.998f);
                     var normal = Vector3.Cross(Skin(u1, v) - Skin(u0, v), Skin(u, v + 0.01f) - Skin(u, v - 0.01f));
                     normal = normal.LengthSquared() > 1e-12f ? Vector3.Normalize(normal) : new Vector3(0, u < 0.5f ? -1 : 1, 0);
-                    m.Vertex(Skin(u, v), normal, skin * (0.75f + 0.35f * u), 0.25f + 0.2f * u);
+                    float streaks = 1f + 0.07f * MathF.Sin(v * MathF.Tau * 9f + 4f * u) * MathF.Sin(u * MathF.PI);
+                    var color = skin * (0.62f + 0.5f * u) * streaks;
+                    color = Vector3.Lerp(color, blush, 0.8f * Math.Clamp((u - 0.86f) / 0.12f, 0f, 1f));
+                    float facing = MathF.Max(Vector3.Dot(normal, glintFrom), 0f);
+                    float glint = MathF.Min(1.5f * MathF.Pow(facing, 16f), 1f);
+                    m.Vertex(Skin(u, v), normal, Vector3.Lerp(color, Vector3.One, 0.9f * glint), 0.10f + 0.08f * u + 0.5f * glint);
                 }
                 for (int i = 0; i < rings; i++)
                 for (int j = 0; j < around; j++)
@@ -127,12 +137,18 @@ internal static class ItemMeshes
                     Corner(i, j); Corner(i + 1, j); Corner(i + 1, j + 1);
                     Corner(i, j); Corner(i + 1, j + 1); Corner(i, j + 1);
                 }
-                m.Box(FruitStalk.Min with { Y = 0.2f }, FruitStalk.Max, new Vector3(0.24f, 0.15f, 0.2f));
-                // The leaf: a pointed blade rising a little from the stalk, seen from both sides.
-                var leaf = new Vector3(0.2f, 0.75f, 0.66f);
-                Vector3 foot = new(0.03f, 0.42f, 0f), tip = new(0.34f, 0.5f, 0f), left = new(0.16f, 0.47f, -0.09f), right = new(0.16f, 0.47f, 0.09f);
-                m.Triangle(foot, left, tip, leaf, 0.3f); m.Triangle(foot, tip, right, leaf, 0.3f);
-                m.Triangle(foot, tip, left, leaf, 0.3f); m.Triangle(foot, right, tip, leaf, 0.3f);
+                m.OrientedBox(new Vector3(0.03f, 0.35f, 0.01f), new Vector3(0.032f, 0, 0), new Vector3(0.035f, 0.16f, 0.012f), new Vector3(0, 0, 0.032f),
+                    new Vector3(0.24f, 0.15f, 0.2f));
+                // The leaf: a pointed blade folded along its midrib, seen from both sides.
+                Vector3 light = new(0.24f, 0.8f, 0.68f), dark = new(0.14f, 0.58f, 0.52f);
+                Vector3 foot = new(0.05f, 0.44f, 0f), rib = new(0.19f, 0.49f, 0f), tip = new(0.36f, 0.48f, 0.02f);
+                Vector3 left = new(0.19f, 0.54f, -0.085f), right = new(0.2f, 0.53f, 0.085f);
+                foreach (var (a, b, c, shade) in (ReadOnlySpan<(Vector3, Vector3, Vector3, Vector3)>)
+                    [(foot, left, rib, light), (left, tip, rib, light), (foot, rib, right, dark), (rib, tip, right, dark)])
+                {
+                    m.Triangle(a, b, c, shade, 0.3f);
+                    m.Triangle(a, c, b, shade, 0.3f);
+                }
                 break;
             }
             case Resource.Fruit:
