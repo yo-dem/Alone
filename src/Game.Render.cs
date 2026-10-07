@@ -445,8 +445,8 @@ public sealed partial class Game
         if (resource == Resource.Fruit && _hands.EatProgress is { } eating)
         {
             // Eaten: raised in front of the mouth, pushed up at it at each bite (a quick dip between,
-            // chewing), turned a little so each bite takes another side, smaller after each, and gone
-            // with the last mouthful.
+            // chewing), turned a little so each bite takes another side, smaller after each; the last
+            // mouthful comes at the head, growing, and passes out of sight behind the view.
             static float Smooth(float t) { t = Math.Clamp(t, 0f, 1f); return t * t * (3f - 2f * t); }
             float raise = Smooth(eating / 0.2f), bite = 0f, bitten = 0f;
             for (int i = 0; i < Interaction.Bites; i++)
@@ -456,10 +456,12 @@ public sealed partial class Game
                 bitten += Smooth((eating - Interaction.BiteAt(i)) / 0.04f);
             }
             float chew = raise * 0.012f * MathF.Sin(time * 22f) * (1f - MathF.Min(bite, 1f));
-            float left = (1f - 0.16f * bitten) * (1f - Smooth((eating - 0.88f) / 0.12f));
+            float gulp = Math.Clamp((eating - 0.84f) / 0.16f, 0f, 1f);
+            gulp *= gulp; // (speeding up as it comes)
+            float left = (1f - 0.16f * bitten) * (1f + 0.5f * gulp);
             var mouth = Matrix4x4.CreateScale(0.22f * left) * Matrix4x4.CreateRotationY(-0.55f + 2.2f * eating + 0.5f * bitten)
                         * Matrix4x4.CreateRotationX(0.25f - bite * 0.5f)
-                        * Matrix4x4.CreateTranslation(0.02f, -0.23f + bite * 0.06f + chew, -0.6f + bite * 0.1f);
+                        * Matrix4x4.CreateTranslation(0.02f, -0.23f + bite * 0.06f + chew + gulp * 0.16f, -0.6f + bite * 0.1f + gulp * 0.85f);
             local = Matrix4x4.Lerp(local, mouth, raise);
         }
 

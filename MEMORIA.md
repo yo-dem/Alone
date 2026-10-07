@@ -122,7 +122,7 @@ non si ricava dal codice.
   devono ondeggiare con le fronde e stare attaccati alla chioma (non galleggiare accanto), si
   staccano uno a uno con un paio di colpi come un blocco (scuotere il tronco fa ancora cadere
   quelli rimasti), e mangiare ha un'animazione: mela davanti alla bocca, morsi, briciole che
-  volano. Tasto destro per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
+  volano; alla fine la mela non rimpicciolisce ma si ingrandisce venendo verso la testa e sparisce dietro. Tasto destro per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto
