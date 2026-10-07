@@ -298,9 +298,14 @@ public static class TreeModels
             if (style.Bare && lod >= 2 && s.RadiusA < style.TrunkRadius * (lod == 2 ? 0.15f : 0.3f)) continue;
             Cylinder(mesh, s, sides, style.Bark);
         }
-        var sphere = Icosphere(lod switch { 0 => 2, 1 => 1, _ => 0 });
-        foreach (var blob in blobs)
-            Foliage(mesh, sphere, blob, crownCenter, style);
+        if (VoxelCrowns && blobs.Count > 0)
+            VoxelFoliage(mesh, blobs, crownCenter, style, (style.CrownRadius < 1.45f ? 0.25f : 0.5f) * (1 << Math.Min(lod, 2)));
+        else
+        {
+            var sphere = Icosphere(lod switch { 0 => 2, 1 => 1, _ => 0 });
+            foreach (var blob in blobs)
+                Foliage(mesh, sphere, blob, crownCenter, style);
+        }
         if (style.Orbs is { } orbColor)
         {
             var small = Icosphere(lod == 0 ? 1 : 0);
@@ -388,6 +393,84 @@ public static class TreeModels
             float inside = 0.65f + 0.35f * (Vector3.Dot(d, outward) * 0.5f + 0.5f);
             var color = Vector3.Lerp(style.LeafLow, style.LeafHigh, height * 0.85f + lump * 0.15f) * inside * blob.Shade;
             Vertex(mesh, p, n, color, 0, 1);
+        }
+    }
+
+    // A trial (7 October 2026): crowns made of cubes, like the fruit. ALONE_CROWNS=smooth brings
+    // the rounded ones back.
+    private static readonly bool VoxelCrowns = Environment.GetEnvironmentVariable("ALONE_CROWNS") != "smooth";
+
+    /// <summary>
+    /// The crown as cubes of <paramref name="size"/> metres: every cell of a grid whose centre lies
+    /// in a blob (lumpy, as <see cref="Foliage"/> shapes it) is a cube of one colour, and only the
+    /// faces looking out of the crown are built. The grids of the levels of detail are nested (each
+    /// size twice the one before), so the crown keeps its place when the level changes.
+    /// </summary>
+    private static void VoxelFoliage(List<float> mesh, List<Blob> blobs, Vector3 crownCenter, Style style, float size)
+    {
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        foreach (var blob in blobs)
+        {
+            var reach = blob.Radius * blob.Scale * 1.22f;
+            low = Vector3.Min(low, blob.Center - reach);
+            high = Vector3.Max(high, blob.Center + reach);
+        }
+        int x0 = (int)MathF.Floor(low.X / size) - 1, y0 = (int)MathF.Floor(low.Y / size) - 1, z0 = (int)MathF.Floor(low.Z / size) - 1;
+        int nx = (int)MathF.Ceiling(high.X / size) + 1 - x0, ny = (int)MathF.Ceiling(high.Y / size) + 1 - y0, nz = (int)MathF.Ceiling(high.Z / size) + 1 - z0;
+        var filled = new bool[nx, ny, nz];
+        var colors = new Vector3[nx, ny, nz];
+        for (int x = 1; x < nx - 1; x++)
+        for (int y = 1; y < ny - 1; y++)
+        for (int z = 1; z < nz - 1; z++)
+        {
+            var c = new Vector3(x0 + x + 0.5f, y0 + y + 0.5f, z0 + z + 0.5f) * size;
+            float nearest = 1f;
+            foreach (var blob in blobs)
+            {
+                var d = (c - blob.Center) / (blob.Radius * blob.Scale);
+                float length = d.Length();
+                if (length > 1.22f) continue;
+                d = length > 1e-4f ? d / length : Vector3.UnitY;
+                float lump = MathF.Sin(d.X * 3.1f + blob.Seed) * MathF.Sin(d.Y * 3.7f + blob.Seed * 1.3f) * MathF.Sin(d.Z * 2.9f + blob.Seed * 0.7f);
+                float depth = length / (1 + 0.22f * lump);
+                if (depth >= nearest) continue;
+                // (The colour of the blob the cube is deepest in, shaded as Foliage does.)
+                nearest = depth;
+                var outward = blob.Center - crownCenter;
+                outward = outward.LengthSquared() > 0.01f ? Vector3.Normalize(outward) : Vector3.UnitY;
+                float inside = 0.65f + 0.35f * (Vector3.Dot(d, outward) * 0.5f + 0.5f);
+                // Each cube a touch lighter or darker than its neighbours (an integer hash of its cell).
+                uint h = (uint)(x0 + x) * 0x9E3779B1u ^ (uint)(y0 + y) * 0x85EBCA77u ^ (uint)(z0 + z) * 0xC2B2AE3Du;
+                h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 13;
+                float tint = 0.9f + 0.2f * (h & 0xFFFF) / 65535f;
+                filled[x, y, z] = true;
+                colors[x, y, z] = Vector3.Lerp(style.LeafLow, style.LeafHigh, (d.Y * 0.5f + 0.5f) * 0.85f + lump * 0.15f) * inside * blob.Shade * tint;
+            }
+        }
+
+        // (Normal, then two edges with u x v = normal, so the corners below run counter-clockwise from outside.)
+        (Vector3 N, Vector3 U, Vector3 V)[] faces =
+        [
+            (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ), (-Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY),
+            (Vector3.UnitY, Vector3.UnitZ, Vector3.UnitX), (-Vector3.UnitY, Vector3.UnitX, Vector3.UnitZ),
+            (Vector3.UnitZ, Vector3.UnitX, Vector3.UnitY), (-Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX),
+        ];
+        float half = size * 0.5f;
+        for (int x = 1; x < nx - 1; x++)
+        for (int y = 1; y < ny - 1; y++)
+        for (int z = 1; z < nz - 1; z++)
+        {
+            if (!filled[x, y, z]) continue;
+            var c = new Vector3(x0 + x + 0.5f, y0 + y + 0.5f, z0 + z + 0.5f) * size;
+            var color = colors[x, y, z];
+            foreach (var (n, u, v) in faces)
+            {
+                if (filled[x + (int)n.X, y + (int)n.Y, z + (int)n.Z]) continue;
+                var m = c + n * half;
+                Vector3 a = m - u * half - v * half, b = m + u * half - v * half, d = m + u * half + v * half, e = m - u * half + v * half;
+                Vertex(mesh, a, n, color, 0, 1); Vertex(mesh, b, n, color, 0, 1); Vertex(mesh, d, n, color, 0, 1);
+                Vertex(mesh, a, n, color, 0, 1); Vertex(mesh, d, n, color, 0, 1); Vertex(mesh, e, n, color, 0, 1);
+            }
         }
     }
 

@@ -126,6 +126,8 @@ non si ricava dal codice.
   staccano uno a uno con un paio di colpi come un blocco (scuotere il tronco fa ancora cadere
   quelli rimasti), e mangiare ha un'animazione: mela davanti alla bocca, morsi, briciole che
   volano; alla fine la mela non rimpicciolisce ma si ingrandisce venendo verso la testa e sparisce dietro. Tasto destro per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
+- Chiome a cubetti (prova del 7 ottobre 2026, chiesta dall'utente perché gli piace l'effetto
+  "pixelloso" delle mele; non ancora vista né approvata): `ALONE_CROWNS=smooth` rimette quelle tonde.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto
