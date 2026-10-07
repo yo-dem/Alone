@@ -58,6 +58,8 @@ non si ricava dal codice.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
+- Gli iris di luce (ventaglio di foglie a spada, petali eretti e cadenti) sono stati tolti dalla
+  mappa il 7 ottobre 2026 su richiesta dell'utente: il modello resta nel codice ma non va piazzato.
 - Niente anteprima o evidenziazione del blocco da piazzare; niente suggerimenti a schermo.
 - Il barattolo dei semi è cubico; in mano è grande e tagliato in basso (non si vede che manca la mano).
 - L'intro: scritta ALONE bianca nel nero (stile del riferimento: maiuscole pesantissime e larghe)

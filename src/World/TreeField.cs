@@ -407,7 +407,7 @@ public sealed class TreeField
     /// <summary>
     /// Gardens of flowers born of light (irises, poppies, lilies), the only place they grow: glowing
     /// patches under the thick woods (a garden noise picks about half of them), densest at their
-    /// heart and where the trees crowd. The biome picks the kind.
+    /// heart and where the trees crowd. The biome picks the kind; irises are not placed for now.
     /// </summary>
     private void AddLightGardens(List<TreeInstance> list, int cx, int cz, Random random)
     {
@@ -428,8 +428,11 @@ public sealed class TreeField
             int biome = PickBiome(x, z, random);
             if (biome is DesertBiome or SnowBiome) continue;
             var kind = kinds[random.NextSingle() < 0.15f ? random.Next(kinds.Length) : biome];
-            list.Add(new TreeInstance(new Vector3(x, y - 0.03f, z), random.NextSingle() * MathF.Tau,
-                1.1f + 0.45f * random.NextSingle(), TreeModels.VariantOf(kind)));
+            float yaw = random.NextSingle() * MathF.Tau, scale = 1.1f + 0.45f * random.NextSingle();
+            // Irises are kept out of the world for now (the model stays in TreeModels); the draws
+            // above are still made, so the other flowers stay where they were.
+            if (kind == TreeModels.Decoration.Irises) continue;
+            list.Add(new TreeInstance(new Vector3(x, y - 0.03f, z), yaw, scale, TreeModels.VariantOf(kind)));
         }
     }
 
