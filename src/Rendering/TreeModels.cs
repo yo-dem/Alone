@@ -396,9 +396,9 @@ public static class TreeModels
         }
     }
 
-    // A trial (7 October 2026): crowns made of cubes, like the fruit. ALONE_CROWNS=smooth brings
-    // the rounded ones back.
-    private static readonly bool VoxelCrowns = Environment.GetEnvironmentVariable("ALONE_CROWNS") != "smooth";
+    // A trial (7 October 2026): crowns made of cubes, like the fruit, only with ALONE_CROWNS=cubes
+    // (the rounded ones are back as the default while the user compares the two).
+    private static readonly bool VoxelCrowns = Environment.GetEnvironmentVariable("ALONE_CROWNS") == "cubes";
 
     /// <summary>
     /// The crown as cubes of <paramref name="size"/> metres: every cell of a grid whose centre lies
