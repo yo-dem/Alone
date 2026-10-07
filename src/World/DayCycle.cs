@@ -22,10 +22,14 @@ public readonly record struct Atmosphere(
 /// <summary>
 /// Game clock and cosmic palette: sunrise at 05:00, sunset at 19:00, a symmetric solar arc
 /// reaching the zenith at noon, and a vivid cosmic night. Time is in [0, 1): 0 = midnight.
+/// The clock runs at two paces: the 14 hours of daylight and the 10 of the night each last
+/// <see cref="HalfLength"/> real seconds.
 /// </summary>
 public sealed class DayCycle
 {
-    public const float DayLength = 1200f; // seconds for a full cycle
+    /// <summary>Real seconds from sunrise to sunset, and as many from sunset to sunrise.</summary>
+    public const float HalfLength = 900f;
+    public const float DayLength = 2f * HalfLength; // seconds for a full cycle
 
     public const float SunriseHour = 5f, SunsetHour = 19f;
 
@@ -70,10 +74,15 @@ public sealed class DayCycle
 
     public void Update(float seconds)
     {
-        TimeOfDay = (TimeOfDay + seconds / DayLength) % 1f;
+        // (The pace of the half the clock is in: a step is far shorter than either.)
+        float hours = Dark ? 24f - SunsetHour + SunriseHour : SunsetHour - SunriseHour;
+        TimeOfDay = (TimeOfDay + seconds / HalfLength * hours / 24f) % 1f;
         if (TimeOfDay < 0f) TimeOfDay += 1f;
         Elapsed += seconds;
     }
+
+    /// <summary>Whether it is night by the clock: from sunset to sunrise.</summary>
+    public bool Dark => TimeOfDay * 24f >= SunsetHour || TimeOfDay * 24f < SunriseHour;
 
     public Atmosphere Sample()
     {

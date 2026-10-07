@@ -17,6 +17,7 @@ var checks = new List<(string Name, Action Run)>
     ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
     ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
+    ("fantasmi: solo di notte, fermati dalla luce, un tocco fa male", Checks.GhostsFearTheLight),
     ("inventario: pile, barattoli da 100, prelievi", Checks.InventoryStacks),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
@@ -122,6 +123,78 @@ static class Checks
         day.TimeOfDay = 0.01f;
         day.Update(-DayCycle.DayLength * 0.02f);
         Require(day.TimeOfDay is > 0.98f and < 1f, "l'ora non torna indietro oltre la mezzanotte");
+        // Daylight and night each last HalfLength real seconds.
+        float Lasts(float fromHour, float toHour)
+        {
+            day.TimeOfDay = fromHour / 24f;
+            float seconds = 0f;
+            for (; MathF.Abs(day.TimeOfDay * 24f - toHour) > 0.02f && seconds < 5000f; seconds += 0.1f) day.Update(0.1f);
+            return seconds;
+        }
+        Near(Lasts(DayCycle.SunriseHour, DayCycle.SunsetHour), DayCycle.HalfLength, 5f, "durata del giorno");
+        Near(Lasts(DayCycle.SunsetHour, DayCycle.SunriseHour), DayCycle.HalfLength, 5f, "durata della notte");
+        day.TimeOfDay = 12f / 24f;
+        Require(!day.Dark, "buio a mezzogiorno");
+        day.TimeOfDay = 23f / 24f;
+        Require(day.Dark, "giorno a mezzanotte meno un'ora");
+    }
+
+    public static void GhostsFearTheLight()
+    {
+        var terrain = new TerrainField(1337);
+        var player = new Vector3(40f, terrain.Height(40f, 25f), 25f);
+        Vector3[] none = [];
+        const float dt = 1f / 30f;
+
+        // By day none appears.
+        var ghosts = new Ghosts(terrain);
+        float damage = 0f;
+        for (float t = 0f; t < 60f; t += dt) damage += ghosts.Update(player, night: false, sheltered: false, none, dt);
+        Require(ghosts.All.Count == 0 && damage == 0f, "fantasmi di giorno");
+
+        // By night they appear far off, a few, and come: a touch takes health, then they draw back.
+        float nearest = float.MaxValue;
+        int hits = 0;
+        for (float t = 0f; t < 3f; t += dt) ghosts.Update(player, night: true, sheltered: false, none, dt);
+        Require(ghosts.All.Count == 1, $"fantasmi dopo tre secondi di notte: {ghosts.All.Count}");
+        float born = Vector3.Distance(ghosts.All[0].Position, player);
+        Require(born > Ghosts.SpawnNear - 4f && born < Ghosts.SpawnFar + 4f, $"fantasma nato a {born} m");
+        for (float t = 0f; t < 90f; t += dt)
+        {
+            float hurt = ghosts.Update(player, night: true, sheltered: false, none, dt);
+            if (hurt > 0f) hits++;
+            Require(hurt == 0f || hurt % Ghosts.Damage == 0f, $"danno di un tocco: {hurt}");
+            damage += hurt;
+            Require(ghosts.All.Count <= Ghosts.Max, "troppi fantasmi");
+        }
+        Require(hits >= 2 && damage >= 2 * Ghosts.Damage, $"i fantasmi non toccano: {hits} tocchi");
+        Require(damage < 90f / 2f * Ghosts.Max * Ghosts.Damage, $"tocchi senza tregua: {damage}");
+
+        // At dawn they all dissolve.
+        for (float t = 0f; t < 3f; t += dt) ghosts.Update(player, night: false, sheltered: false, none, dt);
+        Require(ghosts.All.Count == 0, "fantasmi dopo l'alba");
+
+        // A light by the player: none appears; one already about never comes within its reach, nor touches.
+        Vector3[] lamp = [player + new Vector3(1f, 1f, 0f)];
+        ghosts = new Ghosts(terrain);
+        damage = 0f;
+        for (float t = 0f; t < 30f; t += dt) damage += ghosts.Update(player, night: true, sheltered: false, lamp, dt);
+        Require(ghosts.All.Count == 0 && damage == 0f, "fantasmi accanto a una luce");
+        ghosts.Summon(player.X + 20f, player.Z);
+        for (float t = 0f; t < 40f; t += dt)
+        {
+            damage += ghosts.Update(player, night: true, sheltered: false, lamp, dt);
+            foreach (var g in ghosts.All) nearest = MathF.Min(nearest, Vector3.Distance(g.Position, lamp[0]));
+        }
+        Require(damage == 0f && ghosts.All.Count == 1, "la luce non ferma il fantasma");
+        Require(nearest >= Ghosts.LightRadius - 0.01f && nearest < Ghosts.LightRadius + 1.5f, $"il fantasma si ferma a {nearest} m dalla luce");
+        // Lit where it stands, it dissolves; under a roof, none appears.
+        Vector3[] onIt = [ghosts.All[0].Position];
+        for (float t = 0f; t < 3f; t += dt) ghosts.Update(player, night: true, sheltered: true, onIt, dt); // (sheltered: no new ones meanwhile)
+        Require(ghosts.All.Count == 0, "un fantasma resta nella luce");
+        ghosts = new Ghosts(terrain);
+        for (float t = 0f; t < 30f; t += dt) ghosts.Update(player, night: true, sheltered: true, none, dt);
+        Require(ghosts.All.Count == 0, "fantasmi mentre si è al coperto");
     }
 
     public static void InventoryStacks()

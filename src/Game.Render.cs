@@ -302,6 +302,7 @@ public sealed partial class Game
         float heightAboveGround = eye.Y - _ground.Height(eye.X, eye.Z, eye.Y);
         float pointScale = _post.SceneHeight / (2f * MathF.Tan(FieldOfView / 2));
         _motes.Draw(view * projection, eye, atmosphere, time, heightAboveGround, pointScale, _indoor);
+        _ghostRenderer.Draw(_ghosts.All, view * projection, eye, time);
         if (eye.Y > TerrainField.WaterLevel) _rain.Draw(view * projection, eye, time, _weather.Rain, _weather.Storm, atmosphere.Night, pointScale, _indoor);
         if (eye.Y > TerrainField.WaterLevel) _snow.Draw(view * projection, eye, time, _weather.Snow, _weather.Blizzard, atmosphere.Night, pointScale, _indoor);
 

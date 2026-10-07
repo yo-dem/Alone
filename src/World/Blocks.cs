@@ -927,6 +927,15 @@ public sealed class Blocks
         }
     }
 
+    /// <summary>Adds where the crystal and glowstone blocks within <paramref name="radius"/> are (what the ghosts keep away from).</summary>
+    public void LightsNear(Vector3 center, float radius, List<Vector3> into)
+    {
+        foreach (var p in _crystals)
+            if (Vector3.DistanceSquared(p.Center, center) < radius * radius) into.Add(p.Center);
+        foreach (var p in _glowstones.Keys)
+            if (Vector3.DistanceSquared(p.Center, center) < radius * radius) into.Add(p.Center);
+    }
+
     private readonly List<(float Distance, PointLight Light)> _lightScratch = new();
 }
 

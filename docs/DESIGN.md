@@ -28,7 +28,7 @@ seguito, fino a 8 giocatori insieme.
 
 Un solo pianeta procedurale, deterministico dal seme, con cinque biomi graduali (deserto,
 prateria, colline, isole, terre innevate), laghi, mare, pinnacoli di roccia di blocchi con vene
-di vetro e cristallo, glowstone sui fondali, ciclo giorno/notte di 20 minuti con alba alle 5 e tramonto alle 19,
+di vetro e cristallo, glowstone sui fondali, ciclo giorno/notte di 30 minuti (15 di luce, 15 di notte) con alba alle 5 e tramonto alle 19,
 ore diurne chiare e colori del terreno più tenui, notti di bioluminescenza intensa, meteo (pioggia, neve, temporali, bufere). Vedi `CLAUDE.md`.
 
 Cosa aggiunge il gioco al mondo:
@@ -193,7 +193,9 @@ Ognuna giocabile, ognuna con un commit e una misura.
    (frutti sugli alberi e sui cespugli, pesci), cure future, morte e risveglio.
    Tocca: `Player`, `Game` (HUD, raccolta), `TreeField`/`TreeModels` (frutti), `Creatures` (pesca),
    `SaveGame` (stato del giocatore).
-2. **La notte e i fantasmi.** Le prime creature, la luce come difesa (raggio delle luci, lampo di
+2. **La notte e i fantasmi** (iniziata il 7 ottobre 2026 in forma minima: fantasmi di notte che
+   tolgono salute a contatto e sono tenuti lontani dai blocchi di cristallo e glowstone; mancano
+   lampo, avviso, suoni e letto). Le prime creature, la luce come difesa (raggio delle luci, lampo di
    cristallo), il riparo illuminato, il letto.
    Tocca: nuova classe per le creature ostili (simulazione separata dal disegno), un renderer
    additivo come `MoteRenderer`, `Blocks.Lights`/`Indoors`.
