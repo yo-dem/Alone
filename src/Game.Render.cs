@@ -214,7 +214,7 @@ public sealed partial class Game
         // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
         _debris.Collect(_cubeList, time);
-        _fruits.Collect(_treeField, eye, _cubeList);
+        _fruits.Collect(_treeField, eye, _cubeList, time);
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -387,8 +387,16 @@ public sealed partial class Game
     private float _swapOut = 1f;
     private bool _swapComing;
 
+    private double _ateSeen = double.NegativeInfinity;
+
     private void UpdateHeldSwap(float dt)
     {
+        // A fruit just finished is gone at the mouth: the next one (if any) rises from below.
+        if (_hands.AteAt != _ateSeen)
+        {
+            _ateSeen = _hands.AteAt;
+            _swapOut = 1f;
+        }
         if (Held != _shownItem && _shownItem is not null)
         {
             _swapComing = false;
@@ -426,7 +434,7 @@ public sealed partial class Game
         // Throwing seeds, the jar flicks forward and up, tipping its mouth toward the ground aimed at,
         // and swings back.
         float since = (float)(_time - _hands.ThrownAt) / FlickSeconds;
-        float flick = (jar || resource == Resource.Fruit) && since is >= 0f and < 1f ? MathF.Sin(MathF.PI * since) * (1f - 0.3f * since) : 0f;
+        float flick = jar && since is >= 0f and < 1f ? MathF.Sin(MathF.PI * since) * (1f - 0.3f * since) : 0f;
         // Where nothing can be sown (grass there already), the flick is cut short: a small start, and back.
         float balked = (float)(_time - _hands.BalkedAt) / BalkSeconds;
         if ((jar || resource == Resource.Fruit) && balked is >= 0f and < 1f) flick = MathF.Max(flick, 0.28f * MathF.Sin(MathF.PI * MathF.Sqrt(balked)));
@@ -434,6 +442,26 @@ public sealed partial class Game
                     * Matrix4x4.CreateRotationX(0.2f + chop * 0.5f - flick * 0.75f + swap * 0.5f) * Matrix4x4.CreateRotationZ(flick * 0.2f - swap * 0.35f)
                     * Matrix4x4.CreateTranslation(0.42f + bobX - flick * 0.04f + swap * 0.08f, -0.38f + lift + bobY - chop * 0.05f + flick * 0.07f - swap * SwapDrop,
                         -0.72f - chop * 0.06f - flick * 0.12f);
+        if (resource == Resource.Fruit && _hands.EatProgress is { } eating)
+        {
+            // Eaten: raised in front of the mouth, pushed up at it at each bite (a quick dip between,
+            // chewing), turned a little so each bite takes another side, smaller after each, and gone
+            // with the last mouthful.
+            static float Smooth(float t) { t = Math.Clamp(t, 0f, 1f); return t * t * (3f - 2f * t); }
+            float raise = Smooth(eating / 0.2f), bite = 0f, bitten = 0f;
+            for (int i = 0; i < Interaction.Bites; i++)
+            {
+                float d = (eating - Interaction.BiteAt(i)) / 0.05f;
+                bite += MathF.Exp(-d * d);
+                bitten += Smooth((eating - Interaction.BiteAt(i)) / 0.04f);
+            }
+            float chew = raise * 0.012f * MathF.Sin(time * 22f) * (1f - MathF.Min(bite, 1f));
+            float left = (1f - 0.16f * bitten) * (1f - Smooth((eating - 0.88f) / 0.12f));
+            var mouth = Matrix4x4.CreateScale(0.22f * left) * Matrix4x4.CreateRotationY(-0.55f + 2.2f * eating + 0.5f * bitten)
+                        * Matrix4x4.CreateRotationX(0.25f - bite * 0.5f)
+                        * Matrix4x4.CreateTranslation(0.02f, -0.23f + bite * 0.06f + chew, -0.6f + bite * 0.1f);
+            local = Matrix4x4.Lerp(local, mouth, raise);
+        }
 
         // Over everything, never cut by a wall the player stands against.
         _gl.DepthMask(true);

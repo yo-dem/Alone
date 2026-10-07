@@ -78,9 +78,10 @@ In alto a destra una **mela** che ruota e, accanto, la percentuale di salute: la
 saltello quando la salute cambia. La salute non cala col
 tempo e non torna da sola. Cadere da più di quattro metri fa male, da molto in alto uccide.
 Si mangia la **frutta** per curarsi: alcuni alberi a chioma larga, alberelli e arbusti portano
-frutti luminosi color corallo sotto la chioma; un colpo breve (tasto sinistro per un attimo)
-li fa cadere senza abbattere l'albero, e ricrescono dopo una decina di minuti. Col frutto in
-mano, il tasto destro lo mangia e recupera 20 punti di salute. In futuro anche le erbe
+frutti luminosi color corallo sotto la chioma, che ondeggiano con le fronde. Mirando un frutto,
+un paio di colpi (tasto sinistro) lo staccano; un colpo breve sul tronco fa cadere quelli
+rimasti senza abbattere l'albero. Ricrescono dopo una decina di minuti. Col frutto in mano, il
+tasto destro lo porta alla bocca: qualche morso, e a frutto finito si recuperano 20 punti di salute. In futuro anche le erbe
 medicinali potranno curare. Se la salute finisce si lascia a terra metà dei materiali, da
 tornare a prendere, e ci si risveglia al punto di partenza. In volo (F, per il debug) le
 cadute non fanno danni.
@@ -108,7 +109,7 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | R (tenuto) | Fai scorrere il tempo all'indietro alla stessa velocità di T |
 | F | Attiva/disattiva il volo |
 | Click sinistro | Tieni premuto per rompere alberi e palme (legno), cristalli (cubetti di cristallo), le guglie di roccia (pietra) e i blocchi, o per estirpare l'erba (semi d'erba) |
-| Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia); con un frutto in mano lo mangia |
+| Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia); con un frutto in mano lo mangia (qualche morso) |
 | Rotella | Scegli la casella dell'inventario (il materiale in mano) |
 | Esc | Apre il menu e mette il gioco in pausa; torna alla pagina precedente o chiude il menu dalla pagina principale |
 | Frecce o Tab, Invio (menu) | Scegli e attiva le voci del menu; in modalità finestra il mouse resta libero. Dopo essere passati a un'altra applicazione, clicca sulla finestra del gioco per tornare a navigare il menu |

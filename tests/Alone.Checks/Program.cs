@@ -312,6 +312,15 @@ static class Checks
         Require(fruits.Pick(picked, now) == Fruits.CountOn(picked) && fruits.RipeOn(picked, now + 1000) == 0 && fruits.Pick(picked, now + 1000) == 0, "i frutti colti restano");
         Require(fruits.RipeOn(withFruit[1], now) > 0, "cogliere un albero spoglia gli altri");
         Require(fruits.RipeOn(picked, now + (long)(Fruits.RegrowSeconds * 1000) + 1) == Fruits.CountOn(picked), "i frutti non ricrescono");
+        // One fruit at a time, each with its own clock; and found along a ray through it.
+        var single = withFruit[1];
+        Require(fruits.PickOne(single, 0, now) && !fruits.PickOne(single, 0, now + 1) && fruits.RipeOn(single, now + 1) == Fruits.CountOn(single) - 1, "un frutto colto da solo");
+        var hanging = Fruits.Spot(single, 1);
+        var from = hanging + new Vector3(2f, -1f, 1f);
+        var aimed = fruits.Aim(a, from, Vector3.Normalize(hanging - from), 6f, now + 1);
+        Require(aimed is { Index: 1 } && aimed.Value.Tree == single, "il frutto mirato non si trova");
+        Require(fruits.Aim(a, from, Vector3.Normalize(Fruits.Spot(single, 0) - from), 6f, now + 1) is not { Index: 0 }, "si mira un frutto già colto");
+        Require(Fruits.Wind(single.Position, single.Scale, hanging, 3f).Length() < 0.25f * single.Scale + 0.05f && Fruits.Wind(single.Position, single.Scale, hanging, 3f).Y == 0f, "il vento sposta troppo i frutti");
 
         static (float, float, int) Key(TreeInstance t) => (t.Position.X, t.Position.Z, t.Variant);
     }
@@ -338,10 +347,18 @@ static class Checks
             }
         }
 
-        // A short blow on a tree bearing fruit shakes it down; the tree stands. A long one fells it.
+        // A couple of blows on a hanging fruit pick that one alone. A short blow on the tree shakes
+        // the rest down; the tree stands. A long one fells it.
         var near = new List<TreeInstance>();
         trees.Near(center, 400f, near);
         var tree = near.Where(t => Fruits.CountOn(t) > 0 && TreeModels.FruitSpots(t.Variant)[0].Y > 3f).OrderBy(t => Vector3.Distance(t.Position, center)).First();
+        var fruit = Fruits.Spot(tree, 0);
+        var under = fruit + new Vector3(0.4f, -3f, 0.3f);
+        Hold(() => At(under, fruit, Resource.Wood, left: true), 0.2f);
+        Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f && fruits.RipeOn(tree, Fruits.Now) == Fruits.CountOn(tree), "il colpo sul frutto non parte");
+        Hold(() => At(under, fruit, Resource.Wood, left: true), 0.6f);
+        Require(debris.Save().Count(d => d.Resource == Resource.Fruit) == 1 && fruits.RipeOn(tree, Fruits.Now) == Fruits.CountOn(tree) - 1 && Standing(trees, tree) && hands.TakeChanged(), "il frutto non si stacca da solo");
+        hands.Update(At(under, fruit, Resource.Wood));
         var eye = tree.Position + new Vector3(3f, Player.EyeHeight, 0f);
         var trunk = tree.Position + new Vector3(0, 1.2f, 0);
         Hold(() => At(eye, trunk, Resource.Wood, left: true), 0.4f);
@@ -359,8 +376,15 @@ static class Checks
         bag.Add(Resource.Fruit, 2);
         Require(hands.RightClick(At(eye, trunk, Resource.Fruit)) is null && bag.Count(Resource.Fruit) == 2 && hands.BalkedAt == time, "si mangia da sazi");
         vitals.Load(new VitalsSave(50f));
+        // Eating takes a moment: nothing is gone until it is finished, and putting the fruit away leaves it whole.
         hands.RightClick(At(eye, trunk, Resource.Fruit));
-        Require(bag.Count(Resource.Fruit) == 1 && vitals.Health == 50f + Vitals.FruitHealth && hands.ThrownAt == time, "il frutto non cura");
+        Hold(() => At(eye, trunk, Resource.Fruit), Interaction.EatSeconds * 0.5f);
+        Require(hands.EatProgress is > 0.3f and < 0.7f && bag.Count(Resource.Fruit) == 2 && vitals.Health == 50f, "il frutto sparisce al primo morso");
+        hands.Update(At(eye, trunk, Resource.Wood));
+        Require(hands.EatProgress is null && bag.Count(Resource.Fruit) == 2 && vitals.Health == 50f, "il frutto messo via viene mangiato");
+        hands.RightClick(At(eye, trunk, Resource.Fruit));
+        Hold(() => At(eye, trunk, Resource.Fruit), Interaction.EatSeconds + 0.1f);
+        Require(hands.EatProgress is null && bag.Count(Resource.Fruit) == 1 && vitals.Health == 50f + Vitals.FruitHealth && hands.AteAt > 0 && hands.TakeChanged(), "il frutto non cura");
         Require(blocks.Count == 0, "un frutto è stato posato come blocco");
 
         // Placing a block on the ground aimed at, and breaking it again.

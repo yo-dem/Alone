@@ -309,6 +309,10 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_BREAK=seconds): from then on, act as if the left button were held.
     private static readonly double AutoBreakAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_BREAK"),
         System.Globalization.CultureInfo.InvariantCulture, out double breakAt) ? breakAt : double.MaxValue;
+    // Debug (ALONE_EAT=seconds): at that moment, one click of the right button (to film eating).
+    private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
+        System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
+    private bool _autoAte;
     private static readonly bool LogHud = Environment.GetEnvironmentVariable("ALONE_FPS_LOG") == "1";
     // Debug (ALONE_HEIGHT=metres): start flying that high above the ground, for a view over the land.
     private static readonly float SpawnHeight = float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEIGHT"),
@@ -541,6 +545,11 @@ public sealed partial class Game : IDisposable
         _chickens.Update(_player.Position, dt);
         _chickenRenderer.Update(_chickens.All);
         UpdateRipples();
+        if (!_autoAte && _time > AutoEatAt)
+        {
+            _autoAte = true;
+            _hands.RightClick(HandsNow(playing));
+        }
         _hands.Update(HandsNow(playing, dt));
         if (_hands.TakeChanged()) _dirty = true;
         if (_debris.Update(dt, _ground, _player.Position, _inventory) > 0)

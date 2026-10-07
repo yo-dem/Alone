@@ -80,7 +80,7 @@ public static class TreeModels
     /// Where fruit hangs on the styles that bear it (the broad-crowned trees, the sapling and the
     /// shrub; empty for the others), in the model's space: up to <see cref="MaxFruit"/> points on
     /// the underside of the crown's blobs, outside every other blob, the lowest first and well
-    /// apart, so they show from the ground. An instance turns them by its yaw (as the tree
+    /// apart, so they show from the ground (the fruit hangs just under each: <see cref="World.Fruits.Spot"/>). An instance turns them by its yaw (as the tree
     /// shader's treeRotate does) and scales them.
     /// </summary>
     public static IReadOnlyList<Vector3> FruitSpots(int variant)
@@ -95,8 +95,12 @@ public static class TreeModels
             {
                 float a = i * MathF.Tau / 8 + blob.Seed;
                 var dir = Vector3.Normalize(new Vector3(MathF.Cos(a) * 0.8f, -0.6f, MathF.Sin(a) * 0.8f));
-                var p = blob.Center + dir * blob.Radius * blob.Scale * 1.02f;
-                bool inside = blobs.Any(other => other != blob && ((p - other.Center) / (other.Radius * other.Scale)).Length() < 1.05f);
+                // On the blob's lumpy surface (as Foliage shapes it; at 1.02 of the smooth radius some
+                // floated beside the crown), clear of the other blobs there and where the fruit hangs below it.
+                float lump = MathF.Sin(dir.X * 3.1f + blob.Seed) * MathF.Sin(dir.Y * 3.7f + blob.Seed * 1.3f) * MathF.Sin(dir.Z * 2.9f + blob.Seed * 0.7f);
+                var p = blob.Center + dir * (1 + 0.22f * lump) * blob.Radius * blob.Scale * 0.98f;
+                bool inside = blobs.Any(other => other != blob && (((p - other.Center) / (other.Radius * other.Scale)).Length() < 1.05f
+                    || ((p - new Vector3(0, 0.3f, 0) - other.Center) / (other.Radius * other.Scale)).Length() < 1.05f));
                 if (!inside) candidates.Add(p);
             }
         var spots = new List<Vector3>();

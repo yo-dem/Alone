@@ -118,8 +118,11 @@ non si ricava dal codice.
   La salute non cala col tempo né si rigenera da sola: diminuisce per danni e si ripristina
   mangiando frutti; in futuro potranno esserci erbe mediche e altre cure. L'utente ha rifiutato
   i vassoi negli angoli, le due file in basso troppo simili a Minecraft e la barra della salute.
-  Frutti corallo sotto la chioma di un albero su tre: un colpo breve li fa cadere, tasto destro
-  per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
+  Frutti corallo sotto la chioma di un albero su tre. Richieste dell'utente del 7 ottobre 2026:
+  devono ondeggiare con le fronde e stare attaccati alla chioma (non galleggiare accanto), si
+  staccano uno a uno con un paio di colpi come un blocco (scuotere il tronco fa ancora cadere
+  quelli rimasti), e mangiare ha un'animazione: mela davanti alla bocca, morsi, briciole che
+  volano. Tasto destro per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

@@ -35,6 +35,9 @@ public sealed class Vitals
     /// <summary>Hitting the ground at <paramref name="speed"/> m/s: harmless up to <see cref="SafeLanding"/>.</summary>
     public void Land(float speed) => Damage((speed - SafeLanding) * FallDamage);
 
+    /// <summary>Whether a fruit would do any good (alive and not at full health).</summary>
+    public bool CanEat => !Dead && Health < Max;
+
     /// <summary>Eats a fruit; false (and nothing eaten) when already full.</summary>
     public bool Eat()
     {

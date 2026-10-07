@@ -79,6 +79,18 @@ public sealed class Debris
         }
     }
 
+    /// <summary>Crumbs of something bitten: tiny chips from around <paramref name="at"/>, thrown gently outward and soon gone.</summary>
+    public void Crumbs(Vector3 at, float radius, int count, Vector3 color, Vector3 color2)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var outward = RandomUnit();
+            var velocity = outward * (0.5f + 0.9f * _random.NextSingle()) + Vector3.UnitY * (0.4f + 0.7f * _random.NextSingle());
+            AddChip(at + outward * radius, velocity, 0.01f + 0.014f * _random.NextSingle(), 0.45f + 0.35f * _random.NextSingle(),
+                _random.NextSingle() < 0.4f ? color2 : color);
+        }
+    }
+
     /// <summary>The burst of a whole thing breaking: chips thrown out from its body (from the foot up to <paramref name="height"/>).</summary>
     public void Burst(Vector3 foot, float height, float radius, int count, Vector3 color, Vector3 color2)
     {

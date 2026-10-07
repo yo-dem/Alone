@@ -29,6 +29,9 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     // the block under the crosshair (the left button breaks it).
     private BlockPlan? _plan;
     private BlockHit? _aimedBlock;
+    // The fruit under the crosshair (the left button picks it off its tree).
+    private (TreeInstance Tree, int Index, Vector3 At, float Distance)? _aimedFruit;
+    private readonly record struct FruitKey(TreeInstance Tree, int Index);
 
     // How long a block takes to break, and the colours of the chips.
     private static readonly (Vector3, Vector3) WoodChips = (new(0.42f, 0.29f, 0.26f), new(0.27f, 0.18f, 0.19f));
@@ -56,8 +59,25 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     private static readonly Vector3 ReedChip = new(0.55f, 0.33f, 0.30f), ReedChip2 = new(0.22f, 0.10f, 0.18f);
 
     // A blow this long on a tree bearing fruit shakes it down (the tree stands unless the blow goes on).
-    private const float ShakeSeconds = 0.25f;
-    private static readonly Vector3 FruitChip = new(1.0f, 0.5f, 0.4f);
+    // A fruit aimed at comes off in PickSeconds (a couple of blows, like a block).
+    private const float ShakeSeconds = 0.25f, PickSeconds = 0.5f;
+    private static readonly Vector3 FruitChip = new(1.0f, 0.5f, 0.4f), FruitFlesh = new(1.0f, 0.9f, 0.72f);
+
+    // Eating the fruit in hand takes EatSeconds: it is raised to the mouth and bitten Bites times
+    // (crumbs fly at each), and only when it is finished is it gone and the health restored;
+    // putting it away meanwhile leaves it whole.
+    public const float EatSeconds = 1.5f;
+    public const int Bites = 3;
+    /// <summary>When bite number <paramref name="index"/> lands, as a share of the eating.</summary>
+    public static float BiteAt(int index) => 0.3f + 0.22f * index;
+    private double? _eatingSince;
+    private int _bitten;
+
+    /// <summary>How far the eating of the fruit in hand has got, 0..1 (null: not eating).</summary>
+    public float? EatProgress => _eatingSince is { } since ? Math.Clamp((float)(_hands.Time - since) / EatSeconds, 0f, 1f) : null;
+
+    /// <summary>When a fruit was last finished.</summary>
+    public double AteAt { get; private set; } = double.NegativeInfinity;
 
     private Hands _hands;
 
@@ -73,7 +93,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     /// <summary>Whether something is being hit (the held item chops).</summary>
     public bool Hitting => _gathering is not null;
 
-    /// <summary>When seeds were last thrown or a fruit eaten (the held thing flicks), and when a throw was cut short (nothing can be sown there).</summary>
+    /// <summary>When seeds were last thrown (the jar flicks), and when a throw or a bite was cut short (nothing can be sown there, or health is full).</summary>
     public double ThrownAt { get; private set; } = double.NegativeInfinity;
     public double BalkedAt { get; private set; } = double.NegativeInfinity;
 
@@ -82,6 +102,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     {
         get
         {
+            if (_gathering is FruitKey) return Math.Clamp(_gatherProgress / PickSeconds, 0f, 1f);
             if (_gathering is null or MowKey || (_gatherTarget is null && _aimedBlock is null)) return null;
             var material = _aimedBlock is { } aimed ? blocks.At(aimed.Block) ?? Resource.Wood : Resource.Wood;
             float seconds = _gatherTarget?.Yield.Seconds ?? BreakSeconds(material);
@@ -96,6 +117,30 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         Aim();
         Gather();
         Sow();
+        Eat();
+    }
+
+    private void Eat()
+    {
+        if (_eatingSince is null) return;
+        if (!_hands.Active || _hands.Held != Resource.Fruit || !vitals.CanEat)
+        {
+            _eatingSince = null;
+            return;
+        }
+        float progress = EatProgress!.Value;
+        for (; _bitten < Bites && progress >= BiteAt(_bitten); _bitten++)
+        {
+            // Crumbs from round the fruit, held just under the eyes.
+            var right = Vector3.Normalize(Vector3.Cross(_hands.Look, Vector3.UnitY));
+            var mouth = _hands.Eye + _hands.Look * 0.5f - Vector3.Cross(right, _hands.Look) * 0.17f;
+            debris.Crumbs(mouth, 0.09f, 14, FruitChip, FruitFlesh);
+        }
+        if (progress < 1f) return;
+        _eatingSince = null;
+        if (!inventory.Take(Resource.Fruit, 1) || !vitals.Eat()) return;
+        AteAt = _hands.Time;
+        _changed = true;
     }
 
     /// <summary>
@@ -108,14 +153,10 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         if (hands.Held is not { } held) return null;
         if (held == Resource.Fruit)
         {
-            // Eaten (not when full: the hand starts and stops short).
-            if (!vitals.Eat()) BalkedAt = hands.Time;
-            else
-            {
-                inventory.Take(held, 1);
-                ThrownAt = hands.Time;
-                _changed = true;
-            }
+            // Raised to be eaten (not when full: the hand starts and stops short).
+            if (_eatingSince is not null) return null;
+            if (!vitals.CanEat) BalkedAt = hands.Time;
+            else (_eatingSince, _bitten) = (hands.Time, 0);
             return null;
         }
         if (held.IsSeeds())
@@ -142,6 +183,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         _gatherTarget = null;
         _plan = null;
         _aimedBlock = null;
+        _aimedFruit = null;
         _mowTarget = null;
         if (!_hands.Active) return;
         var eye = _hands.Eye;
@@ -157,6 +199,14 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         }
         _gatherTarget = trees.Pick(eye, look, limit);
         if (_gatherTarget is not null) _aimedBlock = null;
+        // A fruit hanging nearer than the trunk or the block behind it is aimed at by itself.
+        if (fruits.Aim(trees, eye, look, _gatherTarget?.Distance ?? limit, Fruits.Now) is { } fruit)
+        {
+            _aimedFruit = fruit;
+            _gatherTarget = null;
+            _aimedBlock = null;
+            return;
+        }
         // Nothing else aimed at: the tile under the crosshair can be mown if any of it holds grass
         // or reed clumps stand on it (as far as seeds can be thrown, and not past a tree).
         if (_gatherTarget is null && _aimedBlock is null && AimedTile() is { } tile
@@ -308,7 +358,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     {
         float dt = _hands.Dt;
         bool holding = _hands.Active && _hands.Left;
-        object? key = _gatherTarget?.Tree ?? (object?)_aimedBlock?.Block
+        object? key = (_aimedFruit is { } aimedFruit ? (object)new FruitKey(aimedFruit.Tree, aimedFruit.Index) : null) ?? _gatherTarget?.Tree ?? (object?)_aimedBlock?.Block
             ?? (_mowTarget is { } aimedGrass ? new MowKey((int)MathF.Floor(aimedGrass.X), (int)MathF.Floor(aimedGrass.Z)) : null);
         if (!holding || key is null)
         {
@@ -326,16 +376,22 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         var look = _hands.Look;
         Vector3 chip, chip2, hit;
         float seconds;
-        if (_gatherTarget is { } target)
+        if (_aimedFruit is { } hanging)
+        {
+            (chip, chip2, seconds) = (FruitChip, FruitFlesh, PickSeconds);
+            hit = hanging.At - look * 0.15f;
+        }
+        else if (_gatherTarget is { } target)
         {
             (chip, chip2, seconds) = (target.Yield.Chip, target.Yield.Chip2, target.Yield.Seconds);
             hit = _hands.Eye + look * MathF.Max(target.Distance - target.Yield.PickRadius * 0.3f, 0.3f);
             // The first of the blow shakes the fruit down, if the tree bears any.
-            if (_gatherProgress >= ShakeSeconds && fruits.Pick(target.Tree, Fruits.Now) is > 0 and var ripe)
+            if (_gatherProgress >= ShakeSeconds && fruits.RipeOn(target.Tree, Fruits.Now) > 0)
             {
                 // (They fall from where they hung, a little toward the trunk so they land within reach.)
-                for (int i = 0; i < ripe; i++)
+                for (int i = Fruits.CountOn(target.Tree) - 1; i >= 0; i--)
                 {
+                    if (!fruits.PickOne(target.Tree, i, Fruits.Now)) continue;
                     var hung = Fruits.Spot(target.Tree, i);
                     var from = Vector3.Lerp(hung, target.Tree.Position with { Y = hung.Y }, 0.4f);
                     debris.Burst(from - new Vector3(0, 0.3f, 0), 0.6f, 0.3f, 5, target.Yield.Chip2, FruitChip);
@@ -370,7 +426,17 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         debris.Chips(hit, -look, chips, chip, chip2);
         if (_gatherProgress < seconds) return;
 
-        if (_gatherTarget is { } broken)
+        if (_aimedFruit is { } plucked)
+        {
+            // The fruit comes off and drops as a cube to pick up, like a block.
+            if (fruits.PickOne(plucked.Tree, plucked.Index, Fruits.Now))
+            {
+                debris.Burst(plucked.At - new Vector3(0, 0.2f, 0), 0.4f, 0.2f, 8, chip, chip2);
+                debris.Spill(Resource.Fruit, 1, plucked.At - new Vector3(0, 0.4f, 0), 0f);
+            }
+            _aimedFruit = null;
+        }
+        else if (_gatherTarget is { } broken)
         {
             var yield = broken.Yield;
             var tree = broken.Tree;

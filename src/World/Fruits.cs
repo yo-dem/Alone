@@ -3,13 +3,14 @@ using Alone.Rendering;
 
 namespace Alone.World;
 
-/// <summary>A tree whose fruit was picked: where it stands, and when (Unix ms; the fruit grows back from then).</summary>
-public readonly record struct PickedFruitSave(float X, float Y, float Z, long At);
+/// <summary>A fruit that was picked: where its tree stands, when (Unix ms; it grows back from then), and which of the tree's fruits.</summary>
+public readonly record struct PickedFruitSave(float X, float Y, float Z, long At, int Index = 0);
 
 /// <summary>
 /// Fruit on the trees: one in <see cref="OneIn"/> of the trees of the styles that bear it
 /// (<see cref="TreeModels.FruitSpots"/>) carries a few glowing fruits under its crown, always the
-/// same ones (from its position). A short blow shakes them down (see Interaction); they grow back
+/// same ones (from its position), swaying with its leaves (<see cref="Wind"/>). A couple of blows on
+/// a fruit pick it, a short blow on the tree shakes them all down (see Interaction); each grows back
 /// <see cref="RegrowSeconds"/> later, on the real clock like planted grass. Only what was picked is
 /// stored and saved.
 /// </summary>
@@ -17,12 +18,17 @@ public sealed class Fruits
 {
     public const int OneIn = 3;
     public const double RegrowSeconds = 600;
-    private const float ShownRadius = 70f, FruitSize = 0.4f;
+    private const float ShownRadius = 70f, FruitSize = 0.5f;
+    // The fruit hangs this far under its spot on the foliage, so its stalk reaches the leaves.
+    private const float HangDrop = 0.2f;
+    // How near the view ray must pass to a fruit to aim at it, and how far a fruit can hang from its tree's foot.
+    private const float AimRadius = 0.3f, CrownReach = 12f;
 
-    private readonly Dictionary<Vector3, long> _picked = new();
+    private readonly Dictionary<(Vector3 Tree, int Index), long> _picked = new();
     // What is drawn: the fruit hanging near the camera, gathered again only when something changes.
-    private readonly List<(Vector3 Position, float Turn)> _shown = new();
+    private readonly List<(Vector3 Position, Vector3 Root, float Scale, float Turn)> _shown = new();
     private readonly List<TreeInstance> _near = new();
+    private readonly List<TreeInstance> _aimNear = new();
     private Vector3 _shownFrom = new(float.NaN);
     private int _shownVersion = -1;
     private long _shownAt;
@@ -37,18 +43,53 @@ public sealed class Fruits
         return spots == 0 || h % OneIn != 0 ? 0 : Math.Min(spots, 2 + (int)((h >> 8) % 3));
     }
 
-    /// <summary>How many fruits hang on a tree now.</summary>
-    public int RipeOn(TreeInstance tree, long now) =>
-        _picked.TryGetValue(tree.Position, out long at) && now - at < RegrowSeconds * 1000 ? 0 : CountOn(tree);
+    /// <summary>Whether a tree's fruit number <paramref name="index"/> hangs on it now.</summary>
+    public bool Ripe(TreeInstance tree, int index, long now) =>
+        index < CountOn(tree) && !(_picked.TryGetValue((tree.Position, index), out long at) && now - at < RegrowSeconds * 1000);
 
-    /// <summary>Takes a tree's fruit (they grow back later); returns how many there were.</summary>
+    /// <summary>How many fruits hang on a tree now.</summary>
+    public int RipeOn(TreeInstance tree, long now)
+    {
+        int ripe = 0;
+        for (int i = CountOn(tree) - 1; i >= 0; i--)
+            if (Ripe(tree, i, now)) ripe++;
+        return ripe;
+    }
+
+    /// <summary>Takes one fruit of a tree (it grows back later); false if it does not hang there.</summary>
+    public bool PickOne(TreeInstance tree, int index, long now)
+    {
+        if (!Ripe(tree, index, now)) return false;
+        _picked[(tree.Position, index)] = now;
+        _shownVersion = -1;
+        return true;
+    }
+
+    /// <summary>Takes all of a tree's fruit; returns how many there were.</summary>
     public int Pick(TreeInstance tree, long now)
     {
-        int count = RipeOn(tree, now);
-        if (count == 0) return 0;
-        _picked[tree.Position] = now;
-        _shownVersion = -1;
+        int count = 0;
+        for (int i = CountOn(tree) - 1; i >= 0; i--)
+            if (PickOne(tree, i, now)) count++;
         return count;
+    }
+
+    /// <summary>The nearest fruit hanging along a view ray, within <paramref name="maxDistance"/> (where it hangs at rest: the sway is small).</summary>
+    public (TreeInstance Tree, int Index, Vector3 At, float Distance)? Aim(TreeField trees, Vector3 origin, Vector3 direction, float maxDistance, long now)
+    {
+        _aimNear.Clear();
+        trees.Near(origin, maxDistance + CrownReach, _aimNear);
+        (TreeInstance, int, Vector3, float)? best = null;
+        foreach (var tree in _aimNear)
+            for (int i = CountOn(tree) - 1; i >= 0; i--)
+            {
+                var at = Spot(tree, i);
+                float along = Vector3.Dot(at - origin, direction);
+                if (along < 0f || along > maxDistance || (best is var (_, _, _, nearest) && along >= nearest)) continue;
+                if (Vector3.DistanceSquared(origin + direction * along, at) > AimRadius * AimRadius || !Ripe(tree, i, now)) continue;
+                best = (tree, i, at, along);
+            }
+        return best;
     }
 
     /// <summary>Where a tree's fruit number <paramref name="index"/> hangs.</summary>
@@ -58,11 +99,32 @@ public sealed class Fruits
         // (Which of the model's spots this tree uses first changes from tree to tree.)
         var v = spots[(index + (int)((Hash(tree.Position) >> 12) % (uint)spots.Count)) % spots.Count] * tree.Scale;
         float c = MathF.Cos(tree.Yaw), s = MathF.Sin(tree.Yaw);
-        return tree.Position + new Vector3(c * v.X - s * v.Z, v.Y, s * v.X + c * v.Z);
+        return tree.Position + new Vector3(c * v.X - s * v.Z, v.Y - HangDrop, s * v.X + c * v.Z);
     }
 
-    /// <summary>The fruit hanging near the camera, as cubes of the fruit's model for <see cref="CubeRenderer"/>.</summary>
-    public void Collect(TreeField trees, Vector3 eye, List<DebrisCube> into)
+    /// <summary>
+    /// How far the wind moves the leaves of a tree rooted at <paramref name="root"/>, of this scale,
+    /// at a point of its crown: the tree shader's windOffset and the leaves' shiver in treeWorld
+    /// (TerrainShaders.Wind and TreeTransform: keep in sync), so the fruit moves with the foliage.
+    /// </summary>
+    public static Vector3 Wind(Vector3 root, float scale, Vector3 at, float time)
+    {
+        float gust = 0.55f + 0.45f * MathF.Sin(time * 0.35f + root.X * 0.045f + root.Z * 0.03f);
+        float wave = MathF.Sin(time * 1.6f + root.X * 0.35f + root.Z * 0.22f)
+                   + 0.5f * MathF.Sin(time * 2.7f + root.X * 0.8f - root.Z * 0.6f)
+                   + 0.25f * MathF.Sin(time * 4.3f - root.X * 1.3f + root.Z * 1.1f);
+        var moved = at + new Vector3(0.8f, 0f, 0.5f) * (wave * gust * 0.1f * scale);
+        var shiver = new Vector3(MathF.Sin(time * 5.3f + Vector3.Dot(moved, new Vector3(1.7f, 2.1f, 1.3f))), 0f,
+                                 MathF.Cos(time * 4.7f + Vector3.Dot(moved, new Vector3(1.1f, 1.9f, 2.3f)))) * 0.03f;
+        return moved + shiver - at;
+    }
+
+    /// <summary>
+    /// The fruit hanging near the camera, as cubes of the fruit's model for <see cref="CubeRenderer"/>,
+    /// moved by the wind as the leaves they hang among (<paramref name="time"/>: the shaders' clock)
+    /// and tipped a little the way they are blown.
+    /// </summary>
+    public void Collect(TreeField trees, Vector3 eye, List<DebrisCube> into, float time)
     {
         long now = Now;
         if (_shownVersion != trees.Version || !(Vector3.DistanceSquared(eye, _shownFrom) < 64f) || now - _shownAt > 5000)
@@ -72,26 +134,29 @@ public sealed class Fruits
             _near.Clear();
             trees.Near(eye, ShownRadius, _near);
             foreach (var tree in _near)
-            {
-                int count = RipeOn(tree, now);
-                for (int i = 0; i < count; i++) _shown.Add((Spot(tree, i), tree.Yaw + i * 1.3f));
-            }
+                for (int i = CountOn(tree) - 1; i >= 0; i--)
+                    if (Ripe(tree, i, now)) _shown.Add((Spot(tree, i), tree.Position, tree.Scale, tree.Yaw + i * 1.3f));
         }
         int model = Debris.ModelOf(Resource.Fruit);
-        foreach (var (position, turn) in _shown)
-            into.Add(new DebrisCube(model, position, Quaternion.CreateFromYawPitchRoll(turn, 0f, 0f), FruitSize, Vector3.One));
+        foreach (var (position, root, scale, turn) in _shown)
+        {
+            var wind = Wind(root, scale, position, time);
+            // (Hanging by its stalk: blown one way, it leans that way.)
+            var rotation = Quaternion.CreateFromYawPitchRoll(turn, 0f, 0f) * Quaternion.CreateFromYawPitchRoll(0f, wind.Z * 1.2f, -wind.X * 1.2f);
+            into.Add(new DebrisCube(model, position + wind, rotation, FruitSize, Vector3.One));
+        }
     }
 
     public List<PickedFruitSave> Save()
     {
         long now = Now;
-        return _picked.Where(p => now - p.Value < RegrowSeconds * 1000).Select(p => new PickedFruitSave(p.Key.X, p.Key.Y, p.Key.Z, p.Value)).ToList();
+        return _picked.Where(p => now - p.Value < RegrowSeconds * 1000).Select(p => new PickedFruitSave(p.Key.Tree.X, p.Key.Tree.Y, p.Key.Tree.Z, p.Value, p.Key.Index)).ToList();
     }
 
     public void Load(IEnumerable<PickedFruitSave> picked)
     {
         _picked.Clear();
-        foreach (var p in picked) _picked[new Vector3(p.X, p.Y, p.Z)] = p.At;
+        foreach (var p in picked) _picked[(new Vector3(p.X, p.Y, p.Z), p.Index)] = p.At;
         _shownVersion = -1;
     }
 
