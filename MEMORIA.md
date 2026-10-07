@@ -126,10 +126,8 @@ non si ricava dal codice.
   staccano uno a uno con un paio di colpi come un blocco (scuotere il tronco fa ancora cadere
   quelli rimasti), e mangiare ha un'animazione: mela davanti alla bocca, morsi, briciole che
   volano; alla fine la mela non rimpicciolisce ma si ingrandisce venendo verso la testa e sparisce dietro. Tasto destro per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
-- Chiome a cubetti (prova del 7 ottobre 2026, chiesta dall'utente perché gli piace l'effetto
-  "pixelloso" delle mele; l'ha vista, ha trovato troppo netto il cambio di grana a 50 m, poi ha chiesto di tornare
-  agli alberi originali per confrontare): spenta di default, si accende con `ALONE_CROWNS=cubes`.
-  Non approvata: non riaccenderla senza che l'utente lo chieda.
+- Chiome degli alberi tonde: la prova a cubetti del 7 ottobre 2026 è stata tolta dal codice (il
+  cambio di grana con la distanza era troppo netto); non riproporla.
 - La mela resta a cubetti ("pixellosa"): la prova della mela tonda, anche rossa e lucida, è stata
   rifiutata il 7 ottobre 2026 ("molto meglio quelle di prima") e tolta dal codice.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
