@@ -88,7 +88,8 @@ public static class TreeModels
         if (variant >= Styles.Length || !Styles[variant].Fruit) return [];
         if (FruitSpotsOf[variant] is { } known) return known;
         var blobs = new List<Blob>();
-        Build(variant, LodCount - 1, blobs);
+        var limbs = new List<Segment>();
+        Build(variant, LodCount - 1, blobs, limbs);
         var candidates = new List<Vector3>();
         foreach (var blob in blobs)
             for (int i = 0; i < 8; i++)
@@ -101,7 +102,11 @@ public static class TreeModels
                 var p = blob.Center + dir * (1 + 0.22f * lump) * blob.Radius * blob.Scale * 0.98f;
                 bool inside = blobs.Any(other => other != blob && (((p - other.Center) / (other.Radius * other.Scale)).Length() < 1.05f
                     || ((p - new Vector3(0, 0.3f, 0) - other.Center) / (other.Radius * other.Scale)).Length() < 1.05f));
-                if (!inside) candidates.Add(p);
+                // Nor where the trunk or a branch would run through the fruit (the fruit is half a metre
+                // wide whatever the tree's scale, hence the generous clearance in the model's space).
+                var hanging = p - new Vector3(0, 0.2f, 0);
+                bool pierced = limbs.Any(limb => DistanceToSegment(hanging, limb.A, limb.B) < MathF.Max(limb.RadiusA, limb.RadiusB) + 0.55f);
+                if (!inside && !pierced) candidates.Add(p);
             }
         var spots = new List<Vector3>();
         foreach (var p in candidates.OrderBy(p => p.Y))
@@ -149,15 +154,23 @@ public static class TreeModels
     private readonly record struct Blob(Vector3 Center, float Radius, Vector3 Scale, float Seed, float Shade);
     private readonly record struct Orb(Vector3 Center, float Radius);
 
-    public static float[] Build(int variant, int lod) => Build(variant, lod, null);
+    public static float[] Build(int variant, int lod) => Build(variant, lod, null, null);
 
-    // (crown: the list the crown's blobs are added to, for those who need the tree's shape.)
-    private static float[] Build(int variant, int lod, List<Blob>? crown)
+    private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var ab = b - a;
+        float t = Math.Clamp(Vector3.Dot(p - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
+        return Vector3.Distance(p, a + ab * t);
+    }
+
+    // (crown, limbs: the lists the crown's blobs and the trunk's and branches' segments are added
+    // to, for those who need the tree's shape.)
+    private static float[] Build(int variant, int lod, List<Blob>? crown, List<Segment>? limbs)
     {
         if (variant >= Styles.Length) return BuildDecoration((Decoration)(variant - Styles.Length), lod);
         var style = Styles[variant];
         var random = new Random(variant * 7919 + 11);
-        var segments = new List<Segment>();
+        var segments = limbs ?? new List<Segment>();
         var blobs = crown ?? new List<Blob>();
         var orbs = new List<Orb>();
         float h = style.Height;
