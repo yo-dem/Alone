@@ -32,7 +32,9 @@ public sealed class Fruits
     private readonly List<(Vector3 Position, Vector3 Root, float Scale, float Turn)> _shown = new();
     private readonly List<TreeInstance> _near = new();
     private readonly List<TreeInstance> _aimNear = new();
-    // Which of a tree's fruits a neighbour is in the way of (a bit each), for the trees as they are now.
+    // Which of a tree's fruits a neighbour is in the way of (a bit each). Kept while the player
+    // takes nothing from the world: working it out again for every fruit tree in sight whenever a
+    // far cell arrived (TreeField.Version) cost ~20 ms in a thick wood, a hitch at every few steps.
     private readonly Dictionary<Vector3, int> _crowded = new();
     private readonly List<TreeInstance> _neighbours = new();
     private int _crowdedVersion = -1;
@@ -56,10 +58,10 @@ public sealed class Fruits
     /// </summary>
     public bool Crowded(TreeField trees, TreeInstance tree, int index)
     {
-        if (_crowdedVersion != trees.Version)
+        if (_crowdedVersion != trees.GatheredVersion || _crowded.Count > 4096)
         {
             _crowded.Clear();
-            _crowdedVersion = trees.Version;
+            _crowdedVersion = trees.GatheredVersion;
         }
         if (!_crowded.TryGetValue(tree.Position, out int mask))
         {
@@ -80,7 +82,8 @@ public sealed class Fruits
                     break;
                 }
             }
-            _crowded[tree.Position] = mask;
+            // (Not remembered while the cells around are still being generated.)
+            if (trees.Loaded(tree.Position, 2f * CrownReach)) _crowded[tree.Position] = mask;
         }
         return (mask & 1 << index) != 0;
     }

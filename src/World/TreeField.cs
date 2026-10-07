@@ -64,6 +64,20 @@ public sealed class TreeField
 
     public int Version { get; private set; }
 
+    /// <summary>Changes whenever the player takes something out of the world (not as cells come and go).</summary>
+    public int GatheredVersion { get; private set; }
+
+    /// <summary>Whether every cell within <paramref name="radius"/> of a point is generated.</summary>
+    public bool Loaded(Vector3 center, float radius)
+    {
+        int x0 = (int)MathF.Floor((center.X - radius) / CellSize), x1 = (int)MathF.Floor((center.X + radius) / CellSize);
+        int z0 = (int)MathF.Floor((center.Z - radius) / CellSize), z1 = (int)MathF.Floor((center.Z + radius) / CellSize);
+        for (int cz = z0; cz <= z1; cz++)
+        for (int cx = x0; cx <= x1; cx++)
+            if (!_cells.ContainsKey((cx, cz))) return false;
+        return true;
+    }
+
     // What the player broke, by position (generation is deterministic, so positions repeat
     // exactly): it is left out of the cells for good. Read by the worker threads.
     private readonly ConcurrentDictionary<Vector3, bool> _gathered = new();
@@ -242,6 +256,7 @@ public sealed class TreeField
             if (_cells.TryGetValue(key, out var trees)) _cells[key] = trees.Where(t => t != tree).ToArray();
         }
         Version++;
+        GatheredVersion++;
     }
 
     /// <summary>

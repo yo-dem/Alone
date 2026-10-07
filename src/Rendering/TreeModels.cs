@@ -113,6 +113,8 @@ public static class TreeModels
     }
 
     private static readonly (List<Blob> Blobs, List<Segment> Limbs)?[] Shapes = new (List<Blob>, List<Segment>)?[32];
+    // A sphere round each style's whole shape (centre, radius), for a quick "nowhere near".
+    private static readonly (Vector3 Center, float Radius)?[] Bounds = new (Vector3, float)?[32];
 
     // The crown's blobs and the trunk's and branches' segments of a tree style, in the model's space.
     private static (List<Blob> Blobs, List<Segment> Limbs) ShapeOf(int variant)
@@ -133,6 +135,24 @@ public static class TreeModels
     {
         if (variant >= Styles.Length) return false;
         var (blobs, limbs) = ShapeOf(variant);
+        if (Bounds[variant] is not { } bounds)
+        {
+            var low = new Vector3(float.MaxValue);
+            var high = new Vector3(float.MinValue);
+            foreach (var limb in limbs)
+            {
+                float r = MathF.Max(limb.RadiusA, limb.RadiusB);
+                low = Vector3.Min(low, Vector3.Min(limb.A, limb.B) - new Vector3(r));
+                high = Vector3.Max(high, Vector3.Max(limb.A, limb.B) + new Vector3(r));
+            }
+            foreach (var blob in blobs)
+            {
+                low = Vector3.Min(low, blob.Center - blob.Radius * blob.Scale * 1.1f);
+                high = Vector3.Max(high, blob.Center + blob.Radius * blob.Scale * 1.1f);
+            }
+            Bounds[variant] = bounds = ((low + high) * 0.5f, (high - low).Length() * 0.5f);
+        }
+        if (Vector3.DistanceSquared(point, bounds.Center) > (bounds.Radius + clearance) * (bounds.Radius + clearance)) return false;
         foreach (var limb in limbs)
             if (DistanceToSegment(point, limb.A, limb.B) < MathF.Max(limb.RadiusA, limb.RadiusB) + clearance) return true;
         foreach (var blob in blobs)
