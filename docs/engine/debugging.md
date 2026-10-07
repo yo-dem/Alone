@@ -32,6 +32,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_CHICKENS=1` | a flock 5 m ahead of the player; `ALONE_CHICKEN_STYLE=blocks\|origami\|rooster\|krafthen` shows only one kind |
+| `ALONE_FRUIT=cubes` | the fruit made of cubes instead of the trial round apple (`ItemMeshes.RoundFruit`) |
 | `ALONE_CROWNS=cubes` | the trial cube crowns (`TreeModels.VoxelFoliage`) instead of the rounded ones |
 | `ALONE_WAKE_TEST=1` | something swims round a circle ahead of the player, to watch the wake |
 | `ALONE_SCROLL_LOG=1` | prints every scroll event (what a wheel or trackpad sends) |

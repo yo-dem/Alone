@@ -130,6 +130,9 @@ non si ricava dal codice.
   "pixelloso" delle mele; l'ha vista, ha trovato troppo netto il cambio di grana a 50 m, poi ha chiesto di tornare
   agli alberi originali per confrontare): spenta di default, si accende con `ALONE_CROWNS=cubes`.
   Non approvata: non riaccenderla senza che l'utente lo chieda.
+- Mela tonda (prova del 7 ottobre 2026, chiesta dall'utente per accompagnare le chiome tonde;
+  non ancora approvata): liscia, con fossette, picciolo e fogliolina. `ALONE_FRUIT=cubes` rimette
+  quella a cubetti, che all'utente piaceva molto.
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
 
 ## Storia del progetto

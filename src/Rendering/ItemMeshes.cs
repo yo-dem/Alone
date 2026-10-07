@@ -98,6 +98,43 @@ internal static class ItemMeshes
                 }
                 break;
             }
+            case Resource.Fruit when RoundFruit:
+            {
+                // A round fruit of light: an apple (broader at the shoulders, dimpled at both ends),
+                // coral glowing warmer toward the top, a dark stalk and a small teal leaf.
+                var skin = new Vector3(0.95f, 0.33f, 0.30f);
+                const int around = 16, rings = 10;
+                // (u: 0 at the bottom, 1 at the top; v: once round.)
+                Vector3 Skin(float u, float v)
+                {
+                    float polar = u * MathF.PI, sin = MathF.Sin(polar), cos = -MathF.Cos(polar);
+                    float radius = 0.4f * sin * (1f + 0.12f * cos);
+                    float dimple = MathF.Exp(-sin * sin / 0.12f) * (cos > 0f ? -0.08f : 0.05f);
+                    return new Vector3(MathF.Cos(v * MathF.Tau) * radius, 0.36f * cos + dimple - FruitDrop, MathF.Sin(v * MathF.Tau) * radius);
+                }
+                void Corner(int i, int j)
+                {
+                    float u = i / (float)rings, v = j / (float)around;
+                    // (The normal from the surface's slopes; at the ends, straight up or down.)
+                    float u0 = MathF.Max(u - 0.01f, 0.002f), u1 = MathF.Min(u + 0.01f, 0.998f);
+                    var normal = Vector3.Cross(Skin(u1, v) - Skin(u0, v), Skin(u, v + 0.01f) - Skin(u, v - 0.01f));
+                    normal = normal.LengthSquared() > 1e-12f ? Vector3.Normalize(normal) : new Vector3(0, u < 0.5f ? -1 : 1, 0);
+                    m.Vertex(Skin(u, v), normal, skin * (0.75f + 0.35f * u), 0.25f + 0.2f * u);
+                }
+                for (int i = 0; i < rings; i++)
+                for (int j = 0; j < around; j++)
+                {
+                    Corner(i, j); Corner(i + 1, j); Corner(i + 1, j + 1);
+                    Corner(i, j); Corner(i + 1, j + 1); Corner(i, j + 1);
+                }
+                m.Box(FruitStalk.Min with { Y = 0.2f }, FruitStalk.Max, new Vector3(0.24f, 0.15f, 0.2f));
+                // The leaf: a pointed blade rising a little from the stalk, seen from both sides.
+                var leaf = new Vector3(0.2f, 0.75f, 0.66f);
+                Vector3 foot = new(0.03f, 0.42f, 0f), tip = new(0.34f, 0.5f, 0f), left = new(0.16f, 0.47f, -0.09f), right = new(0.16f, 0.47f, 0.09f);
+                m.Triangle(foot, left, tip, leaf, 0.3f); m.Triangle(foot, tip, right, leaf, 0.3f);
+                m.Triangle(foot, tip, left, leaf, 0.3f); m.Triangle(foot, right, tip, leaf, 0.3f);
+                break;
+            }
             case Resource.Fruit:
             {
                 // A round fruit of light: a 4×4×4 cube of voxels without its corners, coral glowing
@@ -302,6 +339,10 @@ internal static class ItemMeshes
             m.Triangle(a, b, c, color, emissive);
         }
     }
+
+    // A trial (7 October 2026): the fruit as a round apple, to go with the rounded crowns.
+    // ALONE_FRUIT=cubes brings back the one made of cubes.
+    private static readonly bool RoundFruit = Environment.GetEnvironmentVariable("ALONE_FRUIT") != "cubes";
 
     // The fruit's voxels, how far its ball hangs below the middle (room for the stalk), its stalk and its leaf.
     private const float FruitVoxel = 0.2f, FruitDrop = 0.06f;
