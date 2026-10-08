@@ -189,8 +189,13 @@ non si ricava dal codice.
   andava eliminato e sostituito "con questi nuovi esperimenti". Fatto lo stesso giorno: una rovina
   monumentale vicino alla partenza (`ALONE_RUIN=1`), un fronte di tempio con scalinata, colonnato
   scanalato, grande arco, anello luminoso, torri, sala a cielo aperto con un cristallo in fondo.
-  **Non ancora giudicata dall'utente.** Mancano: vegetazione sulla pietra (c'è solo muschio
-  dipinto), statue, altre rovine, storie e oggetti.
+  Giudizio dell'utente sulla prima rovina (8 ottobre, dopo averla vista di notte in gioco): "credo
+  sia la direzione giusta". Ha chiesto altre costruzioni in zona, percorribili all'interno con
+  scale, e di eliminare la compenetrazione fra pietra e terreno alla base (da un suo screenshot).
+  Fatto: il terreno sotto le architetture ora viene spianato, e attorno al tempio c'è un recinto
+  con porta e mura camminabili, viale di colonne, torre a quattro piani da salire fino al tetto,
+  archivio con scalone e galleria. Da giudicare. Mancano ancora: vegetazione sulla pietra (c'è
+  solo muschio dipinto), statue, rovine altrove nel mondo, storie e oggetti.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

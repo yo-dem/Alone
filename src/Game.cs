@@ -250,7 +250,8 @@ public sealed partial class Game : IDisposable
             _player.Position = new Vector3(from.X, _terrainField.Height(from.X, from.Y), from.Y);
             _player.Yaw = MathF.Atan2(ruin.Center.Y - from.Y, ruin.Center.X - from.X);
             _player.Pitch = 0.25f;
-            Console.WriteLine($"Rovina: {ruin.Center.X:0} {ruin.Center.Y:0}, pavimento a {ruin.Floor:0.0}, arrivo da {from.X:0} {from.Y:0}, {ruin.Pieces.Count} pezzi, {_structureRenderer.Triangles} triangoli");
+            Console.WriteLine($"Rovine: tempio in {ruin.Center.X:0} {ruin.Center.Y:0}, suolo a {ruin.Ground:0.0}, arrivo da {from.X:0} {from.Y:0}, {ruin.Pieces.Count} pezzi, {_structureRenderer.Triangles} triangoli, {ruin.Lights.Count} luci");
+            foreach (var (name, points) in ruin.Walks) Console.WriteLine($"  {name}: da {points[0].X:0.0} {points[0].Z:0.0} a {points[^1].X:0.0} {points[^1].Y:0.0} {points[^1].Z:0.0}");
         }
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
@@ -442,6 +443,10 @@ public sealed partial class Game : IDisposable
     {
         _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
+        // The ruins near the start: architecture to walk through, neither broken nor built. The
+        // ground under them is levelled before anything is made from the land's shape.
+        _ruin = Ruin.Near(_terrainField, _spawn ??= FindSpawn());
+        if (_ruin is not null) _terrainField.Level(_ruin.Pads);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, _save.Seed);
@@ -453,8 +458,6 @@ public sealed partial class Game : IDisposable
         _debris = new Debris();
         _fruits = new Fruits();
         _cubes = new CubeRenderer(_gl);
-        // The ruin near the start: architecture to walk through, neither broken nor built.
-        _ruin = Ruin.Near(_terrainField, _spawn ??= FindSpawn());
         _structures = new Structures();
         if (_ruin is not null) _structures.Add(_ruin.Pieces);
         _structureRenderer.Build(_ruin?.Pieces ?? []);

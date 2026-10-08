@@ -24,7 +24,7 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
-    ("rovina: stesso seme stessa rovina, monumentale, si attraversa a piedi fino al cristallo", Checks.RuinStands),
+    ("rovine: stesso seme stesse rovine, suolo spianato, ogni edificio si percorre a piedi", Checks.RuinStands),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
 };
@@ -503,37 +503,49 @@ static class Checks
         var terrain = new TerrainField(1337);
         var start = new Vector2(-768f, -339f); // (where seed 1337 starts)
         var ruin = Ruin.Near(terrain, start) ?? throw new Exception("nessuna rovina vicino alla partenza");
-        Require(ruin.Pieces.Count > 100 && ruin.Lights.Count >= 6 && Vector2.Distance(ruin.Center, start) is > 80f and < 320f, $"rovina di {ruin.Pieces.Count} pezzi");
-        Require(Ruin.Near(terrain, start)!.Pieces.SequenceEqual(ruin.Pieces), "lo stesso seme dà un'altra rovina");
-        Require(ruin.Pieces.Select(p => p.Kind).Distinct().Count() == Enum.GetValues<PieceKind>().Length, "la rovina non usa tutti i pezzi");
-        // Monumental: tens of metres wide and high, standing on dry ground, its front toward the start.
+        Require(ruin.Pieces.Count > 400 && ruin.Lights.Count >= 10 && Vector2.Distance(ruin.Center, start) is > 120f and < 420f, $"rovine di {ruin.Pieces.Count} pezzi");
+        Require(Ruin.Near(terrain, start)!.Pieces.SequenceEqual(ruin.Pieces), "lo stesso seme dà altre rovine");
+        Require(ruin.Pieces.Select(p => p.Kind).Distinct().Count() == Enum.GetValues<PieceKind>().Length, "le rovine non usano tutti i pezzi");
+        // Monumental, on dry ground, the gate toward the start.
         var corners = ruin.Pieces.Where(p => p.Kind == PieceKind.Box).SelectMany(p => new[] { p.A, p.B }).ToList();
-        float tall = corners.Max(c => c.Y) - ruin.Floor, wide = MathF.Max(corners.Max(c => c.X) - corners.Min(c => c.X), corners.Max(c => c.Z) - corners.Min(c => c.Z));
-        Require(tall > 25f && wide > 55f && ruin.Floor > TerrainField.WaterLevel + 2f, $"rovina alta {tall} m e larga {wide} m");
+        float tall = corners.Max(c => c.Y) - ruin.Ground, wide = MathF.Max(corners.Max(c => c.X) - corners.Min(c => c.X), corners.Max(c => c.Z) - corners.Min(c => c.Z));
+        Require(tall > 30f && wide > 100f && ruin.Ground > TerrainField.WaterLevel + 1.5f, $"rovine alte {tall} m e larghe {wide} m");
         Require(Vector2.Distance(ruin.Approach, start) < Vector2.Distance(ruin.Center, start) && ruin.Contains(ruin.Center.X, ruin.Center.Y)
-            && !ruin.Contains(ruin.Approach.X, ruin.Approach.Y), "la rovina non guarda verso la partenza");
+            && !ruin.Contains(ruin.Approach.X, ruin.Approach.Y), "le rovine non guardano verso la partenza");
 
-        // Walked on foot: up the stair, between the columns, under the arch, down the hall and onto
-        // the dais before the crystal. Nothing is built into it.
+        // The ground under them is levelled: flat at their height all over the precinct, the land's own beyond.
+        float before = terrain.Height(ruin.Center.X + 300f, ruin.Center.Y);
+        terrain.Level(ruin.Pads);
+        var pad = ruin.Pads[0];
+        for (float dz = -pad.Half.Y; dz <= pad.Half.Y; dz += 7f)
+        for (float dx = -pad.Half.X; dx <= pad.Half.X; dx += 7f)
+            Require(terrain.Height(pad.Center.X + dx, pad.Center.Y + dz) == ruin.Ground, "il suolo sotto le rovine non è piano");
+        Require(terrain.Height(ruin.Center.X + 300f, ruin.Center.Y) == before, "il terreno cambia lontano dalle rovine");
+        // No stone lies in the plane of the ground (it would flicker against it), bar what is sunk in it.
+        Require(!ruin.Pieces.Any(p => p.Kind == PieceKind.Box && MathF.Abs(p.B.Y - ruin.Ground) < 0.01f), "una pietra a filo del terreno");
+
+        // Every way through the buildings is open on foot: the temple to its crystal, the keep to
+        // its roof, the archive to its gallery, the wall to over the gate.
         var structures = new Structures();
         structures.Add(ruin.Pieces);
         var blocks = new Blocks(terrain);
         var ground = new Ground(terrain, blocks, structures);
-        var into = Vector2.Normalize(ruin.Center - ruin.Approach);
-        var player = new Player { Position = new Vector3(ruin.Approach.X, terrain.Height(ruin.Approach.X, ruin.Approach.Y), ruin.Approach.Y), Yaw = MathF.Atan2(into.Y, into.X) };
-        float highest = float.MinValue, walked = 0f;
-        for (int i = 0; i < 60 * 40; i++)
+        Require(ruin.Walks.Count >= 4, "mancano i percorsi");
+        foreach (var (name, points) in ruin.Walks)
         {
-            var before = player.Position;
-            player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
-            structures.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
-            highest = MathF.Max(highest, player.Position.Y);
-            walked += Vector2.Distance(new Vector2(before.X, before.Z), new Vector2(player.Position.X, player.Position.Z));
+            var player = new Player { Position = points[0] with { Y = ground.Height(points[0].X, points[0].Z, points[0].Y + 0.5f) } };
+            int next = 1;
+            for (int i = 0; i < 60 * 90 && next < points.Length; i++)
+            {
+                var to = new Vector2(points[next].X - player.Position.X, points[next].Z - player.Position.Z);
+                if (to.Length() < 0.25f) { next++; continue; }
+                player.Yaw = MathF.Atan2(to.Y, to.X);
+                player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
+                structures.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            }
+            Require(next == points.Length && MathF.Abs(player.Position.Y - points[^1].Y) < 0.05f,
+                $"{name}: fermo al punto {next} di {points.Length}, in {player.Position.X:0.0} {player.Position.Y - ruin.Ground:0.00} {player.Position.Z:0.0} (quota sul suolo)");
         }
-        float gone = Vector2.Dot(new Vector2(player.Position.X, player.Position.Z) - ruin.Approach, into);
-        float deep = Vector2.Distance(ruin.Approach, ruin.Center) + 13f; // (the dais is 13 m past the middle of the podium)
-        Require(MathF.Abs(gone - deep) < 2f && MathF.Abs(player.Position.Y - (ruin.Floor + 1.2f)) < 0.01f && highest < ruin.Floor + 1.3f,
-            $"la rovina non si attraversa: fermo a {gone:0.0} m su {deep:0.0}, a quota {player.Position.Y - ruin.Floor:0.00} sul pavimento");
         Require(structures.Inside(new Vector3(ruin.Center.X, ruin.Floor - 1f, ruin.Center.Y)) && !structures.Inside(new Vector3(ruin.Center.X, ruin.Floor + 1f, ruin.Center.Y)),
             "il podio non è pieno sotto e vuoto sopra");
 
