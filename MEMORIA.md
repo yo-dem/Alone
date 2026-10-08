@@ -173,6 +173,17 @@ non si ricava dal codice.
   storia né oggetti da trovare. I timpani sono stati sistemati su richiesta ("vai col secondo
   punto"): l'intonaco ora arriva alle tegole senza buchi; resta un dentello di mezzo metro, che è
   lo spessore del tetto.
+- **Cambio di mentalità dell'8 ottobre 2026 (decisione dell'utente, dopo aver visto il villaggio a
+  blocchi rifinito): "continua a non piacermi, stiamo facendo Minecraft".** Il limite era che le
+  costruzioni dovessero poterle creare anche lui: quel limite va tolto. Le cose che si trovano nel
+  mondo si esplorano soltanto, non si distruggono né si costruiscono; non devono essere per forza
+  di blocchi né "craftabili da zero". Scavo e costruzione restano solo nei pinnacoli, per farsi
+  ogni tanto un rifugio, e "potrebbe presto diventare una meccanica obsoleta". Vuole trovare "già
+  un vero castello o un vero villaggio". Riferimenti dati: un tempio colossale invaso dal verde
+  con un grande rosone circolare e una statua gigantesca; le rovine Dwemer di Elder Scrolls Online
+  (archi e pilastri massicci di pietra, fregi di bronzo, statue, lanterne). Quindi: scala
+  monumentale, rovina, ornamento, niente estetica da gioco a cubetti. Non proporre più forme o
+  materiali di blocchi per le architetture; il villaggio a blocchi non è piaciuto.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.
