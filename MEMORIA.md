@@ -135,6 +135,9 @@ non si ricava dal codice.
   e suoni sono fuori dalla prima versione. I fantasmi velati di luce non sono piaciuti ("ma bastano
   a provare le dinamiche"): l'utente ha voluto un essere concreto a blocchetti, come gli zombi di
   Minecraft, che si avvicina e non torna indietro dopo aver colpito. Non ancora visto in gioco.
+  L'8 ottobre 2026 l'utente ha fatto togliere dal gioco anche i camminatori ("gli zombie"),
+  lasciando il modello nel codice (tornano solo con `ALONE_WALKERS=1`): le notti sono di nuovo
+  senza nemici finché non si decide la direzione del progetto. Non rimetterli senza richiesta.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

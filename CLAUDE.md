@@ -10,7 +10,7 @@ The user's standing rules and tastes (reply in Italian, commit after every task 
 
 Alone: an exploration and survival game with smooth, dreamlike, cosmic landscapes (violet/indigo/magenta, bioluminescence, a galaxy in the night sky; hay and olive meadows by day), in C# / .NET 10 with Silk.NET 2.23 (windowing, input, OpenGL). One procedural world from a seed, five biomes that blend (desert, prairie, hills, islands, snow), layered terrain of 2 m tiles in 0.5 m steps, 1 m building blocks, a 30-minute day (15 of daylight, 15 of night). Units are metres; Y is up. It targets Windows, Linux and macOS: keep the GL context at **3.3 core + forward-compatible** and avoid platform-specific APIs. In-game strings and README are in Italian; code, comments and these docs in English.
 
-Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, fruit, death) and stage 2 has begun (block walkers at night, kept away by lit blocks; no bed, flash or sound yet). The earlier history is in the repository yo-dem/Mine.
+Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, fruit, death) and stage 2 was tried and set aside (block walkers at night: out of the game since 8 October 2026, code kept, `ALONE_WALKERS=1` brings them back). The earlier history is in the repository yo-dem/Mine.
 
 ## Commands
 
@@ -41,7 +41,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |
 | Grass, trees, flowers | `Rendering/GrassRenderer.cs`, `TreeModels.cs`, `TreeRenderer.cs`, `World/TreeField.cs` | `docs/engine/vegetation.md` |
 | Butterflies, birds, fish, chickens | `World/Creatures.cs`, `Chickens.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs` | `docs/engine/creatures.md` |
-| Walkers of the night (block figures that attack) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
+| Walkers of the night (block figures that attack; off unless `ALONE_WALKERS=1`) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
 | Rain, snow, storms, motes, day cycle | `World/Weather.cs`, `DayCycle.cs`, `Rendering/RainRenderer.cs`, `SnowRenderer.cs`, `MoteRenderer.cs` | `docs/engine/weather.md`, `rendering.md` |
 | Headless checks | `tests/Alone.Checks/Program.cs` | `debugging.md` |
 

@@ -51,6 +51,7 @@ public sealed partial class Game : IDisposable
     private MoteRenderer _motes = null!;
     private Walkers _walkers = null!;
     private readonly List<Vector3> _walkerLights = new();
+    private static readonly bool WalkersOn = Environment.GetEnvironmentVariable("ALONE_WALKERS") == "1";
     private RainRenderer _rain = null!;
     private SnowRenderer _snow = null!;
     private readonly Weather _weather = new();
@@ -240,8 +241,9 @@ public sealed partial class Game : IDisposable
             _player.Pitch = pitch;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
             _player.Yaw = yaw;
-        // Debug (ALONE_WALKERS=1): three walkers a few metres ahead, whatever the hour (by day they sink away).
-        if (Environment.GetEnvironmentVariable("ALONE_WALKERS") == "1")
+        // Debug (ALONE_WALKERS=1): the walkers are back for this run, with three of them a few metres
+        // ahead, whatever the hour (by day they sink away).
+        if (WalkersOn)
             for (int i = -1; i <= 1; i++)
             {
                 float a = _player.Yaw + i * 0.35f, d = 6f + MathF.Abs(i);
@@ -352,11 +354,12 @@ public sealed partial class Game : IDisposable
 
     /// <summary>
     /// The walkers of the night come for the player (not during the opening, nor in debug flight);
-    /// the lit blocks around keep them away.
+    /// the lit blocks around keep them away. Out of the game for now (the user's choice, while the
+    /// direction of the nights is rethought): only ALONE_WALKERS=1 brings them back.
     /// </summary>
     private void UpdateWalkers(float dt)
     {
-        if (!IntroOver || _player.Flying) return;
+        if (!WalkersOn || !IntroOver || _player.Flying) return;
         _walkerLights.Clear();
         _blocks.LightsNear(_player.Position, Walkers.LostBeyond + Walkers.LightRadius, _walkerLights);
         float damage = _walkers.Update(_player.Position, _dayCycle.Dark, _blocks.Indoors(_player.Eye), _walkerLights, dt);
