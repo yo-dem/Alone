@@ -154,7 +154,7 @@ public sealed partial class Game
             _trees.DrawShadowCasters();
             _shadowMap.SetInstanced(false);
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
-            _blockRenderer.Draw();
+            _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
@@ -208,8 +208,9 @@ public sealed partial class Game
         // What the player built (and the rock spires): crystal blocks glow steadily.
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
-        _blockRenderer.Draw();
-        _blockRenderer.DrawFar(_blocks);
+        var inView = new Frustum(view * projection);
+        _blockRenderer.Draw(inView);
+        _blockRenderer.DrawFar(_blocks, inView);
 
         // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
@@ -282,7 +283,7 @@ public sealed partial class Game
         for (int side = 0; side < 2; side++)
         {
             _objectShader.Use();
-            _blockRenderer.DrawGlass();
+            _blockRenderer.DrawGlass(new Frustum(view * projection));
             if (_cubeList.Count > 0)
             {
                 _cubeShader.Use();
@@ -471,12 +472,14 @@ public sealed partial class Game
         _gl.Clear(ClearBufferMask.DepthBufferBit);
         _objectShader.Use();
         _objectShader.Set("uSnowless", 1f);
-        // A block shows the shape it will be placed in: its cube squashed into a slab, or into the
-        // two steps of a stair (the high one on the far side, as it will stand).
+        // A block shows the shape it will be placed in: its cube squashed into a slab, into a post,
+        // or into the two boxes of a stair or a corbel (the half block on the far side, as it will stand).
+        float up = _shape == BlockShape.Corbel ? -1f : 1f;
         ReadOnlySpan<Matrix4x4> parts = !resource.IsPlaceable() || _shape == BlockShape.Cube ? [Matrix4x4.Identity]
             : _shape == BlockShape.Slab ? [Matrix4x4.CreateScale(1f, 0.5f, 1f)]
-            : [Matrix4x4.CreateScale(1f, 0.5f, 1f) * Matrix4x4.CreateTranslation(0f, -0.25f, 0f),
-               Matrix4x4.CreateScale(1f, 0.5f, 0.5f) * Matrix4x4.CreateTranslation(0f, 0.25f, -0.25f)];
+            : _shape == BlockShape.Post ? [Matrix4x4.CreateScale(0.5f, 1f, 0.5f)]
+            : [Matrix4x4.CreateScale(1f, 0.5f, 1f) * Matrix4x4.CreateTranslation(0f, -0.25f * up, 0f),
+               Matrix4x4.CreateScale(1f, 0.5f, 0.5f) * Matrix4x4.CreateTranslation(0f, 0.25f * up, -0.25f)];
         void DrawParts(ReadOnlySpan<Matrix4x4> parts, bool glass)
         {
             foreach (var part in parts)

@@ -13,19 +13,39 @@ public readonly record struct BlockPos(int X, int Y, int Z)
     public Vector3 Center => new(X + 0.5f, Bottom + Blocks.Size / 2, Z + 0.5f);
 }
 
-/// <summary>The shapes a block of any material comes in: the whole cube, its lower half, or a stair of two steps.</summary>
-public enum BlockShape { Cube, Slab, Stair }
+/// <summary>
+/// The shapes a block of any material comes in: the whole cube, its lower half, a stair of two
+/// steps, a corbel (a stair upside down: a slab on top with half a block under one side, for
+/// brackets, arches, eaves, benches) and a post (a pillar half a metre thick in the middle of the cell).
+/// </summary>
+public enum BlockShape { Cube, Slab, Stair, Corbel, Post }
 
 /// <summary>
-/// A block's shape and, for a stair, the side its high step is on (<see cref="Facing"/>: 0 +x, 1 +z,
-/// 2 −x, 3 −z). Every shape is one or two boxes in the block's 1 m cell, each one step (0.5 m) or the
-/// whole cube tall (<see cref="Boxes"/>): what is stood on, bumped into, aimed at and drawn all go
-/// by those boxes. A slab is one step tall, so it also sits in the upper half of a cell (a step up).
+/// A block's shape and, for a stair or a corbel, the side its half block is on (<see cref="Facing"/>:
+/// 0 +x, 1 +z, 2 −x, 3 −z: a stair's high step, a corbel's bracket). Every shape is one or two boxes
+/// in the block's 1 m cell (<see cref="Boxes"/>): what is stood on, bumped into, aimed at and drawn
+/// all go by those boxes. A slab is one step tall, so it also sits in the upper half of a cell (a step up).
 /// </summary>
 public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
 {
     /// <summary>How many steps of its column the block takes up.</summary>
     public int Steps => Shape == BlockShape.Slab ? 1 : Blocks.Tall;
+
+    /// <summary>Whether the shape is turned one way or another (<see cref="Facing"/> counts).</summary>
+    public bool Turns => Shape is BlockShape.Stair or BlockShape.Corbel;
+
+    /// <summary>Whether the whole top (bottom) of the block's cell is covered: what sits right on it (hangs right under it) hides its face there.</summary>
+    public bool FullTop => Shape is BlockShape.Cube or BlockShape.Slab or BlockShape.Corbel;
+    public bool FullBottom => Shape is BlockShape.Cube or BlockShape.Slab or BlockShape.Stair;
+
+    /// <summary>Whether the block wholly fills its <paramref name="step"/> (0 the lower, 1 the upper) on the side of its cell looking toward (dx, dz).</summary>
+    public bool FillsSide(int step, int dx, int dz) => Shape switch
+    {
+        BlockShape.Cube or BlockShape.Slab => true,
+        BlockShape.Stair => step == 0 || Toward(Facing) == (dx, dz),
+        BlockShape.Corbel => step == 1 || Toward(Facing) == (dx, dz),
+        _ => false,
+    };
 
     /// <summary>The direction a facing points to, in columns.</summary>
     public static (int X, int Z) Toward(int facing) => (facing & 3) switch { 0 => (1, 0), 1 => (0, 1), 2 => (-1, 0), _ => (0, -1) };
@@ -42,11 +62,18 @@ public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
             into[0] = new Box(new Vector3(x, y, z), new Vector3(x + 1, y + Blocks.Size, z + 1));
             return 1;
         }
-        into[0] = new Box(new Vector3(x, y, z), new Vector3(x + 1, y + Blocks.Step, z + 1));
+        if (Shape == BlockShape.Post)
+        {
+            into[0] = new Box(new Vector3(x + 0.25f, y, z + 0.25f), new Vector3(x + 0.75f, y + Blocks.Size, z + 0.75f));
+            return 1;
+        }
+        // The slab: a stair's low step, or a corbel's top.
+        float slab = Shape == BlockShape.Corbel ? y + Blocks.Step : y, half = Shape == BlockShape.Corbel ? y : y + Blocks.Step;
+        into[0] = new Box(new Vector3(x, slab, z), new Vector3(x + 1, slab + Blocks.Step, z + 1));
         if (Shape == BlockShape.Slab) return 1;
         var (dx, dz) = Toward(Facing);
-        // The high step: the half of the cell on the facing's side.
-        var min = new Vector3(x + MathF.Max(dx, 0) * 0.5f, y + Blocks.Step, z + MathF.Max(dz, 0) * 0.5f);
+        // The half block (a stair's high step, a corbel's bracket): the half of the cell on the facing's side.
+        var min = new Vector3(x + MathF.Max(dx, 0) * 0.5f, half, z + MathF.Max(dz, 0) * 0.5f);
         into[1] = new Box(min, min + new Vector3(dx != 0 ? 0.5f : 1f, Blocks.Step, dz != 0 ? 0.5f : 1f));
         return 2;
     }
@@ -71,7 +98,7 @@ public readonly record struct BlockPlan(BlockPos Position, Vector3 Normal, strin
 
 /// <summary>
 /// What the player builds: 1 m blocks of wood, stone or crystal, placed like in Minecraft on the face
-/// aimed at, whole or in another shape (<see cref="BlockForm"/>: slabs, stairs). Answers what the player and the falling cubes stand on (<see cref="GroundBelow"/>), what
+/// aimed at, whole or in another shape (<see cref="BlockForm"/>: slabs, stairs, corbels, posts). Answers what the player and the falling cubes stand on (<see cref="GroundBelow"/>), what
 /// stops the player sideways and overhead (<see cref="ResolveCollision"/>), what the view ray meets
 /// (<see cref="Raycast"/>), where the next block goes (<see cref="Plan"/>), where the grass has been
 /// cleared around the blocks and how far it has grown back (<see cref="GrassGrowth"/>), and what is
@@ -107,6 +134,7 @@ public sealed class Blocks
     private readonly Dictionary<(float X, float Z), List<BlockPos>> _spires = new();
     private readonly Dictionary<(int X, int Z), float> _ground = new();
     private readonly Dictionary<(int X, int Z), int> _placed = new();
+    private readonly HashSet<BlockPos> _built = new(); // the blocks of the generated buildings (Lay): not saved, remembered as dug when broken
     private Vector2? _spiresCheckedAt;
 
     // Columns cleared of grass and flowers (under and around blocks near the ground), and those growing
@@ -188,24 +216,32 @@ public sealed class Blocks
     /// <summary>
     /// What wholly fills the half-metre slice at <paramref name="step"/> of a column where it meets
     /// the cell's side looking toward (<paramref name="dx"/>, <paramref name="dz"/>), or null: the
-    /// face of a neighbour against it is hidden. A stair's high step fills only the side it faces.
+    /// face of a neighbour against it is hidden (<see cref="BlockForm.FillsSide"/>).
     /// </summary>
     public Resource? SideFill(int x, int step, int z, int dx, int dz)
     {
-        if (_blocks.TryGetValue(new BlockPos(x, step, z), out var r)) return r; // every shape's first step is whole
+        var at = new BlockPos(x, step, z);
+        if (_blocks.TryGetValue(at, out var r)) return FormAt(at).FillsSide(0, dx, dz) ? r : null;
         var below = new BlockPos(x, step - 1, z);
         if (!_blocks.TryGetValue(below, out r)) return null;
         var form = FormAt(below);
-        return form.Shape == BlockShape.Cube || (form.Shape == BlockShape.Stair && BlockForm.Toward(form.Facing) == (dx, dz)) ? r : null;
+        return form.Steps == Tall && form.FillsSide(1, dx, dz) ? r : null;
     }
 
-    /// <summary>What wholly covers the underside of a block at <paramref name="p"/> (a cube, or a slab, right under it), or null.</summary>
+    /// <summary>What wholly covers the underside of a block at <paramref name="p"/> (the full top of the block right under it), or null.</summary>
     public Resource? Under(BlockPos p)
     {
-        var cube = p with { Y = p.Y - Tall };
-        if (_blocks.TryGetValue(cube, out var r) && FormAt(cube).Shape == BlockShape.Cube) return r;
+        var tall = p with { Y = p.Y - Tall };
+        if (_blocks.TryGetValue(tall, out var r)) return FormAt(tall) is { Steps: Tall, FullTop: true } ? r : null;
         var slab = p with { Y = p.Y - 1 };
         return _blocks.TryGetValue(slab, out r) && FormAt(slab).Shape == BlockShape.Slab ? r : null;
+    }
+
+    /// <summary>What wholly covers a top at <paramref name="step"/> of a column (the full bottom of the block right on it), or null.</summary>
+    public Resource? Above(int x, int step, int z)
+    {
+        var p = new BlockPos(x, step, z);
+        return _blocks.TryGetValue(p, out var r) && FormAt(p).FullBottom ? r : null;
     }
 
     /// <summary>The bottoms (in steps) of the blocks in a column, or null.</summary>
@@ -255,14 +291,42 @@ public sealed class Blocks
             _dug.Add(p);
             if (_veins.Remove(p, out var ore)) resource = ore; // a vein gives its mineral
         }
-        else if (_placed.TryGetValue((p.X, p.Z), out int placed))
+        else
         {
-            if (placed <= 1) _placed.Remove((p.X, p.Z));
-            else _placed[(p.X, p.Z)] = placed - 1;
+            if (_built.Remove(p)) _dug.Add(p); // a generated building's block: not laid again
+            if (_placed.TryGetValue((p.X, p.Z), out int placed))
+            {
+                if (placed <= 1) _placed.Remove((p.X, p.Z));
+                else _placed[(p.X, p.Z)] = placed - 1;
+            }
         }
         Changed(p);
         return resource;
     }
+
+    /// <summary>
+    /// Lays the blocks of generated buildings (a <see cref="Village"/>): like the spires they come
+    /// from the seed and are not saved, only those the player breaks are remembered (as dug) and not
+    /// laid again; unlike them they are of any material and shape, and clear the grass like blocks
+    /// the player placed. Where the player has built meanwhile, the player's block stays.
+    /// Before the world around is generated: no events.
+    /// </summary>
+    public void Lay(IEnumerable<(BlockPos Position, Resource Resource, BlockForm Form)> building)
+    {
+        foreach (var (p, resource, form) in building)
+        {
+            if (_dug.Contains(p) || Overlaps(p, form)) continue;
+            Insert(p, resource, form);
+            _built.Add(p);
+            _placed[(p.X, p.Z)] = _placed.GetValueOrDefault((p.X, p.Z)) + 1;
+            MarkDirty(p);
+        }
+        Version++;
+        _cleared = ComputeCleared();
+    }
+
+    /// <summary>Whether a block belongs to a generated building (as it was laid: not one the player put there).</summary>
+    public bool IsBuilt(BlockPos p) => _built.Contains(p);
 
     /// <summary>Whether a block belongs to a rock spire.</summary>
     public bool IsNatural(BlockPos p) => _natural.Contains(p);
@@ -273,7 +337,7 @@ public sealed class Blocks
     private void Insert(BlockPos p, Resource resource, BlockForm form = default)
     {
         _blocks[p] = resource;
-        if (form.Shape != BlockShape.Cube) _forms[p] = form with { Facing = form.Shape == BlockShape.Stair ? form.Facing & 3 : 0 };
+        if (form.Shape != BlockShape.Cube) _forms[p] = form with { Facing = form.Turns ? form.Facing & 3 : 0 };
         if (resource == Resource.Crystal) _crystals.Add(p);
         if (!_columns.TryGetValue((p.X, p.Z), out var list)) _columns[(p.X, p.Z)] = list = new List<int>();
         list.Add(p.Y);
@@ -558,7 +622,7 @@ public sealed class Blocks
     }
 
     /// <summary>The blocks the player placed (the spires' are generated).</summary>
-    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key))
+    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key) && !_built.Contains(b.Key))
         .Select(b => new BlockSave(b.Value, b.Key.X, b.Key.Y, b.Key.Z, FormAt(b.Key).Shape, FormAt(b.Key).Facing)).ToList();
 
     /// <summary>Replaces every block (before the world around is generated: no events).</summary>
@@ -569,6 +633,7 @@ public sealed class Blocks
         _crystals.Clear();
         _forms.Clear();
         _placed.Clear();
+        _built.Clear();
         foreach (var b in blocks)
         {
             var p = new BlockPos(b.X, b.Y, b.Z);
@@ -969,13 +1034,15 @@ public sealed class Blocks
     /// (on the terrain tile's top, so it sits on it). Not where it would overlap a block, the player
     /// (<paramref name="feet"/>, a cylinder <paramref name="radius"/> × <paramref name="height"/>),
     /// a trunk (<paramref name="trunkIn"/>, a rectangle in xz) or where it would be buried.
-    /// The block is of the <paramref name="shape"/> asked for: a stair rises away from the player;
-    /// a slab against the side of a block goes in the half of the cell aimed at, low or high.
+    /// The block is of the <paramref name="shape"/> asked for: a stair rises away from the player
+    /// (a corbel's bracket is on the far side too); a slab against the side of a block goes in the
+    /// half of the cell aimed at, low or high.
     /// </summary>
     public BlockPlan? Plan(Vector3 eye, Vector3 look, float reach, Func<Vector2, Vector2, bool> trunkIn, Vector3 feet, float radius, float height,
         BlockShape shape = BlockShape.Cube)
     {
-        var form = new BlockForm(shape, shape == BlockShape.Stair ? BlockForm.FacingOf(look.X, look.Z) : 0);
+        var form = new BlockForm(shape);
+        if (form.Turns) form = form with { Facing = BlockForm.FacingOf(look.X, look.Z) };
         var hit = Raycast(eye, look, reach);
         bool groundHit = _terrain.Raycast(eye, look, reach, out var ground);
         BlockPos p;

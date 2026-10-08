@@ -78,6 +78,15 @@ internal static class ItemMeshes
                 Voxels(m, (_, _, _, h) => (stone * (h < 0.15f ? 0.7f : 0.82f + 0.3f * h), 0f));
                 break;
             }
+            case Resource.Plaster:
+                Voxels(m, (_, _, _, h) => (BlockRenderer.Plaster * (h < 0.07f ? 0.86f : 0.95f + 0.08f * h), 0f));
+                break;
+            case Resource.Tile:
+                Voxels(m, (_, y, _, h) => (BlockRenderer.Tile * (y % 2 == 0 ? 0.78f : 1.05f) * (0.8f + 0.36f * h), 0f));
+                break;
+            case Resource.Planks:
+                Voxels(m, (x, _, z, h) => (BlockRenderer.Planks * ((x + z) % 2 == 0 ? 1f : 0.82f) * (0.88f + 0.2f * h), 0f));
+                break;
             case Resource.Seeds:
                 Seeds(m, GrassSeeds);
                 break;

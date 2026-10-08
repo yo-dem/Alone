@@ -85,6 +85,9 @@ public sealed class TreeField
     /// <summary>Whether a building covers the ground at (x, z): no flowers there. Called from worker threads.</summary>
     public Func<float, float, bool>? Covered { get; set; }
 
+    /// <summary>Whether (x, z) is ground kept clear of trees (a village's). Called from worker threads.</summary>
+    public Func<float, float, bool>? Cleared { get; set; }
+
     public TreeField(TerrainField terrain, int seed)
     {
         _terrain = terrain;
@@ -683,6 +686,9 @@ public sealed class TreeField
         trees.RemoveAll(t => _terrain.SpireHeight(t.Position.X, t.Position.Z) > 0f);
         // What the player broke is gone for good.
         if (!_gathered.IsEmpty) trees.RemoveAll(t => _gathered.ContainsKey(t.Position));
+        // No trees on a village's ground.
+        if (Cleared is { } cleared)
+            trees.RemoveAll(t => TreeModels.TrunkRadius(t.Variant) > 0 && cleared(t.Position.X, t.Position.Z));
         // No flowers or reeds through the floors.
         if (Covered is { } covered)
             trees.RemoveAll(t => TreeModels.TrunkRadius(t.Variant) <= 0 && covered(t.Position.X, t.Position.Z));

@@ -26,8 +26,9 @@ public sealed unsafe class BlockRenderer : IDisposable
     private const int NaturalGrid = 2; // the same for the rock of the spires
 
     private readonly GL _gl;
-    private readonly Dictionary<(int X, int Z), (uint Vao, uint Vbo, int Count)> _chunks = new();
-    private readonly Dictionary<(int X, int Z), (uint Vao, uint Vbo, int Count)> _glassChunks = new();
+    // Each mesh with the box round it, to leave out those wholly out of view (Draw).
+    private readonly Dictionary<(int X, int Z), (uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> _chunks = new();
+    private readonly Dictionary<(int X, int Z), (uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> _glassChunks = new();
 
     public BlockRenderer(GL gl) => _gl = gl;
 
@@ -51,33 +52,34 @@ public sealed unsafe class BlockRenderer : IDisposable
         }
     }
 
-    private void Store<TKey>(Dictionary<TKey, (uint Vao, uint Vbo, int Count)> chunks, TKey chunk, List<float> vertices) where TKey : notnull
+    private void Store<TKey>(Dictionary<TKey, (uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> chunks, TKey chunk, List<float> vertices) where TKey : notnull
     {
         if (!chunks.TryGetValue(chunk, out var buffers))
         {
             if (vertices.Count == 0) return;
             var (vao, vbo) = CreateBuffers();
-            buffers = (vao, vbo, 0);
+            buffers = (vao, vbo, 0, default, default);
         }
-        chunks[chunk] = buffers with { Count = Upload(buffers.Vbo, vertices) };
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        for (int i = 0; i < vertices.Count; i += FloatsPerVertex)
+        {
+            var p = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
+            (min, max) = (Vector3.Min(min, p), Vector3.Max(max, p));
+        }
+        chunks[chunk] = buffers with { Count = Upload(buffers.Vbo, vertices), Min = min, Max = max };
     }
 
-    /// <summary>The glass blocks, for the see-through pass.</summary>
-    public void DrawGlass()
-    {
-        foreach (var (vao, _, count) in _glassChunks.Values)
-        {
-            if (count == 0) continue;
-            _gl.BindVertexArray(vao);
-            _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)count);
-        }
-    }
+    /// <summary>The glass blocks, for the see-through pass (those in <paramref name="view"/>, if given).</summary>
+    public void DrawGlass(Frustum? view = null) => Draw(_glassChunks.Values, view);
 
-    public void Draw()
+    /// <summary>The blocks; with <paramref name="view"/> (the camera's, or the light's for the shadow map), only the chunks in it.</summary>
+    public void Draw(Frustum? view = null) => Draw(_chunks.Values, view);
+
+    private void Draw(IEnumerable<(uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> meshes, Frustum? view)
     {
-        foreach (var (vao, _, count) in _chunks.Values)
+        foreach (var (vao, _, count, min, max) in meshes)
         {
-            if (count == 0) continue;
+            if (count == 0 || (view is { } frustum && frustum.Outside(min, max))) continue;
             _gl.BindVertexArray(vao);
             _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)count);
         }
@@ -93,7 +95,7 @@ public sealed unsafe class BlockRenderer : IDisposable
     private static bool Covered(Blocks blocks, BlockPos p, int face, int half, bool glass)
     {
         bool Hides(Resource? r) => r is { } material && (glass || material != Resource.Glass);
-        if (face == 2) return Hides(blocks.At(p with { Y = p.Y + Blocks.Tall }));
+        if (face == 2) return Hides(blocks.Above(p.X, p.Y + Blocks.Tall, p.Z));
         if (face == 3) return Hides(blocks.Under(p)) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
         var (dx, dz) = face switch { 0 => (1, 0), 1 => (-1, 0), 4 => (0, 1), _ => (0, -1) };
         int x = p.X + dx, z = p.Z + dz, y = p.Y + half; // the half spans steps y..y+1
@@ -101,10 +103,11 @@ public sealed unsafe class BlockRenderer : IDisposable
     }
 
     /// <summary>
-    /// A slab's or a stair's visible faces, box by box (each box is one step tall): the same little
-    /// squares as a whole block of the material, on the same 4×4 grid of its cell, or for glass a
-    /// pane within its rim on each face. A stair is its low slab, its high step, and the tread left
-    /// bare between them; a face on the cell's side is hidden like a whole block's half.
+    /// The visible faces of a block that is not a whole cube, box by box: the same little squares
+    /// as a whole block of the material, on the same 4×4 grid of its cell, or for glass a pane
+    /// within its rim on each face. A stair is its low slab, its high step, and the tread left bare
+    /// between them (a corbel the same upside down); a face on the cell's side is hidden like a
+    /// whole block's half. A post touches no side.
     /// </summary>
     private static void Shaped(MeshBuilder m, Blocks blocks, BlockPos p, Resource resource, BlockForm form)
     {
@@ -117,11 +120,11 @@ public sealed unsafe class BlockRenderer : IDisposable
         shown[0] = all;
         if (count == 2)
         {
-            // The tread: the top of the low slab where the high step does not stand.
+            // The slab's face toward the half block, where that does not cover it: a stair's tread, a corbel's soffit.
             var (fx, fz) = BlockForm.Toward(form.Facing);
             var min = new Vector3(p.X + MathF.Max(-fx, 0) * 0.5f, boxes[0].Min.Y, p.Z + MathF.Max(-fz, 0) * 0.5f);
             boxes[2] = new Box(min, new Vector3(min.X + (fx != 0 ? 0.5f : 1f), boxes[0].Max.Y, min.Z + (fz != 0 ? 0.5f : 1f)));
-            (shown[0], shown[1], shown[2]) = (all & ~top, all & ~bottom, top);
+            (shown[0], shown[1], shown[2]) = form.Shape == BlockShape.Stair ? (all & ~top, all & ~bottom, top) : (all & ~bottom, all & ~top, bottom);
             count = 3;
         }
 
@@ -132,19 +135,19 @@ public sealed unsafe class BlockRenderer : IDisposable
             var box = boxes[b];
             Vector3 center = (box.Min + box.Max) / 2, extent = (box.Max - box.Min) / 2;
             float Half(Vector3 axis) => MathF.Abs(axis.X) * extent.X + MathF.Abs(axis.Y) * extent.Y + MathF.Abs(axis.Z) * extent.Z;
-            int step = (int)MathF.Round(box.Min.Y / Blocks.Step);
+            int step = (int)MathF.Round(box.Min.Y / Blocks.Step), above = (int)MathF.Round(box.Max.Y / Blocks.Step);
             for (int f = 0; f < 6; f++)
             {
                 if ((shown[b] >> f & 1) == 0) continue;
                 var (n, u, v) = Faces[f];
                 bool hidden;
-                if (f == 2) hidden = Hides(blocks.At(p with { Y = step + 1 }));
-                else if (f == 3) hidden = Hides(blocks.Under(p)) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
+                if (f == 2) hidden = Hides(blocks.Above(p.X, above, p.Z));
+                else if (f == 3) hidden = Hides(blocks.Under(p with { Y = step })) || blocks.GroundAt(p.X, p.Z) >= box.Min.Y;
                 else
                 {
-                    // (The riser between the two steps is inside the cell: nothing covers it.)
+                    // (The riser between the two steps is inside the cell: nothing covers it; nor a post's sides.)
                     int dx = (int)n.X, dz = (int)n.Z;
-                    bool onSide = MathF.Abs(Vector3.Dot(center + n * Half(n) - cell, n) - 0.5f) < 0.01f;
+                    bool onSide = above == step + 1 && MathF.Abs(Vector3.Dot(center + n * Half(n) - cell, n) - 0.5f) < 0.01f;
                     hidden = onSide && (Hides(blocks.SideFill(p.X + dx, step, p.Z + dz, -dx, -dz))
                         || blocks.GroundAt(p.X + dx, p.Z + dz) >= (step + 1) * Blocks.Step - 0.001f);
                 }
@@ -251,6 +254,8 @@ public sealed unsafe class BlockRenderer : IDisposable
     private static readonly Vector3 Bark = new(0.34f, 0.23f, 0.21f);
     private static readonly Vector3 WoodLight = new(0.70f, 0.52f, 0.38f), WoodDark = new(0.56f, 0.40f, 0.30f);
     private static readonly Vector3 Stone = new(0.54f, 0.50f, 0.58f);
+    // The villages' materials: pale plaster, warm tiles in courses, dark boards.
+    public static readonly Vector3 Plaster = new(0.86f, 0.80f, 0.74f), Tile = new(0.60f, 0.29f, 0.30f), Planks = new(0.36f, 0.25f, 0.26f);
     // The terrain's rock (TerrainShaders: `rock`), dark and light strata.
     private static readonly Vector3 RockDark = new(0.30f, 0.23f, 0.36f), RockLight = new(0.46f, 0.35f, 0.50f);
 
@@ -331,6 +336,15 @@ public sealed unsafe class BlockRenderer : IDisposable
             }
             case Resource.Stone:
                 return (Stone * (h < 0.12f ? 0.7f : 0.82f + 0.3f * h), 0f);
+            case Resource.Plaster:
+                // Smooth, with a worn patch here and there.
+                return (Plaster * (h < 0.07f ? 0.86f : 0.95f + 0.08f * h), 0f);
+            case Resource.Tile:
+                // Courses: every other row in shadow, each tile a little off its neighbours.
+                return (Tile * (j % 2 == 0 ? 1.05f : 0.78f) * (0.8f + 0.36f * h), 0f);
+            case Resource.Planks:
+                // Boards two squares wide, a dark joint between them (running up the sides).
+                return (Planks * (end ? (j % 2 == 0 ? 1f : 0.82f) : (i % 2 == 0 ? 1f : 0.82f)) * (0.88f + 0.2f * h), 0f);
             default:
             {
                 // Violet glass, brighter toward the middle of each face.
@@ -348,7 +362,7 @@ public sealed unsafe class BlockRenderer : IDisposable
 
     private const float FarRadius = TerrainRenderer.ViewDistance, FarForget = FarRadius + 150f, FarRecheck = 32f;
     private const int FarUploadsPerFrame = 2;
-    private readonly Dictionary<(float X, float Z), (uint Vao, uint Vbo, int Count)> _far = new();
+    private readonly Dictionary<(float X, float Z), (uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> _far = new();
     private readonly HashSet<(float X, float Z)> _farBuilding = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<((float X, float Z) Key, List<float> Vertices)> _farDone = new();
     private Vector2? _farCheckedAt;
@@ -367,7 +381,7 @@ public sealed unsafe class BlockRenderer : IDisposable
         _farCheckedAt = at;
         foreach (var key in _far.Keys.Where(k => Vector2.Distance(new Vector2(k.X, k.Z), at) > FarForget).ToList())
         {
-            var (vao, vbo, _) = _far[key];
+            var (vao, vbo, _, _, _) = _far[key];
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);
             _far.Remove(key);
@@ -382,11 +396,11 @@ public sealed unsafe class BlockRenderer : IDisposable
     }
 
     /// <summary>The far spires (those not laid as blocks now).</summary>
-    public void DrawFar(Blocks blocks)
+    public void DrawFar(Blocks blocks, Frustum? view = null)
     {
-        foreach (var (key, (vao, _, count)) in _far)
+        foreach (var (key, (vao, _, count, min, max)) in _far)
         {
-            if (count == 0 || blocks.SpireLaid(key)) continue;
+            if (count == 0 || blocks.SpireLaid(key) || (view is { } frustum && frustum.Outside(min, max))) continue;
             _gl.BindVertexArray(vao);
             _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)count);
         }
@@ -492,7 +506,7 @@ public sealed unsafe class BlockRenderer : IDisposable
 
     public void Dispose()
     {
-        foreach (var (vao, vbo, _) in _chunks.Values.Concat(_glassChunks.Values).Concat(_far.Values))
+        foreach (var (vao, vbo, _, _, _) in _chunks.Values.Concat(_glassChunks.Values).Concat(_far.Values))
         {
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);

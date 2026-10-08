@@ -149,6 +149,15 @@ non si ricava dal codice.
   villaggio; 4) il cuneo per i tetti, se i gradoni non bastano. Chiedere prima di ogni passo.
   Proposte mie non ancora confermate: villaggi abbandonati, la macchina come casa, gli oggetti
   unici esposti a bordo.
+  Lo stesso giorno l'utente ha temuto una "piega semplicistica dove i villaggi sono scatole, senza
+  alcuna bellezza architetturale" e ha chiesto di essere smentito: ho costruito un villaggio vicino
+  alla partenza (`ALONE_VILLAGE=1`: torre campanaria con scala a chiocciola e cristallo, sala con
+  portico, casa a sbalzo, casetta, capanna, pozzo, portale, lanterne), anticipando mensola, palo e
+  i tre materiali (intonaco, tegole, assi). **Non ancora giudicato dall'utente**: la bellezza delle
+  architetture è il criterio con cui guarderà ogni villaggio, non la quantità. Costa circa mezzo
+  millisecondo a fotogramma quando è tutto in vista (da ridurre disegnando ogni faccia come un
+  solo quadrato). Restano da fare: storie e oggetti nelle case, parete sottile, cuneo, salvare una
+  costruzione fatta in gioco come modello.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

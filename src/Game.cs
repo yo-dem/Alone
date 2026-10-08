@@ -94,6 +94,7 @@ public sealed partial class Game : IDisposable
     private readonly Vitals _vitals = new();
     private Fruits _fruits = null!;
     private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
+    private Village? _village; // the village near it
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
 
@@ -199,7 +200,7 @@ public sealed partial class Game : IDisposable
         // For now, while building is being tried out: exactly TestStock of everything at every start.
         foreach (var resource in Enum.GetValues<Resource>())
         {
-            if (resource == Resource.Fruit) continue; // (food is found, not given)
+            if (resource is Resource.Fruit or Resource.Plaster or Resource.Tile or Resource.Planks) continue; // (food is found, not given; nor what the villages are made of)
             int have = _inventory.Count(resource);
             if (have > TestStock) _inventory.Take(resource, have - TestStock);
             else _inventory.Add(resource, TestStock - have);
@@ -235,6 +236,14 @@ public sealed partial class Game : IDisposable
         // ALONE_SHAPE=slab (or stair): starts placing blocks in that shape.
         if (Enum.TryParse<BlockShape>(Environment.GetEnvironmentVariable("ALONE_SHAPE"), true, out var shape)) _shape = shape;
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
+        // ALONE_VILLAGE=1: starts just outside the village's gate, looking at it.
+        if (Environment.GetEnvironmentVariable("ALONE_VILLAGE") == "1" && _village is { } village)
+        {
+            var from = village.Approach;
+            _player.Position = new Vector3(from.X, _terrainField.Height(from.X, from.Y), from.Y);
+            _player.Yaw = MathF.Atan2(village.Center.Y - from.Y, village.Center.X - from.X);
+            Console.WriteLine($"Villaggio: {village.Center.X:0} {village.Center.Y:0}, {village.Blocks.Count} blocchi");
+        }
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
         if (Environment.GetEnvironmentVariable("ALONE_STORM") == "1") _weather.StartStorm();
@@ -456,6 +465,14 @@ public sealed partial class Game : IDisposable
         _blocks.GroundChanged += _treeField.Refresh;
         _blocks.GrassChanged += _grass.Invalidate;
         LoadWorldState();
+        // The village near the start: laid after what the player dug out of it is known, and
+        // before anything grows around it.
+        _village = Village.Near(_terrainField, _spawn ??= FindSpawn());
+        if (_village is not null)
+        {
+            _blocks.Lay(_village.Blocks);
+            _treeField.Cleared = _village.Contains;
+        }
     }
 
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>
@@ -701,7 +718,7 @@ public sealed partial class Game : IDisposable
             case Key.S when Ctrl:
                 _shotWanted = true;
                 break;
-            case Key.Q: // the next shape to build with: whole block, slab, stair
+            case Key.Q: // the next shape to build with: whole block, slab, stair, corbel, post
                 _shape = (BlockShape)(((int)_shape + 1) % Enum.GetValues<BlockShape>().Length);
                 break;
             case Key.F:

@@ -24,6 +24,7 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
+    ("villaggio: stesso seme stesso villaggio, non si salva, la torre si sale a piedi", Checks.VillageStands),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
 };
@@ -457,11 +458,71 @@ static class Checks
         var riser = Aimed(new Vector3(stair.X - 1f, Metres(deck) + 0.75f, stair.Z + 0.5f), Vector3.UnitX, BlockShape.Cube);
         Require(riser.Valid && riser.Position == stair with { Y = deck + Blocks.Tall }, $"mirando l'alzata: {riser.Position}");
 
+        // A corbel is a stair upside down: stood on all over, hollow under its open side; a post is thin.
+        var corbel = new BlockPos(x0 + 14, deck, z0 + 2);
+        var post = new BlockPos(x0 + 14, deck, z0 + 4);
+        Require(blocks.Add(corbel, Resource.Planks, new BlockForm(BlockShape.Corbel, 0)) && blocks.Add(post, Resource.Planks, new BlockForm(BlockShape.Post)), "mensola e palo");
+        Near(Top(corbel.X + 0.25f, corbel.Z + 0.5f, Metres(deck + 2)), Metres(deck + 2), 1e-4f, "in piedi sulla mensola");
+        Require(!blocks.Inside(new Vector3(corbel.X + 0.25f, Metres(deck) + 0.25f, corbel.Z + 0.5f))
+            && blocks.Inside(new Vector3(corbel.X + 0.75f, Metres(deck) + 0.25f, corbel.Z + 0.5f)), "il vuoto sotto la mensola");
+        Require(blocks.Inside(new Vector3(post.X + 0.5f, Metres(deck) + 0.9f, post.Z + 0.5f))
+            && !blocks.Inside(new Vector3(post.X + 0.1f, Metres(deck) + 0.5f, post.Z + 0.5f)), "il palo non è sottile");
+        Require(blocks.SideFill(corbel.X, deck + 1, corbel.Z, -1, 0) == Resource.Planks && blocks.SideFill(corbel.X, deck, corbel.Z, -1, 0) is null
+            && blocks.SideFill(corbel.X, deck, corbel.Z, 1, 0) == Resource.Planks && blocks.SideFill(post.X, deck, post.Z, 1, 0) is null
+            && blocks.Above(post.X, deck, post.Z) is null && blocks.Above(stair.X, deck, stair.Z) == Resource.Stone
+            && blocks.Under(corbel with { Y = deck + 2 }) == Resource.Planks && blocks.Under(stair with { Y = deck + 2 }) is null, "le facce coperte da mensola e palo");
+
         // Saved and loaded with their shapes.
         var again = new Blocks(terrain);
         again.Load(blocks.Save());
         Require(again.Count == blocks.Count && again.FormAt(cell) == slab && again.FormAt(stair) == Stair(0)
-            && again.FormAt(new BlockPos(x0 + 3, deck, z0 + 4)) == Stair(2) && again.FormAt(wall).Shape == BlockShape.Cube, "le forme non tornano dal salvataggio");
+            && again.FormAt(new BlockPos(x0 + 3, deck, z0 + 4)) == Stair(2) && again.FormAt(wall).Shape == BlockShape.Cube
+            && again.FormAt(corbel) == new BlockForm(BlockShape.Corbel, 0) && again.FormAt(post).Shape == BlockShape.Post, "le forme non tornano dal salvataggio");
+    }
+
+    public static void VillageStands()
+    {
+        var terrain = new TerrainField(1337);
+        var start = new Vector2(-768f, -339f); // (where seed 1337 starts)
+        var village = Village.Near(terrain, start) ?? throw new Exception("nessun villaggio vicino alla partenza");
+        Require(village.Blocks.Count > 1000 && Vector2.Distance(village.Center, start) < 250f, $"villaggio di {village.Blocks.Count} blocchi");
+        Require(Village.Near(terrain, start)!.Blocks.SequenceEqual(village.Blocks), "lo stesso seme dà un altro villaggio");
+        Require(village.Blocks.Count(b => b.Form.Shape != BlockShape.Cube) > 300, "un villaggio di soli cubi");
+
+        // Laid whole (no block of it in another's way), on dry ground, and not saved.
+        var blocks = new Blocks(terrain);
+        blocks.Lay(village.Blocks);
+        Require(blocks.Count == village.Blocks.Count, $"posati {blocks.Count} blocchi su {village.Blocks.Count}");
+        Require(blocks.Save().Count == 0, "il villaggio finisce nel salvataggio");
+        Require(village.Blocks.All(b => b.Position.Bottom + 1f > TerrainField.WaterLevel), "il villaggio è nell'acqua");
+        // A block taken from it gives its material and stays taken; one put in its place is the player's.
+        var roof = village.Blocks.First(b => b.Resource == Resource.Tile);
+        Require(blocks.IsBuilt(roof.Position) && blocks.Remove(roof.Position) == Resource.Tile, "una tegola non si stacca");
+        Require(blocks.Add(roof.Position, Resource.Wood) && blocks.Save().Count == 1, "il blocco messo al posto della tegola non si salva");
+        var later = new Blocks(terrain);
+        later.LoadDug(blocks.SaveDug());
+        later.Lay(village.Blocks);
+        Require(later.Count == village.Blocks.Count - 1 && later.At(roof.Position) is null, "la tegola staccata ritorna");
+
+        // The bell tower is climbed on foot: in at the door, round the newel, out on the platform
+        // by the crystal (the highest crystal cube of the village marks the tower's middle).
+        var crystal = village.Blocks.Where(b => b.Resource == Resource.Crystal && b.Form.Shape == BlockShape.Cube).MaxBy(b => b.Position.Y).Position;
+        int tx = crystal.X - 2, tz = crystal.Z - 2;
+        var ground = new Ground(terrain, blocks);
+        (float X, float Z)[] way = [(2.5f, -3.5f), (2.5f, 0.5f), (2.5f, 1.5f),
+            (3.5f, 1.5f), (3.5f, 2.5f), (3.5f, 3.5f), (2.5f, 3.5f), (1.5f, 3.5f), (1.5f, 2.5f), (1.5f, 1.5f), (2.5f, 1.5f), (3.5f, 1.5f), (3.5f, 2.6f)];
+        var player = new Player { Position = new Vector3(tx + way[0].X, terrain.Height(tx + way[0].X, tz + way[0].Z), tz + way[0].Z) };
+        int next = 1;
+        for (int i = 0; i < 60 * 60 && next < way.Length; i++)
+        {
+            var to = new Vector2(tx + way[next].X - player.Position.X, tz + way[next].Z - player.Position.Z);
+            if (to.Length() < 0.2f) { next++; continue; }
+            player.Yaw = MathF.Atan2(to.Y, to.X);
+            player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: true, sprint: false); // (slowly: sneaking)
+            blocks.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+        }
+        Require(next == way.Length && MathF.Abs(player.Position.Y - crystal.Bottom) < 0.01f,
+            $"la torre non si sale: fermo al punto {next} di {way.Length}, a {player.Position.Y - crystal.Bottom:0.00} m dalla piattaforma");
     }
 
     public static void TreesAndFruitAreDeterministic()

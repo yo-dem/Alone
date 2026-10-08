@@ -10,6 +10,9 @@ public enum Resource
     Glass,   // blocks of clear glass, from the veins in the rock spires: windows
     ReedSeeds, // reed seeds, from tearing up reed clumps: sown elsewhere, where a clump springs up (not a block)
     Fruit,   // glowing fruit shaken down from some trees and shrubs: eaten (not a block)
+    Plaster, // pale lime plaster: the walls of the villages' houses (found there, by taking them apart)
+    Tile,    // warm roof tiles in courses: the villages' roofs
+    Planks,  // dark sawn boards: beams, frames, floors and doors of the villages
 }
 
 public static class Resources
@@ -39,7 +42,7 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti"];
+    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi"];
     public const int SlotCount = 8;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];
