@@ -5,11 +5,12 @@ using Alone.World;
 namespace Alone;
 
 /// <summary>What the player is doing this step, as far as the world is concerned (no devices: the game reads them).</summary>
-public readonly record struct Hands(Vector3 Eye, Vector3 Look, Vector3 Feet, Resource? Held, bool Active, bool Left, bool Right, double Time, float Dt);
+public readonly record struct Hands(Vector3 Eye, Vector3 Look, Vector3 Feet, Resource? Held, bool Active, bool Left, bool Right, double Time, float Dt,
+    BlockShape Shape = BlockShape.Cube);
 
 /// <summary>
 /// What the player does to the world with their hands: aiming, breaking (trees, blocks, grass and
-/// reeds), placing blocks and sowing seeds. It knows nothing of the window, the mouse or the
+/// reeds), placing blocks (whole, slabs or stairs: <see cref="Hands.Shape"/>) and sowing seeds. It knows nothing of the window, the mouse or the
 /// drawing: each step it is told where the player looks and which buttons are held
 /// (<see cref="Hands"/>), and it changes the world through <see cref="Blocks"/>,
 /// <see cref="TreeField"/>, <see cref="Debris"/> and the <see cref="Inventory"/> (so one day the
@@ -165,11 +166,12 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
             _nextSowAt = hands.Time + SowInterval;
             return null;
         }
-        // One block of the material in hand on the face aimed at.
-        if (_plan is not { } plan) return null;
+        // One block of the material in hand, in the shape chosen, on the face aimed at (planned
+        // anew: the click may come between two steps, after the shape changed).
+        if (blocks.Plan(hands.Eye, hands.Look, BuildReach, trees.TrunkIn, hands.Feet, Player.BodyRadius, Player.Height, hands.Shape) is not { } plan) return null;
         if (!plan.Valid) return plan.Problem;
         if (!inventory.Take(held, 1)) return "Mancano materiali";
-        blocks.Add(plan.Position, held);
+        blocks.Add(plan.Position, held, plan.Form);
         _changed = true;
         return null;
     }
@@ -188,7 +190,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         if (!_hands.Active) return;
         var eye = _hands.Eye;
         var look = _hands.Look;
-        if (_hands.Held is { } material && material.IsPlaceable()) _plan = blocks.Plan(eye, look, BuildReach, trees.TrunkIn, _hands.Feet, Player.BodyRadius, Player.Height);
+        if (_hands.Held is { } material && material.IsPlaceable())
+            _plan = blocks.Plan(eye, look, BuildReach, trees.TrunkIn, _hands.Feet, Player.BodyRadius, Player.Height, _hands.Shape);
         float limit = ReachDistance;
         bool groundHit = terrain.Raycast(eye, look, ReachDistance, out var ground);
         if (groundHit) limit = Vector3.Distance(eye, ground) + 0.3f;

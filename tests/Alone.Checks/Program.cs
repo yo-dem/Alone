@@ -23,6 +23,7 @@ var checks = new List<(string Name, Action Run)>
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
+    ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
 };
@@ -350,7 +351,7 @@ static class Checks
             Vitals = new VitalsSave(61f),
             World = new WorldSave
             {
-                Blocks = [new BlockSave(Resource.Glass, 1, 2, 3)],
+                Blocks = [new BlockSave(Resource.Glass, 1, 2, 3), new BlockSave(Resource.Wood, 4, 5, 6, BlockShape.Stair, 3)],
                 PickedFruit = [new PickedFruitSave(1.5f, 2f, 3.5f, 123456789)],
                 Drops = [new DropSave(Resource.Fruit, 1, 2, 3)],
             },
@@ -361,11 +362,106 @@ static class Checks
         var previous = JsonSerializer.Deserialize<SaveData>("""{"Vitals":{"Health":61,"Hunger":27}}""")!;
         Require(previous.Vitals?.Health == 61f, "la salute di un salvataggio con fame non si legge");
         Require(back.Slots![0] == data.Slots[0] && back.Slots[1] is null, "borsa persa");
-        Require(back.World!.Blocks[0] == data.World.Blocks[0] && back.World.PickedFruit[0] == data.World.PickedFruit[0]
+        Require(back.World!.Blocks.SequenceEqual(data.World.Blocks) && back.World.PickedFruit[0] == data.World.PickedFruit[0]
             && back.World.Drops[0] == data.World.Drops[0], "mondo perso");
         // An old save (before health and fruit) still loads, with the defaults.
         var old = JsonSerializer.Deserialize<SaveData>("""{"Seed":5,"World":{"Blocks":[]}}""")!;
         Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld, "un salvataggio vecchio non si legge");
+        // A block saved before the shapes is a whole cube.
+        var cube = JsonSerializer.Deserialize<BlockSave>("""{"Resource":4,"X":1,"Y":2,"Z":3}""");
+        Require(cube == new BlockSave(Resource.Glass, 1, 2, 3) && cube.Shape == BlockShape.Cube, "un blocco senza forma non è un cubo");
+    }
+
+    public static void SlabsAndStairs()
+    {
+        var terrain = new TerrainField(1337);
+        var blocks = new Blocks(terrain);
+        var ground = new Ground(terrain, blocks);
+        var (dryX, dryZ) = DryPlace(terrain);
+        // A platform of cubes ten metres up (so the terrain's own steps do not matter), 7 rows of 16 columns.
+        int x0 = (int)MathF.Floor(dryX), z0 = (int)MathF.Floor(dryZ), y0 = (int)MathF.Round(terrain.Height(dryX, dryZ) / Blocks.Step) + 20;
+        for (int x = 0; x < 16; x++)
+        for (int z = -1; z <= 5; z++)
+            blocks.Add(new BlockPos(x0 + x, y0, z0 + z), Resource.Stone);
+        int deck = y0 + Blocks.Tall; // the platform's top, in steps
+        float Metres(int steps) => steps * Blocks.Step;
+        var slab = new BlockForm(BlockShape.Slab);
+        BlockForm Stair(int facing) => new(BlockShape.Stair, facing);
+
+        // Two slabs share a cell; nothing else fits there; a cube goes on top.
+        var cell = new BlockPos(x0 + 12, deck, z0);
+        Require(blocks.Add(cell, Resource.Wood, slab) && blocks.Add(cell with { Y = deck + 1 }, Resource.Wood, slab), "due lastre in una cella");
+        Require(!blocks.Add(cell, Resource.Stone) && !blocks.Add(cell with { Y = deck + 1 }, Resource.Stone, Stair(0))
+            && !blocks.Add(cell with { Y = deck - 1 }, Resource.Stone), "un blocco entra in una lastra");
+        Require(blocks.Remove(cell with { Y = deck + 1 }) == Resource.Wood && blocks.FormAt(cell with { Y = deck + 1 }).Shape == BlockShape.Cube, "la lastra tolta lascia la forma");
+        Require(blocks.Add(cell with { Y = deck + 1 }, Resource.Stone), "un cubo sopra la lastra");
+        Require(blocks.Under(cell with { Y = deck + 1 }) == Resource.Wood && blocks.Under(cell) == Resource.Stone, "cosa c'è sotto");
+        blocks.Remove(cell with { Y = deck + 1 });
+
+        // What is stood on: half a metre on a slab; on a stair, the low step, and the high one from it.
+        float Top(float x, float z, float y) => blocks.GroundBelow(x, z, y, out float top, 0f) ? top : float.NaN;
+        Near(Top(cell.X + 0.5f, cell.Z + 0.5f, Metres(deck) + 0.1f), Metres(deck + 1), 1e-4f, "in piedi sulla lastra");
+        var stair = new BlockPos(x0 + 14, deck, z0);
+        Require(blocks.Add(stair, Resource.Stone, Stair(0)), "una scala");
+        Near(Top(stair.X + 0.25f, stair.Z + 0.5f, Metres(deck + 1) + 0.55f), Metres(deck + 1), 1e-4f, "il gradino basso");
+        Near(Top(stair.X + 0.75f, stair.Z + 0.5f, Metres(deck) + 0.2f), Metres(deck + 1), 1e-4f, "il gradino alto visto da terra");
+        Near(Top(stair.X + 0.75f, stair.Z + 0.5f, Metres(deck + 1) + 0.55f), Metres(deck + 2), 1e-4f, "il gradino alto");
+        Require(blocks.Inside(new Vector3(stair.X + 0.75f, Metres(deck) + 0.75f, stair.Z + 0.5f))
+            && !blocks.Inside(new Vector3(stair.X + 0.25f, Metres(deck) + 0.75f, stair.Z + 0.5f)), "il vuoto sopra il gradino basso");
+        // Which faces of the neighbours it hides: its low step all round, its high one only behind.
+        Require(blocks.SideFill(stair.X, deck, stair.Z, -1, 0) == Resource.Stone && blocks.SideFill(stair.X, deck + 1, stair.Z, 1, 0) == Resource.Stone
+            && blocks.SideFill(stair.X, deck + 1, stair.Z, -1, 0) is null && blocks.SideFill(stair.X, deck + 1, stair.Z, 0, 1) is null, "le facce coperte dalla scala");
+        Require(blocks.SideFill(cell.X, deck, cell.Z, 1, 0) == Resource.Wood && blocks.SideFill(cell.X, deck + 1, cell.Z, 1, 0) is null, "le facce coperte dalla lastra");
+
+        // A flight of stairs is walked up without jumping; a stair met from behind is a wall.
+        for (int i = 0; i < 3; i++) blocks.Add(new BlockPos(x0 + 3 + i, deck + i * Blocks.Tall, z0), Resource.Wood, Stair(0));
+        for (int x = 6; x < 10; x++) blocks.Add(new BlockPos(x0 + x, deck + 2 * Blocks.Tall, z0), Resource.Wood);
+        blocks.Add(new BlockPos(x0 + 3, deck, z0 + 4), Resource.Wood, Stair(2));
+        Player Walk(int row)
+        {
+            var player = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + row + 0.5f), Yaw = 0f };
+            for (int i = 0; i < 240 && player.Position.X < x0 + 8; i++)
+            {
+                player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
+                blocks.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            }
+            return player;
+        }
+        var climber = Walk(0);
+        Require(climber.Position.X > x0 + 7 && MathF.Abs(climber.Position.Y - Metres(deck + 3 * Blocks.Tall)) < 0.01f,
+            $"la rampa non si sale: x {climber.Position.X - x0}, y {climber.Position.Y - Metres(deck)}");
+        var stopped = Walk(4);
+        Require(stopped.Position.X < x0 + 3 && MathF.Abs(stopped.Position.Y - Metres(deck)) < 0.01f, $"la scala di spalle si attraversa: x {stopped.Position.X - x0}");
+
+        // Aiming: down at a slab the ray stops on its top; the next block goes right on it.
+        var above = new Vector3(cell.X + 0.5f, Metres(deck) + 3f, cell.Z + 0.5f);
+        Require(blocks.Raycast(above, -Vector3.UnitY, 6f) is { } hit && hit.Block == cell && MathF.Abs(hit.Point.Y - Metres(deck + 1)) < 1e-3f, "la mira sulla lastra");
+        Func<Vector2, Vector2, bool> noTrunk = (_, _) => false;
+        var away = new Vector3(x0 + 0.5f, Metres(deck), z0 + 2.5f); // (the player, out of the way)
+        BlockPlan Aimed(Vector3 eye, Vector3 look, BlockShape shape) => blocks.Plan(eye, look, 8f, noTrunk, away, Player.BodyRadius, Player.Height, shape)
+            ?? throw new Exception("niente da mirare");
+        var onSlab = Aimed(above, -Vector3.UnitY, BlockShape.Cube);
+        Require(onSlab.Valid && onSlab.Position == cell with { Y = deck + 1 }, "il blocco sopra la lastra");
+        // Against the side of a cube, a slab goes in the half aimed at; a stair rises away from the player.
+        var wall = new BlockPos(x0 + 10, deck, z0 + 2);
+        blocks.Add(wall, Resource.Stone);
+        Vector3 Before(float height) => new(wall.X - 2f, Metres(deck) + height, wall.Z + 0.5f);
+        var low = Aimed(Before(0.25f), Vector3.UnitX, BlockShape.Slab);
+        var high = Aimed(Before(0.75f), Vector3.UnitX, BlockShape.Slab);
+        Require(low.Valid && low.Position == new BlockPos(wall.X - 1, deck, wall.Z) && high.Valid && high.Position == low.Position with { Y = deck + 1 },
+            $"la lastra contro il muro: {low.Position}, {high.Position}");
+        var rising = Aimed(Before(0.75f), Vector3.UnitX, BlockShape.Stair);
+        Require(rising.Valid && rising.Position == low.Position && rising.Form == Stair(0), "la scala non sale verso il muro");
+        Require(Aimed(Before(0.75f) + new Vector3(4f, 0, 0), -Vector3.UnitX, BlockShape.Stair).Form == Stair(2), "la scala non segue lo sguardo");
+        // The riser of a stair is its own: aiming at it builds on top of the stair.
+        var riser = Aimed(new Vector3(stair.X - 1f, Metres(deck) + 0.75f, stair.Z + 0.5f), Vector3.UnitX, BlockShape.Cube);
+        Require(riser.Valid && riser.Position == stair with { Y = deck + Blocks.Tall }, $"mirando l'alzata: {riser.Position}");
+
+        // Saved and loaded with their shapes.
+        var again = new Blocks(terrain);
+        again.Load(blocks.Save());
+        Require(again.Count == blocks.Count && again.FormAt(cell) == slab && again.FormAt(stair) == Stair(0)
+            && again.FormAt(new BlockPos(x0 + 3, deck, z0 + 4)) == Stair(2) && again.FormAt(wall).Shape == BlockShape.Cube, "le forme non tornano dal salvataggio");
     }
 
     public static void TreesAndFruitAreDeterministic()

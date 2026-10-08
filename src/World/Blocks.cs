@@ -13,7 +13,46 @@ public readonly record struct BlockPos(int X, int Y, int Z)
     public Vector3 Center => new(X + 0.5f, Bottom + Blocks.Size / 2, Z + 0.5f);
 }
 
-public readonly record struct BlockSave(Resource Resource, int X, int Y, int Z);
+/// <summary>The shapes a block of any material comes in: the whole cube, its lower half, or a stair of two steps.</summary>
+public enum BlockShape { Cube, Slab, Stair }
+
+/// <summary>
+/// A block's shape and, for a stair, the side its high step is on (<see cref="Facing"/>: 0 +x, 1 +z,
+/// 2 −x, 3 −z). Every shape is one or two boxes in the block's 1 m cell, each one step (0.5 m) or the
+/// whole cube tall (<see cref="Boxes"/>): what is stood on, bumped into, aimed at and drawn all go
+/// by those boxes. A slab is one step tall, so it also sits in the upper half of a cell (a step up).
+/// </summary>
+public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
+{
+    /// <summary>How many steps of its column the block takes up.</summary>
+    public int Steps => Shape == BlockShape.Slab ? 1 : Blocks.Tall;
+
+    /// <summary>The direction a facing points to, in columns.</summary>
+    public static (int X, int Z) Toward(int facing) => (facing & 3) switch { 0 => (1, 0), 1 => (0, 1), 2 => (-1, 0), _ => (0, -1) };
+
+    /// <summary>The facing nearest a direction on the ground.</summary>
+    public static int FacingOf(float x, float z) => MathF.Abs(x) >= MathF.Abs(z) ? (x >= 0 ? 0 : 2) : (z >= 0 ? 1 : 3);
+
+    /// <summary>The block's boxes in the world (one or two: <paramref name="into"/> holds two); returns how many.</summary>
+    public int Boxes(BlockPos p, Span<Box> into)
+    {
+        float x = p.X, y = p.Bottom, z = p.Z;
+        if (Shape == BlockShape.Cube)
+        {
+            into[0] = new Box(new Vector3(x, y, z), new Vector3(x + 1, y + Blocks.Size, z + 1));
+            return 1;
+        }
+        into[0] = new Box(new Vector3(x, y, z), new Vector3(x + 1, y + Blocks.Step, z + 1));
+        if (Shape == BlockShape.Slab) return 1;
+        var (dx, dz) = Toward(Facing);
+        // The high step: the half of the cell on the facing's side.
+        var min = new Vector3(x + MathF.Max(dx, 0) * 0.5f, y + Blocks.Step, z + MathF.Max(dz, 0) * 0.5f);
+        into[1] = new Box(min, min + new Vector3(dx != 0 ? 0.5f : 1f, Blocks.Step, dz != 0 ? 0.5f : 1f));
+        return 2;
+    }
+}
+
+public readonly record struct BlockSave(Resource Resource, int X, int Y, int Z, BlockShape Shape = BlockShape.Cube, int Facing = 0);
 
 /// <summary>A 1 m column of torn-up or planted grass (<see cref="At"/>: when it was planted, Unix ms).</summary>
 public readonly record struct ColumnSave(int X, int Z, long At);
@@ -25,14 +64,14 @@ public readonly record struct DugSave(int X, int Y, int Z);
 public readonly record struct BlockHit(BlockPos Block, Vector3 Point, Vector3 Normal, float Distance);
 
 /// <summary>Where the next block would go (on the face or the ground aimed at), and why it cannot, if it cannot.</summary>
-public readonly record struct BlockPlan(BlockPos Position, Vector3 Normal, string? Problem)
+public readonly record struct BlockPlan(BlockPos Position, Vector3 Normal, string? Problem, BlockForm Form = default)
 {
     public bool Valid => Problem is null;
 }
 
 /// <summary>
 /// What the player builds: 1 m blocks of wood, stone or crystal, placed like in Minecraft on the face
-/// aimed at. Answers what the player and the falling cubes stand on (<see cref="GroundBelow"/>), what
+/// aimed at, whole or in another shape (<see cref="BlockForm"/>: slabs, stairs). Answers what the player and the falling cubes stand on (<see cref="GroundBelow"/>), what
 /// stops the player sideways and overhead (<see cref="ResolveCollision"/>), what the view ray meets
 /// (<see cref="Raycast"/>), where the next block goes (<see cref="Plan"/>), where the grass has been
 /// cleared around the blocks and how far it has grown back (<see cref="GrassGrowth"/>), and what is
@@ -57,6 +96,7 @@ public sealed class Blocks
     private readonly Dictionary<(int X, int Z), List<int>> _columns = new(); // bottoms (in steps) of the blocks in each column
     private readonly HashSet<(int X, int Z)> _dirty = new();                 // chunks to remesh
     private readonly HashSet<BlockPos> _crystals = new();                    // the crystal blocks (the lights)
+    private readonly Dictionary<BlockPos, BlockForm> _forms = new();         // the blocks that are not whole cubes
 
     // The rock spires: their natural blocks, those dug out of them (never laid again), the blocks
     // each spire laid (by its centre), the ground under each column (cached: noise is slow), the
@@ -140,6 +180,34 @@ public sealed class Blocks
 
     public Resource? At(BlockPos p) => _blocks.TryGetValue(p, out var r) ? r : null;
 
+    /// <summary>The shape of the block at <paramref name="p"/> (a whole cube, if nothing else was placed there).</summary>
+    public BlockForm FormAt(BlockPos p) => _forms.Count > 0 && _forms.TryGetValue(p, out var form) ? form : default;
+
+    private int BoxesAt(int x, int y, int z, Span<Box> into) => FormAt(new BlockPos(x, y, z)).Boxes(new BlockPos(x, y, z), into);
+
+    /// <summary>
+    /// What wholly fills the half-metre slice at <paramref name="step"/> of a column where it meets
+    /// the cell's side looking toward (<paramref name="dx"/>, <paramref name="dz"/>), or null: the
+    /// face of a neighbour against it is hidden. A stair's high step fills only the side it faces.
+    /// </summary>
+    public Resource? SideFill(int x, int step, int z, int dx, int dz)
+    {
+        if (_blocks.TryGetValue(new BlockPos(x, step, z), out var r)) return r; // every shape's first step is whole
+        var below = new BlockPos(x, step - 1, z);
+        if (!_blocks.TryGetValue(below, out r)) return null;
+        var form = FormAt(below);
+        return form.Shape == BlockShape.Cube || (form.Shape == BlockShape.Stair && BlockForm.Toward(form.Facing) == (dx, dz)) ? r : null;
+    }
+
+    /// <summary>What wholly covers the underside of a block at <paramref name="p"/> (a cube, or a slab, right under it), or null.</summary>
+    public Resource? Under(BlockPos p)
+    {
+        var cube = p with { Y = p.Y - Tall };
+        if (_blocks.TryGetValue(cube, out var r) && FormAt(cube).Shape == BlockShape.Cube) return r;
+        var slab = p with { Y = p.Y - 1 };
+        return _blocks.TryGetValue(slab, out r) && FormAt(slab).Shape == BlockShape.Slab ? r : null;
+    }
+
     /// <summary>The bottoms (in steps) of the blocks in a column, or null.</summary>
     public IReadOnlyList<int>? Column(int x, int z) => _columns.TryGetValue((x, z), out var list) ? list : null;
 
@@ -153,13 +221,19 @@ public sealed class Blocks
 
     // ---- Adding and removing -----------------------------------------------------------------
 
-    /// <summary>Whether a block at <paramref name="p"/> would overlap one already there.</summary>
-    public bool Overlaps(BlockPos p) => _columns.TryGetValue((p.X, p.Z), out var list) && list.Any(y => Math.Abs(y - p.Y) < Tall);
-
-    public bool Add(BlockPos p, Resource resource)
+    /// <summary>Whether a block of this shape at <paramref name="p"/> would overlap one already there (by the steps of the column each takes up).</summary>
+    public bool Overlaps(BlockPos p, BlockForm form = default)
     {
-        if (Overlaps(p)) return false;
-        Insert(p, resource);
+        if (!_columns.TryGetValue((p.X, p.Z), out var list)) return false;
+        foreach (int y in list)
+            if (y < p.Y + form.Steps && p.Y < y + FormAt(p with { Y = y }).Steps) return true;
+        return false;
+    }
+
+    public bool Add(BlockPos p, Resource resource, BlockForm form = default)
+    {
+        if (Overlaps(p, form)) return false;
+        Insert(p, resource, form);
         _placed[(p.X, p.Z)] = _placed.GetValueOrDefault((p.X, p.Z)) + 1;
         Changed(p);
         return true;
@@ -196,9 +270,10 @@ public sealed class Blocks
     /// <summary>The mineral a spire's block holds (glass or crystal), if it is part of a vein.</summary>
     public Resource? VeinAt(BlockPos p) => _veins.TryGetValue(p, out var r) ? r : null;
 
-    private void Insert(BlockPos p, Resource resource)
+    private void Insert(BlockPos p, Resource resource, BlockForm form = default)
     {
         _blocks[p] = resource;
+        if (form.Shape != BlockShape.Cube) _forms[p] = form with { Facing = form.Shape == BlockShape.Stair ? form.Facing & 3 : 0 };
         if (resource == Resource.Crystal) _crystals.Add(p);
         if (!_columns.TryGetValue((p.X, p.Z), out var list)) _columns[(p.X, p.Z)] = list = new List<int>();
         list.Add(p.Y);
@@ -208,6 +283,7 @@ public sealed class Blocks
     {
         if (!_blocks.Remove(p, out var resource)) return null;
         _crystals.Remove(p);
+        _forms.Remove(p);
         if (_columns.TryGetValue((p.X, p.Z), out var list))
         {
             list.Remove(p.Y);
@@ -482,7 +558,8 @@ public sealed class Blocks
     }
 
     /// <summary>The blocks the player placed (the spires' are generated).</summary>
-    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key)).Select(b => new BlockSave(b.Value, b.Key.X, b.Key.Y, b.Key.Z)).ToList();
+    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key))
+        .Select(b => new BlockSave(b.Value, b.Key.X, b.Key.Y, b.Key.Z, FormAt(b.Key).Shape, FormAt(b.Key).Facing)).ToList();
 
     /// <summary>Replaces every block (before the world around is generated: no events).</summary>
     public void Load(IEnumerable<BlockSave> blocks)
@@ -490,12 +567,14 @@ public sealed class Blocks
         _blocks.Clear();
         _columns.Clear();
         _crystals.Clear();
+        _forms.Clear();
         _placed.Clear();
         foreach (var b in blocks)
         {
             var p = new BlockPos(b.X, b.Y, b.Z);
-            if (!Enum.IsDefined(b.Resource) || !b.Resource.IsPlaceable() || Overlaps(p)) continue;
-            Insert(p, b.Resource);
+            var form = new BlockForm(b.Shape, b.Facing);
+            if (!Enum.IsDefined(b.Resource) || !Enum.IsDefined(b.Shape) || !b.Resource.IsPlaceable() || Overlaps(p, form)) continue;
+            Insert(p, b.Resource, form);
             _placed[(p.X, p.Z)] = _placed.GetValueOrDefault((p.X, p.Z)) + 1;
             _dirty.Add(ChunkOf(p.X, p.Z));
         }
@@ -710,36 +789,69 @@ public sealed class Blocks
     }
 
     /// <summary>Whether a point is inside a block.</summary>
-    public bool Inside(Vector3 p) =>
-        _columns.TryGetValue(ColumnOf(p.X, p.Z), out var list) && list.Any(y => y * Step <= p.Y && p.Y < y * Step + Size);
+    public bool Inside(Vector3 p)
+    {
+        var (x, z) = ColumnOf(p.X, p.Z);
+        if (!_columns.TryGetValue((x, z), out var list)) return false;
+        Span<Box> boxes = stackalloc Box[2];
+        foreach (int y in list)
+        {
+            if (p.Y < y * Step || p.Y >= y * Step + Size) continue;
+            int count = BoxesAt(x, y, z, boxes);
+            for (int i = 0; i < count; i++)
+                if (p.X >= boxes[i].Min.X && p.X < boxes[i].Max.X && p.Y >= boxes[i].Min.Y && p.Y < boxes[i].Max.Y
+                    && p.Z >= boxes[i].Min.Z && p.Z < boxes[i].Max.Z) return true;
+        }
+        return false;
+    }
 
     /// <summary>Whether an axis-aligned body overlaps a solid block; touching faces are allowed.</summary>
     public bool Overlaps(Vector3 min, Vector3 max)
     {
+        Span<Box> boxes = stackalloc Box[2];
         for (int z = (int)MathF.Floor(min.Z); z < (int)MathF.Ceiling(max.Z); z++)
         for (int x = (int)MathF.Floor(min.X); x < (int)MathF.Ceiling(max.X); x++)
         {
             if (!_columns.TryGetValue((x, z), out var column)) continue;
             foreach (int y in column)
-                if (max.Y > y * Step && min.Y < y * Step + Size) return true;
+            {
+                if (max.Y <= y * Step || min.Y >= y * Step + Size) continue;
+                int count = BoxesAt(x, y, z, boxes);
+                for (int i = 0; i < count; i++)
+                    if (max.X > boxes[i].Min.X && min.X < boxes[i].Max.X && max.Y > boxes[i].Min.Y && min.Y < boxes[i].Max.Y
+                        && max.Z > boxes[i].Min.Z && min.Z < boxes[i].Max.Z) return true;
+            }
         }
         return false;
     }
 
     /// <summary>
-    /// The highest block top under a disc of <paramref name="radius"/> around (x, z) among the blocks
-    /// whose bottom is at height <paramref name="y"/> or below :
+    /// The highest top under a disc of <paramref name="radius"/> around (x, z) among the blocks'
+    /// boxes whose bottom is at height <paramref name="y"/> or below:
     /// the player stands on a block while overlapping it, and blocks above the head do not count.
+    /// (A stair's high step counts once the feet are on its low one: it is walked up.)
     /// </summary>
     public bool GroundBelow(float x, float z, float y, out float top, float radius = 0.2f)
     {
         top = float.MinValue;
+        Span<Box> boxes = stackalloc Box[2];
         for (int cz = (int)MathF.Floor(z - radius); cz <= (int)MathF.Floor(z + radius); cz++)
         for (int cx = (int)MathF.Floor(x - radius); cx <= (int)MathF.Floor(x + radius); cx++)
         {
             if (!_columns.TryGetValue((cx, cz), out var list)) continue;
             foreach (int b in list)
-                if (b * Step <= y) top = MathF.Max(top, b * Step + Size);
+            {
+                if (b * Step > y) continue;
+                if (_forms.Count == 0 || !_forms.ContainsKey(new BlockPos(cx, b, cz)))
+                {
+                    top = MathF.Max(top, b * Step + Size);
+                    continue;
+                }
+                int count = BoxesAt(cx, b, cz, boxes);
+                for (int i = 0; i < count; i++)
+                    if (boxes[i].Min.Y <= y && boxes[i].Min.X <= x + radius && boxes[i].Max.X > x - radius
+                        && boxes[i].Min.Z <= z + radius && boxes[i].Max.Z > z - radius) top = MathF.Max(top, boxes[i].Max.Y);
+            }
         }
         return top > float.MinValue;
     }
@@ -751,15 +863,18 @@ public sealed class Blocks
     /// </summary>
     public void ResolveCollision(ref Vector3 feet, ref Vector3 velocity, float radius, float height, float climb)
     {
+        Span<Box> boxes = stackalloc Box[2];
         for (int cz = (int)MathF.Floor(feet.Z - radius); cz <= (int)MathF.Floor(feet.Z + radius); cz++)
         for (int cx = (int)MathF.Floor(feet.X - radius); cx <= (int)MathF.Floor(feet.X + radius); cx++)
         {
             if (!_columns.TryGetValue((cx, cz), out var list)) continue;
             foreach (int b in list)
+            for (int i = 0, count = BoxesAt(cx, b, cz, boxes); i < count; i++)
             {
-                float bottom = b * Step, top = bottom + Size;
+                var box = boxes[i];
+                float bottom = box.Min.Y, top = box.Max.Y;
                 if (top <= feet.Y + climb || bottom >= feet.Y + height) continue;
-                float nx = Math.Clamp(feet.X, cx, cx + 1), nz = Math.Clamp(feet.Z, cz, cz + 1);
+                float nx = Math.Clamp(feet.X, box.Min.X, box.Max.X), nz = Math.Clamp(feet.Z, box.Min.Z, box.Max.Z);
                 float ox = feet.X - nx, oz = feet.Z - nz, d2 = ox * ox + oz * oz;
                 if (d2 >= radius * radius) continue;
                 if (velocity.Y > 0 && bottom > feet.Y + height - 0.45f)
@@ -777,13 +892,13 @@ public sealed class Blocks
                 }
                 else
                 {
-                    // Inside the column: out the nearest side.
-                    float left = feet.X - cx, right = cx + 1 - feet.X, back = feet.Z - cz, front = cz + 1 - feet.Z;
+                    // Inside the box: out the nearest side.
+                    float left = feet.X - box.Min.X, right = box.Max.X - feet.X, back = feet.Z - box.Min.Z, front = box.Max.Z - feet.Z;
                     float least = MathF.Min(MathF.Min(left, right), MathF.Min(back, front));
-                    if (least == left) feet.X = cx - radius;
-                    else if (least == right) feet.X = cx + 1 + radius;
-                    else if (least == back) feet.Z = cz - radius;
-                    else feet.Z = cz + 1 + radius;
+                    if (least == left) feet.X = box.Min.X - radius;
+                    else if (least == right) feet.X = box.Max.X + radius;
+                    else if (least == back) feet.Z = box.Min.Z - radius;
+                    else feet.Z = box.Max.Z + radius;
                 }
             }
         }
@@ -801,16 +916,16 @@ public sealed class Blocks
         float entered = 0f;
         BlockHit? best = null;
         float nearest = maxDistance;
+        Span<Box> boxes = stackalloc Box[2];
         while (entered <= nearest)
         {
             if (_columns.TryGetValue((x, z), out var list))
                 foreach (int b in list)
+                for (int i = 0, count = BoxesAt(x, b, z, boxes); i < count; i++)
                 {
-                    var p = new BlockPos(x, b, z);
-                    var box = new Box(new Vector3(x, p.Bottom, z), new Vector3(x + 1, p.Top, z + 1));
-                    if (!RayBox(origin, direction, box, out float t, out var normal) || t > nearest) continue;
+                    if (!RayBox(origin, direction, boxes[i], out float t, out var normal) || t > nearest) continue;
                     nearest = t;
-                    best = new BlockHit(p, origin + direction * t, normal, t);
+                    best = new BlockHit(new BlockPos(x, b, z), origin + direction * t, normal, t);
                 }
             if (tMaxX < tMaxZ) { entered = tMaxX; tMaxX += tDeltaX; x += stepX; }
             else { entered = tMaxZ; tMaxZ += tDeltaZ; z += stepZ; }
@@ -854,9 +969,13 @@ public sealed class Blocks
     /// (on the terrain tile's top, so it sits on it). Not where it would overlap a block, the player
     /// (<paramref name="feet"/>, a cylinder <paramref name="radius"/> × <paramref name="height"/>),
     /// a trunk (<paramref name="trunkIn"/>, a rectangle in xz) or where it would be buried.
+    /// The block is of the <paramref name="shape"/> asked for: a stair rises away from the player;
+    /// a slab against the side of a block goes in the half of the cell aimed at, low or high.
     /// </summary>
-    public BlockPlan? Plan(Vector3 eye, Vector3 look, float reach, Func<Vector2, Vector2, bool> trunkIn, Vector3 feet, float radius, float height)
+    public BlockPlan? Plan(Vector3 eye, Vector3 look, float reach, Func<Vector2, Vector2, bool> trunkIn, Vector3 feet, float radius, float height,
+        BlockShape shape = BlockShape.Cube)
     {
+        var form = new BlockForm(shape, shape == BlockShape.Stair ? BlockForm.FacingOf(look.X, look.Z) : 0);
         var hit = Raycast(eye, look, reach);
         bool groundHit = _terrain.Raycast(eye, look, reach, out var ground);
         BlockPos p;
@@ -865,9 +984,16 @@ public sealed class Blocks
         {
             var n = h.Normal;
             normal = n;
-            p = n.Y > 0.5f ? h.Block with { Y = h.Block.Y + Tall }
-                : n.Y < -0.5f ? h.Block with { Y = h.Block.Y - Tall }
-                : new BlockPos(h.Block.X + (int)MathF.Round(n.X), h.Block.Y, h.Block.Z + (int)MathF.Round(n.Z));
+            int steps = FormAt(h.Block).Steps;
+            // (The riser between a stair's two steps is inside its own cell: aiming at it is aiming at the stair's top.)
+            bool riser = MathF.Abs(n.Y) < 0.5f && ColumnOf(h.Point.X + n.X * 0.01f, h.Point.Z + n.Z * 0.01f) == (h.Block.X, h.Block.Z);
+            if (n.Y > 0.5f || riser) p = h.Block with { Y = h.Block.Y + steps };
+            else if (n.Y < -0.5f) p = h.Block with { Y = h.Block.Y - form.Steps };
+            else
+            {
+                int y = form.Steps < steps ? Math.Clamp((int)MathF.Floor(h.Point.Y / Step), h.Block.Y, h.Block.Y + steps - 1) : h.Block.Y;
+                p = new BlockPos(h.Block.X + (int)MathF.Round(n.X), y, h.Block.Z + (int)MathF.Round(n.Z));
+            }
         }
         else if (groundHit)
         {
@@ -880,18 +1006,19 @@ public sealed class Blocks
         }
         else return null;
 
-        return new BlockPlan(p, normal, Problem(p, trunkIn, feet, radius, height));
+        return new BlockPlan(p, normal, Problem(p, trunkIn, feet, radius, height, form), form);
     }
 
     /// <summary>Why a block cannot go at <paramref name="p"/> (null if it can): see <see cref="Plan"/>.</summary>
-    public string? Problem(BlockPos p, Func<Vector2, Vector2, bool> trunkIn, Vector3 feet, float radius, float height)
+    public string? Problem(BlockPos p, Func<Vector2, Vector2, bool> trunkIn, Vector3 feet, float radius, float height, BlockForm form = default)
     {
-        if (Overlaps(p)) return "Qui c'è già un blocco";
-        if (p.Top <= _terrain.Height(p.X + 0.5f, p.Z + 0.5f) + 0.01f) return "Sotto terra";
+        if (Overlaps(p, form)) return "Qui c'è già un blocco";
+        float top = p.Bottom + form.Steps * Step;
+        if (top <= _terrain.Height(p.X + 0.5f, p.Z + 0.5f) + 0.01f) return "Sotto terra";
         // Not into the player.
         float nx = Math.Clamp(feet.X, p.X, p.X + 1), nz = Math.Clamp(feet.Z, p.Z, p.Z + 1);
         if ((feet.X - nx) * (feet.X - nx) + (feet.Z - nz) * (feet.Z - nz) < radius * radius
-            && p.Bottom < feet.Y + height && p.Top > feet.Y + 0.05f) return "Sei in mezzo";
+            && p.Bottom < feet.Y + height && top > feet.Y + 0.05f) return "Sei in mezzo";
         float ground = _terrain.Height(p.X + 0.5f, p.Z + 0.5f);
         if (p.Bottom - ground < 6f && trunkIn(new Vector2(p.X - 0.3f, p.Z - 0.3f), new Vector2(p.X + 1.3f, p.Z + 1.3f)))
             return "Un albero o una roccia è d'intralcio";

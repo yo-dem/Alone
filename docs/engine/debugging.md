@@ -29,7 +29,8 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_HEALTH=60` | starts at that health for checking the percentage or damage; 0 revives at half health |
 | `ALONE_BREAK=10` | acts as if the left button were held from 10 s on (to film breaking, shaking fruit) |
 | `ALONE_EAT=10` | one click of the right button at 10 s (to film eating the fruit in hand: with `ALONE_SLOT=fruit ALONE_HEALTH=50`) |
-| `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128) |
+| `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
+| `ALONE_SHAPE=stair` | starts placing blocks in that shape (cube, slab, stair); with `ALONE_GIVE=1 ALONE_SLOT=wood ALONE_EAT=9.5 ALONE_PITCH=-0.5` one is placed on the ground ahead before the shot |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_WALKERS=1` | the walkers of the night back in the game (they are off without it), with three of them 6–7 m ahead of the player, whatever the hour (by day they sink away at once; with `ALONE_TIME=0.92 ALONE_SHOT_AT=10.6` they are caught on their way) |
 | `ALONE_CHICKENS=1` | a flock 5 m ahead of the player; `ALONE_CHICKEN_STYLE=blocks\|origami\|rooster\|krafthen` shows only one kind |

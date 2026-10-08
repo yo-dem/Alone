@@ -16,6 +16,8 @@ namespace Alone.Rendering;
 /// chunk, drawn in the see-through pass (<see cref="DrawGlass"/>, not into the shadow map): a clear
 /// pane in each face within a slightly frosted, faintly glowing border, so a wall of glass reads as
 /// panes; glass hides no face of the blocks behind it, and faces between glass blocks are left out.
+/// Slabs and stairs (<see cref="BlockForm"/>) are drawn box by box (<see cref="Shaped"/>) with the
+/// same little squares, so a material looks the same in every shape.
 /// </summary>
 public sealed unsafe class BlockRenderer : IDisposable
 {
@@ -39,7 +41,9 @@ public sealed unsafe class BlockRenderer : IDisposable
             foreach (var (p, resource) in blocks.InChunk(chunk))
             {
                 bool isGlass = resource == Resource.Glass;
-                if (isGlass) GlassBlock(glass, blocks, p);
+                var form = blocks.FormAt(p);
+                if (form.Shape != BlockShape.Cube) Shaped(isGlass ? glass : m, blocks, p, resource, form);
+                else if (isGlass) GlassBlock(glass, blocks, p);
                 else Block(m, p, resource, blocks.IsNatural(p), blocks.VeinAt(p), (face, half) => !Covered(blocks, p, face, half, false), blocks.GlowstoneAt(p));
             }
             Store(_chunks, chunk, m.Vertices);
@@ -85,15 +89,98 @@ public sealed unsafe class BlockRenderer : IDisposable
     // its top; otherwise faces a step apart would lie in one plane and flicker (z-fighting, seen
     // through glass). The top and bottom (half ignored) only by the block right above or below, the
     // bottom also by the ground. Glass hides only glass faces (a solid block's face shows through it).
+    // Slabs and stairs hide only what they wholly cover (Blocks.SideFill, Blocks.Under).
     private static bool Covered(Blocks blocks, BlockPos p, int face, int half, bool glass)
     {
-        bool Hides(BlockPos n) => blocks.At(n) is { } r && (glass || r != Resource.Glass);
-        if (face == 2) return Hides(p with { Y = p.Y + Blocks.Tall });
-        if (face == 3) return Hides(p with { Y = p.Y - Blocks.Tall }) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
+        bool Hides(Resource? r) => r is { } material && (glass || material != Resource.Glass);
+        if (face == 2) return Hides(blocks.At(p with { Y = p.Y + Blocks.Tall }));
+        if (face == 3) return Hides(blocks.Under(p)) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
         var (dx, dz) = face switch { 0 => (1, 0), 1 => (-1, 0), 4 => (0, 1), _ => (0, -1) };
         int x = p.X + dx, z = p.Z + dz, y = p.Y + half; // the half spans steps y..y+1
-        return Hides(new BlockPos(x, y, z)) || Hides(new BlockPos(x, y - 1, z))
-            || blocks.GroundAt(x, z) >= (y + 1) * Blocks.Step - 0.001f;
+        return Hides(blocks.SideFill(x, y, z, -dx, -dz)) || blocks.GroundAt(x, z) >= (y + 1) * Blocks.Step - 0.001f;
+    }
+
+    /// <summary>
+    /// A slab's or a stair's visible faces, box by box (each box is one step tall): the same little
+    /// squares as a whole block of the material, on the same 4×4 grid of its cell, or for glass a
+    /// pane within its rim on each face. A stair is its low slab, its high step, and the tread left
+    /// bare between them; a face on the cell's side is hidden like a whole block's half.
+    /// </summary>
+    private static void Shaped(MeshBuilder m, Blocks blocks, BlockPos p, Resource resource, BlockForm form)
+    {
+        const int top = 1 << 2, bottom = 1 << 3, all = 63;
+        bool glass = resource == Resource.Glass;
+        bool Hides(Resource? r) => r is { } material && (glass || material != Resource.Glass);
+        Span<Box> boxes = stackalloc Box[3];
+        Span<int> shown = stackalloc int[3];
+        int count = form.Boxes(p, boxes);
+        shown[0] = all;
+        if (count == 2)
+        {
+            // The tread: the top of the low slab where the high step does not stand.
+            var (fx, fz) = BlockForm.Toward(form.Facing);
+            var min = new Vector3(p.X + MathF.Max(-fx, 0) * 0.5f, boxes[0].Min.Y, p.Z + MathF.Max(-fz, 0) * 0.5f);
+            boxes[2] = new Box(min, new Vector3(min.X + (fx != 0 ? 0.5f : 1f), boxes[0].Max.Y, min.Z + (fz != 0 ? 0.5f : 1f)));
+            (shown[0], shown[1], shown[2]) = (all & ~top, all & ~bottom, top);
+            count = 3;
+        }
+
+        var cell = new Vector3(p.X + 0.5f, p.Bottom + 0.5f, p.Z + 0.5f);
+        const float size = Blocks.Size / Grid;
+        for (int b = 0; b < count; b++)
+        {
+            var box = boxes[b];
+            Vector3 center = (box.Min + box.Max) / 2, extent = (box.Max - box.Min) / 2;
+            float Half(Vector3 axis) => MathF.Abs(axis.X) * extent.X + MathF.Abs(axis.Y) * extent.Y + MathF.Abs(axis.Z) * extent.Z;
+            int step = (int)MathF.Round(box.Min.Y / Blocks.Step);
+            for (int f = 0; f < 6; f++)
+            {
+                if ((shown[b] >> f & 1) == 0) continue;
+                var (n, u, v) = Faces[f];
+                bool hidden;
+                if (f == 2) hidden = Hides(blocks.At(p with { Y = step + 1 }));
+                else if (f == 3) hidden = Hides(blocks.Under(p)) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
+                else
+                {
+                    // (The riser between the two steps is inside the cell: nothing covers it.)
+                    int dx = (int)n.X, dz = (int)n.Z;
+                    bool onSide = MathF.Abs(Vector3.Dot(center + n * Half(n) - cell, n) - 0.5f) < 0.01f;
+                    hidden = onSide && (Hides(blocks.SideFill(p.X + dx, step, p.Z + dz, -dx, -dz))
+                        || blocks.GroundAt(p.X + dx, p.Z + dz) >= (step + 1) * Blocks.Step - 0.001f);
+                }
+                if (hidden) continue;
+
+                var corner = center + n * Half(n) - u * Half(u) - v * Half(v);
+                float lengthU = 2 * Half(u), lengthV = 2 * Half(v);
+                if (glass)
+                {
+                    ReadOnlySpan<float> cutsU = [0, GlassBorder, lengthU - GlassBorder, lengthU], cutsV = [0, GlassBorder, lengthV - GlassBorder, lengthV];
+                    for (int j = 0; j < 3; j++)
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float glow = i == 1 && j == 1 ? 0f : GlassRim;
+                        var a = corner + u * cutsU[i] + v * cutsV[j];
+                        var c = corner + u * cutsU[i + 1] + v * cutsV[j + 1];
+                        m.Triangle(a, corner + u * cutsU[i + 1] + v * cutsV[j], c, GlassTint, glow);
+                        m.Triangle(a, c, corner + u * cutsU[i] + v * cutsV[j + 1], GlassTint, glow);
+                    }
+                    continue;
+                }
+                // Where the face's squares are on the cell's 4×4 grid, so the material's pattern goes on.
+                int i0 = (int)MathF.Round(Vector3.Dot(corner - cell, u) / size) + Grid / 2, j0 = (int)MathF.Round(Vector3.Dot(corner - cell, v) / size) + Grid / 2;
+                int columns = (int)MathF.Round(lengthU / size), rows = (int)MathF.Round(lengthV / size);
+                for (int j = j0; j < j0 + rows; j++)
+                for (int i = i0; i < i0 + columns; i++)
+                {
+                    float h = Hash(p.X * 7 + f * 131 + i * 17, p.Y * 13 + j * 29, p.Z * 11 + i * j);
+                    var (color, emissive) = Shade(resource, f is 2 or 3, i, j, h);
+                    var a = corner + u * ((i - i0) * size) + v * ((j - j0) * size);
+                    var c = a + u * size + v * size;
+                    m.Triangle(a, a + u * size, c, color, emissive);
+                    m.Triangle(a, c, a + v * size, color, emissive);
+                }
+            }
+        }
     }
 
     // A face is shown if any part of it is.
@@ -102,6 +189,7 @@ public sealed unsafe class BlockRenderer : IDisposable
 
     private static readonly Vector3 GlassTint = new(0.82f, 0.93f, 1.0f);
     private const float GlassBorder = 0.07f; // the frosted rim round each pane
+    private const float GlassRim = 0.22f;    // and how much it glows
 
     /// <summary>
     /// A glass block's visible faces: a clear pane within a frosted, faintly glowing rim. Where the
@@ -112,7 +200,7 @@ public sealed unsafe class BlockRenderer : IDisposable
     private static void GlassBlock(MeshBuilder m, Blocks blocks, BlockPos p)
     {
         var center = p.Center;
-        const float half = Blocks.Size / 2, b = GlassBorder, s = Blocks.Size, rim = 0.22f;
+        const float half = Blocks.Size / 2, b = GlassBorder, s = Blocks.Size, rim = GlassRim;
         // Each face as a 3×3 layout: the rim's strips and corners round the pane in the middle.
         // Rows split at mid-height too, so each half of a side face can be left out on its own.
         ReadOnlySpan<float> cuts = [0, b, s - b, s], rows = [0, b, s / 2, s - b, s];
@@ -125,7 +213,7 @@ public sealed unsafe class BlockRenderer : IDisposable
             {
                 var d = u * du + v * dv;
                 var q = new BlockPos(p.X + (int)d.X, p.Y + (int)d.Y * Blocks.Tall, p.Z + (int)d.Z);
-                return blocks.At(q) == Resource.Glass && !Covered(blocks, q, f, true);
+                return blocks.At(q) == Resource.Glass && blocks.FormAt(q).Shape == BlockShape.Cube && !Covered(blocks, q, f, true);
             }
             for (int j = 0; j < 4; j++)
             for (int i = 0; i < 3; i++)

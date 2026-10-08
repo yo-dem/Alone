@@ -138,6 +138,17 @@ non si ricava dal codice.
   L'8 ottobre 2026 l'utente ha fatto togliere dal gioco anche i camminatori ("gli zombie"),
   lasciando il modello nel codice (tornano solo con `ALONE_WALKERS=1`): le notti sono di nuovo
   senza nemici finché non si decide la direzione del progetto. Non rimetterli senza richiesta.
+- Direzione emersa dal brainstorming dell'8 ottobre 2026 (ancora da consolidare, l'utente era "nel
+  pallone"): gli piace trovare un posto, un villaggio, esplorarlo, trovarci storie e oggetti utili o
+  meno "che altrove non troverei", e una macchina grossa che volendo si fa muovere (nave,
+  mongolfiera). Riferimenti citati da lui: Fallout 3/4, Tomb Raider. I villaggi li immagina "come
+  dei lego", con tante forme per blocco da permettere belle architetture. Piano approvato a passi:
+  1) lastra e scala (fatto l'8 ottobre: tasto Q, la forma si vede in mano, ogni forma costa un
+  blocco; non ancora provato dall'utente); 2) pilastro, parete sottile, due o tre materiali nuovi
+  (intonaco, tegola, legno scuro); 3) salvare una costruzione come modello e piantare il primo
+  villaggio; 4) il cuneo per i tetti, se i gradoni non bastano. Chiedere prima di ogni passo.
+  Proposte mie non ancora confermate: villaggi abbandonati, la macchina come casa, gli oggetti
+  unici esposti a bordo.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

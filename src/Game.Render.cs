@@ -470,9 +470,22 @@ public sealed partial class Game
         _gl.DepthMask(true);
         _gl.Clear(ClearBufferMask.DepthBufferBit);
         _objectShader.Use();
-        _objectShader.Set("uModel", local * cameraToWorld);
         _objectShader.Set("uSnowless", 1f);
-        _objectRenderer.DrawItem(resource, _shownCount);
+        // A block shows the shape it will be placed in: its cube squashed into a slab, or into the
+        // two steps of a stair (the high one on the far side, as it will stand).
+        ReadOnlySpan<Matrix4x4> parts = !resource.IsPlaceable() || _shape == BlockShape.Cube ? [Matrix4x4.Identity]
+            : _shape == BlockShape.Slab ? [Matrix4x4.CreateScale(1f, 0.5f, 1f)]
+            : [Matrix4x4.CreateScale(1f, 0.5f, 1f) * Matrix4x4.CreateTranslation(0f, -0.25f, 0f),
+               Matrix4x4.CreateScale(1f, 0.5f, 0.5f) * Matrix4x4.CreateTranslation(0f, 0.25f, -0.25f)];
+        void DrawParts(ReadOnlySpan<Matrix4x4> parts, bool glass)
+        {
+            foreach (var part in parts)
+            {
+                _objectShader.Set("uModel", part * local * cameraToWorld);
+                _objectRenderer.DrawItem(resource, _shownCount, glass);
+            }
+        }
+        DrawParts(parts, glass: false);
         if (!_objectRenderer.HasGlass(resource))
         {
             _objectShader.Set("uSnowless", 0f);
@@ -482,9 +495,9 @@ public sealed partial class Game
         // Glass (the seed jar's, a glass block's panes) over the rest.
         _objectShader.Set("uGlass", 1f);
         BeginGlass();
-        _objectRenderer.DrawItem(resource, _shownCount, glass: true);
+        DrawParts(parts, glass: true);
         GlassBackFacesDone();
-        _objectRenderer.DrawItem(resource, _shownCount, glass: true);
+        DrawParts(parts, glass: true);
         EndGlass();
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);

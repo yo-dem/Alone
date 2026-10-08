@@ -85,6 +85,8 @@ public sealed partial class Game : IDisposable
     private const double ScrollMinInterval = 0.012;
     private double _lastScrollStepAt = double.NegativeInfinity;
     private Resource? Held => _inventory[_slot]?.Resource;
+    // The shape the blocks are placed in (Q goes round them); the block in hand shows it.
+    private BlockShape _shape;
 
     // What the player does with their hands (aiming, breaking, placing, sowing): made with each world.
     private Interaction _hands = null!;
@@ -230,6 +232,8 @@ public sealed partial class Game : IDisposable
         // ALONE_SLOT=seeds (or wood, stone, crystal, fruit...): starts with that material in hand.
         if (Enum.TryParse<Resource>(Environment.GetEnvironmentVariable("ALONE_SLOT"), true, out var inHand))
             _slot = Math.Max(Enumerable.Range(0, Inventory.SlotCount).FirstOrDefault(i => _inventory[i]?.Resource == inHand, -1), 0);
+        // ALONE_SHAPE=slab (or stair): starts placing blocks in that shape.
+        if (Enum.TryParse<BlockShape>(Environment.GetEnvironmentVariable("ALONE_SHAPE"), true, out var shape)) _shape = shape;
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
@@ -469,8 +473,9 @@ public sealed partial class Game : IDisposable
 
     /// <summary>
     /// Debug (ALONE_DEMO=1): a small block house a few metres ahead of the classic spawn: a 6×6 stone
-    /// floor, wooden walls three blocks high with a doorway and window openings, a flat wooden roof,
-    /// and a crystal block for a lamp.
+    /// floor, wooden walls three blocks high with a doorway and window openings, a wooden ceiling,
+    /// and a crystal block for a lamp. Slabs and stairs make the rest: two stairs up to the doorway,
+    /// a canopy of slabs over it, slab eaves all round and a hipped roof of stone stairs.
     /// </summary>
     private void BuildDemoHouse()
     {
@@ -494,6 +499,27 @@ public sealed partial class Game : IDisposable
             _blocks.Add(new BlockPos(x, floor + 4 * Blocks.Tall, z), Resource.Wood);
         }
         _blocks.Add(new BlockPos(x0 + 3, floor + Blocks.Tall, z0 + 3), Resource.Crystal);
+
+        // The doorstep and the canopy over it (slabs in the upper half of their cells).
+        for (int z = z0 + 2; z <= z0 + 3; z++) _blocks.Add(new BlockPos(x0 - 1, floor, z), Resource.Stone, new BlockForm(BlockShape.Stair, 0));
+        for (int z = z0 + 1; z <= z0 + 4; z++) _blocks.Add(new BlockPos(x0 - 1, floor + 3 * Blocks.Tall + 1, z), Resource.Wood, new BlockForm(BlockShape.Slab));
+        // Eaves: a ring of slabs round the ceiling, level with its top.
+        for (int x = x0 - 1; x <= x0 + size; x++)
+        for (int z = z0 - 1; z <= z0 + size; z++)
+            if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size)
+                _blocks.Add(new BlockPos(x, floor + 4 * Blocks.Tall + 1, z), Resource.Stone, new BlockForm(BlockShape.Slab));
+        // The roof: rings of stairs rising toward the middle, where the last four meet in a ridge.
+        for (int ring = 0; ring < size / 2; ring++)
+        {
+            int lo = ring, hi = size - 1 - ring, y = floor + (5 + ring) * Blocks.Tall;
+            for (int i = lo; i <= hi; i++)
+            for (int j = lo; j <= hi; j++)
+            {
+                if (i != lo && i != hi && j != lo && j != hi) continue;
+                int facing = i == lo ? 0 : i == hi ? 2 : j == lo ? 1 : 3;
+                _blocks.Add(new BlockPos(x0 + i, y, z0 + j), Resource.Stone, new BlockForm(BlockShape.Stair, facing));
+            }
+        }
     }
 
     /// <summary>Writes the inventory and the world's changes to the save file.</summary>
@@ -618,7 +644,7 @@ public sealed partial class Game : IDisposable
     /// <summary>Where the player looks and what they hold and press, for <see cref="Interaction"/>.</summary>
     private Hands HandsNow(bool playing, float dt = 0f) => new(_player.Eye, _player.LookDirection, _player.Position, Held, playing,
         Left: _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt,
-        Right: _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)), _time, dt);
+        Right: _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)), _time, dt, _shape);
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 
@@ -674,6 +700,9 @@ public sealed partial class Game : IDisposable
                 break;
             case Key.S when Ctrl:
                 _shotWanted = true;
+                break;
+            case Key.Q: // the next shape to build with: whole block, slab, stair
+                _shape = (BlockShape)(((int)_shape + 1) % Enum.GetValues<BlockShape>().Length);
                 break;
             case Key.F:
                 _player.Flying = !_player.Flying;

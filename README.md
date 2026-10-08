@@ -62,7 +62,9 @@ in Minecraft; ciò che si scava resta scavato. Più lontano il terreno le disegn
 Si costruisce con blocchi da 1 m, come in Minecraft, usando i cubetti raccolti: il tasto sinistro
 rompe, il destro posa. Il materiale scelto nell'inventario (legno, pietra, oppure cristallo, che fa
 un blocco di vetro viola luminoso che illumina di notte) va sulla faccia del blocco mirato, o sul
-terreno mirato. Per togliere un blocco lo si rompe come un albero, e torna
+terreno mirato. Col tasto Q il blocco cambia forma (intero, lastra da mezzo metro, scala a due gradini:
+si vede da quello che hai in mano): la scala sale nella direzione in cui guardi, la lastra contro un
+muro va nella metà, alta o bassa, che stai mirando; lastre e scale si salgono camminando. Per togliere un blocco lo si rompe come un albero, e torna
 nell'inventario. Sui blocchi si sale saltando, sotto ci si passa, contro un soffitto si batte la
 testa. Attorno ai blocchi l'erba e i fiori spariscono, e ricrescono piano quando li si toglie; sotto
 un tetto (un blocco sopra la testa) non entrano farfalle, lucciole, pioggia, neve né il bagliore
@@ -108,6 +110,7 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | T (tenuto) | Fai scorrere il tempo più veloce |
 | R (tenuto) | Fai scorrere il tempo all'indietro alla stessa velocità di T |
 | F | Attiva/disattiva il volo |
+| Q | Cambia la forma del blocco da posare: intero, lastra (mezzo blocco), scala |
 | Click sinistro | Tieni premuto per rompere alberi e palme (legno), cristalli (cubetti di cristallo), le guglie di roccia (pietra) e i blocchi, o per estirpare l'erba (semi d'erba) |
 | Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia); con un frutto in mano lo mangia (qualche morso) |
 | Rotella | Scegli la casella dell'inventario (il materiale in mano) |
