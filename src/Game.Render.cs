@@ -206,10 +206,14 @@ public sealed partial class Game
         _chickenRenderer.Draw(_chickenShader);
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
+        // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)
+        var inView = new Frustum(view * projection);
+        SetWorldUniforms(_blockShader, view * projection, eye, atmosphere, time);
+        _blockAtlas.Bind();
+        _blockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+        _blockRenderer.Draw(inView);
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
-        var inView = new Frustum(view * projection);
-        _blockRenderer.Draw(inView);
         _blockRenderer.DrawFar(_blocks, inView);
 
         // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
@@ -474,12 +478,22 @@ public sealed partial class Game
         _objectShader.Set("uSnowless", 1f);
         // A block shows the shape it will be placed in: its cube squashed into a slab, into a post,
         // or into the two boxes of a stair or a corbel (the half block on the far side, as it will stand).
+        // (A wedge in four thin steps, its corner in four shrinking squares: the hand has only cubes to show.)
         float up = _shape == BlockShape.Corbel ? -1f : 1f;
-        ReadOnlySpan<Matrix4x4> parts = !resource.IsPlaceable() || _shape == BlockShape.Cube ? [Matrix4x4.Identity]
-            : _shape == BlockShape.Slab ? [Matrix4x4.CreateScale(1f, 0.5f, 1f)]
-            : _shape == BlockShape.Post ? [Matrix4x4.CreateScale(0.5f, 1f, 0.5f)]
-            : [Matrix4x4.CreateScale(1f, 0.5f, 1f) * Matrix4x4.CreateTranslation(0f, -0.25f * up, 0f),
-               Matrix4x4.CreateScale(1f, 0.5f, 0.5f) * Matrix4x4.CreateTranslation(0f, 0.25f * up, -0.25f)];
+        static Matrix4x4 Part(float sx, float sy, float sz, float x, float y, float z) => Matrix4x4.CreateScale(sx, sy, sz) * Matrix4x4.CreateTranslation(x, y, z);
+        ReadOnlySpan<Matrix4x4> parts = !resource.IsPlaceable() ? [Matrix4x4.Identity] : _shape switch
+        {
+            BlockShape.Slab => [Part(1f, 0.5f, 1f, 0f, 0f, 0f)],
+            BlockShape.Post => [Part(0.5f, 1f, 0.5f, 0f, 0f, 0f)],
+            BlockShape.Pane => [Part(1f, 1f, 0.25f, 0f, 0f, 0f)],
+            BlockShape.Beam => [Part(1f, 0.5f, 0.5f, 0f, 0f, 0f)],
+            BlockShape.Stair or BlockShape.Corbel => [Part(1f, 0.5f, 1f, 0f, -0.25f * up, 0f), Part(1f, 0.5f, 0.5f, 0f, 0.25f * up, -0.25f)],
+            BlockShape.Wedge => [Part(1f, 0.25f, 1f, 0f, -0.375f, 0f), Part(1f, 0.25f, 0.75f, 0f, -0.125f, -0.125f),
+                Part(1f, 0.25f, 0.5f, 0f, 0.125f, -0.25f), Part(1f, 0.25f, 0.25f, 0f, 0.375f, -0.375f)],
+            BlockShape.WedgeCorner => [Part(1f, 0.25f, 1f, 0f, -0.375f, 0f), Part(0.75f, 0.25f, 0.75f, 0.125f, -0.125f, -0.125f),
+                Part(0.5f, 0.25f, 0.5f, 0.25f, 0.125f, -0.25f), Part(0.25f, 0.25f, 0.25f, 0.375f, 0.375f, -0.375f)],
+            _ => [Matrix4x4.Identity],
+        };
         void DrawParts(ReadOnlySpan<Matrix4x4> parts, bool glass)
         {
             foreach (var part in parts)

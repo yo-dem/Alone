@@ -16,15 +16,22 @@ public readonly record struct BlockPos(int X, int Y, int Z)
 /// <summary>
 /// The shapes a block of any material comes in: the whole cube, its lower half, a stair of two
 /// steps, a corbel (a stair upside down: a slab on top with half a block under one side, for
-/// brackets, arches, eaves, benches) and a post (a pillar half a metre thick in the middle of the cell).
+/// brackets, arches, eaves, benches), a post (a pillar half a metre thick in the middle of the cell),
+/// a pane (a wall a quarter of a metre thin through the middle of the cell: windows, shutters,
+/// the filling of a timber frame, set back from its posts), a beam (half a metre square, across
+/// the top of the cell: ceilings, lintels), a wedge (a slope half a metre thick rising a block in
+/// a block, hollow underneath: a roof's pitch) and a wedge corner (where two pitches meet at the corner of a hipped roof).
 /// </summary>
-public enum BlockShape { Cube, Slab, Stair, Corbel, Post }
+public enum BlockShape { Cube, Slab, Stair, Corbel, Post, Pane, Beam, Wedge, WedgeCorner }
 
 /// <summary>
-/// A block's shape and, for a stair or a corbel, the side its half block is on (<see cref="Facing"/>:
-/// 0 +x, 1 +z, 2 −x, 3 −z: a stair's high step, a corbel's bracket). Every shape is one or two boxes
-/// in the block's 1 m cell (<see cref="Boxes"/>): what is stood on, bumped into, aimed at and drawn
-/// all go by those boxes. A slab is one step tall, so it also sits in the upper half of a cell (a step up).
+/// A block's shape and the way it is turned (<see cref="Facing"/>: 0 +x, 1 +z, 2 −x, 3 −z: the
+/// side of a stair's high step, of a corbel's bracket, of a wedge's high edge; a wedge corner rises
+/// toward its facing and the next; a pane or a beam runs along x when it is even, along z when odd).
+/// Every shape is one or two boxes in the block's 1 m cell (<see cref="Boxes"/>): what is stood
+/// on, bumped into and aimed at all go by those boxes (a wedge counts as a stair, its corner as a
+/// slab), and so does what is drawn, but for the slopes. A slab is one step tall, so it also sits
+/// in the upper half of a cell (a step up).
 /// </summary>
 public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
 {
@@ -32,7 +39,7 @@ public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
     public int Steps => Shape == BlockShape.Slab ? 1 : Blocks.Tall;
 
     /// <summary>Whether the shape is turned one way or another (<see cref="Facing"/> counts).</summary>
-    public bool Turns => Shape is BlockShape.Stair or BlockShape.Corbel;
+    public bool Turns => Shape is not (BlockShape.Cube or BlockShape.Slab or BlockShape.Post);
 
     /// <summary>Whether the whole top (bottom) of the block's cell is covered: what sits right on it (hangs right under it) hides its face there.</summary>
     public bool FullTop => Shape is BlockShape.Cube or BlockShape.Slab or BlockShape.Corbel;
@@ -44,6 +51,7 @@ public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
         BlockShape.Cube or BlockShape.Slab => true,
         BlockShape.Stair => step == 0 || Toward(Facing) == (dx, dz),
         BlockShape.Corbel => step == 1 || Toward(Facing) == (dx, dz),
+        BlockShape.Wedge => step == 1 && Toward(Facing) == (dx, dz),
         _ => false,
     };
 
@@ -67,11 +75,28 @@ public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
             into[0] = new Box(new Vector3(x + 0.25f, y, z + 0.25f), new Vector3(x + 0.75f, y + Blocks.Size, z + 0.75f));
             return 1;
         }
-        // The slab: a stair's low step, or a corbel's top.
+        bool alongX = (Facing & 1) == 0;
+        if (Shape == BlockShape.Pane)
+        {
+            var thin = alongX ? new Vector3(0f, 0f, 0.375f) : new Vector3(0.375f, 0f, 0f);
+            into[0] = new Box(new Vector3(x, y, z) + thin, new Vector3(x + 1, y + Blocks.Size, z + 1) - thin);
+            return 1;
+        }
+        if (Shape == BlockShape.Beam)
+        {
+            var narrow = alongX ? new Vector3(0f, 0f, 0.25f) : new Vector3(0.25f, 0f, 0f);
+            into[0] = new Box(new Vector3(x, y + Blocks.Step, z) + narrow, new Vector3(x + 1, y + Blocks.Size, z + 1) - narrow);
+            return 1;
+        }
+        // The slab: a stair's low step (a wedge's lower half), or a corbel's top.
         float slab = Shape == BlockShape.Corbel ? y + Blocks.Step : y, half = Shape == BlockShape.Corbel ? y : y + Blocks.Step;
         into[0] = new Box(new Vector3(x, slab, z), new Vector3(x + 1, slab + Blocks.Step, z + 1));
-        if (Shape == BlockShape.Slab) return 1;
+        if (Shape is BlockShape.Slab or BlockShape.WedgeCorner) return 1;
         var (dx, dz) = Toward(Facing);
+        // (A wedge is half a metre thick, hollow under its high side: only the low half of its lower step is there.)
+        if (Shape == BlockShape.Wedge)
+            into[0] = new Box(new Vector3(x + MathF.Max(-dx, 0) * 0.5f, y, z + MathF.Max(-dz, 0) * 0.5f),
+                new Vector3(x + MathF.Max(-dx, 0) * 0.5f + (dx != 0 ? 0.5f : 1f), y + Blocks.Step, z + MathF.Max(-dz, 0) * 0.5f + (dz != 0 ? 0.5f : 1f)));
         // The half block (a stair's high step, a corbel's bracket): the half of the cell on the facing's side.
         var min = new Vector3(x + MathF.Max(dx, 0) * 0.5f, half, z + MathF.Max(dz, 0) * 0.5f);
         into[1] = new Box(min, min + new Vector3(dx != 0 ? 0.5f : 1f, Blocks.Step, dz != 0 ? 0.5f : 1f));
@@ -1034,15 +1059,16 @@ public sealed class Blocks
     /// (on the terrain tile's top, so it sits on it). Not where it would overlap a block, the player
     /// (<paramref name="feet"/>, a cylinder <paramref name="radius"/> × <paramref name="height"/>),
     /// a trunk (<paramref name="trunkIn"/>, a rectangle in xz) or where it would be buried.
-    /// The block is of the <paramref name="shape"/> asked for: a stair rises away from the player
-    /// (a corbel's bracket is on the far side too); a slab against the side of a block goes in the
+    /// The block is of the <paramref name="shape"/> asked for: a stair or a wedge rises away from
+    /// the player (a corbel's bracket is on the far side too), a pane or a beam goes across the view; a slab against the side of a block goes in the
     /// half of the cell aimed at, low or high.
     /// </summary>
     public BlockPlan? Plan(Vector3 eye, Vector3 look, float reach, Func<Vector2, Vector2, bool> trunkIn, Vector3 feet, float radius, float height,
         BlockShape shape = BlockShape.Cube)
     {
         var form = new BlockForm(shape);
-        if (form.Turns) form = form with { Facing = BlockForm.FacingOf(look.X, look.Z) };
+        // (A pane or a beam goes across the way one looks, like a wall or a lintel ahead.)
+        if (form.Turns) form = form with { Facing = BlockForm.FacingOf(look.X, look.Z) + (shape is BlockShape.Pane or BlockShape.Beam ? 1 : 0) };
         var hit = Raycast(eye, look, reach);
         bool groundHit = _terrain.Raycast(eye, look, reach, out var ground);
         BlockPos p;

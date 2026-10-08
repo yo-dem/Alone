@@ -158,6 +158,15 @@ non si ricava dal codice.
   millisecondo a fotogramma quando è tutto in vista (da ridurre disegnando ogni faccia come un
   solo quadrato). Restano da fare: storie e oggetti nelle case, parete sottile, cuneo, salvare una
   costruzione fatta in gioco come modello.
+  Sempre l'8 ottobre l'utente ha chiesto: più tipi di blocco se il metro limita, diversi materiali,
+  cura ("pavimenti con piastrelle o legni diversi da quelli per il soffitto, armonia nelle
+  costruzioni, maggiore risoluzione per le texture"). Fatto: ogni faccia porta il disegno del suo
+  materiale a 16 texel per metro (prima erano 4 quadratini), nove forme (in più parete sottile,
+  trave, falda e angolo di falda), sette materiali in più (mattoni, pietra squadrata, selciato,
+  piastrelle, parquet, ardesia, legno dipinto), villaggio rifatto con un solo modo di costruire
+  (basamento in pietra, telaio scuro con intonaco arretrato, tetti a falda vera, tegole sulle case
+  e ardesia sul resto, persiane verde acqua, pavimenti diversi dai soffitti). **Da giudicare
+  dall'utente.** Cura e armonia sono il metro: meglio pochi edifici rifiniti che tanti generici.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

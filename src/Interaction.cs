@@ -38,17 +38,16 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
     private static readonly (Vector3, Vector3) WoodChips = (new(0.42f, 0.29f, 0.26f), new(0.27f, 0.18f, 0.19f));
     private static readonly (Vector3, Vector3) StoneChips = (new(0.52f, 0.48f, 0.56f), new(0.40f, 0.37f, 0.46f));
     private static readonly (Vector3, Vector3) CrystalChips = (new(0.75f, 0.55f, 1.0f), new(0.45f, 0.85f, 1.0f));
-    private static readonly (Vector3, Vector3) PlasterChips = (new(0.86f, 0.80f, 0.74f), new(0.66f, 0.60f, 0.58f));
-    private static readonly (Vector3, Vector3) TileChips = (new(0.70f, 0.33f, 0.30f), new(0.48f, 0.22f, 0.24f));
-    private static readonly (Vector3, Vector3) PlankChips = (new(0.36f, 0.25f, 0.26f), new(0.22f, 0.15f, 0.18f));
     private static float BreakSeconds(Resource r) => r switch
     {
-        Resource.Wood or Resource.Planks => 0.45f, Resource.Stone => 0.6f, Resource.Tile => 0.5f, Resource.Plaster => 0.4f, _ => 0.35f,
+        Resource.Stone or Resource.Masonry or Resource.Cobble or Resource.Brick => 0.6f, Resource.Glass or Resource.Crystal => 0.35f,
+        Resource.Plaster => 0.4f, Resource.Tile or Resource.Slate or Resource.Ceramic => 0.5f, _ => 0.45f,
     };
+    // (The villages' materials: chips of the mean colour of their picture, and a darker one.)
     private static (Vector3, Vector3) ChipsOf(Resource r) => r switch
     {
         Resource.Wood => WoodChips, Resource.Stone => StoneChips, Resource.Glass => (TreeModels.GlassChip, TreeModels.GlassChip2),
-        Resource.Plaster => PlasterChips, Resource.Tile => TileChips, Resource.Planks => PlankChips, _ => CrystalChips,
+        Resource.Crystal => CrystalChips, _ => (BlockPatterns.Average(r), BlockPatterns.Average(r) * 0.7f),
     };
 
     // Tearing up grass: the whole terrain tile aimed at is torn up almost at once, for good

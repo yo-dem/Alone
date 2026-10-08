@@ -5,23 +5,26 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// Draws the placed blocks with the object shader (identity model, world-space vertices, into the
-/// shadow map too): one mesh per chunk of <see cref="Blocks.ChunkSize"/>² columns, rebuilt only when
-/// a block in or next to it changes, with only the faces not covered by a neighbour. Each face is a
-/// 4×4 grid of little squares shaded like the material cubes (<see cref="ItemMeshes"/>): bark with
-/// rings on the ends for wood, speckled lilac grey for stone, glowing violet glass for crystal.
-/// The natural stone of the rock spires is the terrain's sandstone with its strata, in a coarser
-/// 2×2 grid (spires are big: this keeps their meshes light); a block of a vein keeps the 4×4 grid,
-/// half its squares nuggets (<see cref="Vein"/>: cold pale glass, or glowing violet crystal in violet-stained rock). Glass blocks go into a second mesh per
-/// chunk, drawn in the see-through pass (<see cref="DrawGlass"/>, not into the shadow map): a clear
-/// pane in each face within a slightly frosted, faintly glowing border, so a wall of glass reads as
-/// panes; glass hides no face of the blocks behind it, and faces between glass blocks are left out.
-/// Slabs and stairs (<see cref="BlockForm"/>) are drawn box by box (<see cref="Shaped"/>) with the
-/// same little squares, so a material looks the same in every shape.
+/// Draws the blocks (into the shadow map too): one mesh per chunk of <see cref="Blocks.ChunkSize"/>²
+/// columns, rebuilt only when a block in or next to it changes, with only the faces not covered by
+/// a neighbour. A placed block's face is one square carrying its material's picture
+/// (<see cref="BlockPatterns"/>, 16 texels to the metre, looked up by the block shader in
+/// <see cref="BlockAtlas"/>); the shapes that are not whole cubes (<see cref="BlockForm"/>) are drawn
+/// box by box with the part of the picture where each face lies in its cell, so a material looks
+/// the same in every shape, and the sloping ones (wedges) as slopes.
+/// The natural stone of the rock spires is the terrain's sandstone with its strata, in plain
+/// colours: a 2×2 grid of squares a face (spires are big: this keeps their meshes light); a block
+/// of a vein has a 4×4 grid, half its squares nuggets (<see cref="Vein"/>: cold pale glass, or
+/// glowing violet crystal in violet-stained rock), and so has glowstone. Glass blocks go into a
+/// second mesh per chunk, drawn in the see-through pass (<see cref="DrawGlass"/>, not into the
+/// shadow map): a clear pane in each face within a slightly frosted, faintly glowing border, so a
+/// wall of glass reads as panes; glass hides no face of the blocks behind it, and faces between
+/// glass blocks are left out.
 /// </summary>
 public sealed unsafe class BlockRenderer : IDisposable
 {
-    private const int FloatsPerVertex = 10;
+    private const int FloatsPerVertex = 10; // glass and the far spires: the object layout
+    private const int BlockFloats = 13;     // the blocks: the same, then u, v and the picture's layer (−1: plain colour)
     private const int Grid = 4;        // squares per face side
     private const int NaturalGrid = 2; // the same for the rock of the spires
 
@@ -37,36 +40,76 @@ public sealed unsafe class BlockRenderer : IDisposable
     {
         foreach (var chunk in blocks.TakeDirtyChunks())
         {
-            var m = new MeshBuilder();
+            var m = new BlockMesh();
             var glass = new MeshBuilder();
             foreach (var (p, resource) in blocks.InChunk(chunk))
             {
-                bool isGlass = resource == Resource.Glass;
                 var form = blocks.FormAt(p);
-                if (form.Shape != BlockShape.Cube) Shaped(isGlass ? glass : m, blocks, p, resource, form);
-                else if (isGlass) GlassBlock(glass, blocks, p);
-                else Block(m, p, resource, blocks.IsNatural(p), blocks.VeinAt(p), (face, half) => !Covered(blocks, p, face, half, false), blocks.GlowstoneAt(p));
+                if (blocks.IsNatural(p)) Block(m, p, blocks.VeinAt(p), (face, half) => !Covered(blocks, p, face, half, false), blocks.GlowstoneAt(p));
+                else if (form.Shape != BlockShape.Cube) Shaped(m, glass, blocks, p, resource, form);
+                else if (resource == Resource.Glass) GlassBlock(glass, blocks, p);
+                else Cube(m, blocks, p, resource);
             }
-            Store(_chunks, chunk, m.Vertices);
-            Store(_glassChunks, chunk, glass.Vertices);
+            Store(_chunks, chunk, m.Vertices, BlockFloats);
+            Store(_glassChunks, chunk, glass.Vertices, FloatsPerVertex);
         }
     }
 
-    private void Store<TKey>(Dictionary<TKey, (uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> chunks, TKey chunk, List<float> vertices) where TKey : notnull
+    /// <summary>
+    /// A chunk's mesh in the making, in the blocks' vertex layout: plain coloured triangles (the
+    /// natural rock) and triangles carrying a material's picture.
+    /// </summary>
+    private sealed class BlockMesh
+    {
+        public readonly List<float> Vertices = new();
+
+        private void Vertex(Vector3 p, Vector3 normal, Vector3 color, float emissive, Vector2 t, float layer)
+        {
+            Vertices.Add(p.X); Vertices.Add(p.Y); Vertices.Add(p.Z);
+            Vertices.Add(normal.X); Vertices.Add(normal.Y); Vertices.Add(normal.Z);
+            Vertices.Add(color.X); Vertices.Add(color.Y); Vertices.Add(color.Z);
+            Vertices.Add(emissive);
+            Vertices.Add(t.X); Vertices.Add(t.Y); Vertices.Add(layer);
+        }
+
+        public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 color, float emissive = 0f)
+        {
+            var normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            Vertex(a, normal, color, emissive, default, -1f);
+            Vertex(b, normal, color, emissive, default, -1f);
+            Vertex(c, normal, color, emissive, default, -1f);
+        }
+
+        public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc, int layer)
+        {
+            var normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            Vertex(a, normal, Vector3.One, 0f, ta, layer);
+            Vertex(b, normal, Vector3.One, 0f, tb, layer);
+            Vertex(c, normal, Vector3.One, 0f, tc, layer);
+        }
+
+        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, int layer)
+        {
+            Triangle(a, b, c, ta, tb, tc, layer);
+            Triangle(a, c, d, ta, tc, td, layer);
+        }
+    }
+
+    private void Store<TKey>(Dictionary<TKey, (uint Vao, uint Vbo, int Count, Vector3 Min, Vector3 Max)> chunks, TKey chunk, List<float> vertices, int floats) where TKey : notnull
     {
         if (!chunks.TryGetValue(chunk, out var buffers))
         {
             if (vertices.Count == 0) return;
-            var (vao, vbo) = CreateBuffers();
+            var (vao, vbo) = CreateBuffers(floats);
             buffers = (vao, vbo, 0, default, default);
         }
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        for (int i = 0; i < vertices.Count; i += FloatsPerVertex)
+        for (int i = 0; i < vertices.Count; i += floats)
         {
             var p = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
             (min, max) = (Vector3.Min(min, p), Vector3.Max(max, p));
         }
-        chunks[chunk] = buffers with { Count = Upload(buffers.Vbo, vertices), Min = min, Max = max };
+        chunks[chunk] = buffers with { Count = Upload(buffers.Vbo, vertices, floats), Min = min, Max = max };
     }
 
     /// <summary>The glass blocks, for the see-through pass (those in <paramref name="view"/>, if given).</summary>
@@ -102,34 +145,42 @@ public sealed unsafe class BlockRenderer : IDisposable
         return Hides(blocks.SideFill(x, y, z, -dx, -dz)) || blocks.GroundAt(x, z) >= (y + 1) * Blocks.Step - 0.001f;
     }
 
-    /// <summary>
-    /// The visible faces of a block that is not a whole cube, box by box: the same little squares
-    /// as a whole block of the material, on the same 4×4 grid of its cell, or for glass a pane
-    /// within its rim on each face. A stair is its low slab, its high step, and the tread left bare
-    /// between them (a corbel the same upside down); a face on the cell's side is hidden like a
-    /// whole block's half. A post touches no side.
-    /// </summary>
-    private static void Shaped(MeshBuilder m, Blocks blocks, BlockPos p, Resource resource, BlockForm form)
+    /// <summary>A whole block of a material: its visible faces, each one square of its picture (a side face half hidden, the other half).</summary>
+    private static void Cube(BlockMesh m, Blocks blocks, BlockPos p, Resource resource)
     {
-        const int top = 1 << 2, bottom = 1 << 3, all = 63;
+        var center = p.Center;
+        const float half = Blocks.Size / 2;
+        for (int f = 0; f < 6; f++)
+        {
+            bool lower = !Covered(blocks, p, f, 0, false), upper = !Covered(blocks, p, f, 1, false);
+            if (!lower && !upper) continue;
+            var (n, u, v) = Faces[f];
+            float v0 = lower ? 0f : 0.5f, v1 = upper ? 1f : 0.5f; // (v is up on the sides)
+            var corner = center + n * half - u * half - v * half;
+            m.Quad(corner + v * v0, corner + u + v * v0, corner + u + v * v1, corner + v * v1,
+                new Vector2(0, v0), new Vector2(1, v0), new Vector2(1, v1), new Vector2(0, v1), BlockPatterns.Layer(resource, f is 2 or 3));
+        }
+    }
+
+    /// <summary>
+    /// The visible faces of a block that is not a whole cube, box by box, each face with the part
+    /// of the material's picture where it lies in its cell (the top of a stair turned so its rows
+    /// run across the step: roofs of stairs keep their courses level); for glass, a pane within its
+    /// rim on each face. A face on the cell's side, top or bottom is hidden by what wholly covers it
+    /// there, like a whole block's. Wedges are drawn as slopes (<see cref="Sloped"/>).
+    /// </summary>
+    private static void Shaped(BlockMesh m, MeshBuilder glassMesh, Blocks blocks, BlockPos p, Resource resource, BlockForm form)
+    {
         bool glass = resource == Resource.Glass;
         bool Hides(Resource? r) => r is { } material && (glass || material != Resource.Glass);
-        Span<Box> boxes = stackalloc Box[3];
-        Span<int> shown = stackalloc int[3];
-        int count = form.Boxes(p, boxes);
-        shown[0] = all;
-        if (count == 2)
+        if (!glass && form.Shape is BlockShape.Wedge or BlockShape.WedgeCorner)
         {
-            // The slab's face toward the half block, where that does not cover it: a stair's tread, a corbel's soffit.
-            var (fx, fz) = BlockForm.Toward(form.Facing);
-            var min = new Vector3(p.X + MathF.Max(-fx, 0) * 0.5f, boxes[0].Min.Y, p.Z + MathF.Max(-fz, 0) * 0.5f);
-            boxes[2] = new Box(min, new Vector3(min.X + (fx != 0 ? 0.5f : 1f), boxes[0].Max.Y, min.Z + (fz != 0 ? 0.5f : 1f)));
-            (shown[0], shown[1], shown[2]) = form.Shape == BlockShape.Stair ? (all & ~top, all & ~bottom, top) : (all & ~bottom, all & ~top, bottom);
-            count = 3;
+            Sloped(m, blocks, p, resource, form);
+            return;
         }
-
+        Span<Box> boxes = stackalloc Box[2];
+        int count = form.Boxes(p, boxes);
         var cell = new Vector3(p.X + 0.5f, p.Bottom + 0.5f, p.Z + 0.5f);
-        const float size = Blocks.Size / Grid;
         for (int b = 0; b < count; b++)
         {
             var box = boxes[b];
@@ -138,18 +189,18 @@ public sealed unsafe class BlockRenderer : IDisposable
             int step = (int)MathF.Round(box.Min.Y / Blocks.Step), above = (int)MathF.Round(box.Max.Y / Blocks.Step);
             for (int f = 0; f < 6; f++)
             {
-                if ((shown[b] >> f & 1) == 0) continue;
                 var (n, u, v) = Faces[f];
                 bool hidden;
                 if (f == 2) hidden = Hides(blocks.Above(p.X, above, p.Z));
                 else if (f == 3) hidden = Hides(blocks.Under(p with { Y = step })) || blocks.GroundAt(p.X, p.Z) >= box.Min.Y;
                 else
                 {
-                    // (The riser between the two steps is inside the cell: nothing covers it; nor a post's sides.)
+                    // Only a face on the cell's side can be covered, and only if every step of it is.
                     int dx = (int)n.X, dz = (int)n.Z;
-                    bool onSide = above == step + 1 && MathF.Abs(Vector3.Dot(center + n * Half(n) - cell, n) - 0.5f) < 0.01f;
-                    hidden = onSide && (Hides(blocks.SideFill(p.X + dx, step, p.Z + dz, -dx, -dz))
-                        || blocks.GroundAt(p.X + dx, p.Z + dz) >= (step + 1) * Blocks.Step - 0.001f);
+                    hidden = MathF.Abs(Vector3.Dot(center + n * Half(n) - cell, n) - 0.5f) < 0.01f;
+                    for (int at = step; hidden && at < above; at++)
+                        hidden = Hides(blocks.SideFill(p.X + dx, at, p.Z + dz, -dx, -dz))
+                            || blocks.GroundAt(p.X + dx, p.Z + dz) >= (at + 1) * Blocks.Step - 0.001f;
                 }
                 if (hidden) continue;
 
@@ -162,28 +213,80 @@ public sealed unsafe class BlockRenderer : IDisposable
                     for (int i = 0; i < 3; i++)
                     {
                         float glow = i == 1 && j == 1 ? 0f : GlassRim;
-                        var a = corner + u * cutsU[i] + v * cutsV[j];
-                        var c = corner + u * cutsU[i + 1] + v * cutsV[j + 1];
-                        m.Triangle(a, corner + u * cutsU[i + 1] + v * cutsV[j], c, GlassTint, glow);
-                        m.Triangle(a, c, corner + u * cutsU[i] + v * cutsV[j + 1], GlassTint, glow);
+                        var ga = corner + u * cutsU[i] + v * cutsV[j];
+                        var gc = corner + u * cutsU[i + 1] + v * cutsV[j + 1];
+                        glassMesh.Triangle(ga, corner + u * cutsU[i + 1] + v * cutsV[j], gc, GlassTint, glow);
+                        glassMesh.Triangle(ga, gc, corner + u * cutsU[i] + v * cutsV[j + 1], GlassTint, glow);
                     }
                     continue;
                 }
-                // Where the face's squares are on the cell's 4×4 grid, so the material's pattern goes on.
-                int i0 = (int)MathF.Round(Vector3.Dot(corner - cell, u) / size) + Grid / 2, j0 = (int)MathF.Round(Vector3.Dot(corner - cell, v) / size) + Grid / 2;
-                int columns = (int)MathF.Round(lengthU / size), rows = (int)MathF.Round(lengthV / size);
-                for (int j = j0; j < j0 + rows; j++)
-                for (int i = i0; i < i0 + columns; i++)
+                // Where the face lies in its cell, along its own axes.
+                float u0 = Vector3.Dot(corner - cell, u) + 0.5f, v0 = Vector3.Dot(corner - cell, v) + 0.5f;
+                bool turned = f == 2 && form.Shape == BlockShape.Stair;
+                Vector2 T(float tu, float tv) => !turned ? new Vector2(tu, tv) : (form.Facing & 3) switch
                 {
-                    float h = Hash(p.X * 7 + f * 131 + i * 17, p.Y * 13 + j * 29, p.Z * 11 + i * j);
-                    var (color, emissive) = Shade(resource, f is 2 or 3, i, j, h);
-                    var a = corner + u * ((i - i0) * size) + v * ((j - j0) * size);
-                    var c = a + u * size + v * size;
-                    m.Triangle(a, a + u * size, c, color, emissive);
-                    m.Triangle(a, c, a + v * size, color, emissive);
-                }
+                    0 => new Vector2(tv, tu), 1 => new Vector2(tu, 1f - tv), 2 => new Vector2(tv, 1f - tu), _ => new Vector2(tu, tv),
+                };
+                m.Quad(corner, corner + u * lengthU, corner + u * lengthU + v * lengthV, corner + v * lengthV,
+                    T(u0, v0), T(u0 + lengthU, v0), T(u0 + lengthU, v0 + lengthV), T(u0, v0 + lengthV), BlockPatterns.Layer(resource, f is 2 or 3));
             }
         }
+    }
+
+    /// <summary>
+    /// A wedge (a slope rising a block in a block toward its facing: a roof's pitch) or a wedge
+    /// corner (where two pitches meet at the corner of a hipped roof, rising toward its facing and
+    /// the next): half a metre thick, measured upright, so from below it is a sloping soffit too.
+    /// The slopes carry the picture with its rows running level across them. The shape is written
+    /// rising toward +x (and +z) and turned.
+    /// </summary>
+    private static void Sloped(BlockMesh m, Blocks blocks, BlockPos p, Resource resource, BlockForm form)
+    {
+        bool Hides(Resource? r) => r is { } material && material != Resource.Glass;
+        var origin = new Vector3(p.X, p.Bottom, p.Z);
+        int turn = form.Facing & 3;
+        Vector3 P(float x, float y, float z)
+        {
+            for (int i = 0; i < turn; i++) (x, z) = (1f - z, x);
+            return origin + new Vector3(x, y, z);
+        }
+        static Vector2 T(float u, float v) => new(u, v);
+        // Whether the upright back (the upper half of the side toward a facing) is against something that covers it.
+        bool Covered(int facing)
+        {
+            var (dx, dz) = BlockForm.Toward(facing);
+            return Hides(blocks.SideFill(p.X + dx, p.Y + 1, p.Z + dz, -dx, -dz));
+        }
+        int side = BlockPatterns.Layer(resource, false), top = BlockPatterns.Layer(resource, true);
+        const float t = 0.5f; // how thick the slope is
+        bool grounded = Hides(blocks.Under(p)) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
+        if (form.Shape == BlockShape.Wedge)
+        {
+            // In section: (0,0) up to (1,1), down the back to (1,1−t), and the soffit back to (t,0).
+            m.Quad(P(0, 0, 0), P(0, 0, 1), P(1, 1, 1), P(1, 1, 0), T(0, 0), T(1, 0), T(1, 1), T(0, 1), top);
+            m.Quad(P(t, 0, 0), P(1, 1 - t, 0), P(1, 1 - t, 1), P(t, 0, 1), T(0, t), T(0, 1), T(1, 1), T(1, t), top);
+            if (!grounded) m.Quad(P(0, 0, 0), P(t, 0, 0), P(t, 0, 1), P(0, 0, 1), T(0, 0), T(t, 0), T(t, 1), T(0, 1), top);
+            if (!Covered(turn)) m.Quad(P(1, 1 - t, 0), P(1, 1, 0), P(1, 1, 1), P(1, 1 - t, 1), T(0, 1 - t), T(0, 1), T(1, 1), T(1, 1 - t), side);
+            m.Triangle(P(0, 0, 0), P(1, 1, 0), P(1, 1 - t, 0), T(0, 0), T(1, 1), T(1, 1 - t), side);
+            m.Triangle(P(0, 0, 0), P(1, 1 - t, 0), P(t, 0, 0), T(0, 0), T(1, 1 - t), T(t, 0), side);
+            m.Triangle(P(0, 0, 1), P(t, 0, 1), P(1, 1 - t, 1), T(0, 0), T(t, 0), T(1, 1 - t), side);
+            m.Triangle(P(0, 0, 1), P(1, 1 - t, 1), P(1, 1, 1), T(0, 0), T(1, 1 - t), T(1, 1), side);
+            return;
+        }
+        // The corner: the two slopes, their soffits, the flat rim under the low sides, the two upright ends.
+        m.Triangle(P(0, 0, 0), P(0, 0, 1), P(1, 1, 1), T(0, 0), T(1, 0), T(1, 1), top);
+        m.Triangle(P(0, 0, 0), P(1, 1, 1), P(1, 0, 0), T(0, 0), T(1, 1), T(1, 0), top);
+        m.Triangle(P(t, 0, t), P(1, 1 - t, 1), P(t, 0, 1), T(t, t), T(1, 1), T(1, t), top);
+        m.Triangle(P(t, 0, t), P(1, 0, t), P(1, 1 - t, 1), T(t, t), T(1, t), T(1, 1), top);
+        if (!grounded)
+        {
+            m.Quad(P(0, 0, 0), P(t, 0, 0), P(t, 0, 1), P(0, 0, 1), T(0, 0), T(t, 0), T(t, 1), T(0, 1), top);
+            m.Quad(P(t, 0, 0), P(1, 0, 0), P(1, 0, t), P(t, 0, t), T(t, 0), T(1, 0), T(1, t), T(t, t), top);
+        }
+        m.Triangle(P(1, 0, 0), P(1, 1, 1), P(1, 1 - t, 1), T(0, 0), T(1, 1), T(1, 1 - t), side);
+        m.Triangle(P(1, 0, 0), P(1, 1 - t, 1), P(1, 0, t), T(0, 0), T(1, 1 - t), T(t, 0), side);
+        m.Triangle(P(0, 0, 1), P(t, 0, 1), P(1, 1 - t, 1), T(0, 0), T(t, 0), T(1, 1 - t), side);
+        m.Triangle(P(0, 0, 1), P(1, 1 - t, 1), P(1, 1, 1), T(0, 0), T(1, 1 - t), T(1, 1), side);
     }
 
     // A face is shown if any part of it is.
@@ -251,20 +354,15 @@ public sealed unsafe class BlockRenderer : IDisposable
         (Vector3.UnitZ, Vector3.UnitX, Vector3.UnitY), (-Vector3.UnitZ, -Vector3.UnitX, Vector3.UnitY),
     ];
 
-    private static readonly Vector3 Bark = new(0.34f, 0.23f, 0.21f);
-    private static readonly Vector3 WoodLight = new(0.70f, 0.52f, 0.38f), WoodDark = new(0.56f, 0.40f, 0.30f);
-    private static readonly Vector3 Stone = new(0.54f, 0.50f, 0.58f);
-    // The villages' materials: pale plaster, warm tiles in courses, dark boards.
-    public static readonly Vector3 Plaster = new(0.86f, 0.80f, 0.74f), Tile = new(0.60f, 0.29f, 0.30f), Planks = new(0.36f, 0.25f, 0.26f);
     // The terrain's rock (TerrainShaders: `rock`), dark and light strata.
     private static readonly Vector3 RockDark = new(0.30f, 0.23f, 0.36f), RockLight = new(0.46f, 0.35f, 0.50f);
 
-    /// <summary>A block's visible faces, each a grid of little shaded squares.</summary>
-    private static void Block(MeshBuilder m, BlockPos p, Resource resource, bool natural, Resource? vein, Func<int, int, bool> visible, int? glowstone = null)
+    /// <summary>A natural block's visible faces (the spires' rock, a vein, glowstone), each a grid of little shaded squares.</summary>
+    private static void Block(BlockMesh m, BlockPos p, Resource? vein, Func<int, int, bool> visible, int? glowstone = null)
     {
         var center = p.Center;
         const float half = Blocks.Size / 2;
-        int grid = natural && vein is null && glowstone is null ? NaturalGrid : Grid; // veins and glowstone in the fine grid: their nuggets and cracks are small
+        int grid = vein is null && glowstone is null ? NaturalGrid : Grid; // veins and glowstone in the fine grid: their nuggets and cracks are small
         float size = Blocks.Size / grid;
         // The spires' strata: bands a couple of metres tall, wavering around the spire.
         float strata = 0.5f + 0.5f * MathF.Sin(p.Bottom * 0.45f + 0.6f * MathF.Sin(p.X * 0.11f) + 0.6f * MathF.Sin(p.Z * 0.13f));
@@ -272,7 +370,6 @@ public sealed unsafe class BlockRenderer : IDisposable
         {
             if (!visible(f, 0) && !visible(f, 1)) continue;
             var (n, u, v) = Faces[f];
-            bool end = f is 2 or 3; // the top and bottom (the log's rings)
             var corner = center + n * half - u * half - v * half;
             for (int j = 0; j < grid; j++)
             for (int i = 0; i < grid; i++)
@@ -281,7 +378,6 @@ public sealed unsafe class BlockRenderer : IDisposable
                 float h = Hash(p.X * 7 + f * 131 + i * 17, p.Y * 13 + j * 29, p.Z * 11 + i * j);
                 var rock = Vector3.Lerp(RockDark, RockLight, 0.3f + 0.45f * strata) * (0.86f + 0.22f * h) * (f == 2 ? 1.08f : 1f);
                 var (color, emissive) = glowstone is { } glow ? Glowstone(Blocks.GlowstoneColors[glow], i, j, f, p)
-                    : !natural ? Shade(resource, end, i, j, h)
                     : vein is { } ore ? Vein(ore, rock, Hash(p.X * 5 + f * 97 + i * 31, p.Y * 19 + j * 43, p.Z * 3 + i * 7 + j), h)
                     : (rock, 0f);
                 var a = corner + u * (i * size) + v * (j * size);
@@ -323,37 +419,6 @@ public sealed unsafe class BlockRenderer : IDisposable
         return (Vector3.Lerp(GlowstoneRock, light * 0.4f, near ? 0.35f : 0.1f), near ? 0.25f : 0.06f);
     }
 
-    private static (Vector3 Color, float Emissive) Shade(Resource resource, bool end, int i, int j, float h)
-    {
-        switch (resource)
-        {
-            case Resource.Wood:
-            {
-                // Rings on the ends (the outer ring is bark), bark with vertical grain on the sides.
-                int ring = Math.Max(Math.Abs(2 * i - 3), Math.Abs(2 * j - 3)); // 1 in the middle, 3 at the rim
-                if (end && ring < 3) return ((ring == 1 ? WoodLight : WoodDark) * (0.93f + 0.12f * h), 0f);
-                return (Bark * (0.8f + 0.35f * h) * (i % 2 == 0 ? 1f : 0.88f), 0f);
-            }
-            case Resource.Stone:
-                return (Stone * (h < 0.12f ? 0.7f : 0.82f + 0.3f * h), 0f);
-            case Resource.Plaster:
-                // Smooth, with a worn patch here and there.
-                return (Plaster * (h < 0.07f ? 0.86f : 0.95f + 0.08f * h), 0f);
-            case Resource.Tile:
-                // Courses: every other row in shadow, each tile a little off its neighbours.
-                return (Tile * (j % 2 == 0 ? 1.05f : 0.78f) * (0.8f + 0.36f * h), 0f);
-            case Resource.Planks:
-                // Boards two squares wide, a dark joint between them (running up the sides).
-                return (Planks * (end ? (j % 2 == 0 ? 1f : 0.82f) : (i % 2 == 0 ? 1f : 0.82f)) * (0.88f + 0.2f * h), 0f);
-            default:
-            {
-                // Violet glass, brighter toward the middle of each face.
-                int rim = Math.Max(Math.Abs(2 * i - 3), Math.Abs(2 * j - 3));
-                return (Blocks.CrystalLight * (rim == 3 ? 0.75f : 1f) * (0.9f + 0.2f * h), rim == 3 ? 0.55f : 0.8f);
-            }
-        }
-    }
-
     // ---- Far spires ------------------------------------------------------------------------
     // Beyond the blocks Blocks lays (Blocks.SpireRadius), each spire within the view is drawn as the
     // very same blocks (Blocks.SpireLayout: columns, dug blocks, veins), one plain quad per visible
@@ -373,7 +438,7 @@ public sealed unsafe class BlockRenderer : IDisposable
         for (int i = 0; i < FarUploadsPerFrame && _farDone.TryDequeue(out var done); i++)
         {
             _farBuilding.Remove(done.Key);
-            Store(_far, done.Key, done.Vertices);
+            Store(_far, done.Key, done.Vertices, FloatsPerVertex);
         }
 
         var at = new Vector2(camera.X, camera.Z);
@@ -477,12 +542,17 @@ public sealed unsafe class BlockRenderer : IDisposable
         }
     }
 
-    private (uint, uint) CreateBuffers()
+    private (uint, uint) CreateBuffers(int floats)
     {
         uint vao = _gl.GenVertexArray(), vbo = _gl.GenBuffer();
         _gl.BindVertexArray(vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
-        uint stride = FloatsPerVertex * sizeof(float);
+        uint stride = (uint)floats * sizeof(float);
+        if (floats == BlockFloats)
+        {
+            _gl.VertexAttribPointer(4, 3, VertexAttribPointerType.Float, false, stride, (void*)(10 * sizeof(float)));
+            _gl.EnableVertexAttribArray(4);
+        }
         _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, stride, (void*)0);
         _gl.EnableVertexAttribArray(0);
         _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride, (void*)(3 * sizeof(float)));
@@ -495,13 +565,13 @@ public sealed unsafe class BlockRenderer : IDisposable
         return (vao, vbo);
     }
 
-    private int Upload(uint vbo, List<float> vertices)
+    private int Upload(uint vbo, List<float> vertices, int floats)
     {
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
         var data = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(vertices);
         fixed (float* p = data)
             _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.DynamicDraw);
-        return data.Length / FloatsPerVertex;
+        return data.Length / floats;
     }
 
     public void Dispose()

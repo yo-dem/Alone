@@ -472,6 +472,24 @@ static class Checks
             && blocks.Above(post.X, deck, post.Z) is null && blocks.Above(stair.X, deck, stair.Z) == Resource.Stone
             && blocks.Under(corbel with { Y = deck + 2 }) == Resource.Planks && blocks.Under(stair with { Y = deck + 2 }) is null, "le facce coperte da mensola e palo");
 
+        // A pane is a thin wall through the middle of its cell, a beam a bar under its top; a wedge is
+        // walked up like a stair and hollow under its high side.
+        var pane = new BlockPos(x0 + 12, deck, z0 + 4);
+        var beam = new BlockPos(x0 + 10, deck, z0 + 4);
+        var wedge = new BlockPos(x0 + 8, deck, z0 + 4);
+        Require(blocks.Add(pane, Resource.Plaster, new BlockForm(BlockShape.Pane, 0)) && blocks.Add(beam, Resource.Planks, new BlockForm(BlockShape.Beam, 1))
+            && blocks.Add(wedge, Resource.Slate, new BlockForm(BlockShape.Wedge, 0)), "parete sottile, trave e falda");
+        bool In(BlockPos p, float x, float y, float z) => blocks.Inside(new Vector3(p.X + x, Metres(deck) + y, p.Z + z));
+        Require(In(pane, 0.1f, 0.9f, 0.5f) && !In(pane, 0.5f, 0.5f, 0.2f) && !In(pane, 0.5f, 0.5f, 0.8f), "la parete sottile non è sottile");
+        Require(In(beam, 0.5f, 0.75f, 0.1f) && !In(beam, 0.5f, 0.25f, 0.5f) && !In(beam, 0.1f, 0.75f, 0.5f), "la trave non sta sotto il soffitto");
+        Require(In(wedge, 0.25f, 0.25f, 0.5f) && In(wedge, 0.75f, 0.75f, 0.5f) && !In(wedge, 0.75f, 0.25f, 0.5f) && !In(wedge, 0.25f, 0.75f, 0.5f), "la falda non è una falda");
+        Near(Top(wedge.X + 0.75f, wedge.Z + 0.5f, Metres(deck + 1) + 0.55f), Metres(deck + 2), 1e-4f, "in cima alla falda");
+        Require(blocks.SideFill(wedge.X, deck + 1, wedge.Z, 1, 0) == Resource.Slate && blocks.SideFill(wedge.X, deck, wedge.Z, 1, 0) is null
+            && blocks.SideFill(pane.X, deck, pane.Z, 1, 0) is null && blocks.Above(wedge.X, deck, wedge.Z) is null, "le facce coperte da falda e parete");
+        // Looking along x, a pane goes across the view (it runs along z), a wedge rises away.
+        Require(Aimed(Before(0.75f), Vector3.UnitX, BlockShape.Pane).Form == new BlockForm(BlockShape.Pane, 1)
+            && Aimed(Before(0.75f), Vector3.UnitX, BlockShape.Wedge).Form == new BlockForm(BlockShape.Wedge, 0), "parete e falda non seguono lo sguardo");
+
         // Saved and loaded with their shapes.
         var again = new Blocks(terrain);
         again.Load(blocks.Save());
@@ -488,6 +506,23 @@ static class Checks
         Require(village.Blocks.Count > 1000 && Vector2.Distance(village.Center, start) < 250f, $"villaggio di {village.Blocks.Count} blocchi");
         Require(Village.Near(terrain, start)!.Blocks.SequenceEqual(village.Blocks), "lo stesso seme dà un altro villaggio");
         Require(village.Blocks.Count(b => b.Form.Shape != BlockShape.Cube) > 300, "un villaggio di soli cubi");
+        Require(village.Blocks.Select(b => b.Form.Shape).Distinct().Count() == Enum.GetValues<BlockShape>().Length, "il villaggio non usa tutte le forme");
+        Require(village.Blocks.Select(b => b.Resource).Distinct().Count() >= 11, "il villaggio ha pochi materiali");
+
+        // Every material it is made of has its picture: sixteen texels a side, the same every time, none left blank.
+        foreach (var material in village.Blocks.Select(b => b.Resource).Distinct().Where(r => r != Resource.Glass))
+        for (int end = 0; end < 2; end++)
+        for (int y = 0; y < BlockPatterns.Size; y++)
+        for (int x = 0; x < BlockPatterns.Size; x++)
+        {
+            var (color, glow) = BlockPatterns.Texel(material, end == 1, x, y);
+            Require(color == BlockPatterns.Texel(material, end == 1, x, y).Color && color != new Vector3(1f, 0f, 1f)
+                && MathF.Min(color.X, MathF.Min(color.Y, color.Z)) >= 0f && MathF.Max(color.X, MathF.Max(color.Y, color.Z)) <= 1.2f && glow is >= 0f and <= 1f,
+                $"il disegno di {material} in ({x}, {y}): {color}");
+        }
+        Require(Enum.GetValues<Resource>().Select(r => BlockPatterns.Layer(r, false)).Concat(Enum.GetValues<Resource>().Select(r => BlockPatterns.Layer(r, true)))
+            .Distinct().Count() == BlockPatterns.Layers, "due disegni nello stesso strato");
+        Require(Inventory.Names.Length == Enum.GetValues<Resource>().Length, "un materiale senza nome");
 
         // Laid whole (no block of it in another's way), on dry ground, and not saved.
         var blocks = new Blocks(terrain);

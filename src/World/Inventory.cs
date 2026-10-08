@@ -12,7 +12,14 @@ public enum Resource
     Fruit,   // glowing fruit shaken down from some trees and shrubs: eaten (not a block)
     Plaster, // pale lime plaster: the walls of the villages' houses (found there, by taking them apart)
     Tile,    // warm roof tiles in courses: the villages' roofs
-    Planks,  // dark sawn boards: beams, frames, floors and doors of the villages
+    Planks,  // dark sawn boards: beams, frames, ceilings of the villages
+    Brick,   // bricks in pale mortar: chimneys, footings, lower floors
+    Masonry, // dressed stone in courses: towers, piers, footings
+    Cobble,  // rounded stones close set: paving, ground floors, porches
+    Ceramic, // floor tiles, cream and terracotta in a chequer
+    Parquet, // pale narrow floorboards: the floors of the rooms
+    Slate,   // blue-grey roof slates: the roofs of towers and halls
+    Painted, // boards painted teal, worn: shutters and doors
 }
 
 public static class Resources
@@ -22,6 +29,9 @@ public static class Resources
 
     /// <summary>Whether a material is built with: placed in the world as a block (seeds are sown, fruit is eaten).</summary>
     public static bool IsPlaceable(this Resource resource) => !resource.IsSeeds() && resource != Resource.Fruit;
+
+    /// <summary>Whether a material is one the player starts with a stock of while building is being tried out (the rest is found: in the villages, on the trees).</summary>
+    public static bool IsStarter(this Resource resource) => resource <= Resource.ReedSeeds;
 
     /// <summary>How much of a material one slot holds: a jar of seeds holds <see cref="JarSize"/>; the rest has no limit.</summary>
     public static int StackLimit(this Resource resource) => resource.IsSeeds() ? JarSize : int.MaxValue;
@@ -42,7 +52,7 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi"];
+    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi", "Mattoni", "Pietra squadrata", "Selciato", "Piastrelle", "Parquet", "Ardesia", "Legno dipinto"];
     public const int SlotCount = 8;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];

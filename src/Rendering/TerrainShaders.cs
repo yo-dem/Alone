@@ -1681,4 +1681,73 @@ public static class TerrainShaders
             FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * vEmissive);
         }
         """;
+
+    // ---- Blocks --------------------------------------------------------------------------
+
+    /// <summary>
+    /// The blocks (world-space vertices): the object layout, then where the vertex is in its
+    /// material's picture and which picture (a layer of <c>uBlockAtlas</c>; under 0: none, the
+    /// vertex colour alone, as for the rock of the spires). Drawn with <see cref="BlockFragment"/>.
+    /// </summary>
+    public const string BlockVertex = """
+        #version 330 core
+        layout(location = 0) in vec3 aPos;
+        layout(location = 1) in vec3 aNormal;
+        layout(location = 2) in vec3 aColor;
+        layout(location = 3) in float aEmissive;
+        layout(location = 4) in vec3 aPicture; // u, v, layer
+
+        uniform mat4 uViewProj;
+
+        out vec3 vWorldPos;
+        out vec3 vNormal;
+        out vec3 vColor;
+        out float vEmissive;
+        out vec3 vPicture;
+
+        void main()
+        {
+            vWorldPos = aPos;
+            vNormal = aNormal;
+            vColor = aColor;
+            vEmissive = aEmissive;
+            vPicture = aPicture;
+            gl_Position = uViewProj * vec4(aPos, 1.0);
+        }
+        """;
+
+    /// <summary>
+    /// The blocks, lit like every object: the material's picture (colour, and glow in alpha) where
+    /// the vertex names one, crisp texel by texel up close.
+    /// </summary>
+    public const string BlockFragment = FragmentHeader + """
+
+        in vec3 vWorldPos;
+        in vec3 vNormal;
+        in vec3 vColor;
+        in float vEmissive;
+        in vec3 vPicture;
+
+        uniform sampler2DArray uBlockAtlas;
+
+        out vec4 FragColor;
+
+        void main()
+        {
+            vec3 n = normalize(vNormal);
+            vec3 base = vColor;
+            float glow = vEmissive;
+            if (vPicture.z > -0.5)
+            {
+                vec4 texel = texture(uBlockAtlas, vec3(vPicture.xy, floor(vPicture.z + 0.5)));
+                base *= texel.rgb;
+                glow = texel.a;
+            }
+            vec3 albedo = mix(base, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - glow));
+            vec3 color = litColor(albedo, vWorldPos, n, 0.0);
+            // Glowing parts shine with their own colour, brighter at night.
+            color = mix(color, base * mix(1.4, 2.2, uNight), glow);
+            FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * glow);
+        }
+        """;
 }

@@ -78,15 +78,6 @@ internal static class ItemMeshes
                 Voxels(m, (_, _, _, h) => (stone * (h < 0.15f ? 0.7f : 0.82f + 0.3f * h), 0f));
                 break;
             }
-            case Resource.Plaster:
-                Voxels(m, (_, _, _, h) => (BlockRenderer.Plaster * (h < 0.07f ? 0.86f : 0.95f + 0.08f * h), 0f));
-                break;
-            case Resource.Tile:
-                Voxels(m, (_, y, _, h) => (BlockRenderer.Tile * (y % 2 == 0 ? 0.78f : 1.05f) * (0.8f + 0.36f * h), 0f));
-                break;
-            case Resource.Planks:
-                Voxels(m, (x, _, z, h) => (BlockRenderer.Planks * ((x + z) % 2 == 0 ? 1f : 0.82f) * (0.88f + 0.2f * h), 0f));
-                break;
             case Resource.Seeds:
                 Seeds(m, GrassSeeds);
                 break;
@@ -127,7 +118,7 @@ internal static class ItemMeshes
                 m.Box(FruitLeaf.Min, FruitLeaf.Max, new Vector3(0.2f, 0.75f, 0.66f), 0.3f);
                 break;
             }
-            default:
+            case Resource.Crystal:
             {
                 // The crystal block as it is placed: violet glass glowing brighter toward the middle
                 // of each face (like BlockRenderer's crystal).
@@ -136,6 +127,15 @@ internal static class ItemMeshes
                     bool rim = (x == 0 || x == 3 ? 1 : 0) + (y == 0 || y == 3 ? 1 : 0) + (z == 0 || z == 3 ? 1 : 0) >= 2;
                     return (Blocks.CrystalLight * (rim ? 0.75f : 1f) * (0.9f + 0.2f * h), rim ? 0.55f : 0.8f);
                 });
+                break;
+            }
+            default:
+            {
+                // The villages' materials: their picture (BlockPatterns) in little cubes, four texels to each.
+                const int s = BlockPatterns.Size / 4;
+                Voxels(m, (x, y, z, _) => y is 0 or 3 && x is 1 or 2 && z is 1 or 2
+                    ? BlockPatterns.Mean(resource, true, x * s, z * s, s)
+                    : BlockPatterns.Mean(resource, false, (x is 0 or 3 ? z : x) * s, y * s, s));
                 break;
             }
         }

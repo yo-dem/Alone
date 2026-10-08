@@ -8,7 +8,12 @@ namespace Alone.World;
 /// portico, a house whose upper floor juts out on brackets, a cottage with a chimney, a hut, a
 /// roofed gate and a few lanterns. It is made of the same blocks the player builds with, in all
 /// their shapes (<see cref="BlockShape"/>), so it can be walked through, climbed, lived in and
-/// taken apart. Everything comes from the terrain and the place: each building stands on its own
+/// taken apart. One way of building runs through it all, so the houses belong together: footings
+/// of dressed stone or brick, a dark timber frame with thin panes of pale plaster and glass set
+/// back between its posts, a plate of boards on top, pitched roofs of wedges with deep eaves
+/// (warm tiles on the houses, blue slate on the tower, the hall and the small things), teal
+/// shutters; inside, floors that are not the ceilings (parquet, chequered tiles, cobbles under
+/// dark boards and beams). Everything comes from the terrain and the place: each building stands on its own
 /// stone footing, following the slope, with steps down from its door. Pure rules: the blocks are
 /// handed to <see cref="World.Blocks.Lay"/>.
 /// </summary>
@@ -28,8 +33,9 @@ public sealed class Village
     /// <summary>Whether (x, z) is on the village's ground (kept clear of trees).</summary>
     public bool Contains(float x, float z) => Vector2.DistanceSquared(new Vector2(x, z), Center) < Radius * Radius;
 
-    private const Resource Stone = Resource.Stone, Plaster = Resource.Plaster, Planks = Resource.Planks, Tile = Resource.Tile,
-        Glass = Resource.Glass, Crystal = Resource.Crystal;
+    private const Resource Plaster = Resource.Plaster, Planks = Resource.Planks, Tile = Resource.Tile, Glass = Resource.Glass,
+        Crystal = Resource.Crystal, Brick = Resource.Brick, Masonry = Resource.Masonry, Cobble = Resource.Cobble,
+        Ceramic = Resource.Ceramic, Parquet = Resource.Parquet, Slate = Resource.Slate, Painted = Resource.Painted;
 
     /// <summary>
     /// The village nearest a world's starting place: on the most level dry ground from
@@ -79,7 +85,7 @@ public sealed class Village
         Frame At(int x, int z, int turn, int x0, int x1, int z0, int z1) => new(terrain, plan, cx + x, cz + z, turn, x0, x1, z0, z1);
 
         // Round the square, each front toward the well (a frame's front looks toward its −z).
-        Well(At(-1, -1, 0, 0, 2, 0, 2));
+        Well(At(-2, -2, 0, 0, 4, 0, 4));
         Tower(At(-2, 12, 0, 0, 4, 0, 4));
         Cottage(At(3, -12, 2, 0, 6, 0, 5));
         Hall(At(14, 5, 3, 0, 10, -2, 5));
@@ -95,38 +101,45 @@ public sealed class Village
     // In a frame, x runs along the front, z into the building, and levels are metres above the floor
     // (level 0 stands on it; the floor's own blocks are level −1).
 
-    /// <summary>A covered well: a stone kerb, four posts, a little hipped roof; something glows down in it.</summary>
+    /// <summary>
+    /// The well, on a small paved base: a kerb of dressed stone, four posts, a little hipped roof
+    /// of slate; something glows down in it.
+    /// </summary>
     private static void Well(Frame f)
     {
-        f.Foundation(0, 2, 0, 2, Stone);
-        for (int x = 0; x <= 2; x++)
-        for (int z = 0; z <= 2; z++)
-            if (x != 1 || z != 1) f.Cube(x, -1, z, Stone);
-        f.Slab(1, -1, 1, Crystal);
-        foreach (int x in (int[])[0, 2])
-        foreach (int z in (int[])[0, 2])
-            for (int level = 0; level <= 2; level++) f.Post(x, level, z, Planks);
-        f.Hip(-1, 3, -1, 3, 2, Planks);
+        f.Foundation(0, 4, 0, 4, Masonry);
+        f.Fill(0, 4, -1, -1, 0, 4, Cobble);
+        for (int x = 1; x <= 3; x++)
+        for (int z = 1; z <= 3; z++)
+            if (x != 2 || z != 2) f.Cube(x, 0, z, Masonry);
+        f.Clear(2, -1, 2);
+        f.Slab(2, -1, 2, Crystal);
+        foreach (int x in (int[])[1, 3])
+        foreach (int z in (int[])[1, 3])
+            for (int level = 1; level <= 2; level++) f.Post(x, level, z, Planks);
+        var (peak, raised) = f.Hip(0, 4, 0, 4, 2, Slate);
+        f.Post(2, peak, 2, Planks, raised);
     }
 
     /// <summary>
-    /// The bell tower: five by five of stone, a winding stair round a newel up to a platform that
-    /// juts out on corbels, an open belfry of posts with a crystal in the middle, a tall hipped roof.
+    /// The bell tower: five by five of dressed stone, a winding stair round a newel up to a
+    /// platform that juts out on corbels, an open belfry of posts with a crystal in the middle, a
+    /// tall hipped roof of slate.
     /// </summary>
     private static void Tower(Frame f)
     {
         const int top = 8; // the platform's level
-        f.Foundation(0, 4, 0, 4, Stone);
-        f.Fill(0, 4, -1, -1, 0, 4, Stone);
-        f.Walls(0, 4, 0, 4, 0, top - 1, (_, _, _) => Stone);
+        f.Foundation(0, 4, 0, 4, Masonry);
+        f.Floor(0, 4, 0, 4, Cobble, Masonry);
+        f.Walls(0, 4, 0, 4, 0, top - 1, (_, _, _) => Masonry);
         f.Clear(2, 0, 0);
         f.Clear(2, 1, 0);
         f.Doorstep(2, 0);
         // Slit windows, climbing with the stair.
-        f.Cube(4, 2, 2, Glass);
-        f.Cube(2, 4, 4, Glass);
-        f.Cube(0, 5, 2, Glass);
-        f.Cube(2, 6, 0, Glass);
+        f.Pane(4, 2, 2, Glass, alongX: false);
+        f.Pane(2, 4, 4, Glass, alongX: true);
+        f.Pane(0, 5, 2, Glass, alongX: false);
+        f.Pane(2, 6, 0, Glass, alongX: true);
 
         // The stair: one block up at each cell round the newel, each stair facing the way it is climbed.
         (int X, int Z, int Facing)[] round = [(3, 1, 0), (3, 2, 1), (3, 3, 1), (2, 3, 2), (1, 3, 2), (1, 2, 3), (1, 1, 3), (2, 1, 0)];
@@ -135,16 +148,16 @@ public sealed class Village
             var (x, z, facing) = round[level % round.Length];
             f.Stair(x, level, z, Planks, facing);
         }
-        for (int level = 0; level < top; level++) f.Post(2, level, 2, Stone);
+        for (int level = 0; level < top; level++) f.Post(2, level, 2, Masonry);
 
         // The platform, a block wider all round, on corbels; open where the stair comes up.
         for (int x = -1; x <= 5; x++)
         for (int z = -1; z <= 5; z++)
         {
             bool ring = x is -1 or 5 || z is -1 or 5;
-            if (ring) f.Corbel(x, top - 1, z, Stone, x == -1 ? 0 : x == 5 ? 2 : z == -1 ? 1 : 3);
+            if (ring) f.Corbel(x, top - 1, z, Masonry, x == -1 ? 0 : x == 5 ? 2 : z == -1 ? 1 : 3);
             bool stairwell = (x, z) is (3, 1) or (2, 1) or (1, 1);
-            if (!stairwell) f.Cube(x, top, z, Stone);
+            if (!stairwell) f.Cube(x, top, z, ring ? Masonry : Cobble);
         }
 
         // The belfry: posts at the corners and the middle of each side, a low parapet between, the crystal.
@@ -153,7 +166,7 @@ public sealed class Village
         {
             if (x is not (-1 or 5) && z is not (-1 or 5)) continue;
             bool post = x is -1 or 2 or 5 && z is -1 or 2 or 5;
-            if (!post) f.Slab(x, top + 1, z, Stone);
+            if (!post) f.Slab(x, top + 1, z, Masonry);
             else
             {
                 f.Post(x, top + 1, z, Planks);
@@ -161,70 +174,82 @@ public sealed class Village
             }
         }
         f.Cube(2, top + 1, 2, Crystal);
-        int peak = f.Hip(-2, 6, -2, 6, top + 2, Tile);
-        f.Post(2, peak, 2, Stone, raised: true);
+        var (peak, raised) = f.Hip(-2, 6, -2, 6, top + 2, Slate);
+        f.Post(2, peak, 2, Masonry, raised);
+        f.Post(2, peak + 1, 2, Masonry, raised);
     }
 
     /// <summary>
-    /// A cottage: a stone footing, a dark timber frame filled with plaster, a tiled roof with its
-    /// eaves over the door and board gables, a stone chimney; a bed, a table and a lamp left inside.
+    /// A cottage: a brick footing, a dark frame filled with plaster, a tiled roof with deep eaves
+    /// and plastered gables, a brick chimney; inside, parquet under a ceiling of dark boards on a
+    /// beam, a bed, a table and a lamp.
     /// </summary>
     private static void Cottage(Frame f)
     {
-        f.Foundation(0, 6, 0, 5, Stone);
-        f.Fill(0, 6, -1, -1, 0, 5, Planks);
-        f.Walls(0, 6, 0, 5, 0, 2, (x, z, level) =>
-            level == 2 || (x % 3 == 0 && z is 0 or 5) ? Planks : Plaster);
+        f.Foundation(0, 6, 0, 5, Masonry);
+        f.Floor(0, 6, 0, 5, Parquet, Masonry);
+        f.Walls(0, 6, 0, 5, 0, 0, (_, _, _) => Brick);
+        f.Framed(0, 6, 0, 5, 1, 2, Planks, (x, z) => x == 3 && z == 0, (x, z, level) => level == 1 && (x, z) is
+            (1, 0) or (2, 0) or (5, 0) or (2, 5) or (4, 5) or (0, 2) or (0, 3) or (6, 2) ? Glass : Plaster);
+        f.Walls(0, 6, 0, 5, 3, 3, (_, _, _) => Planks);
         f.Clear(4, 0, 0);
         f.Clear(4, 1, 0);
+        f.Pane(4, 2, 0, Painted, alongX: true); // a painted board over the door
         f.Doorstep(4, 0);
-        foreach (var (x, z) in ((int, int)[])[(1, 0), (2, 0), (5, 0), (1, 5), (2, 5), (4, 5), (0, 2), (0, 3), (6, 2)]) f.Cube(x, 1, z, Glass);
 
-        f.Gable(ridgeAlongX: true, -1, 6, -1, 7, 3, Tile);
-        foreach (int x in (int[])[0, 6])
-        {
-            f.GableWall(ridgeAlongX: true, -1, 6, x, 3, Planks);
-            f.Cube(x, 3, 2, Glass);
-            f.Cube(x, 3, 3, Glass);
-        }
-        // The chimney, through the roof.
-        for (int level = 0; level <= 5; level++) f.Cube(5, level, 4, Stone);
-        f.Post(5, 6, 4, Tile);
+        f.Ceiling(1, 5, 1, 4, 3, Planks);
+        for (int z = 1; z <= 4; z++) f.Beam(3, 2, z, Planks, alongX: false);
+        f.Gable(ridgeAlongX: true, -1, 6, -1, 7, 4, Tile);
+        foreach (int x in (int[])[0, 6]) f.GableWall(ridgeAlongX: true, -1, 6, x, 4, Plaster);
+        // The chimney, through the ceiling and the roof.
+        for (int level = 0; level <= 6; level++) f.Cube(5, level, 4, Brick);
+        f.Post(5, 7, 4, Brick);
 
         f.Slab(1, 0, 4, Plaster); // the bed, under its blanket
-        f.Slab(2, 0, 4, Tile);
-        f.Corbel(2, 0, 2, Planks, 2); // the table
-        f.Post(1, 0, 1, Crystal);     // the lamp
+        f.Slab(2, 0, 4, Painted);
+        f.Corbel(1, 0, 1, Planks, 2); // the table
+        f.Post(5, 0, 1, Crystal);     // the lamp
     }
 
     /// <summary>
-    /// A house of two floors: the lower of stone, the upper of timber and plaster jutting out over
-    /// the door on a row of brackets, its gable to the square; a stair inside.
+    /// A house of two floors: the lower of brick, the upper of timber and plaster jutting out over
+    /// the door on a row of brackets, shutters at its windows, its gable to the square; a stair
+    /// inside, cobbles downstairs and parquet above, each under its own ceiling of boards.
     /// </summary>
     private static void JettiedHouse(Frame f)
     {
-        f.Foundation(0, 5, 0, 6, Stone);
-        f.Fill(0, 5, -1, -1, 0, 6, Stone);
-        f.Walls(0, 5, 0, 6, 0, 2, (_, _, _) => Stone);
+        f.Foundation(0, 5, 0, 6, Masonry);
+        f.Floor(0, 5, 0, 6, Cobble, Masonry);
+        f.Walls(0, 5, 0, 6, 0, 2, (_, _, _) => Brick);
         f.Clear(2, 0, 0);
         f.Clear(2, 1, 0);
         f.Doorstep(2, 0);
-        foreach (var (x, z) in ((int, int)[])[(4, 0), (0, 2), (0, 4), (5, 5), (2, 6), (3, 6)]) f.Cube(x, 1, z, Glass);
+        foreach (var (x, z) in ((int, int)[])[(4, 0), (2, 6), (3, 6)]) f.Pane(x, 1, z, Glass, alongX: true);
+        foreach (var (x, z) in ((int, int)[])[(0, 2), (0, 4), (5, 5)]) f.Pane(x, 1, z, Glass, alongX: false);
 
-        // The upper floor, a block out over the front, on brackets.
+        // The upper floor, a block out over the front on brackets: a rim of beams, and inside it
+        // boards underneath (the ceiling downstairs) and parquet on top.
         for (int x = 0; x <= 5; x++) f.Corbel(x, 2, -1, Planks, 1);
-        f.Fill(0, 5, 3, 3, -1, 6, Planks);
-        f.Walls(0, 5, -1, 6, 4, 6, (x, z, level) =>
-            level == 6 || (x is 0 or 5 && z is -1 or 3 or 6) ? Planks : Plaster);
-        foreach (int x in (int[])[1, 2, 3, 4]) f.Cube(x, 5, -1, Glass);
-        foreach (int x in (int[])[0, 5])
-        foreach (int z in (int[])[1, 5])
-            f.Cube(x, 5, z, Glass);
+        for (int x = 0; x <= 5; x++)
+        for (int z = -1; z <= 6; z++)
+        {
+            if (x is 0 or 5 || z is -1 or 6) f.Cube(x, 3, z, Planks);
+            else
+            {
+                f.Slab(x, 3, z, Planks);
+                f.Slab(x, 3, z, Parquet, upper: true);
+            }
+        }
+        f.Framed(0, 5, -1, 6, 4, 5, Planks, (x, z) => x is 0 or 5 && z == 3, (x, z, level) =>
+            level == 5 && ((z == -1 && x is 2 or 3) || (x is 0 or 5 && z is 1 or 5)) ? Glass
+            : level == 5 && z == -1 && x is 1 or 4 ? Painted : Plaster);
+        f.Walls(0, 5, -1, 6, 6, 6, (_, _, _) => Planks);
+        f.Ceiling(1, 4, 0, 5, 6, Planks);
 
         f.Gable(ridgeAlongX: false, -1, 6, -2, 7, 7, Tile);
         foreach (int z in (int[])[-1, 6]) f.GableWall(ridgeAlongX: false, -1, 6, z, 7, Plaster);
-        f.Cube(2, 7, -1, Glass);
-        f.Cube(3, 7, -1, Glass);
+        f.Cube(2, 8, -1, Planks);
+        f.Cube(3, 8, -1, Planks);
 
         // The stair up, along the side wall, through an opening in the floor.
         for (int i = 0; i <= 3; i++)
@@ -234,43 +259,35 @@ public sealed class Village
         }
         f.Corbel(1, 0, 4, Planks, 2); // a table downstairs
         f.Slab(1, 4, 5, Plaster);     // a bed upstairs
-        f.Slab(2, 4, 5, Tile);
+        f.Slab(2, 4, 5, Painted);
         f.Post(1, 4, 0, Crystal);     // and a lamp at the window
     }
 
     /// <summary>
-    /// The hall: a long room under a tiled roof that comes down low over a portico of posts along
-    /// the front, with benches under it; a long table inside, a lamp at each end.
+    /// The hall: a long room under a slate roof that comes down low over a portico of posts along
+    /// the front, with benches under it; tall windows with shutters, a chequered floor, a ceiling of
+    /// boards on beams, a long table, a lamp at each end.
     /// </summary>
     private static void Hall(Frame f)
     {
-        f.Foundation(0, 10, -2, 5, Stone);
-        f.Fill(0, 10, -1, -1, -2, -1, Stone);
-        f.Fill(0, 10, -1, -1, 0, 5, Planks);
-        f.Walls(0, 10, 0, 5, 0, 3, (x, z, level) =>
-            level == 3 || (x is 0 or 3 or 7 or 10 && z is 0 or 5) ? Planks : level == 0 ? Stone : Plaster);
+        f.Foundation(0, 10, -2, 5, Masonry);
+        f.Fill(0, 10, -1, -1, -2, -1, Cobble);
+        f.Floor(0, 10, 0, 5, Ceramic, Masonry);
+        f.Walls(0, 10, 0, 5, 0, 0, (_, _, _) => Masonry);
+        f.Framed(0, 10, 0, 5, 1, 2, Planks, (x, z) => x is 3 or 7 && z is 0 or 5, (x, z, level) =>
+            (z == 0 && x is 1 or 4 or 6 or 9) || (z == 5 && x is 2 or 5 or 8) || (level == 2 && x is 0 or 10 && z is 2 or 3) ? Glass
+            : z == 0 && x is 2 or 8 ? Painted : Plaster);
+        f.Walls(0, 10, 0, 5, 3, 3, (_, _, _) => Planks);
         f.Clear(5, 0, 0);
         f.Clear(5, 1, 0);
-        foreach (int x in (int[])[1, 9])
-        {
-            f.Cube(x, 1, 0, Glass);
-            f.Cube(x, 2, 0, Glass);
-        }
-        foreach (var (x, z) in ((int, int)[])[(4, 0), (6, 0), (0, 2), (0, 3), (10, 2), (10, 3)]) f.Cube(x, 2, z, Glass);
-        foreach (int x in (int[])[2, 5, 8])
-        {
-            f.Cube(x, 1, 5, Glass);
-            f.Cube(x, 2, 5, Glass);
-        }
+        f.Pane(5, 2, 0, Glass, alongX: true); // a light over the door
 
+        f.Ceiling(1, 9, 1, 4, 3, Planks);
+        foreach (int x in (int[])[2, 5, 8])
+            for (int z = 1; z <= 4; z++) f.Beam(x, 2, z, Planks, alongX: false);
         // The roof: its front slope goes on a row lower, onto the posts of the portico.
-        f.Gable(ridgeAlongX: true, -1, 6, -1, 11, 4, Tile, lower: 1);
-        foreach (int x in (int[])[0, 10])
-        {
-            f.GableWall(ridgeAlongX: true, -1, 6, x, 4, Planks);
-            f.Cube(x, 4, 2, Glass);
-            f.Cube(x, 4, 3, Glass);
-        }
+        f.Gable(ridgeAlongX: true, -1, 6, -1, 11, 4, Slate, lower: 1);
+        foreach (int x in (int[])[0, 10]) f.GableWall(ridgeAlongX: true, -1, 6, x, 4, Plaster);
         for (int x = 0; x <= 10; x += 2)
         {
             f.Post(x, 0, -2, Planks);
@@ -284,51 +301,52 @@ public sealed class Village
         f.Post(9, 0, 4, Crystal);
     }
 
-    /// <summary>A hut: one room under a hipped roof.</summary>
+    /// <summary>A hut: one room of posts and plaster on cobbles, under a hipped roof of slate.</summary>
     private static void Hut(Frame f)
     {
-        f.Foundation(0, 4, 0, 4, Stone);
-        f.Fill(0, 4, -1, -1, 0, 4, Planks);
-        f.Walls(0, 4, 0, 4, 0, 2, (x, z, level) =>
-            x is 0 or 4 && z is 0 or 4 ? Planks : Plaster);
+        f.Foundation(0, 4, 0, 4, Masonry);
+        f.Floor(0, 4, 0, 4, Cobble, Masonry);
+        f.Framed(0, 4, 0, 4, 0, 1, Planks, (_, _) => false, (x, z, level) =>
+            level == 1 && (x, z) is (0, 2) or (4, 2) or (2, 4) ? Glass : Plaster);
+        f.Walls(0, 4, 0, 4, 2, 2, (_, _, _) => Planks);
         f.Clear(2, 0, 0);
         f.Clear(2, 1, 0);
         f.Doorstep(2, 0);
-        foreach (var (x, z) in ((int, int)[])[(0, 2), (4, 2), (2, 4)]) f.Cube(x, 1, z, Glass);
-        int peak = f.Hip(-1, 5, -1, 5, 2, Planks);
-        f.Post(2, peak, 2, Stone, raised: true);
+        f.Ceiling(1, 3, 1, 3, 2, Planks);
+        var (peak, raised) = f.Hip(-1, 5, -1, 5, 2, Slate);
+        f.Post(2, peak, 2, Masonry, raised);
         f.Slab(3, 0, 3, Plaster); // a bed
-        f.Slab(3, 0, 2, Tile);
+        f.Slab(3, 0, 2, Painted);
     }
 
-    /// <summary>The gate: two stone piers, an arch on corbels, a little tiled roof along it.</summary>
+    /// <summary>The gate: two piers of dressed stone, an arch on corbels, a little slate roof along it.</summary>
     private static void Gate(Frame f)
     {
         foreach (int x in (int[])[0, 4])
         {
-            f.Foundation(x, x, 0, 0, Stone);
-            for (int level = -1; level <= 2; level++) f.Cube(x, level, 0, Stone);
+            f.Foundation(x, x, 0, 0, Masonry);
+            for (int level = -1; level <= 2; level++) f.Cube(x, level, 0, Masonry);
         }
-        f.Corbel(1, 2, 0, Stone, 2);
-        f.Corbel(3, 2, 0, Stone, 0);
-        f.Fill(0, 4, 3, 3, 0, 0, Stone);
+        f.Corbel(1, 2, 0, Masonry, 2);
+        f.Corbel(3, 2, 0, Masonry, 0);
+        f.Fill(0, 4, 3, 3, 0, 0, Masonry);
         for (int x = -1; x <= 5; x++)
         {
-            f.Stair(x, 3, -1, Planks, 1);
-            f.Stair(x, 3, 1, Planks, 3);
-            f.Slab(x, 4, 0, Planks);
+            f.Wedge(x, 3, -1, Slate, 1);
+            f.Wedge(x, 3, 1, Slate, 3);
+            f.Slab(x, 4, 0, Slate);
         }
     }
 
-    /// <summary>A lantern: a crystal on a post, under a tile.</summary>
+    /// <summary>A lantern: a crystal on a post, under a slate.</summary>
     private static void Lantern(Frame f)
     {
-        f.Foundation(0, 0, 0, 0, Stone);
-        f.Cube(0, -1, 0, Stone);
+        f.Foundation(0, 0, 0, 0, Masonry);
+        f.Cube(0, -1, 0, Masonry);
         f.Post(0, 0, 0, Planks);
         f.Post(0, 1, 0, Planks);
-        f.Cube(0, 2, 0, Crystal);
-        f.Slab(0, 3, 0, Tile);
+        f.Post(0, 2, 0, Crystal);
+        f.Slab(0, 3, 0, Slate);
     }
 
     /// <summary>
@@ -379,6 +397,39 @@ public sealed class Village
         /// <summary>A post (<paramref name="raised"/>: standing on a slab, half a metre up).</summary>
         public void Post(int x, int level, int z, Resource resource, bool raised = false) => Put(x, 2 * level + (raised ? 1 : 0), z, resource, new BlockForm(BlockShape.Post));
 
+        /// <summary>A pane, along the front (x) or across it.</summary>
+        public void Pane(int x, int level, int z, Resource resource, bool alongX) => Put(x, 2 * level, z, resource, new BlockForm(BlockShape.Pane, alongX ? 0 : 1));
+        /// <summary>A beam under the top of a cell, along the front (x) or across it.</summary>
+        public void Beam(int x, int level, int z, Resource resource, bool alongX) => Put(x, 2 * level, z, resource, new BlockForm(BlockShape.Beam, alongX ? 0 : 1));
+        public void Wedge(int x, int level, int z, Resource resource, int facing) => Put(x, 2 * level, z, resource, new BlockForm(BlockShape.Wedge, facing));
+        public void WedgeCorner(int x, int level, int z, Resource resource, int facing) => Put(x, 2 * level, z, resource, new BlockForm(BlockShape.WedgeCorner, facing));
+
+        /// <summary>
+        /// A timber-framed wall round a rectangle: whole blocks of <paramref name="post"/> at the
+        /// corners and where <paramref name="isPost"/> says (x, z), and between them thin panes of
+        /// what <paramref name="infill"/> says (x, z, level), set back from the posts' faces.
+        /// </summary>
+        public void Framed(int x0, int x1, int z0, int z1, int level0, int level1, Resource post, Func<int, int, bool> isPost, Func<int, int, int, Resource> infill)
+        {
+            for (int level = level0; level <= level1; level++)
+            for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+            {
+                bool alongX = z == z0 || z == z1, alongZ = x == x0 || x == x1;
+                if (!alongX && !alongZ) continue;
+                if ((alongX && alongZ) || isPost(x, z)) Cube(x, level, z, post);
+                else Pane(x, level, z, infill(x, z, level), alongX);
+            }
+        }
+
+        /// <summary>A ceiling of slabs in the lower half of a level (the roof's hollow above it), over the inside of a rectangle.</summary>
+        public void Ceiling(int x0, int x1, int z0, int z1, int level, Resource resource)
+        {
+            for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                Slab(x, level, z, resource);
+        }
+
         /// <summary>Empties a cell (a doorway, an opening in a floor).</summary>
         public void Clear(int x, int level, int z)
         {
@@ -393,6 +444,14 @@ public sealed class Village
             for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++)
                 Cube(x, level, z, resource);
+        }
+
+        /// <summary>A floor (level −1): the footing's material under the walls round it, so the floor's own does not show outside.</summary>
+        public void Floor(int x0, int x1, int z0, int z1, Resource inside, Resource rim)
+        {
+            for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                Cube(x, -1, z, x == x0 || x == x1 || z == z0 || z == z1 ? rim : inside);
         }
 
         /// <summary>The walls round a rectangle, each block of what <paramref name="what"/> says (x, z, level).</summary>
@@ -426,15 +485,15 @@ public sealed class Village
             for (int n = 1; n <= 10; n++)
             {
                 if ((_floor - n) * World.Blocks.Step <= Ground(x, z - n) + 0.01f) break;
-                Put(x, -n - 1, z - n, Stone, new BlockForm(BlockShape.Slab));
-                Down(x, z - n, -n - 3, Stone);
+                Put(x, -n - 1, z - n, Masonry, new BlockForm(BlockShape.Slab));
+                Down(x, z - n, -n - 3, Masonry);
             }
         }
 
         /// <summary>
-        /// A pitched roof of stairs over the span a0..a1 (eaves included), b0..b1 long, its eaves a
+        /// A pitched roof of wedges over the span a0..a1 (eaves included), b0..b1 long, its eaves a
         /// level under <paramref name="level"/> (the first above the walls): the two slopes rise a
-        /// block a row until they meet (in a ridge of slabs, if a row is left between them). With
+        /// block a row until they meet (under a ridge of slabs, if a row is left between them). With
         /// <paramref name="lower"/>, the first slope starts that many rows further out and lower.
         /// </summary>
         public void Gable(bool ridgeAlongX, int a0, int a1, int b0, int b1, int level, Resource roof, int lower = 0)
@@ -449,8 +508,8 @@ public sealed class Village
                     if (near == far) Slab(x, level - 1 + k, z, roof);
                     else
                     {
-                        Stair(x, level - 1 + k, z, roof, ridgeAlongX ? 1 : 0);
-                        if (k >= 0) Stair(x2, level - 1 + k, z2, roof, ridgeAlongX ? 3 : 2);
+                        Wedge(x, level - 1 + k, z, roof, ridgeAlongX ? 1 : 0);
+                        if (k >= 0) Wedge(x2, level - 1 + k, z2, roof, ridgeAlongX ? 3 : 2);
                     }
                 }
                 if (near == far) break;
@@ -466,21 +525,28 @@ public sealed class Village
         }
 
         /// <summary>
-        /// A hipped roof: rings of stairs rising a block a ring toward the middle, closed by slabs.
-        /// Returns the level of those slabs (a finial stands on them, raised).
+        /// A hipped roof: rings of wedges rising a block a ring toward the middle, a wedge corner
+        /// where two sides meet; four corners close it in a point, or slabs where a cell or a row is
+        /// left. Returns where a finial stands on it: its level, and whether raised on those slabs.
         /// </summary>
-        public int Hip(int x0, int x1, int z0, int z1, int level, Resource roof)
+        public (int Level, bool Raised) Hip(int x0, int x1, int z0, int z1, int level, Resource roof)
         {
             for (; ; x0++, x1--, z0++, z1--, level++)
             {
-                bool cap = x0 >= x1 || z0 >= z1;
+                if (x0 > x1 || z0 > z1) return (level, false);
+                bool cap = x0 == x1 || z0 == z1;
                 for (int x = x0; x <= x1; x++)
                 for (int z = z0; z <= z1; z++)
                 {
+                    bool west = x == x0, east = x == x1, south = z == z0, north = z == z1;
                     if (cap) Slab(x, level, z, roof);
-                    else if (x == x0 || x == x1 || z == z0 || z == z1) Stair(x, level, z, roof, x == x0 ? 0 : x == x1 ? 2 : z == z0 ? 1 : 3);
+                    else if (west && south) WedgeCorner(x, level, z, roof, 0);
+                    else if (east && south) WedgeCorner(x, level, z, roof, 1);
+                    else if (east && north) WedgeCorner(x, level, z, roof, 2);
+                    else if (west && north) WedgeCorner(x, level, z, roof, 3);
+                    else if (west || east || south || north) Wedge(x, level, z, roof, west ? 0 : east ? 2 : south ? 1 : 3);
                 }
-                if (cap) return level;
+                if (cap) return (level, true);
             }
         }
     }

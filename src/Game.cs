@@ -25,6 +25,8 @@ public sealed partial class Game : IDisposable
     private IKeyboard _keyboard = null!;
     private Shader _terrainShader = null!;
     private Shader _objectShader = null!;
+    private Shader _blockShader = null!;
+    private BlockAtlas _blockAtlas = null!;
     private Shader _cubeShader = null!;
     private Shader _grassShader = null!;
     private Shader _treeShader = null!;
@@ -182,6 +184,8 @@ public sealed partial class Game : IDisposable
         _terrainShader = new Shader(_gl, TerrainShaders.TerrainVertex, TerrainShaders.TerrainFragment);
         _groundHay = new GroundHayTexture(_gl);
         _objectShader = new Shader(_gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
+        _blockShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
+        _blockAtlas = new BlockAtlas(_gl);
         _cubeShader = new Shader(_gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         _objectRenderer = new ObjectRenderer(_gl);
         _grassShader = new Shader(_gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
@@ -200,7 +204,7 @@ public sealed partial class Game : IDisposable
         // For now, while building is being tried out: exactly TestStock of everything at every start.
         foreach (var resource in Enum.GetValues<Resource>())
         {
-            if (resource is Resource.Fruit or Resource.Plaster or Resource.Tile or Resource.Planks) continue; // (food is found, not given; nor what the villages are made of)
+            if (!resource.IsStarter()) continue; // (food is found, not given; nor what the villages are made of)
             int have = _inventory.Count(resource);
             if (have > TestStock) _inventory.Take(resource, have - TestStock);
             else _inventory.Add(resource, TestStock - have);
@@ -718,7 +722,7 @@ public sealed partial class Game : IDisposable
             case Key.S when Ctrl:
                 _shotWanted = true;
                 break;
-            case Key.Q: // the next shape to build with: whole block, slab, stair, corbel, post
+            case Key.Q: // the next shape to build with (BlockShape: whole block, slab, stair...)
                 _shape = (BlockShape)(((int)_shape + 1) % Enum.GetValues<BlockShape>().Length);
                 break;
             case Key.F:
@@ -928,6 +932,8 @@ public sealed partial class Game : IDisposable
         _terrainShader?.Dispose();
         _groundHay?.Dispose();
         _objectShader?.Dispose();
+        _blockShader?.Dispose();
+        _blockAtlas?.Dispose();
         _objectRenderer?.Dispose();
         _grassShader?.Dispose();
         _treeShader?.Dispose();
