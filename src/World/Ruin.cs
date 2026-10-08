@@ -295,7 +295,7 @@ public sealed class Ruin
             t.Column(x, 0, 5, 1.3f, columns, x == 20 ? 4.5f : x == -28 ? 7.5f : null);
         t.Box(-23, columns, 3.3f, 15, columns + 1.5f, 6.7f, Ashlar);
         t.Box(15, columns, 3.3f, 16.6f, columns + 0.8f, 6.7f, Ashlar);
-        t.Box(-22.2f, columns + 1.4f, 3.05f, 14, columns + 1.6f, 6.95f, Bronze, solid: false);
+        t.Box(-22.3f, columns + 1.4f, 3.05f, 14.1f, columns + 1.6f, 6.95f, Bronze, solid: false);
         t.Box(-22.2f, columns + 1.5f, 3.1f, 14, columns + 2.7f, 6.9f, Carved);
         t.Box(-21.6f, columns + 2.7f, 2.5f, 13, columns + 3.3f, 7.5f, Ashlar, Paving);
         // What fell: drums of the broken columns, and blocks of the entablature.
@@ -320,8 +320,8 @@ public sealed class Ruin
         t.Box(-8, 31, 15.5f, 7, 32, 20.5f, Carved, Paving);
         t.Box(-22.6f, 30, 15.4f, -6.5f, 30.8f, 20.6f, Carved, Paving);
         // Its mouldings: a carved course at the springing of the arch, a line of bronze above it.
-        t.Box(-22.3f, 10.6f, 15.7f, -5, 11.4f, 20.3f, Carved, solid: false);
-        t.Box(5, 10.6f, 15.7f, 22.3f, 11.4f, 20.3f, Carved, solid: false);
+        t.Box(-22.3f, 10.6f, 15.7f, -4.9f, 11.4f, 20.3f, Carved, solid: false);
+        t.Box(4.9f, 10.6f, 15.7f, 22.3f, 11.4f, 20.3f, Carved, solid: false);
         t.Box(-22.2f, 17.8f, 15.8f, 22.2f, 18.2f, 20.2f, Bronze, solid: false);
         t.Ring(0, 11, 15.75f, 5, 5.8f, 0.5f, Carved, half: true);
         t.Box(-0.7f, 15.7f, 15.2f, 0.7f, 17.6f, 16, Bronze, solid: false);
@@ -339,9 +339,9 @@ public sealed class Ruin
             foreach (int at in (int[])[9, 20])
             {
                 float x = side * at;
-                t.Box(x - 1, 0, 15.3f, x + 1, 17.8f, 16, Shaded);
-                t.Box(x - 1.2f, 0, 15.1f, x + 1.2f, 0.9f, 16, Bronze, solid: false);
-                t.Box(x - 1.3f, 16.8f, 15, x + 1.3f, 17.8f, 16, Carved, solid: false);
+                t.Box(x - 1, 0, 15.3f, x + 1, 17.7f, 16, Shaded);
+                t.Box(x - 1.2f, -0.1f, 15.1f, x + 1.2f, 0.9f, 16.2f, Bronze, solid: false);
+                t.Box(x - 1.3f, 16.8f, 15, x + 1.3f, 17.8f, 16.2f, Carved, solid: false);
             }
             t.Box(side * 9 - 0.15f, 6.9f, 14.7f, side * 9 + 0.15f, 7.1f, 15.3f, Bronze, solid: false);
             t.Box(side * 9 - 0.35f, 6f, 14.35f, side * 9 + 0.35f, 6.9f, 15.05f, Glow, solid: false);
@@ -458,7 +458,7 @@ public sealed class Ruin
         a.Footprint(-5, -51, 5, -41);
         a.Box(-5, -0.6f, -51, 5, 0.25f, -41, Mossy, Paving);
         a.Box(-4, 0.25f, -50, 4, 1.0f, -42, Carved, Paving);
-        a.Box(-3.2f, 0.25f, -49.2f, 3.2f, 1.05f, -42.8f, Glow, Glow, solid: false);
+        a.Box(-3.2f, 0.3f, -49.2f, 3.2f, 1.05f, -42.8f, Glow, Glow, solid: false);
         a.Light(0, 2.2f, -46, Cyan * 1.8f, 16f);
     }
 
@@ -488,7 +488,11 @@ public sealed class Ruin
                 else if (floor == 0) k.Run(alongX, a0, a1, c0, c1, y0, y1, Ashlar);
                 else k.Pierced(alongX, a0, a1, c0, c1, y0, y1, 1.1f, 2.6f, 1f, Ashlar);
             }
-            k.Box(-0.25f, y1 - 0.5f, -0.25f, size + 0.25f, y1, size + 0.25f, Carved, solid: false);
+            // A carved course round the outside at each floor (four strips: nothing of it inside, where the floors and the stairwells are).
+            k.Box(-0.25f, y1 - 0.5f, -0.25f, size + 0.25f, y1, 0, Carved, solid: false);
+            k.Box(-0.25f, y1 - 0.5f, size, size + 0.25f, y1, size + 0.25f, Carved, solid: false);
+            k.Box(-0.25f, y1 - 0.5f, 0, 0, y1, size, Carved, solid: false);
+            k.Box(size, y1 - 0.5f, 0, size + 0.25f, y1, size, Carved, solid: false);
         }
         k.Ring(size / 2, 2.4f, -0.2f, 1.5f, 1.9f, 0.5f, Bronze, half: true);
 
@@ -514,9 +518,9 @@ public sealed class Ruin
         foreach (bool far in (bool[])[false, true])
         {
             float c0 = far ? size - 0.5f : 0, c1 = c0 + 0.5f;
-            float end = alongX && far ? size - 4 : size; // (the far corner has fallen)
-            k.Run(alongX, 0, end, c0, c1, top, top + 1f, Ashlar, Ledge);
-            for (float a = 0.5f; a + 1.2f < end; a += 2.6f) k.Run(alongX, a, a + 1.2f, c0, c1, top + 1f, top + 1.8f, Ashlar, Paving);
+            float from = alongX ? 0 : 0.5f, end = alongX ? (far ? size - 4 : size) : size - 0.5f; // (the far corner has fallen)
+            k.Run(alongX, from, end, c0, c1, top, top + 1f, Ashlar, Ledge);
+            for (float a = from + 0.5f; a + 1.2f < end; a += 2.6f) k.Run(alongX, a, a + 1.2f, c0, c1, top + 1f, top + 1.8f, Ashlar, Paving);
         }
         k.Box(size / 2 - 1, top, size / 2 - 1, size / 2 + 1, top + 0.8f, size / 2 + 1, Carved, Paving);
         k.Drum(size / 2, top + 0.8f, size / 2, 0.5f, 0.9f, 0.5f, 1, Bronze);
@@ -573,8 +577,8 @@ public sealed class Ruin
         h.Slab(edge1, inner0, innerX, edgeZ, gallery, 0.5f, Ashlar);
         h.Box(edge0, gallery, inner0, edge0 + 0.25f, gallery + 0.9f, edgeZ, Carved, Paving);
         h.Box(edge1 - 0.25f, gallery, inner0, edge1, gallery + 0.9f, edgeZ, Carved, Paving);
-        h.Box(edge0, gallery, edgeZ - 0.25f, 10.5f, gallery + 0.9f, edgeZ, Carved, Paving);
-        h.Box(13.5f, gallery, edgeZ - 0.25f, edge1, gallery + 0.9f, edgeZ, Carved, Paving);
+        h.Box(edge0 + 0.25f, gallery, edgeZ - 0.25f, 10.5f, gallery + 0.9f, edgeZ, Carved, Paving);
+        h.Box(13.5f, gallery, edgeZ - 0.25f, edge1 - 0.25f, gallery + 0.9f, edgeZ, Carved, Paving);
         foreach (float z in (float[])[3f, 7f, 11f])
         {
             h.Column(edge0 - 0.5f, 0, z, 0.4f, gallery - 0.5f);

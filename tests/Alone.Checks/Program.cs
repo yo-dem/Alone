@@ -524,6 +524,35 @@ static class Checks
         // No stone lies in the plane of the ground (it would flicker against it), bar what is sunk in it.
         Require(!ruin.Pieces.Any(p => p.Kind == PieceKind.Box && MathF.Abs(p.B.Y - ruin.Ground) < 0.01f), "una pietra a filo del terreno");
 
+        // No two faces of its boxes lie one over the other in the same plane looking the same way
+        // (they would flicker: a ceiling against a moulding, a floor against a lid), and nothing
+        // that is only seen closes an opening one walks through (each walk is clear of it, below).
+        var boxes = ruin.Pieces.Where(p => p.Kind == PieceKind.Box).ToList();
+        var flicker = new List<string>();
+        var origin = new Vector3(ruin.Center.X, ruin.Ground, ruin.Center.Y); // (told from the temple's middle, on the ground)
+        for (int axis = 0; axis < 3; axis++)
+        for (int side = 0; side < 2; side++)
+        {
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            float Plane(Piece p) => side == 0 ? p.A[axis] : p.B[axis];
+            foreach (var plane in boxes.GroupBy(p => MathF.Round(Plane(p) * 500f)))
+            {
+                var faces = plane.ToList();
+                for (int i = 0; i < faces.Count; i++)
+                for (int j = i + 1; j < faces.Count; j++)
+                {
+                    float du = MathF.Min(faces[i].B[u], faces[j].B[u]) - MathF.Max(faces[i].A[u], faces[j].A[u]);
+                    float dv = MathF.Min(faces[i].B[v], faces[j].B[v]) - MathF.Max(faces[i].A[v], faces[j].A[v]);
+                    // (Bottoms sunk under the ground are never seen.)
+                    bool buried = axis == 1 && side == 0 && Plane(faces[i]) < ruin.Ground;
+                    if (du >= 0.02f && dv >= 0.02f && !buried)
+                        flicker.Add($"{faces[i].A - origin} {faces[i].B - origin} e {faces[j].A - origin} {faces[j].B - origin} (asse {axis}, lato {side})");
+                }
+            }
+        }
+
+        Require(flicker.Count == 0, $"{flicker.Count} coppie di facce nello stesso piano: {string.Join("; ", flicker.Take(40))}");
+
         // Every way through the buildings is open on foot: the temple to its crystal, the keep to
         // its roof, the archive to its gallery, the wall to over the gate.
         var structures = new Structures();
@@ -542,6 +571,11 @@ static class Checks
                 player.Yaw = MathF.Atan2(to.Y, to.X);
                 player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
                 structures.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+                // (What is only seen must not be where the walker is: a lid over a stairwell one passes through.)
+                var body = player.Position + new Vector3(0, 1f, 0);
+                var ghost = ruin.Pieces.FirstOrDefault(p => p.Kind == PieceKind.Box && !p.Solid && p.Side.Stone != Stone.Glow
+                    && body.X > p.A.X && body.X < p.B.X && body.Y > p.A.Y && body.Y < p.B.Y && body.Z > p.A.Z && body.Z < p.B.Z);
+                Require(ghost.Kind != PieceKind.Box || ghost.B == default, $"{name}: si attraversa una pietra che si vede soltanto, {ghost.A} {ghost.B}");
             }
             Require(next == points.Length && MathF.Abs(player.Position.Y - points[^1].Y) < 0.05f,
                 $"{name}: fermo al punto {next} di {points.Length}, in {player.Position.X:0.0} {player.Position.Y - ruin.Ground:0.00} {player.Position.Z:0.0} (quota sul suolo)");
