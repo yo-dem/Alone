@@ -37,6 +37,7 @@ public static class BlockPatterns
     public static readonly Vector3 Parquet = new(0.72f, 0.54f, 0.35f);
     public static readonly Vector3 Slate = new(0.33f, 0.36f, 0.50f);
     public static readonly Vector3 Painted = new(0.22f, 0.47f, 0.50f);
+    public static readonly Vector3 Larch = new(0.76f, 0.67f, 0.54f);
 
     /// <summary>
     /// One texel of a material's picture (x to the right, y up, both 0..<see cref="Size"/>−1): its
@@ -75,6 +76,8 @@ public static class BlockPatterns
                 return (Shingle(x, y, Slate, width: 8, 0.24f), 0f);
             case Resource.Planks:
                 return (Boards(x, y, Planks, 0.24f, nails: true), 0f);
+            case Resource.Larch:
+                return (Boards(x, y, Larch, 0.14f, nails: false, joint: 0.8f), 0f);
             case Resource.Painted:
             {
                 // Painted boards, the paint worn through here and there.
@@ -145,11 +148,11 @@ public static class BlockPatterns
     }
 
     // Upright boards four texels wide, a dark joint between them, each with its tone and its grain.
-    private static Vector3 Boards(int x, int y, Vector3 color, float variety, bool nails)
+    private static Vector3 Boards(int x, int y, Vector3 color, float variety, bool nails, float joint = 0.62f)
     {
         int board = x / 4;
-        bool joint = x % 4 == 0, nail = nails && x % 4 == 2 && y == 13 && board % 2 == 0;
-        return color * (1f - variety / 2 + variety * Hash(board, 0, 30) + 0.1f * Hash(x, y / 4, 31)) * (joint ? 0.62f : nail ? 0.75f : 1f);
+        bool seam = x % 4 == 0, nail = nails && x % 4 == 2 && y == 13 && board % 2 == 0;
+        return color * (1f - variety / 2 + variety * Hash(board, 0, 30) + 0.1f * Hash(x, y / 4, 31)) * (seam ? joint : nail ? 0.75f : 1f);
     }
 
     // Soft clouds: value noise `cell` texels across, wrapping round the picture.

@@ -10,10 +10,11 @@ namespace Alone.World;
 /// their shapes (<see cref="BlockShape"/>), so it can be walked through, climbed, lived in and
 /// taken apart. One way of building runs through it all, so the houses belong together: footings
 /// of dressed stone or brick, a dark timber frame with thin panes of pale plaster and glass set
-/// back between its posts, a plate of boards on top, pitched roofs of wedges with deep eaves
+/// back between its posts, a band of plaster under the eaves, pitched roofs of wedges with deep eaves
 /// (warm tiles on the houses, blue slate on the tower, the hall and the small things), teal
 /// shutters; inside, floors that are not the ceilings (parquet, chequered tiles, cobbles under
-/// dark boards and beams). Everything comes from the terrain and the place: each building stands on its own
+/// pale boards on dark beams). The dark timber is kept to the posts, the beams and the rim of a
+/// jutting floor: more of it made the houses heavy and the rooms gloomy. Everything comes from the terrain and the place: each building stands on its own
 /// stone footing, following the slope, with steps down from its door. Pure rules: the blocks are
 /// handed to <see cref="World.Blocks.Lay"/>.
 /// </summary>
@@ -35,7 +36,7 @@ public sealed class Village
 
     private const Resource Plaster = Resource.Plaster, Planks = Resource.Planks, Tile = Resource.Tile, Glass = Resource.Glass,
         Crystal = Resource.Crystal, Brick = Resource.Brick, Masonry = Resource.Masonry, Cobble = Resource.Cobble,
-        Ceramic = Resource.Ceramic, Parquet = Resource.Parquet, Slate = Resource.Slate, Painted = Resource.Painted;
+        Ceramic = Resource.Ceramic, Parquet = Resource.Parquet, Slate = Resource.Slate, Painted = Resource.Painted, Larch = Resource.Larch;
 
     /// <summary>
     /// The village nearest a world's starting place: on the most level dry ground from
@@ -191,13 +192,13 @@ public sealed class Village
         f.Walls(0, 6, 0, 5, 0, 0, (_, _, _) => Brick);
         f.Framed(0, 6, 0, 5, 1, 2, Planks, (x, z) => x == 3 && z == 0, (x, z, level) => level == 1 && (x, z) is
             (1, 0) or (2, 0) or (5, 0) or (2, 5) or (4, 5) or (0, 2) or (0, 3) or (6, 2) ? Glass : Plaster);
-        f.Walls(0, 6, 0, 5, 3, 3, (_, _, _) => Planks);
+        f.Walls(0, 6, 0, 5, 3, 3, (x, z, _) => x is 0 or 6 && z is 0 or 5 ? Planks : Plaster);
         f.Clear(4, 0, 0);
         f.Clear(4, 1, 0);
         f.Pane(4, 2, 0, Painted, alongX: true); // a painted board over the door
         f.Doorstep(4, 0);
 
-        f.Ceiling(1, 5, 1, 4, 3, Planks);
+        f.Ceiling(1, 5, 1, 4, 3, Larch);
         for (int z = 1; z <= 4; z++) f.Beam(3, 2, z, Planks, alongX: false);
         f.Gable(ridgeAlongX: true, -1, 6, -1, 7, 4, Tile);
         foreach (int x in (int[])[0, 6]) f.GableWall(ridgeAlongX: true, -1, 6, x, 4, Plaster);
@@ -236,15 +237,15 @@ public sealed class Village
             if (x is 0 or 5 || z is -1 or 6) f.Cube(x, 3, z, Planks);
             else
             {
-                f.Slab(x, 3, z, Planks);
+                f.Slab(x, 3, z, Larch);
                 f.Slab(x, 3, z, Parquet, upper: true);
             }
         }
         f.Framed(0, 5, -1, 6, 4, 5, Planks, (x, z) => x is 0 or 5 && z == 3, (x, z, level) =>
             level == 5 && ((z == -1 && x is 2 or 3) || (x is 0 or 5 && z is 1 or 5)) ? Glass
             : level == 5 && z == -1 && x is 1 or 4 ? Painted : Plaster);
-        f.Walls(0, 5, -1, 6, 6, 6, (_, _, _) => Planks);
-        f.Ceiling(1, 4, 0, 5, 6, Planks);
+        f.Walls(0, 5, -1, 6, 6, 6, (x, z, _) => x is 0 or 5 && z is -1 or 6 ? Planks : Plaster);
+        f.Ceiling(1, 4, 0, 5, 6, Larch);
 
         f.Gable(ridgeAlongX: false, -1, 6, -2, 7, 7, Tile);
         foreach (int z in (int[])[-1, 6]) f.GableWall(ridgeAlongX: false, -1, 6, z, 7, Plaster);
@@ -277,12 +278,12 @@ public sealed class Village
         f.Framed(0, 10, 0, 5, 1, 2, Planks, (x, z) => x is 3 or 7 && z is 0 or 5, (x, z, level) =>
             (z == 0 && x is 1 or 4 or 6 or 9) || (z == 5 && x is 2 or 5 or 8) || (level == 2 && x is 0 or 10 && z is 2 or 3) ? Glass
             : z == 0 && x is 2 or 8 ? Painted : Plaster);
-        f.Walls(0, 10, 0, 5, 3, 3, (_, _, _) => Planks);
+        f.Walls(0, 10, 0, 5, 3, 3, (x, z, _) => x is 0 or 3 or 7 or 10 && z is 0 or 5 ? Planks : Plaster);
         f.Clear(5, 0, 0);
         f.Clear(5, 1, 0);
         f.Pane(5, 2, 0, Glass, alongX: true); // a light over the door
 
-        f.Ceiling(1, 9, 1, 4, 3, Planks);
+        f.Ceiling(1, 9, 1, 4, 3, Larch);
         foreach (int x in (int[])[2, 5, 8])
             for (int z = 1; z <= 4; z++) f.Beam(x, 2, z, Planks, alongX: false);
         // The roof: its front slope goes on a row lower, onto the posts of the portico.
@@ -308,11 +309,11 @@ public sealed class Village
         f.Floor(0, 4, 0, 4, Cobble, Masonry);
         f.Framed(0, 4, 0, 4, 0, 1, Planks, (_, _) => false, (x, z, level) =>
             level == 1 && (x, z) is (0, 2) or (4, 2) or (2, 4) ? Glass : Plaster);
-        f.Walls(0, 4, 0, 4, 2, 2, (_, _, _) => Planks);
+        f.Walls(0, 4, 0, 4, 2, 2, (x, z, _) => x is 0 or 4 && z is 0 or 4 ? Planks : Plaster);
         f.Clear(2, 0, 0);
         f.Clear(2, 1, 0);
         f.Doorstep(2, 0);
-        f.Ceiling(1, 3, 1, 3, 2, Planks);
+        f.Ceiling(1, 3, 1, 3, 2, Larch);
         var (peak, raised) = f.Hip(-1, 5, -1, 5, 2, Slate);
         f.Post(2, peak, 2, Masonry, raised);
         f.Slab(3, 0, 3, Plaster); // a bed

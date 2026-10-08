@@ -167,6 +167,10 @@ non si ricava dal codice.
   (basamento in pietra, telaio scuro con intonaco arretrato, tetti a falda vera, tegole sulle case
   e ardesia sul resto, persiane verde acqua, pavimenti diversi dai soffitti). **Da giudicare
   dall'utente.** Cura e armonia sono il metro: meglio pochi edifici rifiniti che tanti generici.
+  Primo ritocco concordato ("sì partiamo da lì"): il legno scuro pesava troppo, quindi soffitti in
+  assi chiare su travi scure e fascia d'intonaco sotto le gronde al posto del cordolo scuro. Restano
+  nella mia lista, non ancora chiesti: timpani col bordo a gradini, porte senza anta, materiali del
+  villaggio ottenibili solo smontandolo, nessuna storia né oggetti da trovare.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

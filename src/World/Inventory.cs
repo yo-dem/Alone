@@ -20,6 +20,7 @@ public enum Resource
     Parquet, // pale narrow floorboards: the floors of the rooms
     Slate,   // blue-grey roof slates: the roofs of towers and halls
     Painted, // boards painted teal, worn: shutters and doors
+    Larch,   // pale boards: the ceilings, light over the dark beams
 }
 
 public static class Resources
@@ -52,7 +53,7 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi", "Mattoni", "Pietra squadrata", "Selciato", "Piastrelle", "Parquet", "Ardesia", "Legno dipinto"];
+    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi", "Mattoni", "Pietra squadrata", "Selciato", "Piastrelle", "Parquet", "Ardesia", "Legno dipinto", "Assi chiare"];
     public const int SlotCount = 8;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];
