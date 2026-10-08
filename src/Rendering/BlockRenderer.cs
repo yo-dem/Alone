@@ -237,8 +237,11 @@ public sealed unsafe class BlockRenderer : IDisposable
     /// A wedge (a slope rising a block in a block toward its facing: a roof's pitch) or a wedge
     /// corner (where two pitches meet at the corner of a hipped roof, rising toward its facing and
     /// the next): half a metre thick, measured upright, so from below it is a sloping soffit too.
-    /// The slopes carry the picture with its rows running level across them. The shape is written
-    /// rising toward +x (and +z) and turned.
+    /// The slopes carry the picture with its rows running level across them. A wedge standing on
+    /// a whole top (a wall, a gable's step, the course under the eaves) is closed underneath with
+    /// that block's material, as if the wall went on up to the roof: a gable meets its tiles with
+    /// no gap. The faces between two wedges side by side are left out. The shape is written rising
+    /// toward +x (and +z) and turned.
     /// </summary>
     private static void Sloped(BlockMesh m, Blocks blocks, BlockPos p, Resource resource, BlockForm form)
     {
@@ -262,15 +265,40 @@ public sealed unsafe class BlockRenderer : IDisposable
         bool grounded = Hides(blocks.Under(p)) || blocks.GroundAt(p.X, p.Z) >= p.Bottom;
         if (form.Shape == BlockShape.Wedge)
         {
-            // In section: (0,0) up to (1,1), down the back to (1,1−t), and the soffit back to (t,0).
+            // In section: (0,0) up to (1,1), down the back to (1,1−t), and the soffit back to (t,0);
+            // under the soffit, the wall it stands on (if it stands on one) goes on up to it.
+            var wall = blocks.Under(p);
+            bool filled = Hides(wall);
+            int fill = filled ? BlockPatterns.Layer(wall!.Value, false) : 0;
+            // The wedge next along the roof, toward a facing: the same one, and whether it too is closed underneath.
+            (bool Same, bool Filled) Next(int facing)
+            {
+                var (dx, dz) = BlockForm.Toward(facing);
+                var q = new BlockPos(p.X + dx, p.Y, p.Z + dz);
+                bool same = blocks.At(q) is { } r && r != Resource.Glass && blocks.FormAt(q) == form;
+                return (same, same && Hides(blocks.Under(q)));
+            }
+            var (before, after) = (Next(turn + 3), Next(turn + 1)); // toward the shape's −z and +z
             m.Quad(P(0, 0, 0), P(0, 0, 1), P(1, 1, 1), P(1, 1, 0), T(0, 0), T(1, 0), T(1, 1), T(0, 1), top);
-            m.Quad(P(t, 0, 0), P(1, 1 - t, 0), P(1, 1 - t, 1), P(t, 0, 1), T(0, t), T(0, 1), T(1, 1), T(1, t), top);
+            if (!filled) m.Quad(P(t, 0, 0), P(1, 1 - t, 0), P(1, 1 - t, 1), P(t, 0, 1), T(0, t), T(0, 1), T(1, 1), T(1, t), top);
             if (!grounded) m.Quad(P(0, 0, 0), P(t, 0, 0), P(t, 0, 1), P(0, 0, 1), T(0, 0), T(t, 0), T(t, 1), T(0, 1), top);
             if (!Covered(turn)) m.Quad(P(1, 1 - t, 0), P(1, 1, 0), P(1, 1, 1), P(1, 1 - t, 1), T(0, 1 - t), T(0, 1), T(1, 1), T(1, 1 - t), side);
-            m.Triangle(P(0, 0, 0), P(1, 1, 0), P(1, 1 - t, 0), T(0, 0), T(1, 1), T(1, 1 - t), side);
-            m.Triangle(P(0, 0, 0), P(1, 1 - t, 0), P(t, 0, 0), T(0, 0), T(1, 1 - t), T(t, 0), side);
-            m.Triangle(P(0, 0, 1), P(t, 0, 1), P(1, 1 - t, 1), T(0, 0), T(t, 0), T(1, 1 - t), side);
-            m.Triangle(P(0, 0, 1), P(1, 1 - t, 1), P(1, 1, 1), T(0, 0), T(1, 1 - t), T(1, 1), side);
+            if (!before.Same)
+            {
+                m.Triangle(P(0, 0, 0), P(1, 1, 0), P(1, 1 - t, 0), T(0, 0), T(1, 1), T(1, 1 - t), side);
+                m.Triangle(P(0, 0, 0), P(1, 1 - t, 0), P(t, 0, 0), T(0, 0), T(1, 1 - t), T(t, 0), side);
+            }
+            if (!after.Same)
+            {
+                m.Triangle(P(0, 0, 1), P(t, 0, 1), P(1, 1 - t, 1), T(0, 0), T(t, 0), T(1, 1 - t), side);
+                m.Triangle(P(0, 0, 1), P(1, 1 - t, 1), P(1, 1, 1), T(0, 0), T(1, 1 - t), T(1, 1), side);
+            }
+            if (!filled) return;
+            if (!before.Filled) m.Triangle(P(t, 0, 0), P(1, 1 - t, 0), P(1, 0, 0), T(t, 0), T(1, 1 - t), T(1, 0), fill);
+            if (!after.Filled) m.Triangle(P(t, 0, 1), P(1, 0, 1), P(1, 1 - t, 1), T(t, 0), T(1, 0), T(1, 1 - t), fill);
+            var (bx, bz) = BlockForm.Toward(turn);
+            if (!Hides(blocks.SideFill(p.X + bx, p.Y, p.Z + bz, -bx, -bz)))
+                m.Quad(P(1, 0, 0), P(1, 1 - t, 0), P(1, 1 - t, 1), P(1, 0, 1), T(0, 0), T(0, 1 - t), T(1, 1 - t), T(1, 0), fill);
             return;
         }
         // The corner: the two slopes, their soffits, the flat rim under the low sides, the two upright ends.
