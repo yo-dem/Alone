@@ -16,7 +16,8 @@ public readonly record struct Hands(Vector3 Eye, Vector3 Look, Vector3 Feet, Res
 /// <see cref="TreeField"/>, <see cref="Debris"/> and the <see cref="Inventory"/> (so one day the
 /// same steps can come from the network). Made anew with each world.
 /// </summary>
-public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField trees, Debris debris, Inventory inventory, Fruits fruits, Vitals vitals, Func<int, int, bool?> hasBlades)
+public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField trees, Debris debris, Inventory inventory, Fruits fruits, Vitals vitals, Func<int, int, bool?> hasBlades,
+    Structures? structures = null)
 {
     public const float ReachDistance = 6f, BuildReach = 8f;
 
@@ -43,7 +44,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         Resource.Stone or Resource.Masonry or Resource.Cobble or Resource.Brick => 0.6f, Resource.Glass or Resource.Crystal => 0.35f,
         Resource.Plaster => 0.4f, Resource.Tile or Resource.Slate or Resource.Ceramic => 0.5f, _ => 0.45f,
     };
-    // (The villages' materials: chips of the mean colour of their picture, and a darker one.)
+    // (The other materials: chips of the mean colour of their picture, and a darker one.)
     private static (Vector3, Vector3) ChipsOf(Resource r) => r switch
     {
         Resource.Wood => WoodChips, Resource.Stone => StoneChips, Resource.Glass => (TreeModels.GlassChip, TreeModels.GlassChip2),
@@ -176,6 +177,10 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, TreeField t
         // anew: the click may come between two steps, after the shape changed).
         if (blocks.Plan(hands.Eye, hands.Look, BuildReach, trees.TrunkIn, hands.Feet, Player.BodyRadius, Player.Height, hands.Shape) is not { } plan) return null;
         if (!plan.Valid) return plan.Problem;
+        // (Nothing is built into the architecture of the world.)
+        var cell = plan.Position;
+        if (structures is not null && structures.Overlaps(new Vector3(cell.X, cell.Bottom, cell.Z) - new Vector3(0.5f), new Vector3(cell.X + 1, cell.Top, cell.Z + 1) + new Vector3(0.5f)))
+            return "Qui non si costruisce";
         if (!inventory.Take(held, 1)) return "Mancano materiali";
         blocks.Add(plan.Position, held, plan.Form);
         _changed = true;

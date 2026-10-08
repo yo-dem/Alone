@@ -184,6 +184,13 @@ non si ricava dal codice.
   (archi e pilastri massicci di pietra, fregi di bronzo, statue, lanterne). Quindi: scala
   monumentale, rovina, ornamento, niente estetica da gioco a cubetti. Non proporre più forme o
   materiali di blocchi per le architetture; il villaggio a blocchi non è piaciuto.
+  Risposte dell'utente al piano: sì al corredo di pezzi generato dal codice (i modelli importati
+  solo più avanti, per le statue); cosa fare per primo l'ha lasciato a me; il villaggio a blocchi
+  andava eliminato e sostituito "con questi nuovi esperimenti". Fatto lo stesso giorno: una rovina
+  monumentale vicino alla partenza (`ALONE_RUIN=1`), un fronte di tempio con scalinata, colonnato
+  scanalato, grande arco, anello luminoso, torri, sala a cielo aperto con un cristallo in fondo.
+  **Non ancora giudicata dall'utente.** Mancano: vegetazione sulla pietra (c'è solo muschio
+  dipinto), statue, altre rovine, storie e oggetti.
 - Giorno e notte durano 15 minuti reali ciascuno (scelta dell'utente del 7 ottobre 2026; prima il
   ciclo intero era di 20 minuti).
 - Le prestazioni contano: ogni effetto nuovo va misurato, e l'acqua è il punto delicato.

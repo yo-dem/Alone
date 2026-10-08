@@ -166,7 +166,8 @@ public sealed class Player
 
         float startY = Position.Y;
         Position.Y += delta.Y;
-        float ground = surface.Height(Position.X, Position.Z, Position.Y + climb);
+        // (Flying, only what is at the feet counts as ground: not the top of an arch or a roof flown under.)
+        float ground = surface.Height(Position.X, Position.Z, Position.Y + (Flying ? StepHeight : climb));
 
         OnGround = false;
         if (Position.Y <= ground)

@@ -159,7 +159,6 @@ public sealed class Blocks
     private readonly Dictionary<(float X, float Z), List<BlockPos>> _spires = new();
     private readonly Dictionary<(int X, int Z), float> _ground = new();
     private readonly Dictionary<(int X, int Z), int> _placed = new();
-    private readonly HashSet<BlockPos> _built = new(); // the blocks of the generated buildings (Lay): not saved, remembered as dug when broken
     private Vector2? _spiresCheckedAt;
 
     // Columns cleared of grass and flowers (under and around blocks near the ground), and those growing
@@ -316,42 +315,14 @@ public sealed class Blocks
             _dug.Add(p);
             if (_veins.Remove(p, out var ore)) resource = ore; // a vein gives its mineral
         }
-        else
+        else if (_placed.TryGetValue((p.X, p.Z), out int placed))
         {
-            if (_built.Remove(p)) _dug.Add(p); // a generated building's block: not laid again
-            if (_placed.TryGetValue((p.X, p.Z), out int placed))
-            {
-                if (placed <= 1) _placed.Remove((p.X, p.Z));
-                else _placed[(p.X, p.Z)] = placed - 1;
-            }
+            if (placed <= 1) _placed.Remove((p.X, p.Z));
+            else _placed[(p.X, p.Z)] = placed - 1;
         }
         Changed(p);
         return resource;
     }
-
-    /// <summary>
-    /// Lays the blocks of generated buildings (a <see cref="Village"/>): like the spires they come
-    /// from the seed and are not saved, only those the player breaks are remembered (as dug) and not
-    /// laid again; unlike them they are of any material and shape, and clear the grass like blocks
-    /// the player placed. Where the player has built meanwhile, the player's block stays.
-    /// Before the world around is generated: no events.
-    /// </summary>
-    public void Lay(IEnumerable<(BlockPos Position, Resource Resource, BlockForm Form)> building)
-    {
-        foreach (var (p, resource, form) in building)
-        {
-            if (_dug.Contains(p) || Overlaps(p, form)) continue;
-            Insert(p, resource, form);
-            _built.Add(p);
-            _placed[(p.X, p.Z)] = _placed.GetValueOrDefault((p.X, p.Z)) + 1;
-            MarkDirty(p);
-        }
-        Version++;
-        _cleared = ComputeCleared();
-    }
-
-    /// <summary>Whether a block belongs to a generated building (as it was laid: not one the player put there).</summary>
-    public bool IsBuilt(BlockPos p) => _built.Contains(p);
 
     /// <summary>Whether a block belongs to a rock spire.</summary>
     public bool IsNatural(BlockPos p) => _natural.Contains(p);
@@ -647,7 +618,7 @@ public sealed class Blocks
     }
 
     /// <summary>The blocks the player placed (the spires' are generated).</summary>
-    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key) && !_built.Contains(b.Key))
+    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key))
         .Select(b => new BlockSave(b.Value, b.Key.X, b.Key.Y, b.Key.Z, FormAt(b.Key).Shape, FormAt(b.Key).Facing)).ToList();
 
     /// <summary>Replaces every block (before the world around is generated: no events).</summary>
@@ -658,7 +629,6 @@ public sealed class Blocks
         _crystals.Clear();
         _forms.Clear();
         _placed.Clear();
-        _built.Clear();
         foreach (var b in blocks)
         {
             var p = new BlockPos(b.X, b.Y, b.Z);

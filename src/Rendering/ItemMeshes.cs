@@ -131,7 +131,7 @@ internal static class ItemMeshes
             }
             default:
             {
-                // The villages' materials: their picture (BlockPatterns) in little cubes, four texels to each.
+                // The other materials: their picture (BlockPatterns) in little cubes, four texels to each.
                 const int s = BlockPatterns.Size / 4;
                 Voxels(m, (x, y, z, _) => y is 0 or 3 && x is 1 or 2 && z is 1 or 2
                     ? BlockPatterns.Mean(resource, true, x * s, z * s, s)

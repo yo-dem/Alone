@@ -24,7 +24,7 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
-    ("villaggio: stesso seme stesso villaggio, non si salva, la torre si sale a piedi", Checks.VillageStands),
+    ("rovina: stesso seme stessa rovina, monumentale, si attraversa a piedi fino al cristallo", Checks.RuinStands),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
 };
@@ -498,19 +498,55 @@ static class Checks
             && again.FormAt(corbel) == new BlockForm(BlockShape.Corbel, 0) && again.FormAt(post).Shape == BlockShape.Post, "le forme non tornano dal salvataggio");
     }
 
-    public static void VillageStands()
+    public static void RuinStands()
     {
         var terrain = new TerrainField(1337);
         var start = new Vector2(-768f, -339f); // (where seed 1337 starts)
-        var village = Village.Near(terrain, start) ?? throw new Exception("nessun villaggio vicino alla partenza");
-        Require(village.Blocks.Count > 1000 && Vector2.Distance(village.Center, start) < 250f, $"villaggio di {village.Blocks.Count} blocchi");
-        Require(Village.Near(terrain, start)!.Blocks.SequenceEqual(village.Blocks), "lo stesso seme dà un altro villaggio");
-        Require(village.Blocks.Count(b => b.Form.Shape != BlockShape.Cube) > 300, "un villaggio di soli cubi");
-        Require(village.Blocks.Select(b => b.Form.Shape).Distinct().Count() == Enum.GetValues<BlockShape>().Length, "il villaggio non usa tutte le forme");
-        Require(village.Blocks.Select(b => b.Resource).Distinct().Count() >= 11, "il villaggio ha pochi materiali");
+        var ruin = Ruin.Near(terrain, start) ?? throw new Exception("nessuna rovina vicino alla partenza");
+        Require(ruin.Pieces.Count > 100 && ruin.Lights.Count >= 6 && Vector2.Distance(ruin.Center, start) is > 80f and < 320f, $"rovina di {ruin.Pieces.Count} pezzi");
+        Require(Ruin.Near(terrain, start)!.Pieces.SequenceEqual(ruin.Pieces), "lo stesso seme dà un'altra rovina");
+        Require(ruin.Pieces.Select(p => p.Kind).Distinct().Count() == Enum.GetValues<PieceKind>().Length, "la rovina non usa tutti i pezzi");
+        // Monumental: tens of metres wide and high, standing on dry ground, its front toward the start.
+        var corners = ruin.Pieces.Where(p => p.Kind == PieceKind.Box).SelectMany(p => new[] { p.A, p.B }).ToList();
+        float tall = corners.Max(c => c.Y) - ruin.Floor, wide = MathF.Max(corners.Max(c => c.X) - corners.Min(c => c.X), corners.Max(c => c.Z) - corners.Min(c => c.Z));
+        Require(tall > 25f && wide > 55f && ruin.Floor > TerrainField.WaterLevel + 2f, $"rovina alta {tall} m e larga {wide} m");
+        Require(Vector2.Distance(ruin.Approach, start) < Vector2.Distance(ruin.Center, start) && ruin.Contains(ruin.Center.X, ruin.Center.Y)
+            && !ruin.Contains(ruin.Approach.X, ruin.Approach.Y), "la rovina non guarda verso la partenza");
 
-        // Every material it is made of has its picture: sixteen texels a side, the same every time, none left blank.
-        foreach (var material in village.Blocks.Select(b => b.Resource).Distinct().Where(r => r != Resource.Glass))
+        // Walked on foot: up the stair, between the columns, under the arch, down the hall and onto
+        // the dais before the crystal. Nothing is built into it.
+        var structures = new Structures();
+        structures.Add(ruin.Pieces);
+        var blocks = new Blocks(terrain);
+        var ground = new Ground(terrain, blocks, structures);
+        var into = Vector2.Normalize(ruin.Center - ruin.Approach);
+        var player = new Player { Position = new Vector3(ruin.Approach.X, terrain.Height(ruin.Approach.X, ruin.Approach.Y), ruin.Approach.Y), Yaw = MathF.Atan2(into.Y, into.X) };
+        float highest = float.MinValue, walked = 0f;
+        for (int i = 0; i < 60 * 40; i++)
+        {
+            var before = player.Position;
+            player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
+            structures.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            highest = MathF.Max(highest, player.Position.Y);
+            walked += Vector2.Distance(new Vector2(before.X, before.Z), new Vector2(player.Position.X, player.Position.Z));
+        }
+        float gone = Vector2.Dot(new Vector2(player.Position.X, player.Position.Z) - ruin.Approach, into);
+        float deep = Vector2.Distance(ruin.Approach, ruin.Center) + 13f; // (the dais is 13 m past the middle of the podium)
+        Require(MathF.Abs(gone - deep) < 2f && MathF.Abs(player.Position.Y - (ruin.Floor + 1.2f)) < 0.01f && highest < ruin.Floor + 1.3f,
+            $"la rovina non si attraversa: fermo a {gone:0.0} m su {deep:0.0}, a quota {player.Position.Y - ruin.Floor:0.00} sul pavimento");
+        Require(structures.Inside(new Vector3(ruin.Center.X, ruin.Floor - 1f, ruin.Center.Y)) && !structures.Inside(new Vector3(ruin.Center.X, ruin.Floor + 1f, ruin.Center.Y)),
+            "il podio non è pieno sotto e vuoto sopra");
+
+        // Every picture it is covered with is there, the same every time; the materials of the blocks too.
+        foreach (var stone in Enum.GetValues<Stone>())
+        for (int y = 0; y < StonePictures.Size; y++)
+        for (int x = 0; x < StonePictures.Size; x++)
+        {
+            var (color, glow) = StonePictures.Texel(stone, x, y);
+            Require(color == StonePictures.Texel(stone, x, y).Color && MathF.Min(color.X, MathF.Min(color.Y, color.Z)) >= 0f
+                && MathF.Max(color.X, MathF.Max(color.Y, color.Z)) <= 1.3f && glow is >= 0f and <= 1f, $"il disegno di {stone} in ({x}, {y}): {color}");
+        }
+        foreach (var material in Enum.GetValues<Resource>().Where(r => r.IsPlaceable() && r != Resource.Glass))
         for (int end = 0; end < 2; end++)
         for (int y = 0; y < BlockPatterns.Size; y++)
         for (int x = 0; x < BlockPatterns.Size; x++)
@@ -520,44 +556,7 @@ static class Checks
                 && MathF.Min(color.X, MathF.Min(color.Y, color.Z)) >= 0f && MathF.Max(color.X, MathF.Max(color.Y, color.Z)) <= 1.2f && glow is >= 0f and <= 1f,
                 $"il disegno di {material} in ({x}, {y}): {color}");
         }
-        Require(Enum.GetValues<Resource>().Select(r => BlockPatterns.Layer(r, false)).Concat(Enum.GetValues<Resource>().Select(r => BlockPatterns.Layer(r, true)))
-            .Distinct().Count() == BlockPatterns.Layers, "due disegni nello stesso strato");
         Require(Inventory.Names.Length == Enum.GetValues<Resource>().Length, "un materiale senza nome");
-
-        // Laid whole (no block of it in another's way), on dry ground, and not saved.
-        var blocks = new Blocks(terrain);
-        blocks.Lay(village.Blocks);
-        Require(blocks.Count == village.Blocks.Count, $"posati {blocks.Count} blocchi su {village.Blocks.Count}");
-        Require(blocks.Save().Count == 0, "il villaggio finisce nel salvataggio");
-        Require(village.Blocks.All(b => b.Position.Bottom + 1f > TerrainField.WaterLevel), "il villaggio è nell'acqua");
-        // A block taken from it gives its material and stays taken; one put in its place is the player's.
-        var roof = village.Blocks.First(b => b.Resource == Resource.Tile);
-        Require(blocks.IsBuilt(roof.Position) && blocks.Remove(roof.Position) == Resource.Tile, "una tegola non si stacca");
-        Require(blocks.Add(roof.Position, Resource.Wood) && blocks.Save().Count == 1, "il blocco messo al posto della tegola non si salva");
-        var later = new Blocks(terrain);
-        later.LoadDug(blocks.SaveDug());
-        later.Lay(village.Blocks);
-        Require(later.Count == village.Blocks.Count - 1 && later.At(roof.Position) is null, "la tegola staccata ritorna");
-
-        // The bell tower is climbed on foot: in at the door, round the newel, out on the platform
-        // by the crystal (the highest crystal cube of the village marks the tower's middle).
-        var crystal = village.Blocks.Where(b => b.Resource == Resource.Crystal && b.Form.Shape == BlockShape.Cube).MaxBy(b => b.Position.Y).Position;
-        int tx = crystal.X - 2, tz = crystal.Z - 2;
-        var ground = new Ground(terrain, blocks);
-        (float X, float Z)[] way = [(2.5f, -3.5f), (2.5f, 0.5f), (2.5f, 1.5f),
-            (3.5f, 1.5f), (3.5f, 2.5f), (3.5f, 3.5f), (2.5f, 3.5f), (1.5f, 3.5f), (1.5f, 2.5f), (1.5f, 1.5f), (2.5f, 1.5f), (3.5f, 1.5f), (3.5f, 2.6f)];
-        var player = new Player { Position = new Vector3(tx + way[0].X, terrain.Height(tx + way[0].X, tz + way[0].Z), tz + way[0].Z) };
-        int next = 1;
-        for (int i = 0; i < 60 * 60 && next < way.Length; i++)
-        {
-            var to = new Vector2(tx + way[next].X - player.Position.X, tz + way[next].Z - player.Position.Z);
-            if (to.Length() < 0.2f) { next++; continue; }
-            player.Yaw = MathF.Atan2(to.Y, to.X);
-            player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: true, sprint: false); // (slowly: sneaking)
-            blocks.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
-        }
-        Require(next == way.Length && MathF.Abs(player.Position.Y - crystal.Bottom) < 0.01f,
-            $"la torre non si sale: fermo al punto {next} di {way.Length}, a {player.Position.Y - crystal.Bottom:0.00} m dalla piattaforma");
     }
 
     public static void TreesAndFruitAreDeterministic()

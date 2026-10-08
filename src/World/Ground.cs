@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace Alone.World;
 
-/// <summary>What the player can stand on: the terrain tiles and the blocks (placed, and the rock spires).</summary>
-public sealed class Ground(TerrainField terrain, Blocks blocks)
+/// <summary>What the player can stand on: the terrain tiles, the blocks (placed, and the rock spires) and the architecture of the world.</summary>
+public sealed class Ground(TerrainField terrain, Blocks blocks, Structures? structures = null)
 {
     /// <summary>
     /// Height of the surface under (x, z) for something currently at height <paramref name="y"/>;
@@ -14,12 +14,13 @@ public sealed class Ground(TerrainField terrain, Blocks blocks)
     {
         float land = terrain.Height(x, z);
         if (blocks.GroundBelow(x, z, y, out float block, blockRadius)) land = MathF.Max(land, block);
+        if (structures is not null && structures.GroundBelow(x, z, y, out float stone, blockRadius)) land = MathF.Max(land, stone);
         return land;
     }
 
     /// <summary>Whether a point is inside a block (small things falling bounce off them).</summary>
-    public bool Solid(Vector3 p) => blocks.Inside(p);
+    public bool Solid(Vector3 p) => blocks.Inside(p) || (structures?.Inside(p) ?? false);
 
     /// <summary>Whether a body overlaps placed or natural blocks.</summary>
-    public bool Blocked(Vector3 min, Vector3 max) => blocks.Overlaps(min, max);
+    public bool Blocked(Vector3 min, Vector3 max) => blocks.Overlaps(min, max) || (structures?.Overlaps(min, max) ?? false);
 }

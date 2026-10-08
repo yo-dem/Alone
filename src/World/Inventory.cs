@@ -10,9 +10,9 @@ public enum Resource
     Glass,   // blocks of clear glass, from the veins in the rock spires: windows
     ReedSeeds, // reed seeds, from tearing up reed clumps: sown elsewhere, where a clump springs up (not a block)
     Fruit,   // glowing fruit shaken down from some trees and shrubs: eaten (not a block)
-    Plaster, // pale lime plaster: the walls of the villages' houses (found there, by taking them apart)
-    Tile,    // warm roof tiles in courses: the villages' roofs
-    Planks,  // dark sawn boards: beams, frames, ceilings of the villages
+    Plaster, // pale lime plaster: walls (this and the materials below came with a village of blocks, since removed: found nowhere now)
+    Tile,    // warm roof tiles in courses
+    Planks,  // dark sawn boards: beams, frames
     Brick,   // bricks in pale mortar: chimneys, footings, lower floors
     Masonry, // dressed stone in courses: towers, piers, footings
     Cobble,  // rounded stones close set: paving, ground floors, porches
@@ -31,7 +31,7 @@ public static class Resources
     /// <summary>Whether a material is built with: placed in the world as a block (seeds are sown, fruit is eaten).</summary>
     public static bool IsPlaceable(this Resource resource) => !resource.IsSeeds() && resource != Resource.Fruit;
 
-    /// <summary>Whether a material is one the player starts with a stock of while building is being tried out (the rest is found: in the villages, on the trees).</summary>
+    /// <summary>Whether a material is one the player starts with a stock of while building is being tried out (the rest is found, or not to be had).</summary>
     public static bool IsStarter(this Resource resource) => resource <= Resource.ReedSeeds;
 
     /// <summary>How much of a material one slot holds: a jar of seeds holds <see cref="JarSize"/>; the rest has no limit.</summary>
