@@ -356,15 +356,22 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     // lifts the nose or swings a paw forward). Front paws reach for the step while the hind legs
     // push off and trail, then the hind legs gather under the body and the front ones take the landing.
     private static readonly float[] HopBody = [0f, 0f, 0.12f, -0.30f, 0.40f, -0.16f, 0.62f, 0.06f, 0.80f, 0.12f, 1f, 0f];
-    private static readonly float[] HopFront = [0f, 0f, 0.15f, -0.55f, 0.45f, -0.45f, 0.72f, -0.12f, 0.86f, 0.12f, 1f, 0f];
-    private static readonly float[] HopBack = [0f, 0f, 0.14f, 0.75f, 0.38f, 0.55f, 0.66f, -0.55f, 0.82f, -0.22f, 1f, 0f];
+    // The legs are rigid stubs half hidden in the body: swung alone they still read as four straight
+    // legs, so each also slides out of the body as it stretches and up into it as it folds
+    // (the *Reach curves, in the model's units, negative out).
+    private static readonly float[] HopFront = [0f, 0f, 0.15f, -1.05f, 0.45f, -0.90f, 0.72f, -0.25f, 0.86f, 0.18f, 1f, 0f];
+    private static readonly float[] HopBack = [0f, 0f, 0.14f, 1.10f, 0.38f, 0.85f, 0.66f, -0.80f, 0.82f, -0.30f, 1f, 0f];
+    private static readonly float[] HopFrontReach = [0f, 0f, 0.15f, 0.05f, 0.45f, -0.08f, 0.72f, -0.08f, 0.86f, 0.05f, 1f, 0f];
+    private static readonly float[] HopBackReach = [0f, 0f, 0.14f, -0.12f, 0.38f, -0.06f, 0.66f, 0.08f, 0.82f, 0.03f, 1f, 0f];
     private static readonly float[] HopTail = [0f, 0f, 0.15f, 0.22f, 0.60f, -0.10f, 0.85f, -0.16f, 1f, 0f];
     private static readonly float[] HopCrouch = [0f, 0f, 0.72f, 0f, 0.86f, -0.06f, 1f, 0f];
     // The hop down a step: nose down, front paws stretched to the ground below while the hind legs
     // leave the edge last, then swing under as the front ones land and the body dips.
     private static readonly float[] DropBody = [0f, 0f, 0.20f, 0.28f, 0.55f, 0.20f, 0.80f, -0.06f, 1f, 0f];
-    private static readonly float[] DropFront = [0f, 0f, 0.20f, -0.60f, 0.60f, -0.50f, 0.80f, 0.10f, 1f, 0f];
-    private static readonly float[] DropBack = [0f, 0f, 0.18f, 0.60f, 0.50f, 0.35f, 0.74f, -0.45f, 0.86f, -0.20f, 1f, 0f];
+    private static readonly float[] DropFront = [0f, 0f, 0.20f, -0.95f, 0.60f, -0.75f, 0.80f, 0.15f, 1f, 0f];
+    private static readonly float[] DropBack = [0f, 0f, 0.18f, 0.95f, 0.50f, 0.60f, 0.74f, -0.70f, 0.86f, -0.25f, 1f, 0f];
+    private static readonly float[] DropFrontReach = [0f, 0f, 0.20f, -0.10f, 0.60f, -0.10f, 0.80f, 0.05f, 1f, 0f];
+    private static readonly float[] DropBackReach = [0f, 0f, 0.18f, -0.08f, 0.50f, -0.03f, 0.74f, 0.08f, 0.86f, 0.03f, 1f, 0f];
     private static readonly float[] DropTail = [0f, 0f, 0.20f, -0.20f, 0.80f, 0.15f, 1f, 0f];
     private static readonly float[] DropCrouch = [0f, 0f, 0.70f, 0f, 0.84f, -0.07f, 1f, 0f];
 
@@ -398,7 +405,16 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
         };
         Quaternion rotation = pitch == 0f ? pose.Rotation
             : Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
-        Vector3 position = node == "root" ? pose.Position + new Vector3(0f, Curve(_hopsDown ? DropCrouch : HopCrouch, phase), 0f) : pose.Position;
+        float lift = node switch
+        {
+            "root" => Curve(_hopsDown ? DropCrouch : HopCrouch, phase),
+            "leg-back-left" or "leg-back-right" => Curve(_hopsDown ? DropBackReach : HopBackReach, phase + side),
+            "leg-front-left" or "leg-front-right" => Curve(_hopsDown ? DropFrontReach : HopFrontReach, phase + side),
+            _ => 0f,
+        };
+        // (A leg that swings also slides that way along the body, or the swing stays inside it.)
+        float slide = node.StartsWith("leg-") ? -0.14f * MathF.Sin(pitch) : 0f;
+        Vector3 position = pose.Position + new Vector3(0f, lift, slide);
         return pose with { Position = position, Rotation = rotation };
     }
 

@@ -214,7 +214,7 @@ public sealed partial class Game
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
-        _cat.Draw(_objectShader, _player.VisualPosition, _catHeading);
+        _cat.Draw(_objectShader, _player.VisualPosition + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f), _catHeading);
         _campRenderer.Draw(_objectShader, _camps.All, eye);
         // The herds of pigs: the same pack's model, one pose each.
         foreach (var pig in _pigs.All)

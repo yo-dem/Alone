@@ -84,6 +84,11 @@ non si ricava dal codice.
   quel pacchetto somigliano al villaggio a blocchi già rifiutato, quindi solo interni piccoli e oggetti, non
   architetture grandi. Il baule per ora ridà tutta la salute: cosa debba contenere è da decidere con lui.
 
+- Giudizio dell'utente sull'accampamento (10 ottobre 2026): **non gli piace**. "Le misure sembrano
+  sproporzionate", "è totalmente statico, non c'è interazione, nemmeno posso entrare nelle strutture";
+  non sa "se investirci o se buttarlo via". Decisione ancora aperta: non ampliarlo senza che lo chieda.
+  Lo stesso giorno: il saltello avveniva "a piedi tutti dritti, innaturale"; zampe rese più ampie (da giudicare).
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

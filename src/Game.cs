@@ -290,6 +290,10 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
         System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
     private bool _autoAte;
+    // Debug (ALONE_HOP=phase,turn): the cat held at that phase of the hop up a step (negative: of
+    // the hop down), turned by that many radians, to photograph the pose from the side.
+    private static readonly float[]? HeldHop = Environment.GetEnvironmentVariable("ALONE_HOP")?.Split(',')
+        .Select(part => float.Parse(part, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
     private static readonly bool LogHud = Environment.GetEnvironmentVariable("ALONE_FPS_LOG") == "1";
     // Debug (ALONE_HEIGHT=metres): start flying that high above the ground, for a view over the land.
     private static readonly float SpawnHeight = float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEIGHT"),
@@ -564,7 +568,13 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(fruitAt.Z - _player.Position.Z, fruitAt.X - _player.Position.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-10f * dt));
         }
-        _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
+        if (HeldHop is { Length: > 0 })
+        {
+            _catHeading = _player.Yaw + (HeldHop.Length > 1 ? HeldHop[1] : 0f);
+            _cat.Update(dt, 0f, true, HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
+        }
+        else
+            _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
