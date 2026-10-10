@@ -101,6 +101,23 @@ public sealed partial class Game
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
 
+        // What can be held, for a moment after the wheel turned: the empty hand and each weapon
+        // owned, the one in the hand on a pink band.
+        if (_time < _carriedShownUntil && !_menu.Open)
+        {
+            float fade = (float)Math.Clamp((_carriedShownUntil - _time) / 0.5, 0, 1);
+            float row = 12 * s, listWidth = 52 * s, x = width - listWidth - 8 * s;
+            for (int i = -1; i < _carried.Owned.Count; i++)
+            {
+                float y = (26 + 12 * (i + 1)) * s;
+                bool held = i == _carried.HeldIndex;
+                if (held) _hud.Rect(x - 3 * s, y - 3 * s, listWidth + 6 * s, row - s, new Vector4(0.45f, 0.12f, 0.4f, 0.55f * fade));
+                string name = i < 0 ? "Mano" : _carried.Owned[i] switch { Weapon.Sword => "Spada", var other => other.ToString() };
+                var tint = held ? white : soft;
+                _hud.Text(name, x, y, s, tint with { W = tint.W * fade });
+            }
+        }
+
         for (int i = 0; i < _toasts.Count; i++)
         {
             var (message, color, until) = _toasts[i];
@@ -108,7 +125,7 @@ public sealed partial class Game
             _hud.TextCentered(message, width / 2f, height / 2f - (14 + 9 * (_toasts.Count - 1 - i)) * s, s, color with { W = color.W * fade });
         }
 
-        if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld, SkinnedAnimalRenderer.Heroes[_hero].Label);
+        if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld, SkinnedAnimalRenderer.Heroes[_hero].Label, _firstPerson);
 
         _hud.End();
     }

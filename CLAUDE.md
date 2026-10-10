@@ -35,6 +35,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Eating ground food | `src/Interaction.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU; `ALONE_FOX=1` for the fox tried before) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
+| What is held (the sword to start with; the wheel changes it), its model | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Material IDs, world blocks and shapes (`BlockShape`), spires, chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Dormant architecture helpers: pieces, collision, drawing | `World/Structures.cs`, `Rendering/StructureRenderer.cs`, `StonePictures.cs` | `docs/engine/world.md`, `rendering.md` |

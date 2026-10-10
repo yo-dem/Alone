@@ -108,8 +108,8 @@ public sealed partial class Game
         var size = _window.FramebufferSize;
         if (size.X == 0 || size.Y == 0) return; // minimised
 
-        var eye = CatCameraEye();
-        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
+        var eye = ViewEye();
+        var look = _firstPerson ? _player.LookDirection : Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
 
@@ -156,6 +156,7 @@ public sealed partial class Game
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             _cat.DrawShadow(_shadowMap.LightViewProjection, _player.VisualPosition, _catHeading);
+            if (SwordOut) _sword.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), _cat.Bone("handslot.r", _player.VisualPosition, _catHeading));
             var pigShadow = _pigModel.BeginShadow(_shadowMap.LightViewProjection);
             foreach (var pig in _pigs.All)
                 if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
@@ -213,7 +214,20 @@ public sealed partial class Game
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
-        _cat.Draw(_objectShader, _player.VisualPosition + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f), _catHeading);
+        var feet = _player.VisualPosition + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
+        if (!_firstPerson)
+        {
+            _cat.Draw(_objectShader, feet, _catHeading);
+            if (SwordOut) _sword.Draw(_objectShader, _cat.Bone("handslot.r", feet, _catHeading));
+        }
+        else if (SwordOut)
+        {
+            // Through the eyes only what the hand holds is seen: the sword, low on the right, its point up and ahead.
+            _sword.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationX(-0.55f) * Matrix4x4.CreateRotationZ(0.12f)
+                * Matrix4x4.CreateTranslation(0.27f, -0.36f, -0.5f) * CameraWorld(eye));
+        }
+        else
+            _cat.DrawArm(_objectShader, FirstPersonHand(eye)); // (or the hand itself, empty or with the food in it)
         // The herds of pigs: the same pack's model, one pose each.
         foreach (var pig in _pigs.All)
             _pigModel.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
@@ -341,6 +355,22 @@ public sealed partial class Game
 
         SaveScreenshot(size.X, size.Y);
     }
+
+    private const float FirstPersonEye = 1.02f; // (the adventurers' eyes, above their feet)
+
+    /// <summary>Where the world is seen from: behind the character, or its own eyes.</summary>
+    private Vector3 ViewEye() => _firstPerson ? _player.VisualPosition + new Vector3(0f, FirstPersonEye, 0f) : CatCameraEye();
+
+    /// <summary>From the eye's own frame (X right, Y up, looking down -Z; metres) to the world, in the first person.</summary>
+    private Matrix4x4 CameraWorld(Vector3 eye)
+    {
+        Matrix4x4.Invert(Matrix4x4.CreateLookAt(eye, eye + _player.LookDirection, Vector3.UnitY), out var world);
+        return world;
+    }
+
+    /// <summary>Where the hand shows in the first person: low on the right, the arm coming up from below.</summary>
+    private Matrix4x4 FirstPersonHand(Vector3 eye) =>
+        Matrix4x4.CreateRotationX(0.75f) * Matrix4x4.CreateRotationY(0.2f) * Matrix4x4.CreateTranslation(0.17f, -0.2f, -0.48f) * CameraWorld(eye);
 
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
 

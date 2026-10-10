@@ -12,6 +12,8 @@ public sealed class SaveData
     public GameOptions Options { get; set; } = new();
     /// <summary>The player's health (null: a fresh start at full health).</summary>
     public VitalsSave? Vitals { get; set; }
+    /// <summary>The weapons owned and the one in the hand (null: a fresh start, with the sword).</summary>
+    public CarriedSave? Carried { get; set; }
     /// <summary>What the player changed in the world; null for a fresh one.</summary>
     public WorldSave? World { get; set; }
 }
@@ -22,6 +24,8 @@ public sealed class GameOptions
     public bool? VSync { get; set; }
     /// <summary>Which character is played (null: the first of them).</summary>
     public string? Hero { get; set; }
+    /// <summary>Seen through the character's eyes rather than from behind.</summary>
+    public bool FirstPerson { get; set; }
     public bool SaveWorld { get; set; } = true; // off: nothing of the world is kept, each start is a fresh world
 }
 

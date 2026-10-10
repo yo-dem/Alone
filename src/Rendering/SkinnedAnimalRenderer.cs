@@ -21,14 +21,17 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <param name="Front">A bone ahead of <paramref name="Centre"/>, to tell which way the model faces.</param>
     /// <param name="Leap">The clip of a jump, and when in it the feet leave the ground, the leap tops and
     /// the feet land (seconds); all zero for a clip that only loops in the air.</param>
+    /// <param name="Use">With it, eating is two clips: <paramref name="Eat"/> bends down to take the food, then this one
+    /// holds it up before the face (null: <paramref name="Eat"/> alone, looping).</param>
+    /// <param name="Arm">The end of the name of the mesh that is the right arm, drawn alone in the first person (or null).</param>
     /// <param name="Lifted">The bone the leap clip lifts by itself (the player's motion does that here), or null.</param>
     /// <param name="Shake">The axis of the head bone that turns the head from side to side (X nods).</param>
     public sealed record Profile(string File, string[] Clips, string? Texture, float Height, string[] Attached, string Front, string Centre,
-        string Idle, string Walk, string Run, string Eat, float EatFrom, string Leap, float LeapLeaves, float LeapTop, float LeapLands,
+        string Idle, string Walk, string Run, string Eat, float EatFrom, string? Use, string? Arm, string Leap, float LeapLeaves, float LeapTop, float LeapLands,
         string? Lifted, string Head, string? Neck, Vector3 Shake);
 
     public static readonly Profile Fox = new("fox.glb", [], null, 0.9f, [], "Head", "Body",
-        "Idle", "Walk", "Gallop", "Eating", 0.45f, "Gallop_Jump", 0.42f, 0.71f, 0.92f, "Body", "Head", "Neck2", Vector3.UnitZ);
+        "Idle", "Walk", "Gallop", "Eating", 0.45f, null, null, "Gallop_Jump", 0.42f, 0.71f, 0.92f, "Body", "Head", "Neck2", Vector3.UnitZ);
 
     public static readonly Profile Rogue = Adventurer("Rogue_Hooded", "rogue");
 
@@ -38,7 +41,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public static Profile Adventurer(string model, string texture) => new(model + ".glb",
         ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
-        "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
+        "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Use_Item", "_ArmRight", "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
 
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
     public static readonly (string Key, string Label, Profile Profile)[] Heroes =
@@ -90,12 +93,19 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // A nod or a shake of the head (the pack has no such clips): a few swings in a row.
     private const float GestureSeconds = 0.9f, GestureCycles = 3f;
     private const int Stride = 10;
+    // Of the adventurers' PickUp clip, the part played to take food from the ground (the hand is down
+    // at about 0.55 s of it, and up again by the end of this); of Use_Item, the part with the hand up.
+    private const float TakeSeconds = 1.0f, UseFrom = 0.2f, UseTo = 1.45f;
 
     private readonly GL _gl;
     private readonly Profile _profile;
     private readonly Shader _shadowShader;
     private readonly uint _vao, _vbo, _ebo;
     private readonly int _indexCount;
+    // The right arm as it rests (straight out to the side), for the first person: a part of the same mesh.
+    private readonly uint _armVao, _armVbo;
+    private readonly int _armCount;
+    private readonly Vector3 _armHand, _armShoulder;
     // (The file being read: the model, then each file of clips in turn.)
     private byte[] _buffer = [];
     private JsonElement[] _views = [], _accessors = [];
@@ -110,6 +120,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly Matrix4x4 _fit;
     private readonly int _body, _head, _neck, _lifted;
 
+    private float _eatProgress;
     private float _idleTime, _eatTime, _airTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
     private bool _positive;
     private float _gestureTime = -1f;
@@ -169,6 +180,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         List<ushort> influences = new();
         List<uint> indices = new();
         var meshes = root.GetProperty("meshes").EnumerateArray().ToArray();
+        int armFirst = -1, armCount = 0;
         for (int node = 0; node < nodes.Length; node++)
         {
             bool skinned = nodes[node].TryGetProperty("skin", out _);
@@ -178,6 +190,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             {
                 var attributes = primitive.GetProperty("attributes");
                 uint first = (uint)(positions.Count / 3);
+                if (profile.Arm is not null && _names[node].EndsWith(profile.Arm)) armFirst = indices.Count;
                 positions.AddRange(Floats(attributes.GetProperty("POSITION").GetInt32(), 3));
                 normals.AddRange(Floats(attributes.GetProperty("NORMAL").GetInt32(), 3));
                 int count = positions.Count / 3 - (int)first;
@@ -193,6 +206,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                         influences.AddRange([(ushort)(bones + hung), 0, 0, 0]);
                     }
                 indices.AddRange(Shorts(primitive.GetProperty("indices").GetInt32(), 1).Select(i => first + (uint)i));
+                if (armFirst >= 0 && armCount == 0) armCount = indices.Count - armFirst;
                 var color = materials[primitive.GetProperty("material").GetInt32()];
                 float[]? uv = texture is null ? null : Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
                 for (int i = 0; i < count; i++)
@@ -259,6 +273,38 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             gl.EnableVertexAttribArray(attribute);
         }
         gl.BindVertexArray(0);
+
+        if (armCount > 0)
+        {
+            // (Unindexed, in the colours baked above; the hand is its end farthest from the body.)
+            var arm = new float[armCount * Stride];
+            Vector3 armLow = new(float.MaxValue), armHigh = new(float.MinValue);
+            for (int i = 0; i < armCount; i++)
+            {
+                int v = (int)elements[armFirst + i];
+                var at = new Vector3(_restPositions[v * 3], _restPositions[v * 3 + 1], _restPositions[v * 3 + 2]);
+                (armLow, armHigh) = (Vector3.Min(armLow, at), Vector3.Max(armHigh, at));
+                Array.Copy(_restPositions, v * 3, arm, i * Stride, 3);
+                Array.Copy(_restNormals, v * 3, arm, i * Stride + 3, 3);
+                Array.Copy(_vertices, v * Stride + 6, arm, i * Stride + 6, 3);
+            }
+            bool leftward = MathF.Abs(armLow.X) > MathF.Abs(armHigh.X);
+            _armHand = new Vector3(leftward ? armLow.X : armHigh.X, (armLow.Y + armHigh.Y) / 2f, (armLow.Z + armHigh.Z) / 2f);
+            _armShoulder = _armHand with { X = leftward ? armHigh.X : armLow.X };
+            _armCount = armCount;
+            _armVao = gl.GenVertexArray();
+            _armVbo = gl.GenBuffer();
+            gl.BindVertexArray(_armVao);
+            gl.BindBuffer(BufferTargetARB.ArrayBuffer, _armVbo);
+            fixed (float* p = arm) gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(arm.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
+            for (uint attribute = 0; attribute < 4; attribute++)
+            {
+                int size = attribute == 3 ? 1 : 3;
+                gl.VertexAttribPointer(attribute, size, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)((attribute == 3 ? 9 : attribute * 3) * sizeof(float)));
+                gl.EnableVertexAttribArray(attribute);
+            }
+            gl.BindVertexArray(0);
+        }
     }
 
     public IReadOnlyCollection<string> AnimationNames => _clips.Keys;
@@ -391,7 +437,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _idleTime = (_idleTime + dt) % Length(_profile.Idle);
         _airTime = (_airTime + dt) % Length(_profile.Leap);
         bool eating = eatProgress >= 0f;
-        _eatTime = eating || _eatBlend > 0.02f ? (_eatTime + dt) % Length(_profile.Eat) : _profile.EatFrom; // (starts as the head goes down)
+        if (_profile.Use is null)
+            _eatTime = eating || _eatBlend > 0.02f ? (_eatTime + dt) % Length(_profile.Eat) : _profile.EatFrom; // (starts as the head goes down)
+        else if (eating) _eatProgress = eatProgress;
         _eatBlend = float.Lerp(_eatBlend, eating ? 1f : 0f, 1f - MathF.Exp(-9f * dt));
 
         // How far through a leap (0 leaving the ground, 0.5 at the top, 1 landing): a step hop
@@ -414,12 +462,23 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         Skin(Posed);
     }
 
+    // Debug (ALONE_POSE=clip,seconds): the character held at that moment of that clip, to look at it.
+    private static readonly string[]? HeldPose = Environment.GetEnvironmentVariable("ALONE_POSE")?.Split(',');
+
     private Pose Posed(int node)
     {
+        if (HeldPose is { Length: 2 }) return Sample(HeldPose[0], node, float.Parse(HeldPose[1], System.Globalization.CultureInfo.InvariantCulture));
         Pose pose = Sample(_profile.Idle, node, _idleTime);
         if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Walk, node, _stride * Length(_profile.Walk)), _walkBlend);
         if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Run, node, _stride * Length(_profile.Run)), _runBlend);
-        if (_eatBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Eat, node, _eatTime), _eatBlend);
+        if (_eatBlend > 0.001f)
+        {
+            // Bending down for the food while Interaction.TakeShare of the eating lasts, then holding it up.
+            Pose eat = _profile.Use is null ? Sample(_profile.Eat, node, _eatTime)
+                : _eatProgress < Interaction.TakeShare ? Sample(_profile.Eat, node, _eatProgress / Interaction.TakeShare * TakeSeconds)
+                : Sample(_profile.Use, node, float.Lerp(UseFrom, UseTo, (_eatProgress - Interaction.TakeShare) / (1f - Interaction.TakeShare)));
+            pose = Pose.Blend(pose, eat, _eatBlend);
+        }
         if (_air > 0.001f)
         {
             float seconds = _profile.LeapLands <= 0f ? _airTime
@@ -472,11 +531,44 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _gl.BindVertexArray(0);
     }
 
-    public void DrawShadow(Matrix4x4 lightViewProjection, Vector3 feet, float heading)
+    public void DrawShadow(Matrix4x4 lightViewProjection, Vector3 feet, float heading) => Draw(BeginShadow(lightViewProjection), feet, heading);
+
+    /// <summary>The shader for the shadow map, bound and set (for what the character holds).</summary>
+    public Shader BeginShadow(Matrix4x4 lightViewProjection)
     {
         _shadowShader.Use();
         _shadowShader.Set("uViewProj", lightViewProjection);
-        Draw(_shadowShader, feet, heading);
+        return _shadowShader;
+    }
+
+    /// <summary>
+    /// Where that bone is in the world as last posed, for a character standing at <paramref name="feet"/>:
+    /// what is held is drawn with this matrix (the hand slots), crumbs fly from the head.
+    /// </summary>
+    public Matrix4x4 Bone(string name, Vector3 feet, float heading)
+    {
+        int node = Array.IndexOf(_names, name);
+        return (node < 0 ? Matrix4x4.Identity : _world[node]) * _fit * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
+    }
+
+    /// <summary>How long the model's units are in the world (what is held is made in the same units).</summary>
+    public float UnitScale => new Vector3(_fit.M11, _fit.M12, _fit.M13).Length();
+
+    public bool HasArm => _armCount > 0;
+
+    /// <summary>
+    /// The right arm alone, as it rests: <paramref name="placed"/> takes it from a frame where the
+    /// hand is at the origin and the arm runs back along +Z from it (metres) to where it is seen.
+    /// </summary>
+    public void DrawArm(Shader shader, Matrix4x4 placed)
+    {
+        if (_armCount == 0) return;
+        // (The arm lies along X in the model: the hand to the origin, the shoulder turned to +Z.)
+        float turn = _armShoulder.X > _armHand.X ? -MathF.PI / 2f : MathF.PI / 2f;
+        shader.Set("uModel", Matrix4x4.CreateTranslation(-_armHand) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateScale(UnitScale) * placed);
+        _gl.BindVertexArray(_armVao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_armCount);
+        _gl.BindVertexArray(0);
     }
 
     public void Dispose()
@@ -484,6 +576,11 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _gl.DeleteBuffer(_vbo);
         _gl.DeleteBuffer(_ebo);
         _gl.DeleteVertexArray(_vao);
+        if (_armCount > 0)
+        {
+            _gl.DeleteBuffer(_armVbo);
+            _gl.DeleteVertexArray(_armVao);
+        }
         _shadowShader.Dispose();
     }
 }

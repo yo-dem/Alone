@@ -28,6 +28,9 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_HEALTH=60` | starts at that health for checking the percentage or damage; 0 revives at half health |
 | `ALONE_HOP=0.4,1.57,0.8` | the cat held at that phase of the hop up a step (negative: of the hop down; 10 to 12: in the air of a jump, from falling fast at 10 to rising fast at 12), turned by that many radians and lifted that many metres, to photograph the pose side on and clear of the grass |
 | `ALONE_HERO=mage` | another adventurer of the pack as the playable character: `hooded` (the default), `rogue`, `ranger`, `mage`, `knight`, `barbarian`, for this run only (the menu changes it for good) |
+| `ALONE_VIEW=first` | the first person for this run (`third`: from behind), whatever was saved |
+| `ALONE_HAND=empty` | start with the hand empty, the list of what can be held showing for 30 s |
+| `ALONE_POSE=PickUp,0.5` | the character held at that second of that clip, to look at a clip |
 | `ALONE_FOX=1` | the fox as the playable character instead of the rogue |
 | `ALONE_JUMP=10` | a press of the jump key at 10 s |
 | `ALONE_EAT=10` | one click of the left button at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |

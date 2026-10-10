@@ -31,7 +31,8 @@ public sealed class Fruits(int seed = 1337)
     private int _shownVersion = -1;
     private long _shownAt;
     private const float ForageCell = 12f;
-    private (Vector3 At, int Bites)? _bitten; // the fruit being eaten, and how many bites it has lost
+    private const float HeldSize = 0.55f; // (a fruit as it lies would not fit the hand that takes it)
+    private (Vector3 At, int Bites, Vector3? Held)? _bitten; // the fruit being eaten, how many bites it has lost, where the hand has it
 
     private Vector3? ForageAt(int cellX, int cellZ, TerrainField terrain)
     {
@@ -97,7 +98,8 @@ public sealed class Fruits(int seed = 1337)
     }
 
     /// <summary>The fruit being eaten shows the bites taken out of it (null: none is, and any left unfinished is whole again).</summary>
-    public void Bite(GroundFruit? fruit, int bites) => _bitten = fruit is { } f ? (f.At, bites) : null;
+    /// <param name="held">Where the hand holds it (null: still where it lay).</param>
+    public void Bite(GroundFruit? fruit, int bites, Vector3? held) => _bitten = fruit is { } f ? (f.At, bites, held) : null;
 
     /// <summary>The fruit is gone, until it regrows.</summary>
     public void Eat(GroundFruit fruit)
@@ -141,8 +143,8 @@ public sealed class Fruits(int seed = 1337)
         {
             if (_bitten is { } bitten && Vector3.DistanceSquared(position, bitten.At) < 1e-4f)
             {
-                // Held still under the cat's nose, a good piece smaller at every bite.
-                into.Add(new DebrisCube(model, position, Quaternion.CreateFromYawPitchRoll(turn, 0f, 0f), FruitSize * (1f - 0.27f * bitten.Bites), Vector3.One));
+                // Held still, in the hand once taken, a good piece smaller at every bite.
+                into.Add(new DebrisCube(model, bitten.Held ?? position, Quaternion.CreateFromYawPitchRoll(turn, 0f, 0f), FruitSize * (bitten.Held is null ? 1f : HeldSize) * (1f - 0.27f * bitten.Bites), Vector3.One));
                 continue;
             }
             var rotation = Quaternion.CreateFromYawPitchRoll(turn + time * 0.6f, 0f, 0f);

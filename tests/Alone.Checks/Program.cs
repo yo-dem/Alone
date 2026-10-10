@@ -21,6 +21,7 @@ var checks = new List<(string Name, Action Run)>
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
+    ("armi: si parte con la spada, la rotellina la toglie e la rimette", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
@@ -280,6 +281,27 @@ static class Checks
         Require(vitals.Dead, "trenta metri non uccidono");
     }
 
+    public static void CarriedWeapons()
+    {
+        var carried = new Carried();
+        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 1, "non si parte con la spada in mano");
+        carried.Scroll(1);
+        Require(carried.Held is null && carried.HeldIndex == -1, "la rotellina non svuota la mano");
+        carried.Scroll(1);
+        Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
+        carried.Scroll(-1);
+        Require(carried.Held is null, "la rotellina al contrario non svuota la mano");
+        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 1, "la stessa arma due volte");
+        // The hand empty is what is saved; a save without weapons is a fresh start.
+        var again = new Carried();
+        again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
+        Require(again.Held is null && again.Owned.Count == 1, "la mano vuota non si salva");
+        again.Load(null);
+        Require(again.Held == Weapon.Sword, "un salvataggio senza armi non riparte dalla spada");
+        again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
+        Require(again.Held == Weapon.Sword, "un salvataggio vecchio non riparte dalla spada");
+    }
+
     public static void MenuNavigates()
     {
         var menu = new Menu();
@@ -307,6 +329,8 @@ static class Checks
         menu.Press(Key.Down, false);
         Require(menu.Press(Key.Enter, false) == MenuAction.NextHero && menu.Press(Key.Right, false) == MenuAction.NextHero
             && menu.Press(Key.Left, false) == MenuAction.PreviousHero, "Personaggio non cambia personaggio");
+        menu.Press(Key.Down, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.ToggleView && menu.Press(Key.Right, false) == MenuAction.ToggleView, "Vista non cambia la vista");
         menu.Press(Key.Escape, false);
 
         // A new game with a typed seed.
@@ -631,7 +655,7 @@ static class Checks
         }
         float whole = Size();
         Require(whole > 0f, "la mela non si vede");
-        var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0);
+        var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0, feet + new Vector3(0.6f, 0.5f, 0f), feet + new Vector3(0.6f, 0.9f, 0f));
 
         // At full health the click is refused and the apple stays.
         hands.LeftClick(beside);

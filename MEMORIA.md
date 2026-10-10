@@ -108,6 +108,13 @@ non si ricava dal codice.
   foto ufficiali dei pacchetti e nota le differenze (la benda dell'incappucciato mancava perché avevo preso
   la versione 1.0 da GitHub): scaricare sempre l'ultima versione dalla pagina dell'autore.
 
+- Richieste dell'utente del 10 ottobre 2026 sul viandante KayKit (cambiano decisioni precedenti dello stesso
+  giorno): il personaggio parte **con la spada in mano**, la **rotellina** la toglie e sceglie fra le armi
+  "che posso trovare in seguito" (torna quindi un elenco a schermo, breve, dopo la rotellina); la mela **si
+  prende in mano e si mangia con l'animazione** (non più col muso da terra); due viste, **terza persona e
+  prima persona** "in cui si vede solo la mano o la spada" (tasto V e menu). Fatto, non ancora giudicato.
+  A cosa serva la spada (combattere? cosa?) non è stato deciso: chiedere prima di aggiungere attacchi o nemici.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

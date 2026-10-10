@@ -48,6 +48,13 @@ public sealed partial class Game : IDisposable
     private Shader _chickenShader = null!;
     private SkinnedAnimalRenderer _cat = null!;
     private int _hero; // (which of SkinnedAnimalRenderer.Heroes)
+    // What the character carries, the sword's model, and the view: from behind or through its eyes.
+    private readonly Carried _carried = new();
+    private StaticModel _sword = null!;
+    private bool _firstPerson;
+    private float _wheel;
+    private double _carriedShownUntil = double.NegativeInfinity;
+    private const double CarriedShownSeconds = 2.5;
     private Pigs _pigs = null!;
     private KenneyPetRenderer _pigModel = null!;
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
@@ -169,6 +176,15 @@ public sealed partial class Game : IDisposable
         // The saved game: the health now, each world's changes as it is built.
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
+        _carried.Load(_save.Carried);
+        _firstPerson = _save.Options.FirstPerson;
+        // Debug (ALONE_VIEW=first or third, ALONE_HAND=empty): the view and the hand for this run, whatever was saved.
+        if (Environment.GetEnvironmentVariable("ALONE_VIEW") is { } seen) _firstPerson = seen == "first";
+        if (Environment.GetEnvironmentVariable("ALONE_HAND") == "empty")
+        {
+            _carried.Scroll(-1 - _carried.HeldIndex);
+            _carriedShownUntil = 30; // (and the list of what can be held, to look at it)
+        }
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
             _vitals.Load(new VitalsSave(health));
@@ -190,6 +206,7 @@ public sealed partial class Game : IDisposable
             ? new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "animals"), SkinnedAnimalRenderer.Fox)
             : LoadHero();
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
+        _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -488,6 +505,7 @@ public sealed partial class Game : IDisposable
     private void SaveState()
     {
         _save.Vitals = _vitals.Save();
+        _save.Carried = _carried.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
         _save.World = !_save.Options.SaveWorld ? null : new WorldSave
         {
@@ -621,7 +639,29 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
-    private Hands HandsNow(bool playing) => new(_player.Position, playing, _time);
+    private Hands HandsNow(bool playing)
+    {
+        if (_firstPerson)
+        {
+            // Through the eyes, the food is held up where the hand shows and eaten just under the view.
+            var eye = ViewEye();
+            return new(_player.Position, playing, _time, FirstPersonHand(eye).Translation + new Vector3(0f, 0.09f, 0f), eye + _player.LookDirection * 0.3f - new Vector3(0f, 0.12f, 0f));
+        }
+        var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
+        Vector3 hand = _cat.Bone("handslot.r", _player.VisualPosition, _catHeading).Translation;
+        Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
+        return new(_player.Position, playing, _time, hand, mouth);
+    }
+
+    /// <summary>The sword shows in the hand unless the hand is busy with food.</summary>
+    private bool SwordOut => _carried.Held == Weapon.Sword && _hands.EatProgress is null && _cat.HasArm;
+
+    private void SetFirstPerson(bool on)
+    {
+        _firstPerson = on;
+        _save.Options.FirstPerson = on;
+        SaveGame.Write(_save);
+    }
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 
@@ -677,6 +717,9 @@ public sealed partial class Game : IDisposable
             case Key.S when Ctrl:
                 _shotWanted = true;
                 break;
+            case Key.V: // the view: from behind the character, or through its eyes
+                SetFirstPerson(!_firstPerson);
+                break;
             case Key.F:
                 _player.Flying = !_player.Flying;
                 _player.Velocity = Vector3.Zero;
@@ -720,6 +763,15 @@ public sealed partial class Game : IDisposable
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");
+        if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
+        // The wheel changes what is in the hand: a notch a step (a trackpad sends many small ones).
+        _wheel += wheel.Y;
+        int steps = (int)_wheel;
+        if (steps == 0) return;
+        _wheel -= steps;
+        _carried.Scroll(-Math.Sign(steps));
+        _carriedShownUntil = _time + CarriedShownSeconds;
+        _dirty = true;
     }
 
     private void OpenMenu()
@@ -767,6 +819,9 @@ public sealed partial class Game : IDisposable
                 _save.Options.SaveWorld = !_save.Options.SaveWorld;
                 SaveState();
                 break;
+            case MenuAction.ToggleView:
+                SetFirstPerson(!_firstPerson);
+                break;
             case MenuAction.NextHero:
                 ChangeHero(1);
                 break;
@@ -801,6 +856,7 @@ public sealed partial class Game : IDisposable
         _save.Seed = seed;
         _save.World = null;
         _vitals.Reset();
+        _carried.Load(null);
         BuildWorld();
         Respawn();
         _menu.Close();
@@ -878,6 +934,7 @@ public sealed partial class Game : IDisposable
         _chickenRenderer?.Dispose();
         _cat?.Dispose();
         _pigModel?.Dispose();
+        _sword?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _sky?.Dispose();
