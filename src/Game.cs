@@ -47,6 +47,7 @@ public sealed partial class Game : IDisposable
     private ChickenRenderer _chickenRenderer = null!;
     private Shader _chickenShader = null!;
     private SkinnedAnimalRenderer _cat = null!;
+    private int _hero; // (which of SkinnedAnimalRenderer.Heroes)
     private Pigs _pigs = null!;
     private KenneyPetRenderer _pigModel = null!;
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
@@ -183,9 +184,11 @@ public sealed partial class Game : IDisposable
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
-        _cat = Environment.GetEnvironmentVariable("ALONE_FOX") == "1" // (the fox tried before, for comparison)
+        // The character chosen in the menu (ALONE_HERO: another for this run; ALONE_FOX=1: the fox tried before).
+        _hero = SkinnedAnimalRenderer.HeroIndex(Environment.GetEnvironmentVariable("ALONE_HERO") ?? _save.Options.Hero);
+        _cat = Environment.GetEnvironmentVariable("ALONE_FOX") == "1"
             ? new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "animals"), SkinnedAnimalRenderer.Fox)
-            : new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Named(Environment.GetEnvironmentVariable("ALONE_HERO")) ?? SkinnedAnimalRenderer.Rogue);
+            : LoadHero();
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
@@ -726,6 +729,20 @@ public sealed partial class Game : IDisposable
         SetMouseCaptured(false);
     }
 
+    private SkinnedAnimalRenderer LoadHero() =>
+        new(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[_hero].Profile);
+
+    /// <summary>Another character, at once (the world behind the menu shows it) and for the next times.</summary>
+    private void ChangeHero(int step)
+    {
+        int count = SkinnedAnimalRenderer.Heroes.Length;
+        _hero = (_hero + step + count) % count;
+        _cat.Dispose();
+        _cat = LoadHero();
+        _save.Options.Hero = SkinnedAnimalRenderer.Heroes[_hero].Key;
+        SaveGame.Write(_save);
+    }
+
     /// <summary>What a choice in the menu does to the game.</summary>
     private void MenuDo(MenuAction action)
     {
@@ -749,6 +766,12 @@ public sealed partial class Game : IDisposable
                 // Saving the world back on writes this world at once; off, the file forgets every world.
                 _save.Options.SaveWorld = !_save.Options.SaveWorld;
                 SaveState();
+                break;
+            case MenuAction.NextHero:
+                ChangeHero(1);
+                break;
+            case MenuAction.PreviousHero:
+                ChangeHero(-1);
                 break;
             case MenuAction.NewGame:
                 StartNewGame(_menu.Seed);

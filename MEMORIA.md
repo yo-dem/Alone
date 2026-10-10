@@ -100,7 +100,8 @@ non si ricava dal codice.
   **tanti personaggi nello stesso stile**. Ha poi chiesto di provare KayKit Adventurers ("sono umani ok... ma
   vale la pena di provarci"), quindi il vecchio no ai protagonisti umani non vale più. Fatto nel branch
   `KayKit` col viandante incappucciato: **"mi piace molto"** (10 ottobre 2026). Ha chiesto fra quali
-  personaggi può scegliere; la scelta fra i cinque del pacchetto (`ALONE_HERO`) è aperta.
+  personaggi può scegliere; non ha voluto sceglierne uno da riga di comando: "dammi nel menu la possibilità di cambiare
+  personaggio" (fatto: Settings, voce Personaggio). Le scelte del giocatore vanno nel menu, non in variabili.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

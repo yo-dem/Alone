@@ -36,16 +36,18 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         ["Rogue_Cape", "Mage_Cape", "Mage_Hat", "Knight_Cape", "Knight_Helmet", "Barbarian_Cape", "Barbarian_Hat"], "toes.l", "hips",
         "Idle", "Walking_A", "Running_A", "PickUp", 0f, "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
 
-    /// <summary>The adventurer of that name (rogue, hooded, mage, knight, barbarian), or null.</summary>
-    public static Profile? Named(string? name) => name?.ToLowerInvariant() switch
-    {
-        "hooded" => Rogue,
-        "rogue" => Adventurer("Rogue", "rogue"),
-        "mage" => Adventurer("Mage", "mage"),
-        "knight" => Adventurer("Knight", "knight"),
-        "barbarian" => Adventurer("Barbarian", "barbarian"),
-        _ => null,
-    };
+    /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
+    public static readonly (string Key, string Label, Profile Profile)[] Heroes =
+    [
+        ("hooded", "Viandante", Rogue),
+        ("rogue", "Arciera", Adventurer("Rogue", "rogue")),
+        ("mage", "Mago", Adventurer("Mage", "mage")),
+        ("knight", "Cavaliere", Adventurer("Knight", "knight")),
+        ("barbarian", "Barbaro", Adventurer("Barbarian", "barbarian")),
+    ];
+
+    /// <summary>Which of <see cref="Heroes"/> has that name (the first, for none or an unknown one).</summary>
+    public static int HeroIndex(string? key) => Math.Max(0, Array.FindIndex(Heroes, hero => hero.Key == key?.ToLowerInvariant()));
 
     private readonly record struct Pose(Vector3 Position, Quaternion Rotation, Vector3 Scale)
     {

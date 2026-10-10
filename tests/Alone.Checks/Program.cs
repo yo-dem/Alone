@@ -303,6 +303,10 @@ static class Checks
         Require(menu.Press(Key.Escape, false) == MenuAction.None && menu.Current == Menu.Page.Main && menu.Index == 2, "Esc non torna sulla voce Grafica");
         menu.Press(Key.Down, false); menu.Press(Key.Enter, false);
         Require(menu.Press(Key.Enter, false) == MenuAction.ToggleSaveWorld, "Settings non cambia il salvataggio del mondo");
+        Require(menu.Press(Key.Left, false) == MenuAction.None, "le frecce di lato cambiano personaggio dalla voce sbagliata");
+        menu.Press(Key.Down, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.NextHero && menu.Press(Key.Right, false) == MenuAction.NextHero
+            && menu.Press(Key.Left, false) == MenuAction.PreviousHero, "Personaggio non cambia personaggio");
         menu.Press(Key.Escape, false);
 
         // A new game with a typed seed.

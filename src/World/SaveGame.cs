@@ -20,6 +20,8 @@ public sealed class SaveData
 public sealed class GameOptions
 {
     public bool? VSync { get; set; }
+    /// <summary>Which character is played (null: the first of them).</summary>
+    public string? Hero { get; set; }
     public bool SaveWorld { get; set; } = true; // off: nothing of the world is kept, each start is a fresh world
 }
 
