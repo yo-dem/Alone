@@ -96,9 +96,6 @@ public sealed partial class Game : IDisposable
     private readonly Vitals _vitals = new();
     private Fruits _fruits = null!;
     private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
-    private Ruin? _ruin;       // the ruin near it
-    private Structures _structures = null!; // the architecture of the world, to walk through
-    private StructureRenderer _structureRenderer = null!;
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
 
@@ -188,7 +185,6 @@ public sealed partial class Game : IDisposable
         _objectShader = new Shader(_gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
         _blockShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
         _blockAtlas = new BlockAtlas(_gl);
-        _structureRenderer = new StructureRenderer(_gl);
         _cubeShader = new Shader(_gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         _objectRenderer = new ObjectRenderer(_gl);
         _grassShader = new Shader(_gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
@@ -243,16 +239,6 @@ public sealed partial class Game : IDisposable
         // ALONE_SHAPE=slab (or stair): starts placing blocks in that shape.
         if (Enum.TryParse<BlockShape>(Environment.GetEnvironmentVariable("ALONE_SHAPE"), true, out var shape)) _shape = shape;
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
-        // ALONE_RUIN=1: starts in front of the ruin's stair, looking at it.
-        if (Environment.GetEnvironmentVariable("ALONE_RUIN") == "1" && _ruin is { } ruin)
-        {
-            var from = ruin.Approach;
-            _player.Position = new Vector3(from.X, _terrainField.Height(from.X, from.Y), from.Y);
-            _player.Yaw = MathF.Atan2(ruin.Center.Y - from.Y, ruin.Center.X - from.X);
-            _player.Pitch = 0.25f;
-            Console.WriteLine($"Rovine: tempio in {ruin.Center.X:0} {ruin.Center.Y:0}, suolo a {ruin.Ground:0.0}, arrivo da {from.X:0} {from.Y:0}, {ruin.Pieces.Count} pezzi, {_structureRenderer.Triangles} triangoli, {ruin.Lights.Count} luci");
-            foreach (var (name, points) in ruin.Walks) Console.WriteLine($"  {name}: da {points[0].X:0.0} {points[0].Z:0.0} a {points[^1].X:0.0} {points[^1].Y:0.0} {points[^1].Z:0.0}");
-        }
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
         if (Environment.GetEnvironmentVariable("ALONE_STORM") == "1") _weather.StartStorm();
@@ -443,10 +429,6 @@ public sealed partial class Game : IDisposable
     {
         _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
-        // The ruins near the start: architecture to walk through, neither broken nor built. The
-        // ground under them is levelled before anything is made from the land's shape.
-        _ruin = Ruin.Near(_terrainField, _spawn ??= FindSpawn());
-        if (_ruin is not null) _terrainField.Level(_ruin.Pads);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, _save.Seed);
@@ -458,23 +440,17 @@ public sealed partial class Game : IDisposable
         _debris = new Debris();
         _fruits = new Fruits();
         _cubes = new CubeRenderer(_gl);
-        _structures = new Structures();
-        if (_ruin is not null) _structures.Add(_ruin.Pieces);
-        _structureRenderer.Build(_ruin?.Pieces ?? []);
-        _ground = new Ground(_terrainField, _blocks, _structures);
+        _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
         _walkers = new Walkers(_ground, _blocks);
 
-        // Nothing grows under and around the buildings (the grass grows back slowly when they go),
-        // and nothing from outside gets into the spaces walls close in.
-        _grass.GrowthState = (x, z) => _ruin is { } ruin && ruin.Contains(x, z) ? (0f, 0f) : _blocks.GrassGrowthState(x, z);
+        _grass.GrowthState = _blocks.GrassGrowthState;
         _grass.Planted = _blocks.Planted;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
-        _treeField.Cleared = _ruin is { } standing ? standing.Contains : null;
         _creatures.Indoors = _blocks.Indoors;
         _creatures.NearBlock = _blocks.Near;
-        _hands = new Interaction(_terrainField, _blocks, _treeField, _debris, _inventory, _fruits, _vitals, _grass.HasBlades, _structures);
+        _hands = new Interaction(_terrainField, _blocks, _treeField, _debris, _inventory, _fruits, _vitals, _grass.HasBlades);
         _creatures.GrassFor = (x, z) => _blocks.Planted(x, z) ? _blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
             : _hands.GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
         _chickens.GrassFor = _creatures.GrassFor;
@@ -619,7 +595,6 @@ public sealed partial class Game : IDisposable
         _treeField.Update(_player.Position);
         _treeField.ResolveCollision(ref _player.Position, 0.35f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
-        _structures.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
@@ -940,7 +915,6 @@ public sealed partial class Game : IDisposable
         _objectShader?.Dispose();
         _blockShader?.Dispose();
         _blockAtlas?.Dispose();
-        _structureRenderer?.Dispose();
         _objectRenderer?.Dispose();
         _grassShader?.Dispose();
         _treeShader?.Dispose();

@@ -155,7 +155,6 @@ public sealed partial class Game
             _shadowMap.SetInstanced(false);
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
-            _structureRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
@@ -213,10 +212,6 @@ public sealed partial class Game
         _blockAtlas.Bind();
         _blockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         _blockRenderer.Draw(inView);
-        // The architecture of the world, with the same shader and its own pictures.
-        _structureRenderer.Bind();
-        _blockShader.Set("uBlockAtlas", StructureRenderer.Unit);
-        _structureRenderer.Draw(inView);
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
         _blockRenderer.DrawFar(_blocks, inView);
@@ -550,9 +545,6 @@ public sealed partial class Game
         _lightCandidates.Clear();
         _treeField.FlowerLights(eye, _lightCandidates);
         _blocks.Lights(eye, 64f, _lightCandidates);
-        if (_ruin is { } ruin)
-            foreach (var light in ruin.Lights)
-                if (Vector3.DistanceSquared(light.Position, eye) < 120f * 120f) _lightCandidates.Add(light);
         _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
         int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
         for (int i = 0; i < count; i++)

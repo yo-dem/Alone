@@ -42,9 +42,9 @@ The sky is drawn after the opaque geometry, at the far plane with `DepthFunc(Leq
 
 Namespace gotcha: `Silk.NET.OpenGL` also defines `Shader`. Files outside `Alone.Rendering` that import it need `using Shader = Alone.Rendering.Shader;`.
 
-## Architecture (`StructureRenderer`, `StonePictures`)
+## Architecture renderer (inactive in Kenney)
 
-The world's architecture (`Ruin`'s pieces: see world.md) is one mesh built once per world, in the blocks' 13-float layout, drawn with the block shader in the scene and into the shadow map (skipped when its box is outside the frustum). Its pictures are `StonePictures` (pure): 64 texels a tile, usually 2 m, so 3 cm a texel: dressed stone in courses of a long and a short block, the same gone mossy, a carved band of sunk squares in relief, riveted bronze with verdigris, paving flags, glowing crystal (glow in alpha), a fluted shaft. They are the layers of a second array texture on **texture unit 13**, repeating; `Game` points the block shader's `uBlockAtlas` at it after the blocks are drawn (and back at 12 the next frame). Flat faces take the picture by their world position along the two axes they lie in (courses run on from piece to piece), drums wrap it a whole number of times (a fluted shaft three: 24 flutes), curved faces are shaded smooth; a box 4 m tall or more is a little darker at its foot. Every face is wound by the direction it must look, not by vertex order.
+`StructureRenderer` can mesh generic `Piece` geometry using `StonePictures` on texture unit 13, but the Kenney prototype does not create the renderer or draw architecture in the scene or shadow map. No ruin geometry or stone texture is uploaded at startup.
 
 ## Blocks with pictures (`BlockPatterns`, `BlockAtlas`, the block shader)
 

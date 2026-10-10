@@ -149,32 +149,6 @@ public sealed class TerrainField
 
         h += _detail.Fractal(x * 0.05f, z * 0.05f, 2) * 0.4f;
         if (h < WaterLevel) h = WaterLevel - (WaterLevel - h) * DepthScale;
-        return Levelled(x, z, h);
-    }
-
-    /// <summary>
-    /// A rectangle of ground levelled for what is built on it (the ruins): within
-    /// <see cref="Half"/> of <see cref="Center"/> the land is at <see cref="Height"/>, and over
-    /// <see cref="Margin"/> metres round it it eases back into its own shape.
-    /// </summary>
-    public readonly record struct Pad(Vector2 Center, Vector2 Half, float Height, float Margin);
-
-    private Pad[] _pads = [];
-
-    /// <summary>
-    /// Levels the ground under the world's architecture. Set once, right after the field is made
-    /// and before anything is generated from it (the pads come from the land's own shape).
-    /// </summary>
-    public void Level(IEnumerable<Pad> pads) => _pads = pads.ToArray();
-
-    private float Levelled(float x, float z, float h)
-    {
-        foreach (var pad in _pads)
-        {
-            float outside = MathF.Max(MathF.Abs(x - pad.Center.X) - pad.Half.X, MathF.Abs(z - pad.Center.Y) - pad.Half.Y);
-            if (outside >= pad.Margin) continue;
-            h = outside <= 0f ? pad.Height : float.Lerp(pad.Height, h, Smooth(0f, 1f, outside / pad.Margin));
-        }
         return h;
     }
 

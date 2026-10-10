@@ -56,6 +56,10 @@ non si ricava dal codice.
 
 ## Decisioni e gusti dell'utente
 
+- Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
+  rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per
+  strutture restano disponibili ma inattive; il lavoro sul modello e sulle animazioni verrà dopo.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

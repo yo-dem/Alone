@@ -5,7 +5,7 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// Draws the architecture of the world (<see cref="Ruin"/>): one mesh, built once from its
+/// Draws authored architecture pieces: one mesh, built once from its
 /// <see cref="Piece"/>s, in the blocks' vertex layout and with the block shader (so it is lit,
 /// shadowed, snowed on and veiled by the distance like everything else), its pictures
 /// (<see cref="StonePictures"/>) the layers of a texture of its own on <see cref="Unit"/>. Level

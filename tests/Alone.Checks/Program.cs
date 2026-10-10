@@ -24,7 +24,7 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
-    ("rovine: stesso seme stesse rovine, suolo spianato, ogni edificio si percorre a piedi", Checks.RuinStands),
+    ("blocchi: disegni dei materiali e nomi completi", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
 };
@@ -498,100 +498,8 @@ static class Checks
             && again.FormAt(corbel) == new BlockForm(BlockShape.Corbel, 0) && again.FormAt(post).Shape == BlockShape.Post, "le forme non tornano dal salvataggio");
     }
 
-    public static void RuinStands()
+    public static void BlockPicturesAreValid()
     {
-        var terrain = new TerrainField(1337);
-        var start = new Vector2(-768f, -339f); // (where seed 1337 starts)
-        var ruin = Ruin.Near(terrain, start) ?? throw new Exception("nessuna rovina vicino alla partenza");
-        Require(ruin.Pieces.Count > 400 && ruin.Lights.Count >= 10 && Vector2.Distance(ruin.Center, start) is > 120f and < 420f, $"rovine di {ruin.Pieces.Count} pezzi");
-        Require(Ruin.Near(terrain, start)!.Pieces.SequenceEqual(ruin.Pieces), "lo stesso seme dà altre rovine");
-        Require(ruin.Pieces.Select(p => p.Kind).Distinct().Count() == Enum.GetValues<PieceKind>().Length, "le rovine non usano tutti i pezzi");
-        // Monumental, on dry ground, the gate toward the start.
-        var corners = ruin.Pieces.Where(p => p.Kind == PieceKind.Box).SelectMany(p => new[] { p.A, p.B }).ToList();
-        float tall = corners.Max(c => c.Y) - ruin.Ground, wide = MathF.Max(corners.Max(c => c.X) - corners.Min(c => c.X), corners.Max(c => c.Z) - corners.Min(c => c.Z));
-        Require(tall > 30f && wide > 100f && ruin.Ground > TerrainField.WaterLevel + 1.5f, $"rovine alte {tall} m e larghe {wide} m");
-        Require(Vector2.Distance(ruin.Approach, start) < Vector2.Distance(ruin.Center, start) && ruin.Contains(ruin.Center.X, ruin.Center.Y)
-            && !ruin.Contains(ruin.Approach.X, ruin.Approach.Y), "le rovine non guardano verso la partenza");
-
-        // The ground under them is levelled: flat at their height all over the precinct, the land's own beyond.
-        float before = terrain.Height(ruin.Center.X + 300f, ruin.Center.Y);
-        terrain.Level(ruin.Pads);
-        var pad = ruin.Pads[0];
-        for (float dz = -pad.Half.Y; dz <= pad.Half.Y; dz += 7f)
-        for (float dx = -pad.Half.X; dx <= pad.Half.X; dx += 7f)
-            Require(terrain.Height(pad.Center.X + dx, pad.Center.Y + dz) == ruin.Ground, "il suolo sotto le rovine non è piano");
-        Require(terrain.Height(ruin.Center.X + 300f, ruin.Center.Y) == before, "il terreno cambia lontano dalle rovine");
-        // No stone lies in the plane of the ground (it would flicker against it), bar what is sunk in it.
-        Require(!ruin.Pieces.Any(p => p.Kind == PieceKind.Box && MathF.Abs(p.B.Y - ruin.Ground) < 0.01f), "una pietra a filo del terreno");
-
-        // No two faces of its boxes lie one over the other in the same plane looking the same way
-        // (they would flicker: a ceiling against a moulding, a floor against a lid), and nothing
-        // that is only seen closes an opening one walks through (each walk is clear of it, below).
-        var boxes = ruin.Pieces.Where(p => p.Kind == PieceKind.Box).ToList();
-        var flicker = new List<string>();
-        var origin = new Vector3(ruin.Center.X, ruin.Ground, ruin.Center.Y); // (told from the temple's middle, on the ground)
-        for (int axis = 0; axis < 3; axis++)
-        for (int side = 0; side < 2; side++)
-        {
-            int u = (axis + 1) % 3, v = (axis + 2) % 3;
-            float Plane(Piece p) => side == 0 ? p.A[axis] : p.B[axis];
-            foreach (var plane in boxes.GroupBy(p => MathF.Round(Plane(p) * 500f)))
-            {
-                var faces = plane.ToList();
-                for (int i = 0; i < faces.Count; i++)
-                for (int j = i + 1; j < faces.Count; j++)
-                {
-                    float du = MathF.Min(faces[i].B[u], faces[j].B[u]) - MathF.Max(faces[i].A[u], faces[j].A[u]);
-                    float dv = MathF.Min(faces[i].B[v], faces[j].B[v]) - MathF.Max(faces[i].A[v], faces[j].A[v]);
-                    // (Bottoms sunk under the ground are never seen.)
-                    bool buried = axis == 1 && side == 0 && Plane(faces[i]) < ruin.Ground;
-                    if (du >= 0.02f && dv >= 0.02f && !buried)
-                        flicker.Add($"{faces[i].A - origin} {faces[i].B - origin} e {faces[j].A - origin} {faces[j].B - origin} (asse {axis}, lato {side})");
-                }
-            }
-        }
-
-        Require(flicker.Count == 0, $"{flicker.Count} coppie di facce nello stesso piano: {string.Join("; ", flicker.Take(40))}");
-
-        // Every way through the buildings is open on foot: the temple to its crystal, the keep to
-        // its roof, the archive to its gallery, the wall to over the gate.
-        var structures = new Structures();
-        structures.Add(ruin.Pieces);
-        var blocks = new Blocks(terrain);
-        var ground = new Ground(terrain, blocks, structures);
-        Require(ruin.Walks.Count >= 4, "mancano i percorsi");
-        foreach (var (name, points) in ruin.Walks)
-        {
-            var player = new Player { Position = points[0] with { Y = ground.Height(points[0].X, points[0].Z, points[0].Y + 0.5f) } };
-            int next = 1;
-            for (int i = 0; i < 60 * 90 && next < points.Length; i++)
-            {
-                var to = new Vector2(points[next].X - player.Position.X, points[next].Z - player.Position.Z);
-                if (to.Length() < 0.25f) { next++; continue; }
-                player.Yaw = MathF.Atan2(to.Y, to.X);
-                player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
-                structures.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
-                // (What is only seen must not be where the walker is: a lid over a stairwell one passes through.)
-                var body = player.Position + new Vector3(0, 1f, 0);
-                var ghost = ruin.Pieces.FirstOrDefault(p => p.Kind == PieceKind.Box && !p.Solid && p.Side.Stone != Stone.Glow
-                    && body.X > p.A.X && body.X < p.B.X && body.Y > p.A.Y && body.Y < p.B.Y && body.Z > p.A.Z && body.Z < p.B.Z);
-                Require(ghost.Kind != PieceKind.Box || ghost.B == default, $"{name}: si attraversa una pietra che si vede soltanto, {ghost.A} {ghost.B}");
-            }
-            Require(next == points.Length && MathF.Abs(player.Position.Y - points[^1].Y) < 0.05f,
-                $"{name}: fermo al punto {next} di {points.Length}, in {player.Position.X:0.0} {player.Position.Y - ruin.Ground:0.00} {player.Position.Z:0.0} (quota sul suolo)");
-        }
-        Require(structures.Inside(new Vector3(ruin.Center.X, ruin.Floor - 1f, ruin.Center.Y)) && !structures.Inside(new Vector3(ruin.Center.X, ruin.Floor + 1f, ruin.Center.Y)),
-            "il podio non è pieno sotto e vuoto sopra");
-
-        // Every picture it is covered with is there, the same every time; the materials of the blocks too.
-        foreach (var stone in Enum.GetValues<Stone>())
-        for (int y = 0; y < StonePictures.Size; y++)
-        for (int x = 0; x < StonePictures.Size; x++)
-        {
-            var (color, glow) = StonePictures.Texel(stone, x, y);
-            Require(color == StonePictures.Texel(stone, x, y).Color && MathF.Min(color.X, MathF.Min(color.Y, color.Z)) >= 0f
-                && MathF.Max(color.X, MathF.Max(color.Y, color.Z)) <= 1.3f && glow is >= 0f and <= 1f, $"il disegno di {stone} in ({x}, {y}): {color}");
-        }
         foreach (var material in Enum.GetValues<Resource>().Where(r => r.IsPlaceable() && r != Resource.Glass))
         for (int end = 0; end < 2; end++)
         for (int y = 0; y < BlockPatterns.Size; y++)
