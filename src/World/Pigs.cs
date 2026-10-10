@@ -89,15 +89,22 @@ public sealed class Pigs
         home = default;
         count = MinHerd + Math.Min((int)(Hash(cellX, cellZ, 1) * (MaxHerd - MinHerd + 1)), MaxHerd - MinHerd);
         if (Hash(cellX, cellZ, 0) >= HerdChance) return false;
-        // A few places in the square are tried in turn for pasture.
-        for (int attempt = 0; attempt < 4; attempt++)
+        // A few places in the square are tried in turn for pasture: the first in the open (short
+        // grass or bare ground, where a herd is seen from afar), else the first of any kind.
+        bool found = false;
+        for (int attempt = 0; attempt < 8; attempt++)
         {
             var at = new Vector2(cellX + 0.1f + 0.8f * Hash(cellX, cellZ, 2 + attempt * 2), cellZ + 0.1f + 0.8f * Hash(cellX, cellZ, 3 + attempt * 2)) * Cell;
             if (!Pasture(at)) continue;
-            home = at;
-            return true;
+            if (Open(at))
+            {
+                home = at;
+                return true;
+            }
+            if (!found) home = at;
+            found = true;
         }
-        return false;
+        return found;
     }
 
     /// <summary>Debug (ALONE_PIGS=1): a herd right here, wherever it is.</summary>
@@ -141,7 +148,8 @@ public sealed class Pigs
                 {
                     float a = herd.Random.NextSingle() * MathF.Tau;
                     var to = herd.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * HerdRoam * MathF.Sqrt(herd.Random.NextSingle());
-                    if (!Pasture(to)) continue;
+                    // (Into the tall grass only when the first tries find nothing else.)
+                    if (!Pasture(to) || (attempt < 4 && !Open(to))) continue;
                     herd.Center = to;
                     break;
                 }
@@ -191,7 +199,7 @@ public sealed class Pigs
             float y = GroundAt(at, homeY);
             float heading = random.NextSingle() * MathF.Tau, stride = random.NextSingle(), wait = 3f * random.NextSingle();
             // (The first two are grown; the rest of a herd are piglets of various sizes.)
-            float scale = k < 2 ? 0.5f + 0.06f * random.NextSingle() : 0.3f + 0.1f * random.NextSingle();
+            float scale = k < 2 ? 0.64f + 0.08f * random.NextSingle() : 0.4f + 0.12f * random.NextSingle();
             if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) continue;
             pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride });
             minds.Add(new Mind { Doing = Doing.Idle, Until = _time + wait, GroundY = y });
@@ -329,6 +337,10 @@ public sealed class Pigs
             && GroundAt(p, h) - h < 0.05f
             && TrunkIn?.Invoke(p - new Vector2(0.5f), p + new Vector2(0.5f)) != true;
     }
+
+    // Where the grass does not hide a pig: short, or hardly any.
+    private static bool Open(Vector2 p) =>
+        GroundMaterials.ShortGrass(p.X, p.Y) > 0.5f || GroundMaterials.GrassCover(p.X, p.Y) < 0.3f;
 
     private float Hash(int x, int z, int salt)
     {
