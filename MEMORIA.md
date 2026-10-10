@@ -99,7 +99,8 @@ non si ricava dal codice.
   moltissimi personaggi utilizzabili"; il robottino RobotExpressive è secondo "ma è isolato". Criterio suo:
   **tanti personaggi nello stesso stile**. Ha poi chiesto di provare KayKit Adventurers ("sono umani ok... ma
   vale la pena di provarci"), quindi il vecchio no ai protagonisti umani non vale più. Fatto nel branch
-  `KayKit` col viandante incappucciato, **non ancora giudicato**.
+  `KayKit` col viandante incappucciato: **"mi piace molto"** (10 ottobre 2026). Ha chiesto fra quali
+  personaggi può scegliere; la scelta fra i cinque del pacchetto (`ALONE_HERO`) è aperta.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

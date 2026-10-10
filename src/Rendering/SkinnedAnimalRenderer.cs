@@ -29,8 +29,23 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public static readonly Profile Fox = new("fox.glb", null, 0.9f, [], "Head", "Body",
         "Idle", "Walk", "Gallop", "Eating", 0.45f, "Gallop_Jump", 0.42f, 0.71f, 0.92f, "Body", "Head", "Neck2", Vector3.UnitZ);
 
-    public static readonly Profile Rogue = new("Rogue_Hooded.glb", "rogue_texture.png", 1.25f, ["Rogue_Cape"], "toes.l", "hips",
+    public static readonly Profile Rogue = Adventurer("Rogue_Hooded", "rogue");
+
+    /// <summary>One of the KayKit adventurers, with its cape and headgear and without its weapons.</summary>
+    public static Profile Adventurer(string model, string texture) => new(model + ".glb", texture + "_texture.png", 1.25f,
+        ["Rogue_Cape", "Mage_Cape", "Mage_Hat", "Knight_Cape", "Knight_Helmet", "Barbarian_Cape", "Barbarian_Hat"], "toes.l", "hips",
         "Idle", "Walking_A", "Running_A", "PickUp", 0f, "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
+
+    /// <summary>The adventurer of that name (rogue, hooded, mage, knight, barbarian), or null.</summary>
+    public static Profile? Named(string? name) => name?.ToLowerInvariant() switch
+    {
+        "hooded" => Rogue,
+        "rogue" => Adventurer("Rogue", "rogue"),
+        "mage" => Adventurer("Mage", "mage"),
+        "knight" => Adventurer("Knight", "knight"),
+        "barbarian" => Adventurer("Barbarian", "barbarian"),
+        _ => null,
+    };
 
     private readonly record struct Pose(Vector3 Position, Quaternion Rotation, Vector3 Scale)
     {
