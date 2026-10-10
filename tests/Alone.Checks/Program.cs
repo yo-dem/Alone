@@ -430,6 +430,27 @@ static class Checks
         var stopped = Walk(4);
         Require(stopped.Position.X < x0 + 3 && MathF.Abs(stopped.Position.Y - Metres(deck)) < 0.01f, $"la scala di spalle si attraversa: x {stopped.Position.X - x0}");
 
+        // Leaving a half-metre slab snaps the collision feet to the deck, while the visible cat
+        // and camera must descend over several frames without a one-frame drop or rebound.
+        var descending = new Player { Position = new Vector3(cell.X + 0.5f, Metres(deck + 1), cell.Z + 0.5f), Yaw = MathF.PI };
+        descending.Update(ground, 1f / 60f, Vector2.Zero, up: false, down: false, sprint: false);
+        float previousVisualY = descending.VisualPosition.Y;
+        bool steppedDown = false;
+        for (int i = 0; i < 120; i++)
+        {
+            descending.Update(ground, 1f / 60f, new Vector2(0f, 1f), up: false, down: false, sprint: false);
+            blocks.ResolveCollision(ref descending.Position, ref descending.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            Require(descending.MoveDirection.X < -0.99f && MathF.Abs(descending.MoveDirection.Z) < 0.001f,
+                "la direzione richiesta cambia sul bordo del gradino");
+            float visualY = descending.VisualPosition.Y;
+            Require(visualY >= previousVisualY - 0.13f && visualY <= previousVisualY + 0.03f,
+                $"il gattino scatta sul gradino: {previousVisualY} -> {visualY}");
+            steppedDown |= descending.Position.Y < Metres(deck + 1) - 0.4f;
+            previousVisualY = visualY;
+        }
+        Require(steppedDown && MathF.Abs(descending.VisualPosition.Y - Metres(deck)) < 0.02f,
+            "il gattino non completa la discesa della lastra");
+
         // Aiming: down at a slab the ray stops on its top; the next block goes right on it.
         var above = new Vector3(cell.X + 0.5f, Metres(deck) + 3f, cell.Z + 0.5f);
         Require(blocks.Raycast(above, -Vector3.UnitY, 6f) is { } hit && hit.Block == cell && MathF.Abs(hit.Point.Y - Metres(deck + 1)) < 1e-3f, "la mira sulla lastra");

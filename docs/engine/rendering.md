@@ -4,6 +4,8 @@
 
 `KenneyCatRenderer` loads `assets/kenney/cube-pets/animal-cat.glb` and its CC0 colour atlas. The GLB has seven rigid mesh parts with node-transform clips (idle, walk, run and five others), rather than a skinned skeleton. The renderer samples the atlas into vertex colours at load time, blends idle/walk/run on the CPU, and draws the model through the existing lit-object and shadow shaders. Scale is 0.53 world units per model unit. The blocky, rounded silhouette is a prototype stand-in for a more natural cat rig.
 
+The cat model, its shadow, the third-person camera target and the view direction use `Player.VisualPosition`. On a short step down this position retains the previous visual height and eases toward the collision feet, so neither the model nor the camera jumps when `Player.Position` follows the lower ground.
+
 Ground fruit is drawn with `CubeRenderer` among the debris cubes, at terrain height near some fruit trees and in grassy forage cells. The old first-person held-item pass and its `ObjectRenderer` allocation are gone; the HUD retains only one food slot and the health apple.
 
 The passes and the GLSL shared between them.

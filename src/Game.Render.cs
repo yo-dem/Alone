@@ -109,7 +109,7 @@ public sealed partial class Game
         if (size.X == 0 || size.Y == 0) return; // minimised
 
         var eye = CatCameraEye();
-        var look = Vector3.Normalize(_player.Position + new Vector3(0, 0.55f, 0) - eye);
+        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
 
@@ -155,7 +155,7 @@ public sealed partial class Game
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
-            _cat.DrawShadow(_shadowMap.LightViewProjection, _player.Position, _catHeading);
+            _cat.DrawShadow(_shadowMap.LightViewProjection, _player.VisualPosition, _catHeading);
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();
@@ -209,7 +209,7 @@ public sealed partial class Game
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
-        _cat.Draw(_objectShader, _player.Position, _catHeading);
+        _cat.Draw(_objectShader, _player.VisualPosition, _catHeading);
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)
@@ -337,7 +337,7 @@ public sealed partial class Game
 
     private Vector3 CatCameraEye()
     {
-        Vector3 target = _player.Position + new Vector3(0f, 0.55f, 0f);
+        Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
         Vector3 wanted = target - _player.LookDirection * 2.7f + new Vector3(0f, 1.8f, 0f);
         Vector3 last = target;
         for (int i = 1; i <= 12; i++)

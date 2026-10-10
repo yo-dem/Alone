@@ -68,16 +68,19 @@ public sealed class Player
     public bool OnGround { get; private set; }
     public bool Sneaking { get; private set; }
     public bool Swimming { get; private set; }
+    /// <summary>Requested horizontal travel direction, before terrain and block collisions.</summary>
+    public Vector3 MoveDirection { get; private set; }
     /// <summary>How fast (m/s, downward) the ground was hit in the last step; 0 when nothing was hit.</summary>
     public float Impact { get; private set; }
 
     private float _eyeHeight = EyeHeight;
 
-    private float _stepOffset; // camera offset right after a step (up: negative, down: positive), eased to 0
+    private float _stepOffset; // visual offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
     private bool _autoHopping;
 
-    public Vector3 Eye => Position + new Vector3(0, _eyeHeight + _stepOffset, 0);
+    public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset, 0);
+    public Vector3 Eye => VisualPosition + new Vector3(0, _eyeHeight, 0);
 
     public Vector3 LookDirection => new(
         MathF.Cos(Pitch) * MathF.Cos(Yaw),
@@ -106,6 +109,7 @@ public sealed class Player
         var right = new Vector3(-MathF.Sin(Yaw), 0, MathF.Cos(Yaw));
         var wish = forward * move.Y + right * move.X;
         if (wish.LengthSquared() > 0) wish = Vector3.Normalize(wish);
+        MoveDirection = wish;
 
         if (Flying)
         {

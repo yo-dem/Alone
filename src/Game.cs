@@ -575,9 +575,9 @@ public sealed partial class Game : IDisposable
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
-        if (catMotion.LengthSquared() > 0.04f)
+        if (_player.MoveDirection.LengthSquared() > 0f && catMotion.LengthSquared() > 0.04f)
         {
-            float target = MathF.Atan2(catMotion.Y, catMotion.X);
+            float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
         _cat.Update(dt, catMotion.Length(), _player.OnGround);
