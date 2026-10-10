@@ -69,7 +69,8 @@ non si ricava dal codice.
   detto "ottimo" ai saltelli ad arco in salita e in discesa, ha chiesto la clip del mangiare, i gesti sì/no
   del gattino al posto di testi a schermo e i maialini "come piccoli branchi procedurali". Maialini e gesti
   non sono ancora stati giudicati in gioco. Ha chiesto anche un parere sui protagonisti umani del pacchetto
-  Kenney Mini Characters: nessuna decisione presa.
+  Kenney Mini Characters (12 omini squadrati con scheletro deformabile, 32 animazioni): ha deciso
+  "restiamo sul gattino". Non riproporre protagonisti umani senza che lo chieda.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
