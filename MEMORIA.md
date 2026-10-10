@@ -65,6 +65,12 @@ non si ricava dal codice.
   più al gioco del gattino: si raccolgono frutti da terra, l'inventario conserva solo cibo e i gradini
   di mezzo metro si superano con un saltello automatico.
 
+- Sempre il 10 ottobre 2026, sul pacchetto Kenney Cube Pets (24 animali con le stesse otto clip): l'utente ha
+  detto "ottimo" ai saltelli ad arco in salita e in discesa, ha chiesto la clip del mangiare, i gesti sì/no
+  del gattino al posto di testi a schermo e i maialini "come piccoli branchi procedurali". Maialini e gesti
+  non sono ancora stati giudicati in gioco. Ha chiesto anche un parere sui protagonisti umani del pacchetto
+  Kenney Mini Characters: nessuna decisione presa.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
