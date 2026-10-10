@@ -183,7 +183,9 @@ public sealed partial class Game : IDisposable
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
-        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "animals", "fox.glb"));
+        _cat = Environment.GetEnvironmentVariable("ALONE_FOX") == "1" // (the fox tried before, for comparison)
+            ? new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "animals"), SkinnedAnimalRenderer.Fox)
+            : new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Rogue);
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);

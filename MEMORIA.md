@@ -93,6 +93,14 @@ non si ricava dal codice.
   (creato da `Kenney`). **Non ancora giudicata.** I maialini Kenney restano per ora, ma lo stile è diverso:
   se la volpe piace, andranno sostituiti con animali dello stesso pacchetto (lupo, cervo, husky, shiba...).
 
+- Giudizi del 10 ottobre 2026 sui protagonisti provati: la volpe Quaternius **non è piaciuta affatto**
+  ("vuole essere realistico ma non lo è abbastanza. Meglio qualcosa di meno realistico. Non per forza
+  animali"); i mostri di Quaternius "non mi piacciono proprio"; Cube World gli sembra il migliore "perché ha
+  moltissimi personaggi utilizzabili"; il robottino RobotExpressive è secondo "ma è isolato". Criterio suo:
+  **tanti personaggi nello stesso stile**. Ha poi chiesto di provare KayKit Adventurers ("sono umani ok... ma
+  vale la pena di provarci"), quindi il vecchio no ai protagonisti umani non vale più. Fatto nel branch
+  `KayKit` col viandante incappucciato, **non ancora giudicato**.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

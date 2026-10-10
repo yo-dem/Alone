@@ -6,12 +6,32 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// The playable animal of the Quaternius Ultimate Animated Animals pack (the fox): a glTF mesh
-/// with a skeleton, its clips sampled and its vertices skinned on the CPU every frame (a few
-/// thousand vertices, one animal), then drawn by the object shader like any other thing.
+/// The playable character: a glTF model with a skeleton (the hooded rogue of the KayKit
+/// Adventurers pack, or the fox of the Quaternius Ultimate Animated Animals pack), its clips
+/// sampled and its vertices skinned on the CPU every frame (a few thousand vertices, one
+/// character), then drawn by the object shader like any other thing.
 /// </summary>
 public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 {
+    /// <summary>What differs from one model to the next: its file, size, clips and bones.</summary>
+    /// <param name="Texture">The picture its colours are read from, beside the file (null: one colour a material).</param>
+    /// <param name="Height">How tall it stands (metres).</param>
+    /// <param name="Attached">Rigid meshes hung on bones that are drawn too (a cape; the weapons are left out).</param>
+    /// <param name="Front">A bone ahead of <paramref name="Centre"/>, to tell which way the model faces.</param>
+    /// <param name="Leap">The clip of a jump, and when in it the feet leave the ground, the leap tops and
+    /// the feet land (seconds); all zero for a clip that only loops in the air.</param>
+    /// <param name="Lifted">The bone the leap clip lifts by itself (the player's motion does that here), or null.</param>
+    /// <param name="Shake">The axis of the head bone that turns the head from side to side (X nods).</param>
+    public sealed record Profile(string File, string? Texture, float Height, string[] Attached, string Front, string Centre,
+        string Idle, string Walk, string Run, string Eat, float EatFrom, string Leap, float LeapLeaves, float LeapTop, float LeapLands,
+        string? Lifted, string Head, string? Neck, Vector3 Shake);
+
+    public static readonly Profile Fox = new("fox.glb", null, 0.9f, [], "Head", "Body",
+        "Idle", "Walk", "Gallop", "Eating", 0.45f, "Gallop_Jump", 0.42f, 0.71f, 0.92f, "Body", "Head", "Neck2", Vector3.UnitZ);
+
+    public static readonly Profile Rogue = new("Rogue_Hooded.glb", "rogue_texture.png", 1.25f, ["Rogue_Cape"], "toes.l", "hips",
+        "Idle", "Walking_A", "Running_A", "PickUp", 0f, "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
+
     private readonly record struct Pose(Vector3 Position, Quaternion Rotation, Vector3 Scale)
     {
         public static Pose Blend(Pose a, Pose b, float t) => new(
@@ -42,18 +62,15 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private sealed class Clip
     {
         public float Duration;
-        public Track?[] Translation = [], Rotation = [];
+        public Track?[] Translation = [], Rotation = [], Scale = [];
     }
 
-    // How tall the animal stands, ears included (metres).
-    private const float Height = 0.9f;
-    // The jump clip: the paws leave the ground, the top of the leap, the paws touch again (seconds).
-    private const float JumpLeaves = 0.42f, JumpTop = 0.71f, JumpLands = 0.92f;
     // A nod or a shake of the head (the pack has no such clips): a few swings in a row.
     private const float GestureSeconds = 0.9f, GestureCycles = 3f;
     private const int Stride = 10;
 
     private readonly GL _gl;
+    private readonly Profile _profile;
     private readonly Shader _shadowShader;
     private readonly uint _vao, _vbo, _ebo;
     private readonly int _indexCount;
@@ -68,15 +85,17 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly float[] _restPositions, _restNormals, _weights, _vertices;
     private readonly ushort[] _influences;
     private readonly Matrix4x4 _fit;
-    private readonly int _body, _head, _neck;
+    private readonly int _body, _head, _neck, _lifted;
 
-    private float _idleTime, _eatTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
+    private float _idleTime, _eatTime, _airTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
     private bool _positive;
     private float _gestureTime = -1f;
 
-    public SkinnedAnimalRenderer(GL gl, string file)
+    public SkinnedAnimalRenderer(GL gl, string directory, Profile profile)
     {
         _gl = gl;
+        _profile = profile;
+        string file = Path.Combine(directory, profile.File);
         _shadowShader = new Shader(gl, TerrainShaders.ObjectVertex, "#version 330 core\nvoid main() { }\n");
         byte[] bytes = File.ReadAllBytes(file);
         if (BinaryPrimitives.ReadUInt32LittleEndian(bytes) != 0x46546C67) throw new InvalidDataException("Not a GLB file");
@@ -99,65 +118,102 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         int Depth(int node) => _parents[node] < 0 ? 0 : 1 + Depth(_parents[node]);
         _order = Enumerable.Range(0, nodes.Length).OrderBy(Depth).ToArray();
         _world = new Matrix4x4[nodes.Length];
-        _body = Array.IndexOf(_names, "Body");
-        _head = Array.IndexOf(_names, "Head");
-        _neck = Array.IndexOf(_names, "Neck2");
+        _body = Array.IndexOf(_names, profile.Centre);
+        _head = Array.IndexOf(_names, profile.Head);
+        _neck = profile.Neck is null ? -1 : Array.IndexOf(_names, profile.Neck);
+        _lifted = profile.Lifted is null ? -1 : Array.IndexOf(_names, profile.Lifted);
+        int front = Array.IndexOf(_names, profile.Front);
 
         var skin = root.GetProperty("skins")[0];
-        _joints = skin.GetProperty("joints").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+        var joints = skin.GetProperty("joints").EnumerateArray().Select(e => e.GetInt32()).ToList();
+        int bones = joints.Count;
+        // (A rigid mesh hung on a bone is skinned too, wholly to its own node, as one joint more.)
+        var attached = Enumerable.Range(0, nodes.Length).Where(i => profile.Attached.Contains(_names[i]) && nodes[i].TryGetProperty("mesh", out _)).ToArray();
+        joints.AddRange(attached);
+        _joints = joints.ToArray();
         float[] bind = Floats(skin.GetProperty("inverseBindMatrices").GetInt32(), 16);
-        _inverseBind = new Matrix4x4[_joints.Length];
+        _inverseBind = Enumerable.Repeat(Matrix4x4.Identity, _joints.Length).ToArray();
         // (glTF stores column-major matrices for column vectors: read in order, they are the
         // row-vector matrices System.Numerics wants.)
-        for (int i = 0; i < _joints.Length; i++)
+        for (int i = 0; i < bones; i++)
         {
             var m = bind.AsSpan(i * 16, 16);
             _inverseBind[i] = new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
         }
         _skin = new Matrix4x4[_joints.Length];
 
-        // One mesh, a primitive per material: the pack colours by material, with no texture.
+        // Colours are baked into the vertices: one a material (the fox), or read from the
+        // picture of the pack where each vertex points into it (the adventurers).
         var materials = root.GetProperty("materials").EnumerateArray().Select(m =>
-        {
-            var c = m.GetProperty("pbrMetallicRoughness").GetProperty("baseColorFactor");
-            return new Vector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
-        }).ToArray();
+            m.GetProperty("pbrMetallicRoughness").TryGetProperty("baseColorFactor", out var c)
+                ? new Vector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()) : Vector3.One).ToArray();
+        int texWidth = 0, texHeight = 0;
+        byte[]? texture = profile.Texture is null ? null : PngRgba.Read(Path.Combine(directory, profile.Texture), out texWidth, out texHeight);
         List<float> positions = new(), normals = new(), weights = new(), colors = new();
         List<ushort> influences = new();
         List<uint> indices = new();
-        foreach (var primitive in root.GetProperty("meshes")[0].GetProperty("primitives").EnumerateArray())
+        var meshes = root.GetProperty("meshes").EnumerateArray().ToArray();
+        for (int node = 0; node < nodes.Length; node++)
         {
-            var attributes = primitive.GetProperty("attributes");
-            uint first = (uint)(positions.Count / 3);
-            positions.AddRange(Floats(attributes.GetProperty("POSITION").GetInt32(), 3));
-            normals.AddRange(Floats(attributes.GetProperty("NORMAL").GetInt32(), 3));
-            weights.AddRange(Floats(attributes.GetProperty("WEIGHTS_0").GetInt32(), 4));
-            influences.AddRange(Shorts(attributes.GetProperty("JOINTS_0").GetInt32(), 4).Select(i => (ushort)i));
-            indices.AddRange(Shorts(primitive.GetProperty("indices").GetInt32(), 1).Select(i => first + (uint)i));
-            var color = materials[primitive.GetProperty("material").GetInt32()];
-            for (uint i = first; i < positions.Count / 3; i++) colors.AddRange([color.X, color.Y, color.Z]);
+            bool skinned = nodes[node].TryGetProperty("skin", out _);
+            int hung = Array.IndexOf(attached, node);
+            if (!nodes[node].TryGetProperty("mesh", out var mesh) || !skinned && hung < 0) continue;
+            foreach (var primitive in meshes[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
+            {
+                var attributes = primitive.GetProperty("attributes");
+                uint first = (uint)(positions.Count / 3);
+                positions.AddRange(Floats(attributes.GetProperty("POSITION").GetInt32(), 3));
+                normals.AddRange(Floats(attributes.GetProperty("NORMAL").GetInt32(), 3));
+                int count = positions.Count / 3 - (int)first;
+                if (skinned)
+                {
+                    weights.AddRange(Floats(attributes.GetProperty("WEIGHTS_0").GetInt32(), 4));
+                    influences.AddRange(Shorts(attributes.GetProperty("JOINTS_0").GetInt32(), 4).Select(i => (ushort)i));
+                }
+                else
+                    for (int i = 0; i < count; i++)
+                    {
+                        weights.AddRange([1f, 0f, 0f, 0f]);
+                        influences.AddRange([(ushort)(bones + hung), 0, 0, 0]);
+                    }
+                indices.AddRange(Shorts(primitive.GetProperty("indices").GetInt32(), 1).Select(i => first + (uint)i));
+                var color = materials[primitive.GetProperty("material").GetInt32()];
+                float[]? uv = texture is null ? null : Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
+                for (int i = 0; i < count; i++)
+                {
+                    if (uv is null || texture is null)
+                    {
+                        colors.AddRange([color.X, color.Y, color.Z]);
+                        continue;
+                    }
+                    int x = Math.Clamp((int)(uv[i * 2] * texWidth), 0, texWidth - 1), y = Math.Clamp((int)(uv[i * 2 + 1] * texHeight), 0, texHeight - 1);
+                    int pixel = (y * texWidth + x) * 4;
+                    // (As it is in the picture: turned to linear light the browns went red and the greens dark.)
+                    for (int c = 0; c < 3; c++) colors.Add(texture[pixel + c] / 255f);
+                }
+            }
         }
         _restPositions = positions.ToArray();
         _restNormals = normals.ToArray();
         _weights = weights.ToArray();
         _influences = influences.ToArray();
-        int count = _restPositions.Length / 3;
-        _vertices = new float[count * Stride];
-        for (int i = 0; i < count; i++) colors.CopyTo(i * 3, _vertices, i * Stride + 6, 3);
+        int total = _restPositions.Length / 3;
+        _vertices = new float[total * Stride];
+        for (int i = 0; i < total; i++) colors.CopyTo(i * 3, _vertices, i * Stride + 6, 3);
         _indexCount = indices.Count;
 
         foreach (var animation in root.GetProperty("animations").EnumerateArray())
         {
             string name = animation.GetProperty("name").GetString()!;
             if (name.Contains('|')) continue; // (the file holds every clip twice, once under the armature's name)
-            var clip = new Clip { Translation = new Track?[nodes.Length], Rotation = new Track?[nodes.Length] };
+            var clip = new Clip { Translation = new Track?[nodes.Length], Rotation = new Track?[nodes.Length], Scale = new Track?[nodes.Length] };
             var samplers = animation.GetProperty("samplers").EnumerateArray().ToArray();
             foreach (var channel in animation.GetProperty("channels").EnumerateArray())
             {
                 var sampler = samplers[channel.GetProperty("sampler").GetInt32()];
                 var target = channel.GetProperty("target");
                 string path = target.GetProperty("path").GetString()!;
-                if (path is not ("translation" or "rotation")) continue;
+                if (path is not ("translation" or "rotation" or "scale")) continue;
                 int components = path == "rotation" ? 4 : 3;
                 var track = new Track
                 {
@@ -165,7 +221,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                     Values = Floats(sampler.GetProperty("output").GetInt32(), components),
                     Components = components,
                 };
-                (path == "rotation" ? clip.Rotation : clip.Translation)[target.GetProperty("node").GetInt32()] = track;
+                (path == "rotation" ? clip.Rotation : path == "scale" ? clip.Scale : clip.Translation)[target.GetProperty("node").GetInt32()] = track;
                 clip.Duration = MathF.Max(clip.Duration, track.Times[^1]);
             }
             _clips[name] = clip;
@@ -174,17 +230,17 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         // The model as it stands still gives its size and which way it faces: it is set on its
         // paws, Height tall, nose along +Z.
         for (int i = 0; i < _rest.Length; i++) _world[i] = Matrix4x4.Identity;
-        Skin(n => Sample("Idle", n, 0f));
+        Skin(n => Sample(profile.Idle, n, 0f));
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < total; i++)
         {
             var p = new Vector3(_vertices[i * Stride], _vertices[i * Stride + 1], _vertices[i * Stride + 2]);
             low = Vector3.Min(low, p);
             high = Vector3.Max(high, p);
         }
-        bool backwards = _world[_head].Translation.Z < _world[_body].Translation.Z;
+        bool backwards = _world[front].Translation.Z < _world[_body].Translation.Z;
         _fit = Matrix4x4.CreateTranslation(-(low.X + high.X) / 2f, -low.Y, -_world[_body].Translation.Z)
-            * Matrix4x4.CreateRotationY(backwards ? MathF.PI : 0f) * Matrix4x4.CreateScale(Height / (high.Y - low.Y));
+            * Matrix4x4.CreateRotationY(backwards ? MathF.PI : 0f) * Matrix4x4.CreateScale(profile.Height / (high.Y - low.Y));
 
         _vao = gl.GenVertexArray();
         _vbo = gl.GenBuffer();
@@ -262,6 +318,11 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             var v = rotation.At(seconds);
             pose = pose with { Rotation = Quaternion.Normalize(new Quaternion(v.X, v.Y, v.Z, v.W)) };
         }
+        if (clip.Scale[node] is { } scale)
+        {
+            var v = scale.At(seconds);
+            pose = pose with { Scale = new Vector3(v.X, v.Y, v.Z) };
+        }
         return pose;
     }
 
@@ -281,9 +342,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public void Update(float dt, float horizontalSpeed, bool grounded, bool airborne, float verticalSpeed, float jumpSpeed, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
-        _idleTime = (_idleTime + dt) % Length("Idle");
+        _idleTime = (_idleTime + dt) % Length(_profile.Idle);
+        _airTime = (_airTime + dt) % Length(_profile.Leap);
         bool eating = eatProgress >= 0f;
-        _eatTime = eating || _eatBlend > 0.02f ? (_eatTime + dt) % Length("Eating") : 0.45f; // (starts as the head goes down)
+        _eatTime = eating || _eatBlend > 0.02f ? (_eatTime + dt) % Length(_profile.Eat) : _profile.EatFrom; // (starts as the head goes down)
         _eatBlend = float.Lerp(_eatBlend, eating ? 1f : 0f, 1f - MathF.Exp(-9f * dt));
 
         // How far through a leap (0 leaving the ground, 0.5 at the top, 1 landing): a step hop
@@ -301,31 +363,32 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         float rate = 1f - MathF.Exp(-8f * dt);
         _walkBlend = float.Lerp(_walkBlend, desiredWalk, rate);
         _runBlend = float.Lerp(_runBlend, desiredRun, rate);
-        if (!leaping) _stride = (_stride + dt * float.Lerp(1.15f, 1.9f, _runBlend)) % 1f;
+        if (!leaping) _stride = (_stride + dt * float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend)) % 1f;
 
         Skin(Posed);
     }
 
     private Pose Posed(int node)
     {
-        Pose pose = Sample("Idle", node, _idleTime);
-        if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample("Walk", node, _stride * Length("Walk")), _walkBlend);
-        if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample("Gallop", node, _stride * Length("Gallop")), _runBlend);
-        if (_eatBlend > 0.001f) pose = Pose.Blend(pose, Sample("Eating", node, _eatTime), _eatBlend);
+        Pose pose = Sample(_profile.Idle, node, _idleTime);
+        if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Walk, node, _stride * Length(_profile.Walk)), _walkBlend);
+        if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Run, node, _stride * Length(_profile.Run)), _runBlend);
+        if (_eatBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Eat, node, _eatTime), _eatBlend);
         if (_air > 0.001f)
         {
-            float seconds = _airProgress < 0.5f ? float.Lerp(JumpLeaves, JumpTop, _airProgress * 2f) : float.Lerp(JumpTop, JumpLands, _airProgress * 2f - 1f);
-            Pose leap = Sample("Gallop_Jump", node, seconds);
+            float seconds = _profile.LeapLands <= 0f ? _airTime
+                : _airProgress < 0.5f ? float.Lerp(_profile.LeapLeaves, _profile.LeapTop, _airProgress * 2f)
+                : float.Lerp(_profile.LeapTop, _profile.LeapLands, _airProgress * 2f - 1f);
+            Pose leap = Sample(_profile.Leap, node, seconds);
             // (The clip lifts the body through its leap; here the player's own motion does that.)
-            if (node == _body) leap = leap with { Position = pose.Position };
+            if (node == _lifted) leap = leap with { Position = pose.Position };
             pose = Pose.Blend(pose, leap, _air);
         }
         if (_gestureTime >= 0f && (node == _head || node == _neck))
         {
             float fade = Math.Clamp(_gestureTime / 0.1f, 0f, 1f) * Math.Clamp((GestureSeconds - _gestureTime) / 0.15f, 0f, 1f);
             float swing = MathF.Sin(_gestureTime / GestureSeconds * GestureCycles * MathF.Tau) * fade * (node == _head ? 0.3f : 0.15f);
-            // (Blender bones run along their Y: X nods, Z turns the head from side to side.)
-            pose = pose with { Rotation = Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(_positive ? Vector3.UnitX : Vector3.UnitZ, swing)) };
+            pose = pose with { Rotation = Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(_positive ? Vector3.UnitX : _profile.Shake, swing)) };
         }
         return pose;
     }
