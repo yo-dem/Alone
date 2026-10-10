@@ -467,7 +467,7 @@ static class Checks
         var descending = new Player { Position = new Vector3(cell.X + 0.5f, Metres(deck + 1), cell.Z + 0.5f), Yaw = MathF.PI };
         descending.Update(ground, 1f / 60f, Vector2.Zero, up: false, down: false, sprint: false);
         float previousVisualY = descending.VisualPosition.Y;
-        bool steppedDown = false;
+        bool steppedDown = false, leftEdge = false, inFlight = false, settled = false;
         for (int i = 0; i < 120; i++)
         {
             descending.Update(ground, 1f / 60f, new Vector2(0f, 1f), up: false, down: false, sprint: false);
@@ -478,10 +478,15 @@ static class Checks
             Require(visualY >= previousVisualY - 0.13f && visualY <= previousVisualY + 0.03f,
                 $"il gattino scatta sul gradino: {previousVisualY} -> {visualY}");
             steppedDown |= descending.Position.Y < Metres(deck + 1) - 0.4f;
+            float drop = descending.StepDropPhase;
+            leftEdge |= drop >= 0f && drop < 0.3f && visualY > Metres(deck + 1);
+            inFlight |= drop >= 0.3f && drop <= 0.75f;
+            settled |= drop > 0.75f && MathF.Abs(visualY - Metres(deck)) < 0.01f;
             previousVisualY = visualY;
         }
         Require(steppedDown && MathF.Abs(descending.VisualPosition.Y - Metres(deck)) < 0.02f,
             "il gattino non completa la discesa della lastra");
+        Require(leftEdge && inFlight && settled && descending.StepDropPhase < 0f, "la discesa non attraversa stacco, volo e atterraggio");
 
         // Aiming: down at a slab the ray stops on its top; the next block goes right on it.
         var above = new Vector3(cell.X + 0.5f, Metres(deck) + 3f, cell.Z + 0.5f);

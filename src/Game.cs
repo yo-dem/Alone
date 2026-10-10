@@ -580,7 +580,7 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
-        _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase);
+        _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);

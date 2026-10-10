@@ -66,6 +66,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     private readonly byte[] _buffer;
     private readonly JsonElement[] _views, _accessors;
     private float _walkBlend, _runBlend, _stride, _stepHopPhase = -1f;
+    private bool _hopsDown;
 
     public KenneyCatRenderer(GL gl, string directory)
     {
@@ -230,8 +231,10 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         return new Pose(position, rotation, scale);
     }
 
-    public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase)
+    public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase, float stepDropPhase)
     {
+        _hopsDown = stepHopPhase < 0f && stepDropPhase >= 0f;
+        if (_hopsDown) stepHopPhase = stepDropPhase;
         _stepHopPhase = stepHopPhase;
         // In the air the walk cycle is held where it was, to be picked up again on landing.
         if (stepHopPhase >= 0f && stepHopPhase < 0.75f) return;
@@ -271,6 +274,13 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     private static readonly float[] HopBack = [0f, 0f, 0.14f, 0.75f, 0.38f, 0.55f, 0.66f, -0.55f, 0.82f, -0.22f, 1f, 0f];
     private static readonly float[] HopTail = [0f, 0f, 0.15f, 0.22f, 0.60f, -0.10f, 0.85f, -0.16f, 1f, 0f];
     private static readonly float[] HopCrouch = [0f, 0f, 0.72f, 0f, 0.86f, -0.06f, 1f, 0f];
+    // The hop down a step: nose down, front paws stretched to the ground below while the hind legs
+    // leave the edge last, then swing under as the front ones land and the body dips.
+    private static readonly float[] DropBody = [0f, 0f, 0.20f, 0.28f, 0.55f, 0.20f, 0.80f, -0.06f, 1f, 0f];
+    private static readonly float[] DropFront = [0f, 0f, 0.20f, -0.60f, 0.60f, -0.50f, 0.80f, 0.10f, 1f, 0f];
+    private static readonly float[] DropBack = [0f, 0f, 0.18f, 0.60f, 0.50f, 0.35f, 0.74f, -0.45f, 0.86f, -0.20f, 1f, 0f];
+    private static readonly float[] DropTail = [0f, 0f, 0.20f, -0.20f, 0.80f, 0.15f, 1f, 0f];
+    private static readonly float[] DropCrouch = [0f, 0f, 0.70f, 0f, 0.84f, -0.07f, 1f, 0f];
 
     private static float Curve(float[] keys, float t)
     {
@@ -294,15 +304,15 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         float side = node.EndsWith("left") ? 0.02f : -0.02f;
         float pitch = node switch
         {
-            "root" => Curve(HopBody, phase),
-            "leg-back-left" or "leg-back-right" => Curve(HopBack, phase + side),
-            "leg-front-left" or "leg-front-right" => Curve(HopFront, phase + side),
-            "tail" => Curve(HopTail, phase),
+            "root" => Curve(_hopsDown ? DropBody : HopBody, phase),
+            "leg-back-left" or "leg-back-right" => Curve(_hopsDown ? DropBack : HopBack, phase + side),
+            "leg-front-left" or "leg-front-right" => Curve(_hopsDown ? DropFront : HopFront, phase + side),
+            "tail" => Curve(_hopsDown ? DropTail : HopTail, phase),
             _ => 0f,
         };
         Quaternion rotation = pitch == 0f ? pose.Rotation
             : Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
-        Vector3 position = node == "root" ? pose.Position + new Vector3(0f, Curve(HopCrouch, phase), 0f) : pose.Position;
+        Vector3 position = node == "root" ? pose.Position + new Vector3(0f, Curve(_hopsDown ? DropCrouch : HopCrouch, phase), 0f) : pose.Position;
         return pose with { Position = position, Rotation = rotation };
     }
 

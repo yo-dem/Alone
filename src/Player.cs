@@ -44,6 +44,12 @@ public sealed class Player
     private const float StepHopArc = 0.14f;
     private const float StepHopLead = 0.4f * StepHopAirTime; // when the arc first clears the edge
     private const float StepHopCarrySpeed = 2.4f;            // kept up if the keys are released mid-hop
+    // Stepping off a drop of at least StepDropMin (and under GroundSnap) the feet take the lower
+    // ground at once, as for any step down, while the visible cat hops down: a slight lift off the
+    // edge, then a fall that quickens, lasting StepDropTime for half a metre (longer from higher).
+    private const float StepDropMin = 0.3f;
+    private const float StepDropTime = 0.26f;
+    private const float StepDropLift = 0.05f;
     private const float Radius = 0.3f;        // how far ahead of the feet walls are felt
     private const float StepSmoothRate = 14f; // how fast the camera catches up after a step
     // While walking, stay glued to ground that drops away by less than this in one frame
@@ -80,6 +86,9 @@ public sealed class Player
     public float StepHopPhase => _autoHopping ? MathF.Min(_hopTime / StepHopAirTime * 0.75f, 0.75f)
         : _hopLandingTime > 0f ? 1f - _hopLandingTime / StepHopLandingTime * 0.25f : -1f;
     /// <summary>How fast (m/s, downward) the ground was hit in the last step; 0 when nothing was hit.</summary>
+    /// <summary>Hop down a step, like <see cref="StepHopPhase"/>: 0 leaving the edge, 0.75 at landing, 1 when settled; -1 otherwise.</summary>
+    public float StepDropPhase => _dropDuration > 0f ? MathF.Min(_dropTime / _dropDuration, 1f) * 0.75f
+        : _dropLandingTime > 0f ? 1f - _dropLandingTime / StepHopLandingTime * 0.25f : -1f;
     public float Impact { get; private set; }
 
     private float _eyeHeight = EyeHeight;
@@ -91,8 +100,28 @@ public sealed class Player
     private float _hopLandingTime;
     private float _hopFrom, _hopTo;
     private Vector3 _hopDirection;
+    private float _dropHeight, _dropTime, _dropDuration, _dropLandingTime; // (duration 0: not hopping down)
 
-    public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset, 0);
+    public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset + DropOffset, 0);
+
+    // How far above the feet the hop down still shows the cat.
+    private float DropOffset
+    {
+        get
+        {
+            if (_dropDuration <= 0f) return 0f;
+            float u = MathF.Min(_dropTime / _dropDuration, 1f);
+            return _dropHeight * (1f - u * u) + StepDropLift * MathF.Sin(MathF.PI * u);
+        }
+    }
+
+    // Something else takes over (a hop up, a jump, water): what is left of the descent just eases out.
+    private void EndDrop()
+    {
+        _stepOffset += DropOffset;
+        _dropDuration = 0f;
+        _dropLandingTime = 0f;
+    }
     public Vector3 Eye => VisualPosition + new Vector3(0, _eyeHeight, 0);
 
     public Vector3 LookDirection => new(
@@ -118,6 +147,13 @@ public sealed class Player
         _eyeHeight = eyeTarget + (_eyeHeight - eyeTarget) * MathF.Exp(-EyeLerpRate * dt);
         _stepOffset *= MathF.Exp(-StepSmoothRate * dt);
         _hopLandingTime = MathF.Max(0f, _hopLandingTime - dt);
+        _dropLandingTime = MathF.Max(0f, _dropLandingTime - dt);
+        if (_dropDuration > 0f && (_dropTime += dt) >= _dropDuration)
+        {
+            _dropDuration = 0f;
+            _dropLandingTime = StepHopLandingTime;
+        }
+        if (Flying || Swimming || (up && OnGround)) EndDrop();
 
         var forward = new Vector3(MathF.Cos(Yaw), 0, MathF.Sin(Yaw));
         var right = new Vector3(-MathF.Sin(Yaw), 0, MathF.Cos(Yaw));
@@ -197,6 +233,7 @@ public sealed class Player
             if (delta.Z != 0f) ahead = MathF.Max(ahead, Rise(Position.X, Position.Z + delta.Z + reachZ + leadZ));
             if (ahead > 0f)
             {
+                EndDrop();
                 _autoHopping = true;
                 _hopTime = 0f;
                 _hopLandingTime = 0f;
@@ -258,7 +295,16 @@ public sealed class Player
         else if (!Flying && !Swimming && !_autoHopping && wasOnGround && Velocity.Y <= 0 && Position.Y - ground < GroundSnap)
         {
             // Walking down a step: follow the ground instead of hopping off it, the camera easing down.
-            _stepOffset += Position.Y - ground;
+            float drop = Position.Y - ground;
+            if (drop >= StepDropMin)
+            {
+                // (A second step met before the first hop is over carries on from where the cat is seen.)
+                _dropHeight = drop + DropOffset;
+                _dropTime = 0f;
+                _dropDuration = StepDropTime * MathF.Sqrt(_dropHeight / 0.5f);
+                _dropLandingTime = 0f;
+            }
+            else _stepOffset += drop;
             Position.Y = ground;
             Velocity.Y = 0;
             OnGround = true;
