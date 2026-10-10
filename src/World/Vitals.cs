@@ -46,6 +46,12 @@ public sealed class Vitals
         return true;
     }
 
+    /// <summary>Health given back by something found (never past <see cref="Max"/>; nothing for the dead).</summary>
+    public void Heal(float amount)
+    {
+        if (!Dead && amount > 0f) Health = MathF.Min(Max, Health + amount);
+    }
+
     /// <summary>Waking up after dying: half health.</summary>
     public void Revive() => (Health, Hurt) = (Max / 2, 0f);
 

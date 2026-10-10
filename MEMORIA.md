@@ -78,6 +78,12 @@ non si ricava dal codice.
   da lasciare a terra). Sostituisce quanto scritto sotto su inventario, tasto destro e metà dei materiali.
   I primi maialini non si trovavano (piccoli, nell'erba alta): ora stanno sui prati bassi e sono più grandi.
 
+- Il 10 ottobre 2026 l'utente ha chiesto di provare, con i modelli del pacchetto Kenney Mini Dungeon, i vasi da
+  rovesciare, la chiave portata in bocca fino al cancello e un accampamento abbandonato vicino alla partenza.
+  Fatto come prima prova, **non ancora giudicato**. Avvertenza data da me e da ricordare: i muri a moduli di
+  quel pacchetto somigliano al villaggio a blocchi già rifiutato, quindi solo interni piccoli e oggetti, non
+  architetture grandi. Il baule per ora ridà tutta la salute: cosa debba contenere è da decidere con lui.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

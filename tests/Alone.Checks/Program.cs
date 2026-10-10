@@ -27,6 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
+    ("accampamento: vasi da rovesciare, chiave in bocca, cancello, baule", Checks.CampHidesAKey),
 };
 
 int failed = 0;
@@ -727,6 +728,104 @@ static class Checks
         // Walking away forgets them.
         for (int i = 0; i < 120; i++) pigs.Update(player + new Vector3(400f, 0f, 0f), 1f / 60f);
         Require(!pigs.All.Any(p => Vector2.Distance(new Vector2(p.Position.X, p.Position.Z), at) < 30f), "il branco lontano resta sveglio");
+    }
+
+    public static void CampHidesAKey()
+    {
+        var terrain = new TerrainField(1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        var start = new Vector2(-768f, -339f); // (where games of this seed start)
+        Camps Camp()
+        {
+            var c = new Camps(terrain, ground, new Debris(), 1337);
+            c.Place(start);
+            return c;
+        }
+        var camp = Camp();
+        Require(camp.Exists && camp.Center == Camp().Center, "l'accampamento manca o cambia a parità di seme");
+        Require(Vector2.Distance(new Vector2(camp.Center.X, camp.Center.Z), start) is > 10f and < 100f, "l'accampamento non è vicino alla partenza");
+        Require(camp.Clears(camp.Center.X - 5f, camp.Center.Z) && !camp.Clears(camp.Center.X + 30f, camp.Center.Z), "il terreno dell'accampamento");
+        Vector3 At(CampPiece piece) => camp.All.First(p => p.Piece == piece).Position;
+        int Count(CampPiece piece) => camp.All.Count(p => p.Piece == piece);
+        void Wait(Vector3 feet, float seconds)
+        {
+            for (int i = 0; i < seconds * 60; i++) camp.Update(1f / 60f, feet, feet + new Vector3(0.4f, 0.3f, 0f), 0f);
+        }
+        var gate = At(CampPiece.Gate);
+        var chest = At(CampPiece.Chest);
+        int pots = Count(CampPiece.Pot);
+        Require(pots >= 3 && Count(CampPiece.Wall) == 9 && Count(CampPiece.Key) == 0, $"{pots} vasi, {Count(CampPiece.Wall)} muri");
+
+        // The gate is shut: nobody walks through it, and the chest behind it cannot be opened.
+        var inDoorway = gate;
+        camp.ResolveCollision(ref inDoorway, Player.BodyRadius);
+        Require(inDoorway != gate, "il cancello chiuso si attraversa");
+        Require(camp.Click(chest + new Vector3(-1f, 0f, 0f)) == CampAction.None, "il baule si apre a cancello chiuso");
+        var inWall = camp.All.First(p => p.Piece == CampPiece.Wall).Position;
+        var pushed = inWall;
+        camp.ResolveCollision(ref pushed, Player.BodyRadius);
+        Require(Vector3.Distance(pushed, inWall) > 0.5f, "i muri si attraversano");
+
+        // Pots are knocked over one by one from beside them; exactly one leaves the key.
+        Require(camp.Click(At(CampPiece.Pot) + new Vector3(5f, 0f, 0f)) == CampAction.None, "un vaso rovesciato da lontano");
+        int knocked = 0;
+        for (int turn = 0; turn < 40 && Count(CampPiece.Pot) > 0; turn++)
+        {
+            var beside = At(CampPiece.Pot) + new Vector3(-0.9f, 0f, 0f);
+            // (With the key already lying about, the nearest thing may be the key: put it down elsewhere.)
+            var action = camp.Click(beside);
+            if (action == CampAction.KeyTaken)
+            {
+                Wait(beside + new Vector3(0f, 0f, 30f), 0.1f);
+                Require(camp.Click(beside + new Vector3(0f, 0f, 30f)) == CampAction.KeyDropped, "la chiave non si posa");
+                Wait(beside, 0.1f);
+                continue;
+            }
+            Require(action == CampAction.PotKnocked, $"il vaso non si rovescia: {action}");
+            Wait(beside, 0.2f);
+            Require(camp.All.Any(p => p.Piece == CampPiece.Pot && p.Tilt > 0.1f), "il vaso non si inclina");
+            Wait(beside, 0.5f);
+            knocked++;
+            Require(Count(CampPiece.Pot) == pots - knocked, "il vaso rovesciato non si rompe");
+            Require(Count(CampPiece.Key) <= 1, "più di una chiave");
+        }
+        Require(knocked == pots && Count(CampPiece.Key) == 1, "nessun vaso nasconde la chiave");
+
+        // The key goes in the mouth, is put down and taken again, and opens the gate by coming near it.
+        var key = At(CampPiece.Key) with { Y = gate.Y };
+        Require(camp.Click(key + new Vector3(0.5f, 0f, 0f)) == CampAction.KeyTaken && camp.CarryingKey, "la chiave non si prende");
+        Wait(key, 0.1f);
+        Require(Vector3.Distance(At(CampPiece.Key), key + new Vector3(0.4f, 0.3f, 0f)) < 0.01f, "la chiave non segue la bocca");
+        Require(camp.Click(key) == CampAction.KeyDropped && !camp.CarryingKey, "la chiave non si posa");
+        Wait(key, 0.1f);
+        var saved = camp.Save();
+        Require(camp.Click(key) == CampAction.KeyTaken, "la chiave posata non si riprende");
+        Wait(gate + new Vector3(-5f, 0f, 0f), 0.2f);
+        Require(camp.CarryingKey && !camp.GateOpen, "il cancello si apre da lontano");
+        bool opened = false;
+        for (int i = 0; i < 90; i++)
+        {
+            camp.Update(1f / 60f, gate + new Vector3(-1.2f, 0f, 0f), gate, 0f);
+            opened |= camp.GateJustOpened;
+        }
+        Require(opened && camp.GateOpen && !camp.CarryingKey && Count(CampPiece.Key) == 0, "la chiave non apre il cancello");
+        inDoorway = gate;
+        camp.ResolveCollision(ref inDoorway, Player.BodyRadius);
+        Require(inDoorway == gate, "il cancello aperto ferma ancora");
+        Require(camp.Click(chest + new Vector3(-1f, 0f, 0f)) == CampAction.ChestOpened, "il baule non si apre");
+        Wait(chest, 0.5f);
+        Require(camp.ChestOpen && camp.Click(chest + new Vector3(-1f, 0f, 0f)) == CampAction.None, "il baule si apre due volte");
+
+        // What was done is what is saved: half way (key on the ground) and at the end.
+        var half = Camp();
+        half.Load(JsonSerializer.Deserialize<CampSave>(JsonSerializer.Serialize(saved)));
+        Require(half.All.Count(p => p.Piece == CampPiece.Pot) == 0 && half.All.Count(p => p.Piece == CampPiece.Key) == 1 && !half.GateOpen, "il salvataggio a metà");
+        var done = Camp();
+        done.Load(JsonSerializer.Deserialize<CampSave>(JsonSerializer.Serialize(camp.Save())));
+        Require(done.GateOpen && done.ChestOpen && done.All.Count(p => p.Piece == CampPiece.Key) == 0, "il salvataggio alla fine");
+        var fresh = Camp();
+        fresh.Load(null);
+        Require(fresh.All.Count(p => p.Piece == CampPiece.Pot) == pots && !fresh.GateOpen, "un salvataggio senza accampamento");
     }
 
     private static (float X, float Z) DryPlace(TerrainField terrain)

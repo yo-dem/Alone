@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Content Include="assets/kenney/cube-pets/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="assets/kenney/mini-dungeon/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
