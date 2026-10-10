@@ -233,6 +233,8 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase)
     {
         _stepHopPhase = stepHopPhase;
+        // In the air the walk cycle is held where it was, to be picked up again on landing.
+        if (stepHopPhase >= 0f && stepHopPhase < 0.75f) return;
         float desiredWalk = grounded ? Math.Clamp(horizontalSpeed / 1.2f, 0f, 1f) : 0f;
         float desiredRun = grounded ? Math.Clamp((horizontalSpeed - 1.4f) / 2.5f, 0f, 1f) : 0f;
         float rate = 1f - MathF.Exp(-8f * dt);
@@ -249,7 +251,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         {
             Pose pose = Pose.Blend(Sample("idle", i, _stride), Sample("walk", i, _stride), _walkBlend);
             pose = Pose.Blend(pose, Sample("run", i, _stride), _runBlend);
-            if (_stepHopPhase >= 0f) pose = StepHopPose(pose, _nodes[i].Name, _stepHopPhase);
+            if (_stepHopPhase >= 0f) pose = StepHopPose(pose, i, _stepHopPhase);
             Matrix4x4 local = pose.Matrix;
             world[i] = local * (_nodes[i].Parent >= 0 ? world[_nodes[i].Parent] : body);
             if (_nodes[i].Mesh < 0) continue;
@@ -261,30 +263,46 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         _gl.BindVertexArray(0);
     }
 
-    // The Kenney GLB has no jump clip. Layer a small takeoff, tuck and landing over its locomotion
-    // poses; the whole body pitches with the jump while front and rear legs move in opposite arcs.
-    private static Pose StepHopPose(Pose pose, string node, float phase)
-    {
-        static float Pulse(float t, float centre, float width)
-        {
-            float x = MathF.Max(0f, 1f - MathF.Abs(t - centre) / width);
-            return x * x * (3f - 2f * x);
-        }
+    // The Kenney GLB has no jump clip, so the hop is keyed here (phase, radians; a negative pitch
+    // lifts the nose or swings a paw forward). Front paws reach for the step while the hind legs
+    // push off and trail, then the hind legs gather under the body and the front ones take the landing.
+    private static readonly float[] HopBody = [0f, 0f, 0.12f, -0.30f, 0.40f, -0.16f, 0.62f, 0.06f, 0.80f, 0.12f, 1f, 0f];
+    private static readonly float[] HopFront = [0f, 0f, 0.15f, -0.55f, 0.45f, -0.45f, 0.72f, -0.12f, 0.86f, 0.12f, 1f, 0f];
+    private static readonly float[] HopBack = [0f, 0f, 0.14f, 0.75f, 0.38f, 0.55f, 0.66f, -0.55f, 0.82f, -0.22f, 1f, 0f];
+    private static readonly float[] HopTail = [0f, 0f, 0.15f, 0.22f, 0.60f, -0.10f, 0.85f, -0.16f, 1f, 0f];
+    private static readonly float[] HopCrouch = [0f, 0f, 0.72f, 0f, 0.86f, -0.06f, 1f, 0f];
 
-        float push = Pulse(phase, 0.12f, 0.16f);
-        float tuck = Pulse(phase, 0.48f, 0.36f);
-        float land = Pulse(phase, 0.875f, 0.125f);
+    private static float Curve(float[] keys, float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        for (int i = 2; i < keys.Length; i += 2)
+        {
+            if (t > keys[i]) continue;
+            float x = (t - keys[i - 2]) / (keys[i] - keys[i - 2]);
+            return float.Lerp(keys[i - 1], keys[i + 1], x * x * (3f - 2f * x));
+        }
+        return keys[^1];
+    }
+
+    private Pose StepHopPose(Pose pose, int index, float phase)
+    {
+        // The stride's leg swing fades out for the flight (paddling in the air is what read as a
+        // spring) and back in over the landing; the left side leads the right by a hair.
+        float fadeIn = Math.Clamp(phase / 0.08f, 0f, 1f), fadeOut = Math.Clamp((1f - phase) / 0.2f, 0f, 1f);
+        pose = Pose.Blend(pose, Sample("idle", index, 0f), fadeIn * fadeIn * (3f - 2f * fadeIn) * fadeOut * fadeOut * (3f - 2f * fadeOut));
+        string node = _nodes[index].Name;
+        float side = node.EndsWith("left") ? 0.02f : -0.02f;
         float pitch = node switch
         {
-            "root" => -0.17f * push + 0.10f * land,
-            "leg-back-left" or "leg-back-right" => 0.30f * push - 0.48f * tuck + 0.13f * land,
-            "leg-front-left" or "leg-front-right" => -0.22f * push + 0.58f * tuck - 0.10f * land,
-            "tail" => 0.18f * push - 0.12f * land,
+            "root" => Curve(HopBody, phase),
+            "leg-back-left" or "leg-back-right" => Curve(HopBack, phase + side),
+            "leg-front-left" or "leg-front-right" => Curve(HopFront, phase + side),
+            "tail" => Curve(HopTail, phase),
             _ => 0f,
         };
         Quaternion rotation = pitch == 0f ? pose.Rotation
             : Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
-        Vector3 position = node == "root" ? pose.Position + new Vector3(0f, -0.035f * push - 0.045f * land, 0f) : pose.Position;
+        Vector3 position = node == "root" ? pose.Position + new Vector3(0f, Curve(HopCrouch, phase), 0f) : pose.Position;
         return pose with { Position = position, Rotation = rotation };
     }
 

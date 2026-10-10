@@ -37,9 +37,13 @@ public sealed class Player
 
     // A half-metre step triggers a short automatic hop; higher walls need a manual jump.
     private const float StepHeight = 0.55f;
-    private const float StepHopSpeed = 5.8f;
-    private const float StepHopAirTime = 0.36f;
-    private const float StepHopLandingTime = 0.12f;
+    // The hop is a drawn arc rather than a throw: it starts StepHopLead seconds of travel before
+    // the edge, rises quickly to clear it, floats StepHopArc above the step and settles onto it.
+    private const float StepHopAirTime = 0.38f;
+    private const float StepHopLandingTime = 0.16f;
+    private const float StepHopArc = 0.14f;
+    private const float StepHopLead = 0.4f * StepHopAirTime; // when the arc first clears the edge
+    private const float StepHopCarrySpeed = 2.4f;            // kept up if the keys are released mid-hop
     private const float Radius = 0.3f;        // how far ahead of the feet walls are felt
     private const float StepSmoothRate = 14f; // how fast the camera catches up after a step
     // While walking, stay glued to ground that drops away by less than this in one frame
@@ -85,6 +89,8 @@ public sealed class Player
     private bool _autoHopping;
     private float _hopTime;
     private float _hopLandingTime;
+    private float _hopFrom, _hopTo;
+    private Vector3 _hopDirection;
 
     public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset, 0);
     public Vector3 Eye => VisualPosition + new Vector3(0, _eyeHeight, 0);
@@ -146,6 +152,8 @@ public sealed class Player
         {
             float speed = Sneaking ? SneakSpeed : sprint ? SprintSpeed : WalkSpeed;
             var target = wish * speed;
+            // A hop once begun is carried through: letting go of the keys must not drop the cat at the foot of the step.
+            if (_autoHopping && wish == Vector3.Zero) target = _hopDirection * StepHopCarrySpeed;
             bool moving = target.LengthSquared() > 0;
             float rate = OnGround || _autoHopping ? (moving ? GroundAccel : GroundFriction) : (moving ? AirAccel : AirFriction);
             var horizontal = Approach(new Vector3(Velocity.X, 0, Velocity.Z), target, rate, dt);
@@ -161,7 +169,12 @@ public sealed class Player
         }
 
         Move(ground, Velocity * dt, dt);
-        if (_autoHopping) _hopTime += dt;
+        if (_autoHopping && (_hopTime += dt) >= StepHopAirTime)
+        {
+            // The arc ended without ground under the feet (stopped by something on the way): fall from here.
+            _autoHopping = false;
+            Velocity.Y = 0f;
+        }
         TrackGround(dt);
     }
 
@@ -170,19 +183,36 @@ public sealed class Player
         bool wasOnGround = OnGround || _sinceGround < GroundGrace;
         if (!Flying && !Swimming && OnGround && Velocity.Y <= 0f && (delta.X != 0f || delta.Z != 0f))
         {
-            float aheadX = Position.X + delta.X + MathF.Sign(delta.X) * Radius;
-            float aheadZ = Position.Z + delta.Z + MathF.Sign(delta.Z) * Radius;
-            float ahead = surface.Height(aheadX, aheadZ, Position.Y + StepHeight) - Position.Y;
-            if (ahead > 0.1f && ahead <= StepHeight)
+            // Felt where the walls are (one axis at a time, and at the corner), but further ahead the
+            // faster the cat goes, so the arc is already over the edge on reaching it.
+            float reachX = MathF.Sign(delta.X) * Radius, reachZ = MathF.Sign(delta.Z) * Radius;
+            float leadX = Velocity.X * StepHopLead, leadZ = Velocity.Z * StepHopLead;
+            float Rise(float x, float z)
             {
-                Velocity.Y = StepHopSpeed;
-                delta.Y = StepHopSpeed * dt;
+                float rise = surface.Height(x, z, Position.Y + StepHeight) - Position.Y;
+                return rise > 0.1f && rise <= StepHeight ? rise : 0f;
+            }
+            float ahead = Rise(Position.X + delta.X + reachX, Position.Z + delta.Z + reachZ);
+            if (delta.X != 0f) ahead = MathF.Max(ahead, Rise(Position.X + delta.X + reachX + leadX, Position.Z));
+            if (delta.Z != 0f) ahead = MathF.Max(ahead, Rise(Position.X, Position.Z + delta.Z + reachZ + leadZ));
+            if (ahead > 0f)
+            {
                 _autoHopping = true;
                 _hopTime = 0f;
                 _hopLandingTime = 0f;
+                _hopFrom = Position.Y;
+                _hopTo = Position.Y + ahead;
+                _hopDirection = Vector3.Normalize(new Vector3(delta.X, 0f, delta.Z));
                 OnGround = false;
                 wasOnGround = false;
             }
+        }
+        if (_autoHopping)
+        {
+            float u = MathF.Min((_hopTime + dt) / StepHopAirTime, 1f);
+            float y = u >= 1f ? _hopTo : _hopFrom + (_hopTo - _hopFrom) * (1f - (1f - u) * (1f - u)) + StepHopArc * 4f * u * (1f - u);
+            delta.Y = y - Position.Y;
+            Velocity.Y = dt > 0f ? delta.Y / dt : 0f;
         }
         // How high a wall ahead can be and still let the player through: a step when walking, a
         // ledge when swimming, nothing while airborne (unless the feet are already above it).
@@ -192,13 +222,13 @@ public sealed class Player
         if (delta.X != 0 && surface.Height(Position.X + MathF.Sign(delta.X) * Radius, Position.Z, Position.Y + climb) - Position.Y > climb)
         {
             Position.X -= delta.X;
-            Velocity.X = 0;
+            if (!_autoHopping) Velocity.X = 0; // a hop waits for its arc to clear the edge, then goes on
         }
         Position.Z += delta.Z;
         if (delta.Z != 0 && surface.Height(Position.X, Position.Z + MathF.Sign(delta.Z) * Radius, Position.Y + climb) - Position.Y > climb)
         {
             Position.Z -= delta.Z;
-            Velocity.Z = 0;
+            if (!_autoHopping) Velocity.Z = 0;
         }
 
         float startY = Position.Y;
@@ -218,21 +248,20 @@ public sealed class Player
             if (Velocity.Y < 0 && !Flying && !Swimming) Impact = -Velocity.Y;
             if (Velocity.Y < 0) Velocity.Y = 0;
             OnGround = !Flying && !Swimming;
-            if (OnGround)
+            if (OnGround && _autoHopping)
             {
-                if (_autoHopping) _hopLandingTime = StepHopLandingTime;
+                _hopLandingTime = StepHopLandingTime;
                 _autoHopping = false;
+                Velocity.Y = 0;
             }
         }
-        else if (!Flying && !Swimming && wasOnGround && Velocity.Y <= 0 && Position.Y - ground < GroundSnap)
+        else if (!Flying && !Swimming && !_autoHopping && wasOnGround && Velocity.Y <= 0 && Position.Y - ground < GroundSnap)
         {
             // Walking down a step: follow the ground instead of hopping off it, the camera easing down.
             _stepOffset += Position.Y - ground;
             Position.Y = ground;
             Velocity.Y = 0;
             OnGround = true;
-            if (_autoHopping) _hopLandingTime = StepHopLandingTime;
-            _autoHopping = false;
         }
     }
 

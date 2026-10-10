@@ -436,6 +436,32 @@ static class Checks
         var stopped = Walk(4);
         Require(stopped.Position.X < x0 + 3 && MathF.Abs(stopped.Position.Y - Metres(deck)) < 0.01f, $"la scala di spalle si attraversa: x {stopped.Position.X - x0}");
 
+        // A lone half-metre step met at walking pace is cleared in one arc: no stop against its
+        // edge, one rise and one descent, and a landing on top.
+        for (int x = 6; x < 10; x++) blocks.Add(new BlockPos(x0 + x, deck, z0 + 2), Resource.Wood, slab);
+        var hopper = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 2.5f), Yaw = 0f };
+        float slowest = float.MaxValue, highest = 0f, lastY = Metres(deck);
+        int turns = 0;
+        bool ascending = true, hopped = false;
+        for (int i = 0; i < 240 && hopper.Position.X < x0 + 8; i++)
+        {
+            hopper.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
+            blocks.ResolveCollision(ref hopper.Position, ref hopper.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            if (hopper.StepHopPhase >= 0f && hopper.StepHopPhase <= 0.75f)
+            {
+                hopped = true;
+                slowest = MathF.Min(slowest, hopper.Velocity.X);
+                highest = MathF.Max(highest, hopper.Position.Y - Metres(deck));
+                bool climbs = hopper.Position.Y > lastY + 1e-4f, sinks = hopper.Position.Y < lastY - 1e-4f;
+                if ((ascending && sinks) || (!ascending && climbs)) { turns++; ascending = !ascending; }
+            }
+            lastY = hopper.Position.Y;
+        }
+        Require(hopped && slowest > 2.5f && turns <= 1 && highest > 0.5f && highest < 0.7f
+            && MathF.Abs(hopper.Position.Y - Metres(deck + 1)) < 0.01f,
+            $"il saltello non è un arco solo: velocità minima {slowest}, inversioni {turns}, altezza {highest}, y {hopper.Position.Y - Metres(deck)}");
+        for (int x = 6; x < 10; x++) blocks.Remove(new BlockPos(x0 + x, deck, z0 + 2));
+
         // Leaving a half-metre slab snaps the collision feet to the deck, while the visible cat
         // and camera must descend over several frames without a one-frame drop or rebound.
         var descending = new Player { Position = new Vector3(cell.X + 0.5f, Metres(deck + 1), cell.Z + 0.5f), Yaw = MathF.PI };
