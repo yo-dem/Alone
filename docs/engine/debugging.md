@@ -2,7 +2,7 @@
 
 ## Checks
 
-- `dotnet run --project tests/Alone.Checks` runs the headless checks (no window, no GPU, ~6 s): deterministic terrain and trees, biomes, meadow palette, day cycle, falls and automatic stair hops and drops, menu, save round trip (old saves with a bag included), eating fruit off the ground, the pig herds, the camp from the first pot to the chest. Block shape checks still cover world geometry. `-- word` runs only matching checks; exit code 1 means failure.
+- `dotnet run --project tests/Alone.Checks` runs the headless checks (no window, no GPU, ~6 s): deterministic terrain and trees, biomes, meadow palette, day cycle, falls and automatic stair hops and drops, menu, save round trip (old saves with a bag included), eating fruit off the ground, the pig herds. Block shape checks still cover world geometry. `-- word` runs only matching checks; exit code 1 means failure.
 - `ALONE_CHECK=groundmap` (in the game, needs the GPU): reads the ground map back and compares 21316 texels with its C# mirror (`GroundMap.CompareWithMirror`: `GroundMaterials.GrassColor`, desert minus snow), prints the largest difference and quits, exit code 1 over 0.025 (0.005 on the M1). Run it after touching `Materials` in `TerrainShaders` or `GroundMaterials`.
 - There is no linter.
 
@@ -26,8 +26,9 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_TIME=0.9` | time of day (0 midnight, 0.5 noon) |
 | `ALONE_RAIN=1`, `ALONE_STORM=1`, `ALONE_SNOW=1`, `ALONE_BLIZZARD=1` | start in that weather (snow already lying) |
 | `ALONE_HEALTH=60` | starts at that health for checking the percentage or damage; 0 revives at half health |
-| `ALONE_HOP=0.4,1.57,0.8` | the cat held at that phase of the hop up a step (negative: of the hop down), turned by that many radians and lifted that many metres, to photograph the pose side on and clear of the grass |
-| `ALONE_EAT=10` | one click of the left button at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating; by a pot of the camp, to film it knocked over). `ALONE_FPS_LOG=1` prints where the camp is (`campo x,z`) |
+| `ALONE_HOP=0.4,1.57,0.8` | the cat held at that phase of the hop up a step (negative: of the hop down; 10 to 12: in the air of a jump, from falling fast at 10 to rising fast at 12), turned by that many radians and lifted that many metres, to photograph the pose side on and clear of the grass |
+| `ALONE_JUMP=10` | a press of the jump key at 10 s |
+| `ALONE_EAT=10` | one click of the left button at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_WALKERS=1` | the walkers of the night back in the game (they are off without it), with three of them 6–7 m ahead of the player, whatever the hour (by day they sink away at once; with `ALONE_TIME=0.92 ALONE_SHOT_AT=10.6` they are caught on their way) |

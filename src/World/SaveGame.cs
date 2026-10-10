@@ -33,8 +33,6 @@ public sealed class WorldSave
     public List<GatheredSave> Gathered { get; set; } = new();
     public List<PlantedReedSave> PlantedReeds { get; set; } = new();
     public List<PickedFruitSave> PickedFruit { get; set; } = new();
-    /// <summary>What was done in the camp near the start (null: nothing yet).</summary>
-    public CampSave? Camp { get; set; }
 }
 
 /// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>

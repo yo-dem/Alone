@@ -18,7 +18,7 @@ public sealed class Player
     public const float SneakEyeHeight = 0.5f;
 
     private const float Gravity = 28f;
-    private const float JumpSpeed = 6.5f;
+    public const float JumpSpeed = 6.5f;
     private const float MaxFallSpeed = 50f;
     private const float WalkSpeed = 3f;
     private const float SneakSpeed = 0.9f;

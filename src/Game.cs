@@ -48,8 +48,6 @@ public sealed partial class Game : IDisposable
     private Shader _chickenShader = null!;
     private KenneyPetRenderer _cat = null!;
     private Pigs _pigs = null!;
-    private Camps _camps = null!;
-    private CampRenderer _campRenderer = null!;
     private KenneyPetRenderer _pigModel = null!;
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
     private float _catHeading;
@@ -187,7 +185,6 @@ public sealed partial class Game : IDisposable
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
         _cat = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"));
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
-        _campRenderer = new CampRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "mini-dungeon"));
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -290,6 +287,9 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
         System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
     private bool _autoAte;
+    // Debug (ALONE_JUMP=seconds): at that moment, a press of the jump key (to film the jump).
+    private static readonly double AutoJumpAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_JUMP"),
+        System.Globalization.CultureInfo.InvariantCulture, out double jumpAt) ? jumpAt : double.MaxValue;
     // Debug (ALONE_HOP=phase,turn): the cat held at that phase of the hop up a step (negative: of
     // the hop down), turned by that many radians, to photograph the pose from the side.
     private static readonly float[]? HeldHop = Environment.GetEnvironmentVariable("ALONE_HOP")?.Split(',')
@@ -400,12 +400,8 @@ public sealed partial class Game : IDisposable
         _chickens = new Chickens(_terrainField, _ground);
         _pigs = new Pigs(_terrainField, _ground, _save.Seed) { TrunkIn = _treeField.TrunkIn };
         _walkers = new Walkers(_ground, _blocks);
-        // The abandoned camp, near where this world's games start.
-        _camps = new Camps(_terrainField, _ground, _debris, _save.Seed);
-        _camps.Place(_spawn ??= FindSpawn());
 
-        _grass.GrowthState = (x, z) => _camps.Clears(x, z) ? (0.22f, 0f) : _blocks.GrassGrowthState(x, z);
-        _treeField.Cleared = _camps.Clears;
+        _grass.GrowthState = _blocks.GrassGrowthState;
         _grass.Planted = _blocks.Planted;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
         _creatures.Indoors = _blocks.Indoors;
@@ -430,7 +426,6 @@ public sealed partial class Game : IDisposable
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _fruits.Load(world.PickedFruit);
-        _camps.Load(world.Camp);
     }
 
     /// <summary>
@@ -498,7 +493,6 @@ public sealed partial class Game : IDisposable
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             PickedFruit = _fruits.Save(),
-            Camp = _camps.Save(),
         };
         SaveGame.Write(_save);
         _dirty = false;
@@ -531,7 +525,7 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak) _sprinting = false;
 
         _player.Update(_ground, dt, move,
-            up: playing && _keyboard.IsKeyPressed(Key.Space),
+            up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
             sprint: _sprinting || _keyboard.IsKeyPressed(Key.ControlLeft));
 
@@ -554,7 +548,6 @@ public sealed partial class Game : IDisposable
         _seaFloor.Update(_player.Eye);
         _treeField.Update(_player.Position);
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
-        _camps.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
         if (_player.MoveDirection.LengthSquared() > 0f && catMotion.LengthSquared() > 0.04f)
@@ -571,10 +564,12 @@ public sealed partial class Game : IDisposable
         if (HeldHop is { Length: > 0 })
         {
             _catHeading = _player.Yaw + (HeldHop.Length > 1 ? HeldHop[1] : 0f);
-            _cat.Update(dt, 0f, true, HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
+            bool jump = HeldHop[0] >= 10f;
+            _cat.Update(dt, 0f, !jump, jump, (HeldHop[0] - 11f) * Player.JumpSpeed, !jump && HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
         }
         else
-            _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
+            _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y,
+                _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
@@ -588,14 +583,7 @@ public sealed partial class Game : IDisposable
         if (!_autoAte && _time > AutoEatAt)
         {
             _autoAte = true;
-            LeftClick(playing);
-        }
-        var heading = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
-        _camps.Update(dt, _player.Position, _player.VisualPosition + heading * 0.42f + new Vector3(0f, 0.3f, 0f), _catHeading);
-        if (_camps.GateJustOpened)
-        {
-            _cat.Gesture(positive: true);
-            _dirty = true;
+            _hands.LeftClick(HandsNow(playing));
         }
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
@@ -625,28 +613,6 @@ public sealed partial class Game : IDisposable
         _sinceSave += deltaTime;
         if (_dirty && _sinceSave > AutosaveSeconds) SaveState();
         UpdateTitle(deltaTime);
-    }
-
-    /// <summary>
-    /// The left button: the camp's things first (a key to take or put down, a pot to knock over,
-    /// the chest), else the nearest fruit is eaten.
-    /// </summary>
-    private void LeftClick(bool playing)
-    {
-        var action = playing ? _camps.Click(_player.Position) : CampAction.None;
-        if (action == CampAction.None)
-        {
-            _hands.LeftClick(HandsNow(playing));
-            return;
-        }
-        _dirty = true;
-        if (action == CampAction.PotKnocked) _cat.Nudge();
-        if (action == CampAction.ChestOpened)
-        {
-            // What the chest holds, for now: the cat is made whole.
-            _vitals.Heal(Vitals.Max);
-            _cat.Gesture(positive: true);
-        }
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
@@ -739,7 +705,7 @@ public sealed partial class Game : IDisposable
             return;
         }
 
-        if (button == MouseButton.Left) LeftClick(playing: true);
+        if (button == MouseButton.Left) _hands.LeftClick(HandsNow(playing: true));
         if (_hands.TakeChanged()) _dirty = true;
     }
 
@@ -857,7 +823,7 @@ public sealed partial class Game : IDisposable
             ? (_menu.InputActive ? "" : " | clicca per usare il menu")
             : (_mouseCaptured ? "" : " | clicca per giocare");
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | maiali {_pigs.All.Count} | campo {(_camps.Exists ? $"{_camps.Center.X:0},{_camps.Center.Z:0}" : "nessuno")} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | maiali {_pigs.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }
@@ -887,7 +853,6 @@ public sealed partial class Game : IDisposable
         _chickenRenderer?.Dispose();
         _cat?.Dispose();
         _pigModel?.Dispose();
-        _campRenderer?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _sky?.Dispose();

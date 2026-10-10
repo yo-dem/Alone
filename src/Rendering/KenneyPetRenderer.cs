@@ -71,17 +71,16 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     private readonly JsonElement[] _views, _accessors;
     private float _walkBlend, _runBlend, _stride, _stepHopPhase = -1f;
     private bool _hopsDown;
+    // A jump or a fall: how much of its pose shows (0..1) and which end of it (1 rising, -1 falling).
+    private float _air, _airRise;
     private float _eatBlend, _eatClip;
     // A nod or a shake of the head: the pack's quarter-second gesture clips, a few in a row.
     private const float GestureSeconds = 0.9f, GestureCycles = 3f;
     private string? _gesture;
     private float _gestureTime;
     private Matrix4x4[] _world = [];
-    // A push with the nose (knocking a pot over): the eat clip's dip, once and quick.
-    private const float NudgeSeconds = 0.4f;
-    private float _nudge = -1f;
 
-    public KenneyPetRenderer(GL gl, string directory, string model = "animal-cat.glb", float brightness = 1f)
+    public KenneyPetRenderer(GL gl, string directory, string model = "animal-cat.glb")
     {
         _gl = gl;
         _shadowShader = new Shader(gl, TerrainShaders.ObjectVertex, "#version 330 core\nvoid main() { }\n");
@@ -130,16 +129,14 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
                 int x = Math.Clamp((int)(uv[source * 2] * texWidth), 0, texWidth - 1);
                 int y = Math.Clamp((int)(uv[source * 2 + 1] * texHeight), 0, texHeight - 1);
                 int pixel = (y * texWidth + x) * 4;
-                vertices[dest + 6] = texture[pixel] / 255f * brightness;
-                vertices[dest + 7] = texture[pixel + 1] / 255f * brightness;
-                vertices[dest + 8] = texture[pixel + 2] / 255f * brightness;
+                vertices[dest + 6] = texture[pixel] / 255f;
+                vertices[dest + 7] = texture[pixel + 1] / 255f;
+                vertices[dest + 8] = texture[pixel + 2] / 255f;
             }
             _parts[i] = Upload(vertices);
         }
 
-        // (The pack's plain things, walls and pots, have no clips at all.)
-        if (!root.TryGetProperty("animations", out var animations)) return;
-        foreach (var animation in animations.EnumerateArray())
+        foreach (var animation in root.GetProperty("animations").EnumerateArray())
         {
             var clip = new Clip { Name = animation.GetProperty("name").GetString()! };
             var samplers = animation.GetProperty("samplers").EnumerateArray().ToArray();
@@ -254,19 +251,19 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
         _gestureTime = 0f;
     }
 
-    /// <summary>The cat pushes something over with its nose.</summary>
-    public void Nudge() => _nudge = 0f;
-
-    public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase, float stepDropPhase, float eatProgress)
+    /// <param name="airborne">In the air of a jump or a fall (not swimming, flying or hopping a step).</param>
+    public void Update(float dt, float horizontalSpeed, bool grounded, bool airborne, float verticalSpeed, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
-        if (_nudge >= 0f && (_nudge += dt) >= NudgeSeconds) _nudge = -1f;
+        airborne &= stepHopPhase < 0f && stepDropPhase < 0f;
+        // (Quick in, slower out: the landing is taken with the legs still gathered.)
+        _air = float.Lerp(_air, airborne ? 1f : 0f, 1f - MathF.Exp(-(airborne ? 22f : 11f) * dt));
+        if (airborne) _airRise = float.Lerp(_airRise, Math.Clamp(verticalSpeed / 4f, -1f, 1f), 1f - MathF.Exp(-14f * dt));
         if (_gesture is not null && (_gestureTime += dt) >= GestureSeconds) _gesture = null;
         // The pack's "eat" clip is one peck of the head (and a lift of the tail): played once per
         // bite, its lowest point falling on the bite, when the crumbs fly.
         float pecks = eatProgress < 0f ? -1f : (eatProgress - Interaction.BiteAt(0)) / (Interaction.BiteAt(1) - Interaction.BiteAt(0)) + 0.5f;
         bool pecking = pecks >= 0f && pecks < Interaction.Bites;
         if (pecking) _eatClip = pecks % 1f;
-        else if (_nudge >= 0f) (pecking, _eatClip) = (true, _nudge / NudgeSeconds);
         _eatBlend = float.Lerp(_eatBlend, pecking ? 1f : 0f, 1f - MathF.Exp(-25f * dt));
         _hopsDown = stepHopPhase < 0f && stepDropPhase >= 0f;
         if (_hopsDown) stepHopPhase = stepDropPhase;
@@ -290,26 +287,6 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     /// </summary>
     public void DrawAt(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip) =>
         DrawParts(shader, feet, heading, scale, walk, run, stride, eat, eatClip, own: false);
-
-    /// <summary>
-    /// A thing rather than an animal (the camp's pieces): the model as it rests under
-    /// <paramref name="model"/>, or <paramref name="progress"/> (0..1) through one of its clips.
-    /// </summary>
-    public void DrawProp(Shader shader, Matrix4x4 model, string? clip = null, float progress = 0f)
-    {
-        if (_world.Length != _nodes.Length) _world = new Matrix4x4[_nodes.Length];
-        for (int i = 0; i < _nodes.Length; i++)
-        {
-            Pose pose = clip is null ? _nodes[i].Rest : Sample(clip, i, progress);
-            _world[i] = pose.Matrix * (_nodes[i].Parent >= 0 ? _world[_nodes[i].Parent] : model);
-            if (_nodes[i].Mesh < 0) continue;
-            var part = _parts[_nodes[i].Mesh];
-            shader.Set("uModel", _world[i]);
-            _gl.BindVertexArray(part.Vao);
-            _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)part.Count);
-        }
-        _gl.BindVertexArray(0);
-    }
 
     /// <summary>The shader to hand to <see cref="DrawAt"/> for the shadow map, bound and set.</summary>
     public Shader BeginShadow(Matrix4x4 lightViewProjection)
@@ -341,6 +318,7 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
             if (eat > 0.001f && trunk) pose = Pose.Blend(pose, Sample("eat", i, eatClip), eat);
             if (gesture > 0f && trunk) pose = Pose.Blend(pose, Sample(_gesture!, i, gestureClip), gesture);
             if (own && _stepHopPhase >= 0f) pose = StepHopPose(pose, i, _stepHopPhase);
+            else if (own && _air > 0.01f) pose = AirPose(pose, i);
             Matrix4x4 local = pose.Matrix;
             world[i] = local * (_nodes[i].Parent >= 0 ? world[_nodes[i].Parent] : body);
             if (_nodes[i].Mesh < 0) continue;
@@ -404,7 +382,7 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
             _ => 0f,
         };
         Quaternion rotation = pitch == 0f ? pose.Rotation
-            : Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
+            : Quaternion.Normalize(pose.Rotation * Splay(node, pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
         float lift = node switch
         {
             "root" => Curve(_hopsDown ? DropCrouch : HopCrouch, phase),
@@ -416,6 +394,38 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
         float slide = node.StartsWith("leg-") ? -0.14f * MathF.Sin(pitch) : 0f;
         Vector3 position = pose.Position + new Vector3(0f, lift, slide);
         return pose with { Position = position, Rotation = rotation };
+    }
+
+    // A jump (or a fall off an edge) has no clip either. Rising, the cat is stretched: nose up, front
+    // legs reaching ahead, hind legs trailing from the push. Falling, the nose drops, the front legs
+    // reach down for the ground and the hind ones gather under the body.
+    // The camera follows from behind, where a leg swung fore and aft hides behind the body or
+    // points at the eye: the four still read as parallel. So a swung leg also opens outward.
+    private const float LegSplay = 0.55f;
+    private static Quaternion Splay(string node, float pitch) => !node.StartsWith("leg-") ? Quaternion.Identity
+        : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (node.EndsWith("left") ? LegSplay : -LegSplay) * MathF.Min(MathF.Abs(pitch), 1f));
+
+    private Pose AirPose(Pose pose, int index)
+    {
+        string node = _nodes[index].Name;
+        float rise = _airRise * 0.5f + 0.5f; // (0 falling, 1 rising)
+        (float pitch, float lift) = node switch
+        {
+            "root" => (float.Lerp(0.26f, -0.32f, rise), 0f),
+            "leg-back-left" or "leg-back-right" => (float.Lerp(-0.75f, 1.10f, rise), float.Lerp(0.07f, -0.12f, rise)),
+            "leg-front-left" or "leg-front-right" => (float.Lerp(-0.70f, -1.05f, rise), float.Lerp(-0.10f, -0.06f, rise)),
+            "tail" => (float.Lerp(-0.20f, 0.22f, rise), 0f),
+            _ => (0f, 0f),
+        };
+        if (pitch == 0f) return pose;
+        if (node.EndsWith("left")) pitch *= 0.92f; // (not two pairs of legs moving as one)
+        pitch *= _air;
+        float slide = node.StartsWith("leg-") ? -0.14f * MathF.Sin(pitch) : 0f;
+        return pose with
+        {
+            Position = pose.Position + new Vector3(0f, lift * _air, slide),
+            Rotation = Quaternion.Normalize(pose.Rotation * Splay(node, pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch)),
+        };
     }
 
     public void DrawShadow(Matrix4x4 lightViewProjection, Vector3 feet, float heading)

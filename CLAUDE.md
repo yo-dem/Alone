@@ -44,7 +44,6 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |
 | Grass, trees, flowers | `Rendering/GrassRenderer.cs`, `TreeModels.cs`, `TreeRenderer.cs`, `World/TreeField.cs` | `docs/engine/vegetation.md` |
 | Butterflies, birds, fish, chickens, pigs | `World/Creatures.cs`, `Chickens.cs`, `Pigs.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs`, `KenneyPetRenderer.cs` | `docs/engine/creatures.md` |
-| The abandoned camp (pots, key, gate, chest; Kenney Mini Dungeon models) | `World/Camps.cs`, `Rendering/CampRenderer.cs` | `gameplay.md` |
 | Walkers of the night (block figures that attack; off unless `ALONE_WALKERS=1`) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
 | Rain, snow, storms, motes, day cycle | `World/Weather.cs`, `DayCycle.cs`, `Rendering/RainRenderer.cs`, `SnowRenderer.cs`, `MoteRenderer.cs` | `docs/engine/weather.md`, `rendering.md` |
 | Headless checks | `tests/Alone.Checks/Program.cs` | `debugging.md` |
@@ -53,9 +52,9 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 
 ## The frame
 
-Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → `Camps.Update` → `Interaction.Update` (eating fruit where it lies) → `Debris.Update` → blocks.
+Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → `Interaction.Update` (eating fruit where it lies) → `Debris.Update` → blocks.
 
-Render (`Game.OnRender`): shadow map (terrain, trees, blocks, chickens, cat, camp, pigs) → `PostProcess.BeginScene` (HDR) → trees → grass → terrain (last of the three, so what covers it saves its shading) → creatures, chickens, cat, camp, pigs, blocks, cubes, ground fruit and walkers → snapshot for the water → clouds (half resolution) → sky → water → glass → motes, rain, snow → opening title → `PostProcess.Finish` (bloom, tone map) → HUD. All scene shaders output linear HDR; tone mapping lives only in the composite pass.
+Render (`Game.OnRender`): shadow map (terrain, trees, blocks, chickens, cat, pigs) → `PostProcess.BeginScene` (HDR) → trees → grass → terrain (last of the three, so what covers it saves its shading) → creatures, chickens, cat, pigs, blocks, cubes, ground fruit and walkers → snapshot for the water → clouds (half resolution) → sky → water → glass → motes, rain, snow → opening title → `PostProcess.Finish` (bloom, tone map) → HUD. All scene shaders output linear HDR; tone mapping lives only in the composite pass.
 
 ## Rules that are easy to break
 
