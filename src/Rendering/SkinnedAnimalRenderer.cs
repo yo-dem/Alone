@@ -46,7 +46,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     }
 
     // How tall the animal stands, ears included (metres).
-    private const float Height = 0.5f;
+    private const float Height = 0.9f;
     // The jump clip: the paws leave the ground, the top of the leap, the paws touch again (seconds).
     private const float JumpLeaves = 0.42f, JumpTop = 0.71f, JumpLands = 0.92f;
     // A nod or a shake of the head (the pack has no such clips): a few swings in a row.

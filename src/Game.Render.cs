@@ -347,7 +347,7 @@ public sealed partial class Game
     private Vector3 CatCameraEye()
     {
         Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
-        Vector3 wanted = target - _player.LookDirection * 2.7f + new Vector3(0f, 1.8f, 0f);
+        Vector3 wanted = target - _player.LookDirection * 2.2f + new Vector3(0f, 1.5f, 0f);
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
         Vector3 last = target - _player.LookDirection * 0.3f + new Vector3(0f, 0.35f, 0f);
