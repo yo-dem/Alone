@@ -27,6 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("raccolta: frutti a terra, niente distruzione o costruzione", Checks.GroundForaging),
+    ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
 
 int failed = 0;
@@ -673,6 +674,49 @@ static class Checks
     }
 
     // Dry, gentle ground near the origin, clear of spires and well above the water.
+    public static void PigHerdsBelongToPlaces()
+    {
+        var terrain = new TerrainField(1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        var pigs = new Pigs(terrain, ground, 1337);
+        var again = new Pigs(terrain, ground, 1337);
+        var other = new Pigs(terrain, ground, 4242);
+        // The same seed puts the same herds in the same squares; another seed, others.
+        var homes = new List<Vector2>();
+        int differing = 0;
+        for (int z = -12; z <= 12; z++)
+        for (int x = -12; x <= 12; x++)
+        {
+            bool here = pigs.HerdAt(x, z, out var home, out int count);
+            Require(again.HerdAt(x, z, out var home2, out int count2) == here && home2 == home && count2 == count, "i branchi cambiano a parità di seme");
+            if (other.HerdAt(x, z, out var home3, out _) != here || home3 != home) differing++;
+            if (!here) continue;
+            Require(count is >= 2 and <= 5, $"un branco di {count}");
+            Require(terrain.Height(home.X, home.Y) > TerrainField.WaterLevel + 1f && GroundMaterials.Snow(home.X, home.Y) < 0.3f, "un branco in acqua o nella neve");
+            homes.Add(home);
+        }
+        Require(homes.Count is > 20 and < 400, $"{homes.Count} branchi in 625 riquadri");
+        Require(differing > 100, "i branchi non dipendono dal seme");
+
+        // Standing by a home wakes its herd; a minute later every pig is dry, near home and on the ground.
+        var at = homes[0];
+        var player = new Vector3(at.X + 12f, terrain.Height(at.X + 12f, at.Y), at.Y);
+        for (int i = 0; i < 3600; i++) pigs.Update(player, 1f / 60f);
+        var herd = pigs.All.Where(p => Vector2.Distance(new Vector2(p.Position.X, p.Position.Z), at) < 30f).ToList();
+        Require(herd.Count >= 1, "il branco non si sveglia");
+        bool walked = false;
+        foreach (var pig in herd)
+        {
+            Require(float.IsFinite(pig.Position.X) && pig.Position.Y > TerrainField.WaterLevel, "un maialino in acqua");
+            Require(MathF.Abs(pig.Position.Y - ground.Height(pig.Position.X, pig.Position.Z, pig.Position.Y + 0.6f, 0f)) < 0.3f, "un maialino sospeso o sprofondato");
+            walked |= Vector2.Distance(new Vector2(pig.Position.X, pig.Position.Z), at) > 0.5f;
+        }
+        Require(walked, "i maialini non si muovono");
+        // Walking away forgets them.
+        for (int i = 0; i < 120; i++) pigs.Update(player + new Vector3(400f, 0f, 0f), 1f / 60f);
+        Require(!pigs.All.Any(p => Vector2.Distance(new Vector2(p.Position.X, p.Position.Z), at) < 30f), "il branco lontano resta sveglio");
+    }
+
     private static (float X, float Z) DryPlace(TerrainField terrain)
     {
         for (float r = 0; r < 3000f; r += 24f)

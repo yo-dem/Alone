@@ -6,8 +6,12 @@ using Silk.NET.OpenGL;
 
 namespace Alone.Rendering;
 
-/// <summary>The Kenney Cube Pets cat: glTF node animation, sampled on the CPU for seven rigid parts.</summary>
-public sealed unsafe class KenneyCatRenderer : IDisposable
+/// <summary>
+/// One animal of the Kenney Cube Pets pack: glTF node animation, sampled on the CPU for its few
+/// rigid parts. The playable cat keeps its own pose here (<see cref="Update"/>, <see cref="Draw"/>);
+/// animals of the world (the pigs) are drawn pose by pose with <see cref="DrawAt"/>.
+/// </summary>
+public sealed unsafe class KenneyPetRenderer : IDisposable
 {
     private sealed class Part
     {
@@ -68,12 +72,17 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     private float _walkBlend, _runBlend, _stride, _stepHopPhase = -1f;
     private bool _hopsDown;
     private float _eatBlend, _eatClip;
+    // A nod or a shake of the head: the pack's quarter-second gesture clips, a few in a row.
+    private const float GestureSeconds = 0.9f, GestureCycles = 3f;
+    private string? _gesture;
+    private float _gestureTime;
+    private Matrix4x4[] _world = [];
 
-    public KenneyCatRenderer(GL gl, string directory)
+    public KenneyPetRenderer(GL gl, string directory, string model = "animal-cat.glb")
     {
         _gl = gl;
         _shadowShader = new Shader(gl, TerrainShaders.ObjectVertex, "#version 330 core\nvoid main() { }\n");
-        byte[] file = File.ReadAllBytes(Path.Combine(directory, "animal-cat.glb"));
+        byte[] file = File.ReadAllBytes(Path.Combine(directory, model));
         if (BinaryPrimitives.ReadUInt32LittleEndian(file) != 0x46546C67) throw new InvalidDataException("Not a GLB file");
         int jsonLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(12));
         using var document = JsonDocument.Parse(file.AsMemory(20, jsonLength));
@@ -233,8 +242,16 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     }
 
     /// <param name="eatProgress">How far through eating a fruit (0 to 1), negative when not eating.</param>
+    /// <summary>The cat says yes (a nod) or no (a shake of the head).</summary>
+    public void Gesture(bool positive)
+    {
+        _gesture = positive ? "gesture-positive" : "gesture-negative";
+        _gestureTime = 0f;
+    }
+
     public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
+        if (_gesture is not null && (_gestureTime += dt) >= GestureSeconds) _gesture = null;
         // The pack's "eat" clip is one peck of the head (and a lift of the tail): played once per
         // bite, its lowest point falling on the bite, when the crumbs fly.
         float pecks = eatProgress < 0f ? -1f : (eatProgress - Interaction.BiteAt(0)) / (Interaction.BiteAt(1) - Interaction.BiteAt(0)) + 0.5f;
@@ -254,16 +271,46 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         _stride = (_stride + dt * float.Lerp(1.1f, 3.3f, _runBlend)) % 1f;
     }
 
-    public void Draw(Shader shader, Vector3 feet, float heading)
+    public void Draw(Shader shader, Vector3 feet, float heading) =>
+        DrawParts(shader, feet, heading, 0.53f, _walkBlend, _runBlend, _stride, _eatBlend, _eatClip, own: true);
+
+    /// <summary>
+    /// Any animal of this model: its feet, heading and size, how much it walks, runs and eats
+    /// (0..1 each) and how far through a stride and through the eat clip it is (0..1 each).
+    /// </summary>
+    public void DrawAt(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip) =>
+        DrawParts(shader, feet, heading, scale, walk, run, stride, eat, eatClip, own: false);
+
+    /// <summary>The shader to hand to <see cref="DrawAt"/> for the shadow map, bound and set.</summary>
+    public Shader BeginShadow(Matrix4x4 lightViewProjection)
     {
-        var world = new Matrix4x4[_nodes.Length];
-        var body = Matrix4x4.CreateScale(0.53f) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
+        _shadowShader.Use();
+        _shadowShader.Set("uViewProj", lightViewProjection);
+        return _shadowShader;
+    }
+
+    // (own: the playable cat, with its hops and gestures over the clips.)
+    private void DrawParts(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip, bool own)
+    {
+        if (_world.Length != _nodes.Length) _world = new Matrix4x4[_nodes.Length];
+        var world = _world;
+        var body = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
+        float gesture = 0f, gestureClip = 0f;
+        if (own && _gesture is not null)
+        {
+            // (The clips start at one end of the swing: a quarter in, the head is level.)
+            float fadeIn = Math.Clamp(_gestureTime / 0.1f, 0f, 1f), fadeOut = Math.Clamp((GestureSeconds - _gestureTime) / 0.15f, 0f, 1f);
+            gesture = fadeIn * fadeOut;
+            gestureClip = (_gestureTime / GestureSeconds * GestureCycles + 0.25f) % 1f;
+        }
         for (int i = 0; i < _nodes.Length; i++)
         {
-            Pose pose = Pose.Blend(Sample("idle", i, _stride), Sample("walk", i, _stride), _walkBlend);
-            pose = Pose.Blend(pose, Sample("run", i, _stride), _runBlend);
-            if (_eatBlend > 0.001f && _nodes[i].Name is "body" or "tail") pose = Pose.Blend(pose, Sample("eat", i, _eatClip), _eatBlend);
-            if (_stepHopPhase >= 0f) pose = StepHopPose(pose, i, _stepHopPhase);
+            Pose pose = Pose.Blend(Sample("idle", i, stride), Sample("walk", i, stride), walk);
+            pose = Pose.Blend(pose, Sample("run", i, stride), run);
+            bool trunk = _nodes[i].Name is "body" or "tail";
+            if (eat > 0.001f && trunk) pose = Pose.Blend(pose, Sample("eat", i, eatClip), eat);
+            if (gesture > 0f && trunk) pose = Pose.Blend(pose, Sample(_gesture!, i, gestureClip), gesture);
+            if (own && _stepHopPhase >= 0f) pose = StepHopPose(pose, i, _stepHopPhase);
             Matrix4x4 local = pose.Matrix;
             world[i] = local * (_nodes[i].Parent >= 0 ? world[_nodes[i].Parent] : body);
             if (_nodes[i].Mesh < 0) continue;
@@ -327,9 +374,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
 
     public void DrawShadow(Matrix4x4 lightViewProjection, Vector3 feet, float heading)
     {
-        _shadowShader.Use();
-        _shadowShader.Set("uViewProj", lightViewProjection);
-        Draw(_shadowShader, feet, heading);
+        Draw(BeginShadow(lightViewProjection), feet, heading);
     }
 
     public void Dispose()

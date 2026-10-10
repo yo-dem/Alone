@@ -46,7 +46,10 @@ public sealed partial class Game : IDisposable
     private Chickens _chickens = null!;
     private ChickenRenderer _chickenRenderer = null!;
     private Shader _chickenShader = null!;
-    private KenneyCatRenderer _cat = null!;
+    private KenneyPetRenderer _cat = null!;
+    private Pigs _pigs = null!;
+    private KenneyPetRenderer _pigModel = null!;
+    private double _balkSeen = double.NegativeInfinity;
     private float _catHeading;
     private static readonly bool CatAutoWalk = Environment.GetEnvironmentVariable("ALONE_CAT_WALK") == "1";
     private CloudNoise _cloudNoise = null!;
@@ -206,7 +209,8 @@ public sealed partial class Game : IDisposable
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
-        _cat = new KenneyCatRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"));
+        _cat = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"));
+        _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -240,6 +244,8 @@ public sealed partial class Game : IDisposable
                 _walkers.Summon(_player.Position.X + MathF.Cos(a) * d, _player.Position.Z + MathF.Sin(a) * d);
             }
         // Debug (ALONE_CHICKENS=1): a flock 5 m ahead, wherever that is.
+        if (Environment.GetEnvironmentVariable("ALONE_PIGS") == "1")
+            _pigs.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
         if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
             _chickens.PlaceFlock(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
 
@@ -421,6 +427,7 @@ public sealed partial class Game : IDisposable
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
+        _pigs = new Pigs(_terrainField, _ground, _save.Seed) { TrunkIn = _treeField.TrunkIn };
         _walkers = new Walkers(_ground, _blocks);
 
         _grass.GrowthState = _blocks.GrassGrowthState;
@@ -588,6 +595,7 @@ public sealed partial class Game : IDisposable
         _creatureRenderer.Update(_creatures);
         _chickens.Update(_player.Position, dt);
         _chickenRenderer.Update(_chickens.All);
+        _pigs.Update(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateRipples();
         if (!_autoAte && _time > AutoEatAt)
@@ -597,8 +605,15 @@ public sealed partial class Game : IDisposable
         }
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
+        // The cat speaks with its head: no to a fruit it has no need of, yes to one found.
+        if (_hands.BalkedAt != _balkSeen)
+        {
+            _balkSeen = _hands.BalkedAt;
+            _cat.Gesture(positive: false);
+        }
         if (playing && _fruits.CollectGround(_treeField, _terrainField, _player.Position, _inventory) > 0)
         {
+            _cat.Gesture(positive: true);
             _dirty = true;
             ShowInventory();
         }
@@ -888,6 +903,7 @@ public sealed partial class Game : IDisposable
         _chickenShader?.Dispose();
         _chickenRenderer?.Dispose();
         _cat?.Dispose();
+        _pigModel?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _sky?.Dispose();

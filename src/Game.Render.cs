@@ -156,6 +156,10 @@ public sealed partial class Game
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             _cat.DrawShadow(_shadowMap.LightViewProjection, _player.VisualPosition, _catHeading);
+            var pigShadow = _pigModel.BeginShadow(_shadowMap.LightViewProjection);
+            foreach (var pig in _pigs.All)
+                if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
+                    _pigModel.DrawAt(pigShadow, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();
@@ -210,6 +214,9 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         _cat.Draw(_objectShader, _player.VisualPosition, _catHeading);
+        // The herds of pigs: the same pack's model, one pose each.
+        foreach (var pig in _pigs.All)
+            _pigModel.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)
