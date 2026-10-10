@@ -28,9 +28,9 @@ public struct Pig
 /// </summary>
 public sealed class Pigs
 {
-    public const float Cell = 96f;
-    private const float HerdChance = 0.5f;
-    private const int MinHerd = 2, MaxHerd = 5;
+    public const float Cell = 64f;
+    private const float HerdChance = 0.85f;
+    private const int MinHerd = 3, MaxHerd = 6;
     private const float WakeDistance = 85f, SleepDistance = 110f;
     private const float WalkSpeed = 0.6f, TrotSpeed = 2.8f;
     private const float HerdRoam = 9f, HerdSpread = 3f; // how far a centre strays from home; how far round it they walk
@@ -89,22 +89,16 @@ public sealed class Pigs
         home = default;
         count = MinHerd + Math.Min((int)(Hash(cellX, cellZ, 1) * (MaxHerd - MinHerd + 1)), MaxHerd - MinHerd);
         if (Hash(cellX, cellZ, 0) >= HerdChance) return false;
-        // A few places in the square are tried in turn for pasture: the first in the open (short
-        // grass or bare ground, where a herd is seen from afar), else the first of any kind.
-        bool found = false;
-        for (int attempt = 0; attempt < 8; attempt++)
+        // A few places in the square are tried in turn for pasture in the open: short grass or
+        // bare ground only (in the tall grass a herd cannot be seen: the user found none).
+        for (int attempt = 0; attempt < 12; attempt++)
         {
             var at = new Vector2(cellX + 0.1f + 0.8f * Hash(cellX, cellZ, 2 + attempt * 2), cellZ + 0.1f + 0.8f * Hash(cellX, cellZ, 3 + attempt * 2)) * Cell;
-            if (!Pasture(at)) continue;
-            if (Open(at))
-            {
-                home = at;
-                return true;
-            }
-            if (!found) home = at;
-            found = true;
+            if (!Pasture(at) || !Open(at)) continue;
+            home = at;
+            return true;
         }
-        return found;
+        return false;
     }
 
     /// <summary>Debug (ALONE_PIGS=1): a herd right here, wherever it is.</summary>
@@ -148,8 +142,7 @@ public sealed class Pigs
                 {
                     float a = herd.Random.NextSingle() * MathF.Tau;
                     var to = herd.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * HerdRoam * MathF.Sqrt(herd.Random.NextSingle());
-                    // (Into the tall grass only when the first tries find nothing else.)
-                    if (!Pasture(to) || (attempt < 4 && !Open(to))) continue;
+                    if (!Pasture(to) || !Open(to)) continue;
                     herd.Center = to;
                     break;
                 }

@@ -808,7 +808,7 @@ public sealed partial class Game : IDisposable
             ? (_menu.InputActive ? "" : " | clicca per usare il menu")
             : (_mouseCaptured ? "" : " | clicca per giocare");
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | maiali {_pigs.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }

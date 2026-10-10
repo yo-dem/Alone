@@ -703,11 +703,11 @@ static class Checks
             Require(again.HerdAt(x, z, out var home2, out int count2) == here && home2 == home && count2 == count, "i branchi cambiano a parità di seme");
             if (other.HerdAt(x, z, out var home3, out _) != here || home3 != home) differing++;
             if (!here) continue;
-            Require(count is >= 2 and <= 5, $"un branco di {count}");
+            Require(count is >= 3 and <= 6, $"un branco di {count}");
             Require(terrain.Height(home.X, home.Y) > TerrainField.WaterLevel + 1f && GroundMaterials.Snow(home.X, home.Y) < 0.3f, "un branco in acqua o nella neve");
             homes.Add(home);
         }
-        Require(homes.Count is > 20 and < 400, $"{homes.Count} branchi in 625 riquadri");
+        Require(homes.Count is > 100 and < 400, $"{homes.Count} branchi in 625 riquadri");
         Require(differing > 100, "i branchi non dipendono dal seme");
 
         // Standing by a home wakes its herd; a minute later every pig is dry, near home and on the ground.
