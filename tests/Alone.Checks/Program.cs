@@ -417,11 +417,17 @@ static class Checks
         Player Walk(int row)
         {
             var player = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + row + 0.5f), Yaw = 0f };
+            bool launched = false, airbornePose = false, landingPose = false;
             for (int i = 0; i < 240 && player.Position.X < x0 + 8; i++)
             {
                 player.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: false);
                 blocks.ResolveCollision(ref player.Position, ref player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+                float hop = player.StepHopPhase;
+                launched |= hop >= 0f && hop < 0.4f;
+                airbornePose |= hop >= 0.4f && hop <= 0.75f;
+                landingPose |= hop > 0.75f;
             }
+            if (row == 0) Require(launched && airbornePose && landingPose, "il saltello non attraversa spinta, volo e atterraggio");
             return player;
         }
         var climber = Walk(0);

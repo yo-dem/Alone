@@ -26,6 +26,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     private sealed class Node
     {
         public int Parent = -1, Mesh = -1;
+        public string Name = "";
         public Pose Rest = Pose.Identity;
     }
 
@@ -64,7 +65,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     private readonly Dictionary<string, Clip> _clips = new();
     private readonly byte[] _buffer;
     private readonly JsonElement[] _views, _accessors;
-    private float _walkBlend, _runBlend, _stride;
+    private float _walkBlend, _runBlend, _stride, _stepHopPhase = -1f;
 
     public KenneyCatRenderer(GL gl, string directory)
     {
@@ -85,6 +86,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         _nodes = root.GetProperty("nodes").EnumerateArray().Select(e => new Node
         {
             Mesh = e.TryGetProperty("mesh", out var mesh) ? mesh.GetInt32() : -1,
+            Name = e.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
             Rest = new Pose(ReadVec3(e, "translation", Vector3.Zero), ReadQuat(e), ReadVec3(e, "scale", Vector3.One)),
         }).ToArray();
         int parent = 0;
@@ -228,8 +230,9 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         return new Pose(position, rotation, scale);
     }
 
-    public void Update(float dt, float horizontalSpeed, bool grounded)
+    public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase)
     {
+        _stepHopPhase = stepHopPhase;
         float desiredWalk = grounded ? Math.Clamp(horizontalSpeed / 1.2f, 0f, 1f) : 0f;
         float desiredRun = grounded ? Math.Clamp((horizontalSpeed - 1.4f) / 2.5f, 0f, 1f) : 0f;
         float rate = 1f - MathF.Exp(-8f * dt);
@@ -246,6 +249,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         {
             Pose pose = Pose.Blend(Sample("idle", i, _stride), Sample("walk", i, _stride), _walkBlend);
             pose = Pose.Blend(pose, Sample("run", i, _stride), _runBlend);
+            if (_stepHopPhase >= 0f) pose = StepHopPose(pose, _nodes[i].Name, _stepHopPhase);
             Matrix4x4 local = pose.Matrix;
             world[i] = local * (_nodes[i].Parent >= 0 ? world[_nodes[i].Parent] : body);
             if (_nodes[i].Mesh < 0) continue;
@@ -255,6 +259,33 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
             _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)part.Count);
         }
         _gl.BindVertexArray(0);
+    }
+
+    // The Kenney GLB has no jump clip. Layer a small takeoff, tuck and landing over its locomotion
+    // poses; the whole body pitches with the jump while front and rear legs move in opposite arcs.
+    private static Pose StepHopPose(Pose pose, string node, float phase)
+    {
+        static float Pulse(float t, float centre, float width)
+        {
+            float x = MathF.Max(0f, 1f - MathF.Abs(t - centre) / width);
+            return x * x * (3f - 2f * x);
+        }
+
+        float push = Pulse(phase, 0.12f, 0.16f);
+        float tuck = Pulse(phase, 0.48f, 0.36f);
+        float land = Pulse(phase, 0.875f, 0.125f);
+        float pitch = node switch
+        {
+            "root" => -0.17f * push + 0.10f * land,
+            "leg-back-left" or "leg-back-right" => 0.30f * push - 0.48f * tuck + 0.13f * land,
+            "leg-front-left" or "leg-front-right" => -0.22f * push + 0.58f * tuck - 0.10f * land,
+            "tail" => 0.18f * push - 0.12f * land,
+            _ => 0f,
+        };
+        Quaternion rotation = pitch == 0f ? pose.Rotation
+            : Quaternion.Normalize(pose.Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
+        Vector3 position = node == "root" ? pose.Position + new Vector3(0f, -0.035f * push - 0.045f * land, 0f) : pose.Position;
+        return pose with { Position = position, Rotation = rotation };
     }
 
     public void DrawShadow(Matrix4x4 lightViewProjection, Vector3 feet, float heading)

@@ -38,6 +38,8 @@ public sealed class Player
     // A half-metre step triggers a short automatic hop; higher walls need a manual jump.
     private const float StepHeight = 0.55f;
     private const float StepHopSpeed = 5.8f;
+    private const float StepHopAirTime = 0.36f;
+    private const float StepHopLandingTime = 0.12f;
     private const float Radius = 0.3f;        // how far ahead of the feet walls are felt
     private const float StepSmoothRate = 14f; // how fast the camera catches up after a step
     // While walking, stay glued to ground that drops away by less than this in one frame
@@ -70,6 +72,9 @@ public sealed class Player
     public bool Swimming { get; private set; }
     /// <summary>Requested horizontal travel direction, before terrain and block collisions.</summary>
     public Vector3 MoveDirection { get; private set; }
+    /// <summary>Automatic step-hop pose: 0 at takeoff, 0.75 at landing, 1 when settled; -1 otherwise.</summary>
+    public float StepHopPhase => _autoHopping ? MathF.Min(_hopTime / StepHopAirTime * 0.75f, 0.75f)
+        : _hopLandingTime > 0f ? 1f - _hopLandingTime / StepHopLandingTime * 0.25f : -1f;
     /// <summary>How fast (m/s, downward) the ground was hit in the last step; 0 when nothing was hit.</summary>
     public float Impact { get; private set; }
 
@@ -78,6 +83,8 @@ public sealed class Player
     private float _stepOffset; // visual offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
     private bool _autoHopping;
+    private float _hopTime;
+    private float _hopLandingTime;
 
     public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset, 0);
     public Vector3 Eye => VisualPosition + new Vector3(0, _eyeHeight, 0);
@@ -104,6 +111,7 @@ public sealed class Player
         float eyeTarget = Sneaking ? SneakEyeHeight : EyeHeight;
         _eyeHeight = eyeTarget + (_eyeHeight - eyeTarget) * MathF.Exp(-EyeLerpRate * dt);
         _stepOffset *= MathF.Exp(-StepSmoothRate * dt);
+        _hopLandingTime = MathF.Max(0f, _hopLandingTime - dt);
 
         var forward = new Vector3(MathF.Cos(Yaw), 0, MathF.Sin(Yaw));
         var right = new Vector3(-MathF.Sin(Yaw), 0, MathF.Cos(Yaw));
@@ -114,6 +122,7 @@ public sealed class Player
         if (Flying)
         {
             _autoHopping = false;
+            _hopLandingTime = 0f;
             float speed = sprint ? FlySprintSpeed : FlySpeed;
             var target = wish * speed;
             target.Y = ((up ? 1 : 0) - (down ? 1 : 0)) * speed;
@@ -122,6 +131,7 @@ public sealed class Player
         else if (Swimming)
         {
             _autoHopping = false;
+            _hopLandingTime = 0f;
             float under = Math.Clamp((TerrainField.WaterLevel - Eye.Y) / DiveDepth, 0f, 1f);
             float speed = float.Lerp(sprint ? SwimSprintSpeed : SwimSpeed, sprint ? DiveSprintSpeed : DiveSpeed, under);
             float accel = float.Lerp(SwimAccel, DiveAccel, under);
@@ -143,10 +153,15 @@ public sealed class Player
             Velocity.Z = horizontal.Z;
             Velocity.Y = MathF.Max(Velocity.Y - Gravity * dt, -MaxFallSpeed);
             if (up && OnGround) Velocity.Y = JumpSpeed;
-            if (up && OnGround) _autoHopping = false;
+            if (up && OnGround)
+            {
+                _autoHopping = false;
+                _hopLandingTime = 0f;
+            }
         }
 
         Move(ground, Velocity * dt, dt);
+        if (_autoHopping) _hopTime += dt;
         TrackGround(dt);
     }
 
@@ -163,6 +178,8 @@ public sealed class Player
                 Velocity.Y = StepHopSpeed;
                 delta.Y = StepHopSpeed * dt;
                 _autoHopping = true;
+                _hopTime = 0f;
+                _hopLandingTime = 0f;
                 OnGround = false;
                 wasOnGround = false;
             }
@@ -201,7 +218,11 @@ public sealed class Player
             if (Velocity.Y < 0 && !Flying && !Swimming) Impact = -Velocity.Y;
             if (Velocity.Y < 0) Velocity.Y = 0;
             OnGround = !Flying && !Swimming;
-            if (OnGround) _autoHopping = false;
+            if (OnGround)
+            {
+                if (_autoHopping) _hopLandingTime = StepHopLandingTime;
+                _autoHopping = false;
+            }
         }
         else if (!Flying && !Swimming && wasOnGround && Velocity.Y <= 0 && Position.Y - ground < GroundSnap)
         {
@@ -210,6 +231,7 @@ public sealed class Player
             Position.Y = ground;
             Velocity.Y = 0;
             OnGround = true;
+            if (_autoHopping) _hopLandingTime = StepHopLandingTime;
             _autoHopping = false;
         }
     }
