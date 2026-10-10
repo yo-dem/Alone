@@ -646,16 +646,18 @@ static class Checks
         var spot = Fruits.GroundSpot(tree, 0, terrain);
         var feet = new Vector3(spot.X, terrain.Height(spot.X, spot.Z), spot.Z);
         var model = Debris.ModelOf(Resource.Fruit);
+        var inHand = feet + new Vector3(0.6f, 0.5f, 0f);
         float Size()
         {
             visible.Clear();
             fruit.Collect(trees, terrain, spot, visible, 0f);
-            var here = visible.Where(c => c.Model == model && Vector3.Distance(c.Position, spot) < 0.1f).ToList();
+            // (Where it lies, or in the hand that took it.)
+            var here = visible.Where(c => c.Model == model && (Vector3.Distance(c.Position, spot) < 0.1f || Vector3.Distance(c.Position, inHand) < 0.1f)).ToList();
             return here.Count == 0 ? 0f : here[0].Size;
         }
         float whole = Size();
         Require(whole > 0f, "la mela non si vede");
-        var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0, feet + new Vector3(0.6f, 0.5f, 0f), feet + new Vector3(0.6f, 0.9f, 0f));
+        var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0, inHand, feet + new Vector3(0.6f, 0.9f, 0f));
 
         // At full health the click is refused and the apple stays.
         hands.LeftClick(beside);
@@ -668,15 +670,19 @@ static class Checks
         // Begun and left half way: the apple is whole again and gives nothing.
         hands.LeftClick(beside with { Time = 1 });
         Require(hands.EatProgress == 0f && hands.EatingAt == spot, "il clic sulla mela non la fa mangiare");
+        hands.Update(beside with { Time = 1.1 });
+        Require(Size() == whole, "la mela è in mano prima di essere presa");
         for (int i = 1; i <= 45; i++) hands.Update(beside with { Time = 1 + i / 60.0 });
-        Require(Size() < whole * 0.8f && Size() > 0f, "la mela morsa non rimpicciolisce");
+        visible.Clear();
+        fruit.Collect(trees, terrain, spot, visible, 0f);
+        Require(visible.Any(c => c.Model == model && Vector3.Distance(c.Position, inHand) < 0.01f) && Size() < whole * 0.8f && Size() > 0f, "la mela presa non è in mano");
         hands.Update(beside with { Feet = feet + new Vector3(2f, 0f, 0f), Time = 1.8 });
         Require(hands.EatProgress is null && Size() == whole && vitals.Health == 50f && !hands.TakeChanged(), "la mela lasciata a metà non torna intera");
 
         // Eaten to the end: smaller at every bite, then gone, and the health is restored once.
         hands.LeftClick(beside with { Time = 2 });
         float last = whole;
-        for (int i = 1; i <= 100; i++)
+        for (int i = 1; i <= 180; i++)
         {
             hands.Update(beside with { Time = 2 + i / 60.0 });
             float now = Size();
