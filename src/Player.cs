@@ -4,28 +4,25 @@ using Alone.World;
 namespace Alone;
 
 /// <summary>
-/// First-person player on the layered terrain (and the floating islands): gravity, jumping and
+/// Player on the layered terrain: gravity, jumping and
 /// inertia; steps of one layer are climbed by walking, higher walls block the way (or must be
 /// jumped); in deep water the player swims, moving in 3D like flying but slowly, held back by
 /// the water, and floats back up to the surface when idle.
 /// </summary>
 public sealed class Player
 {
-    // The body: 2 m tall (a passage two blocks high lets it through) and BodyRadius wide, for the
-    // blocks. The eyes are 0.2 m under the top of the head, so the view never reaches into a
-    // ceiling; they still look over ordinary grass (up to 1.45 m, see GrassRenderer): chest-deep in
-    // the tall meadows, and lost in their giant hearts.
-    public const float Height = 2f;
-    public const float BodyRadius = 0.35f;
-    public const float EyeHeight = 1.8f;
-    public const float SneakEyeHeight = 1.45f;
+    // Prototype-sized body for the Kenney cat. Position is at its feet.
+    public const float Height = 0.9f;
+    public const float BodyRadius = 0.27f;
+    public const float EyeHeight = 0.68f;
+    public const float SneakEyeHeight = 0.5f;
 
     private const float Gravity = 28f;
-    private const float JumpSpeed = 8.4f;
+    private const float JumpSpeed = 6.5f;
     private const float MaxFallSpeed = 50f;
-    private const float WalkSpeed = 5.5f;
-    private const float SneakSpeed = 1.3f;
-    private const float SprintSpeed = 10f;
+    private const float WalkSpeed = 3f;
+    private const float SneakSpeed = 0.9f;
+    private const float SprintSpeed = 5.5f;
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;
     private const float EyeLerpRate = 15f; // how fast the camera drops/rises when sneaking

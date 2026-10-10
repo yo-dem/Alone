@@ -15,6 +15,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | Variable | Effect |
 |---|---|
 | `ALONE_FPS_LOG=1` | prints the GPU name, the world's loading time, and every half second the HUD line: FPS, grass blades drawn, chickens, health, trees per level |
+| `ALONE_CAT_WALK=1` | walks the kitten forward for animation screenshots after the opening |
 | `ALONE_NO_VSYNC=1` | uncaps the frame rate (use it when measuring) |
 | `ALONE_SKIP=sky,grass,...` | skips passes: shadow, terrain, grass, trees, sky, water, post, ripples |
 | `ALONE_GPU_PROFILE=1` | GPU time of each pass (`GpuProfiler`; on Apple GPUs it overstates: compare FPS with passes skipped instead) |

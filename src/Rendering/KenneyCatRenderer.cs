@@ -1,0 +1,336 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Numerics;
+using System.Text.Json;
+using Silk.NET.OpenGL;
+
+namespace Alone.Rendering;
+
+/// <summary>The Kenney Cube Pets cat: glTF node animation, sampled on the CPU for seven rigid parts.</summary>
+public sealed unsafe class KenneyCatRenderer : IDisposable
+{
+    private sealed class Part
+    {
+        public uint Vao, Vbo;
+        public int Count;
+    }
+
+    private readonly record struct Pose(Vector3 Position, Quaternion Rotation, Vector3 Scale)
+    {
+        public static Pose Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
+        public static Pose Blend(Pose a, Pose b, float t) => new(
+            Vector3.Lerp(a.Position, b.Position, t), Quaternion.Slerp(a.Rotation, b.Rotation, t), Vector3.Lerp(a.Scale, b.Scale, t));
+        public Matrix4x4 Matrix => Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
+    }
+
+    private sealed class Node
+    {
+        public int Parent = -1, Mesh = -1;
+        public Pose Rest = Pose.Identity;
+    }
+
+    private sealed class Track
+    {
+        public required float[] Times;
+        public required float[] Values;
+        public int Components;
+
+        public Vector4 At(float seconds)
+        {
+            int next = Array.BinarySearch(Times, seconds);
+            if (next < 0) next = ~next;
+            if (next <= 0) next = 0;
+            if (next >= Times.Length) next = Times.Length - 1;
+            int previous = Math.Max(0, next - 1);
+            float span = Times[next] - Times[previous];
+            float blend = span > 0f ? (seconds - Times[previous]) / span : 0f;
+            float Component(int i) => i < Components
+                ? float.Lerp(Values[previous * Components + i], Values[next * Components + i], blend) : 0f;
+            return new Vector4(Component(0), Component(1), Component(2), Component(3));
+        }
+    }
+
+    private sealed class Clip
+    {
+        public required string Name;
+        public float Duration;
+        public readonly Dictionary<(int Node, string Path), Track> Tracks = new();
+    }
+
+    private readonly GL _gl;
+    private readonly Shader _shadowShader;
+    private readonly Part[] _parts;
+    private readonly Node[] _nodes;
+    private readonly Dictionary<string, Clip> _clips = new();
+    private readonly byte[] _buffer;
+    private readonly JsonElement[] _views, _accessors;
+    private float _walkBlend, _runBlend, _stride;
+
+    public KenneyCatRenderer(GL gl, string directory)
+    {
+        _gl = gl;
+        _shadowShader = new Shader(gl, TerrainShaders.ObjectVertex, "#version 330 core\nvoid main() { }\n");
+        byte[] file = File.ReadAllBytes(Path.Combine(directory, "animal-cat.glb"));
+        if (BinaryPrimitives.ReadUInt32LittleEndian(file) != 0x46546C67) throw new InvalidDataException("Not a GLB file");
+        int jsonLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(12));
+        using var document = JsonDocument.Parse(file.AsMemory(20, jsonLength));
+        var root = document.RootElement;
+        int binaryAt = 20 + jsonLength;
+        int binaryLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(binaryAt));
+        _buffer = file.AsSpan(binaryAt + 8, binaryLength).ToArray();
+        _views = root.GetProperty("bufferViews").EnumerateArray().Select(e => e.Clone()).ToArray();
+        _accessors = root.GetProperty("accessors").EnumerateArray().Select(e => e.Clone()).ToArray();
+        var texture = PngRgba.Read(Path.Combine(directory, "colormap.png"), out int texWidth, out int texHeight);
+
+        _nodes = root.GetProperty("nodes").EnumerateArray().Select(e => new Node
+        {
+            Mesh = e.TryGetProperty("mesh", out var mesh) ? mesh.GetInt32() : -1,
+            Rest = new Pose(ReadVec3(e, "translation", Vector3.Zero), ReadQuat(e), ReadVec3(e, "scale", Vector3.One)),
+        }).ToArray();
+        int parent = 0;
+        foreach (var element in root.GetProperty("nodes").EnumerateArray())
+        {
+            if (element.TryGetProperty("children", out var children))
+                foreach (var child in children.EnumerateArray()) _nodes[child.GetInt32()].Parent = parent;
+            parent++;
+        }
+
+        var meshes = root.GetProperty("meshes").EnumerateArray().ToArray();
+        _parts = new Part[meshes.Length];
+        for (int i = 0; i < meshes.Length; i++)
+        {
+            var primitive = meshes[i].GetProperty("primitives")[0];
+            var attributes = primitive.GetProperty("attributes");
+            float[] positions = Floats(attributes.GetProperty("POSITION").GetInt32(), 3);
+            float[] normals = Floats(attributes.GetProperty("NORMAL").GetInt32(), 3);
+            float[] uv = Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
+            int[] indices = Indices(primitive.GetProperty("indices").GetInt32());
+            var vertices = new float[indices.Length * 10];
+            for (int j = 0; j < indices.Length; j++)
+            {
+                int source = indices[j], dest = j * 10;
+                Array.Copy(positions, source * 3, vertices, dest, 3);
+                Array.Copy(normals, source * 3, vertices, dest + 3, 3);
+                int x = Math.Clamp((int)(uv[source * 2] * texWidth), 0, texWidth - 1);
+                int y = Math.Clamp((int)(uv[source * 2 + 1] * texHeight), 0, texHeight - 1);
+                int pixel = (y * texWidth + x) * 4;
+                vertices[dest + 6] = texture[pixel] / 255f;
+                vertices[dest + 7] = texture[pixel + 1] / 255f;
+                vertices[dest + 8] = texture[pixel + 2] / 255f;
+            }
+            _parts[i] = Upload(vertices);
+        }
+
+        foreach (var animation in root.GetProperty("animations").EnumerateArray())
+        {
+            var clip = new Clip { Name = animation.GetProperty("name").GetString()! };
+            var samplers = animation.GetProperty("samplers").EnumerateArray().ToArray();
+            foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+            {
+                var sampler = samplers[channel.GetProperty("sampler").GetInt32()];
+                int input = sampler.GetProperty("input").GetInt32();
+                int output = sampler.GetProperty("output").GetInt32();
+                int components = _accessors[output].GetProperty("type").GetString() == "VEC4" ? 4 : 3;
+                var track = new Track { Times = Floats(input, 1), Values = Floats(output, components), Components = components };
+                clip.Tracks[(channel.GetProperty("target").GetProperty("node").GetInt32(), channel.GetProperty("target").GetProperty("path").GetString()!)] = track;
+                clip.Duration = MathF.Max(clip.Duration, track.Times[^1]);
+            }
+            _clips.Add(clip.Name, clip);
+        }
+    }
+
+    public IReadOnlyCollection<string> AnimationNames => _clips.Keys;
+
+    private static Vector3 ReadVec3(JsonElement node, string property, Vector3 fallback)
+    {
+        if (!node.TryGetProperty(property, out var values)) return fallback;
+        return new Vector3(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle());
+    }
+
+    private static Quaternion ReadQuat(JsonElement node)
+    {
+        if (!node.TryGetProperty("rotation", out var values)) return Quaternion.Identity;
+        return new Quaternion(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle(), values[3].GetSingle());
+    }
+
+    private float[] Floats(int accessorIndex, int components)
+    {
+        var accessor = _accessors[accessorIndex];
+        if (accessor.GetProperty("componentType").GetInt32() != 5126) throw new InvalidDataException("Expected float accessor");
+        int viewIndex = accessor.GetProperty("bufferView").GetInt32();
+        var view = _views[viewIndex];
+        int count = accessor.GetProperty("count").GetInt32();
+        int offset = (view.TryGetProperty("byteOffset", out var baseOffset) ? baseOffset.GetInt32() : 0)
+            + (accessor.TryGetProperty("byteOffset", out var localOffset) ? localOffset.GetInt32() : 0);
+        int stride = view.TryGetProperty("byteStride", out var byteStride) ? byteStride.GetInt32() : components * 4;
+        var values = new float[count * components];
+        for (int i = 0; i < count; i++)
+        for (int c = 0; c < components; c++) values[i * components + c] = BitConverter.ToSingle(_buffer, offset + i * stride + c * 4);
+        return values;
+    }
+
+    private int[] Indices(int accessorIndex)
+    {
+        var accessor = _accessors[accessorIndex];
+        var view = _views[accessor.GetProperty("bufferView").GetInt32()];
+        int offset = (view.TryGetProperty("byteOffset", out var baseOffset) ? baseOffset.GetInt32() : 0)
+            + (accessor.TryGetProperty("byteOffset", out var localOffset) ? localOffset.GetInt32() : 0);
+        int type = accessor.GetProperty("componentType").GetInt32();
+        int count = accessor.GetProperty("count").GetInt32();
+        var indices = new int[count];
+        for (int i = 0; i < count; i++) indices[i] = type switch
+        {
+            5121 => _buffer[offset + i],
+            5123 => BinaryPrimitives.ReadUInt16LittleEndian(_buffer.AsSpan(offset + i * 2)),
+            _ => throw new InvalidDataException("Unsupported index type"),
+        };
+        return indices;
+    }
+
+    private Part Upload(float[] vertices)
+    {
+        var part = new Part { Vao = _gl.GenVertexArray(), Vbo = _gl.GenBuffer(), Count = vertices.Length / 10 };
+        _gl.BindVertexArray(part.Vao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, part.Vbo);
+        fixed (float* p = vertices) _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(vertices.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
+        for (uint attribute = 0; attribute < 4; attribute++)
+        {
+            int size = attribute == 3 ? 1 : 3;
+            _gl.VertexAttribPointer(attribute, size, VertexAttribPointerType.Float, false, 10 * sizeof(float), (void*)((attribute == 3 ? 9 : attribute * 3) * sizeof(float)));
+            _gl.EnableVertexAttribArray(attribute);
+        }
+        _gl.BindVertexArray(0);
+        return part;
+    }
+
+    private Pose Sample(string name, int node, float progress)
+    {
+        var clip = _clips[name];
+        float time = progress * clip.Duration;
+        Pose rest = _nodes[node].Rest;
+        Vector3 position = rest.Position, scale = rest.Scale;
+        Quaternion rotation = rest.Rotation;
+        if (clip.Tracks.TryGetValue((node, "translation"), out var translation))
+        {
+            var v = translation.At(time);
+            position = new Vector3(v.X, v.Y, v.Z);
+        }
+        if (clip.Tracks.TryGetValue((node, "rotation"), out var turn))
+        {
+            var v = turn.At(time);
+            rotation = Quaternion.Normalize(new Quaternion(v.X, v.Y, v.Z, v.W));
+        }
+        if (clip.Tracks.TryGetValue((node, "scale"), out var sizing))
+        {
+            var v = sizing.At(time);
+            scale = new Vector3(v.X, v.Y, v.Z);
+        }
+        return new Pose(position, rotation, scale);
+    }
+
+    public void Update(float dt, float horizontalSpeed, bool grounded)
+    {
+        float desiredWalk = grounded ? Math.Clamp(horizontalSpeed / 1.2f, 0f, 1f) : 0f;
+        float desiredRun = grounded ? Math.Clamp((horizontalSpeed - 1.4f) / 2.5f, 0f, 1f) : 0f;
+        float rate = 1f - MathF.Exp(-8f * dt);
+        _walkBlend = float.Lerp(_walkBlend, desiredWalk, rate);
+        _runBlend = float.Lerp(_runBlend, desiredRun, rate);
+        _stride = (_stride + dt * float.Lerp(1.1f, 3.3f, _runBlend)) % 1f;
+    }
+
+    public void Draw(Shader shader, Vector3 feet, float heading)
+    {
+        var world = new Matrix4x4[_nodes.Length];
+        var body = Matrix4x4.CreateScale(0.53f) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
+        for (int i = 0; i < _nodes.Length; i++)
+        {
+            Pose pose = Pose.Blend(Sample("idle", i, _stride), Sample("walk", i, _stride), _walkBlend);
+            pose = Pose.Blend(pose, Sample("run", i, _stride), _runBlend);
+            Matrix4x4 local = pose.Matrix;
+            world[i] = local * (_nodes[i].Parent >= 0 ? world[_nodes[i].Parent] : body);
+            if (_nodes[i].Mesh < 0) continue;
+            var part = _parts[_nodes[i].Mesh];
+            shader.Set("uModel", world[i]);
+            _gl.BindVertexArray(part.Vao);
+            _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)part.Count);
+        }
+        _gl.BindVertexArray(0);
+    }
+
+    public void DrawShadow(Matrix4x4 lightViewProjection, Vector3 feet, float heading)
+    {
+        _shadowShader.Use();
+        _shadowShader.Set("uViewProj", lightViewProjection);
+        Draw(_shadowShader, feet, heading);
+    }
+
+    public void Dispose()
+    {
+        _shadowShader.Dispose();
+        foreach (var part in _parts)
+        {
+            _gl.DeleteBuffer(part.Vbo);
+            _gl.DeleteVertexArray(part.Vao);
+        }
+    }
+}
+
+/// <summary>Reads the RGBA8 palette supplied with the Kenney model, without platform image APIs.</summary>
+internal static class PngRgba
+{
+    public static byte[] Read(string path, out int width, out int height)
+    {
+        byte[] png = File.ReadAllBytes(path);
+        if (!png.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) throw new InvalidDataException("Not a PNG");
+        width = height = 0;
+        using var compressed = new MemoryStream();
+        for (int offset = 8; offset < png.Length;)
+        {
+            int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset));
+            string type = System.Text.Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (type == "IHDR")
+            {
+                width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset + 8));
+                height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset + 12));
+                if (png[offset + 16] != 8 || png[offset + 17] != 6) throw new InvalidDataException("Expected RGBA8 PNG");
+            }
+            else if (type == "IDAT") compressed.Write(png, offset + 8, length);
+            offset += length + 12;
+            if (type == "IEND") break;
+        }
+        int rowBytes = width * 4;
+        var filtered = new byte[(rowBytes + 1) * height];
+        compressed.Position = 0;
+        using (var zlib = new ZLibStream(compressed, CompressionMode.Decompress)) zlib.ReadExactly(filtered);
+        var pixels = new byte[rowBytes * height];
+        for (int y = 0; y < height; y++)
+        {
+            int source = y * (rowBytes + 1), dest = y * rowBytes;
+            byte filter = filtered[source++];
+            for (int x = 0; x < rowBytes; x++)
+            {
+                int left = x >= 4 ? pixels[dest + x - 4] : 0;
+                int up = y > 0 ? pixels[dest + x - rowBytes] : 0;
+                int upperLeft = y > 0 && x >= 4 ? pixels[dest + x - rowBytes - 4] : 0;
+                int prediction = filter switch
+                {
+                    0 => 0,
+                    1 => left,
+                    2 => up,
+                    3 => (left + up) / 2,
+                    4 => Paeth(left, up, upperLeft),
+                    _ => throw new InvalidDataException("Unknown PNG filter"),
+                };
+                pixels[dest + x] = unchecked((byte)(filtered[source + x] + prediction));
+            }
+        }
+        return pixels;
+    }
+
+    private static int Paeth(int left, int up, int upperLeft)
+    {
+        int p = left + up - upperLeft;
+        int a = Math.Abs(p - left), b = Math.Abs(p - up), c = Math.Abs(p - upperLeft);
+        return a <= b && a <= c ? left : b <= c ? up : upperLeft;
+    }
+}

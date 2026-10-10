@@ -49,6 +49,9 @@ public sealed partial class Game : IDisposable
     private Chickens _chickens = null!;
     private ChickenRenderer _chickenRenderer = null!;
     private Shader _chickenShader = null!;
+    private KenneyCatRenderer _cat = null!;
+    private float _catHeading;
+    private static readonly bool CatAutoWalk = Environment.GetEnvironmentVariable("ALONE_CAT_WALK") == "1";
     private CloudNoise _cloudNoise = null!;
     private MoteRenderer _motes = null!;
     private Walkers _walkers = null!;
@@ -220,6 +223,7 @@ public sealed partial class Game : IDisposable
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
+        _cat = new KenneyCatRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"));
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -342,6 +346,7 @@ public sealed partial class Game : IDisposable
         var spawn = SpawnAt ?? (_spawn ??= FindSpawn());
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
         _player.Velocity = Vector3.Zero;
+        _catHeading = _player.Yaw;
         _player.Flying = SpawnHeight > 0f && !afterDeath;
         if (_player.Flying) _player.Position += new Vector3(0, SpawnHeight, 0);
     }
@@ -565,6 +570,7 @@ public sealed partial class Game : IDisposable
             if (_keyboard.IsKeyPressed(Key.S) && !Ctrl) move.Y -= 1; // (Ctrl+S takes a screenshot)
             if (_keyboard.IsKeyPressed(Key.D)) move.X += 1;
             if (_keyboard.IsKeyPressed(Key.A)) move.X -= 1;
+            if (CatAutoWalk) move.Y = 1;
         }
 
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
@@ -593,8 +599,15 @@ public sealed partial class Game : IDisposable
 
         _seaFloor.Update(_player.Eye);
         _treeField.Update(_player.Position);
-        _treeField.ResolveCollision(ref _player.Position, 0.35f);
+        _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+        var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
+        if (catMotion.LengthSquared() > 0.04f)
+        {
+            float target = MathF.Atan2(catMotion.Y, catMotion.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
+        }
+        _cat.Update(dt, catMotion.Length(), _player.OnGround);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
@@ -904,6 +917,7 @@ public sealed partial class Game : IDisposable
         _creatureShader?.Dispose();
         _chickenShader?.Dispose();
         _chickenRenderer?.Dispose();
+        _cat?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _crosshair?.Dispose();

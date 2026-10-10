@@ -1,5 +1,7 @@
 # Vegetation: grass, trees, flowers
 
+The Kenney kitten presses nearby grass over a 1.4 m interaction radius using the player's world position. The local bend strength rises to 90% at its feet; chickens retain their own lighter interaction.
+
 Grass sectors, tree fields and the decorations sharing the tree pipeline.
 
 ## Grass (`GrassRenderer`)

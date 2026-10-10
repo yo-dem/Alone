@@ -109,8 +109,8 @@ public sealed partial class Game
         var size = _window.FramebufferSize;
         if (size.X == 0 || size.Y == 0) return; // minimised
 
-        var eye = _player.Eye;
-        var look = _player.LookDirection;
+        var eye = CatCameraEye();
+        var look = Vector3.Normalize(_player.Position + new Vector3(0, 0.55f, 0) - eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
 
@@ -156,6 +156,7 @@ public sealed partial class Game
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
+            _cat.DrawShadow(_shadowMap.LightViewProjection, _player.Position, _catHeading);
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();
@@ -204,6 +205,12 @@ public sealed partial class Game
         _chickenShader.Set("uGlass", 0f);
         _chickenShader.Set("uSnowless", 0f);
         _chickenRenderer.Draw(_chickenShader);
+
+        // The prototype's playable cat uses the same lighting and depth as other objects.
+        SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
+        _objectShader.Set("uGlass", 0f);
+        _objectShader.Set("uSnowless", 0f);
+        _cat.Draw(_objectShader, _player.Position, _catHeading);
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)
@@ -311,7 +318,7 @@ public sealed partial class Game
         if (eye.Y > TerrainField.WaterLevel) _rain.Draw(view * projection, eye, time, _weather.Rain, _weather.Storm, atmosphere.Night, pointScale, _indoor);
         if (eye.Y > TerrainField.WaterLevel) _snow.Draw(view * projection, eye, time, _weather.Snow, _weather.Blizzard, atmosphere.Night, pointScale, _indoor);
 
-        DrawHeldItem(view, time);
+        // The first-person held item has no matching paw animation in the cat prototype.
 
         // The opening's title goes into the scene, so the bloom gives its letters a real glow.
         DrawLoadingFade(_post.SceneWidth, _post.SceneHeight);
@@ -322,12 +329,25 @@ public sealed partial class Game
         // (Not over the opening's black: the interface comes once it is over.)
         if (IntroOver)
         {
-            _crosshair.Draw();
             DrawHud(size.X, size.Y);
         }
         _profiler.EndFrame();
 
         SaveScreenshot(size.X, size.Y);
+    }
+
+    private Vector3 CatCameraEye()
+    {
+        Vector3 target = _player.Position + new Vector3(0f, 0.55f, 0f);
+        Vector3 wanted = target - _player.LookDirection * 2.7f + new Vector3(0f, 1.8f, 0f);
+        Vector3 last = target;
+        for (int i = 1; i <= 12; i++)
+        {
+            Vector3 point = Vector3.Lerp(target, wanted, i / 12f);
+            if (point.Y < _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f || _ground.Solid(point)) break;
+            last = point;
+        }
+        return last;
     }
 
     // Ctrl+S: the frame being drawn is saved as a PNG once finished (everything seen, the interface

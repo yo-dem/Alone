@@ -667,6 +667,7 @@ public static class TerrainShaders
         uniform float uTime;
         uniform float uGrowthElapsed;
         uniform int uInteractorCount;
+        uniform int uPlayerInteractor; // first interactor is the kitten when present
         uniform vec3 uInteractors[5]; // feet; only actors touching this sector are sent
         uniform float uInteractionRadii[5];
         uniform int uBladeVertices; // 7, 5 or 3: fewer segments for far blades (GrassRenderer.Draw)
@@ -752,6 +753,7 @@ public static class TerrainShaders
             }
             vec3 push = vec3(0.0);
             float pressed = 0.0;
+            float playerPressed = 0.0;
             for (int i = 0; i < uInteractorCount; i++)
             {
                 vec2 delta = root.xz - uInteractors[i].xz;
@@ -760,12 +762,13 @@ public static class TerrainShaders
                               * (1.0 - smoothstep(0.5, 1.5, abs(root.y - uInteractors[i].y)));
                 push.xz += delta / max(d, 0.1) * contact * 0.65;
                 pressed = max(pressed, contact);
+                if (i < uPlayerInteractor) playerPressed = max(playerPressed, contact);
             }
             // Several birds can overlap: bound their combined push and the sector's culling margin.
             push /= max(1.0, length(push) / 0.9);
             float curve = t * t;
             vec3 pos = root + across * blade.x * width
-                     + vec3(0.0, height * rise * (1.0 - pressed * 0.4 * t), 0.0)
+                     + vec3(0.0, height * rise * (1.0 - max(pressed * 0.4, playerPressed * 0.9) * t), 0.0)
                      + (lean + push * min(height, 1.2)) * curve;
 
             // Roots match the ground, tips are lighter and sometimes sun-bleached.

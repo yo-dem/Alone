@@ -58,7 +58,9 @@ non si ricava dal codice.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per
-  strutture restano disponibili ma inattive; il lavoro sul modello e sulle animazioni verrà dopo.
+  strutture restano disponibili ma inattive. Il primo prototipo usa `animal-cat.glb` del pacchetto
+  Kenney Cube Pets (CC0), con idle, camminata e corsa, visuale in terza persona e corpo ridotto.
+  Il suo stile arrotondato e cubico è provvisorio: l'obiettivo resta un gattino dai movimenti morbidi.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

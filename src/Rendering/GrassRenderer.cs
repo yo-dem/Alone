@@ -231,11 +231,12 @@ public sealed unsafe class GrassRenderer : IDisposable
             if (vertices != lastVertices) shader.Set("uBladeVertices", lastVertices = vertices);
             shader.Set("uGrowthElapsed", tile.GrowthElapsed);
             int interactions = 0;
-            if (DistanceToTile(player, key.X, key.Z) < 1.15f)
+            if (DistanceToTile(player, key.X, key.Z) < 1.4f)
             {
                 _interactors[interactions] = player;
-                _interactionRadii[interactions++] = 1.15f;
+                _interactionRadii[interactions++] = 1.4f;
             }
+            shader.Set("uPlayerInteractor", interactions);
             foreach (var chicken in chickens)
             {
                 if (interactions == _interactors.Length) break;
