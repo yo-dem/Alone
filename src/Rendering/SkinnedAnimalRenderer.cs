@@ -14,6 +14,7 @@ namespace Alone.Rendering;
 public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 {
     /// <summary>What differs from one model to the next: its file, size, clips and bones.</summary>
+    /// <param name="Clips">Other files beside it that hold its clips (the model's own are read too).</param>
     /// <param name="Texture">The picture its colours are read from, beside the file (null: one colour a material).</param>
     /// <param name="Height">How tall it stands (metres).</param>
     /// <param name="Attached">Rigid meshes hung on bones that are drawn too (a cape; the weapons are left out).</param>
@@ -22,25 +23,29 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// the feet land (seconds); all zero for a clip that only loops in the air.</param>
     /// <param name="Lifted">The bone the leap clip lifts by itself (the player's motion does that here), or null.</param>
     /// <param name="Shake">The axis of the head bone that turns the head from side to side (X nods).</param>
-    public sealed record Profile(string File, string? Texture, float Height, string[] Attached, string Front, string Centre,
+    public sealed record Profile(string File, string[] Clips, string? Texture, float Height, string[] Attached, string Front, string Centre,
         string Idle, string Walk, string Run, string Eat, float EatFrom, string Leap, float LeapLeaves, float LeapTop, float LeapLands,
         string? Lifted, string Head, string? Neck, Vector3 Shake);
 
-    public static readonly Profile Fox = new("fox.glb", null, 0.9f, [], "Head", "Body",
+    public static readonly Profile Fox = new("fox.glb", [], null, 0.9f, [], "Head", "Body",
         "Idle", "Walk", "Gallop", "Eating", 0.45f, "Gallop_Jump", 0.42f, 0.71f, 0.92f, "Body", "Head", "Neck2", Vector3.UnitZ);
 
     public static readonly Profile Rogue = Adventurer("Rogue_Hooded", "rogue");
 
-    /// <summary>One of the KayKit adventurers, with its cape and headgear and without its weapons.</summary>
-    public static Profile Adventurer(string model, string texture) => new(model + ".glb", texture + "_texture.png", 1.25f,
-        ["Rogue_Cape", "Mage_Cape", "Mage_Hat", "Knight_Cape", "Knight_Helmet", "Barbarian_Cape", "Barbarian_Hat"], "toes.l", "hips",
-        "Idle", "Walking_A", "Running_A", "PickUp", 0f, "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
+    /// <summary>
+    /// One of the KayKit adventurers (version 2.0 of the pack: every part is skinned, the weapons are
+    /// separate files that are not used, and the clips are in two files shared by all of them).
+    /// </summary>
+    public static Profile Adventurer(string model, string texture) => new(model + ".glb",
+        ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
+        "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
 
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
     public static readonly (string Key, string Label, Profile Profile)[] Heroes =
     [
         ("hooded", "Viandante", Rogue),
-        ("rogue", "Arciera", Adventurer("Rogue", "rogue")),
+        ("rogue", "Ladra", Adventurer("Rogue", "rogue")),
+        ("ranger", "Arciere", Adventurer("Ranger", "ranger")),
         ("mage", "Mago", Adventurer("Mage", "mage")),
         ("knight", "Cavaliere", Adventurer("Knight", "knight")),
         ("barbarian", "Barbaro", Adventurer("Barbarian", "barbarian")),
@@ -91,8 +96,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly Shader _shadowShader;
     private readonly uint _vao, _vbo, _ebo;
     private readonly int _indexCount;
-    private readonly byte[] _buffer;
-    private readonly JsonElement[] _views, _accessors;
+    // (The file being read: the model, then each file of clips in turn.)
+    private byte[] _buffer = [];
+    private JsonElement[] _views = [], _accessors = [];
     private readonly string[] _names;
     private readonly int[] _parents, _order;
     private readonly Pose[] _rest;
@@ -114,15 +120,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _profile = profile;
         string file = Path.Combine(directory, profile.File);
         _shadowShader = new Shader(gl, TerrainShaders.ObjectVertex, "#version 330 core\nvoid main() { }\n");
-        byte[] bytes = File.ReadAllBytes(file);
-        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes) != 0x46546C67) throw new InvalidDataException("Not a GLB file");
-        int jsonLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12));
-        using var document = JsonDocument.Parse(bytes.AsMemory(20, jsonLength));
+        using var document = Open(file);
         var root = document.RootElement;
-        int binaryAt = 20 + jsonLength;
-        _buffer = bytes.AsSpan(binaryAt + 8, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(binaryAt))).ToArray();
-        _views = root.GetProperty("bufferViews").EnumerateArray().Select(e => e.Clone()).ToArray();
-        _accessors = root.GetProperty("accessors").EnumerateArray().Select(e => e.Clone()).ToArray();
 
         var nodes = root.GetProperty("nodes").EnumerateArray().ToArray();
         _names = nodes.Select(e => e.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "").ToArray();
@@ -219,29 +218,14 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         for (int i = 0; i < total; i++) colors.CopyTo(i * 3, _vertices, i * Stride + 6, 3);
         _indexCount = indices.Count;
 
-        foreach (var animation in root.GetProperty("animations").EnumerateArray())
+        // The clips: the model's own, and those of files that hold only a skeleton moving (the
+        // KayKit packs keep them apart, one set for every character), bone to bone by name.
+        ReadClips(root, Enumerable.Range(0, nodes.Length).ToArray());
+        foreach (string clips in profile.Clips)
         {
-            string name = animation.GetProperty("name").GetString()!;
-            if (name.Contains('|')) continue; // (the file holds every clip twice, once under the armature's name)
-            var clip = new Clip { Translation = new Track?[nodes.Length], Rotation = new Track?[nodes.Length], Scale = new Track?[nodes.Length] };
-            var samplers = animation.GetProperty("samplers").EnumerateArray().ToArray();
-            foreach (var channel in animation.GetProperty("channels").EnumerateArray())
-            {
-                var sampler = samplers[channel.GetProperty("sampler").GetInt32()];
-                var target = channel.GetProperty("target");
-                string path = target.GetProperty("path").GetString()!;
-                if (path is not ("translation" or "rotation" or "scale")) continue;
-                int components = path == "rotation" ? 4 : 3;
-                var track = new Track
-                {
-                    Times = Floats(sampler.GetProperty("input").GetInt32(), 1),
-                    Values = Floats(sampler.GetProperty("output").GetInt32(), components),
-                    Components = components,
-                };
-                (path == "rotation" ? clip.Rotation : path == "scale" ? clip.Scale : clip.Translation)[target.GetProperty("node").GetInt32()] = track;
-                clip.Duration = MathF.Max(clip.Duration, track.Times[^1]);
-            }
-            _clips[name] = clip;
+            using var other = Open(Path.Combine(directory, clips));
+            ReadClips(other.RootElement, other.RootElement.GetProperty("nodes").EnumerateArray()
+                .Select(e => e.TryGetProperty("name", out var name) ? Array.IndexOf(_names, name.GetString()) : -1).ToArray());
         }
 
         // The model as it stands still gives its size and which way it faces: it is set on its
@@ -278,6 +262,51 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     }
 
     public IReadOnlyCollection<string> AnimationNames => _clips.Keys;
+
+    /// <summary>A GLB file: its description, with its numbers ready for <see cref="Floats"/> and <see cref="Shorts"/>.</summary>
+    private JsonDocument Open(string file)
+    {
+        byte[] bytes = File.ReadAllBytes(file);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(bytes) != 0x46546C67) throw new InvalidDataException("Not a GLB file");
+        int jsonLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12));
+        var document = JsonDocument.Parse(bytes.AsMemory(20, jsonLength));
+        int binaryAt = 20 + jsonLength;
+        _buffer = bytes.AsSpan(binaryAt + 8, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(binaryAt))).ToArray();
+        _views = document.RootElement.GetProperty("bufferViews").EnumerateArray().Select(e => e.Clone()).ToArray();
+        _accessors = document.RootElement.GetProperty("accessors").EnumerateArray().Select(e => e.Clone()).ToArray();
+        return document;
+    }
+
+    /// <param name="nodeOf">For each node of the file read, the node of the model it moves (negative: none).</param>
+    private void ReadClips(JsonElement root, int[] nodeOf)
+    {
+        if (!root.TryGetProperty("animations", out var animations)) return;
+        foreach (var animation in animations.EnumerateArray())
+        {
+            string name = animation.GetProperty("name").GetString()!;
+            if (name.Contains('|')) continue; // (the fox holds every clip twice, once under the name of its armature)
+            var clip = new Clip { Translation = new Track?[_names.Length], Rotation = new Track?[_names.Length], Scale = new Track?[_names.Length] };
+            var samplers = animation.GetProperty("samplers").EnumerateArray().ToArray();
+            foreach (var channel in animation.GetProperty("channels").EnumerateArray())
+            {
+                var sampler = samplers[channel.GetProperty("sampler").GetInt32()];
+                var target = channel.GetProperty("target");
+                string path = target.GetProperty("path").GetString()!;
+                int node = nodeOf[target.GetProperty("node").GetInt32()];
+                if (node < 0 || path is not ("translation" or "rotation" or "scale")) continue;
+                int components = path == "rotation" ? 4 : 3;
+                var track = new Track
+                {
+                    Times = Floats(sampler.GetProperty("input").GetInt32(), 1),
+                    Values = Floats(sampler.GetProperty("output").GetInt32(), components),
+                    Components = components,
+                };
+                (path == "rotation" ? clip.Rotation : path == "scale" ? clip.Scale : clip.Translation)[node] = track;
+                clip.Duration = MathF.Max(clip.Duration, track.Times[^1]);
+            }
+            _clips[name] = clip;
+        }
+    }
 
     private static Vector3 ReadVec3(JsonElement node, string property, Vector3 fallback) => !node.TryGetProperty(property, out var v) ? fallback
         : new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle());

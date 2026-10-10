@@ -103,6 +103,11 @@ non si ricava dal codice.
   personaggi può scegliere; non ha voluto sceglierne uno da riga di comando: "dammi nel menu la possibilità di cambiare
   personaggio" (fatto: Settings, voce Personaggio). Le scelte del giocatore vanno nel menu, non in variabili.
 
+- 10 ottobre 2026: **"i maialini restano"**, e più avanti il mondo si potrà popolare con altri animali dello
+  stesso pacchetto Kenney Cube Pets ("ma lo facciamo dopo": non farlo senza richiesta). L'utente guarda le
+  foto ufficiali dei pacchetti e nota le differenze (la benda dell'incappucciato mancava perché avevo preso
+  la versione 1.0 da GitHub): scaricare sempre l'ultima versione dalla pagina dell'autore.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
