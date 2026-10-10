@@ -2,7 +2,7 @@
 
 ## Checks
 
-- `dotnet run --project tests/Alone.Checks` runs the headless checks (no window, no GPU, ~6 s): the same seed gives the same terrain and trees, biome shares, the meadow palette's proportions, the sun's hours, inventory stacks, `Vitals`, falls (`Player.Impact`), the `Menu`, the save's round trip, fruit, and `Interaction` driven by hand (shaking fruit down, eating, placing and breaking a block, tearing up and sowing grass). `-- word` runs only the checks whose name contains it. Exit code 1 if any fails. Add a check there for every rule that needs no GPU; it is a plain console program (`tests/Alone.Checks/Program.cs`), no test framework. The game's project leaves `tests/**` out (`Compile Remove` in Alone.csproj).
+- `dotnet run --project tests/Alone.Checks` runs the headless checks (no window, no GPU, ~6 s): deterministic terrain and trees, biomes, meadow palette, day cycle, the food-only inventory including old save migration, falls and automatic stair hops, menu, save round trip, ground fruit pickup and eating. Block shape checks still cover world geometry. `-- word` runs only matching checks; exit code 1 means failure.
 - `ALONE_CHECK=groundmap` (in the game, needs the GPU): reads the ground map back and compares 21316 texels with its C# mirror (`GroundMap.CompareWithMirror`: `GroundMaterials.GrassColor`, desert minus snow), prints the largest difference and quits, exit code 1 over 0.025 (0.005 on the M1). Run it after touching `Materials` in `TerrainShaders` or `GroundMaterials`.
 - There is no linter.
 
@@ -25,13 +25,10 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_YAW=3.14`, `ALONE_PITCH=0.3` | the view's heading and pitch (radians) |
 | `ALONE_TIME=0.9` | time of day (0 midnight, 0.5 noon) |
 | `ALONE_RAIN=1`, `ALONE_STORM=1`, `ALONE_SNOW=1`, `ALONE_BLIZZARD=1` | start in that weather (snow already lying) |
-| `ALONE_GIVE=1` | 99 of every material (fruit too) |
-| `ALONE_SLOT=seeds` | starts with that material in hand (wood, stone, crystal, seeds, glass, reedseeds, fruit) |
+| `ALONE_GIVE=1` | starts with 99 fruits for eating tests |
 | `ALONE_HEALTH=60` | starts at that health for checking the percentage or damage; 0 revives at half health |
-| `ALONE_BREAK=10` | acts as if the left button were held from 10 s on (to film breaking, shaking fruit) |
-| `ALONE_EAT=10` | one click of the right button at 10 s (to film eating the fruit in hand: with `ALONE_SLOT=fruit ALONE_HEALTH=50`) |
+| `ALONE_EAT=10` | one click of the right button at 10 s (with `ALONE_GIVE=1 ALONE_HEALTH=50` to film eating) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
-| `ALONE_SHAPE=stair` | starts placing blocks in that shape (cube, slab, stair, corbel, post, pane, beam, wedge, wedgecorner); with `ALONE_GIVE=1 ALONE_SLOT=wood ALONE_EAT=9.5 ALONE_PITCH=-0.5` one is placed on the ground ahead before the shot |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_WALKERS=1` | the walkers of the night back in the game (they are off without it), with three of them 6–7 m ahead of the player, whatever the hour (by day they sink away at once; with `ALONE_TIME=0.92 ALONE_SHOT_AT=10.6` they are caught on their way) |
 | `ALONE_CHICKENS=1` | a flock 5 m ahead of the player; `ALONE_CHICKEN_STYLE=blocks\|origami\|rooster\|krafthen` shows only one kind |
@@ -44,6 +41,6 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 
 ## Test views and reference numbers
 
-Views used often are listed in MEMORIA.md (lake filling the screen, near shore, start). For fruit: `ALONE_POS=-657.2,-441.4 ALONE_YAW=3.1416 ALONE_PITCH=0.3` looks up at a pink tree bearing two fruits (seed 1337); the nearest fruit to the default start is about 145 m away.
+Views used often are listed in MEMORIA.md (lake filling the screen, near shore, start). Food now appears on the ground in grassy 12 m cells and near some trees; the old hanging-fruit view is no longer useful.
 
 On a MacBook Air M1 (Retina, 2560×1440 rendered) the game runs at ~62–67 FPS uncapped in the open and ~55–57 in the thickest woods (tree pixels use the full lighting): the cloud ray march (~2.7 ms at half resolution), terrain and grass shading, point lights (~1.6 ms at night) and post (~2.5 ms) are the main costs; moving grass lighting to the vertex shader was tried and was much slower (millions of blade vertices). Water costs ~5 ms over a lake (see water.md). On the Windows laptop (RTX 2060 rendering, Intel UHD showing at 59 Hz) vsync stalls a frame for ~55 ms every 10–40 s inside the driver. Past measurements are in verification.md.

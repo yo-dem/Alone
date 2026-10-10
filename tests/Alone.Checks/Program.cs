@@ -18,15 +18,15 @@ var checks = new List<(string Name, Action Run)>
     ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
     ("camminatori: solo di notte, fermati dalla luce e dai muri, colpiscono senza ritirarsi", Checks.WalkersFearTheLight),
-    ("inventario: pile, barattoli da 100, prelievi", Checks.InventoryStacks),
+    ("inventario: solo frutti, anche dai vecchi salvataggi", Checks.InventoryStacks),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
-    ("blocchi: disegni dei materiali e nomi completi", Checks.BlockPicturesAreValid),
+    ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
-    ("mani: scuotere i frutti, mangiare, posare, strappare e seminare", Checks.HandsChangeTheWorld),
+    ("raccolta: frutti a terra, niente distruzione o costruzione", Checks.GroundForaging),
 };
 
 int failed = 0;
@@ -222,18 +222,14 @@ static class Checks
     public static void InventoryStacks()
     {
         var bag = new Inventory();
-        Require(bag.Add(Resource.Wood, 1500) && bag.Count(Resource.Wood) == 1500 && bag[0]?.Count == 1500, "il legno non sta in una pila sola");
-        Require(bag.Add(Resource.Seeds, 250), "i semi non entrano");
-        Require(bag[1]?.Count == Resources.JarSize && bag[2]?.Count == Resources.JarSize && bag[3]?.Count == 50, "barattoli non da 100");
-        Require(bag.Take(Resource.Seeds, 60) && bag.Count(Resource.Seeds) == 190 && bag[3] is null, "i semi non si tolgono dall'ultimo barattolo");
-        Require(!bag.Take(Resource.Stone, 1), "si toglie pietra che non c'è");
-        for (int i = 0; i < Inventory.SlotCount; i++) bag.Add(Resource.ReedSeeds, Resources.JarSize);
-        Require(!bag.HasRoomFor(Resource.Fruit) && bag.HasRoomFor(Resource.Wood), "posto libero calcolato male a borsa piena");
+        Require(Inventory.SlotCount == 1 && !bag.Add(Resource.Wood, 1) && !bag.Add(Resource.Seeds, 1), "materiali da costruzione ancora raccolti");
+        Require(bag.Add(Resource.Fruit, 3) && bag.Count(Resource.Fruit) == 3, "i frutti non entrano");
+        Require(bag.Take(Resource.Fruit, 1) && bag.Count(Resource.Fruit) == 2, "i frutti non si consumano");
         var copy = new Inventory();
         copy.Load(bag.Save());
-        Require(Enumerable.Range(0, Inventory.SlotCount).All(i => copy[i] == bag[i]), "la borsa salvata non torna uguale");
-        Require(!Resource.Fruit.IsPlaceable() && !Resource.Seeds.IsPlaceable() && Resource.Glass.IsPlaceable(), "cosa si posa come blocco");
-        Require(Inventory.Names.Length == Enum.GetValues<Resource>().Length, "nomi dei materiali non allineati");
+        Require(copy.Count(Resource.Fruit) == 2, "i frutti salvati non tornano");
+        copy.Load([new SlotSave(Resource.Wood, 20), new SlotSave(Resource.Fruit, 4), new SlotSave(Resource.Seeds, 10)]);
+        Require(copy.Count(Resource.Fruit) == 4 && copy.Count(Resource.Wood) == 0 && copy.Count(Resource.Seeds) == 0, "la vecchia borsa non viene pulita");
     }
 
     public static void VitalsRules()
@@ -510,12 +506,12 @@ static class Checks
                 && MathF.Min(color.X, MathF.Min(color.Y, color.Z)) >= 0f && MathF.Max(color.X, MathF.Max(color.Y, color.Z)) <= 1.2f && glow is >= 0f and <= 1f,
                 $"il disegno di {material} in ({x}, {y}): {color}");
         }
-        Require(Inventory.Names.Length == Enum.GetValues<Resource>().Length, "un materiale senza nome");
     }
 
     public static void TreesAndFruitAreDeterministic()
     {
-        var a = Grown(1337, out var center);
+        var terrain = new TerrainField(1337);
+        var a = Grown(1337, out var center, terrain);
         var b = Grown(1337, out _);
         var near = new List<TreeInstance>();
         var again = new List<TreeInstance>();
@@ -524,7 +520,7 @@ static class Checks
         Require(near.Count > 200, $"pochi alberi intorno alla partenza: {near.Count}");
         Require(near.OrderBy(Key).SequenceEqual(again.OrderBy(Key)), "alberi diversi con lo stesso seme");
 
-        // Fruit: only on some trees of the styles that bear it, always the same, within the model's spots.
+        // Fruit: only some bearing trees have it, and its ground positions are stable.
         var bearing = near.Where(t => TreeModels.FruitSpots(t.Variant).Count > 0).ToList();
         var withFruit = bearing.Where(t => Fruits.CountOn(t) > 0).ToList();
         Require(bearing.Count > 30, $"pochi alberi da frutto: {bearing.Count}");
@@ -537,126 +533,61 @@ static class Checks
             Require(count is >= 2 and <= TreeModels.MaxFruit && count == Fruits.CountOn(tree), "numero di frutti instabile");
             for (int i = 0; i < count; i++)
             {
-                var spot = Fruits.Spot(tree, i);
-                Require(spot.Y > tree.Position.Y + 0.3f && Vector3.Distance(spot, tree.Position) < 20f * tree.Scale, $"frutto fuori dall'albero: {spot}");
-                for (int j = 0; j < i; j++) Require(Fruits.Spot(tree, j) != spot, "due frutti nello stesso punto");
+                var spot = Fruits.GroundSpot(tree, i, terrain);
+                Near(spot.Y, terrain.Height(spot.X, spot.Z) + 0.22f, 1e-4f, "frutto non a terra");
+                Require(Vector3.Distance(spot, tree.Position) < 20f * tree.Scale, $"frutto troppo lontano dall'albero: {spot}");
+                for (int j = 0; j < i; j++) Require(Fruits.GroundSpot(tree, j, terrain) != spot, "due frutti nello stesso punto");
             }
         }
-
-        // Picking and growing back.
         var fruits = new Fruits();
-        long now = 1_000_000_000_000;
-        // No fruit grows where a neighbouring tree is in the way; most have room.
-        var all = withFruit.SelectMany(t => Enumerable.Range(0, Fruits.CountOn(t)).Select(i => (Tree: t, Index: i))).ToList();
-        var crowded = all.Where(f => fruits.Crowded(a, f.Tree, f.Index)).ToList();
-        Require(crowded.Count < all.Count / 2, $"troppi frutti tolti dagli alberi vicini: {crowded.Count} su {all.Count}");
-        Require(crowded.All(f => !fruits.Ripe(a, f.Tree, f.Index, now) && !fruits.PickOne(a, f.Tree, f.Index, now)), "un frutto cresce dentro un albero vicino");
-        withFruit = withFruit.Where(t => fruits.RipeOn(a, t, now) == Fruits.CountOn(t)).ToList();
         var picked = withFruit[0];
-        Require(fruits.Pick(a, picked, now) == Fruits.CountOn(picked) && fruits.RipeOn(a, picked, now + 1000) == 0 && fruits.Pick(a, picked, now + 1000) == 0, "i frutti colti restano");
-        Require(fruits.RipeOn(a, withFruit[1], now) > 0, "cogliere un albero spoglia gli altri");
-        Require(fruits.RipeOn(a, picked, now + (long)(Fruits.RegrowSeconds * 1000) + 1) == Fruits.CountOn(picked), "i frutti non ricrescono");
-        // One fruit at a time, each with its own clock; and found along a ray through it.
-        var single = withFruit[1];
-        Require(fruits.PickOne(a, single, 0, now) && !fruits.PickOne(a, single, 0, now + 1) && fruits.RipeOn(a, single, now + 1) == Fruits.CountOn(single) - 1, "un frutto colto da solo");
-        var hanging = Fruits.Spot(single, 1);
-        var from = hanging + new Vector3(2f, -1f, 1f);
-        var aimed = fruits.Aim(a, from, Vector3.Normalize(hanging - from), 6f, now + 1);
-        Require(aimed is { Index: 1 } && aimed.Value.Tree == single, "il frutto mirato non si trova");
-        Require(fruits.Aim(a, from, Vector3.Normalize(Fruits.Spot(single, 0) - from), 6f, now + 1) is not { Index: 0 }, "si mira un frutto già colto");
-        Require(Fruits.Wind(single.Position, single.Scale, hanging, 3f).Length() < 0.25f * single.Scale + 0.05f && Fruits.Wind(single.Position, single.Scale, hanging, 3f).Y == 0f, "il vento sposta troppo i frutti");
+        var ground = Fruits.GroundSpot(picked, 0, terrain);
+        var feet = new Vector3(ground.X, terrain.Height(ground.X, ground.Z), ground.Z);
+        var bag = new Inventory();
+        Require(fruits.CollectGround(a, terrain, feet, bag) > 0, "il frutto sotto l'albero non si raccoglie");
+        var saved = fruits.Save();
+        var restored = new Fruits();
+        restored.Load(saved);
+        Require(restored.CollectGround(a, terrain, feet, new Inventory()) == 0, "il frutto ricompare dopo il salvataggio");
+        restored.Load(saved.Select(p => p with { At = Fruits.Now - (long)(Fruits.RegrowSeconds * 1000) - 1 }));
+        Require(restored.CollectGround(a, terrain, feet, new Inventory()) > 0, "il frutto non ricresce");
 
         static (float, float, int) Key(TreeInstance t) => (t.Position.X, t.Position.Z, t.Variant);
     }
 
-    public static void HandsChangeTheWorld()
+    public static void GroundForaging()
     {
         var terrain = new TerrainField(1337);
         var blocks = new Blocks(terrain);
         var trees = Grown(1337, out var center, terrain);
+        var fruit = new Fruits();
         var debris = new Debris();
         var bag = new Inventory();
-        var fruits = new Fruits();
         var vitals = new Vitals();
-        var hands = new Interaction(terrain, blocks, trees, debris, bag, fruits, vitals, (_, _) => null);
-        double time = 0;
-        Hands At(Vector3 eye, Vector3 target, Resource? held, bool left = false, bool right = false) =>
-            new(eye, Vector3.Normalize(target - eye), eye - new Vector3(0, Player.EyeHeight, 0), held, true, left, right, time, 1f / 60f);
-        void Hold(Func<Hands> frame, float seconds)
-        {
-            for (int i = 0; i < seconds * 60; i++)
-            {
-                time += 1.0 / 60;
-                hands.Update(frame());
-            }
-        }
-
-        // A couple of blows on a hanging fruit pick that one alone. A short blow on the tree shakes
-        // the rest down; the tree stands. A long one fells it.
+        var hands = new Interaction(terrain, blocks, debris, bag, vitals);
         var near = new List<TreeInstance>();
         trees.Near(center, 400f, near);
-        var tree = near.Where(t => Fruits.CountOn(t) > 0 && TreeModels.FruitSpots(t.Variant)[0].Y > 3f && fruits.RipeOn(trees, t, Fruits.Now) == Fruits.CountOn(t)).OrderBy(t => Vector3.Distance(t.Position, center)).First();
-        var fruit = Fruits.Spot(tree, 0);
-        var under = fruit + new Vector3(0.4f, -3f, 0.3f);
-        Hold(() => At(under, fruit, Resource.Wood, left: true), 0.2f);
-        Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f && fruits.RipeOn(trees, tree, Fruits.Now) == Fruits.CountOn(tree), "il colpo sul frutto non parte");
-        Hold(() => At(under, fruit, Resource.Wood, left: true), 0.6f);
-        Require(debris.Save().Count(d => d.Resource == Resource.Fruit) == 1 && fruits.RipeOn(trees, tree, Fruits.Now) == Fruits.CountOn(tree) - 1 && Standing(trees, tree) && hands.TakeChanged(), "il frutto non si stacca da solo");
-        hands.Update(At(under, fruit, Resource.Wood));
-        var eye = tree.Position + new Vector3(3f, Player.EyeHeight, 0f);
-        var trunk = tree.Position + new Vector3(0, 1.2f, 0);
-        Hold(() => At(eye, trunk, Resource.Wood, left: true), 0.4f);
-        Require(hands.Hitting && hands.BreakProgress is > 0f and < 1f, "il colpo sull'albero non parte");
-        int fallen = debris.Save().Count(d => d.Resource == Resource.Fruit);
-        Require(fallen == Fruits.CountOn(tree), $"frutti caduti: {fallen} invece di {Fruits.CountOn(tree)}");
-        Require(fruits.RipeOn(trees, tree, Fruits.Now) == 0 && hands.TakeChanged(), "i frutti restano sull'albero");
-        hands.Update(At(eye, trunk, Resource.Wood));
-        Require(!hands.Hitting && Standing(trees, tree), "l'albero cade al primo colpo");
-        Hold(() => At(eye, trunk, Resource.Wood, left: true), 3f);
-        Require(!Standing(trees, tree) && debris.Save().Any(d => d.Resource == Resource.Wood), "l'albero non si abbatte");
-        Require(debris.Save().Count(d => d.Resource == Resource.Fruit) == fallen, "l'albero spoglio dà altri frutti");
-
-        // Eating the fruit in hand (not when full).
-        bag.Add(Resource.Fruit, 2);
-        Require(hands.RightClick(At(eye, trunk, Resource.Fruit)) is null && bag.Count(Resource.Fruit) == 2 && hands.BalkedAt == time, "si mangia da sazi");
+        var tree = near.First(t => Fruits.CountOn(t) > 0);
+        var visible = new List<DebrisCube>();
+        fruit.Collect(trees, terrain, center, visible, 0f);
+        Require(visible.Any(c => c.Model == Debris.ModelOf(Resource.Fruit) && Vector3.Distance(c.Position, center) < 25f),
+            "nessun cibo a terra nei pressi della partenza");
+        var spot = Fruits.GroundSpot(tree, 0, terrain);
+        var feet = new Vector3(spot.X, terrain.Height(spot.X, spot.Z), spot.Z);
+        Require(fruit.CollectGround(trees, terrain, feet + new Vector3(3f, 0, 0), bag) == 0, "raccolta da lontano");
+        Require(fruit.CollectGround(trees, terrain, feet, bag) == 1 && bag.Count(Resource.Fruit) == 1, "frutto a terra non raccolto");
+        Require(fruit.CollectGround(trees, terrain, feet, bag) == 0, "frutto raccolto due volte");
+        var look = Vector3.UnitX;
+        var input = new Hands(feet + Vector3.UnitY * Player.EyeHeight, look, Resource.Fruit, true, true, 0);
+        hands.Update(input);
+        Require(blocks.Count == 0 && Standing(trees, tree), "il tasto sinistro distrugge il mondo");
+        hands.RightClick(input with { Held = Resource.Wood });
+        Require(blocks.Count == 0 && bag.Count(Resource.Wood) == 0,
+            "un materiale non alimentare viene usato");
         vitals.Load(new VitalsSave(50f));
-        // Eating takes a moment: nothing is gone until it is finished, and putting the fruit away leaves it whole.
-        hands.RightClick(At(eye, trunk, Resource.Fruit));
-        Hold(() => At(eye, trunk, Resource.Fruit), Interaction.EatSeconds * 0.5f);
-        Require(hands.EatProgress is > 0.3f and < 0.7f && bag.Count(Resource.Fruit) == 2 && vitals.Health == 50f, "il frutto sparisce al primo morso");
-        hands.Update(At(eye, trunk, Resource.Wood));
-        Require(hands.EatProgress is null && bag.Count(Resource.Fruit) == 2 && vitals.Health == 50f, "il frutto messo via viene mangiato");
-        hands.RightClick(At(eye, trunk, Resource.Fruit));
-        Hold(() => At(eye, trunk, Resource.Fruit), Interaction.EatSeconds + 0.1f);
-        Require(hands.EatProgress is null && bag.Count(Resource.Fruit) == 1 && vitals.Health == 50f + Vitals.FruitHealth && hands.AteAt > 0 && hands.TakeChanged(), "il frutto non cura");
-        Require(blocks.Count == 0, "un frutto è stato posato come blocco");
-
-        // Placing a block on the ground aimed at, and breaking it again.
-        var (x, z) = DryPlace(terrain);
-        var feet = new Vector3(x, terrain.Height(x, z), z);
-        var head = feet + new Vector3(0, Player.EyeHeight, 0);
-        var ahead = new Vector3(x + 3f, terrain.Height(x + 3f, z), z);
-        bag.Add(Resource.Stone, 1);
-        hands.Update(At(head, ahead, Resource.Stone));
-        Require(hands.RightClick(At(head, ahead, Resource.Stone)) is null && blocks.Count == 1 && bag.Count(Resource.Stone) == 0, "il blocco non si posa");
-        hands.Update(At(head, ahead, Resource.Stone));
-        Require(hands.RightClick(At(head, ahead, Resource.Stone)) == "Mancano materiali" || blocks.Count == 1, "si posa senza materiali");
-        var placed = blocks.All.First().Key;
-        Hold(() => At(head, placed.Center, null, left: true), 1f);
-        Require(blocks.Count == 0 && debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco non si rompe");
-
-        // Tearing up grass gives a seed; sown elsewhere, the seed plants grass.
-        var meadow = Meadow(terrain, hands);
-        var over = meadow + new Vector3(0.3f, Player.EyeHeight, 0.3f);
-        Require(hands.GrassAt(meadow), "il prato trovato non ha erba");
-        Hold(() => At(over, meadow, null, left: true), 0.5f);
-        Require(blocks.GrassGrowth(meadow.X, meadow.Z) == 0f && debris.Save().Any(d => d.Resource == Resource.Seeds), "l'erba non si strappa");
-        bag.Add(Resource.Seeds, 1);
-        hands.Update(At(over, meadow, Resource.Seeds));
-        hands.RightClick(At(over, meadow, Resource.Seeds));
-        Require(bag.Count(Resource.Seeds) == 0, "il seme non parte");
-        Hold(() => At(over, meadow, Resource.Seeds), 1f);
-        Require(blocks.Planted(meadow.X, meadow.Z), "il seme non attecchisce");
+        hands.RightClick(input);
+        for (int i = 1; i <= 100; i++) hands.Update(input with { Time = i / 60.0 });
+        Require(bag.Count(Resource.Fruit) == 0 && vitals.Health == 50f + Vitals.FruitHealth && hands.TakeChanged(), "il frutto non cura");
     }
 
     private static bool Standing(TreeField trees, TreeInstance tree)

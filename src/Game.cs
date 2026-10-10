@@ -13,7 +13,6 @@ public sealed partial class Game : IDisposable
 {
     private const float MouseSensitivity = 0.0025f;
     private const double AutosaveSeconds = 20;
-    private const int TestStock = 20;
     private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
     private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
@@ -33,8 +32,6 @@ public sealed partial class Game : IDisposable
     private GrassRenderer _grass = null!;
     private TreeField _treeField = null!;
     private TreeRenderer _trees = null!;
-    private ObjectRenderer _objectRenderer = null!;
-    private Crosshair _crosshair = null!;
     private SkyRenderer _sky = null!;
     private RippleSim _rippleSim = null!;
     private ShadowMap _shadowMap = null!;
@@ -90,11 +87,10 @@ public sealed partial class Game : IDisposable
     private const double ScrollMinInterval = 0.012;
     private double _lastScrollStepAt = double.NegativeInfinity;
     private Resource? Held => _inventory[_slot]?.Resource;
-    // The shape the blocks are placed in (Q goes round them); the block in hand shows it.
-    private BlockShape _shape;
-
-    // What the player does with their hands (aiming, breaking, placing, sowing): made with each world.
+    // Eating food carried in the one inventory slot.
     private Interaction _hands = null!;
+
+    private readonly List<(string Text, Vector4 Color, double Until)> _toasts = new();
     // Health (kept from world to world, reset by a new game), and the fruit on this world's trees.
     private readonly Vitals _vitals = new();
     private Fruits _fruits = null!;
@@ -102,9 +98,6 @@ public sealed partial class Game : IDisposable
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
 
-    // Short messages over the crosshair ("+4 Legno"), and the swing of the hand while walking.
-    private readonly List<(string Text, Vector4 Color, double Until)> _toasts = new();
-    private float _bobPhase;
 
     private SaveData _save = new();
     private bool _dirty;
@@ -189,10 +182,8 @@ public sealed partial class Game : IDisposable
         _blockShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
         _blockAtlas = new BlockAtlas(_gl);
         _cubeShader = new Shader(_gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
-        _objectRenderer = new ObjectRenderer(_gl);
         _grassShader = new Shader(_gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
         _treeShader = new Shader(_gl, TerrainShaders.TreeVertex, TerrainShaders.TreeFragment);
-        _crosshair = new Crosshair(_gl);
         _hud = new Hud(_gl);
         _indoor = new IndoorMap(_gl);
         _icons = new IconRenderer(_gl);
@@ -203,14 +194,6 @@ public sealed partial class Game : IDisposable
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
             _vitals.Load(new VitalsSave(health));
-        // For now, while building is being tried out: exactly TestStock of everything at every start.
-        foreach (var resource in Enum.GetValues<Resource>())
-        {
-            if (!resource.IsStarter()) continue; // (food is found, not given)
-            int have = _inventory.Count(resource);
-            if (have > TestStock) _inventory.Take(resource, have - TestStock);
-            else _inventory.Add(resource, TestStock - have);
-        }
         _sky = new SkyRenderer(_gl);
         _rippleSim = new RippleSim(_gl);
         _shadowMap = new ShadowMap(_gl);
@@ -236,12 +219,7 @@ public sealed partial class Game : IDisposable
 
         Respawn();
         if (Environment.GetEnvironmentVariable("ALONE_GIVE") == "1")
-            foreach (var resource in Enum.GetValues<Resource>()) _inventory.Add(resource, 99 - _inventory.Count(resource));
-        // ALONE_SLOT=seeds (or wood, stone, crystal, fruit...): starts with that material in hand.
-        if (Enum.TryParse<Resource>(Environment.GetEnvironmentVariable("ALONE_SLOT"), true, out var inHand))
-            _slot = Math.Max(Enumerable.Range(0, Inventory.SlotCount).FirstOrDefault(i => _inventory[i]?.Resource == inHand, -1), 0);
-        // ALONE_SHAPE=slab (or stair): starts placing blocks in that shape.
-        if (Enum.TryParse<BlockShape>(Environment.GetEnvironmentVariable("ALONE_SHAPE"), true, out var shape)) _shape = shape;
+            _inventory.Add(Resource.Fruit, Math.Max(0, 99 - _inventory.Count(Resource.Fruit)));
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
@@ -314,9 +292,7 @@ public sealed partial class Game : IDisposable
         if (fullscreen) SetFullscreen(true);
     }
 
-    // Debugging aids, from environment variables: ALONE_FPS_LOG=1 prints the HUD line to the console,
-    // ALONE_RAIN=1 starts with rain, ALONE_SNOW=1 starts snowing with the snow already lying, ALONE_STORM=1 / ALONE_BLIZZARD=1 start a storm / a blizzard, ALONE_TIME=0.45 sets the time of day, ALONE_PITCH=0.2 the view
-    // pitch (radians), ALONE_YAW=1.5 the view heading, ALONE_POS=800,-300 spawns exactly there, ALONE_FULLSCREEN=1 starts full screen (windowed by default, for debugging), ALONE_GIVE=1 gives 99 of every material, ALONE_DEMO=1 builds a small block house ahead, ALONE_SHOT=file.png saves a frame and quits (Screenshot), ALONE_BREAK=10 holds the left button from 10 s on, ALONE_SAVE=path|none picks the save file, ALONE_GPU_PROFILE=1 prints the GPU time of each pass (GpuProfiler).
+    // Debug environment variables are listed in docs/engine/debugging.md.
     private static readonly string Skip = Environment.GetEnvironmentVariable("ALONE_SKIP") ?? "";
     private static bool On(string pass) => !Skip.Contains(pass);
     // Where the game starts: a meadow by a lake. ALONE_POS overrides it.
@@ -329,9 +305,6 @@ public sealed partial class Game : IDisposable
         return parts is { Length: 2 } && float.TryParse(parts[0], culture, out float x) && float.TryParse(parts[1], culture, out float z)
             ? new Vector2(x, z) : null;
     }
-    // Debug (ALONE_BREAK=seconds): from then on, act as if the left button were held.
-    private static readonly double AutoBreakAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_BREAK"),
-        System.Globalization.CultureInfo.InvariantCulture, out double breakAt) ? breakAt : double.MaxValue;
     // Debug (ALONE_EAT=seconds): at that moment, one click of the right button (to film eating).
     private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
         System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
@@ -443,7 +416,7 @@ public sealed partial class Game : IDisposable
         _blocks = new Blocks(_terrainField);
         _blockRenderer = new BlockRenderer(_gl);
         _debris = new Debris();
-        _fruits = new Fruits();
+        _fruits = new Fruits(_save.Seed);
         _cubes = new CubeRenderer(_gl);
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
@@ -455,7 +428,7 @@ public sealed partial class Game : IDisposable
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
         _creatures.Indoors = _blocks.Indoors;
         _creatures.NearBlock = _blocks.Near;
-        _hands = new Interaction(_terrainField, _blocks, _treeField, _debris, _inventory, _fruits, _vitals, _grass.HasBlades);
+        _hands = new Interaction(_terrainField, _blocks, _debris, _inventory, _vitals);
         _creatures.GrassFor = (x, z) => _blocks.Planted(x, z) ? _blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
             : _hands.GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
         _chickens.GrassFor = _creatures.GrassFor;
@@ -474,7 +447,7 @@ public sealed partial class Game : IDisposable
         _blocks.LoadGrass(world.TornGrass, world.PlantedGrass);
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
-        _debris.Load(world.Drops);
+        _debris.Load(world.Drops.Where(d => d.Resource == Resource.Fruit));
         _fruits.Load(world.PickedFruit);
     }
 
@@ -622,8 +595,13 @@ public sealed partial class Game : IDisposable
             _autoAte = true;
             _hands.RightClick(HandsNow(playing));
         }
-        _hands.Update(HandsNow(playing, dt));
+        _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
+        if (playing && _fruits.CollectGround(_treeField, _terrainField, _player.Position, _inventory) > 0)
+        {
+            _dirty = true;
+            ShowInventory();
+        }
         if (_debris.Update(dt, _ground, _player.Position, _inventory) > 0)
         {
             _dirty = true;
@@ -639,9 +617,6 @@ public sealed partial class Game : IDisposable
             _loadedAt = Opening;
             if (LogHud) Console.WriteLine($"Mondo caricato in {Opening:0.0} s");
         }
-        var walk = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
-        if (_player.OnGround) _bobPhase += walk * dt * 1.2f;
-        UpdateHeldSwap(dt);
         _toasts.RemoveAll(t => t.Until < _time);
         float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         if (speed < RunningSpeed) _notRunningAt = _time;
@@ -657,9 +632,7 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>Where the player looks and what they hold and press, for <see cref="Interaction"/>.</summary>
-    private Hands HandsNow(bool playing, float dt = 0f) => new(_player.Eye, _player.LookDirection, _player.Position, Held, playing,
-        Left: _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoBreakAt,
-        Right: _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)), _time, dt, _shape);
+    private Hands HandsNow(bool playing) => new(_player.Eye, _player.LookDirection, Held, playing, Left: false, _time);
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 
@@ -669,7 +642,6 @@ public sealed partial class Game : IDisposable
     private void OnFramebufferResize(Vector2D<int> size)
     {
         _gl.Viewport(0, 0, (uint)size.X, (uint)size.Y);
-        _crosshair.Resize(size.X, size.Y);
         _post.Resize(size.X, size.Y);
     }
 
@@ -716,9 +688,6 @@ public sealed partial class Game : IDisposable
             case Key.S when Ctrl:
                 _shotWanted = true;
                 break;
-            case Key.Q: // the next shape to build with (BlockShape: whole block, slab, stair...)
-                _shape = (BlockShape)(((int)_shape + 1) % Enum.GetValues<BlockShape>().Length);
-                break;
             case Key.F:
                 _player.Flying = !_player.Flying;
                 _player.Velocity = Vector3.Zero;
@@ -752,8 +721,7 @@ public sealed partial class Game : IDisposable
             return;
         }
 
-        if (button == MouseButton.Right && _hands.RightClick(HandsNow(playing: true)) is { } problem)
-            Toast(problem, new Vector4(1f, 0.6f, 0.6f, 1f));
+        if (button == MouseButton.Right) _hands.RightClick(HandsNow(playing: true));
         if (_hands.TakeChanged()) _dirty = true;
     }
 
@@ -838,6 +806,7 @@ public sealed partial class Game : IDisposable
         _cubes.Dispose();
         _save.Seed = seed;
         _save.World = null;
+        _inventory.Clear();
         _vitals.Reset();
         BuildWorld();
         Respawn();
@@ -920,7 +889,6 @@ public sealed partial class Game : IDisposable
         _cat?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
-        _crosshair?.Dispose();
         _sky?.Dispose();
         _rippleSim?.Dispose();
         _shadowMap?.Dispose();
@@ -929,7 +897,6 @@ public sealed partial class Game : IDisposable
         _objectShader?.Dispose();
         _blockShader?.Dispose();
         _blockAtlas?.Dispose();
-        _objectRenderer?.Dispose();
         _grassShader?.Dispose();
         _treeShader?.Dispose();
         _grass?.Dispose();

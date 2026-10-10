@@ -5,7 +5,7 @@ namespace Alone;
 
 /// <summary>
 /// Player on the layered terrain: gravity, jumping and
-/// inertia; steps of one layer are climbed by walking, higher walls block the way (or must be
+/// inertia; steps of one layer prompt a small automatic hop, higher walls block the way (or must be
 /// jumped); in deep water the player swims, moving in 3D like flying but slowly, held back by
 /// the water, and floats back up to the surface when idle.
 /// </summary>
@@ -35,8 +35,9 @@ public sealed class Player
     private const float FlyAccel = 4f;
     private const float FlyFriction = 3f;
 
-    // Walls: a step up to this height is climbed by walking; higher ones block (a jump clears ~1.2 m).
+    // A half-metre step triggers a short automatic hop; higher walls need a manual jump.
     private const float StepHeight = 0.55f;
+    private const float StepHopSpeed = 5.8f;
     private const float Radius = 0.3f;        // how far ahead of the feet walls are felt
     private const float StepSmoothRate = 14f; // how fast the camera catches up after a step
     // While walking, stay glued to ground that drops away by less than this in one frame
@@ -74,6 +75,7 @@ public sealed class Player
 
     private float _stepOffset; // camera offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
+    private bool _autoHopping;
 
     public Vector3 Eye => Position + new Vector3(0, _eyeHeight + _stepOffset, 0);
 
@@ -107,6 +109,7 @@ public sealed class Player
 
         if (Flying)
         {
+            _autoHopping = false;
             float speed = sprint ? FlySprintSpeed : FlySpeed;
             var target = wish * speed;
             target.Y = ((up ? 1 : 0) - (down ? 1 : 0)) * speed;
@@ -114,6 +117,7 @@ public sealed class Player
         }
         else if (Swimming)
         {
+            _autoHopping = false;
             float under = Math.Clamp((TerrainField.WaterLevel - Eye.Y) / DiveDepth, 0f, 1f);
             float speed = float.Lerp(sprint ? SwimSprintSpeed : SwimSpeed, sprint ? DiveSprintSpeed : DiveSpeed, under);
             float accel = float.Lerp(SwimAccel, DiveAccel, under);
@@ -129,24 +133,39 @@ public sealed class Player
             float speed = Sneaking ? SneakSpeed : sprint ? SprintSpeed : WalkSpeed;
             var target = wish * speed;
             bool moving = target.LengthSquared() > 0;
-            float rate = OnGround ? (moving ? GroundAccel : GroundFriction) : (moving ? AirAccel : AirFriction);
+            float rate = OnGround || _autoHopping ? (moving ? GroundAccel : GroundFriction) : (moving ? AirAccel : AirFriction);
             var horizontal = Approach(new Vector3(Velocity.X, 0, Velocity.Z), target, rate, dt);
             Velocity.X = horizontal.X;
             Velocity.Z = horizontal.Z;
             Velocity.Y = MathF.Max(Velocity.Y - Gravity * dt, -MaxFallSpeed);
             if (up && OnGround) Velocity.Y = JumpSpeed;
+            if (up && OnGround) _autoHopping = false;
         }
 
-        Move(ground, Velocity * dt);
+        Move(ground, Velocity * dt, dt);
         TrackGround(dt);
     }
 
-    private void Move(Ground surface, Vector3 delta)
+    private void Move(Ground surface, Vector3 delta, float dt)
     {
         bool wasOnGround = OnGround || _sinceGround < GroundGrace;
+        if (!Flying && !Swimming && OnGround && Velocity.Y <= 0f && (delta.X != 0f || delta.Z != 0f))
+        {
+            float aheadX = Position.X + delta.X + MathF.Sign(delta.X) * Radius;
+            float aheadZ = Position.Z + delta.Z + MathF.Sign(delta.Z) * Radius;
+            float ahead = surface.Height(aheadX, aheadZ, Position.Y + StepHeight) - Position.Y;
+            if (ahead > 0.1f && ahead <= StepHeight)
+            {
+                Velocity.Y = StepHopSpeed;
+                delta.Y = StepHopSpeed * dt;
+                _autoHopping = true;
+                OnGround = false;
+                wasOnGround = false;
+            }
+        }
         // How high a wall ahead can be and still let the player through: a step when walking, a
         // ledge when swimming, nothing while airborne (unless the feet are already above it).
-        float climb = Flying ? float.MaxValue : Swimming ? SwimClimb : wasOnGround ? StepHeight : 0.05f;
+        float climb = Flying ? float.MaxValue : Swimming ? SwimClimb : 0.05f;
 
         Position.X += delta.X;
         if (delta.X != 0 && surface.Height(Position.X + MathF.Sign(delta.X) * Radius, Position.Z, Position.Y + climb) - Position.Y > climb)
@@ -178,6 +197,7 @@ public sealed class Player
             if (Velocity.Y < 0 && !Flying && !Swimming) Impact = -Velocity.Y;
             if (Velocity.Y < 0) Velocity.Y = 0;
             OnGround = !Flying && !Swimming;
+            if (OnGround) _autoHopping = false;
         }
         else if (!Flying && !Swimming && wasOnGround && Velocity.Y <= 0 && Position.Y - ground < GroundSnap)
         {
@@ -186,6 +206,7 @@ public sealed class Player
             Position.Y = ground;
             Velocity.Y = 0;
             OnGround = true;
+            _autoHopping = false;
         }
     }
 

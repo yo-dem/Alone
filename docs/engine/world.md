@@ -1,5 +1,7 @@
 # The world: biomes, terrain, spires, ground colours
 
+On Kenney, spires and saved blocks remain terrain and collision geometry. The kitten cannot mine or place them. Older descriptions of collectible veins and block building below document the retained world helpers, not active controls.
+
 The procedural world and its C#/GLSL mirrors.
 
 ## The world and its biomes (`GroundMaterials.Biomes`)

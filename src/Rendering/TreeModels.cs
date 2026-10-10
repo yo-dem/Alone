@@ -80,7 +80,7 @@ public static class TreeModels
     /// Where fruit hangs on the styles that bear it (the broad-crowned trees, the sapling and the
     /// shrub; empty for the others), in the model's space: up to <see cref="MaxFruit"/> points on
     /// the underside of the crown's blobs, outside every other blob, the lowest first and well
-    /// apart, so they show from the ground (the fruit hangs just under each: <see cref="World.Fruits.Spot"/>). An instance turns them by its yaw (as the tree
+    /// apart, so they show from the ground. On Kenney the fruit appears on the ground near the tree. An instance turns them by its yaw (as the tree
     /// shader's treeRotate does) and scales them.
     /// </summary>
     public static IReadOnlyList<Vector3> FruitSpots(int variant)

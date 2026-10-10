@@ -145,21 +145,11 @@ public sealed partial class Game
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
 
-        // How far the blow has got, while breaking something (nothing is named: the world speaks for itself).
-        float centerX = width / 2f;
-        if (_hands.BreakProgress is { } done)
-        {
-            float y = height / 2f + 12 * s, barWidth = 50 * s;
-            _hud.Rect(centerX - barWidth / 2, y, barWidth, 2 * s, new Vector4(0f, 0f, 0f, 0.5f));
-            _hud.Rect(centerX - barWidth / 2, y, barWidth * done, 2 * s, white);
-        }
-
-        // Messages, newest at the bottom, fading out.
         for (int i = 0; i < _toasts.Count; i++)
         {
-            var (text, color, until) = _toasts[i];
+            var (message, color, until) = _toasts[i];
             float fade = (float)Math.Clamp((until - _time) / 0.6, 0, 1);
-            _hud.TextCentered(text, centerX, height / 2f - (14 + 9 * (_toasts.Count - 1 - i)) * s, s, color with { W = color.W * fade });
+            _hud.TextCentered(message, width / 2f, height / 2f - (14 + 9 * (_toasts.Count - 1 - i)) * s, s, color with { W = color.W * fade });
         }
 
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);

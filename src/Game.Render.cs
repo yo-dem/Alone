@@ -9,12 +9,11 @@ using Shader = Alone.Rendering.Shader;
 
 namespace Alone;
 
-// Drawing a frame: the passes in order, the held item, the glass, the lights and the shaders' uniforms.
+// Drawing a frame: the passes in order, the glass, the lights and the shaders' uniforms.
 public sealed partial class Game
 {
     private static readonly bool CheckGroundMap = Environment.GetEnvironmentVariable("ALONE_CHECK") == "groundmap";
     private const float GroundMapTolerance = 0.025f;
-    private const float FlickSeconds = 0.35f, BalkSeconds = 0.22f; // the jar's flick when seeds are thrown, or cannot be
 
     // The small waves on the water (RippleSim): every RipplerRefresh seconds the reed clumps,
     // lotus and blocks standing in the water within RippleRange (the nearest MaxRipplers) are
@@ -226,7 +225,7 @@ public sealed partial class Game
         // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
         _debris.Collect(_cubeList, time);
-        _fruits.Collect(_treeField, eye, _cubeList, time);
+        _fruits.Collect(_treeField, _terrainField, eye, _cubeList, time);
         _walkers.Collect(_cubeList, time);
         if (_cubeList.Count > 0)
         {
@@ -398,146 +397,6 @@ public sealed partial class Game
                 _shotFrame++;
             }
         }
-    }
-
-    /// <summary>
-    /// The material in hand, low on the right of the view, swaying as the player walks and chopping
-    /// while gathering. Drawn big, so the block fills the corner where a hand would be.
-    /// </summary>
-    // Switching what is in hand, the item held sinks out of the view below (SwapOutSeconds), as if
-    // put back in a pocket, and the new one rises from there (SwapInSeconds), overshooting its place a
-    // little. _swapOut goes 0 (in place) .. 1 (out of view); _shownItem is the one drawn meanwhile.
-    private const float SwapOutSeconds = 0.14f, SwapInSeconds = 0.26f, SwapDrop = 0.6f;
-    private Resource? _shownItem;
-    private int _shownCount; // how much of it there is (a jar of seeds shows how full it is)
-    private float _swapOut = 1f;
-    private bool _swapComing;
-
-    private double _ateSeen = double.NegativeInfinity;
-
-    private void UpdateHeldSwap(float dt)
-    {
-        // A fruit just finished is gone at the mouth: the next one (if any) rises from below.
-        if (_hands.AteAt != _ateSeen)
-        {
-            _ateSeen = _hands.AteAt;
-            _swapOut = 1f;
-        }
-        if (Held != _shownItem && _shownItem is not null)
-        {
-            _swapComing = false;
-            _swapOut = MathF.Min(1f, _swapOut + dt / SwapOutSeconds);
-            if (_swapOut < 1f) return;
-        }
-        if (Held != _shownItem)
-        {
-            _shownItem = Held;
-            _swapOut = 1f;
-        }
-        if (_shownItem is null) return;
-        _shownCount = _inventory[_slot]?.Count ?? 0;
-        _swapComing = _swapOut > 0f;
-        _swapOut = MathF.Max(0f, _swapOut - dt / SwapInSeconds);
-    }
-
-    private void DrawHeldItem(Matrix4x4 view, float time)
-    {
-        if (_shownItem is not { } resource) return;
-        // Going out it speeds up as it sinks; coming in it slows down, rising a touch past its place (ease out back).
-        float swap;
-        if (_swapComing)
-        {
-            float t = 1f - _swapOut - 1f;
-            swap = -(2.2f * t * t * t + 1.2f * t * t); // 1 - easeOutBack(1 - _swapOut)
-        }
-        else swap = _swapOut * _swapOut;
-        Matrix4x4.Invert(view, out var cameraToWorld);
-        float bobX = MathF.Cos(_bobPhase) * 0.012f, bobY = -MathF.Abs(MathF.Sin(_bobPhase)) * 0.018f;
-        float chop = _hands.Hitting ? 0.5f + 0.5f * MathF.Sin(time * 14f) : 0f;
-        // The seed jar is big and low, its bottom out of the view (so no hand is missed).
-        bool jar = resource.IsSeeds();
-        float lift = jar ? 0.06f : 0f;
-        // Throwing seeds, the jar flicks forward and up, tipping its mouth toward the ground aimed at,
-        // and swings back.
-        float since = (float)(_time - _hands.ThrownAt) / FlickSeconds;
-        float flick = jar && since is >= 0f and < 1f ? MathF.Sin(MathF.PI * since) * (1f - 0.3f * since) : 0f;
-        // Where nothing can be sown (grass there already), the flick is cut short: a small start, and back.
-        float balked = (float)(_time - _hands.BalkedAt) / BalkSeconds;
-        if ((jar || resource == Resource.Fruit) && balked is >= 0f and < 1f) flick = MathF.Max(flick, 0.28f * MathF.Sin(MathF.PI * MathF.Sqrt(balked)));
-        var local = Matrix4x4.CreateScale(jar ? 0.6f : 0.34f) * Matrix4x4.CreateRotationY(-0.55f)
-                    * Matrix4x4.CreateRotationX(0.2f + chop * 0.5f - flick * 0.75f + swap * 0.5f) * Matrix4x4.CreateRotationZ(flick * 0.2f - swap * 0.35f)
-                    * Matrix4x4.CreateTranslation(0.42f + bobX - flick * 0.04f + swap * 0.08f, -0.38f + lift + bobY - chop * 0.05f + flick * 0.07f - swap * SwapDrop,
-                        -0.72f - chop * 0.06f - flick * 0.12f);
-        if (resource == Resource.Fruit && _hands.EatProgress is { } eating)
-        {
-            // Eaten: raised in front of the mouth, pushed up at it at each bite (a quick dip between,
-            // chewing), turned a little so each bite takes another side, smaller after each; the last
-            // mouthful comes at the head, growing, and passes out of sight behind the view.
-            static float Smooth(float t) { t = Math.Clamp(t, 0f, 1f); return t * t * (3f - 2f * t); }
-            float raise = Smooth(eating / 0.2f), bite = 0f, bitten = 0f;
-            for (int i = 0; i < Interaction.Bites; i++)
-            {
-                float d = (eating - Interaction.BiteAt(i)) / 0.05f;
-                bite += MathF.Exp(-d * d);
-                bitten += Smooth((eating - Interaction.BiteAt(i)) / 0.04f);
-            }
-            float chew = raise * 0.012f * MathF.Sin(time * 22f) * (1f - MathF.Min(bite, 1f));
-            float gulp = Math.Clamp((eating - 0.84f) / 0.16f, 0f, 1f);
-            gulp *= gulp; // (speeding up as it comes)
-            float left = (1f - 0.16f * bitten) * (1f + 0.5f * gulp);
-            var mouth = Matrix4x4.CreateScale(0.22f * left) * Matrix4x4.CreateRotationY(-0.55f + 2.2f * eating + 0.5f * bitten)
-                        * Matrix4x4.CreateRotationX(0.25f - bite * 0.5f)
-                        * Matrix4x4.CreateTranslation(0.02f, -0.23f + bite * 0.06f + chew + gulp * 0.16f, -0.6f + bite * 0.1f + gulp * 0.85f);
-            local = Matrix4x4.Lerp(local, mouth, raise);
-        }
-
-        // Over everything, never cut by a wall the player stands against.
-        _gl.DepthMask(true);
-        _gl.Clear(ClearBufferMask.DepthBufferBit);
-        _objectShader.Use();
-        _objectShader.Set("uSnowless", 1f);
-        // A block shows the shape it will be placed in: its cube squashed into a slab, into a post,
-        // or into the two boxes of a stair or a corbel (the half block on the far side, as it will stand).
-        // (A wedge in four thin steps, its corner in four shrinking squares: the hand has only cubes to show.)
-        float up = _shape == BlockShape.Corbel ? -1f : 1f;
-        static Matrix4x4 Part(float sx, float sy, float sz, float x, float y, float z) => Matrix4x4.CreateScale(sx, sy, sz) * Matrix4x4.CreateTranslation(x, y, z);
-        ReadOnlySpan<Matrix4x4> parts = !resource.IsPlaceable() ? [Matrix4x4.Identity] : _shape switch
-        {
-            BlockShape.Slab => [Part(1f, 0.5f, 1f, 0f, 0f, 0f)],
-            BlockShape.Post => [Part(0.5f, 1f, 0.5f, 0f, 0f, 0f)],
-            BlockShape.Pane => [Part(1f, 1f, 0.25f, 0f, 0f, 0f)],
-            BlockShape.Beam => [Part(1f, 0.5f, 0.5f, 0f, 0f, 0f)],
-            BlockShape.Stair or BlockShape.Corbel => [Part(1f, 0.5f, 1f, 0f, -0.25f * up, 0f), Part(1f, 0.5f, 0.5f, 0f, 0.25f * up, -0.25f)],
-            BlockShape.Wedge => [Part(1f, 0.25f, 1f, 0f, -0.375f, 0f), Part(1f, 0.25f, 0.75f, 0f, -0.125f, -0.125f),
-                Part(1f, 0.25f, 0.5f, 0f, 0.125f, -0.25f), Part(1f, 0.25f, 0.25f, 0f, 0.375f, -0.375f)],
-            BlockShape.WedgeCorner => [Part(1f, 0.25f, 1f, 0f, -0.375f, 0f), Part(0.75f, 0.25f, 0.75f, 0.125f, -0.125f, -0.125f),
-                Part(0.5f, 0.25f, 0.5f, 0.25f, 0.125f, -0.25f), Part(0.25f, 0.25f, 0.25f, 0.375f, 0.375f, -0.375f)],
-            _ => [Matrix4x4.Identity],
-        };
-        void DrawParts(ReadOnlySpan<Matrix4x4> parts, bool glass)
-        {
-            foreach (var part in parts)
-            {
-                _objectShader.Set("uModel", part * local * cameraToWorld);
-                _objectRenderer.DrawItem(resource, _shownCount, glass);
-            }
-        }
-        DrawParts(parts, glass: false);
-        if (!_objectRenderer.HasGlass(resource))
-        {
-            _objectShader.Set("uSnowless", 0f);
-            return;
-        }
-
-        // Glass (the seed jar's, a glass block's panes) over the rest.
-        _objectShader.Set("uGlass", 1f);
-        BeginGlass();
-        DrawParts(parts, glass: true);
-        GlassBackFacesDone();
-        DrawParts(parts, glass: true);
-        EndGlass();
-        _objectShader.Set("uGlass", 0f);
-        _objectShader.Set("uSnowless", 0f);
     }
 
     // See-through glass is blended (premultiplied) over what is behind it without writing depth,

@@ -1,6 +1,6 @@
 namespace Alone.World;
 
-/// <summary>The materials the player gathers around the world and builds with.</summary>
+/// <summary>Stable IDs for old world blocks and saves. Only Fruit belongs in the kitten's inventory.</summary>
 public enum Resource
 {
     Wood,    // cubes of wood, from trees and palms
@@ -31,9 +31,6 @@ public static class Resources
     /// <summary>Whether a material is built with: placed in the world as a block (seeds are sown, fruit is eaten).</summary>
     public static bool IsPlaceable(this Resource resource) => !resource.IsSeeds() && resource != Resource.Fruit;
 
-    /// <summary>Whether a material is one the player starts with a stock of while building is being tried out (the rest is found, or not to be had).</summary>
-    public static bool IsStarter(this Resource resource) => resource <= Resource.ReedSeeds;
-
     /// <summary>How much of a material one slot holds: a jar of seeds holds <see cref="JarSize"/>; the rest has no limit.</summary>
     public static int StackLimit(this Resource resource) => resource.IsSeeds() ? JarSize : int.MaxValue;
 
@@ -47,16 +44,16 @@ public readonly record struct Amount(Resource Resource, int Count);
 public readonly record struct SlotSave(Resource Resource, int Count);
 
 /// <summary>
-/// What the player carries: <see cref="SlotCount"/> slots, each holding a stack of one material
-/// (as much as <see cref="Resources.StackLimit"/>: a jar of seeds holds 100). Picked-up material
-/// joins its stack, then the first empty slot.
+/// The kitten's single food slot. Other resource IDs remain for old blocks and saves but cannot be
+/// added or restored to the inventory.
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi", "Mattoni", "Pietra squadrata", "Selciato", "Piastrelle", "Parquet", "Ardesia", "Legno dipinto", "Assi chiare"];
-    public const int SlotCount = 8;
+    public const int SlotCount = 1;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];
+
+    public void Clear() => Array.Clear(_slots);
 
     public Amount? this[int slot] => _slots[slot];
 
@@ -70,7 +67,7 @@ public sealed class Inventory
     }
 
     /// <summary>Whether there is a stack of this material with room left, or an empty slot to put it in.</summary>
-    public bool HasRoomFor(Resource resource) =>
+    public bool HasRoomFor(Resource resource) => resource == Resource.Fruit &&
         _slots.Any(s => s is null || (s.Value.Resource == resource && s.Value.Count < resource.StackLimit()));
 
     /// <summary>
@@ -79,6 +76,7 @@ public sealed class Inventory
     /// </summary>
     public bool Add(Resource resource, int count)
     {
+        if (resource != Resource.Fruit || count <= 0) return false;
         int limit = resource.StackLimit();
         for (int pass = 0; pass < 2 && count > 0; pass++)
             for (int i = 0; i < SlotCount && count > 0; i++)
@@ -111,7 +109,7 @@ public sealed class Inventory
     public void Load(IReadOnlyList<SlotSave?> slots)
     {
         Array.Clear(_slots);
-        for (int i = 0; i < Math.Min(slots.Count, SlotCount); i++)
-            if (slots[i] is { Count: > 0 } s && Enum.IsDefined(s.Resource)) _slots[i] = new Amount(s.Resource, s.Count);
+        long fruit = slots.Where(s => s is { Resource: Resource.Fruit, Count: > 0 }).Sum(s => (long)s!.Value.Count);
+        if (fruit > 0) _slots[0] = new Amount(Resource.Fruit, (int)Math.Min(fruit, int.MaxValue));
     }
 }

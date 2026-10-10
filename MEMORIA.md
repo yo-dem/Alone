@@ -61,6 +61,9 @@ non si ricava dal codice.
   strutture restano disponibili ma inattive. Il primo prototipo usa `animal-cat.glb` del pacchetto
   Kenney Cube Pets (CC0), con idle, camminata e corsa, visuale in terza persona e corpo ridotto.
   Il suo stile arrotondato e cubico è provvisorio: l'obiettivo resta un gattino dai movimenti morbidi.
+  La raccolta da distruzione di blocchi, alberi ed erba e i materiali da costruzione non appartengono
+  più al gioco del gattino: si raccolgono frutti da terra, l'inventario conserva solo cibo e i gradini
+  di mezzo metro si superano con un saltello automatico.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
