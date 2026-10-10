@@ -88,6 +88,11 @@ non si ricava dal codice.
   riguardava solo il saltello automatico sui gradini e non ha cambiato ciò che vedeva; la seconda dà una posa
   anche al salto con Spazio e alle cadute (da giudicare).
 
+- Il 10 ottobre 2026 l'utente ha chiesto "un altro quadrupede più iconico" come protagonista e ha scelto la
+  volpe del pacchetto Quaternius Ultimate Animated Animals (CC0, scheletro vero), da provare nel branch `FOX`
+  (creato da `Kenney`). **Non ancora giudicata.** I maialini Kenney restano per ora, ma lo stile è diverso:
+  se la volpe piace, andranno sostituiti con animali dello stesso pacchetto (lupo, cervo, husky, shiba...).
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

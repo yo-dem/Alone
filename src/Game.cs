@@ -46,7 +46,7 @@ public sealed partial class Game : IDisposable
     private Chickens _chickens = null!;
     private ChickenRenderer _chickenRenderer = null!;
     private Shader _chickenShader = null!;
-    private KenneyPetRenderer _cat = null!;
+    private SkinnedAnimalRenderer _cat = null!;
     private Pigs _pigs = null!;
     private KenneyPetRenderer _pigModel = null!;
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
@@ -183,7 +183,7 @@ public sealed partial class Game : IDisposable
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
-        _cat = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"));
+        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "animals", "fox.glb"));
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
@@ -565,10 +565,10 @@ public sealed partial class Game : IDisposable
         {
             _catHeading = _player.Yaw + (HeldHop.Length > 1 ? HeldHop[1] : 0f);
             bool jump = HeldHop[0] >= 10f;
-            _cat.Update(dt, 0f, !jump, jump, (HeldHop[0] - 11f) * Player.JumpSpeed, !jump && HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
+            _cat.Update(dt, 0f, !jump, jump, (HeldHop[0] - 11f) * Player.JumpSpeed, Player.JumpSpeed, !jump && HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
         }
         else
-            _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y,
+            _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y, Player.JumpSpeed,
                 _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
