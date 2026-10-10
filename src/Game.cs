@@ -580,7 +580,7 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
-        _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase);
+        _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
@@ -632,7 +632,8 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>Where the player looks and what they hold and press, for <see cref="Interaction"/>.</summary>
-    private Hands HandsNow(bool playing) => new(_player.Eye, _player.LookDirection, Held, playing, Left: false, _time);
+    private Hands HandsNow(bool playing) => new(_player.VisualPosition + new Vector3(0f, 0.2f, 0f),
+        new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading)), Held, playing, Left: false, _time);
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 

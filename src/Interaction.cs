@@ -3,7 +3,7 @@ using Alone.World;
 
 namespace Alone;
 
-/// <summary>Input for eating. World food is picked up by walking over it.</summary>
+/// <summary>Input for eating (Eye and Look: the cat's head and where it faces). World food is picked up by walking over it.</summary>
 public readonly record struct Hands(Vector3 Eye, Vector3 Look, Resource? Held, bool Active, bool Left, double Time);
 
 public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debris, Inventory inventory, Vitals vitals)
@@ -41,7 +41,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         float progress = EatProgress!.Value;
         for (; _bitten < Bites && progress >= BiteAt(_bitten); _bitten++)
         {
-            var mouth = hands.Eye + hands.Look * 0.5f;
+            var mouth = hands.Eye + hands.Look * 0.35f;
             debris.Crumbs(mouth, 0.09f, 14, FruitChip, FruitFlesh);
         }
         if (progress < 1f) return;

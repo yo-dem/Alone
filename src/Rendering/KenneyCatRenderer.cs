@@ -67,6 +67,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
     private readonly JsonElement[] _views, _accessors;
     private float _walkBlend, _runBlend, _stride, _stepHopPhase = -1f;
     private bool _hopsDown;
+    private float _eatBlend, _eatClip;
 
     public KenneyCatRenderer(GL gl, string directory)
     {
@@ -231,8 +232,15 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         return new Pose(position, rotation, scale);
     }
 
-    public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase, float stepDropPhase)
+    /// <param name="eatProgress">How far through eating a fruit (0 to 1), negative when not eating.</param>
+    public void Update(float dt, float horizontalSpeed, bool grounded, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
+        // The pack's "eat" clip is one peck of the head (and a lift of the tail): played once per
+        // bite, its lowest point falling on the bite, when the crumbs fly.
+        float pecks = eatProgress < 0f ? -1f : (eatProgress - Interaction.BiteAt(0)) / (Interaction.BiteAt(1) - Interaction.BiteAt(0)) + 0.5f;
+        bool pecking = pecks >= 0f && pecks < Interaction.Bites;
+        if (pecking) _eatClip = pecks % 1f;
+        _eatBlend = float.Lerp(_eatBlend, pecking ? 1f : 0f, 1f - MathF.Exp(-25f * dt));
         _hopsDown = stepHopPhase < 0f && stepDropPhase >= 0f;
         if (_hopsDown) stepHopPhase = stepDropPhase;
         _stepHopPhase = stepHopPhase;
@@ -254,6 +262,7 @@ public sealed unsafe class KenneyCatRenderer : IDisposable
         {
             Pose pose = Pose.Blend(Sample("idle", i, _stride), Sample("walk", i, _stride), _walkBlend);
             pose = Pose.Blend(pose, Sample("run", i, _stride), _runBlend);
+            if (_eatBlend > 0.001f && _nodes[i].Name is "body" or "tail") pose = Pose.Blend(pose, Sample("eat", i, _eatClip), _eatBlend);
             if (_stepHopPhase >= 0f) pose = StepHopPose(pose, i, _stepHopPhase);
             Matrix4x4 local = pose.Matrix;
             world[i] = local * (_nodes[i].Parent >= 0 ? world[_nodes[i].Parent] : body);
