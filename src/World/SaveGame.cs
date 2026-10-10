@@ -2,15 +2,13 @@ using System.Text.Json;
 
 namespace Alone.World;
 
-/// <summary>Everything that is saved: the inventory, the options, and what the player changed in the world.</summary>
+/// <summary>Everything that is saved: the options, the health, and what the player changed in the world.</summary>
 public sealed class SaveData
 {
     /// <summary>The seed a new game starts with, unless the player types another (menu, Nuova partita).</summary>
     public const int DefaultSeed = 1337;
     /// <summary>The seed of the world being played.</summary>
     public int Seed { get; set; } = DefaultSeed;
-    /// <summary>The inventory's slots (null: empty); null for a new game.</summary>
-    public List<SlotSave?>? Slots { get; set; }
     public GameOptions Options { get; set; } = new();
     /// <summary>The player's health (null: a fresh start at full health).</summary>
     public VitalsSave? Vitals { get; set; }
@@ -34,7 +32,6 @@ public sealed class WorldSave
     public List<ColumnSave> PlantedGrass { get; set; } = new();
     public List<GatheredSave> Gathered { get; set; } = new();
     public List<PlantedReedSave> PlantedReeds { get; set; } = new();
-    public List<DropSave> Drops { get; set; } = new();
     public List<PickedFruitSave> PickedFruit { get; set; } = new();
 }
 
@@ -43,9 +40,6 @@ public readonly record struct PlantedReedSave(float X, float Y, float Z, long At
 
 /// <summary>Something the player broke (by its exact position): it never comes back.</summary>
 public readonly record struct GatheredSave(float X, float Y, float Z);
-
-/// <summary>A cube of material lying on the ground, not picked up yet.</summary>
-public readonly record struct DropSave(Resource Resource, float X, float Y, float Z);
 
 /// <summary>
 /// Reads and writes the save file: JSON in the user's application data folder (Alone/salvataggio.json).

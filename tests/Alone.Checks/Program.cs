@@ -18,7 +18,6 @@ var checks = new List<(string Name, Action Run)>
     ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
     ("camminatori: solo di notte, fermati dalla luce e dai muri, colpiscono senza ritirarsi", Checks.WalkersFearTheLight),
-    ("inventario: solo frutti, anche dai vecchi salvataggi", Checks.InventoryStacks),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
@@ -26,7 +25,7 @@ var checks = new List<(string Name, Action Run)>
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
-    ("raccolta: frutti a terra, niente distruzione o costruzione", Checks.GroundForaging),
+    ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
 
@@ -220,19 +219,6 @@ static class Checks
         Require(damage == 0f && behind > 4f, $"il muro non ferma il camminatore: è a {behind} m, danno {damage}");
     }
 
-    public static void InventoryStacks()
-    {
-        var bag = new Inventory();
-        Require(Inventory.SlotCount == 1 && !bag.Add(Resource.Wood, 1) && !bag.Add(Resource.Seeds, 1), "materiali da costruzione ancora raccolti");
-        Require(bag.Add(Resource.Fruit, 3) && bag.Count(Resource.Fruit) == 3, "i frutti non entrano");
-        Require(bag.Take(Resource.Fruit, 1) && bag.Count(Resource.Fruit) == 2, "i frutti non si consumano");
-        var copy = new Inventory();
-        copy.Load(bag.Save());
-        Require(copy.Count(Resource.Fruit) == 2, "i frutti salvati non tornano");
-        copy.Load([new SlotSave(Resource.Wood, 20), new SlotSave(Resource.Fruit, 4), new SlotSave(Resource.Seeds, 10)]);
-        Require(copy.Count(Resource.Fruit) == 4 && copy.Count(Resource.Wood) == 0 && copy.Count(Resource.Seeds) == 0, "la vecchia borsa non viene pulita");
-    }
-
     public static void VitalsRules()
     {
         var v = new Vitals();
@@ -345,13 +331,11 @@ static class Checks
         var data = new SaveData
         {
             Seed = 99,
-            Slots = [new SlotSave(Resource.Fruit, 3), null],
             Vitals = new VitalsSave(61f),
             World = new WorldSave
             {
                 Blocks = [new BlockSave(Resource.Glass, 1, 2, 3), new BlockSave(Resource.Wood, 4, 5, 6, BlockShape.Stair, 3)],
                 PickedFruit = [new PickedFruitSave(1.5f, 2f, 3.5f, 123456789)],
-                Drops = [new DropSave(Resource.Fruit, 1, 2, 3)],
             },
         };
         data.Options.SaveWorld = false;
@@ -359,9 +343,10 @@ static class Checks
         Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld, "seme, salute o opzioni persi");
         var previous = JsonSerializer.Deserialize<SaveData>("""{"Vitals":{"Health":61,"Hunger":27}}""")!;
         Require(previous.Vitals?.Health == 61f, "la salute di un salvataggio con fame non si legge");
-        Require(back.Slots![0] == data.Slots[0] && back.Slots[1] is null, "borsa persa");
-        Require(back.World!.Blocks.SequenceEqual(data.World.Blocks) && back.World.PickedFruit[0] == data.World.PickedFruit[0]
-            && back.World.Drops[0] == data.World.Drops[0], "mondo perso");
+        // (A save from when there was a bag and cubes on the ground: both are simply ignored.)
+        var bagged = JsonSerializer.Deserialize<SaveData>("""{"Seed":7,"Slots":[{"Resource":6,"Count":3},null],"World":{"Drops":[{"Resource":6,"X":1,"Y":2,"Z":3}]}}""")!;
+        Require(bagged.Seed == 7 && bagged.World is not null, "un salvataggio con la borsa non si legge");
+        Require(back.World!.Blocks.SequenceEqual(data.World.Blocks) && back.World.PickedFruit[0] == data.World.PickedFruit[0], "mondo perso");
         // An old save (before health and fruit) still loads, with the defaults.
         var old = JsonSerializer.Deserialize<SaveData>("""{"Seed":5,"World":{"Blocks":[]}}""")!;
         Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld, "un salvataggio vecchio non si legge");
@@ -602,14 +587,14 @@ static class Checks
         var picked = withFruit[0];
         var ground = Fruits.GroundSpot(picked, 0, terrain);
         var feet = new Vector3(ground.X, terrain.Height(ground.X, ground.Z), ground.Z);
-        var bag = new Inventory();
-        Require(fruits.CollectGround(a, terrain, feet, bag) > 0, "il frutto sotto l'albero non si raccoglie");
+        Require(fruits.Nearest(a, terrain, feet, 0.3f, out var eaten), "il frutto sotto l'albero non si trova");
+        fruits.Eat(eaten);
         var saved = fruits.Save();
         var restored = new Fruits();
         restored.Load(saved);
-        Require(restored.CollectGround(a, terrain, feet, new Inventory()) == 0, "il frutto ricompare dopo il salvataggio");
+        Require(!restored.Nearest(a, terrain, feet, 0.3f, out _), "il frutto ricompare dopo il salvataggio");
         restored.Load(saved.Select(p => p with { At = Fruits.Now - (long)(Fruits.RegrowSeconds * 1000) - 1 }));
-        Require(restored.CollectGround(a, terrain, feet, new Inventory()) > 0, "il frutto non ricresce");
+        Require(restored.Nearest(a, terrain, feet, 0.3f, out _), "il frutto non ricresce");
 
         static (float, float, int) Key(TreeInstance t) => (t.Position.X, t.Position.Z, t.Variant);
     }
@@ -621,9 +606,8 @@ static class Checks
         var trees = Grown(1337, out var center, terrain);
         var fruit = new Fruits();
         var debris = new Debris();
-        var bag = new Inventory();
         var vitals = new Vitals();
-        var hands = new Interaction(terrain, blocks, debris, bag, vitals);
+        var hands = new Interaction(terrain, blocks, debris, fruit, trees, vitals);
         var near = new List<TreeInstance>();
         trees.Near(center, 400f, near);
         var tree = near.First(t => Fruits.CountOn(t) > 0);
@@ -633,20 +617,48 @@ static class Checks
             "nessun cibo a terra nei pressi della partenza");
         var spot = Fruits.GroundSpot(tree, 0, terrain);
         var feet = new Vector3(spot.X, terrain.Height(spot.X, spot.Z), spot.Z);
-        Require(fruit.CollectGround(trees, terrain, feet + new Vector3(3f, 0, 0), bag) == 0, "raccolta da lontano");
-        Require(fruit.CollectGround(trees, terrain, feet, bag) == 1 && bag.Count(Resource.Fruit) == 1, "frutto a terra non raccolto");
-        Require(fruit.CollectGround(trees, terrain, feet, bag) == 0, "frutto raccolto due volte");
-        var look = Vector3.UnitX;
-        var input = new Hands(feet + Vector3.UnitY * Player.EyeHeight, look, Resource.Fruit, true, true, 0);
-        hands.Update(input);
-        Require(blocks.Count == 0 && Standing(trees, tree), "il tasto sinistro distrugge il mondo");
-        hands.RightClick(input with { Held = Resource.Wood });
-        Require(blocks.Count == 0 && bag.Count(Resource.Wood) == 0,
-            "un materiale non alimentare viene usato");
+        var model = Debris.ModelOf(Resource.Fruit);
+        float Size()
+        {
+            visible.Clear();
+            fruit.Collect(trees, terrain, spot, visible, 0f);
+            var here = visible.Where(c => c.Model == model && Vector3.Distance(c.Position, spot) < 0.1f).ToList();
+            return here.Count == 0 ? 0f : here[0].Size;
+        }
+        float whole = Size();
+        Require(whole > 0f, "la mela non si vede");
+        var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0);
+
+        // At full health the click is refused and the apple stays.
+        hands.LeftClick(beside);
+        Require(hands.EatProgress is null && hands.BalkedAt == 0 && Size() == whole, "a salute piena la mela viene mangiata");
+        // Out of reach nothing happens.
         vitals.Load(new VitalsSave(50f));
-        hands.RightClick(input);
-        for (int i = 1; i <= 100; i++) hands.Update(input with { Time = i / 60.0 });
-        Require(bag.Count(Resource.Fruit) == 0 && vitals.Health == 50f + Vitals.FruitHealth && hands.TakeChanged(), "il frutto non cura");
+        hands.LeftClick(beside with { Feet = feet + new Vector3(3f, 0f, 0f), Time = 1 });
+        Require(hands.EatProgress is null, "si mangia da lontano");
+
+        // Begun and left half way: the apple is whole again and gives nothing.
+        hands.LeftClick(beside with { Time = 1 });
+        Require(hands.EatProgress == 0f && hands.EatingAt == spot, "il clic sulla mela non la fa mangiare");
+        for (int i = 1; i <= 45; i++) hands.Update(beside with { Time = 1 + i / 60.0 });
+        Require(Size() < whole * 0.8f && Size() > 0f, "la mela morsa non rimpicciolisce");
+        hands.Update(beside with { Feet = feet + new Vector3(2f, 0f, 0f), Time = 1.8 });
+        Require(hands.EatProgress is null && Size() == whole && vitals.Health == 50f && !hands.TakeChanged(), "la mela lasciata a metà non torna intera");
+
+        // Eaten to the end: smaller at every bite, then gone, and the health is restored once.
+        hands.LeftClick(beside with { Time = 2 });
+        float last = whole;
+        for (int i = 1; i <= 100; i++)
+        {
+            hands.Update(beside with { Time = 2 + i / 60.0 });
+            float now = Size();
+            Require(now <= last, "la mela ricresce mentre viene mangiata");
+            last = now;
+        }
+        Require(last == 0f && hands.EatProgress is null && vitals.Health == 50f + Vitals.FruitHealth && hands.TakeChanged() && hands.AteAt > 2,
+            "la mela finita non cura");
+        Require(!fruit.Nearest(trees, terrain, feet, Interaction.Reach, out var other) || other.At != spot, "la mela mangiata resta a terra");
+        Require(blocks.Count == 0 && Standing(trees, tree), "mangiare cambia il mondo");
     }
 
     private static bool Standing(TreeField trees, TreeInstance tree)

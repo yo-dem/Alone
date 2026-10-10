@@ -57,7 +57,7 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // Health: one apple in the top right corner, turning like the inventory's materials, with the
+    // Health: one apple in the top right corner, slowly turning, with the
     // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
     private const float HealthHopSeconds = 0.55f;
     private float _healthShown = -1f;
@@ -78,7 +78,7 @@ public sealed partial class Game
         _icons.Draw(Resource.Fruit, 1, width - 43 * s, 14 * s - hop, 14 * s * swell * throb, (float)_time * 1.2f);
     }
 
-    /// <summary>The interface: the materials column, the progress of a blow, messages and the menu.</summary>
+    /// <summary>The interface: the health apple, messages and the menu (the kitten carries nothing, so there is no inventory).</summary>
     private void DrawHud(int width, int height)
     {
         _hud.Begin(width, height);
@@ -92,55 +92,11 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
-        // The inventory: a column of slots in the middle of the left edge, each with its material
-        // turning in it and the count; the one in hand glows with a pink halo. On the move, it slides
-        // out of the screen to the left; standing still or turning the wheel brings it back in place.
-        int slotSize = 26 * s, gap = 4 * s;
-        // Coming in, a damped spring, 1 - cos(3.5 pi t) e^(-4.5 t): it springs about a quarter of
-        // the way past its place to the right, then settles with smaller and smaller bounces (and
-        // is exactly in place at t = 1). Going out, 1 - easeInBack(1 - shown): it first draws back
-        // a touch to the right, then slides away.
-        const float back = 2.6f;
-        static float InBack(float t) => (back + 1f) * t * t * t - back * t * t;
-        static float Spring(float t) => 1f - MathF.Cos(3.5f * MathF.PI * t) * MathF.Exp(-4.5f * t);
-        float slide = _inventoryEntering ? Spring(_inventoryShown) : 1f - InBack(1f - _inventoryShown);
-        float barX = float.Lerp(-slotSize - 12 * s, 10 * s, slide);
-        float barY = (height - (Inventory.SlotCount * slotSize + (Inventory.SlotCount - 1) * gap)) / 2f;
-        float SlotX(int i) => barX;
-        float SlotY(int i) => barY + i * (slotSize + gap);
-        var pink = new Vector4(1f, 0.45f, 0.85f, 1f);
-        float pulse = 0.8f + 0.2f * MathF.Sin((float)_time * 3f);
-        for (int ring = 4; ring >= 1; ring--)
-        {
-            // The halo: soft rings fading outward around the slot in hand.
-            float r = ring * 1.5f * s;
-            _hud.Rect(SlotX(_slot) - r, SlotY(_slot) - r, slotSize + 2 * r, slotSize + 2 * r, (pink with { W = 0.12f * pulse }));
-        }
-        for (int i = 0; i < Inventory.SlotCount; i++)
-        {
-            bool selected = i == _slot;
-            _hud.Rect(SlotX(i), SlotY(i), slotSize, slotSize, (selected ? new Vector4(0.30f, 0.10f, 0.28f, 0.8f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f)));
-            _hud.Frame(SlotX(i), SlotY(i), slotSize, slotSize, selected ? 2 * s : Math.Max(1, s / 2), (selected ? pink : new Vector4(1f, 1f, 1f, 0.25f)));
-        }
         _hud.End();
         _icons.Begin(width, height);
-        for (int i = 0; i < Inventory.SlotCount; i++)
-            if (_inventory[i] is { } stack)
-            {
-                float turn = (float)_time * 1.2f + i * 0.7f;
-                _icons.Draw(stack.Resource, stack.Count, SlotX(i) + slotSize / 2f, SlotY(i) + slotSize / 2f - s, slotSize * 0.55f, turn);
-            }
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        for (int i = 0; i < Inventory.SlotCount; i++)
-        {
-            if (_inventory[i] is not { } stack) continue;
-            // At most three characters, so counts never run into the next slot: 999, then 1K, 12K...
-            string number = stack.Count < 1000 ? stack.Count.ToString() : $"{stack.Count / 1000}K";
-            _hud.Text(number, SlotX(i) + slotSize - Hud.TextWidth(number, s) - s, SlotY(i) + slotSize - 8 * s, s, (white));
-        }
-
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);

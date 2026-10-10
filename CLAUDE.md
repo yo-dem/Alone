@@ -10,7 +10,7 @@ The user's standing rules and tastes (reply in Italian, commit after every task 
 
 Alone: an exploration and survival game with smooth, dreamlike, cosmic landscapes (violet/indigo/magenta, bioluminescence, a galaxy in the night sky; hay and olive meadows by day), in C# / .NET 10 with Silk.NET 2.23 (windowing, input, OpenGL). One procedural world from a seed, five biomes that blend (desert, prairie, hills, islands, snow), layered terrain of 2 m tiles in 0.5 m steps, 1 m building blocks, a 30-minute day (15 of daylight, 15 of night). Units are metres; Y is up. It targets Windows, Linux and macOS: keep the GL context at **3.3 core + forward-compatible** and avoid platform-specific APIs. In-game strings and README are in Italian; code, comments and these docs in English.
 
-Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, fruit, death) and stage 2 was tried and set aside (block walkers at night: out of the game since 8 October 2026, code kept, `ALONE_WALKERS=1` brings them back). The earlier history is in the repository yo-dem/Mine.
+Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, fruit eaten off the ground, death; the kitten carries nothing) and stage 2 was tried and set aside (block walkers at night: out of the game since 8 October 2026, code kept, `ALONE_WALKERS=1` brings them back). The earlier history is in the repository yo-dem/Mine.
 
 ## Commands
 
@@ -36,7 +36,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | Kenney kitten model, animation and third-person camera | `Rendering/KenneyPetRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
-| Food inventory, world blocks and shapes (`BlockShape`), spires, debris, save file | `World/Inventory.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
+| Material IDs, world blocks and shapes (`BlockShape`), spires, chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Dormant architecture helpers: pieces, collision, drawing | `World/Structures.cs`, `Rendering/StructureRenderer.cs`, `StonePictures.cs` | `docs/engine/world.md`, `rendering.md` |
 | Terrain shape, biomes, ground colours | `World/TerrainField.cs`, `GroundMaterials.cs` | `docs/engine/world.md` |
 | Blocks drawn: materials' pictures, the block shader | `Rendering/BlockRenderer.cs`, `BlockPatterns.cs`, `BlockAtlas.cs` | `rendering.md` |
@@ -52,7 +52,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 
 ## The frame
 
-Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → `Interaction.Update` (eating) → ground fruit pickup → `Debris.Update` → blocks.
+Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → `Interaction.Update` (eating fruit where it lies) → `Debris.Update` → blocks.
 
 Render (`Game.OnRender`): shadow map (terrain, trees, blocks, chickens, cat, pigs) → `PostProcess.BeginScene` (HDR) → trees → grass → terrain (last of the three, so what covers it saves its shading) → creatures, chickens, cat, pigs, blocks, cubes, ground fruit and walkers → snapshot for the water → clouds (half resolution) → sky → water → glass → motes, rain, snow → opening title → `PostProcess.Finish` (bloom, tone map) → HUD. All scene shaders output linear HDR; tone mapping lives only in the composite pass.
 

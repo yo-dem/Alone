@@ -199,7 +199,7 @@ public sealed class Pigs
             float y = GroundAt(at, homeY);
             float heading = random.NextSingle() * MathF.Tau, stride = random.NextSingle(), wait = 3f * random.NextSingle();
             // (The first two are grown; the rest of a herd are piglets of various sizes.)
-            float scale = k < 2 ? 0.64f + 0.08f * random.NextSingle() : 0.4f + 0.12f * random.NextSingle();
+            float scale = k < 2 ? 0.56f + 0.06f * random.NextSingle() : 0.36f + 0.1f * random.NextSingle();
             if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) continue;
             pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride });
             minds.Add(new Mind { Doing = Doing.Idle, Until = _time + wait, GroundY = y });

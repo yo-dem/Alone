@@ -82,10 +82,9 @@ tempo e non torna da sola. Cadere da più di quattro metri fa male, da molto in 
 Si mangia la **frutta** per curarsi: alcuni alberi a chioma larga, alberelli e arbusti portano
 frutti luminosi color corallo sotto la chioma, che ondeggiano con le fronde. Mirando un frutto,
 un paio di colpi (tasto sinistro) lo staccano; un colpo breve sul tronco fa cadere quelli
-rimasti senza abbattere l'albero. Ricrescono dopo una decina di minuti. Col frutto in mano, il
-tasto destro lo porta alla bocca: qualche morso, e a frutto finito si recuperano 20 punti di salute. In futuro anche le erbe
-medicinali potranno curare. Se la salute finisce si lascia a terra metà dei materiali, da
-tornare a prendere, e ci si risveglia al punto di partenza. In volo (F, per il debug) le
+rimasti senza abbattere l'albero. Ricrescono dopo una decina di minuti. Sul ramo Kenney il gattino
+non porta niente con sé: vicino a un frutto a terra, il tasto sinistro glielo fa mangiare sul posto a morsi, e a frutto finito si recuperano 20 punti di salute (lasciato a metà torna intero e non cura). In futuro anche le erbe
+medicinali potranno curare. Se la salute finisce ci si risveglia al punto di partenza. In volo (F, per il debug) le
 cadute non fanno danni.
 
 ## Avvio
@@ -113,7 +112,6 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | Q | Cambia la forma del blocco da posare: intero, lastra, scala, mensola, palo, parete sottile, trave, falda, angolo di falda |
 | Click sinistro | Tieni premuto per rompere alberi e palme (legno), cristalli (cubetti di cristallo), le guglie di roccia (pietra) e i blocchi, o per estirpare l'erba (semi d'erba) |
 | Click destro | Posa un blocco del materiale in mano (uno per click); con i semi d'erba in mano li semina (tenendo premuto si semina una striscia); con un frutto in mano lo mangia (qualche morso) |
-| Rotella | Scegli la casella dell'inventario (il materiale in mano) |
 | Esc | Apre il menu e mette il gioco in pausa; torna alla pagina precedente o chiude il menu dalla pagina principale |
 | Frecce o Tab, Invio (menu) | Scegli e attiva le voci del menu; in modalità finestra il mouse resta libero. Dopo essere passati a un'altra applicazione, clicca sulla finestra del gioco per tornare a navigare il menu |
 | F11 o Alt+Invio | Schermo intero / finestra (per ora il gioco parte in finestra, per il debug; `ALONE_FULLSCREEN=1` lo avvia a schermo intero) |

@@ -6,9 +6,13 @@ namespace Alone.World;
 /// <summary>A ground fruit already collected: its tree or forage-cell key, the pick time, and its index (-1 for a forage cell).</summary>
 public readonly record struct PickedFruitSave(float X, float Y, float Z, long At, int Index = 0);
 
+/// <summary>A fruit lying on the ground: where it is, and the key it is remembered by once eaten.</summary>
+public readonly record struct GroundFruit(Vector3 At, Vector3 Key, int Index);
+
 /// <summary>
-/// Ground food, placed deterministically near fruit trees and in grassy forage cells. Walking over
-/// it picks it up; each fruit regrows on the real clock after <see cref="RegrowSeconds"/>.
+/// Ground food, placed deterministically near fruit trees and in grassy forage cells. It is eaten
+/// where it lies (<see cref="Nearest"/>, <see cref="Bite"/>, <see cref="Eat"/>); each fruit regrows on
+/// the real clock after <see cref="RegrowSeconds"/>.
 /// </summary>
 public sealed class Fruits(int seed = 1337)
 {
@@ -27,6 +31,7 @@ public sealed class Fruits(int seed = 1337)
     private int _shownVersion = -1;
     private long _shownAt;
     private const float ForageCell = 12f;
+    private (Vector3 At, int Bites)? _bitten; // the fruit being eaten, and how many bites it has lost
 
     private Vector3? ForageAt(int cellX, int cellZ, TerrainField terrain)
     {
@@ -57,10 +62,9 @@ public sealed class Fruits(int seed = 1337)
     private bool OnGround(TreeInstance tree, int index, long now) => index < CountOn(tree)
         && !(_picked.TryGetValue((tree.Position, index), out long at) && now - at < RegrowSeconds * 1000);
 
-    /// <summary>Collect only food reached on foot. Returns the number added to the inventory.</summary>
-    public int CollectGround(TreeField trees, TerrainField terrain, Vector3 feet, Inventory inventory)
+    /// <summary>The nearest ripe fruit on the ground within <paramref name="reach"/> of the feet (and about their height).</summary>
+    public bool Nearest(TreeField trees, TerrainField terrain, Vector3 feet, float reach, out GroundFruit fruit)
     {
-        if (!inventory.HasRoomFor(Resource.Fruit)) return 0;
         long now = Now;
         if (_pickupVersion != trees.Version || !(Vector3.DistanceSquared(feet, _pickupFrom) < 16f))
         {
@@ -79,18 +83,28 @@ public sealed class Fruits(int seed = 1337)
                 _pickup.Add((GroundSpot(tree, i, terrain), tree.Position, i));
         }
 
-        int collected = 0;
+        fruit = default;
+        float best = reach * reach;
+        bool found = false;
         foreach (var (at, key, index) in _pickup)
         {
             if (_picked.TryGetValue((key, index), out long picked) && now - picked < RegrowSeconds * 1000) continue;
-            float dx = at.X - feet.X, dz = at.Z - feet.Z;
-            if (dx * dx + dz * dz > 0.72f * 0.72f || MathF.Abs(at.Y - feet.Y) > 0.8f) continue;
-            if (!inventory.Add(Resource.Fruit, 1)) return collected;
-            _picked[(key, index)] = now;
-            _shownVersion = -1;
-            collected++;
+            float dx = at.X - feet.X, dz = at.Z - feet.Z, distance = dx * dx + dz * dz;
+            if (distance > best || MathF.Abs(at.Y - feet.Y) > 0.8f) continue;
+            (best, found, fruit) = (distance, true, new GroundFruit(at, key, index));
         }
-        return collected;
+        return found;
+    }
+
+    /// <summary>The fruit being eaten shows the bites taken out of it (null: none is, and any left unfinished is whole again).</summary>
+    public void Bite(GroundFruit? fruit, int bites) => _bitten = fruit is { } f ? (f.At, bites) : null;
+
+    /// <summary>The fruit is gone, until it regrows.</summary>
+    public void Eat(GroundFruit fruit)
+    {
+        _picked[(fruit.Key, fruit.Index)] = Now;
+        _shownVersion = -1;
+        _bitten = null;
     }
 
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -125,6 +139,12 @@ public sealed class Fruits(int seed = 1337)
         int model = Debris.ModelOf(Resource.Fruit);
         foreach (var (position, turn) in _shown)
         {
+            if (_bitten is { } bitten && Vector3.DistanceSquared(position, bitten.At) < 1e-4f)
+            {
+                // Held still under the cat's nose, a good piece smaller at every bite.
+                into.Add(new DebrisCube(model, position, Quaternion.CreateFromYawPitchRoll(turn, 0f, 0f), FruitSize * (1f - 0.27f * bitten.Bites), Vector3.One));
+                continue;
+            }
             var rotation = Quaternion.CreateFromYawPitchRoll(turn + time * 0.6f, 0f, 0f);
             into.Add(new DebrisCube(model, position + Vector3.UnitY * (0.04f * MathF.Sin(time * 2f + turn)), rotation, FruitSize, Vector3.One));
         }

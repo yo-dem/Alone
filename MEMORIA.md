@@ -72,6 +72,12 @@ non si ricava dal codice.
   Kenney Mini Characters (12 omini squadrati con scheletro deformabile, 32 animazioni): ha deciso
   "restiamo sul gattino". Non riproporre protagonisti umani senza che lo chieda.
 
+- Decisione dell'utente del 10 ottobre 2026: **niente più inventario**. Le mele si mangiano da terra con il
+  tasto sinistro "che preme la mela, come per raccoglierla": il gattino la consuma a morsi finché sparisce.
+  La mela non finita torna intera e non dà vita; alla morte non esistono più i meccanismi di prima (niente
+  da lasciare a terra). Sostituisce quanto scritto sotto su inventario, tasto destro e metà dei materiali.
+  I primi maialini non si trovavano (piccoli, nell'erba alta): ora stanno sui prati bassi e sono più grandi.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

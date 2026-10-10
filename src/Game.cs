@@ -49,7 +49,7 @@ public sealed partial class Game : IDisposable
     private KenneyPetRenderer _cat = null!;
     private Pigs _pigs = null!;
     private KenneyPetRenderer _pigModel = null!;
-    private double _balkSeen = double.NegativeInfinity;
+    private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
     private float _catHeading;
     private static readonly bool CatAutoWalk = Environment.GetEnvironmentVariable("ALONE_CAT_WALK") == "1";
     private CloudNoise _cloudNoise = null!;
@@ -81,16 +81,7 @@ public sealed partial class Game : IDisposable
     private readonly float[] _pointRadius = new float[TerrainShaders.MaxPointLights];
     private int _lightCount;
 
-    // Inventory: the slots of materials the player carries, and which slot is in hand.
-    private readonly Inventory _inventory = new();
-    private int _slot;
-    // The wheel picks the slot one notch at a time: every scroll event is a step, at once (a wheel
-    // sends one per notch, its size growing with the speed of the roll, so sizes count for nothing;
-    // events closer than ScrollMinInterval are taken for the same notch).
-    private const double ScrollMinInterval = 0.012;
-    private double _lastScrollStepAt = double.NegativeInfinity;
-    private Resource? Held => _inventory[_slot]?.Resource;
-    // Eating food carried in the one inventory slot.
+    // Eating fruit where it lies (left button).
     private Interaction _hands = null!;
 
     private readonly List<(string Text, Vector4 Color, double Until)> _toasts = new();
@@ -115,22 +106,6 @@ public sealed partial class Game : IDisposable
     private const double WeatherDoubleTap = 0.4; // seconds between two presses of 2 or 3 for a storm or a blizzard
     private double _lastRainTap = double.NegativeInfinity, _lastSnowTap = double.NegativeInfinity;
     private bool _sprinting; // latched by double-tapping W, lasts until W is released
-
-    // The inventory opens only when the wheel turns or something goes into the bag, stays in
-    // place while the player stands still or potters about, and slides out
-    // of the screen to the left (over InventoryOutSeconds) only once they have plainly been on the
-    // run for InventoryRunDelay seconds without a break (faster than RunningSpeed: walking,
-    // swimming, not sneaking). Opening it resets that delay, even while moving.
-    // It comes in over InventoryInSeconds. _inventoryShown goes from 0
-    // (out) to 1 (in place).
-    // Coming in it springs past its place and settles with little bounces; going out it draws back
-    // first (see DrawHud).
-    private const float InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
-    private const float InventoryRunDelay = 2f, RunningSpeed = 3f;
-    private double _notRunningAt; // when the player was last not running, or opened the inventory
-    private bool _inventoryOpen;
-    private float _inventoryShown;
-    private bool _inventoryEntering;
 
     // The menu (Esc; ALONE_MENU=1: open from the start), and what its Info section shows.
     private readonly Menu _menu = new(open: Environment.GetEnvironmentVariable("ALONE_MENU") == "1");
@@ -190,9 +165,8 @@ public sealed partial class Game : IDisposable
         _hud = new Hud(_gl);
         _indoor = new IndoorMap(_gl);
         _icons = new IconRenderer(_gl);
-        // The saved game: the inventory now, each world's changes as it is built.
+        // The saved game: the health now, each world's changes as it is built.
         if (SaveGame.Load() is { } save) _save = save;
-        if (_save.Slots is { } slots) _inventory.Load(slots);
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
@@ -222,8 +196,6 @@ public sealed partial class Game : IDisposable
         if (_save.Options.VSync is { } vsync && Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1") _window.VSync = vsync;
 
         Respawn();
-        if (Environment.GetEnvironmentVariable("ALONE_GIVE") == "1")
-            _inventory.Add(Resource.Fruit, Math.Max(0, 99 - _inventory.Count(Resource.Fruit)));
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
@@ -311,7 +283,7 @@ public sealed partial class Game : IDisposable
         return parts is { Length: 2 } && float.TryParse(parts[0], culture, out float x) && float.TryParse(parts[1], culture, out float z)
             ? new Vector2(x, z) : null;
     }
-    // Debug (ALONE_EAT=seconds): at that moment, one click of the right button (to film eating).
+    // Debug (ALONE_EAT=seconds): at that moment, one click of the left button (to film eating).
     private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
         System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
     private bool _autoAte;
@@ -362,18 +334,11 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>
-    /// Dying: half of every material carried (at most <see cref="DeathDropMax"/> of each) is left
-    /// where the player fell, as cubes to go back for, and the player wakes up where the game
-    /// starts at half health, the screen coming back from black.
+    /// Dying: the player wakes up where the game starts at half health, the screen coming back
+    /// from black. Nothing is carried, so nothing is lost.
     /// </summary>
     private void Die()
     {
-        foreach (var resource in Enum.GetValues<Resource>())
-        {
-            int lost = Math.Min(_inventory.Count(resource) / 2, DeathDropMax);
-            if (lost == 0 || !_inventory.Take(resource, lost)) continue;
-            _debris.Spill(resource, lost, _player.Position, 0.5f);
-        }
         if (LogHud) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
         Respawn(afterDeath: true);
         _walkers.Clear();
@@ -382,7 +347,6 @@ public sealed partial class Game : IDisposable
         _sprinting = false;
         _dirty = true;
     }
-    private const int DeathDropMax = 32;
 
     /// <summary>
     /// A place to start: the dry, gentle ground nearest the origin in the heart of a prairie (or
@@ -435,7 +399,7 @@ public sealed partial class Game : IDisposable
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
         _creatures.Indoors = _blocks.Indoors;
         _creatures.NearBlock = _blocks.Near;
-        _hands = new Interaction(_terrainField, _blocks, _debris, _inventory, _vitals);
+        _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals);
         _creatures.GrassFor = (x, z) => _blocks.Planted(x, z) ? _blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
             : _hands.GrassAt(new Vector3(x, _terrainField.Height(x, z), z));
         _chickens.GrassFor = _creatures.GrassFor;
@@ -454,7 +418,6 @@ public sealed partial class Game : IDisposable
         _blocks.LoadGrass(world.TornGrass, world.PlantedGrass);
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
-        _debris.Load(world.Drops.Where(d => d.Resource == Resource.Fruit));
         _fruits.Load(world.PickedFruit);
     }
 
@@ -509,10 +472,9 @@ public sealed partial class Game : IDisposable
         }
     }
 
-    /// <summary>Writes the inventory and the world's changes to the save file.</summary>
+    /// <summary>Writes the health and the world's changes to the save file.</summary>
     private void SaveState()
     {
-        _save.Slots = _inventory.Save();
         _save.Vitals = _vitals.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
         _save.World = !_save.Options.SaveWorld ? null : new WorldSave
@@ -523,7 +485,6 @@ public sealed partial class Game : IDisposable
             PlantedGrass = _blocks.SavePlanted(),
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
-            Drops = _debris.Save(),
             PickedFruit = _fruits.Save(),
         };
         SaveGame.Write(_save);
@@ -587,6 +548,12 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
+        else if (_hands.EatingAt is { } fruitAt && Vector2.DistanceSquared(new Vector2(fruitAt.X, fruitAt.Z), new Vector2(_player.Position.X, _player.Position.Z)) > 0.01f)
+        {
+            // Standing to eat, it turns its nose to the fruit.
+            float target = MathF.Atan2(fruitAt.Z - _player.Position.Z, fruitAt.X - _player.Position.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-10f * dt));
+        }
         _cat.Update(dt, catMotion.Length(), _player.OnGround, _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
@@ -601,27 +568,22 @@ public sealed partial class Game : IDisposable
         if (!_autoAte && _time > AutoEatAt)
         {
             _autoAte = true;
-            _hands.RightClick(HandsNow(playing));
+            _hands.LeftClick(HandsNow(playing));
         }
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
-        // The cat speaks with its head: no to a fruit it has no need of, yes to one found.
+        // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
         {
             _balkSeen = _hands.BalkedAt;
             _cat.Gesture(positive: false);
         }
-        if (playing && _fruits.CollectGround(_treeField, _terrainField, _player.Position, _inventory) > 0)
+        if (_hands.AteAt != _ateSeen)
         {
+            _ateSeen = _hands.AteAt;
             _cat.Gesture(positive: true);
-            _dirty = true;
-            ShowInventory();
         }
-        if (_debris.Update(dt, _ground, _player.Position, _inventory) > 0)
-        {
-            _dirty = true;
-            ShowInventory();
-        }
+        _debris.Update(dt, _ground);
         _blocks.UpdateSpires(_player.Position);
         _blockRenderer.Update(_blocks);
         _blockRenderer.UpdateFar(_player.Eye, _blocks, _terrainField);
@@ -633,22 +595,13 @@ public sealed partial class Game : IDisposable
             if (LogHud) Console.WriteLine($"Mondo caricato in {Opening:0.0} s");
         }
         _toasts.RemoveAll(t => t.Until < _time);
-        float speed = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
-        if (speed < RunningSpeed) _notRunningAt = _time;
-        if (_time - _notRunningAt >= InventoryRunDelay) _inventoryOpen = false;
-        _inventoryEntering = _inventoryOpen;
-        _inventoryShown = _inventoryOpen
-            ? MathF.Min(1f, _inventoryShown + (float)deltaTime / InventoryInSeconds)
-            : MathF.Max(0f, _inventoryShown - (float)deltaTime / InventoryOutSeconds);
-
         _sinceSave += deltaTime;
         if (_dirty && _sinceSave > AutosaveSeconds) SaveState();
         UpdateTitle(deltaTime);
     }
 
-    /// <summary>Where the player looks and what they hold and press, for <see cref="Interaction"/>.</summary>
-    private Hands HandsNow(bool playing) => new(_player.VisualPosition + new Vector3(0f, 0.2f, 0f),
-        new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading)), Held, playing, Left: false, _time);
+    /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
+    private Hands HandsNow(bool playing) => new(_player.Position, playing, _time);
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 
@@ -737,7 +690,7 @@ public sealed partial class Game : IDisposable
             return;
         }
 
-        if (button == MouseButton.Right) _hands.RightClick(HandsNow(playing: true));
+        if (button == MouseButton.Left) _hands.LeftClick(HandsNow(playing: true));
         if (_hands.TakeChanged()) _dirty = true;
     }
 
@@ -747,21 +700,6 @@ public sealed partial class Game : IDisposable
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");
-        if (!_mouseCaptured || !IntroOver || _menu.Open || wheel.Y == 0) return;
-        // (On the real clock: several events can come within one frame.)
-        double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
-        if (now - _lastScrollStepAt < ScrollMinInterval) return;
-        _lastScrollStepAt = now;
-        int sign = Math.Sign(wheel.Y);
-        int step = -sign;
-        _slot = (_slot + step + Inventory.SlotCount) % Inventory.SlotCount;
-        ShowInventory();
-    }
-
-    private void ShowInventory()
-    {
-        _inventoryOpen = true;
-        _notRunningAt = _time;
     }
 
     private void OpenMenu()
@@ -808,7 +746,7 @@ public sealed partial class Game : IDisposable
 
     /// <summary>
     /// A new game in the world of <paramref name="seed"/>: everything built from the world is made
-    /// anew with nothing of the old world's changes (the inventory is kept), the player starts
+    /// anew with nothing of the old world's changes (the health is reset), the player starts
     /// over in a prairie, and the opening plays again over the building.
     /// </summary>
     private void StartNewGame(int seed)
@@ -822,7 +760,6 @@ public sealed partial class Game : IDisposable
         _cubes.Dispose();
         _save.Seed = seed;
         _save.World = null;
-        _inventory.Clear();
         _vitals.Reset();
         BuildWorld();
         Respawn();
@@ -830,9 +767,6 @@ public sealed partial class Game : IDisposable
         SetMouseCaptured(true);
         _opening = 0;
         _loadedAt = double.NaN;
-        _inventoryOpen = false;
-        _inventoryShown = 0f;
-        _inventoryEntering = false;
         SaveState();
     }
 

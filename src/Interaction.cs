@@ -3,22 +3,32 @@ using Alone.World;
 
 namespace Alone;
 
-/// <summary>Input for eating (Eye and Look: the cat's head and where it faces). World food is picked up by walking over it.</summary>
-public readonly record struct Hands(Vector3 Eye, Vector3 Look, Resource? Held, bool Active, bool Left, double Time);
+/// <summary>What eating needs to know each frame: where the cat stands, whether the game is being played, the clock.</summary>
+public readonly record struct Hands(Vector3 Feet, bool Active, double Time);
 
-public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debris, Inventory inventory, Vitals vitals)
+/// <summary>
+/// Eating: the left button on a fruit within <see cref="Reach"/> starts it, three bites over
+/// <see cref="EatSeconds"/> finish it and restore health. Walking off past <see cref="LeaveReach"/>
+/// (or the menu, or dying) leaves the fruit whole again and gives nothing. At full health the
+/// fruit is refused (<see cref="BalkedAt"/>) and stays where it is.
+/// </summary>
+public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debris, Fruits fruits, TreeField trees, Vitals vitals)
 {
     public const float ButterflyGrass = 0.6f;
     public const float EatSeconds = 1.5f;
     public const int Bites = 3;
+    public const float Reach = 1.2f, LeaveReach = 1.6f;
     private static readonly Vector3 FruitChip = new(1.0f, 0.5f, 0.4f), FruitFlesh = new(1.0f, 0.9f, 0.72f);
     public static float BiteAt(int index) => 0.3f + 0.22f * index;
 
     private Hands _hands;
-    private double? _eatingSince;
+    private GroundFruit? _eating;
+    private double _eatingSince;
     private int _bitten;
     private bool _changed;
-    public float? EatProgress => _eatingSince is { } since ? Math.Clamp((float)(_hands.Time - since) / EatSeconds, 0f, 1f) : null;
+    public float? EatProgress => _eating is null ? null : Math.Clamp((float)(_hands.Time - _eatingSince) / EatSeconds, 0f, 1f);
+    /// <summary>Where the fruit being eaten lies (the cat turns to it).</summary>
+    public Vector3? EatingAt => _eating?.At;
     public double AteAt { get; private set; } = double.NegativeInfinity;
     public double BalkedAt { get; private set; } = double.NegativeInfinity;
 
@@ -32,31 +42,33 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     public void Update(in Hands hands)
     {
         _hands = hands;
-        if (_eatingSince is null) return;
-        if (!hands.Active || hands.Held != Resource.Fruit || !vitals.CanEat)
+        if (_eating is not { } fruit) return;
+        float dx = fruit.At.X - hands.Feet.X, dz = fruit.At.Z - hands.Feet.Z;
+        if (!hands.Active || !vitals.CanEat || dx * dx + dz * dz > LeaveReach * LeaveReach)
         {
-            _eatingSince = null;
+            // Left unfinished: whole again, and nothing gained.
+            _eating = null;
+            fruits.Bite(null, 0);
             return;
         }
         float progress = EatProgress!.Value;
         for (; _bitten < Bites && progress >= BiteAt(_bitten); _bitten++)
-        {
-            var mouth = hands.Eye + hands.Look * 0.35f;
-            debris.Crumbs(mouth, 0.09f, 14, FruitChip, FruitFlesh);
-        }
+            debris.Crumbs(fruit.At + new Vector3(0f, 0.1f, 0f), 0.09f, 14, FruitChip, FruitFlesh);
+        fruits.Bite(fruit, _bitten);
         if (progress < 1f) return;
-        _eatingSince = null;
-        if (!inventory.Take(Resource.Fruit, 1) || !vitals.Eat()) return;
+        _eating = null;
+        fruits.Eat(fruit);
+        if (!vitals.Eat()) return;
         AteAt = hands.Time;
         _changed = true;
     }
 
-    public void RightClick(in Hands hands)
+    public void LeftClick(in Hands hands)
     {
         _hands = hands;
-        if (!hands.Active || hands.Held != Resource.Fruit || inventory.Count(Resource.Fruit) == 0 || _eatingSince is not null) return;
+        if (!hands.Active || _eating is not null || !fruits.Nearest(trees, terrain, hands.Feet, Reach, out var fruit)) return;
         if (!vitals.CanEat) BalkedAt = hands.Time;
-        else (_eatingSince, _bitten) = (hands.Time, 0);
+        else (_eating, _eatingSince, _bitten) = (fruit, hands.Time, 0);
     }
 
     /// <summary>Grass remains habitat for butterflies and chickens, without being harvestable.</summary>
