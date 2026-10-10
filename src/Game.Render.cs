@@ -335,15 +335,23 @@ public sealed partial class Game
         SaveScreenshot(size.X, size.Y);
     }
 
+    private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
+
     private Vector3 CatCameraEye()
     {
         Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
         Vector3 wanted = target - _player.LookDirection * 2.7f + new Vector3(0f, 1.8f, 0f);
-        Vector3 last = target;
+        // Start a little way out and above: an eye left on the target itself has no direction to
+        // look in (the frame came out black with a step right behind the cat).
+        Vector3 last = target - _player.LookDirection * 0.3f + new Vector3(0f, 0.35f, 0f);
         for (int i = 1; i <= 12; i++)
         {
             Vector3 point = Vector3.Lerp(target, wanted, i / 12f);
-            if (point.Y < _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f || _ground.Solid(point)) break;
+            // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
+            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
+            if (clear - point.Y > CameraLift) break;
+            point.Y = MathF.Max(point.Y, clear);
+            if (_ground.Solid(point)) break;
             last = point;
         }
         return last;
