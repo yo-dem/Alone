@@ -142,6 +142,8 @@ non si ricava dal codice.
   alla dimensione precedente, era perfetto"): **l'altezza di 1,25 m è approvata, non cambiarla**. Ha chiesto
   anche che il personaggio **corra sempre, alla velocità massima** (via il doppio W), e di controllare il nuoto:
   a riposo restava tutto sott'acqua, ora galleggia con testa e spalle fuori (da giudicare).
+  Ha chiesto di vedere di più spada e piccone da dietro (braccio aperto di lato) e di togliere il mantello al
+  viandante (fatto: resta il cappuccio). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

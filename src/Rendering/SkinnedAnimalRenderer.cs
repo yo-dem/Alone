@@ -214,6 +214,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             bool skinned = nodes[node].TryGetProperty("skin", out _);
             int hung = Array.IndexOf(attached, node);
             if (!nodes[node].TryGetProperty("mesh", out var mesh) || !skinned && hung < 0) continue;
+            if (_names[node].EndsWith("_Cape")) continue; // (the adventurers go without their cape: the user asked, 11 October 2026)
             foreach (var primitive in meshes[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
             {
                 var attributes = primitive.GetProperty("attributes");
