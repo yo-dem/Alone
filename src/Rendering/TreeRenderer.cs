@@ -146,13 +146,13 @@ public sealed unsafe class TreeRenderer : IDisposable
     /// Draws the trees in view: <paramref name="look"/> is the view direction, the field of view
     /// vertical. <paramref name="floating"/>
     /// is told, before each variant, whether it floats on the water (<see cref="TreeModels.Floats"/>),
-    /// and <paramref name="bending"/> whether it leans away from the player (<see cref="TreeModels.Bends"/>).
+    /// and <paramref name="bending"/> which variant it is if it leans away from the player (<see cref="TreeModels.Bends"/>; -1 if not).
     /// </summary>
-    public void Draw(Vector3 look, float verticalFov, float aspect, Action<bool>? floating = null, Action<bool>? bending = null)
+    public void Draw(Vector3 look, float verticalFov, float aspect, Action<bool>? floating = null, Action<int>? bending = null)
     {
         bool floats = false, bends = false;
         floating?.Invoke(false);
-        bending?.Invoke(false);
+        bending?.Invoke(-1);
         // The horizontal half-angle of the view, widened as the view tilts (the frustum then
         // reaches farther to the sides at the ground); looking steeply up or down, everything.
         float pitch = MathF.Asin(Math.Clamp(look.Y, -1f, 1f));
@@ -175,7 +175,10 @@ public sealed unsafe class TreeRenderer : IDisposable
             if (batch.InstanceCount == 0) continue;
             if (TreeModels.Floats(v) != floats) floating?.Invoke(floats = !floats);
             // (Only the jointed plants round the player bend: the rest must not pay for it in the shader.)
-            if ((lod == JointLod && TreeModels.Bends(v)) != bends) bending?.Invoke(bends = !bends);
+            bool bendsNow = lod == JointLod && TreeModels.Bends(v);
+            if (bendsNow) bending?.Invoke(v);
+            else if (bends) bending?.Invoke(-1);
+            bends = bendsNow;
             // The near group, then each run of visible slices in one draw (the groups are contiguous).
             int runStart = 0, runEnd = batch.GroupStart[1];
             for (int s = 0; s < Sectors; s++)
@@ -192,7 +195,7 @@ public sealed unsafe class TreeRenderer : IDisposable
         }
         _drawingLod = -1;
         if (floats) floating?.Invoke(false);
-        if (bends) bending?.Invoke(false);
+        if (bends) bending?.Invoke(-1);
     }
 
     /// <summary>The trees near the camera, for the shadow map (same vertex layout, read by its instanced path).</summary>

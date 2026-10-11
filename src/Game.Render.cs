@@ -187,8 +187,14 @@ public sealed partial class Game
         var plantPath = PlantPath();
         _treeShader.Set("uPathCount", plantPath.Length);
         _treeShader.Set("uPath", plantPath);
+        _treeShader.Set("uPathSwing", _plantSwing.AsSpan(0, plantPath.Length));
         if (On("trees")) _trees.Draw(look, FieldOfView, (float)size.X / size.Y, floating: f => _treeShader.Set("uFloat", f ? 1f : 0f),
-            bending: b => _treeShader.Set("uBend", b ? 1f : 0f));
+            bending: v =>
+            {
+                _treeShader.Set("uBend", v >= 0 ? 1f : 0f);
+                // (Reeds stay down a moment and rise slowly; flowers spring up at once and sway.)
+                _treeShader.Set("uSpring", v >= 0 && v != TreeModels.VariantOf(TreeModels.Decoration.Reeds) ? 1f : 0f);
+            });
 
         // Grass blades are seen from both sides.
         _profiler.Section("erba");

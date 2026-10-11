@@ -168,6 +168,8 @@ non si ricava dal codice.
   affatto bene". **Ultimo tentativo concesso**: "se non va evitiamo che si spostino. Sarebbe però un vero
   peccato". Quinta versione: ogni stelo ruota attorno al piede (non si allunga) e fiore o spiga gli restano
   attaccati rigidi. Se non lo approva, togliere lo spostamento di fiori e canne (resta quello dell'erba).
+  Giudizio: "le canne vanno meglio" (tenerle così); i fiori invece devono richiudersi **senza inerzia** ma
+  **ondeggiando un po'**, "se no sembra strano". Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

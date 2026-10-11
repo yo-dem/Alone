@@ -841,6 +841,8 @@ public static class TerrainShaders
         uniform vec3 uWalker; // the player's feet
         uniform vec4 uPath[16]; // where the player just walked, and how far what was pushed over there is still down (1 to 0)
         uniform int uPathCount;
+        uniform float uPathSwing[16]; // the same places for what springs back (flowers): a sway that dies away, about nothing
+        uniform float uSpring; // 1 for flowers (uPathSwing), 0 for reeds (the strength in uPath)
         uniform vec3 uCameraPos;
         uniform float uWaterLevel;
         uniform sampler2D uSeaFloor;
@@ -876,7 +878,7 @@ public static class TerrainShaders
                     {
                         vec2 from = foot.xz - uPath[i].xz;
                         float gap = length(from);
-                        push += from / max(gap, 0.1) * (1.0 - smoothstep(0.15, 0.6, gap)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uPath[i].y))) * uPath[i].w;
+                        push += from / max(gap, 0.1) * (1.0 - smoothstep(0.15, 0.6, gap)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uPath[i].y))) * mix(uPath[i].w, uPathSwing[i], uSpring);
                     }
                     float pressed = length(push);
                     if (pressed > 0.001)

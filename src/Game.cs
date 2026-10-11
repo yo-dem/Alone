@@ -98,6 +98,10 @@ public sealed partial class Game : IDisposable
     // Flowers and reeds pushed over rise again sooner than the grass: down for PlantHold seconds,
     // up by PlantSeconds; the newest places of the same trail, as many as TreeVertex's uPath holds.
     private const float PlantHold = 0.35f, PlantSeconds = 1.7f;
+    // Flowers do not wait: let go, they spring back and sway about upright for a second, less and
+    // less (PlantSwing at first, dying away at PlantSwingFade a second, PlantSwingRate radians a second).
+    private const float PlantSwing = 0.8f, PlantSwingFade = 4f, PlantSwingRate = 12f;
+    private readonly float[] _plantSwing = new float[16];
     private readonly Vector4[] _plantPath = new Vector4[16];
     private ReadOnlySpan<Vector4> PlantPath()
     {
@@ -107,6 +111,7 @@ public sealed partial class Game : IDisposable
             float age = (float)(_time - _trail[i].Time);
             if (age >= PlantSeconds) break;
             float rising = Math.Clamp((age - PlantHold) / (PlantSeconds - PlantHold), 0f, 1f);
+            _plantSwing[count] = PlantSwing * MathF.Exp(-PlantSwingFade * age) * MathF.Cos(PlantSwingRate * age);
             _plantPath[count++] = new Vector4(_trail[i].At, 1f - rising * rising * (3f - 2f * rising));
         }
         return _plantPath.AsSpan(0, count);
