@@ -27,6 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
+    ("piccone: i colpi abbattono un albero e rompono un blocco, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
 
@@ -630,6 +631,53 @@ static class Checks
         Require(restored.Nearest(a, terrain, feet, 0.3f, out _), "il frutto non ricresce");
 
         static (float, float, int) Key(TreeInstance t) => (t.Position.X, t.Position.Z, t.Variant);
+    }
+
+    public static void PickaxeBreaks()
+    {
+        var terrain = new TerrainField(1337);
+        var blocks = new Blocks(terrain);
+        var trees = Grown(1337, out var center, terrain);
+        var debris = new Debris();
+        var hands = new Interaction(terrain, blocks, debris, new Fruits(), trees, new Vitals());
+        var near = new List<TreeInstance>();
+        trees.Near(center, 400f, near);
+        // A tree that gives wood, struck from two metres away at the height of the chest.
+        var tree = near.First(t => TreeModels.YieldOf(t.Variant, t.Scale) is { Amount.Resource: Resource.Wood, PickRadius: < 1f });
+        var from = tree.Position + new Vector3(2f, 0.8f, 0f);
+        var blow = new Hands(from, true, 0, from, from, from, -Vector3.UnitX);
+        Require(!hands.Blow(blow with { Look = Vector3.UnitX }), "un colpo a vuoto colpisce qualcosa");
+        int blowsTaken = 0;
+        var gone = new List<TreeInstance>();
+        for (; blowsTaken < 40; blowsTaken++)
+        {
+            Require(hands.Blow(blow with { Time = blowsTaken * 0.7 }), "il colpo non raggiunge l'albero");
+            gone.Clear();
+            trees.Near(tree.Position, 0.1f, gone);
+            if (gone.Count == 0) break;
+        }
+        Require(blowsTaken is >= 1 and < 12, $"l'albero non cade in pochi colpi ({blowsTaken + 1})");
+        Require(hands.TakeChanged() && debris.Save().Any(d => d.Resource == Resource.Wood), "l'albero abbattuto non lascia legno");
+
+        // A block: two blows for stone, and it gives itself back.
+        var at = new BlockPos((int)MathF.Floor(from.X) + 3, (int)MathF.Round(terrain.Height(from.X + 3.5f, from.Z) / Blocks.Step) + 2, (int)MathF.Floor(from.Z));
+        blocks.Add(at, Resource.Stone);
+        var facing = new Hands(from, true, 100, from, from, at.Center - new Vector3(2f, 0f, 0f), Vector3.UnitX);
+        Require(hands.Blow(facing) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
+        Require(hands.Blow(facing with { Time = 100.7 }) && blocks.At(at) is null, "la pietra non cede al secondo colpo");
+        Require(debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco rotto non lascia un cubetto");
+
+        // The cubes lying about fly into the bag of who stands by them.
+        var bag = new Inventory();
+        var ground = new Ground(terrain, blocks);
+        for (int i = 0; i < 240; i++) debris.Update(1f / 60f, ground, from + new Vector3(0f, 0f, 500f), bag); // (they settle first)
+        var lying = debris.Save()[0];
+        int picked = 0;
+        for (int i = 0; i < 600 && picked == 0; i++) picked += debris.Update(1f / 60f, ground, new Vector3(lying.X, lying.Y - 1f, lying.Z), bag);
+        Require(picked > 0 && bag[0] is { Count: > 0 }, "i cubetti non entrano nelle caselle");
+        var copy = new Inventory();
+        copy.Load(bag.Save());
+        Require(Enumerable.Range(0, Inventory.SlotCount).All(i => copy[i] == bag[i]), "la borsa salvata non torna uguale");
     }
 
     public static void GroundForaging()

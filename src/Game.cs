@@ -50,6 +50,19 @@ public sealed partial class Game : IDisposable
     private int _hero; // (which of SkinnedAnimalRenderer.Heroes)
     // What the character carries, the sword's model, and the view: from behind or through its eyes.
     private readonly Carried _carried = new();
+    private readonly Inventory _inventory = new();
+    // The inventory (a column of slots on the left) shows when something goes into the bag, stays in
+    // place while the player stands still or potters about, and slides out of the screen to the left
+    // (over InventoryOutSeconds) once they have plainly been on the run for InventoryRunDelay seconds
+    // (faster than RunningSpeed). It comes in over InventoryInSeconds; _inventoryShown goes from 0
+    // (out) to 1 (in place), springing past its place on the way in (see DrawHud).
+    private const float InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
+    private const float InventoryRunDelay = 2f, RunningSpeed = 3f;
+    private double _notRunningAt; // when the player was last not running, or the inventory opened
+    private bool _inventoryOpen;
+    private float _inventoryShown;
+    private bool _inventoryEntering;
+    private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
     private StaticModel _sword = null!, _pickaxe = null!;
     private bool _firstPerson;
     private float _wheel;
@@ -178,6 +191,8 @@ public sealed partial class Game : IDisposable
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Carried);
+        if (_save.Slots is { } slots) _inventory.Load(slots);
+        _inventoryOpen = true; // (in place at the start, until the player runs off)
         _firstPerson = _save.Options.FirstPerson;
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
         // Debug (ALONE_VIEW=first or third, ALONE_HAND=empty or pickaxe): the view and the hand for this run, whatever was saved.
@@ -315,10 +330,9 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
         System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
     private bool _autoAte;
-    // Debug (ALONE_STRIKE=10): one click of the left button at 10 s, to photograph a blow.
+    // Debug (ALONE_STRIKE=10): the left button held from 10 s on, to photograph the blows.
     private static readonly double AutoStrikeAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_STRIKE"),
         System.Globalization.CultureInfo.InvariantCulture, out double strikeAt) ? strikeAt : double.PositiveInfinity;
-    private bool _autoStruck;
     // Debug (ALONE_JUMP=seconds): at that moment, a press of the jump key (to film the jump).
     private static readonly double AutoJumpAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_JUMP"),
         System.Globalization.CultureInfo.InvariantCulture, out double jumpAt) ? jumpAt : double.MaxValue;
@@ -458,6 +472,7 @@ public sealed partial class Game : IDisposable
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _fruits.Load(world.PickedFruit);
+        _debris.Load(world.Drops);
     }
 
     /// <summary>
@@ -516,6 +531,7 @@ public sealed partial class Game : IDisposable
     {
         _save.Vitals = _vitals.Save();
         _save.Carried = _carried.Save();
+        _save.Slots = _inventory.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
         _save.World = !_save.Options.SaveWorld ? null : new WorldSave
         {
@@ -525,6 +541,7 @@ public sealed partial class Game : IDisposable
             PlantedGrass = _blocks.SavePlanted(),
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
+            Drops = _debris.Save(),
             PickedFruit = _fruits.Save(),
         };
         SaveGame.Write(_save);
@@ -589,6 +606,12 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
+        else if (_cat.StrikeProgress >= 0f)
+        {
+            // Standing to strike, it turns to where the player looks: there the blow lands.
+            float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-14f * dt));
+        }
         else if (_hands.EatingAt is { } fruitAt && Vector2.DistanceSquared(new Vector2(fruitAt.X, fruitAt.Z), new Vector2(_player.Position.X, _player.Position.Z)) > 0.01f)
         {
             // Standing to eat, it turns its nose to the fruit.
@@ -614,11 +637,15 @@ public sealed partial class Game : IDisposable
         _pigs.Update(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateRipples();
-        if (!_autoStruck && _time > AutoStrikeAt)
-        {
-            _autoStruck = true;
-            Strike();
-        }
+        // The left button held keeps the blows coming; each blow of the pickaxe lands at
+        // PickaxeLandsAt of its way, on what stands before the character.
+        bool striking = playing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
+        _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
+        if (striking) Strike();
+        float strike = _cat.StrikeProgress;
+        if (_carried.Held == Weapon.Pickaxe && _strikeWas < PickaxeLandsAt && strike >= PickaxeLandsAt && _strikeWas >= 0f)
+            _hands.Blow(HandsNow(playing));
+        _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
             _autoAte = true;
@@ -637,7 +664,17 @@ public sealed partial class Game : IDisposable
             _ateSeen = _hands.AteAt;
             _cat.Gesture(positive: true);
         }
-        _debris.Update(dt, _ground);
+        if (_debris.Update(dt, _ground, _player.Position, _inventory) > 0)
+        {
+            _dirty = true;
+            ShowInventory();
+        }
+        if (new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() < RunningSpeed) _notRunningAt = _time;
+        if (_time - _notRunningAt >= InventoryRunDelay) _inventoryOpen = false;
+        _inventoryEntering = _inventoryOpen;
+        _inventoryShown = _inventoryOpen
+            ? MathF.Min(1f, _inventoryShown + dt / InventoryInSeconds)
+            : MathF.Max(0f, _inventoryShown - dt / InventoryOutSeconds);
         _blocks.UpdateSpires(_player.Position);
         _blockRenderer.Update(_blocks);
         _blockRenderer.UpdateFar(_player.Eye, _blocks, _terrainField);
@@ -661,13 +698,20 @@ public sealed partial class Game : IDisposable
         {
             // Through the eyes, the food is held up where the hand shows and eaten just under the view.
             var eye = ViewEye();
-            return new(_player.Position, playing, _time, FirstPersonHand(eye).Translation + new Vector3(0f, 0.09f, 0f), eye + _player.LookDirection * 0.3f - new Vector3(0f, 0.12f, 0f));
+            return new(_player.Position, playing, _time, FirstPersonHand(eye).Translation + new Vector3(0f, 0.09f, 0f), eye + _player.LookDirection * 0.3f - new Vector3(0f, 0.12f, 0f), eye, _player.LookDirection);
         }
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", _player.VisualPosition, _catHeading).Translation;
         Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
-        return new(_player.Position, playing, _time, hand, mouth);
+        // From behind, a blow goes from the chest the way the player looks, never steeply down
+        // (the camera looks down on the character) so that it reaches what stands ahead.
+        Vector3 look = _player.LookDirection;
+        float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
+        look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
+        return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
     }
+
+    private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>What shows in the hand (the sword, the pickaxe), unless the hand is empty or busy with food.</summary>
     private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _carried.Held switch
@@ -678,17 +722,27 @@ public sealed partial class Game : IDisposable
     };
 
     /// <summary>
-    /// The left button: a slash of the sword or a blow of the pickaxe (for now only the gesture: it
-    /// hits nothing), unless the hand is empty or busy with food.
+    /// The left button: a slash of the sword (only the gesture: it hits nothing) or a blow of the
+    /// pickaxe (it breaks trees and blocks: <see cref="Interaction.Blow"/>), unless the hand is
+    /// empty or busy with food. Held, the blows follow one another.
     /// </summary>
     private void Strike()
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
         if (_carried.Held == Weapon.Sword) _cat.Strike("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.8f);
-        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike("Pickaxing", 0f, PickaxeBlowEnd, 1.25f); // (one blow of the clip's two)
+        // (The clip brings the pickaxe down, leaves it there a second and lifts it again, every
+        // PickaxeLoop seconds: a blow here is the lift and the fall, without the wait.)
+        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike("Pickaxing", 1.2f, 0.27f, PickaxeSeconds, PickaxeLoop);
     }
 
-    private const float PickaxeBlowEnd = 1.8667f;
+    private const float PickaxeLoop = 1.8667f, PickaxeSeconds = 0.7f;
+    private const float PickaxeLandsAt = 0.9f; // how far through a blow the point comes down
+
+    private void ShowInventory()
+    {
+        _inventoryOpen = true;
+        _notRunningAt = _time;
+    }
 
     private void SetFirstPerson(bool on)
     {
@@ -791,7 +845,6 @@ public sealed partial class Game : IDisposable
             SetMouseCaptured(true);
             return;
         }
-        if (button == MouseButton.Left) Strike();
     }
 
     // Debug (ALONE_SCROLL_LOG=1): every scroll event to the console (time, x, y), to see what a wheel or trackpad sends.
@@ -817,6 +870,7 @@ public sealed partial class Game : IDisposable
         _wheel -= steps;
         _carried.Scroll(Math.Sign(steps)); // (wheel up: the next one; the other way round until 11 October 2026)
         _carriedShownUntil = _time + CarriedShownSeconds;
+        ShowInventory();
         _dirty = true;
     }
 
@@ -903,6 +957,7 @@ public sealed partial class Game : IDisposable
         _save.World = null;
         _vitals.Reset();
         _carried.Load(null);
+        _inventory.Clear();
         BuildWorld();
         Respawn();
         _menu.Close();

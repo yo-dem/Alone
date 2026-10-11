@@ -121,6 +121,12 @@ non si ricava dal codice.
   il **tasto sinistro** agita la spada "a mo' di colpire" o dà colpi col piccone; **a mani nude si corre
   sensibilmente più veloce**. Il piccone (KayKit RPG Tools Bits) è posseduto dall'inizio "per ora". I colpi sono
   solo un gesto: cosa colpiscano (nemici? rocce?) non è stato deciso, chiedere prima. Fatto, non ancora giudicato.
+  Poi, lo stesso giorno: tenere premuto il tasto sinistro continua a menare fendenti o picconare; "i
+  picconamenti sugli alberi o sui pinnacoli devono distruggere i blocchi come accadeva prima" e "ripristiniamo
+  quindi anche il menu laterale con i blocchi". Torna quindi (cambia la decisione del 10 ottobre "niente più
+  inventario"): il piccone abbatte alberi e rompe blocchi, i cubetti si raccolgono, la colonna di caselle a
+  sinistra li mostra. Non richiesti e quindi non rimessi: posare blocchi, strappare erba e canne, semi. La spada
+  resta un gesto. Fatto, non ancora giudicato.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
