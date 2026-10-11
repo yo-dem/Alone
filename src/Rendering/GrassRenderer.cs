@@ -204,7 +204,8 @@ public sealed unsafe class GrassRenderer : IDisposable
     // (As many as GrassVertex's arrays hold: the player, the trail it left, a few chickens.)
     private readonly Vector3[] _interactors = new Vector3[16];
     private readonly float[] _interactionRadii = new float[16], _interactionStrength = new float[16];
-    private const float PlayerRadius = 1.7f, TrailRadius = 1.1f;
+    // (No wider than the body brushes: grass that parted before the player reached it looked wrong.)
+    private const float PlayerRadius = 0.8f, TrailRadius = 0.65f;
     private const int MaxTrailPerTile = 11;
 
     /// <param name="trail">Where the player walked lately, newest last: the place and how flat the grass still lies there (1 to 0).</param>

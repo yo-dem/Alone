@@ -857,13 +857,14 @@ public static class TerrainShaders
             vec3 world = treeWorld(aPos, aSway, aInstance, aScale, uTime, 1.0);
             if (uBend > 0.5)
             {
-                // The whole plant leans from its foot, more the higher up, and springs back at once.
-                vec2 away = aInstance.xz - uWalker.xz;
+                // Only what the body touches moves: each stem is brushed aside where the walker is
+                // (not the whole clump, and not before it is reached), bending from its foot, the
+                // top the most, and springs back as soon as the walker has passed.
+                vec2 away = world.xz - uWalker.xz;
                 float d = length(away);
-                float contact = (1.0 - smoothstep(0.2, 1.4, d)) * (1.0 - smoothstep(0.5, 1.5, abs(aInstance.y - uWalker.y)));
-                float up = clamp(world.y - aInstance.y, 0.0, 1.6);
-                world.xz += away / max(d, 0.1) * contact * up * 0.7;
-                world.y -= contact * up * 0.3;
+                float contact = (1.0 - smoothstep(0.15, 0.6, d)) * (1.0 - smoothstep(0.5, 1.5, abs(aInstance.y - uWalker.y)));
+                float up = clamp(world.y - aInstance.y, 0.0, 1.2);
+                world.xz += away / max(d, 0.1) * contact * up * up * 0.45;
             }
             if (uFloat > 0.5)
             {

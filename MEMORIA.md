@@ -155,6 +155,9 @@ non si ricava dal codice.
   muova "le gambine" e stia col corpo più in avanti: fatto (gambe a rana, busto inclinato), da giudicare.
   Erba al passaggio: l'ha voluta più spostata e che torni su "con un po' di ritardo lasciando un piccolo
   sentiero per un po'"; fiori e canne si spostano anche loro "ma tornano su subito". Fatto, da giudicare.
+  La prima versione **non andava**: erba e fiori si spostavano "preventivamente" (raggio troppo largo) e il
+  movimento dei fiori era "innaturale" (tutto il ciuffo inclinato dalla base). Regola: **lo spostamento avviene
+  mentre si passa, non prima**: solo ciò che il corpo tocca. Rifatto così, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

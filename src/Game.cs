@@ -81,7 +81,7 @@ public sealed partial class Game : IDisposable
     private const float OrbitPitchLimit = 1.45f;
     // The path left in the grass: where the player walked (a place every TrailStep metres), each
     // lying flat for TrailHold seconds and then rising again until TrailSeconds have passed.
-    private const float TrailStep = 0.9f, TrailHold = 1.5f, TrailSeconds = 7f;
+    private const float TrailStep = 0.7f, TrailHold = 1.5f, TrailSeconds = 7f;
     private readonly List<(Vector3 At, double Time)> _trail = new();
     private readonly List<Vector4> _trailNow = new();
     private List<Vector4> GrassTrail()
