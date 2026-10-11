@@ -188,14 +188,16 @@ public static class TreeModels
         (Decoration.Lotus or Decoration.Palm or Decoration.TallPalm or Decoration.ShortPalm);
 
     /// <summary>
-    /// The joints of a plant that bends (<see cref="Bends"/>), found in its finished mesh: three
+    /// The stems of a plant that bends (<see cref="Bends"/>), found in its finished mesh: three
     /// numbers a vertex (TreeVertex's aStem), the foot its stem grows from (x, z, as the mesh lies)
-    /// and how far it follows when the stem is pushed over (nothing at the foot, the most at the
-    /// top, by the square of the height, times the stem's height up to <see cref="StemReach"/>).
-    /// Every vertex of one stem, its leaves and its flower shares the foot, so the stem leans as
-    /// one thing and the flower rides it whole instead of being pulled out of shape. Stems are told
-    /// apart as the parts of the mesh that touch (within <see cref="StemJoin"/>) above
-    /// <see cref="StemClear"/> over the ground: clumps that share a crown at the ground still part.
+    /// and how far it turns round that foot when the stem is pushed over (nothing at the ground,
+    /// the most at the top; less for tall plants, <see cref="StemTall"/>, which part at the height
+    /// of who walks through rather than lie down). A stem is what rises from the ground in one
+    /// piece (the triangles that share corners, above <see cref="StemClear"/>: clumps that share a
+    /// crown at the ground still part). What does not reach the ground (a flower's head, the spike
+    /// of a reed, a leaf along the stem) belongs to the stem nearest to it and turns with it as one
+    /// rigid thing, all its vertices by the same angle: it never comes away from its stem nor
+    /// changes shape.
     /// </summary>
     public static float[] Stems(float[] mesh)
     {
@@ -214,7 +216,7 @@ public static class TreeModels
             if (a != b) parent[a] = b;
         }
 
-        // Vertices above the ground that lie together are one stem; so are the corners of a triangle.
+        // The pieces: corners that coincide (a mesh of separate triangles), and the corners of a triangle.
         var cells = new Dictionary<(int, int, int), List<int>>();
         static (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / StemJoin), (int)MathF.Floor(p.Y / StemJoin), (int)MathF.Floor(p.Z / StemJoin));
         for (int i = 0; i < count; i++)
@@ -240,19 +242,11 @@ public static class TreeModels
             if (At(i).Y >= StemClear && At(j).Y >= StemClear) Join(i, j);
         }
 
-        // Each stem's top, and its foot: the lowest corner of a triangle that reaches down from it
-        // to the ground (or, for want of one, its own lowest vertex).
-        var top = new float[count];
+        // The pieces that stand on the ground are the stems: their foot is the lowest corner of a
+        // triangle that reaches down from them.
         var foot = new Vector3[count];
+        var grounded = new bool[count];
         for (int i = 0; i < count; i++) foot[i] = new Vector3(0f, float.MaxValue, 0f);
-        for (int i = 0; i < count; i++)
-        {
-            var p = At(i);
-            if (p.Y < StemClear) continue;
-            int root = Find(i);
-            top[root] = MathF.Max(top[root], p.Y);
-            if (p.Y < foot[root].Y) foot[root] = p;
-        }
         for (int t = 0; t + 2 < count; t += 3)
         for (int a = 0; a < 3; a++)
         {
@@ -262,8 +256,54 @@ public static class TreeModels
             for (int b = 1; b < 3; b++)
             {
                 var low = At(t + (a + b) % 3);
-                if (low.Y < StemClear && low.Y < foot[root].Y) foot[root] = low;
+                if (low.Y >= StemClear) continue;
+                grounded[root] = true;
+                if (low.Y < foot[root].Y) foot[root] = low;
             }
+        }
+        var onStems = new List<int>();
+        for (int i = 0; i < count; i++)
+            if (At(i).Y >= StemClear && grounded[Find(i)]) onStems.Add(i);
+
+        // The rest hangs in the air: each such piece goes with the stem nearest to its lowest
+        // point, and remembers its middle, by whose height the whole of it will turn.
+        var lowest = new Dictionary<int, int>();
+        var middle = new Dictionary<int, (float Sum, int Count)>();
+        for (int i = 0; i < count; i++)
+        {
+            var p = At(i);
+            if (p.Y < StemClear) continue;
+            int root = Find(i);
+            if (grounded[root]) continue;
+            if (!lowest.TryGetValue(root, out int low) || p.Y < At(low).Y) lowest[root] = i;
+            var (sum, n) = middle.GetValueOrDefault(root);
+            middle[root] = (sum + p.Y, n + 1);
+        }
+        var stemOf = new Dictionary<int, int>();
+        foreach (var (root, low) in lowest)
+        {
+            int nearest = -1;
+            float best = float.MaxValue;
+            var p = At(low);
+            foreach (int j in onStems)
+            {
+                float d = Vector3.DistanceSquared(p, At(j));
+                if (d < best) (best, nearest) = (d, j);
+            }
+            // (A plant with nothing standing on the ground: the piece is its own stem, from its lowest point.)
+            if (nearest < 0) foot[root] = p with { Y = 0f };
+            else stemOf[root] = Find(nearest);
+        }
+
+        // How high each stem reaches, with what hangs on it.
+        var top = new float[count];
+        for (int i = 0; i < count; i++)
+        {
+            var p = At(i);
+            if (p.Y < StemClear) continue;
+            int root = Find(i);
+            if (stemOf.TryGetValue(root, out int stem)) root = stem;
+            top[root] = MathF.Max(top[root], p.Y);
         }
 
         var stems = new float[count * 3];
@@ -271,22 +311,24 @@ public static class TreeModels
         {
             var p = At(i);
             if (p.Y < StemClear) continue; // (at the ground nothing moves)
-            int root = Find(i);
-            float height = MathF.Max(top[root], 1e-3f), share = Math.Clamp(p.Y / height, 0f, 1f);
+            int piece = Find(i), root = stemOf.GetValueOrDefault(piece, piece);
+            float height = MathF.Max(top[root], 1e-3f);
+            // (A piece in the air turns by the height of its middle, the same for all of it.)
+            float y = grounded[piece] ? p.Y : middle[piece].Sum / middle[piece].Count;
             stems[i * 3] = foot[root].X;
             stems[i * 3 + 1] = foot[root].Z;
-            stems[i * 3 + 2] = share * share * MathF.Min(height, StemReach);
+            stems[i * 3 + 2] = MathF.Max(Math.Clamp(y / height, 0f, 1f) * MathF.Min(1f, StemTall / height), 1e-4f);
         }
         return stems;
     }
 
-    private const float StemJoin = 0.035f, StemClear = 0.1f, StemReach = 1.2f;
+    // (StemJoin only welds corners that coincide; StemTall: plants taller than this, as the mesh lies, turn less.)
+    private const float StemJoin = 0.004f, StemClear = 0.1f, StemTall = 0.9f;
 
     /// <summary>
     /// A plant's mesh with joints along its stems: every edge that rises more than
     /// <see cref="StemPiece"/> (a sixth of the plant's height, or 18 cm) is cut in two (again and again), so a stem modelled as one long
-    /// piece can curve when it is pushed over, and the leaves and florets along it (which follow by
-    /// their own height, <see cref="Stems"/>) stay on it. An edge is cut at its middle whichever
+    /// piece can curve when it is pushed over (it turns round its foot more the higher up, <see cref="Stems"/>). An edge is cut at its middle whichever
     /// triangle it belongs to, so no gaps open. It is several times the size of the plain mesh:
     /// only the few plants round the player are drawn with it (TreeRenderer's JointLod).
     /// </summary>

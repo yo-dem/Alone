@@ -714,7 +714,7 @@ static class Checks
             for (int i = 0; i < count; i++)
             {
                 float y = mesh[i * TreeModels.FloatsPerVertex + 1], follows = stems[i * 3 + 2];
-                Require(follows >= 0f && follows <= 1.2001f && (y >= 0.1f || follows == 0f), $"variante {v}: un vertice segue lo stelo di {follows} a quota {y}");
+                Require(follows >= 0f && follows <= 1.0001f && (y >= 0.1f || follows == 0f), $"variante {v}: un vertice segue lo stelo di {follows} a quota {y}");
                 if (follows > 0f) feet.Add((stems[i * 3], stems[i * 3 + 1]));
                 most = MathF.Max(most, follows);
             }

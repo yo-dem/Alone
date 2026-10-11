@@ -164,6 +164,10 @@ non si ricava dal codice.
   Dal suo screenshot (lupini): "non ci sono giunti e lo stelo rigido piegato non si lega più bene ai fiori";
   e dopo il passaggio i fiori devono avere "una certa inerzia a risalire, un po' come l'erba". Quarta versione:
   steli tagliati in più pezzi che si incurvano, risalita ritardata (circa un secondo e mezzo). Da giudicare.
+  Quarta versione: canne quasi bene "se non fosse per la parte del fiore che si sposta", fiori "non vanno
+  affatto bene". **Ultimo tentativo concesso**: "se non va evitiamo che si spostino. Sarebbe però un vero
+  peccato". Quinta versione: ogni stelo ruota attorno al piede (non si allunga) e fiore o spiga gli restano
+  attaccati rigidi. Se non lo approva, togliere lo spostamento di fiori e canne (resta quello dell'erba).
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

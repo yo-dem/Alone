@@ -860,12 +860,12 @@ public static class TerrainShaders
             vec3 world = treeWorld(aPos, aSway, aInstance, aScale, uTime, 1.0);
             if (uBend > 0.5 && aStem.z > 0.0)
             {
-                // Only the stems the body touches move, and not before it reaches them: each leans
-                // away from the walker round its own foot, as one thing (its leaves and its flower
-                // ride it whole: every vertex of a stem is moved the same way, further the higher
-                // up), and springs back as soon as the walker has passed.
-                // The stem curves (the mesh has joints along it: TreeModels.Jointed), and takes a
-                // moment to rise again: the places just walked on (uPath) still hold it down.
+                // A stem the walker touches turns round its own foot, away from the walker: the
+                // higher up the further (it curves: the mesh has joints along it, TreeModels.Jointed),
+                // keeping its length, and what grows on it (leaves, the flower) turns with it whole
+                // (TreeModels.Stems gives each vertex its stem's foot and its share of the turn).
+                // Not before it is reached, and it takes a moment to rise again: the places just
+                // walked on (uPath) still hold it down.
                 vec3 foot = aInstance.xyz + treeRotate(vec3(aStem.x, 0.0, aStem.y) * aScale, aInstance.w);
                 vec2 away = foot.xz - uWalker.xz;
                 if (dot(away, away) < 196.0)
@@ -878,11 +878,18 @@ public static class TerrainShaders
                         float gap = length(from);
                         push += from / max(gap, 0.1) * (1.0 - smoothstep(0.15, 0.6, gap)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uPath[i].y))) * uPath[i].w;
                     }
-                    float pressed = min(length(push), 1.0);
-                    push *= pressed / max(length(push), 1e-4);
-                    float reach = aStem.z * aScale;
-                    world.xz += push * reach * 0.5;
-                    world.y -= pressed * reach * 0.15;
+                    float pressed = length(push);
+                    if (pressed > 0.001)
+                    {
+                        vec2 dir = push / pressed;
+                        float angle = min(pressed, 1.0) * 0.7 * aStem.z;
+                        float c = cos(angle), s = sin(angle);
+                        vec3 rel = world - foot;
+                        float along = dot(rel.xz, dir);
+                        rel.xz += dir * (along * c + rel.y * s - along);
+                        rel.y = rel.y * c - along * s;
+                        world = foot + rel;
+                    }
                 }
             }
             if (uFloat > 0.5)
