@@ -74,10 +74,14 @@ public sealed partial class Game : IDisposable
     {
         get
         {
-            float yaw = _player.Yaw + _orbitYaw, pitch = Math.Clamp(_player.Pitch + _orbitPitch, -OrbitPitchLimit, OrbitPitchLimit);
+            // (Up to CameraPitchStop: looking higher than that no longer moves the camera, it tilts the view.)
+            float yaw = _player.Yaw + _orbitYaw, pitch = MathF.Min(CameraPitch, CameraPitchStop);
             return new(MathF.Cos(pitch) * MathF.Cos(yaw), MathF.Sin(pitch), MathF.Cos(pitch) * MathF.Sin(yaw));
         }
     }
+    /// <summary>How high the player looks (radians), the free look counted in.</summary>
+    private float CameraPitch => Math.Clamp(_player.Pitch + _orbitPitch, -OrbitPitchLimit, OrbitPitchLimit);
+    private const float CameraPitchStop = 0.35f;
     private const float OrbitPitchLimit = 1.45f;
     // The path left in the grass: where the player walked (a place every TrailStep metres), each
     // lying flat for TrailHold seconds and then rising again until TrailSeconds have passed.

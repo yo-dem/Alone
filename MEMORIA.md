@@ -190,6 +190,8 @@ non si ricava dal codice.
   **il personaggio resta sempre opaco**.
   Regola sua sulla telecamera: **deve essere immune ai cambi di livello del terreno** (guardando in alto
   saltava sugli scalini): ora segue la superficie liscia del terreno, non i gradini.
+  E la salita verso il cielo era troppo sensibile ("troppo facilmente a guardare le stelle quando voglio solo
+  guardare il gioco o l'orizzonte"): ora oltre una certa inclinazione la visuale sale uno a uno col mouse.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

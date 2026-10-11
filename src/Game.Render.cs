@@ -109,13 +109,18 @@ public sealed partial class Game
         if (size.X == 0 || size.Y == 0) return; // minimised
 
         var eye = ViewEye();
-        // The view aims at the character. Only when the player looks up (LookingUp) does it turn
-        // toward where they look instead: the camera cannot go under the ground to look up at the
-        // character, so from there the view itself rises to the sky. (Taking the player's own
-        // direction whenever it was the higher one, as first done, raised the ordinary view too:
-        // the camera sits above the line of sight, so the character was cut off at the bottom.)
+        // The view aims at the character. Looking up, the camera first swings down behind it, as
+        // ever; past CameraPitchStop it stays where it is and the view itself tilts up, by exactly as
+        // much as the player looks higher: the same feel of the mouse all the way to the sky. (A
+        // first version turned the view toward the sky over a narrow range, some sixty degrees for
+        // twenty of the mouse: a small move upward left the horizon for the stars.)
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
-        if (CameraLook.Y > look.Y) look = Vector3.Normalize(Vector3.Lerp(look, CameraLook, LookingUp));
+        if (CameraPitch > CameraPitchStop)
+        {
+            float tilt = MathF.Min(MathF.Asin(Math.Clamp(look.Y, -1f, 1f)) + CameraPitch - CameraPitchStop, 1.5f);
+            float yaw = MathF.Atan2(look.Z, look.X);
+            look = new Vector3(MathF.Cos(tilt) * MathF.Cos(yaw), MathF.Sin(tilt), MathF.Cos(tilt) * MathF.Sin(yaw));
+        }
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
@@ -367,17 +372,6 @@ public sealed partial class Game
     private Vector3 ViewEye() => CatCameraEye();
 
     private const float GroundSmoothClear = 0.85f;
-    private const float LookUpFrom = 0.12f, LookUpFull = 0.5f;
-    /// <summary>How far the view is turned up toward the sky, 0 (level or down) to 1 (LookUpFull radians up or more).</summary>
-    private float LookingUp
-    {
-        get
-        {
-            float up = MathF.Asin(Math.Clamp(CameraLook.Y, -1f, 1f));
-            float t = Math.Clamp((up - LookUpFrom) / (LookUpFull - LookUpFrom), 0f, 1f);
-            return t * t * (3f - 2f * t);
-        }
-    }
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
     private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
