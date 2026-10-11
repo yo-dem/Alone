@@ -188,6 +188,8 @@ non si ricava dal codice.
   "Non riesco più a vedere il cielo e le galassie": guardando in alto da dietro il personaggio la visuale ora
   sale verso il cielo. La trasparenza del personaggio, chiesta da lui, l'ha poi fatta togliere ("non serve"):
   **il personaggio resta sempre opaco**.
+  Regola sua sulla telecamera: **deve essere immune ai cambi di livello del terreno** (guardando in alto
+  saltava sugli scalini): ora segue la superficie liscia del terreno, non i gradini.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

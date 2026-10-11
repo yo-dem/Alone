@@ -366,6 +366,7 @@ public sealed partial class Game
     /// <summary>Where the world is seen from: behind the character.</summary>
     private Vector3 ViewEye() => CatCameraEye();
 
+    private const float GroundSmoothClear = 0.85f;
     private const float LookUpFrom = 0.12f, LookUpFull = 0.5f;
     /// <summary>How far the view is turned up toward the sky, 0 (level or down) to 1 (LookUpFull radians up or more).</summary>
     private float LookingUp
@@ -393,10 +394,13 @@ public sealed partial class Game
         {
             Vector3 point = Vector3.Lerp(target, wanted, i / (float)samples);
             // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
-            // (Looking up, it keeps a little higher over the ground: out of the thick of the grass.)
-            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f + 0.6f * LookingUp;
+            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
             if (clear - point.Y > CameraLift) break;
-            point.Y = MathF.Max(point.Y, clear);
+            // The camera must not feel the steps of the ground: it keeps over the smooth surface the
+            // tiles are cut from (GroundSmoothClear above it clears their half-metre steps, and the
+            // thick of the grass), which has no edges to jump at; the stepped ground itself counts
+            // only where it still stands higher (a steep bank, blocks).
+            point.Y = MathF.Max(point.Y, MathF.Max(clear, _terrainField.SmoothHeight(point.X, point.Z) + GroundSmoothClear));
             if (_ground.Solid(point)) break;
             last = point;
         }
