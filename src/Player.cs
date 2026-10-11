@@ -23,6 +23,7 @@ public sealed class Player
     private const float WalkSpeed = 3f;
     private const float SneakSpeed = 0.9f;
     private const float SprintSpeed = 5.5f;
+    private const float DashFactor = 1.45f; // the sprint (two taps of W, while the breath lasts) over the ordinary run
     private const float EmptyHandedSprintSpeed = 7.5f; // with nothing in the hand the run is plainly faster
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;
@@ -80,6 +81,8 @@ public sealed class Player
     public bool Flying;
     /// <summary>Nothing is held (no sword, no pickaxe): the sprint on foot is faster.</summary>
     public bool EmptyHanded;
+    /// <summary>Sprinting: on foot the run is <see cref="DashFactor"/> times faster.</summary>
+    public bool Dash;
     public bool OnGround { get; private set; }
     public bool Sneaking { get; private set; }
     public bool Swimming { get; private set; }
@@ -196,7 +199,7 @@ public sealed class Player
         }
         else
         {
-            float speed = Sneaking ? SneakSpeed : sprint ? (EmptyHanded ? EmptyHandedSprintSpeed : SprintSpeed) : WalkSpeed;
+            float speed = Sneaking ? SneakSpeed : sprint ? (EmptyHanded ? EmptyHandedSprintSpeed : SprintSpeed) * (Dash ? DashFactor : 1f) : WalkSpeed;
             var target = wish * speed;
             // A hop once begun is carried through: letting go of the keys must not drop the cat at the foot of the step.
             if (_autoHopping && wish == Vector3.Zero) target = _hopDirection * StepHopCarrySpeed;

@@ -177,6 +177,9 @@ non si ricava dal codice.
   Precisazione sua (avevo capito il contrario): l'aiuto alla mira vicino a un albero "deve essere alto", e
   **mentre si piccona, girare il mouse non interrompe**: il personaggio continua a colpire l'albero e la
   visuale girata "fa vedere solo il profilo". Fatto così.
+  Scatto (11 ottobre 2026, sua richiesta): doppio W aumenta la velocità, con una **barra di scatto** che,
+  esaurita, fa tornare alla corsa normale; risale da sola lentamente e **mangiando torna subito al massimo**.
+  Fatto, da giudicare (durata 6 s, ricarica 30 s, velocità ×1,45: numeri miei).
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

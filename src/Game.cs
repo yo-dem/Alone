@@ -133,6 +133,9 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_SWIM=2): the swimming strokes at that speed wherever the character is, to see them out of the water.
     private static readonly float? TestSwim = float.TryParse(Environment.GetEnvironmentVariable("ALONE_SWIM"),
         System.Globalization.CultureInfo.InvariantCulture, out float testSwim) ? testSwim : null;
+    private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
+    private double _lastForwardTap = double.NegativeInfinity;
+    private bool _dashing; // latched by double-tapping W, until W is released or the breath runs out
     private Matrix4x4 _viewProjection; // of the frame being drawn (the HUD places the tree's bar with it)
     private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
     // Changing what is held is a gesture: the hand goes back over the shoulder with the old thing,
@@ -286,6 +289,8 @@ public sealed partial class Game : IDisposable
             _carriedShownUntil = 30; // (and the list of what can be held, to look at it)
         }
         _shown = _carried.Held;
+        // Debug (ALONE_STAMINA=0.4): start short of breath, to see the sprint's bar.
+        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_STAMINA"), System.Globalization.CultureInfo.InvariantCulture, out float breath)) _vitals.Tire(breath);
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
             _vitals.Load(new VitalsSave(health));
@@ -652,6 +657,10 @@ public sealed partial class Game : IDisposable
         }
 
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
+        // The sprint: two quick taps of W, kept while W is held and there is breath left (Vitals.Stamina).
+        if (move.Y <= 0 || sneak || !playing) _dashing = false;
+        _player.Dash = _vitals.Sprint(dt, _dashing && !_player.Swimming && !_player.Flying);
+        if (!_player.Dash) _dashing = false;
 
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
@@ -908,6 +917,10 @@ public sealed partial class Game : IDisposable
         }
         switch (key)
         {
+            case Key.W when _mouseCaptured:
+                if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
+                _lastForwardTap = _time;
+                break;
             case Key.Number2: // rain on / off; pressed twice quickly: a storm with lightning
                 if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
                 _lastRainTap = _time;

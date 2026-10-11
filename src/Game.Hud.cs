@@ -146,6 +146,13 @@ public sealed partial class Game
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
+        // The breath for sprinting: a thin bar under the health, there only while it is not full.
+        if (_vitals.Stamina < 0.999f)
+        {
+            float barW = 36 * s, barH = 3 * s, barX0 = width - 46 * s, barY0 = 24 * s;
+            _hud.Rect(barX0 - s, barY0 - s, barW + 2 * s, barH + 2 * s, new Vector4(0.08f, 0.05f, 0.14f, 0.6f));
+            _hud.Rect(barX0, barY0, barW * _vitals.Stamina, barH, new Vector4(0.45f, 0.95f, 0.9f, 0.95f));
+        }
 
         // What can be held, for a moment after the wheel turned: the empty hand and each weapon
         // owned, the one in the hand on a pink band.

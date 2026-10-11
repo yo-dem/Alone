@@ -6,6 +6,8 @@ public readonly record struct VitalsSave(float Health);
 /// <summary>
 /// The player's health, 0..<see cref="Max"/>. Injuries take it away; eating fruit restores it.
 /// It never drains or regenerates with time. At zero health the player is <see cref="Dead"/>.
+/// And the breath for sprinting (<see cref="Stamina"/>, 1 to 0): spent in <see cref="SprintSeconds"/>
+/// of sprint, back by itself in <see cref="RestSeconds"/>, and at once by eating a fruit.
 /// Pure state and rules: no clock, no world, so the same steps can run on a server.
 /// </summary>
 public sealed class Vitals
@@ -21,6 +23,30 @@ public sealed class Vitals
     public float Hurt { get; private set; }
     public bool Dead => Health <= 0f;
 
+    public const float SprintSeconds = 6f, RestSeconds = 30f;
+    /// <summary>How much breath is left for sprinting, 1 (full) to 0 (none: only the ordinary run).</summary>
+    public float Stamina { get; private set; } = 1f;
+
+    /// <summary>
+    /// One step of running: sprinting (if <paramref name="wanted"/> and there is breath left) spends
+    /// it, anything else lets it come back slowly. Returns whether the sprint is on.
+    /// </summary>
+    public bool Sprint(float dt, bool wanted)
+    {
+        if (wanted && !Dead)
+        {
+            // (Out of breath while still asking: nothing comes back until the sprint is let go.)
+            if (Stamina <= 0f) return false;
+            Stamina = MathF.Max(0f, Stamina - dt / SprintSeconds);
+            return true;
+        }
+        Stamina = MathF.Min(1f, Stamina + dt / RestSeconds);
+        return false;
+    }
+
+    /// <summary>Debug: the breath left, set outright.</summary>
+    public void Tire(float left) => Stamina = Math.Clamp(left, 0f, 1f);
+
     /// <summary>Only the brief damage flash fades with time.</summary>
     public void Update(float dt) => Hurt = MathF.Max(0f, Hurt - dt * 2f);
 
@@ -35,21 +61,22 @@ public sealed class Vitals
     /// <summary>Hitting the ground at <paramref name="speed"/> m/s: harmless up to <see cref="SafeLanding"/>.</summary>
     public void Land(float speed) => Damage((speed - SafeLanding) * FallDamage);
 
-    /// <summary>Whether a fruit would do any good (alive and not at full health).</summary>
-    public bool CanEat => !Dead && Health < Max;
+    /// <summary>Whether a fruit would do any good (alive, and short of health or of breath).</summary>
+    public bool CanEat => !Dead && (Health < Max || Stamina < 1f);
 
-    /// <summary>Eats a fruit; false (and nothing eaten) when already full.</summary>
+    /// <summary>Eats a fruit: some health back, and all the breath at once; false (and nothing eaten) when it would do no good.</summary>
     public bool Eat()
     {
-        if (Dead || Health >= Max) return false;
+        if (!CanEat) return false;
         Health = MathF.Min(Max, Health + FruitHealth);
+        Stamina = 1f;
         return true;
     }
 
     /// <summary>Waking up after dying: half health.</summary>
-    public void Revive() => (Health, Hurt) = (Max / 2, 0f);
+    public void Revive() => (Health, Hurt, Stamina) = (Max / 2, 0f, 1f);
 
-    public void Reset() => (Health, Hurt) = (Max, 0f);
+    public void Reset() => (Health, Hurt, Stamina) = (Max, 0f, 1f);
 
     public VitalsSave Save() => new(Health);
 
