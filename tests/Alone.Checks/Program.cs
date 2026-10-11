@@ -660,7 +660,9 @@ static class Checks
         Require(!hands.Blow(blow with { Look = Vector3.UnitX }), "un colpo a vuoto colpisce qualcosa");
         // The aim is helped: a blow that goes a little to the side of the trunk still lands on it,
         // and the bar over the tree shows what is left of it.
-        var askew = Vector3.Normalize(new Vector3(-1f, 0f, 0.7f));
+        var askew = Vector3.Normalize(new Vector3(-1f, 0f, 0.45f));
+        var turnedAway = Vector3.Normalize(new Vector3(-1f, 0f, 1.2f));
+        Require(hands.AimedTree(blow with { Look = turnedAway }) is null && !hands.Blow(blow with { Look = turnedAway }), "girando la vista via dall'albero i colpi lo raggiungono ancora");
         Require(trees.Pick(from, askew, Interaction.StrikeReach) is null && hands.AimedTree(blow with { Look = askew }) == tree.Position, "la mira non viene aiutata verso l'albero vicino");
         Require(hands.Felling is null && hands.Blow(blow with { Look = askew }) && hands.Felling is { Left: > 0f and < 1f } felling && felling.At == tree.Position,
             "il primo colpo non intacca la barra dell'albero");

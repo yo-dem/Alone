@@ -57,7 +57,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     // Helping the aim: a blow that meets nothing goes to the nearest tree whose trunk is within
     // AssistReach of the chest and no more than AssistAngle to either side of where the player looks.
     private const float AssistReach = 2.2f;
-    private static readonly float AssistAngle = MathF.Cos(65f * MathF.PI / 180f);
+    // (65 degrees at first: turning the view well away from the tree, the blows still went to it.)
+    private static readonly float AssistAngle = MathF.Cos(30f * MathF.PI / 180f);
     private readonly List<TreeInstance> _nearTrees = new();
 
     /// <summary>
