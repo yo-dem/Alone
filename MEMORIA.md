@@ -138,6 +138,8 @@ non si ricava dal codice.
   Per vedere il personaggio di profilo mentre corre aveva pensato a Shift; fra le proposte ha scelto "tasto
   destro e ritorno": tenendo il tasto destro il mouse gira la visuale attorno al personaggio senza cambiare la
   direzione di marcia, rilasciandolo la telecamera torna dietro. Fatto, da giudicare.
+  "Penso che il personaggio sia davvero troppo basso": portato da 1,25 a 1,7 m (corpo e telecamera in
+  proporzione), da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

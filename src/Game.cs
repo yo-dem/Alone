@@ -748,7 +748,7 @@ public sealed partial class Game : IDisposable
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", _player.VisualPosition, _catHeading).Translation;
-        Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
+        Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.22f, 0f) + ahead * 0.33f;
         // From behind, a blow goes from the chest the way the player looks, never steeply down
         // (the camera looks down on the character) so that it reaches what stands ahead.
         Vector3 look = _player.LookDirection;
@@ -757,7 +757,7 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
     }
 
-    private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
+    private const float StrikeHeight = 1.1f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>Where what is held goes: on the bone of the right hand (the pickaxe turned round, its point ahead).</summary>
     private Matrix4x4 HeldPlaced(Vector3 feet)

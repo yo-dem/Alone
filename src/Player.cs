@@ -12,10 +12,10 @@ namespace Alone;
 public sealed class Player
 {
     // Prototype-sized body for the Kenney cat. Position is at its feet.
-    public const float Height = 0.9f;
-    public const float BodyRadius = 0.27f;
-    public const float EyeHeight = 0.68f;
-    public const float SneakEyeHeight = 0.5f;
+    public const float Height = 1.6f;
+    public const float BodyRadius = 0.3f;
+    public const float EyeHeight = 1.4f;
+    public const float SneakEyeHeight = 1.05f;
 
     private const float Gravity = 28f;
     public const float JumpSpeed = 6.5f;
