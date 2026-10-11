@@ -133,6 +133,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // while StrikeHeld; _strikeBlend brings them in and lets them go.
     private Blow[] _blows = [];
     private int _blow;
+    // (One blow runs into the next over CrossSeconds, from where the last one had got: they need not end where the next starts.)
+    private const float CrossSeconds = 0.12f;
+    private string? _crossClip;
+    private float _crossFrom, _crossTime = CrossSeconds;
     private bool _strikeThrough; // every blow of the list once, whatever StrikeHeld (a gesture, not blows)
     private string? _strikeClip;
     private bool _striking;
@@ -491,11 +495,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         {
             if (_strikeThrough ? _blow + 1 < _blows.Length : StrikeHeld)
             {
+                (_crossClip, _crossFrom, _crossTime) = (_strikeClip, StrikeClipSeconds(_strikeSeconds), 0f);
                 _strikeTime -= _strikeSeconds;
                 Begin(_blows[_blow = (_blow + 1) % _blows.Length]);
             }
             else (_striking, _strikeTime) = (false, _strikeSeconds); // (its last pose stays while it lets go)
         }
+        _crossTime += dt;
         bool carrying = Carry is not null && _clips.ContainsKey(Carry);
         if (carrying) _carryClip = Carry;
         _carryBlend = float.Lerp(_carryBlend, carrying ? 1f : 0f, 1f - MathF.Exp(-12f * dt));
@@ -532,6 +538,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // Debug (ALONE_POSE=clip,seconds): the character held at that moment of that clip, to look at it.
     private static readonly string[]? HeldPose = Environment.GetEnvironmentVariable("ALONE_POSE")?.Split(',');
 
+    /// <summary>The moment of the blow's clip that is shown so far into the blow.</summary>
+    private float StrikeClipSeconds(float time)
+    {
+        float seconds = _strikeFrom + _strikeSpan * Math.Clamp(time / _strikeSeconds, 0f, 1f);
+        return _strikeWrap > 0f ? seconds % _strikeWrap : seconds;
+    }
+
     private const float RunClipSpeed = 5.5f; // (metres a second: the sprint with something in the hand)
 
     private Pose Posed(int node)
@@ -565,9 +578,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             // The arms and the trunk strike whatever the legs do; standing still, the whole body does.
             float fade = _strikeBlend;
             if (!_upper[node]) fade *= (1f - _walkBlend) * (1f - _air);
-            float seconds = _strikeFrom + _strikeSpan * Math.Clamp(_strikeTime / _strikeSeconds, 0f, 1f);
-            if (_strikeWrap > 0f) seconds %= _strikeWrap;
-            if (fade > 0.001f) pose = Pose.Blend(pose, Sample(_strikeClip, node, seconds), fade);
+            if (fade > 0.001f)
+            {
+                Pose blow = Sample(_strikeClip, node, StrikeClipSeconds(_strikeTime));
+                if (_crossClip is not null && _crossTime < CrossSeconds) blow = Pose.Blend(Sample(_crossClip, node, _crossFrom), blow, _crossTime / CrossSeconds);
+                pose = Pose.Blend(pose, blow, fade);
+            }
         }
         if (_gestureTime >= 0f && (node == _head || node == _neck))
         {

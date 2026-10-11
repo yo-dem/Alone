@@ -788,13 +788,15 @@ public sealed partial class Game : IDisposable
         else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(PickaxeBlow);
     }
 
-    // The sword's blows, one after the other while the button is held: across, level, down, a thrust.
+    // The sword's blows, one after the other while the button is held, each unlike the one before:
+    // across, a thrust, level, down. Only the stretch of each clip where the blade moves is played
+    // (their slow returns to rest are left out: the next blow starts from where this one got).
     private static readonly SkinnedAnimalRenderer.Blow[] SwordBlows =
     [
-        new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.8f),
-        new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3667f, 0.95f),
-        new("Melee_1H_Attack_Chop", 0f, 1.0667f, 0.8f),
-        new("Melee_1H_Attack_Stab", 0f, 1.6f, 0.9f),
+        new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.6f),
+        new("Melee_1H_Attack_Stab", 0f, 0.8f, 0.45f),
+        new("Melee_1H_Attack_Slice_Horizontal", 0f, 1f, 0.6f),
+        new("Melee_1H_Attack_Chop", 0f, 0.9f, 0.55f),
     ];
     // (The clip brings the pickaxe down, leaves it there a second and lifts it again, every
     // PickaxeLoop seconds: a blow here is the lift and the fall, without the wait.)
