@@ -130,7 +130,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly bool[] _leftArm;
     // Swimming (SwimSpeed >= 0): a breaststroke of the arms made here (the packs have no swimming clip).
     private float _swimBlend, _swimPhase, _swimLean;
-    private bool _wasLeaping, _leapOther;
+    private bool _wasLeaping;
+    private float _leapStride, _leapStrideNow; // (in strides of the run: where the leap's pose is taken, and where it is heading)
+    private const float LeapStepSeconds = 0.2f;
     private float _carryOut; // (eased toward CarryOut)
     private static readonly float? TestCarryOut = float.TryParse(Environment.GetEnvironmentVariable("ALONE_CARRY_OUT"),
         System.Globalization.CultureInfo.InvariantCulture, out float testOut) ? testOut : null; // debug: the angle, to try others
@@ -561,9 +563,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         else if (airborne)
             _airProgress = float.Lerp(_airProgress, Math.Clamp(0.5f - 0.5f * verticalSpeed / jumpSpeed, 0f, 1f), 1f - MathF.Exp(-30f * dt));
         bool leaping = hopping || airborne;
-        // (Each new leap leads with the other leg: jump after jump, they take turns.)
-        if (leaping && !_wasLeaping) _leapOther = !_leapOther;
+        // Each new leap leads with the other leg: jump after jump, they take turns. The change is a
+        // step: the pose runs on through half a stride (in LeapStepSeconds) rather than jumping there.
+        if (leaping && !_wasLeaping) _leapStride += 0.5f;
         _wasLeaping = leaping;
+        _leapStrideNow = MathF.Min(_leapStride, _leapStrideNow + dt * 0.5f / LeapStepSeconds);
+        if (_leapStrideNow >= 1f) (_leapStride, _leapStrideNow) = (_leapStride - 1f, _leapStrideNow - 1f);
         _air = float.Lerp(_air, leaping ? 1f : 0f, 1f - MathF.Exp(-(leaping ? 26f : 12f) * dt));
 
         float desiredWalk = grounded || hopping ? Math.Clamp(horizontalSpeed / 1.2f, 0f, 1f) : 0f;
@@ -689,7 +694,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 : _airProgress < 0.5f ? float.Lerp(_profile.LeapLeaves, _profile.LeapTop, _airProgress * 2f)
                 : float.Lerp(_profile.LeapTop, _profile.LeapLands, _airProgress * 2f - 1f);
             // (When the leap is a stride of the run, half a stride later is the same pose with the legs and arms changed over.)
-            if (_leapOther && _profile.Leap == _profile.Run) seconds = (seconds + Length(_profile.Leap) * 0.5f) % Length(_profile.Leap);
+            if (_profile.Leap == _profile.Run) seconds = (seconds + Length(_profile.Leap) * _leapStrideNow) % Length(_profile.Leap);
             Pose leap = Sample(_profile.Leap, node, seconds);
             // (The clip lifts the body through its leap; here the player's own motion does that.)
             if (node == _lifted) leap = leap with { Position = pose.Position };
