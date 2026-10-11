@@ -34,6 +34,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_POSE=PickUp,0.5` | the character held at that second of that clip, to look at a clip |
 | `ALONE_FOX=1` | the fox as the playable character instead of the rogue |
 | `ALONE_JUMP=10` | a press of the jump key at 10 s |
+| `ALONE_STRIKE=10` | one click of the left button at 10 s (a blow of the sword, or of the pickaxe with `ALONE_HAND=pickaxe`) |
 | `ALONE_EAT=10` | one press of the key to interact (E) at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |

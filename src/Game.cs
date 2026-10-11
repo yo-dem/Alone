@@ -315,6 +315,10 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoEatAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_EAT"),
         System.Globalization.CultureInfo.InvariantCulture, out double eatAt) ? eatAt : double.MaxValue;
     private bool _autoAte;
+    // Debug (ALONE_STRIKE=10): one click of the left button at 10 s, to photograph a blow.
+    private static readonly double AutoStrikeAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_STRIKE"),
+        System.Globalization.CultureInfo.InvariantCulture, out double strikeAt) ? strikeAt : double.PositiveInfinity;
+    private bool _autoStruck;
     // Debug (ALONE_JUMP=seconds): at that moment, a press of the jump key (to film the jump).
     private static readonly double AutoJumpAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_JUMP"),
         System.Globalization.CultureInfo.InvariantCulture, out double jumpAt) ? jumpAt : double.MaxValue;
@@ -553,6 +557,7 @@ public sealed partial class Game : IDisposable
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
         if (move.Y <= 0 || sneak) _sprinting = false;
 
+        _player.EmptyHanded = _carried.Held is null;
         _player.Update(_ground, dt, move,
             up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
@@ -609,6 +614,11 @@ public sealed partial class Game : IDisposable
         _pigs.Update(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateRipples();
+        if (!_autoStruck && _time > AutoStrikeAt)
+        {
+            _autoStruck = true;
+            Strike();
+        }
         if (!_autoAte && _time > AutoEatAt)
         {
             _autoAte = true;
@@ -666,6 +676,19 @@ public sealed partial class Game : IDisposable
         Weapon.Pickaxe => _pickaxe,
         _ => null,
     };
+
+    /// <summary>
+    /// The left button: a slash of the sword or a blow of the pickaxe (for now only the gesture: it
+    /// hits nothing), unless the hand is empty or busy with food.
+    /// </summary>
+    private void Strike()
+    {
+        if (_hands.EatProgress is not null || _vitals.Dead) return;
+        if (_carried.Held == Weapon.Sword) _cat.Strike("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.8f);
+        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike("Pickaxing", 0f, PickaxeBlowEnd, 1.25f); // (one blow of the clip's two)
+    }
+
+    private const float PickaxeBlowEnd = 1.8667f;
 
     private void SetFirstPerson(bool on)
     {
@@ -768,7 +791,7 @@ public sealed partial class Game : IDisposable
             SetMouseCaptured(true);
             return;
         }
-
+        if (button == MouseButton.Left) Strike();
     }
 
     // Debug (ALONE_SCROLL_LOG=1): every scroll event to the console (time, x, y), to see what a wheel or trackpad sends.

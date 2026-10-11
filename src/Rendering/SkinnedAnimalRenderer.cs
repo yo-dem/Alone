@@ -37,10 +37,11 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 
     /// <summary>
     /// One of the KayKit adventurers (version 2.0 of the pack: every part is skinned, the weapons are
-    /// separate files that are not used, and the clips are in two files shared by all of them).
+    /// separate files that are not used, and the clips are in files shared by all of them: two of the
+    /// pack, and the blows of sword and pickaxe from KayKit Character Animations 1.1).
     /// </summary>
     public static Profile Adventurer(string model, string texture) => new(model + ".glb",
-        ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
+        ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb", "Rig_Medium_CombatMelee.glb", "Rig_Medium_Tools.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
         "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Use_Item", "_ArmRight", "Jump_Idle", 0f, 0f, 0f, null, "head", null, Vector3.UnitY);
 
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
@@ -119,11 +120,15 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly ushort[] _influences;
     private readonly Matrix4x4 _fit;
     private readonly int _body, _head, _neck, _lifted;
+    private readonly bool[] _upper; // the bones from the spine up: a blow moves them even while the legs walk
 
     private float _eatProgress;
     private float _idleTime, _eatTime, _airTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
     private bool _positive;
     private float _gestureTime = -1f;
+    // A blow with what is held: a stretch of a clip played once, over the rest.
+    private string? _strikeClip;
+    private float _strikeFrom, _strikeTo, _strikeSeconds, _strikeTime;
 
     public SkinnedAnimalRenderer(GL gl, string directory, Profile profile)
     {
@@ -147,6 +152,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _world = new Matrix4x4[nodes.Length];
         _body = Array.IndexOf(_names, profile.Centre);
         _head = Array.IndexOf(_names, profile.Head);
+        _upper = new bool[nodes.Length];
+        for (int i = 0; i < nodes.Length; i++)
+        for (int at = i; at >= 0 && !_upper[i]; at = _parents[at]) _upper[i] = _names[at] == "spine";
         _neck = profile.Neck is null ? -1 : Array.IndexOf(_names, profile.Neck);
         _lifted = profile.Lifted is null ? -1 : Array.IndexOf(_names, profile.Lifted);
         int front = Array.IndexOf(_names, profile.Front);
@@ -427,6 +435,19 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _gestureTime = 0f;
     }
 
+    /// <summary>
+    /// A blow with what the hand holds: that stretch of the clip, played once in so many seconds
+    /// (nothing for a character without the clip, or while another blow lasts).
+    /// </summary>
+    public void Strike(string clip, float from, float to, float seconds)
+    {
+        if (_strikeClip is not null || !_clips.ContainsKey(clip)) return;
+        (_strikeClip, _strikeFrom, _strikeTo, _strikeSeconds, _strikeTime) = (clip, from, to, seconds, 0f);
+    }
+
+    /// <summary>How far through a blow (0 to 1), negative when there is none.</summary>
+    public float StrikeProgress => _strikeClip is null ? -1f : _strikeTime / _strikeSeconds;
+
     /// <param name="airborne">In the air of a jump or a fall (not swimming or flying).</param>
     /// <param name="stepHopPhase">The hop up a step (0 leaving, 0.75 landing, 1 settled), negative when not hopping.</param>
     /// <param name="stepDropPhase">The hop down a step, likewise.</param>
@@ -434,6 +455,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public void Update(float dt, float horizontalSpeed, bool grounded, bool airborne, float verticalSpeed, float jumpSpeed, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
+        if (_strikeClip is not null && (_strikeTime += dt) >= _strikeSeconds) _strikeClip = null;
         _idleTime = (_idleTime + dt) % Length(_profile.Idle);
         _airTime = (_airTime + dt) % Length(_profile.Leap);
         bool eating = eatProgress >= 0f;
@@ -457,13 +479,16 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         float rate = 1f - MathF.Exp(-8f * dt);
         _walkBlend = float.Lerp(_walkBlend, desiredWalk, rate);
         _runBlend = float.Lerp(_runBlend, desiredRun, rate);
-        if (!leaping) _stride = (_stride + dt * float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend)) % 1f;
+        // (Faster than the run clip was made for, as with the hands empty, the legs turn over faster.)
+        if (!leaping) _stride = (_stride + dt * float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend) * MathF.Max(horizontalSpeed / RunClipSpeed, 1f)) % 1f;
 
         Skin(Posed);
     }
 
     // Debug (ALONE_POSE=clip,seconds): the character held at that moment of that clip, to look at it.
     private static readonly string[]? HeldPose = Environment.GetEnvironmentVariable("ALONE_POSE")?.Split(',');
+
+    private const float RunClipSpeed = 5.5f; // (metres a second: the sprint with something in the hand)
 
     private Pose Posed(int node)
     {
@@ -488,6 +513,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             // (The clip lifts the body through its leap; here the player's own motion does that.)
             if (node == _lifted) leap = leap with { Position = pose.Position };
             pose = Pose.Blend(pose, leap, _air);
+        }
+        if (_strikeClip is not null)
+        {
+            // The arms and the trunk strike whatever the legs do; standing still, the whole body does.
+            float fade = Math.Clamp(_strikeTime / 0.08f, 0f, 1f) * Math.Clamp((_strikeSeconds - _strikeTime) / 0.15f, 0f, 1f);
+            if (!_upper[node]) fade *= (1f - _walkBlend) * (1f - _air);
+            if (fade > 0.001f) pose = Pose.Blend(pose, Sample(_strikeClip, node, float.Lerp(_strikeFrom, _strikeTo, _strikeTime / _strikeSeconds)), fade);
         }
         if (_gestureTime >= 0f && (node == _head || node == _neck))
         {

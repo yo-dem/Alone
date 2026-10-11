@@ -115,6 +115,13 @@ non si ricava dal codice.
   prima persona** "in cui si vede solo la mano o la spada" (tasto V e menu). Fatto, non ancora giudicato.
   A cosa serva la spada (combattere? cosa?) non è stato deciso: chiedere prima di aggiungere attacchi o nemici.
 
+- Comandi chiesti dall'utente l'11 ottobre 2026 (viandante KayKit): la **rotellina** passa fra spada, piccone
+  e mani nude; **Ctrl + rotellina** avvicina e allontana la visuale in terza persona (la distanza minima di
+  circa 1 m era "troppo vicina": ora circa 1,4 m); il tasto **E** interagisce con gli oggetti (prende la mela);
+  il **tasto sinistro** agita la spada "a mo' di colpire" o dà colpi col piccone; **a mani nude si corre
+  sensibilmente più veloce**. Il piccone (KayKit RPG Tools Bits) è posseduto dall'inizio "per ora". I colpi sono
+  solo un gesto: cosa colpiscano (nemici? rocce?) non è stato deciso, chiedere prima. Fatto, non ancora giudicato.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

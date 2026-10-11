@@ -223,8 +223,13 @@ public sealed partial class Game
         else if (HeldModel is { } held)
         {
             // Through the eyes only what the hand holds is seen: the sword (or the pickaxe), low on the right, its point up and ahead.
-            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationX(-0.55f) * Matrix4x4.CreateRotationZ(0.12f)
-                * Matrix4x4.CreateTranslation(0.27f, -0.36f, -0.5f) * CameraWorld(eye));
+            // A blow draws it back a little, brings it down ahead and lets it return.
+            float blow = _cat.StrikeProgress, swing = blow < 0f ? 0f
+                : blow < 0.3f ? -0.45f * MathF.Sin(blow / 0.3f * MathF.PI * 0.5f)
+                : blow < 0.5f ? float.Lerp(-0.45f, 1.1f, Ease((blow - 0.3f) / 0.2f))
+                : 1.1f * (1f - Ease((blow - 0.5f) / 0.5f));
+            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationX(-0.55f - swing) * Matrix4x4.CreateRotationZ(0.12f)
+                * Matrix4x4.CreateTranslation(0.27f, -0.36f - 0.08f * MathF.Max(swing, 0f), -0.5f) * CameraWorld(eye));
         }
         else
             _cat.DrawArm(_objectShader, FirstPersonHand(eye)); // (or the hand itself, empty or with the food in it)
@@ -355,6 +360,8 @@ public sealed partial class Game
 
         SaveScreenshot(size.X, size.Y);
     }
+
+    private static float Ease(float t) => t * t * (3f - 2f * t);
 
     private const float FirstPersonEye = 1.02f; // (the adventurers' eyes, above their feet)
 
