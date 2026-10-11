@@ -199,7 +199,6 @@ public sealed partial class Game : IDisposable
         {
             mouse.MouseMove += OnMouseMove;
             mouse.MouseDown += OnMouseDown;
-            mouse.MouseUp += OnMouseUp;
             mouse.Scroll += OnScroll;
         }
         SetMouseCaptured(!_menu.Open && _windowFocused);
@@ -687,6 +686,7 @@ public sealed partial class Game : IDisposable
             _cat.Strike(StowGesture, through: true);
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
+        _cat.SwimSpeed = _player.Swimming ? new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() : -1f;
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
@@ -860,6 +860,11 @@ public sealed partial class Game : IDisposable
             case Key.S when Ctrl:
                 _shotWanted = true;
                 break;
+            case Key.E: // interact with what is within reach (a fruit: taken and eaten)
+                if (!_mouseCaptured || !IntroOver || _vitals.Dead) break;
+                _hands.Interact(HandsNow(playing: true));
+                if (_hands.TakeChanged()) _dirty = true;
+                break;
             case Key.F:
                 _player.Flying = !_player.Flying;
                 _player.Velocity = Vector3.Zero;
@@ -876,7 +881,6 @@ public sealed partial class Game : IDisposable
             var delta = position - last;
             if (FreeLook)
             {
-                _rightMoved += delta.Length();
                 _orbitYaw += delta.X * MouseSensitivity;
                 _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);
             }
@@ -898,24 +902,6 @@ public sealed partial class Game : IDisposable
             SetMouseCaptured(true);
             return;
         }
-        if (button == MouseButton.Right) (_rightDownAt, _rightMoved) = (Now, 0f);
-    }
-
-    // The right button: held, the free look; pressed and let go at once without turning the view,
-    // the action on what is within reach (a fruit: taken and eaten).
-    private const double ClickSeconds = 0.3;
-    private const float ClickPixels = 12f;
-    private double _rightDownAt = double.NegativeInfinity;
-    private float _rightMoved;
-    private static double Now => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
-
-    private void OnMouseUp(IMouse mouse, MouseButton button)
-    {
-        if (button != MouseButton.Right || Now - _rightDownAt > ClickSeconds || _rightMoved > ClickPixels) return;
-        _rightDownAt = double.NegativeInfinity;
-        if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
-        _hands.Interact(HandsNow(playing: true));
-        if (_hands.TakeChanged()) _dirty = true;
     }
 
     // Debug (ALONE_SCROLL_LOG=1): every scroll event to the console (time, x, y), to see what a wheel or trackpad sends.

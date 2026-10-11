@@ -188,10 +188,10 @@ public sealed class Player
             float speed = float.Lerp(sprint ? SwimSprintSpeed : SwimSpeed, sprint ? DiveSprintSpeed : DiveSpeed, under);
             float accel = float.Lerp(SwimAccel, DiveAccel, under);
             var target = wish * speed;
-            float vertical = (up ? 1 : 0) - (down ? 1 : 0);
-            // Idle: drift gently toward the floating depth.
+            // The head stays out of the water: there is no diving, and who went under (a jump in, a
+            // fall) comes up quickly to the floating depth. Space still lifts, to climb out.
             float rest = TerrainField.WaterLevel - FloatDepth;
-            target.Y = vertical != 0 ? vertical * speed : Math.Clamp((rest - Position.Y) * 0.8f, -0.6f, 0.6f);
+            target.Y = up ? speed : Math.Clamp((rest - Position.Y) * 4f, -0.6f, 3f);
             Velocity = Approach(Velocity, target, target == Vector3.Zero ? SwimDrag : accel, dt);
         }
         else

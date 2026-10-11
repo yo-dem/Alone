@@ -147,7 +147,11 @@ non si ricava dal codice.
   Poi: **le azioni sugli oggetti (mangiare la mela) col tasto destro**, non più con E (un clic breve; tenuto
   resta la visuale libera). E sui gradini in fila il personaggio "sembra continuare a saltare": su sua proposta
   niente più saltello, la corsa prosegue e personaggio e telecamera salgono in modo morbido (il saltello del
-  gattino, a suo tempo approvato, resta nel codice ma spento). Da giudicare.
+  gattino, a suo tempo approvato, resta nel codice ma spento). **I gradini così "vanno a meraviglia"**
+  (approvato); il clic destro per la mela invece no ("test fallito"): **si interagisce col tasto E**, il destro
+  è solo la visuale libera. Ha chiesto una posa di salto (i piedi restavano uniti), e in acqua **la testa sempre
+  fuori** e una nuotata "in stile rana almeno con le braccine": fatte (niente immersione; bracciate costruite
+  in codice), da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
