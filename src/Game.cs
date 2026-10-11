@@ -815,7 +815,7 @@ public sealed partial class Game : IDisposable
         int steps = (int)_wheel;
         if (steps == 0) return;
         _wheel -= steps;
-        _carried.Scroll(-Math.Sign(steps));
+        _carried.Scroll(Math.Sign(steps)); // (wheel up: the next one; the other way round until 11 October 2026)
         _carriedShownUntil = _time + CarriedShownSeconds;
         _dirty = true;
     }
