@@ -228,10 +228,13 @@ static class Checks
         var runner = new Vitals();
         int sprinted = 0;
         while (runner.Sprint(0.1f, true)) sprinted++;
-        Require(Math.Abs(sprinted * 0.1f - Vitals.SprintSeconds) < 0.25f && runner.Stamina == 0f && !runner.Sprint(0.1f, true), $"lo scatto dura {sprinted * 0.1f} s");
+        Require(Math.Abs(sprinted * 0.1f - Vitals.SprintSeconds) < 0.25f && runner.Winded, $"lo scatto dura {sprinted * 0.1f} s");
+        // Out of breath there is no sprint, asked for or not, until the breath is all back.
+        for (int i = 0; i < 10; i++) Require(!runner.Sprint(1f, true), "senza fiato si scatta ancora");
+        Near(runner.Stamina, 10f / Vitals.RestSeconds, 0.02f, "il fiato non torna piano da solo");
+        for (int i = 0; i < 25; i++) runner.Sprint(1f, false);
+        Require(runner.Stamina == 1f && !runner.Winded && runner.Sprint(0.1f, true), "a fiato pieno non si torna a scattare");
         runner.Tire(0f);
-        for (int i = 0; i < 10; i++) runner.Sprint(1f, false);
-        Near(runner.Stamina, 10f / Vitals.RestSeconds, 0.01f, "il fiato non torna piano da solo");
         Require(runner.CanEat && runner.Eat() && runner.Stamina == 1f && runner.Health == Vitals.Max && !runner.CanEat, "la mela non ridà tutto il fiato");
         var v = new Vitals();
         v.Update(2400f);

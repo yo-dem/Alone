@@ -180,6 +180,8 @@ non si ricava dal codice.
   Scatto (11 ottobre 2026, sua richiesta): doppio W aumenta la velocità, con una **barra di scatto** che,
   esaurita, fa tornare alla corsa normale; risale da sola lentamente e **mangiando torna subito al massimo**.
   Fatto, da giudicare (durata 6 s, ricarica 30 s, velocità ×1,45: numeri miei).
+  A ×1,45 "non apprezzo differenza": portato a ×1,9. E regola sua: **arrivata a zero la barra, niente scatto
+  finché non è tornata al massimo**.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

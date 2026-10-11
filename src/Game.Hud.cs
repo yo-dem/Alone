@@ -151,7 +151,8 @@ public sealed partial class Game
         {
             float barW = 36 * s, barH = 3 * s, barX0 = width - 46 * s, barY0 = 24 * s;
             _hud.Rect(barX0 - s, barY0 - s, barW + 2 * s, barH + 2 * s, new Vector4(0.08f, 0.05f, 0.14f, 0.6f));
-            _hud.Rect(barX0, barY0, barW * _vitals.Stamina, barH, new Vector4(0.45f, 0.95f, 0.9f, 0.95f));
+            // (Greyed while out of breath: no sprint until it is full again.)
+            _hud.Rect(barX0, barY0, barW * _vitals.Stamina, barH, _vitals.Winded ? new Vector4(0.6f, 0.58f, 0.7f, 0.8f) : new Vector4(0.45f, 0.95f, 0.9f, 0.95f));
         }
 
         // What can be held, for a moment after the wheel turned: the empty hand and each weapon

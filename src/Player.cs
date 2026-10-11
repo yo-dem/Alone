@@ -23,7 +23,7 @@ public sealed class Player
     private const float WalkSpeed = 3f;
     private const float SneakSpeed = 0.9f;
     private const float SprintSpeed = 5.5f;
-    private const float DashFactor = 1.45f; // the sprint (two taps of W, while the breath lasts) over the ordinary run
+    private const float DashFactor = 1.9f; // the sprint (two taps of W, while the breath lasts) over the ordinary run
     private const float EmptyHandedSprintSpeed = 7.5f; // with nothing in the hand the run is plainly faster
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;

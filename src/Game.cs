@@ -133,6 +133,9 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_SWIM=2): the swimming strokes at that speed wherever the character is, to see them out of the water.
     private static readonly float? TestSwim = float.TryParse(Environment.GetEnvironmentVariable("ALONE_SWIM"),
         System.Globalization.CultureInfo.InvariantCulture, out float testSwim) ? testSwim : null;
+    private static readonly bool AutoWalk = Environment.GetEnvironmentVariable("ALONE_WALK") == "1";
+    private static readonly double AutoDashAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_DASH"),
+        System.Globalization.CultureInfo.InvariantCulture, out double dashAt) ? dashAt : double.PositiveInfinity;
     private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
     private double _lastForwardTap = double.NegativeInfinity;
     private bool _dashing; // latched by double-tapping W, until W is released or the breath runs out
@@ -658,6 +661,9 @@ public sealed partial class Game : IDisposable
 
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
         // The sprint: two quick taps of W, kept while W is held and there is breath left (Vitals.Stamina).
+        // Debug (ALONE_WALK=1: W held all the time; ALONE_DASH=12: the sprint asked for from 12 s on), to measure the speeds.
+        if (AutoWalk && playing) move.Y = 1;
+        if (AutoWalk && _time > AutoDashAt && !_vitals.Winded) _dashing = true;
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _vitals.Sprint(dt, _dashing && !_player.Swimming && !_player.Flying);
         if (!_player.Dash) _dashing = false;
