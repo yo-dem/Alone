@@ -174,6 +174,9 @@ non si ricava dal codice.
   Poi, sul piccone: aiutare la mira verso l'albero vicino, una barra che mostra quanto manca ad abbatterlo,
   alberi più grossi che durano di più e danno più blocchi. Fatto, da giudicare (la barra qui l'ha chiesta
   lui: il vecchio "niente barre" riguardava la salute del giocatore).
+  Precisazione sua (avevo capito il contrario): l'aiuto alla mira vicino a un albero "deve essere alto", e
+  **mentre si piccona, girare il mouse non interrompe**: il personaggio continua a colpire l'albero e la
+  visuale girata "fa vedere solo il profilo". Fatto così.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

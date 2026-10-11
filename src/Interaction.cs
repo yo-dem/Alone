@@ -54,11 +54,14 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     private object? _struck; // the tree or the block the last blows landed on
     private int _blows, _blowsNeeded;
     private double _struckAt;
-    // Helping the aim: a blow that meets nothing goes to the nearest tree whose trunk is within
-    // AssistReach of the chest and no more than AssistAngle to either side of where the player looks.
-    private const float AssistReach = 2.2f;
-    // (65 degrees at first: turning the view well away from the tree, the blows still went to it.)
-    private static readonly float AssistAngle = MathF.Cos(30f * MathF.PI / 180f);
+    // Helping the aim, generously: a blow that meets nothing goes to the nearest tree whose trunk is
+    // within AssistReach of the chest and no more than AssistAngle to either side of where the
+    // player looks. And a tree once struck is kept: while the blows go on (the last one no more
+    // than LockSeconds ago) they land on it wherever the player turns the view, which then only
+    // shows the character from the side; it is let go by stopping, or by walking out of its reach.
+    private const float AssistReach = 2.2f, LockReach = 2.8f;
+    private const double LockSeconds = 1.2;
+    private static readonly float AssistAngle = MathF.Cos(75f * MathF.PI / 180f);
     private readonly List<TreeInstance> _nearTrees = new();
 
     /// <summary>
@@ -82,6 +85,16 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     private (TreeInstance Tree, TreeModels.Yield Yield, float Distance)? Target(in Hands hands, out BlockHit? block)
     {
         Vector3 eye = hands.Eye, look = hands.Look;
+        if (_struck is TreeInstance kept && hands.Time - _struckAt <= LockSeconds && hands.Time >= _struckAt
+            && TreeModels.YieldOf(kept.Variant, kept.Scale) is { } keptYield)
+        {
+            float away = new Vector2(kept.Position.X - eye.X, kept.Position.Z - eye.Z).Length() - keptYield.PickRadius;
+            if (away <= LockReach)
+            {
+                block = null;
+                return (kept, keptYield, MathF.Max(away, 0.3f));
+            }
+        }
         float limit = StrikeReach;
         if (terrain.Raycast(eye, look, limit, out var ground)) limit = Vector3.Distance(eye, ground) + 0.3f;
         block = blocks.Raycast(eye, look, limit);
