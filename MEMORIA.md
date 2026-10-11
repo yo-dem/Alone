@@ -127,6 +127,9 @@ non si ricava dal codice.
   inventario"): il piccone abbatte alberi e rompe blocchi, i cubetti si raccolgono, la colonna di caselle a
   sinistra li mostra. Non richiesti e quindi non rimessi: posare blocchi, strappare erba e canne, semi. La spada
   resta un gesto. Fatto, non ancora giudicato.
+  Sempre l'11 ottobre, dopo aver provato: **via la prima persona e via la scelta del personaggio** ("elimina la
+  possibilità"): resta solo il viandante incappucciato visto da dietro; non riproporle. Ha chiesto più varietà
+  nei fendenti: ora quattro colpi di spada a rotazione (diagonale, orizzontale, dall'alto, affondo), da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

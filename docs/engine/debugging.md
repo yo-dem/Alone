@@ -27,8 +27,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_RAIN=1`, `ALONE_STORM=1`, `ALONE_SNOW=1`, `ALONE_BLIZZARD=1` | start in that weather (snow already lying) |
 | `ALONE_HEALTH=60` | starts at that health for checking the percentage or damage; 0 revives at half health |
 | `ALONE_HOP=0.4,1.57,0.8` | the cat held at that phase of the hop up a step (negative: of the hop down; 10 to 12: in the air of a jump, from falling fast at 10 to rising fast at 12), turned by that many radians and lifted that many metres, to photograph the pose side on and clear of the grass |
-| `ALONE_HERO=mage` | another adventurer of the pack as the playable character: `hooded` (the default), `rogue`, `ranger`, `mage`, `knight`, `barbarian`, for this run only (the menu changes it for good) |
-| `ALONE_VIEW=first` | the first person for this run (`third`: from behind), whatever was saved |
+| `ALONE_HERO=mage` | another adventurer of the pack as the playable character: `hooded` (the default), `rogue`, `ranger`, `mage`, `knight`, `barbarian`, for this run only (the menu no longer offers them) |
 | `ALONE_ZOOM=2` | the third-person camera's distance for this run, as a multiple of the usual one (0.65 to 3) |
 | `ALONE_HAND=empty` | start with the hand empty, the list of what can be held showing for 30 s |
 | `ALONE_POSE=PickUp,0.5` | the character held at that second of that clip, to look at a clip |

@@ -6,7 +6,7 @@ using Silk.NET.Input;
 namespace Alone;
 
 /// <summary>What the game must do after a key in the menu (the menu itself touches nothing of the game).</summary>
-public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, ToggleSaveWorld, NextHero, PreviousHero, ToggleView, NewGame }
+public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, ToggleSaveWorld, NewGame }
 
 /// <summary>
 /// The menu (Esc): the game's state (what the window title shows) over pages of entries, chosen
@@ -20,8 +20,7 @@ public sealed class Menu
     private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Grafica", "Settings", "Esci dal gioco"];
     private const int NewGameEntry = 0, LoadEntry = 1, GraphicsEntry = 2, SettingsEntry = 3, QuitEntry = 4;
     private static readonly string[] GraphicsEntries = ["Sincronizzazione verticale", "Schermo intero"];
-    private static readonly string[] SettingsEntries = ["Salvataggio del mondo", "Personaggio", "Vista"];
-    private const int HeroEntry = 1, ViewEntry = 2;
+    private static readonly string[] SettingsEntries = ["Salvataggio del mondo"];
     private const int SeedDigits = 9; // (any nine digits fit an int)
 
     public bool Open { get; private set; }
@@ -76,13 +75,6 @@ public sealed class Menu
             case Key.Tab:
                 Index = (Index + 1) % count;
                 break;
-            // The character is a choice among several: left and right go through them (Enter too).
-            case Key.Left when Current == Page.Settings && Index == HeroEntry:
-                return MenuAction.PreviousHero;
-            case Key.Right when Current == Page.Settings && Index == HeroEntry:
-                return MenuAction.NextHero;
-            case Key.Left or Key.Right when Current == Page.Settings && Index == ViewEntry:
-                return MenuAction.ToggleView;
             case Key.Backspace when Current == Page.NewGame && Index == 0 && SeedText.Length > 0:
                 SeedText = SeedText[..^1];
                 break;
@@ -120,7 +112,7 @@ public sealed class Menu
             case Page.Graphics:
                 return Index == 0 ? MenuAction.ToggleVSync : MenuAction.ToggleFullscreen;
             case Page.Settings:
-                return Index == HeroEntry ? MenuAction.NextHero : Index == ViewEntry ? MenuAction.ToggleView : MenuAction.ToggleSaveWorld;
+                return MenuAction.ToggleSaveWorld;
             default:
                 // Enter on the seed or on Vai starts the game.
                 Open = false;
@@ -141,7 +133,7 @@ public sealed class Menu
     /// The menu, at the top in the middle of the screen: the game's state (the position first, the
     /// time of day on the right), and under it the entries of the page open.
     /// </summary>
-    public void Draw(Hud hud, int screenWidth, string[] info, string clock, double time, bool vsync, bool fullscreen, bool saveWorld, string hero, bool firstPerson)
+    public void Draw(Hud hud, int screenWidth, string[] info, string clock, double time, bool vsync, bool fullscreen, bool saveWorld)
     {
         int s = hud.Scale;
         var white = new Vector4(1f, 0.97f, 1f, 0.95f);
@@ -193,8 +185,6 @@ public sealed class Menu
             case Page.Settings:
                 hud.Text("Settings", x, y, s, pink);
                 Entry(SettingsEntries[0], 0, y + row, saveWorld ? "SI" : "NO", saveWorld);
-                Entry(SettingsEntries[HeroEntry], HeroEntry, y + 2 * row, "< " + hero + " >", true);
-                Entry(SettingsEntries[ViewEntry], ViewEntry, y + 3 * row, firstPerson ? "< Prima persona >" : "< Terza persona >", true);
                 break;
             case Page.NewGame:
             {

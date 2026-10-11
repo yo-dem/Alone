@@ -126,8 +126,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private float _idleTime, _eatTime, _airTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
     private bool _positive;
     private float _gestureTime = -1f;
-    // A blow with what is held: a stretch of a clip played over the rest, again and again while
-    // StrikeHeld; _strikeBlend brings it in and lets it go.
+    // Blows with what is held: each a stretch of a clip played over the rest, one after the other
+    // while StrikeHeld; _strikeBlend brings them in and lets them go.
+    private Blow[] _blows = [];
+    private int _blow;
     private string? _strikeClip;
     private bool _striking;
     private float _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds, _strikeTime, _strikeBlend;
@@ -438,17 +440,27 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     }
 
     /// <summary>
-    /// A blow with what the hand holds: that stretch of the clip, played in so many seconds
-    /// (nothing for a character without the clip, or while another blow lasts). A stretch that ends
-    /// before it starts goes round the end of a clip that loops every <paramref name="wrap"/> seconds.
+    /// A blow with what the hand holds: the stretch of <paramref name="Clip"/> between two moments,
+    /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
+    /// of a clip that loops every <paramref name="Wrap"/> seconds.
     /// </summary>
-    public void Strike(string clip, float from, float to, float seconds, float wrap = 0f)
+    public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f);
+
+    /// <summary>
+    /// The first of these blows (nothing for a character without its clip, or while a blow lasts);
+    /// while <see cref="StrikeHeld"/> the others follow in turn, and round again.
+    /// </summary>
+    public void Strike(Blow[] blows)
     {
-        if (_striking || !_clips.ContainsKey(clip)) return;
-        (_strikeClip, _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds, _strikeTime, _striking) = (clip, from, to > from ? to - from : to + wrap - from, wrap, seconds, 0f, true);
+        if (_striking || blows.Length == 0 || !blows.All(b => _clips.ContainsKey(b.Clip))) return;
+        (_blows, _blow, _strikeTime, _striking) = (blows, 0, 0f, true);
+        Begin(blows[0]);
     }
 
-    /// <summary>While set, a blow that ends starts again at once (the button is held).</summary>
+    private void Begin(Blow blow) =>
+        (_strikeClip, _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds) = (blow.Clip, blow.From, blow.To > blow.From ? blow.To - blow.From : blow.To + blow.Wrap - blow.From, blow.Wrap, blow.Seconds);
+
+    /// <summary>While set, a blow that ends is followed at once by the next (the button is held).</summary>
     public bool StrikeHeld { get; set; }
 
     /// <summary>How far through a blow (0 to 1), negative when there is none.</summary>
@@ -463,7 +475,11 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
         if (_striking && (_strikeTime += dt) >= _strikeSeconds)
         {
-            if (StrikeHeld) _strikeTime -= _strikeSeconds;
+            if (StrikeHeld)
+            {
+                _strikeTime -= _strikeSeconds;
+                Begin(_blows[_blow = (_blow + 1) % _blows.Length]);
+            }
             else (_striking, _strikeTime) = (false, _strikeSeconds); // (its last pose stays while it lets go)
         }
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));

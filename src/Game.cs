@@ -47,7 +47,6 @@ public sealed partial class Game : IDisposable
     private ChickenRenderer _chickenRenderer = null!;
     private Shader _chickenShader = null!;
     private SkinnedAnimalRenderer _cat = null!;
-    private int _hero; // (which of SkinnedAnimalRenderer.Heroes)
     // What the character carries, the sword's model, and the view: from behind or through its eyes.
     private readonly Carried _carried = new();
     private readonly Inventory _inventory = new();
@@ -64,7 +63,6 @@ public sealed partial class Game : IDisposable
     private bool _inventoryEntering;
     private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
     private StaticModel _sword = null!, _pickaxe = null!;
-    private bool _firstPerson;
     private float _wheel;
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
     private double _carriedShownUntil = double.NegativeInfinity;
@@ -193,10 +191,8 @@ public sealed partial class Game : IDisposable
         _carried.Load(_save.Carried);
         if (_save.Slots is { } slots) _inventory.Load(slots);
         _inventoryOpen = true; // (in place at the start, until the player runs off)
-        _firstPerson = _save.Options.FirstPerson;
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
-        // Debug (ALONE_VIEW=first or third, ALONE_HAND=empty or pickaxe): the view and the hand for this run, whatever was saved.
-        if (Environment.GetEnvironmentVariable("ALONE_VIEW") is { } seen) _firstPerson = seen == "first";
+        // Debug (ALONE_HAND=empty or pickaxe): the hand for this run, whatever was saved.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float zoom))
             _cameraZoom = Math.Clamp(zoom, MinCameraZoom, MaxCameraZoom);
         if (Environment.GetEnvironmentVariable("ALONE_HAND") == "pickaxe") _carried.Scroll(_carried.Owned.ToList().IndexOf(Weapon.Pickaxe) - _carried.HeldIndex);
@@ -220,11 +216,11 @@ public sealed partial class Game : IDisposable
         _creatureShader = new Shader(_gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
         _chickenRenderer = new ChickenRenderer(_gl);
         _chickenShader = new Shader(_gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
-        // The character chosen in the menu (ALONE_HERO: another for this run; ALONE_FOX=1: the fox tried before).
-        _hero = SkinnedAnimalRenderer.HeroIndex(Environment.GetEnvironmentVariable("ALONE_HERO") ?? _save.Options.Hero);
+        // The hooded wanderer (debug, ALONE_HERO: another of the pack for this run; ALONE_FOX=1: the fox tried before).
         _cat = Environment.GetEnvironmentVariable("ALONE_FOX") == "1"
             ? new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "animals"), SkinnedAnimalRenderer.Fox)
-            : LoadHero();
+            : new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"),
+                SkinnedAnimalRenderer.Heroes[SkinnedAnimalRenderer.HeroIndex(Environment.GetEnvironmentVariable("ALONE_HERO"))].Profile);
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
@@ -694,12 +690,6 @@ public sealed partial class Game : IDisposable
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
     private Hands HandsNow(bool playing)
     {
-        if (_firstPerson)
-        {
-            // Through the eyes, the food is held up where the hand shows and eaten just under the view.
-            var eye = ViewEye();
-            return new(_player.Position, playing, _time, FirstPersonHand(eye).Translation + new Vector3(0f, 0.09f, 0f), eye + _player.LookDirection * 0.3f - new Vector3(0f, 0.12f, 0f), eye, _player.LookDirection);
-        }
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", _player.VisualPosition, _catHeading).Translation;
         Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
@@ -712,6 +702,10 @@ public sealed partial class Game : IDisposable
     }
 
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
+
+    /// <summary>Where what is held goes: on the bone of the right hand (the pickaxe turned round, its point ahead).</summary>
+    private Matrix4x4 HeldPlaced(Vector3 feet) =>
+        (_carried.Held == Weapon.Pickaxe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
 
     /// <summary>What shows in the hand (the sword, the pickaxe), unless the hand is empty or busy with food.</summary>
     private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _carried.Held switch
@@ -729,11 +723,21 @@ public sealed partial class Game : IDisposable
     private void Strike()
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
-        if (_carried.Held == Weapon.Sword) _cat.Strike("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.8f);
-        // (The clip brings the pickaxe down, leaves it there a second and lifts it again, every
-        // PickaxeLoop seconds: a blow here is the lift and the fall, without the wait.)
-        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike("Pickaxing", 1.2f, 0.27f, PickaxeSeconds, PickaxeLoop);
+        if (_carried.Held == Weapon.Sword) _cat.Strike(SwordBlows);
+        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(PickaxeBlow);
     }
+
+    // The sword's blows, one after the other while the button is held: across, level, down, a thrust.
+    private static readonly SkinnedAnimalRenderer.Blow[] SwordBlows =
+    [
+        new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.8f),
+        new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3667f, 0.95f),
+        new("Melee_1H_Attack_Chop", 0f, 1.0667f, 0.8f),
+        new("Melee_1H_Attack_Stab", 0f, 1.6f, 0.9f),
+    ];
+    // (The clip brings the pickaxe down, leaves it there a second and lifts it again, every
+    // PickaxeLoop seconds: a blow here is the lift and the fall, without the wait.)
+    private static readonly SkinnedAnimalRenderer.Blow[] PickaxeBlow = [new("Pickaxing", 1.2f, 0.27f, PickaxeSeconds, PickaxeLoop)];
 
     private const float PickaxeLoop = 1.8667f, PickaxeSeconds = 0.7f;
     private const float PickaxeLandsAt = 0.9f; // how far through a blow the point comes down
@@ -742,13 +746,6 @@ public sealed partial class Game : IDisposable
     {
         _inventoryOpen = true;
         _notRunningAt = _time;
-    }
-
-    private void SetFirstPerson(bool on)
-    {
-        _firstPerson = on;
-        _save.Options.FirstPerson = on;
-        SaveGame.Write(_save);
     }
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
@@ -805,9 +802,6 @@ public sealed partial class Game : IDisposable
             case Key.S when Ctrl:
                 _shotWanted = true;
                 break;
-            case Key.V: // the view: from behind the character, or through its eyes
-                SetFirstPerson(!_firstPerson);
-                break;
             case Key.E: // interact with what is within reach (a fruit: taken and eaten)
                 if (!_mouseCaptured || !IntroOver || _vitals.Dead) break;
                 _hands.Interact(HandsNow(playing: true));
@@ -857,7 +851,6 @@ public sealed partial class Game : IDisposable
         if (Ctrl)
         {
             // With Ctrl the wheel moves the camera nearer (wheel up) or farther, an eighth a notch.
-            if (_firstPerson) return;
             _cameraZoom = Math.Clamp(_cameraZoom * MathF.Exp(-CameraZoomStep * wheel.Y), MinCameraZoom, MaxCameraZoom);
             _save.Options.CameraZoom = _cameraZoom;
             _dirty = true;
@@ -879,20 +872,6 @@ public sealed partial class Game : IDisposable
         _menu.Show();
         _sprinting = false;
         SetMouseCaptured(false);
-    }
-
-    private SkinnedAnimalRenderer LoadHero() =>
-        new(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[_hero].Profile);
-
-    /// <summary>Another character, at once (the world behind the menu shows it) and for the next times.</summary>
-    private void ChangeHero(int step)
-    {
-        int count = SkinnedAnimalRenderer.Heroes.Length;
-        _hero = (_hero + step + count) % count;
-        _cat.Dispose();
-        _cat = LoadHero();
-        _save.Options.Hero = SkinnedAnimalRenderer.Heroes[_hero].Key;
-        SaveGame.Write(_save);
     }
 
     /// <summary>What a choice in the menu does to the game.</summary>
@@ -918,15 +897,6 @@ public sealed partial class Game : IDisposable
                 // Saving the world back on writes this world at once; off, the file forgets every world.
                 _save.Options.SaveWorld = !_save.Options.SaveWorld;
                 SaveState();
-                break;
-            case MenuAction.ToggleView:
-                SetFirstPerson(!_firstPerson);
-                break;
-            case MenuAction.NextHero:
-                ChangeHero(1);
-                break;
-            case MenuAction.PreviousHero:
-                ChangeHero(-1);
                 break;
             case MenuAction.NewGame:
                 StartNewGame(_menu.Seed);
