@@ -62,6 +62,19 @@ public sealed partial class Game : IDisposable
     private float _inventoryShown;
     private bool _inventoryEntering;
     private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
+    // Changing what is held is a gesture: the hand goes back over the shoulder with the old thing,
+    // which goes out of sight behind the back, and comes forward with the new one (StowSeconds in
+    // all; the first half of the pack's throw, there and back). _shown is what the hand shows meanwhile.
+    private const float StowSeconds = 0.6f;
+    private static readonly SkinnedAnimalRenderer.Blow[] StowGesture = [new("Throw", 0f, StowReach, StowSeconds / 2f), new("Throw", StowReach, 0f, StowSeconds / 2f)];
+    private const float StowReach = 0.55f; // (when in the clip the hand is farthest behind)
+    private Weapon? _shown;
+    private double _stowSince = double.NegativeInfinity;
+    private bool Stowing => _time - _stowSince < StowSeconds;
+    // Debug (ALONE_SWAP=10): one notch of the wheel at 10 s, to photograph the change.
+    private static readonly double AutoSwapAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SWAP"),
+        System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
+    private bool _autoSwapped;
     private StaticModel _sword = null!, _pickaxe = null!;
     private float _wheel;
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
@@ -201,6 +214,7 @@ public sealed partial class Game : IDisposable
             _carried.Scroll(-1 - _carried.HeldIndex);
             _carriedShownUntil = 30; // (and the list of what can be held, to look at it)
         }
+        _shown = _carried.Held;
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
             _vitals.Load(new VitalsSave(health));
@@ -602,7 +616,7 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
-        else if (_cat.StrikeProgress >= 0f)
+        else if (_cat.StrikeProgress >= 0f && !Stowing)
         {
             // Standing to strike, it turns to where the player looks: there the blow lands.
             float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
@@ -635,11 +649,25 @@ public sealed partial class Game : IDisposable
         UpdateRipples();
         // The left button held keeps the blows coming; each blow of the pickaxe lands at
         // PickaxeLandsAt of its way, on what stands before the character.
-        bool striking = playing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
+        if (!_autoSwapped && _time > AutoSwapAt)
+        {
+            _autoSwapped = true;
+            _carried.Scroll(1);
+        }
+        // What the wheel chose is put away and taken out with a gesture, once the blow under way
+        // is over: half-way through it, behind the back, the hand changes what it shows.
+        bool changing = _shown != _carried.Held;
+        if (changing && !Stowing && _cat.StrikeProgress < 0f && _hands.EatProgress is null)
+        {
+            _stowSince = _time;
+            _cat.Strike(StowGesture, through: true);
+        }
+        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
+        bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
-        if (_carried.Held == Weapon.Pickaxe && _strikeWas < PickaxeLandsAt && strike >= PickaxeLandsAt && _strikeWas >= 0f)
+        if (_carried.Held == Weapon.Pickaxe && !Stowing && _strikeWas < PickaxeLandsAt && strike >= PickaxeLandsAt && _strikeWas >= 0f)
             _hands.Blow(HandsNow(playing));
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
@@ -704,11 +732,16 @@ public sealed partial class Game : IDisposable
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>Where what is held goes: on the bone of the right hand (the pickaxe turned round, its point ahead).</summary>
-    private Matrix4x4 HeldPlaced(Vector3 feet) =>
-        (_carried.Held == Weapon.Pickaxe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+    private Matrix4x4 HeldPlaced(Vector3 feet)
+    {
+        // (Put away or taken out, it shrinks to nothing behind the back, where the hand is half-way through the gesture.)
+        float stow = (float)(_time - _stowSince) / StowSeconds;
+        float size = stow is >= 0f and < 1f ? Math.Clamp((MathF.Abs(stow - 0.5f) - 0.08f) / 0.25f, 0f, 1f) : 1f;
+        return Matrix4x4.CreateScale(size) * (_shown == Weapon.Pickaxe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+    }
 
     /// <summary>What shows in the hand (the sword, the pickaxe), unless the hand is empty or busy with food.</summary>
-    private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _carried.Held switch
+    private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _shown switch
     {
         Weapon.Sword => _sword,
         Weapon.Pickaxe => _pickaxe,
@@ -927,6 +960,7 @@ public sealed partial class Game : IDisposable
         _save.World = null;
         _vitals.Reset();
         _carried.Load(null);
+        _shown = _carried.Held;
         _inventory.Clear();
         BuildWorld();
         Respawn();

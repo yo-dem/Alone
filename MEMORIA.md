@@ -130,6 +130,10 @@ non si ricava dal codice.
   Sempre l'11 ottobre, dopo aver provato: **via la prima persona e via la scelta del personaggio** ("elimina la
   possibilità"): resta solo il viandante incappucciato visto da dietro; non riproporle. Ha chiesto più varietà
   nei fendenti: ora quattro colpi di spada a rotazione (diagonale, orizzontale, dall'alto, affondo), da giudicare.
+  Il cambio istantaneo fra piccone e spada non gli piaceva: "vorrei si facesse in modo da far capire che lo si
+  mette in saccoccia". Fra tre proposte ha scelto il gesto del braccio dietro la schiena ("facciamo la 2 e
+  proviamo"); scartate per ora la semplice sparizione verso il fianco e gli attrezzi visibili sulla schiena.
+  Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

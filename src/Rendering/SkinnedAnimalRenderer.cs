@@ -130,6 +130,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // while StrikeHeld; _strikeBlend brings them in and lets them go.
     private Blow[] _blows = [];
     private int _blow;
+    private bool _strikeThrough; // every blow of the list once, whatever StrikeHeld (a gesture, not blows)
     private string? _strikeClip;
     private bool _striking;
     private float _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds, _strikeTime, _strikeBlend;
@@ -442,18 +443,19 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>
     /// A blow with what the hand holds: the stretch of <paramref name="Clip"/> between two moments,
     /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
-    /// of a clip that loops every <paramref name="Wrap"/> seconds.
+    /// of a clip that loops every <paramref name="Wrap"/> seconds, or with no <paramref name="Wrap"/> is played backwards.
     /// </summary>
     public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f);
 
     /// <summary>
     /// The first of these blows (nothing for a character without its clip, or while a blow lasts);
-    /// while <see cref="StrikeHeld"/> the others follow in turn, and round again.
+    /// while <see cref="StrikeHeld"/> the others follow in turn, and round again. With
+    /// <paramref name="through"/> the whole list is played once and no more (a gesture in several parts).
     /// </summary>
-    public void Strike(Blow[] blows)
+    public void Strike(Blow[] blows, bool through = false)
     {
         if (_striking || blows.Length == 0 || !blows.All(b => _clips.ContainsKey(b.Clip))) return;
-        (_blows, _blow, _strikeTime, _striking) = (blows, 0, 0f, true);
+        (_blows, _blow, _strikeTime, _striking, _strikeThrough) = (blows, 0, 0f, true, through);
         Begin(blows[0]);
     }
 
@@ -475,7 +477,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
         if (_striking && (_strikeTime += dt) >= _strikeSeconds)
         {
-            if (StrikeHeld)
+            if (_strikeThrough ? _blow + 1 < _blows.Length : StrikeHeld)
             {
                 _strikeTime -= _strikeSeconds;
                 Begin(_blows[_blow = (_blow + 1) % _blows.Length]);
