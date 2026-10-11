@@ -689,20 +689,25 @@ public sealed partial class Game : IDisposable
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
-        if (_player.MoveDirection.LengthSquared() > 0f && catMotion.LengthSquared() > 0.04f)
+        // Striking with the pickaxe, the tree the blow will land on (the aim is helped to one near
+        // by) is faced before anything else: also while walking, as when leaning on the keys to stay
+        // against the trunk, which used to leave the character askew to it.
+        bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
+        Vector3? trunk = swinging && _carried.Held == Weapon.Pickaxe ? _hands.AimedTree(HandsNow(playing)) : null;
+        if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
+        {
+            float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-18f * dt));
+        }
+        else if (_player.MoveDirection.LengthSquared() > 0f && catMotion.LengthSquared() > 0.04f)
         {
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
-        else if (_cat.StrikeProgress >= 0f && !Stowing)
+        else if (swinging)
         {
-            // Standing to strike, it turns to where the player looks: there the blow lands; with the
-            // pickaxe, to the tree the blow will land on (the aim is helped to one near by).
-            Vector3 toward = _player.LookDirection;
-            if (_carried.Held == Weapon.Pickaxe && _hands.AimedTree(HandsNow(playing)) is { } trunk
-                && new Vector2(trunk.X - _player.Position.X, trunk.Z - _player.Position.Z).LengthSquared() > 0.01f)
-                toward = trunk - _player.Position;
-            float target = MathF.Atan2(toward.Z, toward.X);
+            // Standing to strike at nothing in particular, it turns to where the player looks.
+            float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-14f * dt));
         }
         else if (_hands.EatingAt is { } fruitAt && Vector2.DistanceSquared(new Vector2(fruitAt.X, fruitAt.Z), new Vector2(_player.Position.X, _player.Position.Z)) > 0.01f)

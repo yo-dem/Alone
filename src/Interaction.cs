@@ -61,7 +61,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     // shows the character from the side; it is let go by stopping, or by walking out of its reach.
     private const float AssistReach = 2.2f, LockReach = 2.8f;
     private const double LockSeconds = 1.2;
-    private static readonly float AssistAngle = MathF.Cos(75f * MathF.PI / 180f);
+    private static readonly float AssistAngle = MathF.Cos(100f * MathF.PI / 180f);
     private readonly List<TreeInstance> _nearTrees = new();
 
     /// <summary>
