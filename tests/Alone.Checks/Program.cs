@@ -28,6 +28,7 @@ var checks = new List<(string Name, Action Run)>
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("piccone: i colpi abbattono un albero e rompono un blocco, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
+    ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
 
@@ -688,6 +689,36 @@ static class Checks
         var copy = new Inventory();
         copy.Load(bag.Save());
         Require(Enumerable.Range(0, Inventory.SlotCount).All(i => copy[i] == bag[i]), "la borsa salvata non torna uguale");
+    }
+
+    public static void PlantStems()
+    {
+        var terrain = new TerrainField(1337);
+        var trees = Grown(1337, out var center, terrain);
+        var near = new List<TreeInstance>();
+        trees.Near(center, 400f, near);
+        for (int v = 0; v < TreeModels.VariantCount; v++)
+        {
+            if (!TreeModels.Bends(v)) continue;
+            float[] mesh = TreeModels.Build(v, 0), stems = TreeModels.Stems(mesh);
+            int count = mesh.Length / TreeModels.FloatsPerVertex;
+            Require(stems.Length == count * 3, "un giunto per vertice");
+            var feet = new HashSet<(float, float)>();
+            float most = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float y = mesh[i * TreeModels.FloatsPerVertex + 1], follows = stems[i * 3 + 2];
+                Require(follows >= 0f && follows <= 1.2001f && (y >= 0.1f || follows == 0f), $"variante {v}: un vertice segue lo stelo di {follows} a quota {y}");
+                if (follows > 0f) feet.Add((stems[i * 3], stems[i * 3 + 1]));
+                most = MathF.Max(most, follows);
+            }
+            Require(most > 0.05f && feet.Count >= 1, $"variante {v}: nessuno stelo si piega");
+            if (Environment.GetEnvironmentVariable("ALONE_STEMS_LOG") == "1")
+            {
+                var one = near.FirstOrDefault(t => t.Variant == v);
+                Console.WriteLine($"STEMS variante {v}: {count} vertici, {feet.Count} steli, massimo {most:0.00}; esempio a {one.Position} scala {one.Scale}");
+            }
+        }
     }
 
     public static void GroundForaging()

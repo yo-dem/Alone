@@ -31,7 +31,7 @@ public sealed unsafe class TreeRenderer : IDisposable
 
     private sealed class Batch
     {
-        public uint Vao, MeshVbo, InstanceVbo;
+        public uint Vao, MeshVbo, InstanceVbo, StemVbo; // (StemVbo: 0 for what does not bend)
         public int VertexCount, InstanceCount;
         // First instance of each group (0 = near, 1.. = the slices; the total at the end), as uploaded.
         public readonly int[] GroupStart = new int[Sectors + 2];
@@ -53,7 +53,7 @@ public sealed unsafe class TreeRenderer : IDisposable
         _batches = new Batch[TreeModels.VariantCount, TreeModels.LodCount];
         for (int v = 0; v < TreeModels.VariantCount; v++)
         for (int lod = 0; lod < TreeModels.LodCount; lod++)
-            _batches[v, lod] = CreateBatch(TreeModels.Build(v, lod));
+            _batches[v, lod] = CreateBatch(TreeModels.Build(v, lod), TreeModels.Bends(v));
     }
 
     public void Update(TreeField field, Vector3 camera)
@@ -210,7 +210,7 @@ public sealed unsafe class TreeRenderer : IDisposable
         _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, (uint)batch.VertexCount, (uint)count);
     }
 
-    private Batch CreateBatch(float[] mesh)
+    private Batch CreateBatch(float[] mesh, bool bends)
     {
         var batch = new Batch
         {
@@ -230,6 +230,16 @@ public sealed unsafe class TreeRenderer : IDisposable
         Attribute(2, 3, stride, 6);  // colour
         Attribute(3, 1, stride, 9);  // emissive
         Attribute(4, 1, stride, 10); // sway
+        if (bends)
+        {
+            // The joints of flowers and reeds, beside the mesh (the rest leaves attribute 7 off: zero, no bending).
+            float[] stems = TreeModels.Stems(mesh);
+            batch.StemVbo = _gl.GenBuffer();
+            _gl.BindBuffer(BufferTargetARB.ArrayBuffer, batch.StemVbo);
+            fixed (float* p = stems)
+                _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(stems.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
+            Attribute(7, 3, 3 * sizeof(float), 0); // stem foot x, z and how far the vertex follows it
+        }
 
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, batch.InstanceVbo);
         uint instanceStride = FloatsPerInstance * sizeof(float);
@@ -254,6 +264,7 @@ public sealed unsafe class TreeRenderer : IDisposable
         {
             _gl.DeleteBuffer(batch.MeshVbo);
             _gl.DeleteBuffer(batch.InstanceVbo);
+            if (batch.StemVbo != 0) _gl.DeleteBuffer(batch.StemVbo);
             _gl.DeleteVertexArray(batch.Vao);
         }
     }

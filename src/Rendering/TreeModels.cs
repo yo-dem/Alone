@@ -187,6 +187,101 @@ public static class TreeModels
     public static bool Bends(int variant) => variant >= Styles.Length && (Decoration)(variant - Styles.Length) is not
         (Decoration.Lotus or Decoration.Palm or Decoration.TallPalm or Decoration.ShortPalm);
 
+    /// <summary>
+    /// The joints of a plant that bends (<see cref="Bends"/>), found in its finished mesh: three
+    /// numbers a vertex (TreeVertex's aStem), the foot its stem grows from (x, z, as the mesh lies)
+    /// and how far it follows when the stem is pushed over (nothing at the foot, the most at the
+    /// top, by the square of the height, times the stem's height up to <see cref="StemReach"/>).
+    /// Every vertex of one stem, its leaves and its flower shares the foot, so the stem leans as
+    /// one thing and the flower rides it whole instead of being pulled out of shape. Stems are told
+    /// apart as the parts of the mesh that touch (within <see cref="StemJoin"/>) above
+    /// <see cref="StemClear"/> over the ground: clumps that share a crown at the ground still part.
+    /// </summary>
+    public static float[] Stems(float[] mesh)
+    {
+        int count = mesh.Length / FloatsPerVertex;
+        Vector3 At(int i) => new(mesh[i * FloatsPerVertex], mesh[i * FloatsPerVertex + 1], mesh[i * FloatsPerVertex + 2]);
+        var parent = new int[count];
+        for (int i = 0; i < count; i++) parent[i] = i;
+        int Find(int i)
+        {
+            while (parent[i] != i) i = parent[i] = parent[parent[i]];
+            return i;
+        }
+        void Join(int a, int b)
+        {
+            a = Find(a); b = Find(b);
+            if (a != b) parent[a] = b;
+        }
+
+        // Vertices above the ground that lie together are one stem; so are the corners of a triangle.
+        var cells = new Dictionary<(int, int, int), List<int>>();
+        static (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / StemJoin), (int)MathF.Floor(p.Y / StemJoin), (int)MathF.Floor(p.Z / StemJoin));
+        for (int i = 0; i < count; i++)
+        {
+            var p = At(i);
+            if (p.Y < StemClear) continue;
+            var (cx, cy, cz) = Cell(p);
+            for (int x = cx - 1; x <= cx + 1; x++)
+            for (int y = cy - 1; y <= cy + 1; y++)
+            for (int z = cz - 1; z <= cz + 1; z++)
+            {
+                if (!cells.TryGetValue((x, y, z), out var near)) continue;
+                foreach (int j in near)
+                    if (Vector3.DistanceSquared(p, At(j)) <= StemJoin * StemJoin) Join(i, j);
+            }
+            if (!cells.TryGetValue((cx, cy, cz), out var here)) cells[(cx, cy, cz)] = here = new List<int>();
+            here.Add(i);
+        }
+        for (int t = 0; t + 2 < count; t += 3)
+        for (int a = 0; a < 3; a++)
+        {
+            int i = t + a, j = t + (a + 1) % 3;
+            if (At(i).Y >= StemClear && At(j).Y >= StemClear) Join(i, j);
+        }
+
+        // Each stem's top, and its foot: the lowest corner of a triangle that reaches down from it
+        // to the ground (or, for want of one, its own lowest vertex).
+        var top = new float[count];
+        var foot = new Vector3[count];
+        for (int i = 0; i < count; i++) foot[i] = new Vector3(0f, float.MaxValue, 0f);
+        for (int i = 0; i < count; i++)
+        {
+            var p = At(i);
+            if (p.Y < StemClear) continue;
+            int root = Find(i);
+            top[root] = MathF.Max(top[root], p.Y);
+            if (p.Y < foot[root].Y) foot[root] = p;
+        }
+        for (int t = 0; t + 2 < count; t += 3)
+        for (int a = 0; a < 3; a++)
+        {
+            int high = t + a;
+            if (At(high).Y < StemClear) continue;
+            int root = Find(high);
+            for (int b = 1; b < 3; b++)
+            {
+                var low = At(t + (a + b) % 3);
+                if (low.Y < StemClear && low.Y < foot[root].Y) foot[root] = low;
+            }
+        }
+
+        var stems = new float[count * 3];
+        for (int i = 0; i < count; i++)
+        {
+            var p = At(i);
+            if (p.Y < StemClear) continue; // (at the ground nothing moves)
+            int root = Find(i);
+            float height = MathF.Max(top[root], 1e-3f), share = Math.Clamp(p.Y / height, 0f, 1f);
+            stems[i * 3] = foot[root].X;
+            stems[i * 3 + 1] = foot[root].Z;
+            stems[i * 3 + 2] = share * share * MathF.Min(height, StemReach);
+        }
+        return stems;
+    }
+
+    private const float StemJoin = 0.035f, StemClear = 0.1f, StemReach = 1.2f;
+
     /// <summary>Whether a variant floats on the water, riding the swell (TreeVertex's uFloat).</summary>
     public static bool Floats(int variant) => variant == VariantOf(Decoration.Lotus);
 

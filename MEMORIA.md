@@ -158,6 +158,9 @@ non si ricava dal codice.
   La prima versione **non andava**: erba e fiori si spostavano "preventivamente" (raggio troppo largo) e il
   movimento dei fiori era "innaturale" (tutto il ciuffo inclinato dalla base). Regola: **lo spostamento avviene
   mentre si passa, non prima**: solo ciò che il corpo tocca. Rifatto così, da giudicare.
+  Anche la seconda versione non andava: i fiori "si deformano invece di spostarsi"; ha suggerito "ulteriori
+  giunti", anche per le canne. Terza versione: ogni stelo ha il suo piede e si piega intero, col fiore rigido
+  in cima. Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

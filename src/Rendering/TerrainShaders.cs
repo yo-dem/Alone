@@ -832,6 +832,7 @@ public static class TerrainShaders
         layout(location = 4) in float aSway;     // 0 at the foot of the trunk .. 1 on the leaves
         layout(location = 5) in vec4 aInstance;  // position, yaw
         layout(location = 6) in float aScale;
+        layout(location = 7) in vec3 aStem;      // the foot of the vertex's stem (x, z in the mesh) and how far it follows the stem pushed over (TreeModels.Stems); zero for what does not bend
 
         uniform mat4 uViewProj;
         uniform float uTime;
@@ -857,14 +858,17 @@ public static class TerrainShaders
             vec3 world = treeWorld(aPos, aSway, aInstance, aScale, uTime, 1.0);
             if (uBend > 0.5)
             {
-                // Only what the body touches moves: each stem is brushed aside where the walker is
-                // (not the whole clump, and not before it is reached), bending from its foot, the
-                // top the most, and springs back as soon as the walker has passed.
-                vec2 away = world.xz - uWalker.xz;
+                // Only the stems the body touches move, and not before it reaches them: each leans
+                // away from the walker round its own foot, as one thing (its leaves and its flower
+                // ride it whole: every vertex of a stem is moved the same way, further the higher
+                // up), and springs back as soon as the walker has passed.
+                vec3 foot = aInstance.xyz + treeRotate(vec3(aStem.x, 0.0, aStem.y) * aScale, aInstance.w);
+                vec2 away = foot.xz - uWalker.xz;
                 float d = length(away);
-                float contact = (1.0 - smoothstep(0.15, 0.6, d)) * (1.0 - smoothstep(0.5, 1.5, abs(aInstance.y - uWalker.y)));
-                float up = clamp(world.y - aInstance.y, 0.0, 1.2);
-                world.xz += away / max(d, 0.1) * contact * up * up * 0.45;
+                float contact = (1.0 - smoothstep(0.15, 0.6, d)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uWalker.y)));
+                float lean = contact * aStem.z * aScale;
+                world.xz += away / max(d, 0.1) * lean * 0.7;
+                world.y -= lean * 0.25;
             }
             if (uFloat > 0.5)
             {
