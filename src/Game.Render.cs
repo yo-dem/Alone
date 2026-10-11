@@ -184,6 +184,9 @@ public sealed partial class Game
         _treeShader.Set("uSeaFloorExtent", SeaFloorMap.Extent);
         _treeShader.Set("uWaterLevel", TerrainField.WaterLevel);
         _treeShader.Set("uWalker", _player.Position);
+        var plantPath = PlantPath();
+        _treeShader.Set("uPathCount", plantPath.Length);
+        _treeShader.Set("uPath", plantPath);
         if (On("trees")) _trees.Draw(look, FieldOfView, (float)size.X / size.Y, floating: f => _treeShader.Set("uFloat", f ? 1f : 0f),
             bending: b => _treeShader.Set("uBend", b ? 1f : 0f));
 

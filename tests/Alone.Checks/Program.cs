@@ -700,8 +700,14 @@ static class Checks
         for (int v = 0; v < TreeModels.VariantCount; v++)
         {
             if (!TreeModels.Bends(v)) continue;
-            float[] mesh = TreeModels.Build(v, 0), stems = TreeModels.Stems(mesh);
+            float[] plain = TreeModels.Build(v, 0), mesh = TreeModels.Jointed(plain), stems = TreeModels.Stems(mesh);
             int count = mesh.Length / TreeModels.FloatsPerVertex;
+            // The joints: no edge of the cut mesh rises more than a piece, and it stays a few times the size.
+            for (int tri = 0; tri < count; tri += 3)
+            for (int e = 0; e < 3; e++)
+                Require(MathF.Abs(mesh[(tri + e) * TreeModels.FloatsPerVertex + 1] - mesh[(tri + (e + 1) % 3) * TreeModels.FloatsPerVertex + 1]) <= TreeModels.StemPiece(plain) + 1e-4f,
+                    $"variante {v}: uno stelo senza giunti");
+            Require(count % 3 == 0 && mesh.Length <= plain.Length * 30, $"variante {v}: i giunti moltiplicano i vertici per {mesh.Length / (float)plain.Length}");
             Require(stems.Length == count * 3, "un giunto per vertice");
             var feet = new HashSet<(float, float)>();
             float most = 0f;
@@ -716,7 +722,7 @@ static class Checks
             if (Environment.GetEnvironmentVariable("ALONE_STEMS_LOG") == "1")
             {
                 var one = near.FirstOrDefault(t => t.Variant == v);
-                Console.WriteLine($"STEMS variante {v}: {count} vertici, {feet.Count} steli, massimo {most:0.00}; esempio a {one.Position} scala {one.Scale}");
+                Console.WriteLine($"STEMS variante {v}: {plain.Length / TreeModels.FloatsPerVertex} -> {count} vertici, {feet.Count} steli, massimo {most:0.00}; esempio a {one.Position} scala {one.Scale}");
             }
         }
     }

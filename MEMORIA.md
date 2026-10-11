@@ -161,6 +161,9 @@ non si ricava dal codice.
   Anche la seconda versione non andava: i fiori "si deformano invece di spostarsi"; ha suggerito "ulteriori
   giunti", anche per le canne. Terza versione: ogni stelo ha il suo piede e si piega intero, col fiore rigido
   in cima. Da giudicare.
+  Dal suo screenshot (lupini): "non ci sono giunti e lo stelo rigido piegato non si lega più bene ai fiori";
+  e dopo il passaggio i fiori devono avere "una certa inerzia a risalire, un po' come l'erba". Quarta versione:
+  steli tagliati in più pezzi che si incurvano, risalita ritardata (circa un secondo e mezzo). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

@@ -839,6 +839,8 @@ public static class TerrainShaders
         uniform float uFloat; // 1 for what floats on the water (lotus): it rides the swell
         uniform float uBend;  // 1 for flowers and reeds: they lean away from who walks through them
         uniform vec3 uWalker; // the player's feet
+        uniform vec4 uPath[16]; // where the player just walked, and how far what was pushed over there is still down (1 to 0)
+        uniform int uPathCount;
         uniform vec3 uCameraPos;
         uniform float uWaterLevel;
         uniform sampler2D uSeaFloor;
@@ -856,19 +858,32 @@ public static class TerrainShaders
         void main()
         {
             vec3 world = treeWorld(aPos, aSway, aInstance, aScale, uTime, 1.0);
-            if (uBend > 0.5)
+            if (uBend > 0.5 && aStem.z > 0.0)
             {
                 // Only the stems the body touches move, and not before it reaches them: each leans
                 // away from the walker round its own foot, as one thing (its leaves and its flower
                 // ride it whole: every vertex of a stem is moved the same way, further the higher
                 // up), and springs back as soon as the walker has passed.
+                // The stem curves (the mesh has joints along it: TreeModels.Jointed), and takes a
+                // moment to rise again: the places just walked on (uPath) still hold it down.
                 vec3 foot = aInstance.xyz + treeRotate(vec3(aStem.x, 0.0, aStem.y) * aScale, aInstance.w);
                 vec2 away = foot.xz - uWalker.xz;
-                float d = length(away);
-                float contact = (1.0 - smoothstep(0.15, 0.6, d)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uWalker.y)));
-                float lean = contact * aStem.z * aScale;
-                world.xz += away / max(d, 0.1) * lean * 0.7;
-                world.y -= lean * 0.25;
+                if (dot(away, away) < 196.0)
+                {
+                    float d = length(away);
+                    vec2 push = away / max(d, 0.1) * (1.0 - smoothstep(0.15, 0.6, d)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uWalker.y)));
+                    for (int i = 0; i < uPathCount; i++)
+                    {
+                        vec2 from = foot.xz - uPath[i].xz;
+                        float gap = length(from);
+                        push += from / max(gap, 0.1) * (1.0 - smoothstep(0.15, 0.6, gap)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uPath[i].y))) * uPath[i].w;
+                    }
+                    float pressed = min(length(push), 1.0);
+                    push *= pressed / max(length(push), 1e-4);
+                    float reach = aStem.z * aScale;
+                    world.xz += push * reach * 0.5;
+                    world.y -= pressed * reach * 0.15;
+                }
             }
             if (uFloat > 0.5)
             {

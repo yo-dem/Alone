@@ -63,6 +63,12 @@ public sealed unsafe class Shader : IDisposable
         fixed (Vector3* p = values) _gl.Uniform3(Location(name), (uint)values.Length, (float*)p);
     }
 
+    public void Set(string name, ReadOnlySpan<Vector4> values)
+    {
+        if (values.IsEmpty) return;
+        fixed (Vector4* p = values) _gl.Uniform4(Location(name), (uint)values.Length, (float*)p);
+    }
+
     public void Set(string name, ReadOnlySpan<float> values)
     {
         if (values.IsEmpty) return;

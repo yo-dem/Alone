@@ -50,11 +50,21 @@ public sealed unsafe class TreeRenderer : IDisposable
     public TreeRenderer(GL gl)
     {
         _gl = gl;
-        _batches = new Batch[TreeModels.VariantCount, TreeModels.LodCount];
+        _batches = new Batch[TreeModels.VariantCount, TreeModels.LodCount + 1];
         for (int v = 0; v < TreeModels.VariantCount; v++)
-        for (int lod = 0; lod < TreeModels.LodCount; lod++)
-            _batches[v, lod] = CreateBatch(TreeModels.Build(v, lod), TreeModels.Bends(v));
+        {
+            for (int lod = 0; lod < TreeModels.LodCount; lod++)
+                _batches[v, lod] = CreateBatch(TreeModels.Build(v, lod), false);
+            _batches[v, JointLod] = CreateBatch(TreeModels.Bends(v) ? TreeModels.Build(v, 0) : [], TreeModels.Bends(v));
+        }
     }
+
+    // One more level of detail, before the first: flowers and reeds within JointRadius of the camera
+    // (so round the player, with room for the camera's distance and for ResortDistance) are drawn
+    // with joints along their stems (TreeModels.Jointed, several times the vertices) and bend to
+    // who walks through them; farther off nothing is near enough to the player to bend.
+    private const int JointLod = TreeModels.LodCount;
+    private const float JointRadius = 20f;
 
     public void Update(TreeField field, Vector3 camera)
     {
@@ -86,6 +96,7 @@ public sealed unsafe class TreeRenderer : IDisposable
             if (distance > TreeField.Radius || distance > TreeModels.MaxDistance(tree.Variant)) continue;
             int lod = 0;
             while (lod < LodDistances.Length && distance >= LodDistances[lod]) lod++;
+            if (distance < JointRadius && TreeModels.Bends(tree.Variant)) lod = JointLod;
             int group = distance < NearRadius ? 0 : 1 + Sector(MathF.Atan2(dz, dx));
             var list = _batches[tree.Variant, lod].Groups[group];
             list.Add(tree.Position.X);
@@ -128,7 +139,7 @@ public sealed unsafe class TreeRenderer : IDisposable
     private readonly bool[] _visible = new bool[Sectors];
 
     /// <summary>Per detail level, the instances and vertices the last <see cref="Draw"/> sent (for measuring).</summary>
-    public readonly (int Instances, long Vertices)[] Drawn = new (int, long)[TreeModels.LodCount];
+    public readonly (int Instances, long Vertices)[] Drawn = new (int, long)[TreeModels.LodCount + 1];
     private int _drawingLod = -1;
 
     /// <summary>
@@ -163,7 +174,8 @@ public sealed unsafe class TreeRenderer : IDisposable
             _drawingLod = lod;
             if (batch.InstanceCount == 0) continue;
             if (TreeModels.Floats(v) != floats) floating?.Invoke(floats = !floats);
-            if (TreeModels.Bends(v) != bends) bending?.Invoke(bends = !bends);
+            // (Only the jointed plants round the player bend: the rest must not pay for it in the shader.)
+            if ((lod == JointLod && TreeModels.Bends(v)) != bends) bending?.Invoke(bends = !bends);
             // The near group, then each run of visible slices in one draw (the groups are contiguous).
             int runStart = 0, runEnd = batch.GroupStart[1];
             for (int s = 0; s < Sectors; s++)
@@ -189,6 +201,7 @@ public sealed unsafe class TreeRenderer : IDisposable
         for (int v = 0; v < TreeModels.VariantCount; v++)
         {
             if (!TreeModels.CastsShadow(v)) continue;
+            DrawBatch(_batches[v, JointLod]);
             DrawBatch(_batches[v, 0]);
             DrawBatch(_batches[v, 1]);
         }
@@ -212,6 +225,7 @@ public sealed unsafe class TreeRenderer : IDisposable
 
     private Batch CreateBatch(float[] mesh, bool bends)
     {
+        if (bends) mesh = TreeModels.Jointed(mesh);
         var batch = new Batch
         {
             Vao = _gl.GenVertexArray(),

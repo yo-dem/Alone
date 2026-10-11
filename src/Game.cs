@@ -95,6 +95,23 @@ public sealed partial class Game : IDisposable
         return _trailNow;
     }
 
+    // Flowers and reeds pushed over rise again sooner than the grass: down for PlantHold seconds,
+    // up by PlantSeconds; the newest places of the same trail, as many as TreeVertex's uPath holds.
+    private const float PlantHold = 0.35f, PlantSeconds = 1.7f;
+    private readonly Vector4[] _plantPath = new Vector4[16];
+    private ReadOnlySpan<Vector4> PlantPath()
+    {
+        int count = 0;
+        for (int i = _trail.Count - 1; i >= 0 && count < _plantPath.Length; i--)
+        {
+            float age = (float)(_time - _trail[i].Time);
+            if (age >= PlantSeconds) break;
+            float rising = Math.Clamp((age - PlantHold) / (PlantSeconds - PlantHold), 0f, 1f);
+            _plantPath[count++] = new Vector4(_trail[i].At, 1f - rising * rising * (3f - 2f * rising));
+        }
+        return _plantPath.AsSpan(0, count);
+    }
+
     // The swimmer rides the swell like the lotus, and is drawn a little higher the more it leans
     // into the water (its head stays out); _afloat eases both in and out at the shore.
     private float _afloat;

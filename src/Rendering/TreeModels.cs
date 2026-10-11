@@ -282,6 +282,77 @@ public static class TreeModels
 
     private const float StemJoin = 0.035f, StemClear = 0.1f, StemReach = 1.2f;
 
+    /// <summary>
+    /// A plant's mesh with joints along its stems: every edge that rises more than
+    /// <see cref="StemPiece"/> (a sixth of the plant's height, or 18 cm) is cut in two (again and again), so a stem modelled as one long
+    /// piece can curve when it is pushed over, and the leaves and florets along it (which follow by
+    /// their own height, <see cref="Stems"/>) stay on it. An edge is cut at its middle whichever
+    /// triangle it belongs to, so no gaps open. It is several times the size of the plain mesh:
+    /// only the few plants round the player are drawn with it (TreeRenderer's JointLod).
+    /// </summary>
+    public static float[] Jointed(float[] mesh)
+    {
+        float piece = StemPiece(mesh);
+        var cut = new List<float>(mesh.Length * 2);
+        Span<float> a = stackalloc float[FloatsPerVertex], b = stackalloc float[FloatsPerVertex], c = stackalloc float[FloatsPerVertex];
+        for (int t = 0; t + 3 * FloatsPerVertex <= mesh.Length; t += 3 * FloatsPerVertex)
+        {
+            mesh.AsSpan(t, FloatsPerVertex).CopyTo(a);
+            mesh.AsSpan(t + FloatsPerVertex, FloatsPerVertex).CopyTo(b);
+            mesh.AsSpan(t + 2 * FloatsPerVertex, FloatsPerVertex).CopyTo(c);
+            Cut(cut, a, b, c, piece, 0);
+        }
+        return cut.ToArray();
+
+        static void Cut(List<float> into, ReadOnlySpan<float> a, ReadOnlySpan<float> b, ReadOnlySpan<float> c, float piece, int depth)
+        {
+            float ab = MathF.Abs(a[1] - b[1]), bc = MathF.Abs(b[1] - c[1]), ca = MathF.Abs(c[1] - a[1]);
+            float most = MathF.Max(ab, MathF.Max(bc, ca));
+            if (most <= piece || depth >= 14)
+            {
+                foreach (float f in a) into.Add(f);
+                foreach (float f in b) into.Add(f);
+                foreach (float f in c) into.Add(f);
+                return;
+            }
+            Span<float> middle = stackalloc float[FloatsPerVertex];
+            if (ab == most)
+            {
+                Middle(a, b, middle);
+                Cut(into, a, middle, c, piece, depth + 1);
+                Cut(into, middle, b, c, piece, depth + 1);
+            }
+            else if (bc == most)
+            {
+                Middle(b, c, middle);
+                Cut(into, a, b, middle, piece, depth + 1);
+                Cut(into, a, middle, c, piece, depth + 1);
+            }
+            else
+            {
+                Middle(c, a, middle);
+                Cut(into, a, b, middle, piece, depth + 1);
+                Cut(into, middle, b, c, piece, depth + 1);
+            }
+        }
+
+        static void Middle(ReadOnlySpan<float> p, ReadOnlySpan<float> q, Span<float> into)
+        {
+            for (int i = 0; i < FloatsPerVertex; i++) into[i] = (p[i] + q[i]) * 0.5f;
+            var normal = new Vector3(into[3], into[4], into[5]);
+            if (normal.LengthSquared() > 1e-8f) normal = Vector3.Normalize(normal);
+            (into[3], into[4], into[5]) = (normal.X, normal.Y, normal.Z);
+        }
+    }
+
+    /// <summary>How much an edge of a plant's jointed mesh may rise: a sixth of the plant's height, 18 cm at least.</summary>
+    public static float StemPiece(float[] mesh)
+    {
+        float height = 0f;
+        for (int i = 1; i < mesh.Length; i += FloatsPerVertex) height = MathF.Max(height, mesh[i]);
+        return MathF.Max(0.18f, height / 6f);
+    }
+
     /// <summary>Whether a variant floats on the water, riding the swell (TreeVertex's uFloat).</summary>
     public static bool Floats(int variant) => variant == VariantOf(Decoration.Lotus);
 
