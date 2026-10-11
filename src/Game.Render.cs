@@ -233,12 +233,8 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
-        // Looking up from below, the character would hide the sky it is looked at past: it turns
-        // see-through, more the steeper the view (from PlayerFadeFrom to PlayerFadeFull radians up).
-        _objectShader.Set("uFade", PlayerFadeMost * LookingUp);
         _cat.Draw(_objectShader, feet, _catHeading);
         HeldModel?.Draw(_objectShader, HeldPlaced(feet));
-        _objectShader.Set("uFade", 0f);
         // The herds of pigs: the same pack's model, one pose each.
         foreach (var pig in _pigs.All)
             _pigModel.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
@@ -370,14 +366,14 @@ public sealed partial class Game
     /// <summary>Where the world is seen from: behind the character.</summary>
     private Vector3 ViewEye() => CatCameraEye();
 
-    private const float PlayerFadeFrom = 0.12f, PlayerFadeFull = 0.5f, PlayerFadeMost = 0.85f;
-    /// <summary>How far the view is turned up toward the sky, 0 (level or down) to 1 (PlayerFadeFull radians up or more).</summary>
+    private const float LookUpFrom = 0.12f, LookUpFull = 0.5f;
+    /// <summary>How far the view is turned up toward the sky, 0 (level or down) to 1 (LookUpFull radians up or more).</summary>
     private float LookingUp
     {
         get
         {
             float up = MathF.Asin(Math.Clamp(CameraLook.Y, -1f, 1f));
-            float t = Math.Clamp((up - PlayerFadeFrom) / (PlayerFadeFull - PlayerFadeFrom), 0f, 1f);
+            float t = Math.Clamp((up - LookUpFrom) / (LookUpFull - LookUpFrom), 0f, 1f);
             return t * t * (3f - 2f * t);
         }
     }
