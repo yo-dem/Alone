@@ -44,7 +44,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Terrain, shaders, sky, clouds, shadows, post | `Rendering/TerrainRenderer.cs`, `TerrainShaders.cs`, `SkyRenderer.cs`, `ShadowMap.cs`, `PostProcess.cs` | `rendering.md` |
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |
 | Grass, trees, flowers | `Rendering/GrassRenderer.cs`, `TreeModels.cs`, `TreeRenderer.cs`, `World/TreeField.cs` | `docs/engine/vegetation.md` |
-| Butterflies, birds, fish, chickens, pigs, cows and giraffes (herds: `Pigs` with a `Kind`) | `World/Creatures.cs`, `Chickens.cs`, `Pigs.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs`, `KenneyPetRenderer.cs` | `docs/engine/creatures.md` |
+| Butterflies, birds, fish, pigs, rabbits and chicks (herds: `Pigs` with a `Kind`); the kraft chickens, out of the game unless `ALONE_KRAFT=1` | `World/Creatures.cs`, `Chickens.cs`, `Pigs.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs`, `KenneyPetRenderer.cs` | `docs/engine/creatures.md` |
 | Walkers of the night (block figures that attack; off unless `ALONE_WALKERS=1`) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
 | Rain, snow, storms, motes, day cycle | `World/Weather.cs`, `DayCycle.cs`, `Rendering/RainRenderer.cs`, `SnowRenderer.cs`, `MoteRenderer.cs` | `docs/engine/weather.md`, `rendering.md` |
 | Headless checks | `tests/Alone.Checks/Program.cs` | `debugging.md` |

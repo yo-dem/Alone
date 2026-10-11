@@ -198,6 +198,9 @@ non si ricava dal codice.
   polli con animali "a tema"** (quindi il gallo kraft, fin qui il suo preferito, è destinato a uscire: non
   ancora deciso con cosa). Intanto ha voluto **mucche a gruppi che vagano come i maiali, più grosse**, e
   **"per prova" qualche giraffa**. Fatto, da giudicare; i polli sono ancora al loro posto.
+  Viste, le ha fatte togliere subito: **via mucche e giraffe, dentro i conigli**; e **via il pollo kraft
+  ("eventualmente lo rimettiamo": il codice resta, torna con `ALONE_KRAFT=1`), al suo posto covate di
+  pulcini**. Non riproporre mucche e giraffe. Conigli e pulcini fatti, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

@@ -852,34 +852,34 @@ static class Checks
         var pigs = new Pigs(terrain, ground, 1337);
         var again = new Pigs(terrain, ground, 1337);
         var other = new Pigs(terrain, ground, 4242);
-        // Cows and giraffes are herds of the same making, in squares of their own: fewer, and bigger.
-        var cows = new Pigs(terrain, ground, 1337, Pigs.Cow);
-        var giraffes = new Pigs(terrain, ground, 1337, Pigs.Giraffe);
-        int cowHerds = 0, giraffeHerds = 0, shared = 0;
-        Vector2? nearCows = null, nearGiraffes = null;
+        // Rabbits and chicks are herds of the same making, in squares of their own.
+        var rabbits = new Pigs(terrain, ground, 1337, Pigs.Rabbit);
+        var chicks = new Pigs(terrain, ground, 1337, Pigs.Chick);
+        int rabbitHerds = 0, chickHerds = 0, shared = 0;
+        Vector2? nearRabbits = null, nearChicks = null;
         var spawn = new Vector2(-517f, 128f);
         for (int z = -12; z <= 12; z++)
         for (int x = -12; x <= 12; x++)
         {
             bool pig = pigs.HerdAt(x, z, out var pigHome, out _);
-            if (cows.HerdAt(x, z, out var cowHome, out int cowCount))
+            if (rabbits.HerdAt(x, z, out var rabbitHome, out int rabbitCount))
             {
-                cowHerds++;
-                Require(cowCount is >= 3 and <= 5, $"una mandria di {cowCount}");
-                if (pig && cowHome == pigHome) shared++;
-                if (nearCows is not { } c || Vector2.DistanceSquared(cowHome, spawn) < Vector2.DistanceSquared(c, spawn)) nearCows = cowHome;
+                rabbitHerds++;
+                Require(rabbitCount is >= 2 and <= 5, $"{rabbitCount} conigli insieme");
+                if (pig && rabbitHome == pigHome) shared++;
+                if (nearRabbits is not { } r || Vector2.DistanceSquared(rabbitHome, spawn) < Vector2.DistanceSquared(r, spawn)) nearRabbits = rabbitHome;
             }
-            if (giraffes.HerdAt(x, z, out var giraffeHome, out int giraffeCount))
+            if (chicks.HerdAt(x, z, out var chickHome, out int chickCount))
             {
-                giraffeHerds++;
-                Require(giraffeCount is 2 or 3, $"{giraffeCount} giraffe insieme");
-                if (nearGiraffes is not { } g || Vector2.DistanceSquared(giraffeHome, spawn) < Vector2.DistanceSquared(g, spawn)) nearGiraffes = giraffeHome;
+                chickHerds++;
+                Require(chickCount is >= 4 and <= 8, $"una covata di {chickCount}");
+                if (nearChicks is not { } k || Vector2.DistanceSquared(chickHome, spawn) < Vector2.DistanceSquared(k, spawn)) nearChicks = chickHome;
             }
         }
-        Require(cowHerds is > 60 and < 330 && giraffeHerds is > 20 and < 180 && giraffeHerds < cowHerds, $"{cowHerds} mandrie e {giraffeHerds} gruppi di giraffe in 625 riquadri");
-        Require(shared == 0, "mucche e maiali nello stesso punto");
+        Require(rabbitHerds is > 60 and < 330 && chickHerds is > 60 and < 380, $"{rabbitHerds} gruppi di conigli e {chickHerds} covate in 625 riquadri");
+        Require(shared == 0, "conigli e maiali nello stesso punto");
         if (Environment.GetEnvironmentVariable("ALONE_HERDS_LOG") == "1")
-            Console.WriteLine($"HERDS mucche {cowHerds}, la mandria più vicina alla partenza a {nearCows} ({Vector2.Distance(nearCows!.Value, spawn):0} m); giraffe {giraffeHerds}, le più vicine a {nearGiraffes} ({Vector2.Distance(nearGiraffes!.Value, spawn):0} m)");
+            Console.WriteLine($"HERDS conigli {rabbitHerds}, i più vicini alla partenza a {nearRabbits} ({Vector2.Distance(nearRabbits!.Value, spawn):0} m); pulcini {chickHerds}, i più vicini a {nearChicks} ({Vector2.Distance(nearChicks!.Value, spawn):0} m)");
         // The same seed puts the same herds in the same squares; another seed, others.
         var homes = new List<Vector2>();
         int differing = 0;

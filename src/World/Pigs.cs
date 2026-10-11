@@ -25,7 +25,7 @@ public struct Pig
 /// wanders about the home and each pig goes its own way round it: walking to a spot, grazing,
 /// standing. Pigs are calm: they only trot a few metres off when the player is nearly on them.
 /// Steps of half a metre are walked over; higher walls, water and trunks turn them back.
-/// The same herds serve other animals of the pack (<see cref="Kind"/>: cows, giraffes), each with
+/// The same herds serve other animals of the pack (<see cref="Kind"/>: rabbits, chicks), each with
 /// its own squares, numbers, sizes and paces.
 /// </summary>
 public sealed class Pigs
@@ -43,10 +43,10 @@ public sealed class Pigs
         float YoungSize, float YoungVary, float WalkSpeed, float TrotSpeed, float HerdRoam, float HerdSpread, float ShyDistance, bool Open, float Desert);
 
     public static readonly Kind Pig = new(0, 0.85f, 3, 6, 2, 0.56f, 0.06f, 0.36f, 0.1f, 0.6f, 2.8f, 9f, 3f, 1.5f, true, 0.4f);
-    /// <summary>Cows: well bigger than the pigs, in fewer and wider herds, in the tall grass too.</summary>
-    public static readonly Kind Cow = new(101, 0.45f, 3, 5, 3, 1.25f, 0.2f, 0.8f, 0.15f, 0.7f, 3.2f, 14f, 5f, 2.2f, false, 0.4f);
-    /// <summary>Giraffes (a trial): two or three together, here and there, also toward the desert.</summary>
-    public static readonly Kind Giraffe = new(202, 0.12f, 2, 3, 2, 1.7f, 0.25f, 1.2f, 0.2f, 0.9f, 4.5f, 18f, 6f, 3f, false, 0.75f);
+    /// <summary>Rabbits: small, a few together, quick to bolt (they keep their distance from the player).</summary>
+    public static readonly Kind Rabbit = new(303, 0.6f, 2, 5, 2, 0.34f, 0.06f, 0.22f, 0.06f, 0.9f, 4.5f, 10f, 3.5f, 3f, true, 0.4f);
+    /// <summary>Chicks: broods of tiny ones close together, where the hens used to live.</summary>
+    public static readonly Kind Chick = new(404, 0.7f, 4, 8, 8, 0.2f, 0.08f, 0.2f, 0.08f, 0.5f, 2.2f, 6f, 2f, 1.2f, true, 0.4f);
 
     public const float Cell = 64f;
     private const float WakeDistance = 85f, SleepDistance = 110f;

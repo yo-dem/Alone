@@ -244,7 +244,7 @@ public sealed partial class Game
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
         _cat.Draw(_objectShader, feet, _catHeading);
         HeldModel?.Draw(_objectShader, HeldPlaced(feet));
-        // The herds (pigs, cows, giraffes): the same pack's models, one pose each.
+        // The herds (pigs, rabbits, chicks): the same pack's models, one pose each.
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
             model.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
