@@ -201,10 +201,14 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     // Conservative bounds include the tallest blades, wind and contact displacement.
     private const float LeanMargin = 5f;
-    private readonly Vector3[] _interactors = new Vector3[5];
-    private readonly float[] _interactionRadii = new float[5];
+    // (As many as GrassVertex's arrays hold: the player, the trail it left, a few chickens.)
+    private readonly Vector3[] _interactors = new Vector3[16];
+    private readonly float[] _interactionRadii = new float[16], _interactionStrength = new float[16];
+    private const float PlayerRadius = 1.7f, TrailRadius = 1.1f;
+    private const int MaxTrailPerTile = 11;
 
-    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader, Vector3 player, IReadOnlyList<Chicken> chickens)
+    /// <param name="trail">Where the player walked lately, newest last: the place and how flat the grass still lies there (1 to 0).</param>
+    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader, Vector3 player, IReadOnlyList<Vector4> trail, IReadOnlyList<Chicken> chickens)
     {
         var frustum = new Frustum(viewProj);
         // Nearest tiles first: the near blades fill the depth buffer, so the fragments of the far
@@ -231,10 +235,21 @@ public sealed unsafe class GrassRenderer : IDisposable
             if (vertices != lastVertices) shader.Set("uBladeVertices", lastVertices = vertices);
             shader.Set("uGrowthElapsed", tile.GrowthElapsed);
             int interactions = 0;
-            if (DistanceToTile(player, key.X, key.Z) < 1.4f)
+            if (DistanceToTile(player, key.X, key.Z) < PlayerRadius)
             {
                 _interactors[interactions] = player;
-                _interactionRadii[interactions++] = 1.4f;
+                _interactionStrength[interactions] = 1f;
+                _interactionRadii[interactions++] = PlayerRadius;
+            }
+            // The path behind the player: the newest places first, as many as fit.
+            for (int i = trail.Count - 1, taken = 0; i >= 0 && taken < MaxTrailPerTile; i--)
+            {
+                var at = new Vector3(trail[i].X, trail[i].Y, trail[i].Z);
+                if (DistanceToTile(at, key.X, key.Z) >= TrailRadius) continue;
+                _interactors[interactions] = at;
+                _interactionStrength[interactions] = trail[i].W;
+                _interactionRadii[interactions++] = TrailRadius;
+                taken++;
             }
             shader.Set("uPlayerInteractor", interactions);
             foreach (var chicken in chickens)
@@ -242,6 +257,7 @@ public sealed unsafe class GrassRenderer : IDisposable
                 if (interactions == _interactors.Length) break;
                 if (DistanceToTile(chicken.Position, key.X, key.Z) >= 0.65f) continue;
                 _interactors[interactions] = chicken.Position;
+                _interactionStrength[interactions] = 1f;
                 _interactionRadii[interactions++] = 0.65f;
             }
             shader.Set("uInteractorCount", interactions);
@@ -249,6 +265,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             {
                 shader.Set("uInteractors", _interactors.AsSpan(0, interactions));
                 shader.Set("uInteractionRadii", _interactionRadii.AsSpan(0, interactions));
+                shader.Set("uInteractionStrength", _interactionStrength.AsSpan(0, interactions));
             }
             _gl.BindVertexArray(tile.Vao);
             _gl.DrawArraysInstanced(PrimitiveType.TriangleStrip, 0, (uint)vertices, (uint)count);

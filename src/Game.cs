@@ -79,6 +79,22 @@ public sealed partial class Game : IDisposable
         }
     }
     private const float OrbitPitchLimit = 1.45f;
+    // The path left in the grass: where the player walked (a place every TrailStep metres), each
+    // lying flat for TrailHold seconds and then rising again until TrailSeconds have passed.
+    private const float TrailStep = 0.9f, TrailHold = 1.5f, TrailSeconds = 7f;
+    private readonly List<(Vector3 At, double Time)> _trail = new();
+    private readonly List<Vector4> _trailNow = new();
+    private List<Vector4> GrassTrail()
+    {
+        _trailNow.Clear();
+        foreach (var (at, time) in _trail)
+        {
+            float rising = Math.Clamp(((float)(_time - time) - TrailHold) / (TrailSeconds - TrailHold), 0f, 1f);
+            _trailNow.Add(new Vector4(at, 1f - rising * rising * (3f - 2f * rising)));
+        }
+        return _trailNow;
+    }
+
     // The swimmer rides the swell like the lotus, and is drawn a little higher the more it leans
     // into the water (its head stays out); _afloat eases both in and out at the shore.
     private float _afloat;
@@ -703,6 +719,9 @@ public sealed partial class Game : IDisposable
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
         _cat.SwimSpeed = TestSwim ?? (_player.Swimming ? new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() : -1f);
+        if (_player.OnGround && (_trail.Count == 0 || Vector3.DistanceSquared(_trail[^1].At, _player.Position) >= TrailStep * TrailStep))
+            _trail.Add((_player.Position, _time));
+        _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)

@@ -183,6 +183,10 @@ public static class TreeModels
         (Decoration.Lotus or Decoration.Daisies or Decoration.Tulips or Decoration.Starflowers
          or Decoration.Irises or Decoration.Poppies or Decoration.Lilies);
 
+    /// <summary>Whether a variant leans away from who walks through it (TreeVertex's uBend): the flowers and the reeds.</summary>
+    public static bool Bends(int variant) => variant >= Styles.Length && (Decoration)(variant - Styles.Length) is not
+        (Decoration.Lotus or Decoration.Palm or Decoration.TallPalm or Decoration.ShortPalm);
+
     /// <summary>Whether a variant floats on the water, riding the swell (TreeVertex's uFloat).</summary>
     public static bool Floats(int variant) => variant == VariantOf(Decoration.Lotus);
 

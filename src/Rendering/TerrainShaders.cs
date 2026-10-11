@@ -667,9 +667,10 @@ public static class TerrainShaders
         uniform float uTime;
         uniform float uGrowthElapsed;
         uniform int uInteractorCount;
-        uniform int uPlayerInteractor; // first interactor is the kitten when present
-        uniform vec3 uInteractors[5]; // feet; only actors touching this sector are sent
-        uniform float uInteractionRadii[5];
+        uniform int uPlayerInteractor; // the first interactors are the player and the trail it left
+        uniform vec3 uInteractors[16]; // feet; only actors touching this sector are sent
+        uniform float uInteractionRadii[16];
+        uniform float uInteractionStrength[16]; // 1, or less where the trail is fading
         uniform int uBladeVertices; // 7, 5 or 3: fewer segments for far blades (GrassRenderer.Draw)
 
         out vec3 vWorldPos;
@@ -759,13 +760,15 @@ public static class TerrainShaders
                 vec2 delta = root.xz - uInteractors[i].xz;
                 float d = length(delta);
                 float contact = (1.0 - smoothstep(0.0, uInteractionRadii[i], d))
-                              * (1.0 - smoothstep(0.5, 1.5, abs(root.y - uInteractors[i].y)));
-                push.xz += delta / max(d, 0.1) * contact * 0.65;
+                              * (1.0 - smoothstep(0.5, 1.5, abs(root.y - uInteractors[i].y)))
+                              * uInteractionStrength[i];
+                // (The player parts the grass more widely than a chicken does.)
+                push.xz += delta / max(d, 0.1) * contact * (i < uPlayerInteractor ? 1.0 : 0.65);
                 pressed = max(pressed, contact);
                 if (i < uPlayerInteractor) playerPressed = max(playerPressed, contact);
             }
-            // Several birds can overlap: bound their combined push and the sector's culling margin.
-            push /= max(1.0, length(push) / 0.9);
+            // Several actors can overlap: bound their combined push and the sector's culling margin.
+            push /= max(1.0, length(push) / 1.2);
             float curve = t * t;
             vec3 pos = root + across * blade.x * width
                      + vec3(0.0, height * rise * (1.0 - max(pressed * 0.4, playerPressed * 0.9) * t), 0.0)
@@ -833,6 +836,8 @@ public static class TerrainShaders
         uniform mat4 uViewProj;
         uniform float uTime;
         uniform float uFloat; // 1 for what floats on the water (lotus): it rides the swell
+        uniform float uBend;  // 1 for flowers and reeds: they lean away from who walks through them
+        uniform vec3 uWalker; // the player's feet
         uniform vec3 uCameraPos;
         uniform float uWaterLevel;
         uniform sampler2D uSeaFloor;
@@ -850,6 +855,16 @@ public static class TerrainShaders
         void main()
         {
             vec3 world = treeWorld(aPos, aSway, aInstance, aScale, uTime, 1.0);
+            if (uBend > 0.5)
+            {
+                // The whole plant leans from its foot, more the higher up, and springs back at once.
+                vec2 away = aInstance.xz - uWalker.xz;
+                float d = length(away);
+                float contact = (1.0 - smoothstep(0.2, 1.4, d)) * (1.0 - smoothstep(0.5, 1.5, abs(aInstance.y - uWalker.y)));
+                float up = clamp(world.y - aInstance.y, 0.0, 1.6);
+                world.xz += away / max(d, 0.1) * contact * up * 0.7;
+                world.y -= contact * up * 0.3;
+            }
             if (uFloat > 0.5)
             {
                 // Rise and fall with the water under it, tilted with its slope (as WaterVertex lifts the water).

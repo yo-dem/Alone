@@ -183,14 +183,16 @@ public sealed partial class Game
         _treeShader.Set("uSeaFloorOrigin", float.IsNaN(_seaFloor.Origin.X) ? new Vector2(1e9f) : _seaFloor.Origin);
         _treeShader.Set("uSeaFloorExtent", SeaFloorMap.Extent);
         _treeShader.Set("uWaterLevel", TerrainField.WaterLevel);
-        if (On("trees")) _trees.Draw(look, FieldOfView, (float)size.X / size.Y, floating: f => _treeShader.Set("uFloat", f ? 1f : 0f));
+        _treeShader.Set("uWalker", _player.Position);
+        if (On("trees")) _trees.Draw(look, FieldOfView, (float)size.X / size.Y, floating: f => _treeShader.Set("uFloat", f ? 1f : 0f),
+            bending: b => _treeShader.Set("uBend", b ? 1f : 0f));
 
         // Grass blades are seen from both sides.
         _profiler.Section("erba");
         SetWorldUniforms(_grassShader, view * projection, eye, atmosphere, time);
         _grassShader.Set("uGrassRadius", GrassRenderer.Radius);
         _gl.Disable(EnableCap.CullFace);
-        if (On("grass")) _grass.Draw(eye, view * projection, _grassShader, _player.Position, _chickens.All);
+        if (On("grass")) _grass.Draw(eye, view * projection, _grassShader, _player.Position, GrassTrail(), _chickens.All);
         _gl.Enable(EnableCap.CullFace);
 
         _profiler.Section("terreno");

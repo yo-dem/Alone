@@ -153,6 +153,8 @@ non si ricava dal codice.
   fuori** e una nuotata "in stile rana almeno con le braccine": fatte (niente immersione; bracciate costruite
   in codice), da giudicare. Poi ha chiesto che il nuotatore **segua il moto ondoso "come le ninfee"**, che
   muova "le gambine" e stia col corpo più in avanti: fatto (gambe a rana, busto inclinato), da giudicare.
+  Erba al passaggio: l'ha voluta più spostata e che torni su "con un po' di ritardo lasciando un piccolo
+  sentiero per un po'"; fiori e canne si spostano anche loro "ma tornano su subito". Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
