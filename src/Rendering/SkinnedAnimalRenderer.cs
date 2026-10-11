@@ -121,6 +121,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly Matrix4x4 _fit;
     private readonly int _body, _head, _neck, _lifted;
     private readonly bool[] _upper; // the bones from the spine up: a blow moves them even while the legs walk
+    private readonly bool[] _rightArm; // the right arm down to the hand: it alone carries a tool upright
+    private string? _carryClip;
+    private float _carryBlend;
 
     private float _eatProgress;
     private float _idleTime, _eatTime, _airTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
@@ -160,6 +163,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _upper = new bool[nodes.Length];
         for (int i = 0; i < nodes.Length; i++)
         for (int at = i; at >= 0 && !_upper[i]; at = _parents[at]) _upper[i] = _names[at] == "spine";
+        _rightArm = new bool[nodes.Length];
+        for (int i = 0; i < nodes.Length; i++)
+        for (int at = i; at >= 0 && !_rightArm[i]; at = _parents[at]) _rightArm[i] = _names[at] == "upperarm.r";
         _neck = profile.Neck is null ? -1 : Array.IndexOf(_names, profile.Neck);
         _lifted = profile.Lifted is null ? -1 : Array.IndexOf(_names, profile.Lifted);
         int front = Array.IndexOf(_names, profile.Front);
@@ -462,6 +468,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private void Begin(Blow blow) =>
         (_strikeClip, _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds) = (blow.Clip, blow.From, blow.To > blow.From ? blow.To - blow.From : blow.To + blow.Wrap - blow.From, blow.Wrap, blow.Seconds);
 
+    /// <summary>
+    /// A clip whose right arm replaces the one of standing, walking and running (null: none): how a
+    /// tool is carried when the arm hanging by the side would point it at the ground.
+    /// </summary>
+    public string? Carry { get; set; }
+
     /// <summary>While set, a blow that ends is followed at once by the next (the button is held).</summary>
     public bool StrikeHeld { get; set; }
 
@@ -484,6 +496,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             }
             else (_striking, _strikeTime) = (false, _strikeSeconds); // (its last pose stays while it lets go)
         }
+        bool carrying = Carry is not null && _clips.ContainsKey(Carry);
+        if (carrying) _carryClip = Carry;
+        _carryBlend = float.Lerp(_carryBlend, carrying ? 1f : 0f, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
         _idleTime = (_idleTime + dt) % Length(_profile.Idle);
         _airTime = (_airTime + dt) % Length(_profile.Leap);
@@ -525,6 +540,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         Pose pose = Sample(_profile.Idle, node, _idleTime);
         if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Walk, node, _stride * Length(_profile.Walk)), _walkBlend);
         if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Run, node, _stride * Length(_profile.Run)), _runBlend);
+        if (_carryClip is not null && _carryBlend > 0.001f && _rightArm[node])
+            pose = Pose.Blend(pose, Sample(_carryClip, node, _idleTime % Length(_carryClip)), _carryBlend);
         if (_eatBlend > 0.001f)
         {
             // Bending down for the food while Interaction.TakeShare of the eating lasts, then holding it up.

@@ -663,6 +663,7 @@ public sealed partial class Game : IDisposable
             _cat.Strike(StowGesture, through: true);
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
+        _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
