@@ -151,7 +151,8 @@ non si ricava dal codice.
   (approvato); il clic destro per la mela invece no ("test fallito"): **si interagisce col tasto E**, il destro
   è solo la visuale libera. Ha chiesto una posa di salto (i piedi restavano uniti), e in acqua **la testa sempre
   fuori** e una nuotata "in stile rana almeno con le braccine": fatte (niente immersione; bracciate costruite
-  in codice), da giudicare.
+  in codice), da giudicare. Poi ha chiesto che il nuotatore **segua il moto ondoso "come le ninfee"**, che
+  muova "le gambine" e stia col corpo più in avanti: fatto (gambe a rana, busto inclinato), da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

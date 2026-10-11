@@ -126,7 +126,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly bool[] _rightArm; // the right arm down to the hand: it alone carries a tool upright
     private string? _carryClip;
     private float _carryBlend;
-    private readonly int _upperArmRight, _upperArmLeft, _hips;
+    private readonly int _upperArmRight, _upperArmLeft, _hips, _upperLegRight, _upperLegLeft, _lowerLegRight, _lowerLegLeft;
     private readonly bool[] _leftArm;
     // Swimming (SwimSpeed >= 0): a breaststroke of the arms made here (the packs have no swimming clip).
     private float _swimBlend, _swimPhase, _swimLean;
@@ -179,6 +179,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _upperArmRight = Array.IndexOf(_names, "upperarm.r");
         _upperArmLeft = Array.IndexOf(_names, "upperarm.l");
         _hips = Array.IndexOf(_names, "hips");
+        _upperLegRight = Array.IndexOf(_names, "upperleg.r");
+        _upperLegLeft = Array.IndexOf(_names, "upperleg.l");
+        _lowerLegRight = Array.IndexOf(_names, "lowerleg.r");
+        _lowerLegLeft = Array.IndexOf(_names, "lowerleg.l");
         _leftArm = new bool[nodes.Length];
         for (int i = 0; i < nodes.Length; i++)
         for (int at = i; at >= 0 && !_leftArm[i]; at = _parents[at]) _leftArm[i] = _names[at] == "upperarm.l";
@@ -503,6 +507,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>How fast the character swims (metres a second), negative out of the water.</summary>
     public float SwimSpeed { get; set; } = -1f;
 
+    /// <summary>How much lower the head is for leaning into the water (metres): the swimmer is drawn that much higher, so it stays out.</summary>
+    public float SwimRise => _profile.Height * 0.8f * (1f - MathF.Cos(_swimLean));
+
     /// <summary>While set, a blow that ends is followed at once by the next (the button is held).</summary>
     public bool StrikeHeld { get; set; }
 
@@ -569,7 +576,26 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // Debug (ALONE_POSE=clip,seconds): the character held at that moment of that clip, to look at it.
     private static readonly string[]? HeldPose = Environment.GetEnvironmentVariable("ALONE_POSE")?.Split(',');
 
-    private const float SwimLeanStill = 0.12f, SwimLeanMoving = 0.45f; // how far the trunk leans forward in the water (radians)
+    private const float SwimLeanStill = 0.3f, SwimLeanMoving = 0.95f; // how far the trunk leans forward in the water (radians)
+
+    /// <summary>
+    /// Where the legs are so far through a stroke (radians): the thigh swung back (forward when
+    /// negative) and out to the side, and the knee bent.
+    /// </summary>
+    private static (float Swing, float Spread, float Knee) SwimLeg(float phase)
+    {
+        // Trailing straight while the arms pull; drawn up and apart (0.68); thrown out (0.82); together again.
+        ReadOnlySpan<(float At, float Swing, float Spread, float Knee)> keys =
+            [(0f, 0.1f, 0.08f, 0.15f), (0.45f, 0.1f, 0.08f, 0.15f), (0.68f, -0.75f, 0.55f, 1.5f), (0.82f, -0.15f, 0.6f, 0.25f), (1f, 0.1f, 0.08f, 0.15f)];
+        for (int i = 1; i < keys.Length; i++)
+        {
+            if (phase > keys[i].At) continue;
+            float t = (phase - keys[i - 1].At) / (keys[i].At - keys[i - 1].At);
+            t = t * t * (3f - 2f * t);
+            return (float.Lerp(keys[i - 1].Swing, keys[i].Swing, t), float.Lerp(keys[i - 1].Spread, keys[i].Spread, t), float.Lerp(keys[i - 1].Knee, keys[i].Knee, t));
+        }
+        return (keys[0].Swing, keys[0].Spread, keys[0].Knee);
+    }
 
     /// <summary>
     /// Where the arms are so far through a stroke: how far turned ahead of the sides (radians: a
@@ -626,6 +652,19 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                     arm = arm with { Rotation = Quaternion.Normalize(turned) };
                 }
                 pose = Pose.Blend(pose, arm, _swimBlend);
+            }
+            else if (node == _upperLegRight || node == _upperLegLeft || node == _lowerLegRight || node == _lowerLegLeft)
+            {
+                // The frog's kick: the knees drawn up and apart as the arms come back, then the legs
+                // thrown out and brought together straight.
+                var (swing, spread, knee) = SwimLeg(_swimPhase);
+                Pose leg = _rest[node];
+                float side = node == _upperLegLeft ? 1f : -1f;
+                var turned = node == _lowerLegRight || node == _lowerLegLeft
+                    ? Quaternion.Concatenate(leg.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, knee))
+                    : Quaternion.Concatenate(Quaternion.Concatenate(leg.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, side * spread)),
+                        Quaternion.CreateFromAxisAngle(Vector3.UnitX, swing));
+                pose = Pose.Blend(pose, leg with { Rotation = Quaternion.Normalize(turned) }, _swimBlend);
             }
             else if (node == _hips)
                 pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _swimLean))) };

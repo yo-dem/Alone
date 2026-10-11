@@ -79,6 +79,22 @@ public sealed partial class Game : IDisposable
         }
     }
     private const float OrbitPitchLimit = 1.45f;
+    // The swimmer rides the swell like the lotus, and is drawn a little higher the more it leans
+    // into the water (its head stays out); _afloat eases both in and out at the shore.
+    private float _afloat;
+    private Vector3 CatFeet
+    {
+        get
+        {
+            Vector3 feet = _player.VisualPosition;
+            if (_afloat < 0.001f) return feet;
+            float swell = WaterRenderer.SwellHeight(new Vector2(feet.X, feet.Z), (float)_time, TerrainField.WaterLevel - _terrainField.Height(feet.X, feet.Z));
+            return feet + new Vector3(0f, _afloat * (swell + _cat.SwimRise), 0f);
+        }
+    }
+    // Debug (ALONE_SWIM=2): the swimming strokes at that speed wherever the character is, to see them out of the water.
+    private static readonly float? TestSwim = float.TryParse(Environment.GetEnvironmentVariable("ALONE_SWIM"),
+        System.Globalization.CultureInfo.InvariantCulture, out float testSwim) ? testSwim : null;
     private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
     // Changing what is held is a gesture: the hand goes back over the shoulder with the old thing,
     // which goes out of sight behind the back, and comes forward with the new one (StowSeconds in
@@ -686,7 +702,8 @@ public sealed partial class Game : IDisposable
             _cat.Strike(StowGesture, through: true);
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
-        _cat.SwimSpeed = _player.Swimming ? new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() : -1f;
+        _cat.SwimSpeed = TestSwim ?? (_player.Swimming ? new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() : -1f);
+        _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
@@ -745,8 +762,8 @@ public sealed partial class Game : IDisposable
     private Hands HandsNow(bool playing)
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
-        Vector3 hand = _cat.Bone("handslot.r", _player.VisualPosition, _catHeading).Translation;
-        Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
+        Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
+        Vector3 mouth = _cat.Bone("head", CatFeet, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
         // From behind, a blow goes from the chest the way the player looks, never steeply down
         // (the camera looks down on the character) so that it reaches what stands ahead.
         Vector3 look = _player.LookDirection;

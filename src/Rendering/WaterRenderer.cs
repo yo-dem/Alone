@@ -1,3 +1,4 @@
+using System.Numerics;
 using Silk.NET.OpenGL;
 
 namespace Alone.Rendering;
@@ -13,6 +14,33 @@ namespace Alone.Rendering;
 /// </summary>
 public sealed unsafe class WaterRenderer : IDisposable
 {
+    /// <summary>
+    /// How high the swell stands over the water level at a point: the C# mirror of the height of
+    /// <c>swell</c> in <see cref="TerrainShaders"/> (WaterSwell: keep the two in step), for what the
+    /// game floats on the waves itself (the swimmer). <paramref name="depth"/> is the water's depth
+    /// there (the shader reads it from the sea floor map: lower waves in the shallows).
+    /// </summary>
+    public static float SwellHeight(Vector2 p, float time, float depth)
+    {
+        const int count = 4;
+        const float longest = 11f, steep = 0.22f;
+        var wind = new Vector2(0.848f, 0.530f);
+        float sum = 0f, wavelength = longest;
+        for (int i = 0; i < count; i++)
+        {
+            float s = MathF.Sin(i * 41.17f + 3.1f) * 43758.547f;
+            float h = s - MathF.Floor(s);
+            float angle = h - 0.5f;
+            var dir = new Vector2(MathF.Cos(angle) * wind.X - MathF.Sin(angle) * wind.Y, MathF.Sin(angle) * wind.X + MathF.Cos(angle) * wind.Y);
+            float k = 6.2832f / wavelength;
+            float theta = Vector2.Dot(dir, p) * k - MathF.Sqrt(9.81f * k) * time + h * 40f;
+            sum += steep / k * (MathF.Exp(MathF.Sin(theta) - 1f) - 0.47f);
+            wavelength *= 0.68f;
+        }
+        float shallow = Math.Clamp(depth / 2.5f, 0f, 1f);
+        return sum * float.Lerp(0.35f, 1f, shallow * shallow * (3f - 2f * shallow));
+    }
+
     /// <summary>Radius of the water sheet around the camera, a bit past the view distance.</summary>
     public const float Extent = TerrainRenderer.ViewDistance + 100f;
 

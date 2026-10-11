@@ -155,8 +155,8 @@ public sealed partial class Game
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
-            _cat.DrawShadow(_shadowMap.LightViewProjection, _player.VisualPosition, _catHeading);
-            HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(_player.VisualPosition));
+            _cat.DrawShadow(_shadowMap.LightViewProjection, CatFeet, _catHeading);
+            HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(CatFeet));
             var pigShadow = _pigModel.BeginShadow(_shadowMap.LightViewProjection);
             foreach (var pig in _pigs.All)
                 if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
@@ -214,7 +214,7 @@ public sealed partial class Game
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
-        var feet = _player.VisualPosition + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
+        var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
         _cat.Draw(_objectShader, feet, _catHeading);
         HeldModel?.Draw(_objectShader, HeldPlaced(feet));
         // The herds of pigs: the same pack's model, one pose each.

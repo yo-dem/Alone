@@ -36,6 +36,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_STRIKE=10` | the left button held from 10 s on (blows of the sword, or of the pickaxe with `ALONE_HAND=pickaxe`; at `ALONE_POS=-12.6,-357.39 ALONE_YAW=3.1416` a tree stands in reach and falls in six blows) |
 | `ALONE_ORBIT=1.57` | the camera held that far round the character (radians: 1.57 from its right side, 3.14 from the front) |
 | `ALONE_CARRY_OUT=-0.9` | how far the arm holding the sword or the pickaxe is swung out to the side (radians; the game uses -0.6) |
+| `ALONE_SWIM=2` | the swimming strokes at that speed (m/s) wherever the character stands, to see arms and legs out of the water |
 | `ALONE_SWAP=10` | one notch of the wheel at 10 s (the gesture that puts away what is held and takes out the next) |
 | `ALONE_EAT=10` | one press of the key to interact (E) at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
