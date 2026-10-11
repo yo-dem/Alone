@@ -1710,11 +1710,21 @@ public static class TerrainShaders
 
         uniform float uGlass;     // 1 for glass: see-through, premultiplied alpha (glassColor)
         uniform float uSnowless;  // 1 for what the player holds: no snow settles on it
+        uniform float uFade;      // how see-through (0 solid .. 1 gone): the character, when the view looks up past it at the sky
 
         out vec4 FragColor;
 
         void main()
         {
+            // See-through without blending: that share of the pixels is left out, in a fine ordered
+            // pattern, so what is behind (the sky is drawn later) shows between them and the model's
+            // own far side does not show through its near one.
+            if (uFade > 0.0)
+            {
+                const float pattern[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+                ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
+                if ((pattern[cell.y * 4 + cell.x] + 0.5) / 16.0 < uFade) discard;
+            }
             vec3 n = normalize(vNormal);
             if (uGlass > 0.5)
             {

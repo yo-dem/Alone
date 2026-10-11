@@ -109,7 +109,10 @@ public sealed partial class Game
         if (size.X == 0 || size.Y == 0) return; // minimised
 
         var eye = ViewEye();
+        // The view aims at the character, until the player looks higher than that: the camera cannot
+        // go under the ground to look up at it, so from there the view itself turns up to the sky.
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
+        if (CameraLook.Y > look.Y) look = CameraLook;
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
@@ -227,8 +230,12 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
+        // Looking up from below, the character would hide the sky it is looked at past: it turns
+        // see-through, more the steeper the view (from PlayerFadeFrom to PlayerFadeFull radians up).
+        _objectShader.Set("uFade", PlayerFadeMost * LookingUp);
         _cat.Draw(_objectShader, feet, _catHeading);
         HeldModel?.Draw(_objectShader, HeldPlaced(feet));
+        _objectShader.Set("uFade", 0f);
         // The herds of pigs: the same pack's model, one pose each.
         foreach (var pig in _pigs.All)
             _pigModel.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
@@ -360,6 +367,17 @@ public sealed partial class Game
     /// <summary>Where the world is seen from: behind the character.</summary>
     private Vector3 ViewEye() => CatCameraEye();
 
+    private const float PlayerFadeFrom = 0.12f, PlayerFadeFull = 0.5f, PlayerFadeMost = 0.85f;
+    /// <summary>How far the view is turned up toward the sky, 0 (level or down) to 1 (PlayerFadeFull radians up or more).</summary>
+    private float LookingUp
+    {
+        get
+        {
+            float up = MathF.Asin(Math.Clamp(CameraLook.Y, -1f, 1f));
+            float t = Math.Clamp((up - PlayerFadeFrom) / (PlayerFadeFull - PlayerFadeFrom), 0f, 1f);
+            return t * t * (3f - 2f * t);
+        }
+    }
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
     private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
@@ -376,7 +394,8 @@ public sealed partial class Game
         {
             Vector3 point = Vector3.Lerp(target, wanted, i / (float)samples);
             // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
-            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
+            // (Looking up, it keeps a little higher over the ground: out of the thick of the grass.)
+            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f + 0.6f * LookingUp;
             if (clear - point.Y > CameraLift) break;
             point.Y = MathF.Max(point.Y, clear);
             if (_ground.Solid(point)) break;

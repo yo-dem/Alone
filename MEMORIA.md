@@ -185,6 +185,8 @@ non si ricava dal codice.
   Poi ha cambiato idea: scatto un po' più lento (×1,6), **"per ora" sempre disponibile, senza barra** (il
   fiato resta nel codice di `Vitals`, non usato). Sul salto: va bene la gamba avanti, ma **a ogni salto
   successivo la gamba avanti deve essere l'altra** "e tutto il resto di conseguenza". Fatto, da giudicare.
+  "Non riesco più a vedere il cielo e le galassie": guardando in alto da dietro il personaggio la visuale ora
+  sale verso il cielo e il personaggio diventa traslucido (sua richiesta). Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
