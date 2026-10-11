@@ -686,6 +686,7 @@ public sealed partial class Game : IDisposable
             _cat.Strike(StowGesture, through: true);
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
+        _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
@@ -753,6 +754,7 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
     }
 
+    private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>Where what is held goes: on the bone of the right hand (the pickaxe turned round, its point ahead).</summary>
