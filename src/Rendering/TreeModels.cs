@@ -876,6 +876,8 @@ public static class TreeModels
     /// (bigger ones give more and take longer), or null if it cannot be broken: trees (palms too)
     /// give wood (stone, glass and crystal come from digging the rock spires).
     /// </summary>
+    private const int WoodBlowsMost = 16;
+
     public static Yield? YieldOf(int variant, float scale)
     {
         int Round(float v) => Math.Max(1, (int)MathF.Round(v));
@@ -884,7 +886,12 @@ public static class TreeModels
             var style = Styles[variant];
             float size = style.Height * scale;
             string name = style.Height < 2f ? "Arbusto" : style.Bare ? "Albero secco" : "Albero";
-            return new Yield(name, new Amount(Resource.Wood, Round(size * (style.Bare ? 0.35f : 0.5f))), 0.8f + 0.1f * size,
+            // The bigger the tree (its height by the breadth of its trunk), the more blows it takes
+            // and the more wood it gives: a shrub falls in 2 blows and gives 1, a sapling in 3,
+            // an ordinary tree in 7 to 9 for 5 to 7, a giant in WoodBlowsMost for some thirty.
+            float bulk = size * style.TrunkRadius * scale;
+            int blows = Math.Clamp((int)MathF.Round(2f + 2f * bulk), 2, WoodBlowsMost);
+            return new Yield(name, new Amount(Resource.Wood, Round(bulk * (style.Bare ? 1.5f : 2.2f))), blows * Interaction.BlowWorth - 0.05f,
                 MathF.Max(0.45f, style.TrunkRadius * scale * 2f), MathF.Min(4f, MathF.Max(1.2f, size * 0.5f)),
                 style.Bark * 1.3f, style.Bare ? style.Bark * 1.7f : style.LeafHigh);
         }

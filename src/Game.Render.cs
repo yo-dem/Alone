@@ -112,6 +112,7 @@ public sealed partial class Game
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
+        _viewProjection = view * projection;
 
         _profiler.BeginFrame();
         // The terrain's slow materials around the camera (redrawn only after moving far).

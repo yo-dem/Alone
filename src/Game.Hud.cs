@@ -92,6 +92,19 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
+        // The tree being felled: a small bar floating by its trunk, emptying blow by blow.
+        if (_hands.Felling is { } felling)
+        {
+            var clip = Vector4.Transform(new Vector4(felling.At + new Vector3(0f, felling.Height, 0f), 1f), _viewProjection);
+            if (clip.W > 0.1f)
+            {
+                float barW = 34 * s, barH = 4 * s;
+                float x = (clip.X / clip.W * 0.5f + 0.5f) * width - barW / 2f, y = (0.5f - clip.Y / clip.W * 0.5f) * height;
+                _hud.Rect(x - s, y - s, barW + 2 * s, barH + 2 * s, new Vector4(0.08f, 0.05f, 0.14f, 0.7f));
+                _hud.Rect(x, y, barW * Math.Clamp(felling.Left, 0f, 1f), barH, new Vector4(1f, 0.55f, 0.8f, 0.95f));
+            }
+        }
+
         // The inventory: a column of slots in the middle of the left edge, each with its material
         // turning in it and the count. On the run it slides out of the screen to the left; something
         // picked up brings it back in place.

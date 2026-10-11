@@ -35,7 +35,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     // Breaking with the pickaxe: how far a blow reaches, how much of the old holding time one blow
     // is worth (a block takes two, a tree four or more), and how long a thing left alone keeps its blows.
     public const float StrikeReach = 3f;
-    private const float BlowWorth = 0.35f;
+    public const float BlowWorth = 0.35f;
     private const double BlowsKeptSeconds = 3;
     private static readonly (Vector3, Vector3) WoodChips = (new(0.42f, 0.29f, 0.26f), new(0.27f, 0.18f, 0.19f));
     private static readonly (Vector3, Vector3) StoneChips = (new(0.52f, 0.48f, 0.56f), new(0.40f, 0.37f, 0.46f));
@@ -52,8 +52,64 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         Resource.Crystal => CrystalChips, _ => (BlockPatterns.Average(r), BlockPatterns.Average(r) * 0.7f),
     };
     private object? _struck; // the tree or the block the last blows landed on
-    private int _blows;
+    private int _blows, _blowsNeeded;
     private double _struckAt;
+    // Helping the aim: a blow that meets nothing goes to the nearest tree whose trunk is within
+    // AssistReach of the chest and no more than AssistAngle to either side of where the player looks.
+    private const float AssistReach = 2.2f;
+    private static readonly float AssistAngle = MathF.Cos(65f * MathF.PI / 180f);
+    private readonly List<TreeInstance> _nearTrees = new();
+
+    /// <summary>
+    /// The tree being felled, for the bar over it: where it stands, how tall the bar should float,
+    /// and how much of it is left (1 whole, 0 about to fall); null when none was struck lately.
+    /// </summary>
+    public (Vector3 At, float Height, float Left)? Felling =>
+        _struck is TreeInstance tree && _hands.Time - _struckAt <= BlowsKeptSeconds && _blowsNeeded > 0
+            ? (tree.Position, _fellingHeight, 1f - _blows / (float)_blowsNeeded) : null;
+    private float _fellingHeight;
+
+    /// <summary>The tree a blow from here would land on (straight ahead, or the one the aim is helped to), if any: the character turns to it.</summary>
+    public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
+
+    /// <summary>
+    /// What a blow from here lands on: the tree or the block straight ahead within
+    /// <see cref="StrikeReach"/> (not through the ground), or else a tree near enough beside the
+    /// line of the blow (the aim is helped: only trees, the things worth a pickaxe that are thin
+    /// enough to miss).
+    /// </summary>
+    private (TreeInstance Tree, TreeModels.Yield Yield, float Distance)? Target(in Hands hands, out BlockHit? block)
+    {
+        Vector3 eye = hands.Eye, look = hands.Look;
+        float limit = StrikeReach;
+        if (terrain.Raycast(eye, look, limit, out var ground)) limit = Vector3.Distance(eye, ground) + 0.3f;
+        block = blocks.Raycast(eye, look, limit);
+        if (block is { } near) limit = near.Distance;
+        if (trees.Pick(eye, look, limit) is { } ahead)
+        {
+            block = null;
+            return ahead;
+        }
+        if (block is not null) return null;
+        var flat = new Vector2(look.X, look.Z);
+        if (flat.LengthSquared() < 1e-6f) return null;
+        flat = Vector2.Normalize(flat);
+        _nearTrees.Clear();
+        trees.Near(eye, AssistReach + 2f, _nearTrees);
+        (TreeInstance, TreeModels.Yield, float)? best = null;
+        float nearest = AssistReach;
+        foreach (var tree in _nearTrees)
+        {
+            if (MathF.Abs(tree.Position.Y - hands.Feet.Y) > 1.5f) continue;
+            if (TreeModels.YieldOf(tree.Variant, tree.Scale) is not { Amount.Resource: Resource.Wood } yield) continue;
+            var to = new Vector2(tree.Position.X - eye.X, tree.Position.Z - eye.Z);
+            float distance = to.Length(), gap = distance - yield.PickRadius;
+            if (gap > nearest || (distance > 0.05f && Vector2.Dot(to / distance, flat) < AssistAngle)) continue;
+            nearest = gap;
+            best = (tree, yield, MathF.Max(gap, 0.3f));
+        }
+        return best;
+    }
 
     private Hands _hands;
     private GroundFruit? _eating;
@@ -117,12 +173,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         _hands = hands;
         if (!hands.Active || hands.Look == default) return false;
         Vector3 eye = hands.Eye, look = hands.Look;
-        float limit = StrikeReach;
-        if (terrain.Raycast(eye, look, limit, out var ground)) limit = Vector3.Distance(eye, ground) + 0.3f;
-        BlockHit? block = blocks.Raycast(eye, look, limit);
-        if (block is { } near) limit = near.Distance;
-        var tree = trees.Pick(eye, look, limit);
-        if (tree is not null) block = null;
+        var tree = Target(hands, out BlockHit? block);
         object? key = tree?.Tree ?? (object?)block?.Block;
         if (key is null)
         {
@@ -138,7 +189,12 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         if (tree is { } target)
         {
             (chip, chip2, seconds) = (target.Yield.Chip, target.Yield.Chip2, target.Yield.Seconds);
-            hit = eye + look * MathF.Max(target.Distance - target.Yield.PickRadius * 0.3f, 0.3f);
+            // (Where the trunk is nearest, at the height of the blow: the aim may have been helped to it.)
+            var trunk = target.Tree.Position with { Y = eye.Y };
+            var toward = trunk - eye;
+            hit = toward.LengthSquared() > 1e-4f ? trunk - Vector3.Normalize(toward) * target.Yield.PickRadius * 0.7f : eye + look * 0.3f;
+            look = toward.LengthSquared() > 1e-4f ? Vector3.Normalize(toward) : look;
+            _fellingHeight = MathF.Min(target.Yield.PickHeight, 2.2f);
         }
         else
         {
@@ -152,7 +208,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             hit = block.Value.Point - look * 0.05f;
         }
         debris.Chips(hit, -look, 10, chip, chip2);
-        if (_blows < Math.Max(1, (int)MathF.Ceiling(seconds / BlowWorth))) return true;
+        _blowsNeeded = Math.Max(1, (int)MathF.Ceiling(seconds / BlowWorth));
+        if (_blows < _blowsNeeded) return true;
 
         if (tree is { } broken)
         {

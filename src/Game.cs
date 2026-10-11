@@ -133,6 +133,7 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_SWIM=2): the swimming strokes at that speed wherever the character is, to see them out of the water.
     private static readonly float? TestSwim = float.TryParse(Environment.GetEnvironmentVariable("ALONE_SWIM"),
         System.Globalization.CultureInfo.InvariantCulture, out float testSwim) ? testSwim : null;
+    private Matrix4x4 _viewProjection; // of the frame being drawn (the HUD places the tree's bar with it)
     private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
     // Changing what is held is a gesture: the hand goes back over the shoulder with the old thing,
     // which goes out of sight behind the back, and comes forward with the new one (StowSeconds in
@@ -695,8 +696,13 @@ public sealed partial class Game : IDisposable
         }
         else if (_cat.StrikeProgress >= 0f && !Stowing)
         {
-            // Standing to strike, it turns to where the player looks: there the blow lands.
-            float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
+            // Standing to strike, it turns to where the player looks: there the blow lands; with the
+            // pickaxe, to the tree the blow will land on (the aim is helped to one near by).
+            Vector3 toward = _player.LookDirection;
+            if (_carried.Held == Weapon.Pickaxe && _hands.AimedTree(HandsNow(playing)) is { } trunk
+                && new Vector2(trunk.X - _player.Position.X, trunk.Z - _player.Position.Z).LengthSquared() > 0.01f)
+                toward = trunk - _player.Position;
+            float target = MathF.Atan2(toward.Z, toward.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-14f * dt));
         }
         else if (_hands.EatingAt is { } fruitAt && Vector2.DistanceSquared(new Vector2(fruitAt.X, fruitAt.Z), new Vector2(_player.Position.X, _player.Position.Z)) > 0.01f)

@@ -658,7 +658,14 @@ static class Checks
         var from = tree.Position + new Vector3(2f, 0.8f, 0f);
         var blow = new Hands(from, true, 0, from, from, from, -Vector3.UnitX);
         Require(!hands.Blow(blow with { Look = Vector3.UnitX }), "un colpo a vuoto colpisce qualcosa");
-        int blowsTaken = 0;
+        // The aim is helped: a blow that goes a little to the side of the trunk still lands on it,
+        // and the bar over the tree shows what is left of it.
+        var askew = Vector3.Normalize(new Vector3(-1f, 0f, 0.7f));
+        Require(trees.Pick(from, askew, Interaction.StrikeReach) is null && hands.AimedTree(blow with { Look = askew }) == tree.Position, "la mira non viene aiutata verso l'albero vicino");
+        Require(hands.Felling is null && hands.Blow(blow with { Look = askew }) && hands.Felling is { Left: > 0f and < 1f } felling && felling.At == tree.Position,
+            "il primo colpo non intacca la barra dell'albero");
+        int needed = (int)MathF.Ceiling(TreeModels.YieldOf(tree.Variant, tree.Scale)!.Value.Seconds / Interaction.BlowWorth);
+        int blowsTaken = 1;
         var gone = new List<TreeInstance>();
         for (; blowsTaken < 40; blowsTaken++)
         {
@@ -667,7 +674,11 @@ static class Checks
             trees.Near(tree.Position, 0.1f, gone);
             if (gone.Count == 0) break;
         }
-        Require(blowsTaken is >= 1 and < 12, $"l'albero non cade in pochi colpi ({blowsTaken + 1})");
+        Require(blowsTaken + 1 == needed && needed is >= 2 and <= 16, $"l'albero cade in {blowsTaken + 1} colpi invece di {needed}");
+        // A bigger tree takes more blows and gives more wood.
+        var small = TreeModels.YieldOf(tree.Variant, 0.6f)!.Value;
+        var big = TreeModels.YieldOf(tree.Variant, 1.6f)!.Value;
+        Require(big.Seconds > small.Seconds && big.Amount.Count > small.Amount.Count, "un albero più grosso non dura né rende di più");
         Require(hands.TakeChanged() && debris.Save().Any(d => d.Resource == Resource.Wood), "l'albero abbattuto non lascia legno");
 
         // A block: two blows for stone, and it gives itself back.

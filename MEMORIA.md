@@ -170,6 +170,10 @@ non si ricava dal codice.
   attaccati rigidi. Se non lo approva, togliere lo spostamento di fiori e canne (resta quello dell'erba).
   Giudizio: "le canne vanno meglio" (tenerle così); i fiori invece devono richiudersi **senza inerzia** ma
   **ondeggiando un po'**, "se no sembra strano". Fatto, da giudicare.
+  **"Ottimo adesso"**: erba, canne e fiori al passaggio sono approvati così, non ritoccarli.
+  Poi, sul piccone: aiutare la mira verso l'albero vicino, una barra che mostra quanto manca ad abbatterlo,
+  alberi più grossi che durano di più e danno più blocchi. Fatto, da giudicare (la barra qui l'ha chiesta
+  lui: il vecchio "niente barre" riguardava la salute del giocatore).
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
