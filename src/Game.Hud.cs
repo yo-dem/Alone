@@ -112,7 +112,7 @@ public sealed partial class Game
                 float y = (26 + 12 * (i + 1)) * s;
                 bool held = i == _carried.HeldIndex;
                 if (held) _hud.Rect(x - 3 * s, y - 3 * s, listWidth + 6 * s, row - s, new Vector4(0.45f, 0.12f, 0.4f, 0.55f * fade));
-                string name = i < 0 ? "Mano" : _carried.Owned[i] switch { Weapon.Sword => "Spada", var other => other.ToString() };
+                string name = i < 0 ? "Mano" : _carried.Owned[i] switch { Weapon.Sword => "Spada", Weapon.Pickaxe => "Piccone", var other => other.ToString() };
                 var tint = held ? white : soft;
                 _hud.Text(name, x, y, s, tint with { W = tint.W * fade });
             }

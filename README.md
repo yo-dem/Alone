@@ -83,7 +83,7 @@ Si mangia la **frutta** per curarsi: alcuni alberi a chioma larga, alberelli e a
 frutti luminosi color corallo sotto la chioma, che ondeggiano con le fronde. Mirando un frutto,
 un paio di colpi (tasto sinistro) lo staccano; un colpo breve sul tronco fa cadere quelli
 rimasti senza abbattere l'albero. Ricrescono dopo una decina di minuti. Sul ramo Kenney il gattino
-non porta niente con sé: vicino a un frutto a terra, il tasto sinistro glielo fa mangiare sul posto a morsi, e a frutto finito si recuperano 20 punti di salute (lasciato a metà torna intero e non cura). In futuro anche le erbe
+non porta niente con sé: vicino a un frutto a terra, il tasto E glielo fa mangiare sul posto a morsi, e a frutto finito si recuperano 20 punti di salute (lasciato a metà torna intero e non cura). In futuro anche le erbe
 medicinali potranno curare. Se la salute finisce ci si risveglia al punto di partenza. In volo (F, per il debug) le
 cadute non fanno danni.
 

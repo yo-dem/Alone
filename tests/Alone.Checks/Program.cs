@@ -284,18 +284,22 @@ static class Checks
     public static void CarriedWeapons()
     {
         var carried = new Carried();
-        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 1, "non si parte con la spada in mano");
+        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 2, "non si parte con la spada in mano e il piccone");
+        carried.Scroll(1);
+        Require(carried.Held == Weapon.Pickaxe, "la rotellina non passa dalla spada al piccone");
         carried.Scroll(1);
         Require(carried.Held is null && carried.HeldIndex == -1, "la rotellina non svuota la mano");
         carried.Scroll(1);
         Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
         carried.Scroll(-1);
         Require(carried.Held is null, "la rotellina al contrario non svuota la mano");
-        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 1, "la stessa arma due volte");
+        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 2, "la stessa arma due volte");
         // The hand empty is what is saved; a save without weapons is a fresh start.
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.Held is null && again.Owned.Count == 1, "la mano vuota non si salva");
+        Require(again.Held is null && again.Owned.Count == 2, "la mano vuota non si salva");
+        again.Load(new CarriedSave { Owned = [Weapon.Sword], Held = 0 });
+        Require(again.Held == Weapon.Sword && again.Owned.Contains(Weapon.Pickaxe), "un salvataggio di prima del piccone non lo riceve");
         again.Load(null);
         Require(again.Held == Weapon.Sword, "un salvataggio senza armi non riparte dalla spada");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
@@ -661,15 +665,15 @@ static class Checks
         var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0, inHand, feet + new Vector3(0.6f, 0.9f, 0f));
 
         // At full health the click is refused and the apple stays.
-        hands.LeftClick(beside);
+        hands.Interact(beside);
         Require(hands.EatProgress is null && hands.BalkedAt == 0 && Size() == whole, "a salute piena la mela viene mangiata");
         // Out of reach nothing happens.
         vitals.Load(new VitalsSave(50f));
-        hands.LeftClick(beside with { Feet = feet + new Vector3(3f, 0f, 0f), Time = 1 });
+        hands.Interact(beside with { Feet = feet + new Vector3(3f, 0f, 0f), Time = 1 });
         Require(hands.EatProgress is null, "si mangia da lontano");
 
         // Begun and left half way: the apple is whole again and gives nothing.
-        hands.LeftClick(beside with { Time = 1 });
+        hands.Interact(beside with { Time = 1 });
         Require(hands.EatProgress == 0f && hands.EatingAt == spot, "il clic sulla mela non la fa mangiare");
         hands.Update(beside with { Time = 1.1 });
         Require(Size() == whole, "la mela è in mano prima di essere presa");
@@ -681,7 +685,7 @@ static class Checks
         Require(hands.EatProgress is null && Size() == whole && vitals.Health == 50f && !hands.TakeChanged(), "la mela lasciata a metà non torna intera");
 
         // Eaten to the end: smaller at every bite, then gone, and the health is restored once.
-        hands.LeftClick(beside with { Time = 2 });
+        hands.Interact(beside with { Time = 2 });
         float last = whole;
         for (int i = 1; i <= 180; i++)
         {

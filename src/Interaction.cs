@@ -69,7 +69,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         _changed = true;
     }
 
-    public void LeftClick(in Hands hands)
+    /// <summary>The key to interact (E): the fruit within reach is taken in the hand and eaten.</summary>
+    public void Interact(in Hands hands)
     {
         _hands = hands;
         if (!hands.Active || _eating is not null || !fruits.Nearest(trees, terrain, hands.Feet, Reach, out var fruit)) return;

@@ -156,7 +156,7 @@ public sealed partial class Game
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             _cat.DrawShadow(_shadowMap.LightViewProjection, _player.VisualPosition, _catHeading);
-            if (SwordOut) _sword.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), _cat.Bone("handslot.r", _player.VisualPosition, _catHeading));
+            HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), _cat.Bone("handslot.r", _player.VisualPosition, _catHeading));
             var pigShadow = _pigModel.BeginShadow(_shadowMap.LightViewProjection);
             foreach (var pig in _pigs.All)
                 if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
@@ -218,12 +218,12 @@ public sealed partial class Game
         if (!_firstPerson)
         {
             _cat.Draw(_objectShader, feet, _catHeading);
-            if (SwordOut) _sword.Draw(_objectShader, _cat.Bone("handslot.r", feet, _catHeading));
+            HeldModel?.Draw(_objectShader, _cat.Bone("handslot.r", feet, _catHeading));
         }
-        else if (SwordOut)
+        else if (HeldModel is { } held)
         {
-            // Through the eyes only what the hand holds is seen: the sword, low on the right, its point up and ahead.
-            _sword.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationX(-0.55f) * Matrix4x4.CreateRotationZ(0.12f)
+            // Through the eyes only what the hand holds is seen: the sword (or the pickaxe), low on the right, its point up and ahead.
+            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationX(-0.55f) * Matrix4x4.CreateRotationZ(0.12f)
                 * Matrix4x4.CreateTranslation(0.27f, -0.36f, -0.5f) * CameraWorld(eye));
         }
         else
@@ -373,7 +373,7 @@ public sealed partial class Game
         Matrix4x4.CreateRotationX(0.75f) * Matrix4x4.CreateRotationY(0.2f) * Matrix4x4.CreateTranslation(0.17f, -0.2f, -0.48f) * CameraWorld(eye);
 
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
-    private const float MinCameraZoom = 0.45f, MaxCameraZoom = 3f; // (about 1 m to 6.6 m behind)
+    private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
     private Vector3 CatCameraEye()

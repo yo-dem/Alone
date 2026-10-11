@@ -50,7 +50,7 @@ public sealed partial class Game : IDisposable
     private int _hero; // (which of SkinnedAnimalRenderer.Heroes)
     // What the character carries, the sword's model, and the view: from behind or through its eyes.
     private readonly Carried _carried = new();
-    private StaticModel _sword = null!;
+    private StaticModel _sword = null!, _pickaxe = null!;
     private bool _firstPerson;
     private float _wheel;
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
@@ -180,10 +180,11 @@ public sealed partial class Game : IDisposable
         _carried.Load(_save.Carried);
         _firstPerson = _save.Options.FirstPerson;
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
-        // Debug (ALONE_VIEW=first or third, ALONE_HAND=empty): the view and the hand for this run, whatever was saved.
+        // Debug (ALONE_VIEW=first or third, ALONE_HAND=empty or pickaxe): the view and the hand for this run, whatever was saved.
         if (Environment.GetEnvironmentVariable("ALONE_VIEW") is { } seen) _firstPerson = seen == "first";
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float zoom))
             _cameraZoom = Math.Clamp(zoom, MinCameraZoom, MaxCameraZoom);
+        if (Environment.GetEnvironmentVariable("ALONE_HAND") == "pickaxe") _carried.Scroll(_carried.Owned.ToList().IndexOf(Weapon.Pickaxe) - _carried.HeldIndex);
         if (Environment.GetEnvironmentVariable("ALONE_HAND") == "empty")
         {
             _carried.Scroll(-1 - _carried.HeldIndex);
@@ -211,6 +212,7 @@ public sealed partial class Game : IDisposable
             : LoadHero();
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
+        _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -610,7 +612,7 @@ public sealed partial class Game : IDisposable
         if (!_autoAte && _time > AutoEatAt)
         {
             _autoAte = true;
-            _hands.LeftClick(HandsNow(playing));
+            _hands.Interact(HandsNow(playing));
         }
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
@@ -657,8 +659,13 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth);
     }
 
-    /// <summary>The sword shows in the hand unless the hand is busy with food.</summary>
-    private bool SwordOut => _carried.Held == Weapon.Sword && _hands.EatProgress is null && _cat.HasArm;
+    /// <summary>What shows in the hand (the sword, the pickaxe), unless the hand is empty or busy with food.</summary>
+    private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _carried.Held switch
+    {
+        Weapon.Sword => _sword,
+        Weapon.Pickaxe => _pickaxe,
+        _ => null,
+    };
 
     private void SetFirstPerson(bool on)
     {
@@ -724,6 +731,11 @@ public sealed partial class Game : IDisposable
             case Key.V: // the view: from behind the character, or through its eyes
                 SetFirstPerson(!_firstPerson);
                 break;
+            case Key.E: // interact with what is within reach (a fruit: taken and eaten)
+                if (!_mouseCaptured || !IntroOver || _vitals.Dead) break;
+                _hands.Interact(HandsNow(playing: true));
+                if (_hands.TakeChanged()) _dirty = true;
+                break;
             case Key.F:
                 _player.Flying = !_player.Flying;
                 _player.Velocity = Vector3.Zero;
@@ -757,8 +769,6 @@ public sealed partial class Game : IDisposable
             return;
         }
 
-        if (button == MouseButton.Left) _hands.LeftClick(HandsNow(playing: true));
-        if (_hands.TakeChanged()) _dirty = true;
     }
 
     // Debug (ALONE_SCROLL_LOG=1): every scroll event to the console (time, x, y), to see what a wheel or trackpad sends.
@@ -948,6 +958,7 @@ public sealed partial class Game : IDisposable
         _cat?.Dispose();
         _pigModel?.Dispose();
         _sword?.Dispose();
+        _pickaxe?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _sky?.Dispose();
