@@ -228,8 +228,8 @@ public sealed partial class Game
                 : blow < 0.3f ? -0.45f * MathF.Sin(blow / 0.3f * MathF.PI * 0.5f)
                 : blow < 0.5f ? float.Lerp(-0.45f, 1.1f, Ease((blow - 0.3f) / 0.2f))
                 : 1.1f * (1f - Ease((blow - 0.5f) / 0.5f));
-            // (The pickaxe turned a quarter, so that its point and not its side goes ahead.)
-            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI / 2f : 0f) * Matrix4x4.CreateRotationX(-0.55f - swing) * Matrix4x4.CreateRotationZ(0.12f)
+            // (Both turned a quarter: the point of the pickaxe and the edge of the sword go ahead, not their sides.)
+            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale) * Matrix4x4.CreateRotationY(held == _pickaxe ? -MathF.PI / 2f : MathF.PI / 2f) * Matrix4x4.CreateRotationX(-0.55f - swing) * Matrix4x4.CreateRotationZ(0.12f)
                 * Matrix4x4.CreateTranslation(0.27f, -0.36f - 0.08f * MathF.Max(swing, 0f), -0.5f) * CameraWorld(eye));
         }
         else
