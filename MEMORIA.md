@@ -134,6 +134,9 @@ non si ricava dal codice.
   mette in saccoccia". Fra tre proposte ha scelto il gesto del braccio dietro la schiena ("facciamo la 2 e
   proviamo"); scartate per ora la semplice sparizione verso il fianco e gli attrezzi visibili sulla schiena.
   Fatto, da giudicare.
+  Per vedere il personaggio di profilo mentre corre aveva pensato a Shift; fra le proposte ha scelto "tasto
+  destro e ritorno": tenendo il tasto destro il mouse gira la visuale attorno al personaggio senza cambiare la
+  direzione di marcia, rilasciandolo la telecamera torna dietro. Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

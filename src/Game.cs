@@ -61,6 +61,25 @@ public sealed partial class Game : IDisposable
     private bool _inventoryOpen;
     private float _inventoryShown;
     private bool _inventoryEntering;
+    // Free look: while the right button is held the mouse turns the camera round the character
+    // (these angles, added to the player's own) and not the way it walks; let go, they ease back
+    // to nothing and the camera is behind again in about half a second.
+    private float _orbitYaw, _orbitPitch;
+    private const float OrbitReturn = 8f; // (how fast the camera comes back, per second)
+    // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
+    private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
+        System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
+    private bool FreeLook => _mouseCaptured && !_menu.Open && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
+    private Vector3 CameraLook
+    {
+        get
+        {
+            float yaw = _player.Yaw + _orbitYaw, pitch = Math.Clamp(_player.Pitch + _orbitPitch, -OrbitPitchLimit, OrbitPitchLimit);
+            return new(MathF.Cos(pitch) * MathF.Cos(yaw), MathF.Sin(pitch), MathF.Cos(pitch) * MathF.Sin(yaw));
+        }
+    }
+    private const float OrbitPitchLimit = 1.45f;
     private float _strikeWas = -1f; // how far the blow had got a step ago (to tell when it lands)
     // Changing what is held is a gesture: the hand goes back over the shoulder with the old thing,
     // which goes out of sight behind the back, and comes forward with the new one (StowSeconds in
@@ -584,6 +603,14 @@ public sealed partial class Game : IDisposable
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
         if (move.Y <= 0 || sneak) _sprinting = false;
 
+        if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
+        else if (!FreeLook)
+        {
+            // (The shorter way round, for a camera turned more than half a circle.)
+            float back = 1f - MathF.Exp(-OrbitReturn * dt);
+            _orbitYaw = MathF.IEEERemainder(_orbitYaw, MathF.Tau) * (1f - back);
+            _orbitPitch *= 1f - back;
+        }
         _player.EmptyHanded = _carried.Held is null;
         _player.Update(_ground, dt, move,
             up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
@@ -855,7 +882,12 @@ public sealed partial class Game : IDisposable
         if (_lastMouse is { } last && IntroOver && !_menu.Open)
         {
             var delta = position - last;
-            _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
+            if (FreeLook)
+            {
+                _orbitYaw += delta.X * MouseSensitivity;
+                _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);
+            }
+            else _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
         }
         _lastMouse = position;
     }
