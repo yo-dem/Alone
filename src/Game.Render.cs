@@ -109,10 +109,13 @@ public sealed partial class Game
         if (size.X == 0 || size.Y == 0) return; // minimised
 
         var eye = ViewEye();
-        // The view aims at the character, until the player looks higher than that: the camera cannot
-        // go under the ground to look up at it, so from there the view itself turns up to the sky.
+        // The view aims at the character. Only when the player looks up (LookingUp) does it turn
+        // toward where they look instead: the camera cannot go under the ground to look up at the
+        // character, so from there the view itself rises to the sky. (Taking the player's own
+        // direction whenever it was the higher one, as first done, raised the ordinary view too:
+        // the camera sits above the line of sight, so the character was cut off at the bottom.)
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
-        if (CameraLook.Y > look.Y) look = CameraLook;
+        if (CameraLook.Y > look.Y) look = Vector3.Normalize(Vector3.Lerp(look, CameraLook, LookingUp));
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
