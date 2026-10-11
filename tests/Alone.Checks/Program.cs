@@ -432,7 +432,7 @@ static class Checks
         blocks.Add(new BlockPos(x0 + 3, deck, z0 + 4), Resource.Wood, Stair(2));
         Player Walk(int row)
         {
-            var player = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + row + 0.5f), Yaw = 0f };
+            var player = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + row + 0.5f), Yaw = 0f, HopsSteps = true };
             bool launched = false, airbornePose = false, landingPose = false;
             for (int i = 0; i < 240 && player.Position.X < x0 + 8; i++)
             {
@@ -449,13 +449,27 @@ static class Checks
         var climber = Walk(0);
         Require(climber.Position.X > x0 + 7 && MathF.Abs(climber.Position.Y - Metres(deck + 3 * Blocks.Tall)) < 0.01f,
             $"la rampa non si sale: x {climber.Position.X - x0}, y {climber.Position.Y - Metres(deck)}");
+        // As the game plays now, without the hop: the same flight is run up with no hop at all, and
+        // what is seen rises without a jump of more than a few centimetres a frame.
+        var runner = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 0.5f), Yaw = 0f };
+        float seenY = runner.VisualPosition.Y;
+        for (int i = 0; i < 240 && runner.Position.X < x0 + 8; i++)
+        {
+            runner.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: true);
+            blocks.ResolveCollision(ref runner.Position, ref runner.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            Require(runner.StepHopPhase < 0f && runner.StepDropPhase < 0f, "senza saltello il personaggio saltella sui gradini");
+            Require(MathF.Abs(runner.VisualPosition.Y - seenY) < 0.2f, $"la vista scatta sul gradino: {seenY} -> {runner.VisualPosition.Y}");
+            seenY = runner.VisualPosition.Y;
+        }
+        Require(runner.Position.X > x0 + 7 && MathF.Abs(runner.Position.Y - Metres(deck + 3 * Blocks.Tall)) < 0.01f,
+            $"la rampa non si sale di corsa: x {runner.Position.X - x0}, y {runner.Position.Y - Metres(deck)}");
         var stopped = Walk(4);
         Require(stopped.Position.X < x0 + 3 && MathF.Abs(stopped.Position.Y - Metres(deck)) < 0.01f, $"la scala di spalle si attraversa: x {stopped.Position.X - x0}");
 
         // A lone half-metre step met at walking pace is cleared in one arc: no stop against its
         // edge, one rise and one descent, and a landing on top.
         for (int x = 6; x < 10; x++) blocks.Add(new BlockPos(x0 + x, deck, z0 + 2), Resource.Wood, slab);
-        var hopper = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 2.5f), Yaw = 0f };
+        var hopper = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 2.5f), Yaw = 0f, HopsSteps = true };
         float slowest = float.MaxValue, highest = 0f, lastY = Metres(deck);
         int turns = 0;
         bool ascending = true, hopped = false;
@@ -480,7 +494,7 @@ static class Checks
 
         // Leaving a half-metre slab snaps the collision feet to the deck, while the visible cat
         // and camera must descend over several frames without a one-frame drop or rebound.
-        var descending = new Player { Position = new Vector3(cell.X + 0.5f, Metres(deck + 1), cell.Z + 0.5f), Yaw = MathF.PI };
+        var descending = new Player { Position = new Vector3(cell.X + 0.5f, Metres(deck + 1), cell.Z + 0.5f), Yaw = MathF.PI, HopsSteps = true };
         descending.Update(ground, 1f / 60f, Vector2.Zero, up: false, down: false, sprint: false);
         float previousVisualY = descending.VisualPosition.Y;
         bool steppedDown = false, leftEdge = false, inFlight = false, settled = false;

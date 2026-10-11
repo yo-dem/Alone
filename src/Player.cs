@@ -52,7 +52,7 @@ public sealed class Player
     private const float StepDropTime = 0.26f;
     private const float StepDropLift = 0.05f;
     private const float Radius = 0.3f;        // how far ahead of the feet walls are felt
-    private const float StepSmoothRate = 14f; // how fast the camera catches up after a step
+    private const float StepSmoothRate = 10f; // how fast the camera catches up after a step
     // While walking, stay glued to ground that drops away by less than this in one frame
     // (two layers), so walking down steps never turns into a short fall.
     private const float GroundSnap = 1.05f;
@@ -95,6 +95,13 @@ public sealed class Player
     public float Impact { get; private set; }
 
     private float _eyeHeight = EyeHeight;
+
+    /// <summary>
+    /// Steps are taken with a little hop up and a hop down (the kitten's way). Off, as the game
+    /// plays now, the run simply goes on over them: the feet take the step at once and what is seen
+    /// (character and camera, <see cref="VisualPosition"/>) eases after them.
+    /// </summary>
+    public bool HopsSteps;
 
     private float _stepOffset; // visual offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
@@ -234,7 +241,7 @@ public sealed class Player
             float ahead = Rise(Position.X + delta.X + reachX, Position.Z + delta.Z + reachZ);
             if (delta.X != 0f) ahead = MathF.Max(ahead, Rise(Position.X + delta.X + reachX + leadX, Position.Z));
             if (delta.Z != 0f) ahead = MathF.Max(ahead, Rise(Position.X, Position.Z + delta.Z + reachZ + leadZ));
-            if (ahead > 0f)
+            if (ahead > 0f && HopsSteps)
             {
                 EndDrop();
                 _autoHopping = true;
@@ -256,7 +263,8 @@ public sealed class Player
         }
         // How high a wall ahead can be and still let the player through: a step when walking, a
         // ledge when swimming, nothing while airborne (unless the feet are already above it).
-        float climb = Flying ? float.MaxValue : Swimming ? SwimClimb : 0.05f;
+        // (Without the hop a step is simply walked up, from the ground.)
+        float climb = Flying ? float.MaxValue : Swimming ? SwimClimb : !HopsSteps && wasOnGround ? StepHeight : 0.05f;
 
         Position.X += delta.X;
         if (delta.X != 0 && surface.Height(Position.X + MathF.Sign(delta.X) * Radius, Position.Z, Position.Y + climb) - Position.Y > climb)
@@ -299,7 +307,7 @@ public sealed class Player
         {
             // Walking down a step: follow the ground instead of hopping off it, the camera easing down.
             float drop = Position.Y - ground;
-            if (drop >= StepDropMin)
+            if (drop >= StepDropMin && HopsSteps)
             {
                 // (A second step met before the first hop is over carries on from where the cat is seen.)
                 _dropHeight = drop + DropOffset;
