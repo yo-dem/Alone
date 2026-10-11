@@ -182,6 +182,9 @@ non si ricava dal codice.
   Fatto, da giudicare (durata 6 s, ricarica 30 s, velocità ×1,45: numeri miei).
   A ×1,45 "non apprezzo differenza": portato a ×1,9. E regola sua: **arrivata a zero la barra, niente scatto
   finché non è tornata al massimo**.
+  Poi ha cambiato idea: scatto un po' più lento (×1,6), **"per ora" sempre disponibile, senza barra** (il
+  fiato resta nel codice di `Vitals`, non usato). Sul salto: va bene la gamba avanti, ma **a ogni salto
+  successivo la gamba avanti deve essere l'altra** "e tutto il resto di conseguenza". Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

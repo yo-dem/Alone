@@ -102,7 +102,7 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 |---|---|
 | Mouse | Guarda intorno |
 | W A S D | Muoviti (il personaggio corre sempre; a mani nude più veloce) |
-| W due volte | Scatto, finché tieni premuto W e dura la barra sotto la salute (si ricarica piano da sola, o subito mangiando) |
+| W due volte | Scatto, finché tieni premuto W |
 | Spazio | Salta (in volo: sali) |
 | Shift sinistro | Cammina furtivo: lento, visuale bassa (in volo: scendi) |
 | Ctrl sinistro | Corri |

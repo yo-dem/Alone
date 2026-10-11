@@ -292,8 +292,6 @@ public sealed partial class Game : IDisposable
             _carriedShownUntil = 30; // (and the list of what can be held, to look at it)
         }
         _shown = _carried.Held;
-        // Debug (ALONE_STAMINA=0.4): start short of breath, to see the sprint's bar.
-        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_STAMINA"), System.Globalization.CultureInfo.InvariantCulture, out float breath)) _vitals.Tire(breath);
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
             _vitals.Load(new VitalsSave(health));
@@ -660,13 +658,13 @@ public sealed partial class Game : IDisposable
         }
 
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
-        // The sprint: two quick taps of W, kept while W is held and there is breath left (Vitals.Stamina).
+        // The sprint: two quick taps of W, kept while W is held. (For now it never runs out: the breath
+        // in Vitals, its bar and the wait once spent were tried on 11 October 2026 and set aside.)
         // Debug (ALONE_WALK=1: W held all the time; ALONE_DASH=12: the sprint asked for from 12 s on), to measure the speeds.
         if (AutoWalk && playing) move.Y = 1;
-        if (AutoWalk && _time > AutoDashAt && !_vitals.Winded) _dashing = true;
+        if (AutoWalk && _time > AutoDashAt) _dashing = true;
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
-        _player.Dash = _vitals.Sprint(dt, _dashing && !_player.Swimming && !_player.Flying);
-        if (!_player.Dash) _dashing = false;
+        _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
