@@ -101,8 +101,7 @@ portatili con due schede usa quella dedicata; la prima volta si riavvia da solo 
 | Tasto | Azione |
 |---|---|
 | Mouse | Guarda intorno |
-| W A S D | Muoviti |
-| W due volte | Corri (finché tieni premuto W) |
+| W A S D | Muoviti (il personaggio corre sempre; a mani nude più veloce) |
 | Spazio | Salta (in volo: sali) |
 | Shift sinistro | Cammina furtivo: lento, visuale bassa (in volo: scendi) |
 | Ctrl sinistro | Corri |

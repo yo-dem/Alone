@@ -109,7 +109,7 @@ public sealed partial class Game
         if (size.X == 0 || size.Y == 0) return; // minimised
 
         var eye = ViewEye();
-        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, CameraTarget, 0) - eye);
+        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
 
@@ -348,18 +348,17 @@ public sealed partial class Game
     /// <summary>Where the world is seen from: behind the character.</summary>
     private Vector3 ViewEye() => CatCameraEye();
 
-    private const float CameraTarget = 0.75f; // (over the feet: what the camera looks at)
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
-    private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 2 m to 9 m behind)
+    private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
     private Vector3 CatCameraEye()
     {
-        Vector3 target = _player.VisualPosition + new Vector3(0f, CameraTarget, 0f);
-        Vector3 wanted = target + (-CameraLook * 3f + new Vector3(0f, 2f, 0f)) * _cameraZoom;
+        Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
+        Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom;
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
-        Vector3 last = target - CameraLook * 0.4f + new Vector3(0f, 0.45f, 0f);
+        Vector3 last = target - CameraLook * 0.3f + new Vector3(0f, 0.35f, 0f);
         int samples = (int)MathF.Ceiling(12f * MathF.Max(_cameraZoom, 1f)); // (as close together when far)
         for (int i = 1; i <= samples; i++)
         {

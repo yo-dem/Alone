@@ -13,7 +13,6 @@ public sealed partial class Game : IDisposable
 {
     private const float MouseSensitivity = 0.0025f;
     private const double AutosaveSeconds = 20;
-    private const double DoubleTapWindow = 0.3; // seconds between two W presses to start sprinting
     private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
     private const float NearPlane = 0.1f, FarPlane = 4000f;
@@ -154,10 +153,8 @@ public sealed partial class Game : IDisposable
     private double _titleTimer;
     private int _frames;
     private double _time;
-    private double _lastForwardTap = double.NegativeInfinity;
     private const double WeatherDoubleTap = 0.4; // seconds between two presses of 2 or 3 for a storm or a blizzard
     private double _lastRainTap = double.NegativeInfinity, _lastSnowTap = double.NegativeInfinity;
-    private bool _sprinting; // latched by double-tapping W, lasts until W is released
 
     // The menu (Esc; ALONE_MENU=1: open from the start), and what its Info section shows.
     private readonly Menu _menu = new(open: Environment.GetEnvironmentVariable("ALONE_MENU") == "1");
@@ -426,7 +423,6 @@ public sealed partial class Game : IDisposable
         _walkers.Clear();
         _vitals.Revive();
         _wokeAt = _time;
-        _sprinting = false;
         _dirty = true;
     }
 
@@ -601,7 +597,6 @@ public sealed partial class Game : IDisposable
         }
 
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
-        if (move.Y <= 0 || sneak) _sprinting = false;
 
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
@@ -615,7 +610,8 @@ public sealed partial class Game : IDisposable
         _player.Update(_ground, dt, move,
             up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
-            sprint: _sprinting || _keyboard.IsKeyPressed(Key.ControlLeft));
+            // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
+            sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
 
         UpdateVitals(dt);
 
@@ -748,7 +744,7 @@ public sealed partial class Game : IDisposable
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", _player.VisualPosition, _catHeading).Translation;
-        Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.22f, 0f) + ahead * 0.33f;
+        Vector3 mouth = _cat.Bone("head", _player.VisualPosition, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
         // From behind, a blow goes from the chest the way the player looks, never steeply down
         // (the camera looks down on the character) so that it reaches what stands ahead.
         Vector3 look = _player.LookDirection;
@@ -757,7 +753,7 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
     }
 
-    private const float StrikeHeight = 1.1f; // (over the feet: where a blow starts from, seen from behind)
+    private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>Where what is held goes: on the bone of the right hand (the pickaxe turned round, its point ahead).</summary>
     private Matrix4x4 HeldPlaced(Vector3 feet)
@@ -840,10 +836,6 @@ public sealed partial class Game : IDisposable
         }
         switch (key)
         {
-            case Key.W when _mouseCaptured:
-                if (_time - _lastForwardTap <= DoubleTapWindow) _sprinting = true;
-                _lastForwardTap = _time;
-                break;
             case Key.Number2: // rain on / off; pressed twice quickly: a storm with lightning
                 if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
                 _lastRainTap = _time;
@@ -938,7 +930,6 @@ public sealed partial class Game : IDisposable
     private void OpenMenu()
     {
         _menu.Show();
-        _sprinting = false;
         SetMouseCaptured(false);
     }
 

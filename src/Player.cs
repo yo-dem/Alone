@@ -12,10 +12,10 @@ namespace Alone;
 public sealed class Player
 {
     // Prototype-sized body for the Kenney cat. Position is at its feet.
-    public const float Height = 1.6f;
-    public const float BodyRadius = 0.3f;
-    public const float EyeHeight = 1.4f;
-    public const float SneakEyeHeight = 1.05f;
+    public const float Height = 0.9f;
+    public const float BodyRadius = 0.27f;
+    public const float EyeHeight = 0.68f;
+    public const float SneakEyeHeight = 0.5f;
 
     private const float Gravity = 28f;
     public const float JumpSpeed = 6.5f;
@@ -69,8 +69,8 @@ public sealed class Player
     private const float SwimAccel = 2.8f;
     private const float DiveSpeed = WalkSpeed, DiveSprintSpeed = 8.5f, DiveAccel = 3.5f, DiveDepth = 0.5f;
     private const float SwimDrag = 1.2f;
-    private const float SwimDepth = 1.0f;    // feet this far below the surface: swimming
-    private const float FloatDepth = 1.7f;   // where idle swimmers rest (eye ~0.4 m above water)
+    private const float SwimDepth = 0.75f;   // feet this far below the surface: swimming
+    private const float FloatDepth = 0.85f;  // where idle swimmers rest: head and shoulders of the 1.25 m character out (1.7 m, from the 2 m body of old, left it wholly under)
     private const float SwimClimb = 1.6f;    // swimmers can pull themselves onto ledges this high
 
     public Vector3 Position; // feet
