@@ -192,6 +192,12 @@ non si ricava dal codice.
   saltava sugli scalini): ora segue la superficie liscia del terreno, non i gradini.
   E la salita verso il cielo era troppo sensibile ("troppo facilmente a guardare le stelle quando voglio solo
   guardare il gioco o l'orizzonte"): ora oltre una certa inclinazione la visuale sale uno a uno col mouse.
+  ("Ottimo": la visuale verso il cielo così è approvata.)
+
+- 12 ottobre 2026: ha chiesto l'elenco degli altri animali del pacchetto Kenney Cube Pets per **sostituire i
+  polli con animali "a tema"** (quindi il gallo kraft, fin qui il suo preferito, è destinato a uscire: non
+  ancora deciso con cosa). Intanto ha voluto **mucche a gruppi che vagano come i maiali, più grosse**, e
+  **"per prova" qualche giraffa**. Fatto, da giudicare; i polli sono ancora al loro posto.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

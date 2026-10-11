@@ -169,10 +169,14 @@ public sealed partial class Game
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             _cat.DrawShadow(_shadowMap.LightViewProjection, CatFeet, _catHeading);
             HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(CatFeet));
-            var pigShadow = _pigModel.BeginShadow(_shadowMap.LightViewProjection);
-            foreach (var pig in _pigs.All)
-                if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
-                    _pigModel.DrawAt(pigShadow, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
+            foreach (var (herds, model) in Herds)
+            {
+                if (herds.All.Count == 0) continue;
+                var herdShadow = model.BeginShadow(_shadowMap.LightViewProjection);
+                foreach (var pig in herds.All)
+                    if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
+                        model.DrawAt(herdShadow, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
+            }
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
         _post.BeginScene();
@@ -240,9 +244,10 @@ public sealed partial class Game
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
         _cat.Draw(_objectShader, feet, _catHeading);
         HeldModel?.Draw(_objectShader, HeldPlaced(feet));
-        // The herds of pigs: the same pack's model, one pose each.
-        foreach (var pig in _pigs.All)
-            _pigModel.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
+        // The herds (pigs, cows, giraffes): the same pack's models, one pose each.
+        foreach (var (herds, model) in Herds)
+        foreach (var pig in herds.All)
+            model.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)

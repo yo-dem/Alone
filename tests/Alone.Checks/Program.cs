@@ -852,6 +852,34 @@ static class Checks
         var pigs = new Pigs(terrain, ground, 1337);
         var again = new Pigs(terrain, ground, 1337);
         var other = new Pigs(terrain, ground, 4242);
+        // Cows and giraffes are herds of the same making, in squares of their own: fewer, and bigger.
+        var cows = new Pigs(terrain, ground, 1337, Pigs.Cow);
+        var giraffes = new Pigs(terrain, ground, 1337, Pigs.Giraffe);
+        int cowHerds = 0, giraffeHerds = 0, shared = 0;
+        Vector2? nearCows = null, nearGiraffes = null;
+        var spawn = new Vector2(-517f, 128f);
+        for (int z = -12; z <= 12; z++)
+        for (int x = -12; x <= 12; x++)
+        {
+            bool pig = pigs.HerdAt(x, z, out var pigHome, out _);
+            if (cows.HerdAt(x, z, out var cowHome, out int cowCount))
+            {
+                cowHerds++;
+                Require(cowCount is >= 3 and <= 5, $"una mandria di {cowCount}");
+                if (pig && cowHome == pigHome) shared++;
+                if (nearCows is not { } c || Vector2.DistanceSquared(cowHome, spawn) < Vector2.DistanceSquared(c, spawn)) nearCows = cowHome;
+            }
+            if (giraffes.HerdAt(x, z, out var giraffeHome, out int giraffeCount))
+            {
+                giraffeHerds++;
+                Require(giraffeCount is 2 or 3, $"{giraffeCount} giraffe insieme");
+                if (nearGiraffes is not { } g || Vector2.DistanceSquared(giraffeHome, spawn) < Vector2.DistanceSquared(g, spawn)) nearGiraffes = giraffeHome;
+            }
+        }
+        Require(cowHerds is > 60 and < 330 && giraffeHerds is > 20 and < 180 && giraffeHerds < cowHerds, $"{cowHerds} mandrie e {giraffeHerds} gruppi di giraffe in 625 riquadri");
+        Require(shared == 0, "mucche e maiali nello stesso punto");
+        if (Environment.GetEnvironmentVariable("ALONE_HERDS_LOG") == "1")
+            Console.WriteLine($"HERDS mucche {cowHerds}, la mandria più vicina alla partenza a {nearCows} ({Vector2.Distance(nearCows!.Value, spawn):0} m); giraffe {giraffeHerds}, le più vicine a {nearGiraffes} ({Vector2.Distance(nearGiraffes!.Value, spawn):0} m)");
         // The same seed puts the same herds in the same squares; another seed, others.
         var homes = new List<Vector2>();
         int differing = 0;

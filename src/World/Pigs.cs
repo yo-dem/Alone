@@ -25,16 +25,40 @@ public struct Pig
 /// wanders about the home and each pig goes its own way round it: walking to a spot, grazing,
 /// standing. Pigs are calm: they only trot a few metres off when the player is nearly on them.
 /// Steps of half a metre are walked over; higher walls, water and trunks turn them back.
+/// The same herds serve other animals of the pack (<see cref="Kind"/>: cows, giraffes), each with
+/// its own squares, numbers, sizes and paces.
 /// </summary>
 public sealed class Pigs
 {
+    /// <summary>
+    /// What kind of animal a herd is made of. <paramref name="Salt"/> sets its herds apart from the
+    /// other kinds' (other squares, other homes); a herd counts <paramref name="MinHerd"/> to
+    /// <paramref name="MaxHerd"/>, the first <paramref name="Grown"/> full grown (their size, as the
+    /// model is scaled, and how much it varies) and the rest young; <paramref name="HerdRoam"/> is how
+    /// far a herd's centre strays from home and <paramref name="HerdSpread"/> how far round it they
+    /// walk; <paramref name="Open"/> keeps the herd out of the tall grass (which would hide a small
+    /// animal); <paramref name="Desert"/> is how much desert it bears.
+    /// </summary>
+    public sealed record Kind(int Salt, float HerdChance, int MinHerd, int MaxHerd, int Grown, float GrownSize, float GrownVary,
+        float YoungSize, float YoungVary, float WalkSpeed, float TrotSpeed, float HerdRoam, float HerdSpread, float ShyDistance, bool Open, float Desert);
+
+    public static readonly Kind Pig = new(0, 0.85f, 3, 6, 2, 0.56f, 0.06f, 0.36f, 0.1f, 0.6f, 2.8f, 9f, 3f, 1.5f, true, 0.4f);
+    /// <summary>Cows: well bigger than the pigs, in fewer and wider herds, in the tall grass too.</summary>
+    public static readonly Kind Cow = new(101, 0.45f, 3, 5, 3, 1.25f, 0.2f, 0.8f, 0.15f, 0.7f, 3.2f, 14f, 5f, 2.2f, false, 0.4f);
+    /// <summary>Giraffes (a trial): two or three together, here and there, also toward the desert.</summary>
+    public static readonly Kind Giraffe = new(202, 0.12f, 2, 3, 2, 1.7f, 0.25f, 1.2f, 0.2f, 0.9f, 4.5f, 18f, 6f, 3f, false, 0.75f);
+
     public const float Cell = 64f;
-    private const float HerdChance = 0.85f;
-    private const int MinHerd = 3, MaxHerd = 6;
     private const float WakeDistance = 85f, SleepDistance = 110f;
-    private const float WalkSpeed = 0.6f, TrotSpeed = 2.8f;
-    private const float HerdRoam = 9f, HerdSpread = 3f; // how far a centre strays from home; how far round it they walk
-    private const float ShyDistance = 1.5f;
+    private readonly Kind _kind;
+    private float HerdChance => _kind.HerdChance;
+    private int MinHerd => _kind.MinHerd;
+    private int MaxHerd => _kind.MaxHerd;
+    private float WalkSpeed => _kind.WalkSpeed;
+    private float TrotSpeed => _kind.TrotSpeed;
+    private float HerdRoam => _kind.HerdRoam;
+    private float HerdSpread => _kind.HerdSpread;
+    private float ShyDistance => _kind.ShyDistance;
     private const float MaxUp = 0.55f, MaxDown = 1.05f;
     private const float DipSeconds = 0.9f;
 
@@ -67,8 +91,9 @@ public sealed class Pigs
     private readonly List<Pig> _shown = new();
     private float _time, _lookAt;
 
-    public Pigs(TerrainField terrain, Ground ground, int seed)
+    public Pigs(TerrainField terrain, Ground ground, int seed, Kind? kind = null)
     {
+        _kind = kind ?? Pig;
         _terrain = terrain;
         _ground = ground;
         _seed = seed;
@@ -94,7 +119,7 @@ public sealed class Pigs
         for (int attempt = 0; attempt < 12; attempt++)
         {
             var at = new Vector2(cellX + 0.1f + 0.8f * Hash(cellX, cellZ, 2 + attempt * 2), cellZ + 0.1f + 0.8f * Hash(cellX, cellZ, 3 + attempt * 2)) * Cell;
-            if (!Pasture(at) || !Open(at)) continue;
+            if (!Pasture(at) || (_kind.Open && !Open(at))) continue;
             home = at;
             return true;
         }
@@ -142,7 +167,7 @@ public sealed class Pigs
                 {
                     float a = herd.Random.NextSingle() * MathF.Tau;
                     var to = herd.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * HerdRoam * MathF.Sqrt(herd.Random.NextSingle());
-                    if (!Pasture(to) || !Open(to)) continue;
+                    if (!Pasture(to) || (_kind.Open && !Open(to))) continue;
                     herd.Center = to;
                     break;
                 }
@@ -165,7 +190,7 @@ public sealed class Pigs
             if (_cells.ContainsKey((x, z))) continue;
             if (!HerdAt(x, z, out var home, out int count)) _cells[(x, z)] = null;
             else if (Vector2.DistanceSquared(home, me) < WakeDistance * WakeDistance)
-                _cells[(x, z)] = Wake(home, count, unchecked(x * 73856093 ^ z * 19349663 ^ _seed));
+                _cells[(x, z)] = Wake(home, count, unchecked(x * 73856093 ^ z * 19349663 ^ _seed ^ _kind.Salt * 83492791));
         }
         _gone.Clear();
         foreach (var (key, herd) in _cells)
@@ -191,8 +216,8 @@ public sealed class Pigs
             var at = home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
             float y = GroundAt(at, homeY);
             float heading = random.NextSingle() * MathF.Tau, stride = random.NextSingle(), wait = 3f * random.NextSingle();
-            // (The first two are grown; the rest of a herd are piglets of various sizes.)
-            float scale = k < 2 ? 0.56f + 0.06f * random.NextSingle() : 0.36f + 0.1f * random.NextSingle();
+            // (The first are grown; the rest of a herd are young ones of various sizes.)
+            float scale = k < _kind.Grown ? _kind.GrownSize + _kind.GrownVary * random.NextSingle() : _kind.YoungSize + _kind.YoungVary * random.NextSingle();
             if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) continue;
             pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride });
             minds.Add(new Mind { Doing = Doing.Idle, Until = _time + wait, GroundY = y });
@@ -324,7 +349,7 @@ public sealed class Pigs
         float h = _terrain.Height(p.X, p.Y);
         return h > TerrainField.WaterLevel + 1f
             && GroundMaterials.Snow(p.X, p.Y) < 0.3f
-            && GroundMaterials.Desert(p.X, p.Y) < 0.4f
+            && GroundMaterials.Desert(p.X, p.Y) < _kind.Desert
             && _terrain.Normal(p.X, p.Y).Y > 0.9f
             && _terrain.SpireHeight(p.X, p.Y) <= 0f
             && GroundAt(p, h) - h < 0.05f
@@ -339,7 +364,7 @@ public sealed class Pigs
     {
         unchecked
         {
-            uint h = (uint)(x * 374761393 + z * 668265263 + (_seed + salt * 7919) * 1442695041);
+            uint h = (uint)(x * 374761393 + z * 668265263 + (_seed + (salt + _kind.Salt) * 7919) * 1442695041);
             h = (h ^ (h >> 13)) * 1274126177u;
             return ((h ^ (h >> 16)) & 0xFFFF) / 65536f;
         }

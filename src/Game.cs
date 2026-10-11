@@ -163,8 +163,9 @@ public sealed partial class Game : IDisposable
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
     private double _carriedShownUntil = double.NegativeInfinity;
     private const double CarriedShownSeconds = 2.5;
-    private Pigs _pigs = null!;
-    private KenneyPetRenderer _pigModel = null!;
+    private Pigs _pigs = null!, _cows = null!, _giraffes = null!; // (herds of the same making, each with its own model)
+    private KenneyPetRenderer _pigModel = null!, _cowModel = null!, _giraffeModel = null!;
+    private IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(_pigs, _pigModel), (_cows, _cowModel), (_giraffes, _giraffeModel)];
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
     private float _catHeading;
     private static readonly bool CatAutoWalk = Environment.GetEnvironmentVariable("ALONE_CAT_WALK") == "1";
@@ -317,6 +318,8 @@ public sealed partial class Game : IDisposable
             : new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"),
                 SkinnedAnimalRenderer.Heroes[SkinnedAnimalRenderer.HeroIndex(Environment.GetEnvironmentVariable("ALONE_HERO"))].Profile);
         _pigModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-pig.glb");
+        _cowModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-cow.glb");
+        _giraffeModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-giraffe.glb");
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _cloudNoise = new CloudNoise(_gl);
@@ -352,6 +355,11 @@ public sealed partial class Game : IDisposable
         // Debug (ALONE_CHICKENS=1): a flock 5 m ahead, wherever that is.
         if (Environment.GetEnvironmentVariable("ALONE_PIGS") == "1")
             _pigs.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
+        // (ALONE_COWS=1, ALONE_GIRAFFES=1: likewise, a little farther off and to either side.)
+        if (Environment.GetEnvironmentVariable("ALONE_COWS") == "1")
+            _cows.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw - 0.5f), MathF.Sin(_player.Yaw - 0.5f)) * 9f);
+        if (Environment.GetEnvironmentVariable("ALONE_GIRAFFES") == "1")
+            _giraffes.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw + 0.5f), MathF.Sin(_player.Yaw + 0.5f)) * 11f);
         if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
             _chickens.PlaceFlock(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
 
@@ -535,6 +543,8 @@ public sealed partial class Game : IDisposable
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
         _pigs = new Pigs(_terrainField, _ground, _save.Seed) { TrunkIn = _treeField.TrunkIn };
+        _cows = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Cow) { TrunkIn = _treeField.TrunkIn };
+        _giraffes = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Giraffe) { TrunkIn = _treeField.TrunkIn };
         _walkers = new Walkers(_ground, _blocks);
 
         _grass.GrowthState = _blocks.GrassGrowthState;
@@ -750,6 +760,8 @@ public sealed partial class Game : IDisposable
         _chickens.Update(_player.Position, dt);
         _chickenRenderer.Update(_chickens.All);
         _pigs.Update(_player.Position, dt);
+        _cows.Update(_player.Position, dt);
+        _giraffes.Update(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateRipples();
         // The left button held keeps the blows coming; each blow of the pickaxe lands at
@@ -1158,6 +1170,8 @@ public sealed partial class Game : IDisposable
         _chickenRenderer?.Dispose();
         _cat?.Dispose();
         _pigModel?.Dispose();
+        _cowModel?.Dispose();
+        _giraffeModel?.Dispose();
         _sword?.Dispose();
         _pickaxe?.Dispose();
         _creatureRenderer?.Dispose();
