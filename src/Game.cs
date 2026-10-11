@@ -53,6 +53,7 @@ public sealed partial class Game : IDisposable
     private StaticModel _sword = null!;
     private bool _firstPerson;
     private float _wheel;
+    private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
     private double _carriedShownUntil = double.NegativeInfinity;
     private const double CarriedShownSeconds = 2.5;
     private Pigs _pigs = null!;
@@ -178,8 +179,11 @@ public sealed partial class Game : IDisposable
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Carried);
         _firstPerson = _save.Options.FirstPerson;
+        _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
         // Debug (ALONE_VIEW=first or third, ALONE_HAND=empty): the view and the hand for this run, whatever was saved.
         if (Environment.GetEnvironmentVariable("ALONE_VIEW") is { } seen) _firstPerson = seen == "first";
+        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float zoom))
+            _cameraZoom = Math.Clamp(zoom, MinCameraZoom, MaxCameraZoom);
         if (Environment.GetEnvironmentVariable("ALONE_HAND") == "empty")
         {
             _carried.Scroll(-1 - _carried.HeldIndex);
@@ -764,6 +768,15 @@ public sealed partial class Game : IDisposable
     {
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
+        if (Ctrl)
+        {
+            // With Ctrl the wheel moves the camera nearer (wheel up) or farther, an eighth a notch.
+            if (_firstPerson) return;
+            _cameraZoom = Math.Clamp(_cameraZoom * MathF.Exp(-CameraZoomStep * wheel.Y), MinCameraZoom, MaxCameraZoom);
+            _save.Options.CameraZoom = _cameraZoom;
+            _dirty = true;
+            return;
+        }
         // The wheel changes what is in the hand: a notch a step (a trackpad sends many small ones).
         _wheel += wheel.Y;
         int steps = (int)_wheel;

@@ -26,6 +26,8 @@ public sealed class GameOptions
     public string? Hero { get; set; }
     /// <summary>Seen through the character's eyes rather than from behind.</summary>
     public bool FirstPerson { get; set; }
+    /// <summary>How far the third-person camera stays, as a multiple of the usual distance (Ctrl + wheel).</summary>
+    public float CameraZoom { get; set; } = 1f;
     public bool SaveWorld { get; set; } = true; // off: nothing of the world is kept, each start is a fresh world
 }
 

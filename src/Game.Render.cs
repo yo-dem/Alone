@@ -373,17 +373,20 @@ public sealed partial class Game
         Matrix4x4.CreateRotationX(0.75f) * Matrix4x4.CreateRotationY(0.2f) * Matrix4x4.CreateTranslation(0.17f, -0.2f, -0.48f) * CameraWorld(eye);
 
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
+    private const float MinCameraZoom = 0.45f, MaxCameraZoom = 3f; // (about 1 m to 6.6 m behind)
+    private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
     private Vector3 CatCameraEye()
     {
         Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
-        Vector3 wanted = target - _player.LookDirection * 2.2f + new Vector3(0f, 1.5f, 0f);
+        Vector3 wanted = target + (-_player.LookDirection * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom;
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
         Vector3 last = target - _player.LookDirection * 0.3f + new Vector3(0f, 0.35f, 0f);
-        for (int i = 1; i <= 12; i++)
+        int samples = (int)MathF.Ceiling(12f * MathF.Max(_cameraZoom, 1f)); // (as close together when far)
+        for (int i = 1; i <= samples; i++)
         {
-            Vector3 point = Vector3.Lerp(target, wanted, i / 12f);
+            Vector3 point = Vector3.Lerp(target, wanted, i / (float)samples);
             // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
             float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
             if (clear - point.Y > CameraLift) break;
