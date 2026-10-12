@@ -307,6 +307,15 @@ static class Checks
         Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
         carried.Scroll(-1);
         Require(carried.Held is null, "la rotellina al contrario non svuota la mano");
+        carried.Hold(1);
+        Require(carried.Held == Weapon.Pickaxe, "il tasto 2 non prende il piccone");
+        carried.Hold(2);
+        Require(carried.Held is null, "il tasto 3 non svuota la mano");
+        carried.Hold(0);
+        Require(carried.Held == Weapon.Sword, "il tasto 1 non prende la spada");
+        carried.Hold(7);
+        Require(carried.Held == Weapon.Sword, "un tasto senza arma cambia la mano");
+        carried.Hold(2);
         Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 2, "la stessa arma due volte");
         // The hand empty is what is saved; a save without weapons is a fresh start.
         var again = new Carried();

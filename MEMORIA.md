@@ -202,6 +202,12 @@ non si ricava dal codice.
   ("eventualmente lo rimettiamo": il codice resta, torna con `ALONE_KRAFT=1`), al suo posto covate di
   pulcini**. Non riproporre mucche e giraffe. Conigli e pulcini fatti, da giudicare.
 
+- 12 ottobre 2026, cambio degli attrezzi: la rotellina "non cambia puntualmente", "come se ce ne volessero
+  molti [scatti]", cambio "pasticciato" (sommavo le frazioni: il suo mouse manda 0,1 a scatto). Ora **ogni
+  scatto è un cambio**, e su sua richiesta **i tasti 1, 2, 3 scelgono direttamente** (spada, piccone, mani
+  nude: ordine mio, mostrato nell'elenco coi numeri); **pioggia e neve sono sui tasti 4 e 5** (la stella
+  cadente di prova sul 6). Da giudicare.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

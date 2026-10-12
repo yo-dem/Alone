@@ -159,7 +159,10 @@ public sealed partial class Game : IDisposable
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
     private StaticModel _sword = null!, _pickaxe = null!;
-    private float _wheel;
+    // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
+    // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
+    private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
+    private double _lastScroll = double.NegativeInfinity;
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
     private double _carriedShownUntil = double.NegativeInfinity;
     private const double CarriedShownSeconds = 2.5;
@@ -944,15 +947,20 @@ public sealed partial class Game : IDisposable
                 if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
                 _lastForwardTap = _time;
                 break;
-            case Key.Number2: // rain on / off; pressed twice quickly: a storm with lightning
+            case Key.Number1 or Key.Number2 or Key.Number3: // what is held: each weapon owned, then the empty hand
+                if (!_mouseCaptured || _vitals.Dead) break;
+                _carried.Hold(key - Key.Number1);
+                CarriedChanged();
+                break;
+            case Key.Number4: // rain on / off; pressed twice quickly: a storm with lightning
                 if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
                 _lastRainTap = _time;
                 break;
-            case Key.Number3: // snow on / off; pressed twice quickly: a blizzard
+            case Key.Number5: // snow on / off; pressed twice quickly: a blizzard
                 if (_time - _lastSnowTap <= WeatherDoubleTap) _weather.StartBlizzard(); else _weather.ToggleSnow();
                 _lastSnowTap = _time;
                 break;
-            case Key.Number1: // debug: a shooting star across the view
+            case Key.Number6: // debug: a shooting star across the view
                 SkyRenderer.LaunchShootingStar((float)_time, _player.LookDirection);
                 break;
             case Key.F10:
@@ -1024,12 +1032,18 @@ public sealed partial class Game : IDisposable
             _dirty = true;
             return;
         }
-        // The wheel changes what is in the hand: a notch a step (a trackpad sends many small ones).
-        _wheel += wheel.Y;
-        int steps = (int)_wheel;
-        if (steps == 0) return;
-        _wheel -= steps;
-        _carried.Scroll(Math.Sign(steps)); // (wheel up: the next one; the other way round until 11 October 2026)
+        // The wheel changes what is in the hand: every notch a step, at once.
+        if (wheel.Y == 0f) return;
+        double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+        if (now - _lastScroll < ScrollMinInterval) return;
+        _lastScroll = now;
+        _carried.Scroll(Math.Sign(wheel.Y)); // (wheel up: the next one; the other way round until 11 October 2026)
+        CarriedChanged();
+    }
+
+    /// <summary>What is held was chosen (wheel or number key): the list shows for a moment.</summary>
+    private void CarriedChanged()
+    {
         _carriedShownUntil = _time + CarriedShownSeconds;
         ShowInventory();
         _dirty = true;

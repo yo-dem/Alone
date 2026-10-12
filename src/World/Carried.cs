@@ -41,6 +41,12 @@ public sealed class Carried
         _held = ((_held + 1 + step) % choices + choices) % choices - 1;
     }
 
+    /// <summary>A number key: the weapon owned at that place, or past the last one the empty hand.</summary>
+    public void Hold(int choice)
+    {
+        if (choice >= 0 && choice <= _owned.Count) _held = choice < _owned.Count ? choice : -1;
+    }
+
     public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held };
 
     /// <summary>
