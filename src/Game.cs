@@ -753,7 +753,7 @@ public sealed partial class Game : IDisposable
         {
             _catHeading = _player.Yaw + (HeldHop.Length > 1 ? HeldHop[1] : 0f);
             bool jump = HeldHop[0] >= 10f;
-            _cat.Update(dt, 0f, !jump, jump, (HeldHop[0] - 11f) * Player.JumpSpeed, Player.JumpSpeed, !jump && HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
+            _cat.Update(dt, HeldHop.Length > 3 ? HeldHop[3] : 0f, !jump, jump, (HeldHop[0] - 11f) * Player.JumpSpeed, Player.JumpSpeed, !jump && HeldHop[0] >= 0f ? HeldHop[0] : -1f, HeldHop[0] < 0f ? -HeldHop[0] : -1f, -1f);
         }
         else
             _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y, Player.JumpSpeed,

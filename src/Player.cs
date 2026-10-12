@@ -108,6 +108,10 @@ public sealed class Player
 
     private float _stepOffset; // visual offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
+    // With the jump key held, a step is run between one jump and the next (a new press jumps at once).
+    public const float JumpRest = 0.22f;
+    private float _groundTime;
+    private bool _upHeld;
     // Running at a step up, what is seen starts to rise before the feet reach it (they take it only
     // when the middle of the body is over the edge, by when the front would be inside the step): a
     // ramp from StepRampTime of travel before the body touches the step's face to its top there.
@@ -173,7 +177,9 @@ public sealed class Player
             _dropDuration = 0f;
             _dropLandingTime = StepHopLandingTime;
         }
-        if (Flying || Swimming || (up && OnGround)) EndDrop();
+        bool jump = up && OnGround && (!_upHeld || _groundTime >= JumpRest);
+        _upHeld = up;
+        if (Flying || Swimming || jump) EndDrop();
 
         var forward = new Vector3(MathF.Cos(Yaw), 0, MathF.Sin(Yaw));
         var right = new Vector3(-MathF.Sin(Yaw), 0, MathF.Cos(Yaw));
@@ -216,9 +222,9 @@ public sealed class Player
             Velocity.X = horizontal.X;
             Velocity.Z = horizontal.Z;
             Velocity.Y = MathF.Max(Velocity.Y - Gravity * dt, -MaxFallSpeed);
-            if (up && OnGround) Velocity.Y = JumpSpeed;
-            if (up && OnGround)
+            if (jump)
             {
+                Velocity.Y = JumpSpeed;
                 _autoHopping = false;
                 _hopLandingTime = 0f;
             }
@@ -371,7 +377,8 @@ public sealed class Player
     }
 
     /// <summary>Call once per frame after moving: tracks how long ago the player last touched the ground.</summary>
-    private void TrackGround(float dt) => _sinceGround = OnGround ? 0f : _sinceGround + dt;
+    private void TrackGround(float dt) =>
+        (_sinceGround, _groundTime) = OnGround ? (0f, _groundTime + dt) : (_sinceGround + dt, 0f);
 
     /// <summary>Exponential approach, independent of frame rate.</summary>
     private static Vector3 Approach(Vector3 current, Vector3 target, float rate, float dt) =>

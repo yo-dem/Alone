@@ -21,17 +21,18 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <param name="Front">A bone ahead of <paramref name="Centre"/>, to tell which way the model faces.</param>
     /// <param name="Leap">The clip of a jump, and when in it the feet leave the ground, the leap tops and
     /// the feet land (seconds); all zero for a clip that only loops in the air.</param>
+    /// <param name="LeapStill">The clip that loops in the air of a jump from standing, feet together (null: <paramref name="Leap"/> always).</param>
     /// <param name="Use">With it, eating is two clips: <paramref name="Eat"/> bends down to take the food, then this one
     /// holds it up before the face (null: <paramref name="Eat"/> alone, looping).</param>
     /// <param name="Arm">The end of the name of the mesh that is the right arm, drawn alone in the first person (or null).</param>
     /// <param name="Lifted">The bone the leap clip lifts by itself (the player's motion does that here), or null.</param>
     /// <param name="Shake">The axis of the head bone that turns the head from side to side (X nods).</param>
     public sealed record Profile(string File, string[] Clips, string? Texture, float Height, string[] Attached, string Front, string Centre,
-        string Idle, string Walk, string Run, string Eat, float EatFrom, string? Use, string? Arm, string Leap, float LeapLeaves, float LeapTop, float LeapLands,
+        string Idle, string Walk, string Run, string Eat, float EatFrom, string? Use, string? Arm, string Leap, float LeapLeaves, float LeapTop, float LeapLands, string? LeapStill,
         string? Lifted, string Head, string? Neck, Vector3 Shake);
 
     public static readonly Profile Fox = new("fox.glb", [], null, 0.9f, [], "Head", "Body",
-        "Idle", "Walk", "Gallop", "Eating", 0.45f, null, null, "Gallop_Jump", 0.42f, 0.71f, 0.92f, "Body", "Head", "Neck2", Vector3.UnitZ);
+        "Idle", "Walk", "Gallop", "Eating", 0.45f, null, null, "Gallop_Jump", 0.42f, 0.71f, 0.92f, null, "Body", "Head", "Neck2", Vector3.UnitZ);
 
     public static readonly Profile Rogue = Adventurer("Rogue_Hooded", "rogue");
 
@@ -42,9 +43,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public static Profile Adventurer(string model, string texture) => new(model + ".glb",
         ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb", "Rig_Medium_CombatMelee.glb", "Rig_Medium_Tools.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
-        "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Use_Item", "_ArmRight", "Running_A", 0.32f, 0.4f, 0.46f, null, "head", null, Vector3.UnitY);
-    // (In the air: the widest stride of the run, one leg ahead and one behind. The pack's own jump
-    // clips keep the feet together: "when I jump the feet stay joined".)
+        "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Use_Item", "_ArmRight", "Running_A", 0.32f, 0.4f, 0.46f, "Jump_Idle", null, "head", null, Vector3.UnitY);
+    // (In the air of a jump on the run: the widest stride of the run, one leg ahead and one behind.
+    // The pack's own jump clips keep the feet together: that is the jump from standing.)
 
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
     public static readonly (string Key, string Label, Profile Profile)[] Heroes =
@@ -133,6 +134,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private bool _wasLeaping;
     private float _leapStride, _leapStrideNow; // (in strides of the run: where the leap's pose is taken, and where it is heading)
     private const float LeapStepSeconds = 0.2f;
+    private float _leapStill, _stillTime; // (how much of the jump from standing this leap is, fixed as it leaves the ground)
+    private float _landed = float.MaxValue; // (seconds since the last leap ended)
+    private const float StillBelow = 1f, RunAbove = 3f; // (metres a second at leaving the ground: feet together, the stride of the run)
     private float _carryOut; // (eased toward CarryOut)
     private static readonly float? TestCarryOut = float.TryParse(Environment.GetEnvironmentVariable("ALONE_CARRY_OUT"),
         System.Globalization.CultureInfo.InvariantCulture, out float testOut) ? testOut : null; // debug: the angle, to try others
@@ -565,8 +569,21 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         bool leaping = hopping || airborne;
         // Each new leap leads with the other leg: jump after jump, they take turns. The change is a
         // step: the pose runs on through half a stride (in LeapStepSeconds) rather than jumping there.
-        if (leaping && !_wasLeaping) _leapStride += 0.5f;
+        if (leaping && !_wasLeaping)
+        {
+            _leapStride += 0.5f;
+            (_leapStill, _stillTime) = (_profile.LeapStill is null ? 0f : 1f - Math.Clamp((horizontalSpeed - StillBelow) / (RunAbove - StillBelow), 0f, 1f), 0f);
+        }
+        // Landing on the run, the legs go on from the stride they were held in.
+        bool runLeap = _profile.Leap == _profile.Run && _profile.LeapLands > 0f;
+        if (!leaping && _wasLeaping)
+        {
+            _landed = 0f;
+            if (runLeap && _leapStill < 0.5f) _stride = (_profile.LeapLands / Length(_profile.Run) + _leapStride) % 1f;
+        }
+        else if (!leaping) _landed += dt;
         _wasLeaping = leaping;
+        _stillTime += dt;
         _leapStrideNow = MathF.Min(_leapStride, _leapStrideNow + dt * 0.5f / LeapStepSeconds);
         if (_leapStrideNow >= 1f) (_leapStride, _leapStrideNow) = (_leapStride - 1f, _leapStrideNow - 1f);
         _air = float.Lerp(_air, leaping ? 1f : 0f, 1f - MathF.Exp(-(leaping ? 26f : 12f) * dt));
@@ -577,7 +594,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _walkBlend = float.Lerp(_walkBlend, desiredWalk, rate);
         _runBlend = float.Lerp(_runBlend, desiredRun, rate);
         // (Faster than the run clip was made for, as with the hands empty, the legs turn over faster.)
-        if (!leaping) _stride = (_stride + dt * float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend) * MathF.Max(horizontalSpeed / RunClipSpeed, 1f)) % 1f;
+        float turnover = float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend) * MathF.Max(horizontalSpeed / RunClipSpeed, 1f);
+        // The step between two jumps (Player.JumpRest long, with the key held) ends where the next
+        // leap, led by the other leg, leaves the ground.
+        if (runLeap && _landed < Player.JumpRest)
+            turnover = MathF.Max(turnover, (0.5f - (_profile.LeapLands - _profile.LeapLeaves) / Length(_profile.Run)) / Player.JumpRest);
+        if (!leaping) _stride = (_stride + dt * turnover) % 1f;
 
         Skin(Posed);
     }
@@ -696,6 +718,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             // (When the leap is a stride of the run, half a stride later is the same pose with the legs and arms changed over.)
             if (_profile.Leap == _profile.Run) seconds = (seconds + Length(_profile.Leap) * _leapStrideNow) % Length(_profile.Leap);
             Pose leap = Sample(_profile.Leap, node, seconds);
+            if (_profile.LeapStill is { } still && _leapStill > 0.001f)
+                leap = Pose.Blend(leap, Sample(still, node, _stillTime % Length(still)), _leapStill);
             // (The clip lifts the body through its leap; here the player's own motion does that.)
             if (node == _lifted) leap = leap with { Position = pose.Position };
             pose = Pose.Blend(pose, leap, _air);

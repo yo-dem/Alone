@@ -213,6 +213,9 @@ non si ricava dal codice.
   un decimo di secondo di corsa) ed è in cima quando il corpo ne tocca la faccia. **"È ottimo"**: approvato.
   Poi: **"non devo poter picconare se non c'è un albero o qualcosa di picconabile"**: il piccone si muove
   solo se il colpo cadrebbe su un albero o un blocco (la spada resta un gesto a vuoto). Da giudicare.
+  Sul salto: tenendo Spazio "sembra quasi una corsa" (la falcata in aria si ripeteva senza toccare terra).
+  Regole sue: **da fermo si salta a piedi uniti**; correndo, il salto tenuto vuole "un passetto in mezzo".
+  Fatto (0,22 s a terra fra un salto e l'altro, numero mio; un nuovo colpo di Spazio salta subito). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
