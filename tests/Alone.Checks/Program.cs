@@ -521,7 +521,7 @@ static class Checks
             $"il saltello non è un arco solo: velocità minima {slowest}, inversioni {turns}, altezza {highest}, y {hopper.Position.Y - Metres(deck)}");
         for (int x = 6; x < 10; x++) blocks.Remove(new BlockPos(x0 + x, deck, z0 + 2));
 
-        // With the jump key held, a step is run on the ground between one jump and the next; a new
+        // With the jump key held, two short steps are run on the ground between one jump and the next; a new
         // press jumps at once.
         var jumper = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 0.5f), Yaw = 0f };
         for (int i = 0; i < 30; i++) jumper.Update(ground, 1f / 60f, Vector2.Zero, up: false, down: false, sprint: false);
@@ -535,7 +535,7 @@ static class Checks
             else if (onGround > 0) (jumps, shortest, onGround) = (jumps + 1, Math.Min(shortest, onGround), 0);
         }
         Require(jumps >= 4 && shortest >= (int)(Player.JumpRest * 60f) - 1,
-            $"il salto tenuto non lascia un passo a terra: {jumps} salti, {shortest} fotogrammi a terra");
+            $"il salto tenuto non lascia i due passi a terra: {jumps} salti, {shortest} fotogrammi a terra");
 
         // Leaving a half-metre slab snaps the collision feet to the deck, while the visible cat
         // and camera must descend over several frames without a one-frame drop or rebound.

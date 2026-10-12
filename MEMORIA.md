@@ -216,6 +216,9 @@ non si ricava dal codice.
   Sul salto: tenendo Spazio "sembra quasi una corsa" (la falcata in aria si ripeteva senza toccare terra).
   Regole sue: **da fermo si salta a piedi uniti**; correndo, il salto tenuto vuole "un passetto in mezzo".
   Fatto (0,22 s a terra fra un salto e l'altro, numero mio; un nuovo colpo di Spazio salta subito). Da giudicare.
+  Giudizio: "ancora innaturale". Sua proposta, che **sostituisce l'alternanza delle gambe a ogni salto**: il
+  salto parte **col piede destro avanti**, all'atterraggio **due passetti piccoli**, e riparte ancora col destro
+  avanti. Fatto (0,36 s a terra, numero mio). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

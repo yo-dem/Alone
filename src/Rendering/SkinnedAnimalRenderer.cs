@@ -132,8 +132,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // Swimming (SwimSpeed >= 0): a breaststroke of the arms made here (the packs have no swimming clip).
     private float _swimBlend, _swimPhase, _swimLean;
     private bool _wasLeaping;
-    private float _leapStride, _leapStrideNow; // (in strides of the run: where the leap's pose is taken, and where it is heading)
-    private const float LeapStepSeconds = 0.2f;
+    // Where in the run's stride the leap's pose is taken (in strides): 0 leads with the right leg, a half with the left.
+    private const float LeapLead = 0f;
     private float _leapStill, _stillTime; // (how much of the jump from standing this leap is, fixed as it leaves the ground)
     private float _landed = float.MaxValue; // (seconds since the last leap ended)
     private const float StillBelow = 1f, RunAbove = 3f; // (metres a second at leaving the ground: feet together, the stride of the run)
@@ -567,11 +567,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         else if (airborne)
             _airProgress = float.Lerp(_airProgress, Math.Clamp(0.5f - 0.5f * verticalSpeed / jumpSpeed, 0f, 1f), 1f - MathF.Exp(-30f * dt));
         bool leaping = hopping || airborne;
-        // Each new leap leads with the other leg: jump after jump, they take turns. The change is a
-        // step: the pose runs on through half a stride (in LeapStepSeconds) rather than jumping there.
         if (leaping && !_wasLeaping)
         {
-            _leapStride += 0.5f;
             (_leapStill, _stillTime) = (_profile.LeapStill is null ? 0f : 1f - Math.Clamp((horizontalSpeed - StillBelow) / (RunAbove - StillBelow), 0f, 1f), 0f);
         }
         // Landing on the run, the legs go on from the stride they were held in.
@@ -579,13 +576,11 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (!leaping && _wasLeaping)
         {
             _landed = 0f;
-            if (runLeap && _leapStill < 0.5f) _stride = (_profile.LeapLands / Length(_profile.Run) + _leapStride) % 1f;
+            if (runLeap && _leapStill < 0.5f) _stride = (_profile.LeapLands / Length(_profile.Run) + LeapLead) % 1f;
         }
         else if (!leaping) _landed += dt;
         _wasLeaping = leaping;
         _stillTime += dt;
-        _leapStrideNow = MathF.Min(_leapStride, _leapStrideNow + dt * 0.5f / LeapStepSeconds);
-        if (_leapStrideNow >= 1f) (_leapStride, _leapStrideNow) = (_leapStride - 1f, _leapStrideNow - 1f);
         _air = float.Lerp(_air, leaping ? 1f : 0f, 1f - MathF.Exp(-(leaping ? 26f : 12f) * dt));
 
         float desiredWalk = grounded || hopping ? Math.Clamp(horizontalSpeed / 1.2f, 0f, 1f) : 0f;
@@ -595,10 +590,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _runBlend = float.Lerp(_runBlend, desiredRun, rate);
         // (Faster than the run clip was made for, as with the hands empty, the legs turn over faster.)
         float turnover = float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend) * MathF.Max(horizontalSpeed / RunClipSpeed, 1f);
-        // The step between two jumps (Player.JumpRest long, with the key held) ends where the next
-        // leap, led by the other leg, leaves the ground.
+        // The two short steps between two jumps (Player.JumpRest long, with the key held) end where
+        // the next leap, led by the same leg, leaves the ground.
         if (runLeap && _landed < Player.JumpRest)
-            turnover = MathF.Max(turnover, (0.5f - (_profile.LeapLands - _profile.LeapLeaves) / Length(_profile.Run)) / Player.JumpRest);
+            turnover = MathF.Max(turnover, (1f - (_profile.LeapLands - _profile.LeapLeaves) / Length(_profile.Run)) / Player.JumpRest);
         if (!leaping) _stride = (_stride + dt * turnover) % 1f;
 
         Skin(Posed);
@@ -716,7 +711,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 : _airProgress < 0.5f ? float.Lerp(_profile.LeapLeaves, _profile.LeapTop, _airProgress * 2f)
                 : float.Lerp(_profile.LeapTop, _profile.LeapLands, _airProgress * 2f - 1f);
             // (When the leap is a stride of the run, half a stride later is the same pose with the legs and arms changed over.)
-            if (_profile.Leap == _profile.Run) seconds = (seconds + Length(_profile.Leap) * _leapStrideNow) % Length(_profile.Leap);
+            if (_profile.Leap == _profile.Run) seconds = (seconds + Length(_profile.Leap) * LeapLead) % Length(_profile.Leap);
             Pose leap = Sample(_profile.Leap, node, seconds);
             if (_profile.LeapStill is { } still && _leapStill > 0.001f)
                 leap = Pose.Blend(leap, Sample(still, node, _stillTime % Length(still)), _leapStill);
