@@ -220,7 +220,9 @@ non si ricava dal codice.
   salto parte **col piede destro avanti**, all'atterraggio **due passetti piccoli**, e riparte ancora col destro
   avanti. Fatto (0,36 s a terra, numero mio). Da giudicare.
   Giudizio: "quasi". Poi: **tre passetti e si cambia gamba** (torna quindi l'alternanza; il primo salto col
-  destro). Fatto (0,5 s a terra, numero mio). Da giudicare.
+  destro). Fatto (0,5 s a terra, numero mio). **"Ottimo adesso"**: il salto così è approvato, non ritoccarlo.
+  Poi: **finendo in acqua il personaggio passa a mani nude**. Fatto: in acqua non si può impugnare nulla e
+  uscendo resta a mani nude (scelta mia, non chiesta: non riprende l'attrezzo da solo). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

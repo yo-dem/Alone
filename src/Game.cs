@@ -694,6 +694,8 @@ public sealed partial class Game : IDisposable
             _orbitYaw = MathF.IEEERemainder(_orbitYaw, MathF.Tau) * (1f - back);
             _orbitPitch *= 1f - back;
         }
+        // In the water the hands are empty: what was held is put away, and stays so on coming out.
+        if (_player.Swimming && _carried.Held is not null) _carried.Hold(_carried.Owned.Count);
         _player.EmptyHanded = _carried.Held is null;
         _player.Update(_ground, dt, move,
             up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
