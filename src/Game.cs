@@ -794,6 +794,8 @@ public sealed partial class Game : IDisposable
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
+        // (The pickaxe is swung only at what it can break: a tree, a block. The sword is a gesture.)
+        if (striking && _carried.Held == Weapon.Pickaxe && !_hands.CanStrike(HandsNow(playing))) striking = false;
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;

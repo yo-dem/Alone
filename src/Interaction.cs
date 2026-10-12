@@ -76,6 +76,9 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// <summary>The tree a blow from here would land on (straight ahead, or the one the aim is helped to), if any: the character turns to it.</summary>
     public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
 
+    /// <summary>Whether a blow of the pickaxe from here would land on something (a tree, a block): with nothing there it is not swung.</summary>
+    public bool CanStrike(in Hands hands) => hands.Active && hands.Look != default && (Target(hands, out BlockHit? block) is not null || block is not null);
+
     /// <summary>
     /// What a blow from here lands on: the tree or the block straight ahead within
     /// <see cref="StrikeReach"/> (not through the ground), or else a tree near enough beside the

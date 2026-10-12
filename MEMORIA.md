@@ -210,8 +210,9 @@ non si ricava dal codice.
 
 - 12 ottobre 2026: "quando mi avvicino a un gradino in salita il personaggio si compenetra per un po' nel
   gradino prima di salire". Ora ciò che si vede comincia a salire poco prima del gradino (una rampa di circa
-  un decimo di secondo di corsa) ed è in cima quando il corpo ne tocca la faccia. Da giudicare: i gradini
-  "a meraviglia" erano approvati, quindi se la salita anticipata non piace si accorcia o si toglie.
+  un decimo di secondo di corsa) ed è in cima quando il corpo ne tocca la faccia. **"È ottimo"**: approvato.
+  Poi: **"non devo poter picconare se non c'è un albero o qualcosa di picconabile"**: il piccone si muove
+  solo se il colpo cadrebbe su un albero o un blocco (la spada resta un gesto a vuoto). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
