@@ -108,8 +108,8 @@ public sealed class Player
 
     private float _stepOffset; // visual offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
-    // With the jump key held, two short steps are run between one jump and the next (a new press jumps at once).
-    public const float JumpRest = 0.36f;
+    // With the jump key held, three short steps are run between one jump and the next (a new press jumps at once).
+    public const float JumpRest = 0.5f;
     private float _groundTime;
     private bool _upHeld;
     // Running at a step up, what is seen starts to rise before the feet reach it (they take it only

@@ -219,6 +219,8 @@ non si ricava dal codice.
   Giudizio: "ancora innaturale". Sua proposta, che **sostituisce l'alternanza delle gambe a ogni salto**: il
   salto parte **col piede destro avanti**, all'atterraggio **due passetti piccoli**, e riparte ancora col destro
   avanti. Fatto (0,36 s a terra, numero mio). Da giudicare.
+  Giudizio: "quasi". Poi: **tre passetti e si cambia gamba** (torna quindi l'alternanza; il primo salto col
+  destro). Fatto (0,5 s a terra, numero mio). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
