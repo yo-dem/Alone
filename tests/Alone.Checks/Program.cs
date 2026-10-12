@@ -475,12 +475,19 @@ static class Checks
         // what is seen rises without a jump of more than a few centimetres a frame.
         var runner = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 0.5f), Yaw = 0f };
         float seenY = runner.VisualPosition.Y;
+        bool climbed = false;
         for (int i = 0; i < 240 && runner.Position.X < x0 + 8; i++)
         {
             runner.Update(ground, 1f / 60f, new Vector2(0, 1), up: false, down: false, sprint: true);
             blocks.ResolveCollision(ref runner.Position, ref runner.Velocity, Player.BodyRadius, Player.Height, 0.55f);
             Require(runner.StepHopPhase < 0f && runner.StepDropPhase < 0f, "senza saltello il personaggio saltella sui gradini");
             Require(MathF.Abs(runner.VisualPosition.Y - seenY) < 0.2f, $"la vista scatta sul gradino: {seenY} -> {runner.VisualPosition.Y}");
+            // (Before the feet take the first step the body is seen most of the way up it: not inside it.)
+            if (!climbed && runner.Position.Y > Metres(deck) + 0.3f)
+            {
+                climbed = true;
+                Require(seenY - Metres(deck) > 0.3f, $"il personaggio entra nel gradino prima di salirlo: visto a {seenY - Metres(deck)} m");
+            }
             seenY = runner.VisualPosition.Y;
         }
         Require(runner.Position.X > x0 + 7 && MathF.Abs(runner.Position.Y - Metres(deck + 3 * Blocks.Tall)) < 0.01f,

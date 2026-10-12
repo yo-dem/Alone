@@ -208,6 +208,11 @@ non si ricava dal codice.
   nude: ordine mio, mostrato nell'elenco coi numeri); **pioggia e neve sono sui tasti 4 e 5** (la stella
   cadente di prova sul 6). Da giudicare.
 
+- 12 ottobre 2026: "quando mi avvicino a un gradino in salita il personaggio si compenetra per un po' nel
+  gradino prima di salire". Ora ciò che si vede comincia a salire poco prima del gradino (una rampa di circa
+  un decimo di secondo di corsa) ed è in cima quando il corpo ne tocca la faccia. Da giudicare: i gradini
+  "a meraviglia" erano approvati, quindi se la salita anticipata non piace si accorcia o si toglie.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

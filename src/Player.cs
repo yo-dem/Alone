@@ -108,6 +108,13 @@ public sealed class Player
 
     private float _stepOffset; // visual offset right after a step (up: negative, down: positive), eased to 0
     private float _sinceGround = float.MaxValue;
+    // Running at a step up, what is seen starts to rise before the feet reach it (they take it only
+    // when the middle of the body is over the edge, by when the front would be inside the step): a
+    // ramp from StepRampTime of travel before the body touches the step's face to its top there.
+    private const float StepRampTime = 0.14f;
+    private const float StepRampRise = 6f;  // m/s: the most the lift climbs (the ramp itself asks for less; a step met suddenly must not jerk)
+    private const float StepRampFall = 12f; // how fast it lets go, turning away from the step
+    private float _stepLift; // (visual, like _stepOffset; handed over to it when the feet take the step)
     private bool _autoHopping;
     private float _hopTime;
     private float _hopLandingTime;
@@ -115,7 +122,7 @@ public sealed class Player
     private Vector3 _hopDirection;
     private float _dropHeight, _dropTime, _dropDuration, _dropLandingTime; // (duration 0: not hopping down)
 
-    public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset + DropOffset, 0);
+    public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset + _stepLift + DropOffset, 0);
 
     // How far above the feet the hop down still shows the cat.
     private float DropOffset
@@ -225,6 +232,39 @@ public sealed class Player
             Velocity.Y = 0f;
         }
         TrackGround(dt);
+        float lift = !HopsSteps && OnGround && !Flying && !Swimming ? StepRamp(ground) : 0f;
+        _stepLift = lift > _stepLift ? MathF.Min(lift, _stepLift + StepRampRise * dt) : lift + (_stepLift - lift) * MathF.Exp(-StepRampFall * dt);
+    }
+
+    /// <summary>How far up the step ahead (in the way of the run) the body is seen already; 0 with none near.</summary>
+    private float StepRamp(Ground surface)
+    {
+        var way = new Vector2(Velocity.X, Velocity.Z);
+        float speed = way.Length();
+        if (speed < 0.5f) return 0f;
+        way /= speed;
+        float far = BodyRadius + speed * StepRampTime;
+        float Rise(float along)
+        {
+            float rise = surface.Height(Position.X + way.X * along, Position.Z + way.Y * along, Position.Y + StepHeight) - Position.Y;
+            return rise > 0.1f && rise <= StepHeight ? rise : 0f;
+        }
+        const int Samples = 6;
+        for (int i = 1; i <= Samples; i++)
+        {
+            float rise = Rise(far * i / Samples);
+            if (rise == 0f) continue;
+            // The edge is between this sample and the one before: found to a centimetre or so.
+            float clear = far * (i - 1) / Samples, over = far * i / Samples;
+            for (int k = 0; k < 4; k++)
+            {
+                float middle = (clear + over) / 2f;
+                if (Rise(middle) > 0f) over = middle; else clear = middle;
+            }
+            float t = Math.Clamp((far - over) / (far - BodyRadius), 0f, 1f);
+            return rise * t * t * (3f - 2f * t);
+        }
+        return 0f;
     }
 
     private void Move(Ground surface, Vector3 delta, float dt)
@@ -294,7 +334,12 @@ public sealed class Player
             // frame's fall took them: after a long frame (a garbage collection) gravity sinks the
             // feet several centimetres into the ground, which must not ease the camera up like a step.
             float rise = ground - startY;
-            if (rise > 0.05f && !Flying) _stepOffset -= rise; // the camera eases up the step
+            if (rise > 0.05f && !Flying)
+            {
+                // The camera eases up the step (less what was climbed already on the way to it).
+                _stepOffset += MathF.Min(_stepLift, rise) - rise;
+                _stepLift = 0f;
+            }
             Position.Y = ground;
             if (Velocity.Y < 0 && !Flying && !Swimming) Impact = -Velocity.Y;
             if (Velocity.Y < 0) Velocity.Y = 0;
