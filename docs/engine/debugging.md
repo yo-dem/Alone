@@ -36,6 +36,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_STRIKE=10` | the left button held from 10 s on (blows of the sword, or of the axe with `ALONE_HAND=axe`; at `ALONE_POS=-12.6,-357.39 ALONE_YAW=3.1416` a tree stands in reach and falls in six blows) |
 | `ALONE_ORBIT=1.57` | the camera held that far round the character (radians: 1.57 from its right side, 3.14 from the front) |
 | `ALONE_CARRY_OUT=-0.9` | how far the arm holding the sword or the pickaxe is swung out to the side (radians; the game uses -0.6) |
+| `ALONE_CARRY_LIFT=-0.9` | how far the arm holding the lantern is raised from the shoulder (radians, negative is up; the game uses -0.7) |
 | `ALONE_WALK=1`, `ALONE_DASH=12` | W held all the time, and the sprint asked for from 12 s on (with `ALONE_FPS_LOG=1` the position each second gives the speeds) |
 | `ALONE_RABBITS=1`, `ALONE_CHICKS=1` | a group of rabbits, a brood of chicks a few metres ahead at the start (like `ALONE_PIGS=1`) |
 | `ALONE_KRAFT=1` | the kraft rooster and his hens back in the game (they are out of it since the chicks) |

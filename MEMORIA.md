@@ -231,6 +231,9 @@ non si ricava dal codice.
   alberi e il piccone rompe solo i blocchi** (gliel'avevo proposto come esempio, ha risposto solo "sì");
   la lanterna pende dalla mano davanti al petto e fa una luce calda di circa 12 m, sempre accesa quando è
   in mano. Cosa si faccia con la lanterna oltre alla luce non è stato deciso.
+  Lo stesso giorno: "la lanterna mentre corro sembra compenetrarsi nel terreno", da sistemare "tenendo la
+  mano che la tiene leggermente più alta anche durante la corsa". Fatto (braccio alzato dalla spalla, anche
+  da fermo: la base della lanterna resta sopra il terreno per tutta la falcata). Da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

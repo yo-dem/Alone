@@ -797,6 +797,7 @@ public sealed partial class Game : IDisposable
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown is Weapon.Pickaxe or Weapon.Lantern ? "Holding_A" : null; // (before the chest: at the side the pickaxe's point, or the lantern hanging from the hand, would be in the ground)
+        _cat.CarryLift = _shown is Weapon.Lantern ? LanternLift : 0f;
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
@@ -890,6 +891,7 @@ public sealed partial class Game : IDisposable
     private const float LanternSize = 0.7f, LanternHandle = 1.06f, LanternFlame = 0.38f;
     private static readonly Vector3 LanternLight = new(3.0f, 1.9f, 1.0f);
     private const float LanternRadius = 12f;
+    private const float LanternLift = -0.7f; // how far the arm holding it is raised from the shoulder (radians): running, the trunk leans and the lantern would dip into the ground
 
     /// <summary>The light of the lantern in the hand, if it is (not put away, not while eating).</summary>
     private PointLight? LanternLit()

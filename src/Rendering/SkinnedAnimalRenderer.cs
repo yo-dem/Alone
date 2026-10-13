@@ -138,7 +138,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private float _leapStill, _stillTime; // (how much of the jump from standing this leap is, fixed as it leaves the ground)
     private float _landed = float.MaxValue; // (seconds since the last leap ended)
     private const float StillBelow = 1f, RunAbove = 3f; // (metres a second at leaving the ground: feet together, the stride of the run)
-    private float _carryOut; // (eased toward CarryOut)
+    private float _carryOut, _carryLift; // (eased toward CarryOut and CarryLift)
+    private static readonly float? TestCarryLift = float.TryParse(Environment.GetEnvironmentVariable("ALONE_CARRY_LIFT"),
+        System.Globalization.CultureInfo.InvariantCulture, out float testLift) ? testLift : null; // debug: the angle, to try others
     private static readonly float? TestCarryOut = float.TryParse(Environment.GetEnvironmentVariable("ALONE_CARRY_OUT"),
         System.Globalization.CultureInfo.InvariantCulture, out float testOut) ? testOut : null; // debug: the angle, to try others
 
@@ -512,6 +514,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public float CarryOut { get; set; }
 
+    /// <summary>
+    /// How far the right arm is raised from the shoulder (radians) while what it carries is before
+    /// the chest: the trunk leans into the run and would lower the hand with it.
+    /// </summary>
+    public float CarryLift { get; set; }
+
     /// <summary>How fast the character swims (metres a second), negative out of the water.</summary>
     public float SwimSpeed { get; set; } = -1f;
 
@@ -551,6 +559,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (carrying) _carryClip = Carry;
         _carryBlend = float.Lerp(_carryBlend, carrying ? 1f : 0f, 1f - MathF.Exp(-12f * dt));
         _carryOut = float.Lerp(_carryOut, TestCarryOut is { } tried && CarryOut != 0f ? tried : CarryOut, 1f - MathF.Exp(-12f * dt));
+        _carryLift = float.Lerp(_carryLift, TestCarryLift is { } lift && CarryLift != 0f ? lift : CarryLift, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
         _idleTime = (_idleTime + dt) % Length(_profile.Idle);
         _airTime = (_airTime + dt) % Length(_profile.Leap);
@@ -662,6 +671,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             pose = Pose.Blend(pose, Sample(_carryClip, node, _idleTime % Length(_carryClip)), _carryBlend);
         if (node == _upperArmRight && MathF.Abs(_carryOut) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _carryOut * (1f - _swimBlend)))) };
+        if (node == _upperArmRight && MathF.Abs(_carryLift) > 0.001f)
+            pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _carryLift * (1f - _swimBlend)))) };
         if (_swimBlend > 0.001f)
         {
             // The arms straight as the model rests (out to the sides) and turned from the shoulder:
