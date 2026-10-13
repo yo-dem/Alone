@@ -675,7 +675,7 @@ static class Checks
             for (int i = 0; i < count; i++)
             {
                 var spot = Fruits.GroundSpot(tree, i, terrain);
-                Near(spot.Y, terrain.Height(spot.X, spot.Z) + 0.22f, 1e-4f, "frutto non a terra");
+                Near(spot.Y, terrain.Height(spot.X, spot.Z) + Fruits.Rest, 1e-4f, "frutto non a terra");
                 Require(Vector3.Distance(spot, tree.Position) < 20f * tree.Scale, $"frutto troppo lontano dall'albero: {spot}");
                 for (int j = 0; j < i; j++) Require(Fruits.GroundSpot(tree, j, terrain) != spot, "due frutti nello stesso punto");
             }
@@ -717,8 +717,9 @@ static class Checks
 
         Require(trees.Pick(from, askew, Interaction.StrikeReach) is null && hands.AimedTree(blow with { Look = askew }) == tree.Position, "la mira non viene aiutata verso l'albero vicino");
         Require(hands.CanStrike(blow with { Look = askew }, Weapon.Axe), "l'ascia non si mena verso l'albero vicino");
-        Require(!hands.CanStrike(blow, Weapon.Pickaxe) && !hands.Blow(blow, Weapon.Pickaxe), "il piccone intacca un albero");
-        Require(hands.Felling is null && hands.Blow(blow with { Look = askew }, Weapon.Axe) && hands.Felling is { Left: > 0f and < 1f } felling && felling.At == tree.Position,
+        Require(hands.CanStrike(blow, Weapon.Pickaxe) && hands.CanStrike(blow, Weapon.Sword) && !hands.CanStrike(blow, Weapon.Lantern) && !hands.Blow(blow, Weapon.Lantern), "piccone e spada non intaccano un albero, o la lanterna sì");
+        Require(hands.AimedBlock(blow) is null, "il mirino dei blocchi compare su un albero");
+        Require(hands.Breaking is null && hands.Blow(blow with { Look = askew }, Weapon.Axe) && hands.Breaking is { Left: > 0f and < 1f, Block: false } felling && felling.At.X == tree.Position.X && felling.At.Z == tree.Position.Z && felling.At.Y > tree.Position.Y,
             "il primo colpo non intacca la barra dell'albero");
         int needed = (int)MathF.Ceiling(TreeModels.YieldOf(tree.Variant, tree.Scale)!.Value.Seconds / Interaction.BlowWorth);
         int blowsTaken = 1;
@@ -738,14 +739,42 @@ static class Checks
         Require(big.Seconds > small.Seconds && big.Amount.Count > small.Amount.Count, "un albero più grosso non dura né rende di più");
         Require(hands.TakeChanged() && debris.Save().Any(d => d.Resource == Resource.Wood), "l'albero abbattuto non lascia legno");
 
+        // With the pickaxe or the sword a tree takes twice as long (the sword's quicker blows count for less).
+        foreach (var (tool, worth) in new[] { (Weapon.Pickaxe, 1f), (Weapon.Sword, 0.5f) })
+        {
+            var other = near.First(t => t != tree && TreeModels.YieldOf(t.Variant, t.Scale) is { Amount.Resource: Resource.Wood, PickRadius: < 1f } && StillThere(t));
+            var beside = other.Position + new Vector3(2f, 0.8f, 0f);
+            var strike = new Hands(beside, true, 50, beside, beside, beside, -Vector3.UnitX);
+            int own = (int)MathF.Ceiling(TreeModels.YieldOf(other.Variant, other.Scale)!.Value.Seconds / Interaction.BlowWorth);
+            int taken = 0;
+            while (taken < 200 && StillThere(other)) Require(hands.Blow(strike with { Time = 50 + ++taken * 0.5 }, tool, worth), $"{tool} non intacca un albero");
+            Near(taken, own * 2 / worth, 0.5f, $"un albero con {tool}: {taken} colpi");
+        }
+        bool StillThere(TreeInstance t)
+        {
+            gone.Clear();
+            trees.Near(t.Position, 0.1f, gone);
+            return gone.Count > 0;
+        }
+
         // A block: two blows for stone, and it gives itself back.
         var at = new BlockPos((int)MathF.Floor(from.X) + 3, (int)MathF.Round(terrain.Height(from.X + 3.5f, from.Z) / Blocks.Step) + 2, (int)MathF.Floor(from.Z));
         blocks.Add(at, Resource.Stone);
         var facing = new Hands(from, true, 100, from, from, at.Center - new Vector3(2f, 0f, 0f), Vector3.UnitX);
         Require(hands.CanStrike(facing, Weapon.Pickaxe), "il piccone non si mena verso un blocco");
-        Require(!hands.CanStrike(facing, Weapon.Axe) && !hands.Blow(facing, Weapon.Axe), "l'ascia intacca un blocco");
+        Require(hands.AimedBlock(facing) is { } sight && sight.Block == at, "il mirino non segna il blocco davanti");
         Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
+        Require(hands.Breaking is { Left: > 0.4f and < 0.6f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
         Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) is null, "la pietra non cede al secondo colpo");
+        Require(hands.Breaking is null && hands.AimedBlock(facing) is null, "barra o mirino restano dopo il blocco rotto");
+        // With the axe or the sword a block takes three times as long: six blows for stone.
+        foreach (var tool in new[] { Weapon.Axe, Weapon.Sword })
+        {
+            blocks.Add(at, Resource.Stone);
+            Require(hands.CanStrike(facing, tool), $"{tool} non si mena verso un blocco");
+            for (int i = 1; i <= 6; i++)
+                Require(hands.Blow(facing with { Time = 200 + i * 0.7 }, tool) && (blocks.At(at) is null) == (i == 6), $"la pietra con {tool} al colpo {i}");
+        }
         Require(debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco rotto non lascia un cubetto");
 
         // The cubes lying about fly into the bag of who stands by them.
@@ -845,7 +874,7 @@ static class Checks
         for (int i = 1; i <= 45; i++) hands.Update(beside with { Time = 1 + i / 60.0 });
         visible.Clear();
         fruit.Collect(trees, terrain, spot, visible, 0f);
-        Require(visible.Any(c => c.Model == model && Vector3.Distance(c.Position, inHand) < 0.01f) && Size() < whole * 0.8f && Size() > 0f, "la mela presa non è in mano");
+        Require(visible.Any(c => c.Model == model && Vector3.Distance(c.Position, inHand) < 0.01f) && Size() < whole && Size() > 0.25f, "la mela presa non è in mano");
         hands.Update(beside with { Feet = feet + new Vector3(2f, 0f, 0f), Time = 1.8 });
         Require(hands.EatProgress is null && Size() == whole && vitals.Health == 50f && !hands.TakeChanged(), "la mela lasciata a metà non torna intera");
 

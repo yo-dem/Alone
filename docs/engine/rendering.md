@@ -8,7 +8,7 @@ The adventurers are version 2.0 of the pack (the free download of the itch.io pa
 
 The cat model, its shadow, the third-person camera target and the view direction use `Player.VisualPosition`. On a short step down this position retains the previous visual height and eases toward the collision feet, so neither the model nor the camera jumps when `Player.Position` follows the lower ground.
 
-Ground fruit is drawn with `CubeRenderer` among the debris cubes, at terrain height near some fruit trees and in grassy forage cells. The old first-person held-item pass and its `ObjectRenderer` allocation are gone; the HUD retains only one food slot and the health apple.
+Ground fruit is drawn with `CubeRenderer` among the debris cubes, just over the terrain round some trees with a crown. The old first-person held-item pass and its `ObjectRenderer` allocation are gone; the HUD retains only one food slot and the health apple.
 
 The passes and the GLSL shared between them.
 

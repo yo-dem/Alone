@@ -17,9 +17,10 @@ public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vect
 /// <see cref="EatSeconds"/> finish it and restore health. Walking off past <see cref="LeaveReach"/>
 /// (or the menu, or dying) leaves the fruit whole again and gives nothing. At full health the
 /// fruit is refused (<see cref="BalkedAt"/>) and stays where it is.
-/// Breaking: each blow that lands (<see cref="Blow"/>) of the axe on a tree or of the pickaxe on a block
+/// Breaking: each blow that lands (<see cref="Blow"/>) of the axe, the pickaxe or the sword on a tree or a block
 /// within <see cref="StrikeReach"/> throws chips, and after a few blows the thing bursts into
-/// cubes of its material that <see cref="Debris"/> lets the player pick up.
+/// cubes of its material that <see cref="Debris"/> lets the player pick up. Each thing has its tool
+/// (the axe for trees, the pickaxe for blocks); with another it takes <see cref="Slowness"/> times as long.
 /// </summary>
 public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debris, Fruits fruits, TreeField trees, Vitals vitals)
 {
@@ -51,8 +52,18 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         Resource.Wood => WoodChips, Resource.Stone => StoneChips, Resource.Glass => (TreeModels.GlassChip, TreeModels.GlassChip2),
         Resource.Crystal => CrystalChips, _ => (BlockPatterns.Average(r), BlockPatterns.Average(r) * 0.7f),
     };
+    /// <summary>
+    /// How many times longer a thing takes with this tool than with its own: a tree twice with
+    /// the pickaxe or the sword, a block three times with the axe or the sword.
+    /// </summary>
+    public static int Slowness(Weapon tool, bool tree) => tree ? (tool == Weapon.Axe ? 1 : 2) : (tool == Weapon.Pickaxe ? 1 : 3);
+
+    /// <summary>Whether this is something to break things with (not the lantern).</summary>
+    public static bool Breaks(Weapon? tool) => tool is Weapon.Sword or Weapon.Pickaxe or Weapon.Axe;
+
     private object? _struck; // the tree or the block the last blows landed on
-    private int _blows, _blowsNeeded;
+    private float _blows; // (in blows of the axe: a quicker blow, as the sword's, is worth less than one)
+    private int _blowsNeeded;
     private double _struckAt;
     // Helping the aim, generously: a blow that meets nothing goes to the nearest tree whose trunk is
     // within AssistReach of the chest and no more than AssistAngle to either side of where the
@@ -65,31 +76,41 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     private readonly List<TreeInstance> _nearTrees = new();
 
     /// <summary>
-    /// The tree being felled, for the bar over it: where it stands, how tall the bar should float,
-    /// and how much of it is left (1 whole, 0 about to fall); null when none was struck lately.
+    /// The tree or the block being broken, for its bar: where the bar is (by the trunk; the
+    /// middle of the block, which is on the screen whenever the block is), how much of the thing
+    /// is left (1 whole, 0 about to go) and whether it is a block; null when nothing was struck lately.
     /// </summary>
-    public (Vector3 At, float Height, float Left)? Felling =>
-        _struck is TreeInstance tree && _hands.Time - _struckAt <= BlowsKeptSeconds && _blowsNeeded > 0
-            ? (tree.Position, _fellingHeight, 1f - _blows / (float)_blowsNeeded) : null;
-    private float _fellingHeight;
+    public (Vector3 At, float Left, bool Block)? Breaking =>
+        _struck is not null && _hands.Time - _struckAt <= BlowsKeptSeconds && _hands.Time >= _struckAt && _blowsNeeded > 0
+            ? (_barAt, Math.Clamp(1f - _blows / _blowsNeeded, 0f, 1f), _struck is BlockPos) : null;
+    private Vector3 _barAt;
 
     /// <summary>The tree a blow from here would land on (straight ahead, or the one the aim is helped to), if any: the character turns to it.</summary>
-    public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, Weapon.Axe, out _)?.Tree.Position;
+    public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
 
-    /// <summary>Whether a blow from here would land on something (the axe's on a tree, the pickaxe's on a block): with nothing there it is not swung.</summary>
-    public bool CanStrike(in Hands hands, Weapon tool) => hands.Active && hands.Look != default && (Target(hands, tool, out BlockHit? block) is not null || block is not null);
+    /// <summary>
+    /// The block a blow from here would land on, and where on it: what the sight on the screen
+    /// marks, so that the block to break can be chosen by turning the view.
+    /// </summary>
+    public BlockHit? AimedBlock(in Hands hands)
+    {
+        if (!hands.Active || hands.Look == default) return null;
+        return Target(hands, out BlockHit? block) is null ? block : null;
+    }
+
+    /// <summary>Whether a blow from here would land on something (a tree or a block): with nothing there the axe and the pickaxe are not swung.</summary>
+    public bool CanStrike(in Hands hands, Weapon tool) => hands.Active && hands.Look != default && Breaks(tool) && (Target(hands, out BlockHit? block) is not null || block is not null);
 
     /// <summary>
     /// What a blow from here lands on, straight ahead within <see cref="StrikeReach"/> (not
-    /// through the ground): a block for the pickaxe; for the axe a tree (not one behind a block),
-    /// or else a tree near enough beside the line of the blow (the aim is helped: trees are thin
-    /// enough to miss).
+    /// through the ground), whatever the tool: the tree or the block met first, or else a tree
+    /// near enough beside the line of the blow (the aim is helped: trees are thin enough to miss).
+    /// Either the tree is returned or the block is given.
     /// </summary>
-    private (TreeInstance Tree, TreeModels.Yield Yield, float Distance)? Target(in Hands hands, Weapon tool, out BlockHit? block)
+    private (TreeInstance Tree, TreeModels.Yield Yield, float Distance)? Target(in Hands hands, out BlockHit? block)
     {
         Vector3 eye = hands.Eye, look = hands.Look;
-        bool fells = tool == Weapon.Axe;
-        if (fells && _struck is TreeInstance kept && hands.Time - _struckAt <= LockSeconds && hands.Time >= _struckAt
+        if (_struck is TreeInstance kept && hands.Time - _struckAt <= LockSeconds && hands.Time >= _struckAt
             && TreeModels.YieldOf(kept.Variant, kept.Scale) is { } keptYield)
         {
             float away = new Vector2(kept.Position.X - eye.X, kept.Position.Z - eye.Z).Length() - keptYield.PickRadius;
@@ -102,12 +123,13 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         float limit = StrikeReach;
         if (terrain.Raycast(eye, look, limit, out var ground)) limit = Vector3.Distance(eye, ground) + 0.3f;
         block = blocks.Raycast(eye, look, limit);
-        if (!fells) return null;
         if (block is { } near) limit = near.Distance;
-        bool walled = block is not null;
-        block = null;
-        if (trees.Pick(eye, look, limit) is { } ahead) return ahead;
-        if (walled) return null;
+        if (trees.Pick(eye, look, limit) is { } ahead)
+        {
+            block = null;
+            return ahead;
+        }
+        if (block is not null) return null;
         var flat = new Vector2(look.X, look.Z);
         if (flat.LengthSquared() < 1e-6f) return null;
         flat = Vector2.Normalize(flat);
@@ -180,17 +202,18 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     }
 
     /// <summary>
-    /// A blow lands (the axe's on a tree, the pickaxe's on a block): on what it meets within <see cref="StrikeReach"/>
-    /// (not through the ground) chips fly, and once it has taken its blows it breaks, bursting into
-    /// chips and cubes of its material (a block gives itself back; a tree never comes back).
-    /// Returns whether it met anything.
+    /// A blow lands (of the axe, the pickaxe or the sword): on what it meets within <see cref="StrikeReach"/>
+    /// (not through the ground) chips fly, and once it has taken its blows (<see cref="Slowness"/> times
+    /// as many with the wrong tool) it breaks, bursting into chips and cubes of its material (a block
+    /// gives itself back; a tree never comes back). Returns whether it met anything.
     /// </summary>
-    public bool Blow(in Hands hands, Weapon tool)
+    /// <param name="worth">How much of a blow of the axe this one is (a quicker blow is worth less: what counts is the time).</param>
+    public bool Blow(in Hands hands, Weapon tool, float worth = 1f)
     {
         _hands = hands;
-        if (!hands.Active || hands.Look == default) return false;
+        if (!hands.Active || hands.Look == default || !Breaks(tool)) return false;
         Vector3 eye = hands.Eye, look = hands.Look;
-        var tree = Target(hands, tool, out BlockHit? block);
+        var tree = Target(hands, out BlockHit? block);
         object? key = tree?.Tree ?? (object?)block?.Block;
         if (key is null)
         {
@@ -198,7 +221,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             return false;
         }
         if (!Equals(key, _struck) || hands.Time - _struckAt > BlowsKeptSeconds) (_struck, _blows) = (key, 0);
-        _blows++;
+        _blows += worth;
         _struckAt = hands.Time;
 
         Vector3 chip, chip2, hit;
@@ -211,7 +234,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             var toward = trunk - eye;
             hit = toward.LengthSquared() > 1e-4f ? trunk - Vector3.Normalize(toward) * target.Yield.PickRadius * 0.7f : eye + look * 0.3f;
             look = toward.LengthSquared() > 1e-4f ? Vector3.Normalize(toward) : look;
-            _fellingHeight = MathF.Min(target.Yield.PickHeight, 2.2f);
+            _barAt = target.Tree.Position + new Vector3(0f, MathF.Min(target.Yield.PickHeight, 2.2f), 0f);
         }
         else
         {
@@ -223,10 +246,11 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             if (blocks.GlowstoneAt(block.Value.Block) is { } glow) chip2 = Blocks.GlowstoneColors[glow];
             seconds = BreakSeconds(material);
             hit = block.Value.Point - look * 0.05f;
+            _barAt = block.Value.Block.Center;
         }
         debris.Chips(hit, -look, 10, chip, chip2);
-        _blowsNeeded = Math.Max(1, (int)MathF.Ceiling(seconds / BlowWorth));
-        if (_blows < _blowsNeeded) return true;
+        _blowsNeeded = Math.Max(1, (int)MathF.Ceiling(seconds / BlowWorth)) * Slowness(tool, tree is not null);
+        if (_blows < _blowsNeeded - 0.01f) return true;
 
         if (tree is { } broken)
         {

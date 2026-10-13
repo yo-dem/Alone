@@ -545,7 +545,7 @@ public sealed partial class Game : IDisposable
         _blocks = new Blocks(_terrainField);
         _blockRenderer = new BlockRenderer(_gl);
         _debris = new Debris();
-        _fruits = new Fruits(_save.Seed);
+        _fruits = new Fruits();
         _cubes = new CubeRenderer(_gl);
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
@@ -726,11 +726,11 @@ public sealed partial class Game : IDisposable
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
-        // Striking with the axe, the tree the blow will land on (the aim is helped to one near
+        // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
         bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
-        Vector3? trunk = swinging && _carried.Held == Weapon.Axe ? _hands.AimedTree(HandsNow(playing)) : null;
+        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing)) : null;
         if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
@@ -774,8 +774,8 @@ public sealed partial class Game : IDisposable
         _chicks.Update(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateRipples();
-        // The left button held keeps the blows coming; each blow of the axe or the pickaxe lands
-        // at ToolLandsAt of its way, on what stands before the character.
+        // The left button held keeps the blows coming; each blow lands at ToolLandsAt of its way
+        // (the sword's at SwordLandsAt), on what stands before the character.
         if (!_autoSwapped && _time > AutoSwapAt)
         {
             _autoSwapped = true;
@@ -804,8 +804,12 @@ public sealed partial class Game : IDisposable
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
-        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && _strikeWas < ToolLandsAt && strike >= ToolLandsAt && _strikeWas >= 0f)
-            _hands.Blow(HandsNow(playing), _carried.Held.Value);
+        bool sword = _carried.Held == Weapon.Sword;
+        float lands = sword ? SwordLandsAt : ToolLandsAt;
+        if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
+            _hands.Blow(HandsNow(playing), _carried.Held!.Value, sword ? SwordWorth : 1f);
+        // The sight: on the block a blow from here would land on, with something to break it in the hand.
+        _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing))?.Point : null;
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -921,8 +925,8 @@ public sealed partial class Game : IDisposable
     };
 
     /// <summary>
-    /// The left button: a slash of the sword (only the gesture: it hits nothing) or a blow of the
-    /// pickaxe (it breaks blocks) or of the axe (it fells trees: <see cref="Interaction.Blow"/>),
+    /// The left button: a slash of the sword (swung also at nothing) or a blow of the pickaxe (the
+    /// tool for blocks) or of the axe (the tool for trees); all three break both, the wrong one slowly (<see cref="Interaction.Blow"/>),
     /// unless the hand is empty, holds the lantern or is busy with food. Held, the blows follow one another.
     /// </summary>
     private void Strike()
@@ -953,6 +957,10 @@ public sealed partial class Game : IDisposable
     private static readonly SkinnedAnimalRenderer.Blow[] AxeBlow = [new("Chopping", 0.75f, 0.42f, PickaxeSeconds, AxeLoop)];
     private const float AxeLoop = 1.3333f;
     private const float ToolLandsAt = 0.9f; // how far through a blow the point (or the blade) comes down
+    // The sword's blade is across half-way through each of its blows, which are quicker than the
+    // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
+    private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
+    private Vector3? _aimedBlock; // where on a block the next blow would land (the sight is drawn there)
 
     private void ShowInventory()
     {

@@ -234,6 +234,15 @@ non si ricava dal codice.
   Lo stesso giorno: "la lanterna mentre corro sembra compenetrarsi nel terreno", da sistemare "tenendo la
   mano che la tiene leggermente più alta anche durante la corsa". Fatto (braccio alzato dalla spalla, anche
   da fermo: la base della lanterna resta sopra il terreno per tutta la falcata). Da giudicare.
+  Poi, sempre il 13 ottobre (cambia le scelte mie scritte sopra su ascia e piccone, e la spada non è più
+  solo un gesto): **le mele a terra più piccole e sempre vicino ad alberi da chioma** (via quelle sparse nei
+  prati; "la mela in mano non cambia"); **un albero si può rompere anche col piccone o con la spada, ma col
+  doppio del tempo**; **i blocchi: il piccone è il più veloce, "le altre modalità triplicano il tempo"**;
+  **barra di avanzamento anche sui blocchi** e **un mirino che nasce sui blocchi per scegliere quale
+  aggredire**. Fatto, da giudicare. Scelte mie: per "altre modalità" ho inteso ascia e spada (mani nude e
+  lanterna non rompono nulla); l'arbusto non conta come albero da chioma; le mele sono a 0,3 (erano 0,5);
+  il mirino è una crocetta sul punto del blocco dove cadrebbe il colpo, e compare solo con un blocco a tiro.
+  Conseguenza: vicino alla partenza non ci sono più mele (il primo albero che ne porta è oltre i 70 m).
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

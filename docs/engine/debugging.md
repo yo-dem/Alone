@@ -57,6 +57,6 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 
 ## Test views and reference numbers
 
-Views used often are listed in MEMORIA.md (lake filling the screen, near shore, start). Food now appears on the ground in grassy 12 m cells and near some trees; the old hanging-fruit view is no longer useful.
+Views used often are listed in MEMORIA.md (lake filling the screen, near shore, start). Apples lie only round some trees with a crown (one stands at 33.4, 20.6: `ALONE_POS=29,16.5 ALONE_YAW=0.75 ALONE_PITCH=-0.25` shows its apples). The sight and the bar on a block: `ALONE_DEMO=1 ALONE_POS=-514.3,129.5 ALONE_YAW=0 ALONE_PITCH=0.3 ALONE_STRIKE=10`.
 
 On a MacBook Air M1 (Retina, 2560×1440 rendered) the game runs at ~62–67 FPS uncapped in the open and ~55–57 in the thickest woods (tree pixels use the full lighting): the cloud ray march (~2.7 ms at half resolution), terrain and grass shading, point lights (~1.6 ms at night) and post (~2.5 ms) are the main costs; moving grass lighting to the vertex shader was tried and was much slower (millions of blade vertices). Water costs ~5 ms over a lake (see water.md). On the Windows laptop (RTX 2060 rendering, Intel UHD showing at 59 Hz) vsync stalls a frame for ~55 ms every 10–40 s inside the driver. Past measurements are in verification.md.

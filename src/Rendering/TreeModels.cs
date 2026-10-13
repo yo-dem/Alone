@@ -46,7 +46,7 @@ public static class TreeModels
         new("Salice", 7.5f, 0.34f, 7, 2.0f, new(0.8f, 1.5f, 0.8f), new(0.04f, 0.20f, 0.26f), new(0.30f, 0.78f, 0.80f), new(0.18f, 0.14f, 0.22f), Weeping: true),
         new("Pino", 12f, 0.30f, 0, 2.7f, new(1f, 0.55f, 1f), new(0.05f, 0.07f, 0.20f), new(0.18f, 0.30f, 0.60f), new(0.16f, 0.12f, 0.20f), Stacked: true),
         new("Alberello", 3.6f, 0.16f, 3, 1.3f, new(1f, 0.85f, 1f), new(0.40f, 0.12f, 0.36f), new(1.0f, 0.55f, 0.85f), new(0.22f, 0.15f, 0.22f), Fruit: true),
-        new("Arbusto", 1.4f, 0.10f, 2, 1.0f, new(1.2f, 0.7f, 1.2f), new(0.10f, 0.14f, 0.30f), new(0.32f, 0.42f, 0.72f), new(0.18f, 0.14f, 0.22f), Fruit: true),
+        new("Arbusto", 1.4f, 0.10f, 2, 1.0f, new(1.2f, 0.7f, 1.2f), new(0.10f, 0.14f, 0.30f), new(0.32f, 0.42f, 0.72f), new(0.18f, 0.14f, 0.22f)),
         // Dry trees of the deserts: bleached, twisted, bare.
         new("Secco", 6.5f, 0.30f, 5, 0f, Vector3.One, default, default, new(0.50f, 0.42f, 0.50f), Bare: true),
         new("Contorto", 4.2f, 0.36f, 4, 0f, Vector3.One, default, default, new(0.30f, 0.22f, 0.30f), Bare: true),
@@ -77,8 +77,8 @@ public static class TreeModels
     private static readonly Vector3[]?[] FruitSpotsOf = new Vector3[]?[32];
 
     /// <summary>
-    /// Where fruit hangs on the styles that bear it (the broad-crowned trees, the sapling and the
-    /// shrub; empty for the others), in the model's space: up to <see cref="MaxFruit"/> points on
+    /// Where fruit hangs on the styles that bear it (the broad-crowned trees and the sapling:
+    /// the trees with a crown; empty for the others, the shrub among them), in the model's space: up to <see cref="MaxFruit"/> points on
     /// the underside of the crown's blobs, outside every other blob, the lowest first and well
     /// apart, so they show from the ground. On Kenney the fruit appears on the ground near the tree. An instance turns them by its yaw (as the tree
     /// shader's treeRotate does) and scales them.
