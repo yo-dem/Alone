@@ -92,6 +92,14 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
+        // Over the shoulder, a small dot in the middle of the screen: where the blow is aimed.
+        if (_shoulder > 0.5f)
+        {
+            float dot = 2 * s, cx = MathF.Round(width / 2f), cy = MathF.Round(height / 2f);
+            _hud.Rect(cx - dot / 2f - 1, cy - dot / 2f - 1, dot + 2, dot + 2, new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+            _hud.Rect(cx - dot / 2f, cy - dot / 2f, dot, dot, new Vector4(1f, 1f, 1f, 0.85f));
+        }
+
         // The tree or the block being broken: a small bar floating by the trunk, or on the block (a little
         // under its middle), emptying blow by blow.
         if (_hands.Breaking is { } felling)

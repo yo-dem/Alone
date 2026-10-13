@@ -480,7 +480,7 @@ public sealed partial class Game
         }
     }
 
-    private const float BlockMarkGain = 0.45f; // how much brighter the block aimed at shows (0.3 hardly showed by night)
+    private const float BlockMarkGain = 0.8f; // how much brighter the block aimed at shows (0.3 and 0.45 were hard to find, by night most of all)
 
     // See-through glass is blended (premultiplied) over what is behind it without writing depth,
     // each thing twice: its far side (front faces culled), then its near side.

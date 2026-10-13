@@ -264,6 +264,13 @@ non si ricava dal codice.
   sopra la spalla** (con un attrezzo in mano e un blocco a tiro la telecamera va di lato e il blocco al centro
   dello schermo è quello colpito) e, per segnarlo, il **blocco appena più chiaro** (scartati per ora: scelta
   automatica del blocco davanti, cursore a scatti, contorno sottile, solo le crepe). Fatto, da giudicare.
+  Giudizio: **"non va bene, è scomodissimo trovare il blocco da aggredire!"**. Senza cambiare sistema ho
+  aggiunto (scelte mie): la mira aiutata verso il blocco più vicino al centro dello schermo (c'è quasi sempre
+  un blocco scelto), un puntino al centro, il blocco scelto molto più chiaro (0,8 invece di 0,45). **Non
+  visto in gioco** (stava giocando lui: mai lanciare il gioco mentre `Alone.exe` è aperto, la compilazione
+  normale fallisce perché il file è occupato; compilare e verificare in una cartella a parte con
+  `dotnet build tests/Alone.Checks -o <cartella> -p:UseAppHost=false`). Da giudicare. È il quarto tentativo
+  sul modo di scegliere il blocco: se non va, proporre la scelta automatica del blocco davanti, senza mira.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

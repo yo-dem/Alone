@@ -71,6 +71,9 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     // than LockSeconds ago) they land on it wherever the player turns the view, which then only
     // shows the character from the side; it is let go by stopping, or by walking out of its reach.
     private const float AssistReach = 2.2f, LockReach = 2.8f;
+    // (For blocks: how far from the line of the blow the rays are fanned, in radians, and how many to a ring.)
+    private static readonly float[] BlockAssistRings = [0.06f, 0.12f, 0.2f, 0.3f, 0.42f];
+    private const int BlockAssistRays = 8;
     private const double LockSeconds = 1.2;
     private static readonly float AssistAngle = MathF.Cos(100f * MathF.PI / 180f);
     private readonly List<TreeInstance> _nearTrees = new();
@@ -130,6 +133,26 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             return ahead;
         }
         if (block is not null) return null;
+        // The aim is helped to a block too: with none straight ahead, the one nearest to the line
+        // of the blow (rays fanned out round it, the narrowest ring first), not one behind the ground.
+        Vector3 side = Vector3.Cross(look, Vector3.UnitY);
+        side = side.LengthSquared() > 1e-4f ? Vector3.Normalize(side) : Vector3.UnitX;
+        Vector3 over = Vector3.Cross(side, look);
+        foreach (float ring in BlockAssistRings)
+        {
+            BlockHit? found = null;
+            for (int i = 0; i < BlockAssistRays; i++)
+            {
+                float turn = (i + 0.5f * (ring > 0.2f ? 1f : 0f)) * MathF.Tau / BlockAssistRays;
+                Vector3 to = Vector3.Normalize(look * MathF.Cos(ring) + (side * MathF.Cos(turn) + over * MathF.Sin(turn)) * MathF.Sin(ring));
+                if (blocks.Raycast(eye, to, StrikeReach) is { } met && (found is null || met.Distance < found.Value.Distance)
+                    && !(terrain.Raycast(eye, to, met.Distance, out var bank) && Vector3.Distance(eye, bank) < met.Distance - 0.3f))
+                    found = met;
+            }
+            if (found is null) continue;
+            block = found;
+            return null;
+        }
         var flat = new Vector2(look.X, look.Z);
         if (flat.LengthSquared() < 1e-6f) return null;
         flat = Vector2.Normalize(flat);

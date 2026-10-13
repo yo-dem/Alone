@@ -765,6 +765,10 @@ static class Checks
         Require(hands.AimedBlock(facing) is { } sight && sight.Block == at && sight.Normal == -Vector3.UnitX && sight.Box.Min == new Vector3(at.X, at.Bottom, at.Z) && sight.Box.Max == new Vector3(at.X + 1, at.Top, at.Z + 1), "il blocco davanti non viene segnato");
         Span<Box> pieces = stackalloc Box[2];
         Require(blocks.BoxesOf(at, pieces) == 1 && pieces[0] == hands.AimedBlock(facing)!.Value.Box, "il blocco segnato non è il suo cubo intero");
+        // The aim is helped to a block too: a look a little off it still finds it, one far off does not.
+        var offBlock = Vector3.Normalize(new Vector3(1f, 0f, 0.42f));
+        Require(blocks.Raycast(facing.Eye, offBlock, Interaction.StrikeReach) is null && hands.AimedBlock(facing with { Look = offBlock }) is { } helped && helped.Block == at, "la mira non viene aiutata verso il blocco vicino");
+        Require(hands.AimedBlock(facing with { Look = Vector3.UnitZ }) is null, "la mira trova un blocco che sta tutto da un'altra parte");
         Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
         Require(hands.Breaking is { Left: > 0.4f and < 0.6f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
         Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) is null, "la pietra non cede al secondo colpo");
