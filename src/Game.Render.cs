@@ -109,22 +109,8 @@ public sealed partial class Game
         if (size.X == 0 || size.Y == 0) return; // minimised
 
         var eye = ViewEye();
-        // The view aims at the character. Looking up, the camera first swings down behind it, as
-        // ever; past CameraPitchStop it stays where it is and the view itself tilts up, by exactly as
-        // much as the player looks higher: the same feel of the mouse all the way to the sky. (A
-        // first version turned the view toward the sky over a narrow range, some sixty degrees for
-        // twenty of the mouse: a small move upward left the horizon for the stars.)
-        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
-        if (CameraPitch > CameraPitchStop)
-        {
-            float tilt = MathF.Min(MathF.Asin(Math.Clamp(look.Y, -1f, 1f)) + CameraPitch - CameraPitchStop, 1.5f);
-            float yaw = MathF.Atan2(look.Z, look.X);
-            look = new Vector3(MathF.Cos(tilt) * MathF.Cos(yaw), MathF.Sin(tilt), MathF.Cos(tilt) * MathF.Sin(yaw));
-        }
-        // Breaking blocks, the view glides to the character's eyes and looks the way the player does.
-        if (_firstView > 0f) look = Vector3.Normalize(Vector3.Lerp(look, _player.LookDirection, FirstViewEased));
+        var look = ViewLook(eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
-        Matrix4x4.Invert(view, out _viewWorld);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
 
@@ -245,26 +231,8 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
-        if (!ThroughEyes)
-        {
-            _cat.Draw(_objectShader, feet, _catHeading);
-            HeldModel?.Draw(_objectShader, HeldPlaced(feet));
-        }
-        else if (HeldModel is { } held)
-        {
-            // Through the eyes only what the hand holds is seen, placed and swung as Minecraft does
-            // a tool in the first person: low on the right, upright and leaning, its flat side half
-            // turned to the eye; a swing brings it down toward the middle of the screen and back.
-            const float deg = MathF.PI / 180f;
-            float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
-            float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
-            var offset = new Vector3(0.56f - 0.4f * f1, -0.52f + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
-            held.Draw(_objectShader,
-                Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(_cat.UnitScale * FirstViewSize * StowSize) * Matrix4x4.CreateRotationZ(-45f * deg)
-                * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
-                * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
-                * Matrix4x4.CreateTranslation(offset) * _viewWorld);
-        }
+        _cat.Draw(_objectShader, feet, _catHeading);
+        HeldModel?.Draw(_objectShader, HeldPlaced(feet));
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each.
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
@@ -369,9 +337,12 @@ public sealed partial class Game
             _cubeShader.Set("uGlass", 0f);
         }
 
-        // The face of the block the next blow would land on, lit (a little more by night, when the scene is dim).
+        // The block the next blow would land on, a little brighter.
         if (_aimedBlock is { } aimed)
-            _faceMark.Draw(view * projection, aimed.Box.Min, aimed.Box.Max, aimed.Normal, new Vector4(new Vector3(1f, 0.92f, 1f) * FaceMarkLight, FaceMarkVeil));
+        {
+            Span<Box> boxes = stackalloc Box[2];
+            _blockMark.Draw(view * projection, boxes[.._blocks.BoxesOf(aimed.Block, boxes)], BlockMarkGain);
+        }
 
         _profiler.Section("pulviscolo+pioggia");
         float heightAboveGround = eye.Y - _ground.Height(eye.X, eye.Z, eye.Y);
@@ -398,13 +369,35 @@ public sealed partial class Game
         SaveScreenshot(size.X, size.Y);
     }
 
-    /// <summary>Where the world is seen from: behind the character, or (breaking blocks) on the way to its eyes and at them.</summary>
-    private Vector3 ViewEye() => _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
+    /// <summary>Where the world is seen from: behind the character (or over its shoulder: see _shoulder).</summary>
+    private Vector3 ViewEye() => CatCameraEye();
 
-    // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
-    private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
-    private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
-    private static float Ease(float t) => t * t * (3f - 2f * t);
+    /// <summary>
+    /// The way the view looks from <paramref name="eye"/>. It aims at the character. Looking up,
+    /// the camera first swings down behind it, as ever; past CameraPitchStop it stays where it is
+    /// and the view itself tilts up, by exactly as much as the player looks higher: the same feel
+    /// of the mouse all the way to the sky. (A first version turned the view toward the sky over a
+    /// narrow range, some sixty degrees for twenty of the mouse: a small move upward left the
+    /// horizon for the stars.) Over the shoulder it aims past the character instead, at a point
+    /// ahead of it and as far to the right as the camera is, so the character stays to the left.
+    /// </summary>
+    private Vector3 ViewLook(Vector3 eye)
+    {
+        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
+        if (_shoulder > 0f)
+        {
+            Vector3 flat = Vector3.Normalize(CameraLook with { Y = 0f });
+            Vector3 aim = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f) + flat * ShoulderAhead + CameraRight * ShoulderSide;
+            look = Vector3.Normalize(Vector3.Lerp(look, Vector3.Normalize(aim - eye), ShoulderEased));
+        }
+        if (CameraPitch > CameraPitchStop)
+        {
+            float tilt = MathF.Min(MathF.Asin(Math.Clamp(look.Y, -1f, 1f)) + CameraPitch - CameraPitchStop, 1.5f);
+            float yaw = MathF.Atan2(look.Z, look.X);
+            look = new Vector3(MathF.Cos(tilt) * MathF.Cos(yaw), MathF.Sin(tilt), MathF.Cos(tilt) * MathF.Sin(yaw));
+        }
+        return look;
+    }
 
     private const float GroundSmoothClear = 0.85f;
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
@@ -414,7 +407,8 @@ public sealed partial class Game
     private Vector3 CatCameraEye()
     {
         Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
-        Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom;
+        float shoulder = ShoulderEased;
+        Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom * float.Lerp(1f, ShoulderZoom, shoulder) + CameraRight * ShoulderSide * shoulder;
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
         Vector3 last = target - CameraLook * 0.3f + new Vector3(0f, 0.35f, 0f);
@@ -486,8 +480,7 @@ public sealed partial class Game
         }
     }
 
-    // The lit face of the block aimed at: its light (linear HDR) and how much of a veil lies inside its edge.
-    private const float FaceMarkLight = 1.4f, FaceMarkVeil = 0.22f;
+    private const float BlockMarkGain = 0.45f; // how much brighter the block aimed at shows (0.3 hardly showed by night)
 
     // See-through glass is blended (premultiplied) over what is behind it without writing depth,
     // each thing twice: its far side (front faces culled), then its near side.

@@ -258,6 +258,12 @@ non si ricava dal codice.
   la faccia illuminata e la barra; il tempo per rompere un blocco non cambia. Da giudicare. Regola che ne
   ricavo (mia): per tutto ciò che riguarda rompere i blocchi il riferimento è Minecraft, da copiare alla
   lettera prima di inventare varianti.
+  Giudizio finale della giornata: **"non mi convince la prima persona né il modo di evidenziare i blocchi da
+  rompere"** (via tutte e due, anche la versione Minecraft: non riproporre la prima persona né la faccia
+  illuminata, e la regola qui sopra su Minecraft non vale più). Fra tre proposte ha scelto la **telecamera
+  sopra la spalla** (con un attrezzo in mano e un blocco a tiro la telecamera va di lato e il blocco al centro
+  dello schermo è quello colpito) e, per segnarlo, il **blocco appena più chiaro** (scartati per ora: scelta
+  automatica del blocco davanti, cursore a scatti, contorno sottile, solo le crepe). Fatto, da giudicare.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

@@ -68,22 +68,26 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
-    // Breaking blocks is seen through the character's eyes, the way Minecraft shows it: as soon
-    // as the button is pressed with a block aimed at, the view turns to that block and the camera
-    // glides to the eyes in FirstViewSeconds; it goes back behind FirstViewHold after the last
-    // swing at a block. There the middle of the screen (a small cross) is what the blow meets, the
-    // body is not drawn, what is held shows low on the right and swings quickly (MineSwing).
-    private float _firstView; // 0 behind the character, 1 at its eyes
-    private bool _mining; // (the view is at the eyes or going there)
-    private double _mineAt = double.NegativeInfinity; // when the button was last held on a block
-    private const float FirstViewSeconds = 0.3f, FirstViewHold = 2.5f;
-    private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
-    private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
-    private const float MineSwing = 0.3f; // (seconds a swing: Minecraft's six ticks)
-    private const float MineLandsAt = 0.5f; // (how far through a quick swing it lands)
-    private float FirstViewEased => _firstView * _firstView * (3f - 2f * _firstView);
-    private bool ThroughEyes => FirstViewEased >= FirstViewBodyGone;
-    private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes, 0f);
+    // Over the shoulder: with something that breaks in the hand and a block in reach, the camera
+    // moves to the right of the character and a little nearer, and looks past it at what is ahead
+    // (not at the character): the middle of the screen is then free, and the block there, if the
+    // character can reach it, is the one a blow lands on (it shows a little brighter). The camera
+    // goes back behind ShoulderHold after the last moment a block was in reach.
+    private float _shoulder; // 0 behind the character, 1 over its shoulder
+    private double _blockNearAt = double.NegativeInfinity;
+    private const float ShoulderSeconds = 0.35f, ShoulderHold = 1.2f;
+    private const float ShoulderSide = 0.75f; // (metres to the right)
+    private const float ShoulderZoom = 0.8f;  // (of the usual distance)
+    private const float ShoulderAhead = 2.5f; // (metres ahead of the character, at the height of the chest: where the view aims)
+    private float ShoulderEased => _shoulder * _shoulder * (3f - 2f * _shoulder);
+    private Vector3 CameraRight
+    {
+        get
+        {
+            float yaw = _player.Yaw + _orbitYaw;
+            return new(-MathF.Sin(yaw), 0f, MathF.Cos(yaw));
+        }
+    }
     private bool FreeLook => _mouseCaptured && !_menu.Open && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
@@ -174,7 +178,7 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoSwapAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SWAP"),
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
-    private FaceMark _faceMark = null!;
+    private BlockMark _blockMark = null!;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
@@ -349,7 +353,7 @@ public sealed partial class Game : IDisposable
         _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
-        _faceMark = new FaceMark(_gl);
+        _blockMark = new BlockMark(_gl);
         _rain = new RainRenderer(_gl);
         _snow = new SnowRenderer(_gl);
         _post = new PostProcess(_gl);
@@ -706,10 +710,11 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        double minedAt = Math.Max(_mineAt, _hands.BlockStruckAt);
-        _mining = playing && _time - minedAt < FirstViewHold && _time >= minedAt
-            && Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
-        _firstView = Math.Clamp(_firstView + (_mining ? dt : -dt) / FirstViewSeconds, 0f, 1f);
+        // A block in reach, in the middle of the screen or straight before the chest: over the shoulder.
+        bool breaker = playing && Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
+        if (breaker && (_aimedBlock is not null || _hands.AimedBlock(HandsNow(playing, chest: true)) is not null)) _blockNearAt = _time;
+        bool over = breaker && _time - _blockNearAt < ShoulderHold && _time >= _blockNearAt;
+        _shoulder = Math.Clamp(_shoulder + (over ? dt : -dt) / ShoulderSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -752,7 +757,7 @@ public sealed partial class Game : IDisposable
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
         bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
-        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing)) : null;
+        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing)) ?? _aimedBlock?.Block.Center : null; // (or the block)
         if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
@@ -823,31 +828,14 @@ public sealed partial class Game : IDisposable
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
-        // The button held on a block: the view goes to the eyes (see _firstView), turned first to
-        // the very point aimed at from behind, so that the same block is in the middle of the screen.
-        if (striking && Interaction.Breaks(_carried.Held) && _hands.AimedBlock(HandsNow(playing)) is { } mined && !_player.Swimming)
-        {
-            if (!_mining)
-            {
-                Vector3 to = Vector3.Normalize(mined.Point - EyesAt);
-                _player.Yaw = MathF.Atan2(to.Z, to.X);
-                _player.Pitch = MathF.Asin(Math.Clamp(to.Y, -0.99f, 0.99f));
-                (_orbitYaw, _orbitPitch) = (0f, 0f);
-                _mining = true;
-            }
-            _mineAt = _time;
-        }
-        // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.)
-        float usual = _carried.Held == Weapon.Sword ? PickaxeSeconds * SwordWorth : PickaxeSeconds;
-        _cat.StrikeSpeed = _mining ? usual / MineSwing : 1f;
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
         bool sword = _carried.Held == Weapon.Sword;
-        float lands = _mining ? MineLandsAt : sword ? SwordLandsAt : ToolLandsAt;
+        float lands = sword ? SwordLandsAt : ToolLandsAt;
         if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
-            _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
-        // The face of the block a blow from here would land on, with something to break it in the hand: it is lit.
+            _hands.Blow(HandsNow(playing), _carried.Held!.Value, sword ? SwordWorth : 1f);
+        // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
@@ -896,7 +884,8 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
-    private Hands HandsNow(bool playing)
+    /// <param name="chest">The blow from the chest the way the player looks, even with the camera over the shoulder.</param>
+    private Hands HandsNow(bool playing, bool chest = false)
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
@@ -906,9 +895,15 @@ public sealed partial class Game : IDisposable
         Vector3 look = _player.LookDirection;
         float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
         look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
-        // (Through the eyes the blow goes from them exactly the way the player looks: at the middle of the screen.)
-        if (_mining) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection);
-        return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
+        Vector3 chestAt = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f);
+        if (_shoulder > 0f && !chest)
+        {
+            // Over the shoulder the blow goes where the middle of the screen is: along the view,
+            // from the point of it abreast of the character (nothing between camera and character counts).
+            Vector3 eye = ViewEye(), view = ViewLook(eye);
+            return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(chestAt - eye, view)), view);
+        }
+        return new(_player.Position, playing, _time, hand, mouth, chestAt, look);
     }
 
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
@@ -1001,7 +996,7 @@ public sealed partial class Game : IDisposable
     // The sword's blade is across half-way through each of its blows, which are quicker than the
     // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
     private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
-    private BlockHit? _aimedBlock; // the block the next blow would land on, and its face (FaceMark lights it)
+    private BlockHit? _aimedBlock; // the block the next blow would land on (BlockMark shows it brighter)
 
     private void ShowInventory()
     {
@@ -1273,7 +1268,7 @@ public sealed partial class Game : IDisposable
         _groundMap?.Dispose();
         _cloudNoise?.Dispose();
         _motes?.Dispose();
-        _faceMark?.Dispose();
+        _blockMark?.Dispose();
         _rain?.Dispose();
         _snow?.Dispose();
         _post?.Dispose();
