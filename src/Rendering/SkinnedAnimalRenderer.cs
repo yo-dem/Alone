@@ -529,6 +529,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>While set, a blow that ends is followed at once by the next (the button is held).</summary>
     public bool StrikeHeld { get; set; }
 
+    /// <summary>How many times faster than written the blows go (the quick swings of breaking blocks seen through the eyes).</summary>
+    public float StrikeSpeed { get; set; } = 1f;
+
     /// <summary>How far through a blow (0 to 1), negative when there is none.</summary>
     public float StrikeProgress => _striking ? _strikeTime / _strikeSeconds : -1f;
 
@@ -539,7 +542,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public void Update(float dt, float horizontalSpeed, bool grounded, bool airborne, float verticalSpeed, float jumpSpeed, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
-        if (_striking && (_strikeTime += dt) >= _strikeSeconds)
+        if (_striking && (_strikeTime += dt * StrikeSpeed) >= _strikeSeconds)
         {
             if (_strikeThrough ? _blow + 1 < _blows.Length : StrikeHeld)
             {

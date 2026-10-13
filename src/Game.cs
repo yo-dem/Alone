@@ -68,14 +68,19 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
-    // Breaking blocks is seen through the character's eyes: from the first blow that lands on a
-    // block the camera glides to them in FirstViewSeconds, and back behind FirstViewHold after
-    // the last one. There the middle of the screen is what the blow meets (it goes from the eyes
-    // the way the player looks), the body is not drawn and what is held shows low on the right.
+    // Breaking blocks is seen through the character's eyes, the way Minecraft shows it: as soon
+    // as the button is pressed with a block aimed at, the view turns to that block and the camera
+    // glides to the eyes in FirstViewSeconds; it goes back behind FirstViewHold after the last
+    // swing at a block. There the middle of the screen (a small cross) is what the blow meets, the
+    // body is not drawn, what is held shows low on the right and swings quickly (MineSwing).
     private float _firstView; // 0 behind the character, 1 at its eyes
-    private const float FirstViewSeconds = 0.5f, FirstViewHold = 1.1f;
+    private bool _mining; // (the view is at the eyes or going there)
+    private double _mineAt = double.NegativeInfinity; // when the button was last held on a block
+    private const float FirstViewSeconds = 0.3f, FirstViewHold = 2.5f;
     private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
     private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
+    private const float MineSwing = 0.3f; // (seconds a swing: Minecraft's six ticks)
+    private const float MineLandsAt = 0.5f; // (how far through a quick swing it lands)
     private float FirstViewEased => _firstView * _firstView * (3f - 2f * _firstView);
     private bool ThroughEyes => FirstViewEased >= FirstViewBodyGone;
     private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes, 0f);
@@ -701,9 +706,10 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        bool mining = playing && _time - _hands.BlockStruckAt < FirstViewHold && _time >= _hands.BlockStruckAt
+        double minedAt = Math.Max(_mineAt, _hands.BlockStruckAt);
+        _mining = playing && _time - minedAt < FirstViewHold && _time >= minedAt
             && Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
-        _firstView = Math.Clamp(_firstView + (mining ? dt : -dt) / FirstViewSeconds, 0f, 1f);
+        _firstView = Math.Clamp(_firstView + (_mining ? dt : -dt) / FirstViewSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -817,13 +823,30 @@ public sealed partial class Game : IDisposable
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
+        // The button held on a block: the view goes to the eyes (see _firstView), turned first to
+        // the very point aimed at from behind, so that the same block is in the middle of the screen.
+        if (striking && Interaction.Breaks(_carried.Held) && _hands.AimedBlock(HandsNow(playing)) is { } mined && !_player.Swimming)
+        {
+            if (!_mining)
+            {
+                Vector3 to = Vector3.Normalize(mined.Point - EyesAt);
+                _player.Yaw = MathF.Atan2(to.Z, to.X);
+                _player.Pitch = MathF.Asin(Math.Clamp(to.Y, -0.99f, 0.99f));
+                (_orbitYaw, _orbitPitch) = (0f, 0f);
+                _mining = true;
+            }
+            _mineAt = _time;
+        }
+        // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.)
+        float usual = _carried.Held == Weapon.Sword ? PickaxeSeconds * SwordWorth : PickaxeSeconds;
+        _cat.StrikeSpeed = _mining ? usual / MineSwing : 1f;
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
         bool sword = _carried.Held == Weapon.Sword;
-        float lands = sword ? SwordLandsAt : ToolLandsAt;
+        float lands = _mining ? MineLandsAt : sword ? SwordLandsAt : ToolLandsAt;
         if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
-            _hands.Blow(HandsNow(playing), _carried.Held!.Value, sword ? SwordWorth : 1f);
+            _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
         // The face of the block a blow from here would land on, with something to break it in the hand: it is lit.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
         _strikeWas = strike;
@@ -884,7 +907,7 @@ public sealed partial class Game : IDisposable
         float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
         look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
         // (Through the eyes the blow goes from them exactly the way the player looks: at the middle of the screen.)
-        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection);
+        if (_mining) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection);
         return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
     }
 

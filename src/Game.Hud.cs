@@ -92,6 +92,15 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
+        // Through the eyes, a small cross in the middle of the screen: where the blow goes.
+        if (_mining && ThroughEyes)
+        {
+            float cx = MathF.Round(width / 2f), cy = MathF.Round(height / 2f), arm = 4 * s, thick = Math.Max(1, s / 2);
+            var cross = new Vector4(1f, 1f, 1f, 0.75f);
+            _hud.Rect(cx - arm, cy - thick / 2f, 2 * arm, thick, cross);
+            _hud.Rect(cx - thick / 2f, cy - arm, thick, 2 * arm, cross);
+        }
+
         // The tree or the block being broken: a small bar floating by the trunk, or on the block (a little
         // under its middle), emptying blow by blow.
         if (_hands.Breaking is { } felling)

@@ -251,6 +251,13 @@ non si ricava dal codice.
   **solo per i blocchi**, dal primo colpo che cade su un blocco la telecamera scivola agli occhi in mezzo
   secondo e torna dietro circa un secondo dopo l'ultimo colpo; si vede solo l'attrezzo in mano. Fatto, da
   giudicare. Resta valido che la prima persona come vista a scelta (tasto V, menu) non va riproposta.
+  Giudizio: "continua a essere macchinoso. La posizione del piccone sembra strana. **Devi copiare il modo
+  usato da Minecraft in prima persona**". Rifatto così: la visuale va agli occhi appena si tiene premuto su
+  un blocco (girandosi verso il punto mirato da dietro), l'attrezzo sta e oscilla coi numeri di Minecraft
+  (basso a destra, colpi rapidi di 0,3 s tenendo premuto), crocetta piccola al centro dello schermo; restano
+  la faccia illuminata e la barra; il tempo per rompere un blocco non cambia. Da giudicare. Regola che ne
+  ricavo (mia): per tutto ciò che riguarda rompere i blocchi il riferimento è Minecraft, da copiare alla
+  lettera prima di inventare varianti.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

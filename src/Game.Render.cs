@@ -252,16 +252,18 @@ public sealed partial class Game
         }
         else if (HeldModel is { } held)
         {
-            // Through the eyes only what the hand holds is seen, low on the right, its point up and
-            // ahead: a blow draws it back a little and brings it down ahead as it lands, then it returns.
-            float lands = held == _sword ? SwordLandsAt : ToolLandsAt, turns = lands * 0.55f;
-            float blow = _cat.StrikeProgress, swing = blow < 0f ? 0f
-                : blow < turns ? -0.45f * MathF.Sin(blow / turns * MathF.PI * 0.5f)
-                : blow < lands ? float.Lerp(-0.45f, 1.1f, Ease((blow - turns) / (lands - turns)))
-                : 1.1f * (1f - Ease((blow - lands) / (1f - lands)));
-            // (Turned a quarter: the point of the pickaxe, the blade of the axe and the edge of the sword go ahead, not their sides.)
-            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale * StowSize) * Matrix4x4.CreateRotationY(held == _sword ? MathF.PI / 2f : -MathF.PI / 2f) * Matrix4x4.CreateRotationX(-0.55f - swing) * Matrix4x4.CreateRotationZ(0.12f)
-                * Matrix4x4.CreateTranslation(0.27f, -0.36f - 0.08f * MathF.Max(swing, 0f), -0.5f) * _viewWorld);
+            // Through the eyes only what the hand holds is seen, placed and swung as Minecraft does
+            // a tool in the first person: low on the right, upright and leaning, its flat side half
+            // turned to the eye; a swing brings it down toward the middle of the screen and back.
+            const float deg = MathF.PI / 180f;
+            float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
+            float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
+            var offset = new Vector3(0.56f - 0.4f * f1, -0.52f + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
+            held.Draw(_objectShader,
+                Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(_cat.UnitScale * FirstViewSize * StowSize) * Matrix4x4.CreateRotationZ(-45f * deg)
+                * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
+                * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
+                * Matrix4x4.CreateTranslation(offset) * _viewWorld);
         }
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each.
         foreach (var (herds, model) in Herds)
@@ -399,6 +401,8 @@ public sealed partial class Game
     /// <summary>Where the world is seen from: behind the character, or (breaking blocks) on the way to its eyes and at them.</summary>
     private Vector3 ViewEye() => _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
 
+    // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
+    private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
     private static float Ease(float t) => t * t * (3f - 2f * t);
 
