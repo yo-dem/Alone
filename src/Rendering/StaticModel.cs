@@ -7,7 +7,9 @@ namespace Alone.Rendering;
 /// <summary>
 /// A thing that does not bend (a sword of the KayKit pack): a .gltf file with its .bin beside it,
 /// its colours read from the pack's picture where each vertex points into it and baked into the
-/// vertices, drawn by the object shader wherever a matrix puts it.
+/// vertices, drawn by the object shader wherever a matrix puts it. Each part is moved to where
+/// its node puts it (the lantern's handle), and the parts of the material named
+/// <c>glow</c> shine by themselves (the lantern's glass).
 /// </summary>
 public sealed unsafe class StaticModel : IDisposable
 {
@@ -16,7 +18,7 @@ public sealed unsafe class StaticModel : IDisposable
     private readonly uint _vao, _vbo;
     private readonly int _count;
 
-    public StaticModel(GL gl, string file)
+    public StaticModel(GL gl, string file, string? glow = null)
     {
         _gl = gl;
         string directory = Path.GetDirectoryName(file)!;
@@ -44,21 +46,27 @@ public sealed unsafe class StaticModel : IDisposable
         }
 
         var vertices = new List<float>();
-        foreach (var mesh in root.GetProperty("meshes").EnumerateArray())
-        foreach (var primitive in mesh.GetProperty("primitives").EnumerateArray())
+        foreach (var node in root.GetProperty("nodes").EnumerateArray())
         {
-            var attributes = primitive.GetProperty("attributes");
-            float[] positions = Floats(attributes.GetProperty("POSITION").GetInt32(), 3);
-            float[] normals = Floats(attributes.GetProperty("NORMAL").GetInt32(), 3);
-            float[] uv = Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
-            var (offset, count, _) = Accessor(primitive.GetProperty("indices").GetInt32(), 2);
-            for (int i = 0; i < count; i++)
+            if (!node.TryGetProperty("mesh", out var meshIndex)) continue;
+            Vector3 moved = node.TryGetProperty("translation", out var t) ? new Vector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()) : Vector3.Zero;
+            foreach (var primitive in root.GetProperty("meshes")[meshIndex.GetInt32()].GetProperty("primitives").EnumerateArray())
             {
-                int v = BitConverter.ToUInt16(buffer, offset + i * 2);
-                vertices.AddRange([positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2], normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]]);
-                int x = Math.Clamp((int)(uv[v * 2] * texWidth), 0, texWidth - 1), y = Math.Clamp((int)(uv[v * 2 + 1] * texHeight), 0, texHeight - 1);
-                int pixel = (y * texWidth + x) * 4;
-                vertices.AddRange([texture[pixel] / 255f, texture[pixel + 1] / 255f, texture[pixel + 2] / 255f, 0f]);
+                bool shines = glow is not null && primitive.TryGetProperty("material", out var material)
+                    && root.GetProperty("materials")[material.GetInt32()].TryGetProperty("name", out var named) && named.GetString() == glow;
+                var attributes = primitive.GetProperty("attributes");
+                float[] positions = Floats(attributes.GetProperty("POSITION").GetInt32(), 3);
+                float[] normals = Floats(attributes.GetProperty("NORMAL").GetInt32(), 3);
+                float[] uv = Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
+                var (offset, count, _) = Accessor(primitive.GetProperty("indices").GetInt32(), 2);
+                for (int i = 0; i < count; i++)
+                {
+                    int v = BitConverter.ToUInt16(buffer, offset + i * 2);
+                    vertices.AddRange([positions[v * 3] + moved.X, positions[v * 3 + 1] + moved.Y, positions[v * 3 + 2] + moved.Z, normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]]);
+                    int x = Math.Clamp((int)(uv[v * 2] * texWidth), 0, texWidth - 1), y = Math.Clamp((int)(uv[v * 2 + 1] * texHeight), 0, texHeight - 1);
+                    int pixel = (y * texWidth + x) * 4;
+                    vertices.AddRange([texture[pixel] / 255f, texture[pixel + 1] / 255f, texture[pixel + 2] / 255f, shines ? 1f : 0f]);
+                }
             }
         }
         _count = vertices.Count / Stride;

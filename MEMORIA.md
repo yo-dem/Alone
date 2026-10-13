@@ -224,6 +224,14 @@ non si ricava dal codice.
   Poi: **finendo in acqua il personaggio passa a mani nude**. Fatto: in acqua non si può impugnare nulla e
   uscendo resta a mani nude (scelta mia, non chiesta: non riprende l'attrezzo da solo). Da giudicare.
 
+- 13 ottobre 2026: ha chiesto se nei pacchetti ci fossero asce come attrezzo e poi "introduci Ascia e
+  lanterna". Fatto con `axe` e `lantern` di KayKit RPG Tools Bits (lo stesso del piccone), posseduti
+  dall'inizio: tasti e rotellina ora sono spada, piccone, ascia, lanterna, mani nude (1-5); **pioggia e neve
+  passano ai tasti 6 e 7** (stella cadente sull'8). Scelte mie, non sue, da giudicare: **l'ascia abbatte gli
+  alberi e il piccone rompe solo i blocchi** (gliel'avevo proposto come esempio, ha risposto solo "sì");
+  la lanterna pende dalla mano davanti al petto e fa una luce calda di circa 12 m, sempre accesa quando è
+  in mano. Cosa si faccia con la lanterna oltre alla luce non è stato deciso.
+
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

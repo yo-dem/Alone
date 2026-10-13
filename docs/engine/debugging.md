@@ -29,11 +29,11 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_HOP=0.4,1.57,0.8` | the cat held at that phase of the hop up a step (negative: of the hop down; 10 to 12: in the air of a jump, from falling fast at 10 to rising fast at 12), turned by that many radians and lifted that many metres, to photograph the pose side on and clear of the grass; a fourth number is the speed at take-off (none: the jump from standing, feet together; `6`: the stride of a jump on the run) |
 | `ALONE_HERO=mage` | another adventurer of the pack as the playable character: `hooded` (the default), `rogue`, `ranger`, `mage`, `knight`, `barbarian`, for this run only (the menu no longer offers them) |
 | `ALONE_ZOOM=2` | the third-person camera's distance for this run, as a multiple of the usual one (0.65 to 3) |
-| `ALONE_HAND=empty` | start with the hand empty, the list of what can be held showing for 30 s |
+| `ALONE_HAND=empty` (or `pickaxe`, `axe`, `lantern`) | start with the hand empty (or holding that), the list of what can be held showing for 30 s |
 | `ALONE_POSE=PickUp,0.5` | the character held at that second of that clip, to look at a clip |
 | `ALONE_FOX=1` | the fox as the playable character instead of the rogue |
 | `ALONE_JUMP=10` | a press of the jump key at 10 s |
-| `ALONE_STRIKE=10` | the left button held from 10 s on (blows of the sword, or of the pickaxe with `ALONE_HAND=pickaxe`; at `ALONE_POS=-12.6,-357.39 ALONE_YAW=3.1416` a tree stands in reach and falls in six blows) |
+| `ALONE_STRIKE=10` | the left button held from 10 s on (blows of the sword, or of the axe with `ALONE_HAND=axe`; at `ALONE_POS=-12.6,-357.39 ALONE_YAW=3.1416` a tree stands in reach and falls in six blows) |
 | `ALONE_ORBIT=1.57` | the camera held that far round the character (radians: 1.57 from its right side, 3.14 from the front) |
 | `ALONE_CARRY_OUT=-0.9` | how far the arm holding the sword or the pickaxe is swung out to the side (radians; the game uses -0.6) |
 | `ALONE_WALK=1`, `ALONE_DASH=12` | W held all the time, and the sprint asked for from 12 s on (with `ALONE_FPS_LOG=1` the position each second gives the speeds) |

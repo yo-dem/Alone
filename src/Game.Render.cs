@@ -475,13 +475,14 @@ public sealed partial class Game
         _gl.Disable(EnableCap.Blend);
     }
 
-    /// <summary>The nearest point lights (of the flowers born of light, the crystal and glowstone blocks), into the uniform arrays.</summary>
+    /// <summary>The lantern in the hand, then the nearest point lights (of the flowers born of light, the crystal and glowstone blocks), into the uniform arrays.</summary>
     private int CollectLights(Vector3 eye)
     {
         _lightCandidates.Clear();
         _treeField.FlowerLights(eye, _lightCandidates);
         _blocks.Lights(eye, 64f, _lightCandidates);
         _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
+        if (LanternLit() is { } lantern) _lightCandidates.Insert(0, lantern);
         int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
         for (int i = 0; i < count; i++)
             (_pointPos[i], _pointColor[i], _pointRadius[i]) = (_lightCandidates[i].Position, _lightCandidates[i].Color, _lightCandidates[i].Radius);

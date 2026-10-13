@@ -1,7 +1,7 @@
 namespace Alone.World;
 
 /// <summary>What can be held in the hand (more are to be found in the world later).</summary>
-public enum Weapon { Sword, Pickaxe }
+public enum Weapon { Sword, Pickaxe, Axe, Lantern }
 
 /// <summary>What <see cref="Carried"/> keeps between games.</summary>
 public sealed class CarriedSave
@@ -12,12 +12,13 @@ public sealed class CarriedSave
 }
 
 /// <summary>
-/// The weapons the player has and the one in the hand. A game starts with a sword, held, and a
-/// pickaxe; the wheel goes through the empty hand and each weapon owned in turn.
+/// The weapons the player has and the one in the hand. A game starts with a sword, held, a
+/// pickaxe (it breaks blocks), an axe (it fells trees) and a lantern (it gives light); the wheel
+/// goes through the empty hand and each weapon owned in turn.
 /// </summary>
 public sealed class Carried
 {
-    private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Pickaxe]; // owned from the first moment
+    private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Lantern]; // owned from the first moment
     private readonly List<Weapon> _owned = [.. Start];
     private int _held;
 
@@ -51,7 +52,7 @@ public sealed class Carried
 
     /// <summary>
     /// A save without this (or with nothing owned) is a fresh start: the sword, in the hand. What a
-    /// game starts with is owned whatever the save says (one written before the pickaxe gains it).
+    /// game starts with is owned whatever the save says (one written before the pickaxe, the axe or the lantern gains them).
     /// </summary>
     public void Load(CarriedSave? save)
     {

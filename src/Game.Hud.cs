@@ -152,14 +152,14 @@ public sealed partial class Game
         if (_time < _carriedShownUntil && !_menu.Open)
         {
             float fade = (float)Math.Clamp((_carriedShownUntil - _time) / 0.5, 0, 1);
-            float row = 12 * s, listWidth = 52 * s, x = width - listWidth - 8 * s;
+            float row = 12 * s, listWidth = 62 * s, x = width - listWidth - 8 * s;
             for (int place = 0; place <= _carried.Owned.Count; place++)
             {
                 int i = place < _carried.Owned.Count ? place : -1;
                 float y = (26 + 12 * place) * s;
                 bool held = i == _carried.HeldIndex;
                 if (held) _hud.Rect(x - 3 * s, y - 3 * s, listWidth + 6 * s, row - s, new Vector4(0.45f, 0.12f, 0.4f, 0.55f * fade));
-                string name = i < 0 ? "Mano" : _carried.Owned[i] switch { Weapon.Sword => "Spada", Weapon.Pickaxe => "Piccone", var other => other.ToString() };
+                string name = i < 0 ? "Mano" : _carried.Owned[i] switch { Weapon.Sword => "Spada", Weapon.Pickaxe => "Piccone", Weapon.Axe => "Ascia", Weapon.Lantern => "Lanterna", var other => other.ToString() };
                 var tint = held ? white : soft;
                 _hud.Text($"{place + 1} {name}", x, y, s, tint with { W = tint.W * fade });
             }

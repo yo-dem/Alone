@@ -27,7 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
-    ("piccone: i colpi abbattono un albero e rompono un blocco, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
+    ("ascia e piccone: i colpi dell'una abbattono un albero, dell'altro rompono un blocco, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
@@ -298,9 +298,13 @@ static class Checks
     public static void CarriedWeapons()
     {
         var carried = new Carried();
-        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 2, "non si parte con la spada in mano e il piccone");
+        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 4, "non si parte con la spada in mano, il piccone, l'ascia e la lanterna");
         carried.Scroll(1);
         Require(carried.Held == Weapon.Pickaxe, "la rotellina non passa dalla spada al piccone");
+        carried.Scroll(1);
+        Require(carried.Held == Weapon.Axe, "la rotellina non passa dal piccone all'ascia");
+        carried.Scroll(1);
+        Require(carried.Held == Weapon.Lantern, "la rotellina non passa dall'ascia alla lanterna");
         carried.Scroll(1);
         Require(carried.Held is null && carried.HeldIndex == -1, "la rotellina non svuota la mano");
         carried.Scroll(1);
@@ -310,19 +314,23 @@ static class Checks
         carried.Hold(1);
         Require(carried.Held == Weapon.Pickaxe, "il tasto 2 non prende il piccone");
         carried.Hold(2);
-        Require(carried.Held is null, "il tasto 3 non svuota la mano");
+        Require(carried.Held == Weapon.Axe, "il tasto 3 non prende l'ascia");
+        carried.Hold(3);
+        Require(carried.Held == Weapon.Lantern, "il tasto 4 non prende la lanterna");
+        carried.Hold(4);
+        Require(carried.Held is null, "il tasto 5 non svuota la mano");
         carried.Hold(0);
         Require(carried.Held == Weapon.Sword, "il tasto 1 non prende la spada");
         carried.Hold(7);
         Require(carried.Held == Weapon.Sword, "un tasto senza arma cambia la mano");
-        carried.Hold(2);
-        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 2, "la stessa arma due volte");
+        carried.Hold(4);
+        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 4, "la stessa arma due volte");
         // The hand empty is what is saved; a save without weapons is a fresh start.
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.Held is null && again.Owned.Count == 2, "la mano vuota non si salva");
+        Require(again.Held is null && again.Owned.Count == 4, "la mano vuota non si salva");
         again.Load(new CarriedSave { Owned = [Weapon.Sword], Held = 0 });
-        Require(again.Held == Weapon.Sword && again.Owned.Contains(Weapon.Pickaxe), "un salvataggio di prima del piccone non lo riceve");
+        Require(again.Held == Weapon.Sword && again.Owned.Contains(Weapon.Pickaxe) && again.Owned.Contains(Weapon.Axe) && again.Owned.Contains(Weapon.Lantern), "un salvataggio di prima di piccone, ascia e lanterna non li riceve");
         again.Load(null);
         Require(again.Held == Weapon.Sword, "un salvataggio senza armi non riparte dalla spada");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
@@ -701,15 +709,16 @@ static class Checks
         var tree = near.First(t => TreeModels.YieldOf(t.Variant, t.Scale) is { Amount.Resource: Resource.Wood, PickRadius: < 1f });
         var from = tree.Position + new Vector3(2f, 0.8f, 0f);
         var blow = new Hands(from, true, 0, from, from, from, -Vector3.UnitX);
-        Require(!hands.CanStrike(blow with { Look = Vector3.UnitX }), "il piccone si mena anche a vuoto");
-        Require(!hands.Blow(blow with { Look = Vector3.UnitX }), "un colpo a vuoto colpisce qualcosa");
+        Require(!hands.CanStrike(blow with { Look = Vector3.UnitX }, Weapon.Axe), "l'ascia si mena anche a vuoto");
+        Require(!hands.Blow(blow with { Look = Vector3.UnitX }, Weapon.Axe), "un colpo a vuoto colpisce qualcosa");
         // The aim is helped: a blow that goes a little to the side of the trunk still lands on it,
         // and the bar over the tree shows what is left of it.
         var askew = Vector3.Normalize(new Vector3(-1f, 0f, 0.45f));
 
         Require(trees.Pick(from, askew, Interaction.StrikeReach) is null && hands.AimedTree(blow with { Look = askew }) == tree.Position, "la mira non viene aiutata verso l'albero vicino");
-        Require(hands.CanStrike(blow with { Look = askew }), "il piccone non si mena verso l'albero vicino");
-        Require(hands.Felling is null && hands.Blow(blow with { Look = askew }) && hands.Felling is { Left: > 0f and < 1f } felling && felling.At == tree.Position,
+        Require(hands.CanStrike(blow with { Look = askew }, Weapon.Axe), "l'ascia non si mena verso l'albero vicino");
+        Require(!hands.CanStrike(blow, Weapon.Pickaxe) && !hands.Blow(blow, Weapon.Pickaxe), "il piccone intacca un albero");
+        Require(hands.Felling is null && hands.Blow(blow with { Look = askew }, Weapon.Axe) && hands.Felling is { Left: > 0f and < 1f } felling && felling.At == tree.Position,
             "il primo colpo non intacca la barra dell'albero");
         int needed = (int)MathF.Ceiling(TreeModels.YieldOf(tree.Variant, tree.Scale)!.Value.Seconds / Interaction.BlowWorth);
         int blowsTaken = 1;
@@ -717,7 +726,7 @@ static class Checks
         for (; blowsTaken < 40; blowsTaken++)
         {
             // (Once struck the tree is kept: every other blow the view is turned right away, and it still lands.)
-            Require(hands.Blow(blow with { Time = blowsTaken * 0.7, Look = blowsTaken % 2 == 1 ? Vector3.UnitX : -Vector3.UnitX }), "girando la vista il colpo non raggiunge più l'albero che si sta abbattendo");
+            Require(hands.Blow(blow with { Time = blowsTaken * 0.7, Look = blowsTaken % 2 == 1 ? Vector3.UnitX : -Vector3.UnitX }, Weapon.Axe), "girando la vista il colpo non raggiunge più l'albero che si sta abbattendo");
             gone.Clear();
             trees.Near(tree.Position, 0.1f, gone);
             if (gone.Count == 0) break;
@@ -733,9 +742,10 @@ static class Checks
         var at = new BlockPos((int)MathF.Floor(from.X) + 3, (int)MathF.Round(terrain.Height(from.X + 3.5f, from.Z) / Blocks.Step) + 2, (int)MathF.Floor(from.Z));
         blocks.Add(at, Resource.Stone);
         var facing = new Hands(from, true, 100, from, from, at.Center - new Vector3(2f, 0f, 0f), Vector3.UnitX);
-        Require(hands.CanStrike(facing), "il piccone non si mena verso un blocco");
-        Require(hands.Blow(facing) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
-        Require(hands.Blow(facing with { Time = 100.7 }) && blocks.At(at) is null, "la pietra non cede al secondo colpo");
+        Require(hands.CanStrike(facing, Weapon.Pickaxe), "il piccone non si mena verso un blocco");
+        Require(!hands.CanStrike(facing, Weapon.Axe) && !hands.Blow(facing, Weapon.Axe), "l'ascia intacca un blocco");
+        Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
+        Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) is null, "la pietra non cede al secondo colpo");
         Require(debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco rotto non lascia un cubetto");
 
         // The cubes lying about fly into the bag of who stands by them.

@@ -35,7 +35,7 @@ con cerchi di luce che si allargano dal punto in cui cade l'acqua e schizzi di g
 e ricadono. Lungo i rivoli si vede l'acqua scorrere, a impulsi di luce che scendono veloci. Le nuvole sono volumetriche, si colorano all'alba e al tramonto
 e proiettano ombre in movimento sul paesaggio. Il bloom fa brillare sole, luci e cristalli,
 e l'aria è piena di particelle: granelli dorati di giorno,
-spore lilla al tramonto, lucciole di notte. Col tasto 4 arriva la pioggia: il cielo si chiude in un indaco profondo, cade una pioggia fitta di fili sottilissimi e argentei, e sull'acqua si aprono cerchi luminosi. Col tasto 5 nevica: il cielo diventa grigio-azzurro, i colori si fanno freddi, cadono fiocchi
+spore lilla al tramonto, lucciole di notte. Col tasto 6 arriva la pioggia: il cielo si chiude in un indaco profondo, cade una pioggia fitta di fili sottilissimi e argentei, e sull'acqua si aprono cerchi luminosi. Col tasto 5 nevica: il cielo diventa grigio-azzurro, i colori si fanno freddi, cadono fiocchi
 lenti e la neve si posa, prima sulle cime e poi sempre più in basso, fino a coprire prati, alberi e colline; quando smette si scioglie piano. Premendo due volte di seguito il 2 arriva un temporale: pioggia fitta
 spinta dal vento e fulmini che squarciano il cielo e illuminano tutto; premendo due volte il 3 una bufera di neve, con fiocchi
 fitti portati dal vento e una foschia bianca che cancella l'orizzonte.
@@ -83,7 +83,7 @@ Si mangia la **frutta** per curarsi: alcuni alberi a chioma larga, alberelli e a
 frutti luminosi color corallo sotto la chioma, che ondeggiano con le fronde. Mirando un frutto,
 un paio di colpi (tasto sinistro) lo staccano; un colpo breve sul tronco fa cadere quelli
 rimasti senza abbattere l'albero. Ricrescono dopo una decina di minuti. Sul ramo Kenney il gattino
-non porta niente con sé: vicino a un frutto a terra, il tasto E glielo fa mangiare (il tasto sinistro, tenuto premuto, mena fendenti con la spada o colpi di piccone: il piccone abbatte gli alberi e rompe i blocchi dei pinnacoli, e i cubetti raccolti compaiono nelle caselle a sinistra; la rotellina cambia fra spada, piccone e mani nude, e così i tasti 1, 2 e 3; tenendo il tasto destro il mouse gira la visuale attorno al personaggio, e rilasciandolo torna dietro) sul posto a morsi, e a frutto finito si recuperano 20 punti di salute (lasciato a metà torna intero e non cura). In futuro anche le erbe
+non porta niente con sé: vicino a un frutto a terra, il tasto E glielo fa mangiare (il tasto sinistro, tenuto premuto, mena fendenti con la spada o colpi di piccone e d'ascia: l'ascia abbatte gli alberi, il piccone rompe i blocchi dei pinnacoli, e i cubetti raccolti compaiono nelle caselle a sinistra; la lanterna fa luce attorno a chi la porta; la rotellina cambia fra spada, piccone, ascia, lanterna e mani nude, e così i tasti da 1 a 5; tenendo il tasto destro il mouse gira la visuale attorno al personaggio, e rilasciandolo torna dietro) sul posto a morsi, e a frutto finito si recuperano 20 punti di salute (lasciato a metà torna intero e non cura). In futuro anche le erbe
 medicinali potranno curare. Se la salute finisce ci si risveglia al punto di partenza. In volo (F, per il debug) le
 cadute non fanno danni.
 
@@ -135,7 +135,7 @@ src/
     Noise.cs              Perlin noise 2D
     TerrainField.cs       forma del terreno: altezza in ogni punto
     DayCycle.cs           orologio e colori di cielo e luce per ogni ora
-    Weather.cs            pioggia (tasto 4) e neve (tasto 5), intensità che sale e scende piano, neve che si accumula e si scioglie
+    Weather.cs            pioggia (tasto 6) e neve (tasto 7), intensità che sale e scende piano, neve che si accumula e si scioglie
     Ground.cs             dove si può camminare: terreno, cime delle isole, blocchi
     Creatures.cs          farfalle, pesci e stormi di uccelli (simulazione)
     TreeField.cs          dove crescono alberi, fiori e cristalli, per bioma; ciò che si rompe sparisce per sempre; collisione con i tronchi

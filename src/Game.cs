@@ -158,7 +158,7 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoSwapAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SWAP"),
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
-    private StaticModel _sword = null!, _pickaxe = null!;
+    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
     private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
@@ -293,10 +293,10 @@ public sealed partial class Game : IDisposable
         if (_save.Slots is { } slots) _inventory.Load(slots);
         _inventoryOpen = true; // (in place at the start, until the player runs off)
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
-        // Debug (ALONE_HAND=empty or pickaxe): the hand for this run, whatever was saved.
+        // Debug (ALONE_HAND=empty, pickaxe, axe or lantern): the hand for this run, whatever was saved.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float zoom))
             _cameraZoom = Math.Clamp(zoom, MinCameraZoom, MaxCameraZoom);
-        if (Environment.GetEnvironmentVariable("ALONE_HAND") == "pickaxe") _carried.Scroll(_carried.Owned.ToList().IndexOf(Weapon.Pickaxe) - _carried.HeldIndex);
+        if (Enum.TryParse(Environment.GetEnvironmentVariable("ALONE_HAND"), ignoreCase: true, out Weapon tried)) _carried.Hold(_carried.Owned.ToList().IndexOf(tried));
         if (Environment.GetEnvironmentVariable("ALONE_HAND") == "empty")
         {
             _carried.Scroll(-1 - _carried.HeldIndex);
@@ -328,6 +328,8 @@ public sealed partial class Game : IDisposable
         _chickModel = new KenneyPetRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets"), "animal-chick.glb");
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
+        _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
+        _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _rain = new RainRenderer(_gl);
@@ -724,11 +726,11 @@ public sealed partial class Game : IDisposable
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
-        // Striking with the pickaxe, the tree the blow will land on (the aim is helped to one near
+        // Striking with the axe, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
         bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
-        Vector3? trunk = swinging && _carried.Held == Weapon.Pickaxe ? _hands.AimedTree(HandsNow(playing)) : null;
+        Vector3? trunk = swinging && _carried.Held == Weapon.Axe ? _hands.AimedTree(HandsNow(playing)) : null;
         if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
@@ -772,8 +774,8 @@ public sealed partial class Game : IDisposable
         _chicks.Update(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateRipples();
-        // The left button held keeps the blows coming; each blow of the pickaxe lands at
-        // PickaxeLandsAt of its way, on what stands before the character.
+        // The left button held keeps the blows coming; each blow of the axe or the pickaxe lands
+        // at ToolLandsAt of its way, on what stands before the character.
         if (!_autoSwapped && _time > AutoSwapAt)
         {
             _autoSwapped = true;
@@ -794,15 +796,15 @@ public sealed partial class Game : IDisposable
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
-        _cat.Carry = _shown == Weapon.Pickaxe ? "Holding_A" : null; // (upright before the chest: at the side its point would be in the ground)
+        _cat.Carry = _shown is Weapon.Pickaxe or Weapon.Lantern ? "Holding_A" : null; // (before the chest: at the side the pickaxe's point, or the lantern hanging from the hand, would be in the ground)
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
-        // (The pickaxe is swung only at what it can break: a tree, a block. The sword is a gesture.)
-        if (striking && _carried.Held == Weapon.Pickaxe && !_hands.CanStrike(HandsNow(playing))) striking = false;
+        // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
+        if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
-        if (_carried.Held == Weapon.Pickaxe && !Stowing && _strikeWas < PickaxeLandsAt && strike >= PickaxeLandsAt && _strikeWas >= 0f)
-            _hands.Blow(HandsNow(playing));
+        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && _strikeWas < ToolLandsAt && strike >= ToolLandsAt && _strikeWas >= 0f)
+            _hands.Blow(HandsNow(playing), _carried.Held.Value);
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -866,33 +868,67 @@ public sealed partial class Game : IDisposable
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
-    /// <summary>Where what is held goes: on the bone of the right hand (the pickaxe turned round, its point ahead).</summary>
+    /// <summary>
+    /// Where what is held goes: on the bone of the right hand (the pickaxe and the axe turned round, point
+    /// and blade ahead); the lantern hangs from the hand by its handle, upright whatever the arm does.
+    /// </summary>
     private Matrix4x4 HeldPlaced(Vector3 feet)
     {
-        // (Put away or taken out, it shrinks to nothing behind the back, where the hand is half-way through the gesture.)
-        float stow = (float)(_time - _stowSince) / StowSeconds;
-        float size = stow is >= 0f and < 1f ? Math.Clamp((MathF.Abs(stow - 0.5f) - 0.08f) / 0.25f, 0f, 1f) : 1f;
-        return Matrix4x4.CreateScale(size) * (_shown == Weapon.Pickaxe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+        float size = StowSize;
+        if (_shown == Weapon.Lantern)
+        {
+            var hand = _cat.Bone("handslot.r", feet, _catHeading);
+            float scale = new Vector3(hand.M11, hand.M12, hand.M13).Length() * LanternSize;
+            return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * scale)
+                * Matrix4x4.CreateRotationY(-_catHeading) * Matrix4x4.CreateTranslation(hand.Translation);
+        }
+        return Matrix4x4.CreateScale(size) * (_shown is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
     }
 
-    /// <summary>What shows in the hand (the sword, the pickaxe), unless the hand is empty or busy with food.</summary>
+    // The lantern: its size beside the pack's own, where on its handle the hand holds it and
+    // where its flame is (in the model's units, from its foot), and the light it gives.
+    private const float LanternSize = 0.7f, LanternHandle = 1.06f, LanternFlame = 0.38f;
+    private static readonly Vector3 LanternLight = new(3.0f, 1.9f, 1.0f);
+    private const float LanternRadius = 12f;
+
+    /// <summary>The light of the lantern in the hand, if it is (not put away, not while eating).</summary>
+    private PointLight? LanternLit()
+    {
+        if (HeldModel != _lantern) return null;
+        return new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), HeldPlaced(CatFeet)), LanternLight * StowSize, LanternRadius);
+    }
+
+    /// <summary>Put away or taken out, what is held shrinks to nothing behind the back, where the hand is half-way through the gesture.</summary>
+    private float StowSize
+    {
+        get
+        {
+            float stow = (float)(_time - _stowSince) / StowSeconds;
+            return stow is >= 0f and < 1f ? Math.Clamp((MathF.Abs(stow - 0.5f) - 0.08f) / 0.25f, 0f, 1f) : 1f;
+        }
+    }
+
+    /// <summary>What shows in the hand (the sword, the pickaxe, the axe, the lantern), unless the hand is empty or busy with food.</summary>
     private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _shown switch
     {
         Weapon.Sword => _sword,
         Weapon.Pickaxe => _pickaxe,
+        Weapon.Axe => _axe,
+        Weapon.Lantern => _lantern,
         _ => null,
     };
 
     /// <summary>
     /// The left button: a slash of the sword (only the gesture: it hits nothing) or a blow of the
-    /// pickaxe (it breaks trees and blocks: <see cref="Interaction.Blow"/>), unless the hand is
-    /// empty or busy with food. Held, the blows follow one another.
+    /// pickaxe (it breaks blocks) or of the axe (it fells trees: <see cref="Interaction.Blow"/>),
+    /// unless the hand is empty, holds the lantern or is busy with food. Held, the blows follow one another.
     /// </summary>
     private void Strike()
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
         if (_carried.Held == Weapon.Sword) _cat.Strike(SwordBlows);
         else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(PickaxeBlow);
+        else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
     }
 
     // The sword's blows, one after the other while the button is held, each unlike the one before:
@@ -910,7 +946,11 @@ public sealed partial class Game : IDisposable
     private static readonly SkinnedAnimalRenderer.Blow[] PickaxeBlow = [new("Pickaxing", 1.2f, 0.27f, PickaxeSeconds, PickaxeLoop)];
 
     private const float PickaxeLoop = 1.8667f, PickaxeSeconds = 0.7f;
-    private const float PickaxeLandsAt = 0.9f; // how far through a blow the point comes down
+    // (The axe's clip is one chop every AxeLoop seconds: it comes down in the first 0.4 s and is
+    // lifted again from 0.6 s on; a blow is the lift and the fall.)
+    private static readonly SkinnedAnimalRenderer.Blow[] AxeBlow = [new("Chopping", 0.75f, 0.42f, PickaxeSeconds, AxeLoop)];
+    private const float AxeLoop = 1.3333f;
+    private const float ToolLandsAt = 0.9f; // how far through a blow the point (or the blade) comes down
 
     private void ShowInventory()
     {
@@ -951,20 +991,20 @@ public sealed partial class Game : IDisposable
                 if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
                 _lastForwardTap = _time;
                 break;
-            case Key.Number1 or Key.Number2 or Key.Number3: // what is held: each weapon owned, then the empty hand
+            case Key.Number1 or Key.Number2 or Key.Number3 or Key.Number4 or Key.Number5: // what is held: each weapon owned, then the empty hand
                 if (!_mouseCaptured || _vitals.Dead) break;
                 _carried.Hold(key - Key.Number1);
                 CarriedChanged();
                 break;
-            case Key.Number4: // rain on / off; pressed twice quickly: a storm with lightning
+            case Key.Number6: // rain on / off; pressed twice quickly: a storm with lightning
                 if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
                 _lastRainTap = _time;
                 break;
-            case Key.Number5: // snow on / off; pressed twice quickly: a blizzard
+            case Key.Number7: // snow on / off; pressed twice quickly: a blizzard
                 if (_time - _lastSnowTap <= WeatherDoubleTap) _weather.StartBlizzard(); else _weather.ToggleSnow();
                 _lastSnowTap = _time;
                 break;
-            case Key.Number6: // debug: a shooting star across the view
+            case Key.Number8: // debug: a shooting star across the view
                 SkyRenderer.LaunchShootingStar((float)_time, _player.LookDirection);
                 break;
             case Key.F10:
@@ -1195,6 +1235,8 @@ public sealed partial class Game : IDisposable
         _chickModel?.Dispose();
         _sword?.Dispose();
         _pickaxe?.Dispose();
+        _axe?.Dispose();
+        _lantern?.Dispose();
         _creatureRenderer?.Dispose();
         _water?.Dispose();
         _sky?.Dispose();
