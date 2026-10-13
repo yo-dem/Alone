@@ -68,6 +68,17 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
+    // Breaking blocks is seen through the character's eyes: from the first blow that lands on a
+    // block the camera glides to them in FirstViewSeconds, and back behind FirstViewHold after
+    // the last one. There the middle of the screen is what the blow meets (it goes from the eyes
+    // the way the player looks), the body is not drawn and what is held shows low on the right.
+    private float _firstView; // 0 behind the character, 1 at its eyes
+    private const float FirstViewSeconds = 0.5f, FirstViewHold = 1.1f;
+    private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
+    private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
+    private float FirstViewEased => _firstView * _firstView * (3f - 2f * _firstView);
+    private bool ThroughEyes => FirstViewEased >= FirstViewBodyGone;
+    private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes, 0f);
     private bool FreeLook => _mouseCaptured && !_menu.Open && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
@@ -690,6 +701,9 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
+        bool mining = playing && _time - _hands.BlockStruckAt < FirstViewHold && _time >= _hands.BlockStruckAt
+            && Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
+        _firstView = Math.Clamp(_firstView + (mining ? dt : -dt) / FirstViewSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -869,6 +883,8 @@ public sealed partial class Game : IDisposable
         Vector3 look = _player.LookDirection;
         float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
         look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
+        // (Through the eyes the blow goes from them exactly the way the player looks: at the middle of the screen.)
+        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection);
         return new(_player.Position, playing, _time, hand, mouth, _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f), look);
     }
 

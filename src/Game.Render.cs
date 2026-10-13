@@ -121,7 +121,10 @@ public sealed partial class Game
             float yaw = MathF.Atan2(look.Z, look.X);
             look = new Vector3(MathF.Cos(tilt) * MathF.Cos(yaw), MathF.Sin(tilt), MathF.Cos(tilt) * MathF.Sin(yaw));
         }
+        // Breaking blocks, the view glides to the character's eyes and looks the way the player does.
+        if (_firstView > 0f) look = Vector3.Normalize(Vector3.Lerp(look, _player.LookDirection, FirstViewEased));
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
+        Matrix4x4.Invert(view, out _viewWorld);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
 
@@ -242,8 +245,24 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
-        _cat.Draw(_objectShader, feet, _catHeading);
-        HeldModel?.Draw(_objectShader, HeldPlaced(feet));
+        if (!ThroughEyes)
+        {
+            _cat.Draw(_objectShader, feet, _catHeading);
+            HeldModel?.Draw(_objectShader, HeldPlaced(feet));
+        }
+        else if (HeldModel is { } held)
+        {
+            // Through the eyes only what the hand holds is seen, low on the right, its point up and
+            // ahead: a blow draws it back a little and brings it down ahead as it lands, then it returns.
+            float lands = held == _sword ? SwordLandsAt : ToolLandsAt, turns = lands * 0.55f;
+            float blow = _cat.StrikeProgress, swing = blow < 0f ? 0f
+                : blow < turns ? -0.45f * MathF.Sin(blow / turns * MathF.PI * 0.5f)
+                : blow < lands ? float.Lerp(-0.45f, 1.1f, Ease((blow - turns) / (lands - turns)))
+                : 1.1f * (1f - Ease((blow - lands) / (1f - lands)));
+            // (Turned a quarter: the point of the pickaxe, the blade of the axe and the edge of the sword go ahead, not their sides.)
+            held.Draw(_objectShader, Matrix4x4.CreateScale(_cat.UnitScale * StowSize) * Matrix4x4.CreateRotationY(held == _sword ? MathF.PI / 2f : -MathF.PI / 2f) * Matrix4x4.CreateRotationX(-0.55f - swing) * Matrix4x4.CreateRotationZ(0.12f)
+                * Matrix4x4.CreateTranslation(0.27f, -0.36f - 0.08f * MathF.Max(swing, 0f), -0.5f) * _viewWorld);
+        }
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each.
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
@@ -377,8 +396,11 @@ public sealed partial class Game
         SaveScreenshot(size.X, size.Y);
     }
 
-    /// <summary>Where the world is seen from: behind the character.</summary>
-    private Vector3 ViewEye() => CatCameraEye();
+    /// <summary>Where the world is seen from: behind the character, or (breaking blocks) on the way to its eyes and at them.</summary>
+    private Vector3 ViewEye() => _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
+
+    private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
+    private static float Ease(float t) => t * t * (3f - 2f * t);
 
     private const float GroundSmoothClear = 0.85f;
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat

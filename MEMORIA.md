@@ -247,7 +247,10 @@ non si ricava dal codice.
   **al posto del mirino, evidenziare la faccia del blocco che si sta per picconare** (fatto: faccia velata
   di chiaro con bordo luminoso; la crocetta è tolta; da giudicare). Ha anche chiesto se sia il caso di passare
   da soli alla prima persona dopo un po' di colpi (l'aveva fatta togliere l'11 ottobre, ora la ripropone
-  lui per il picconamento): gli ho dato un parere e aspetto la sua risposta prima di farla.
+  lui per il picconamento). Gli ho proposto, e ha accettato ("proviamo la prima persona come hai detto tu"):
+  **solo per i blocchi**, dal primo colpo che cade su un blocco la telecamera scivola agli occhi in mezzo
+  secondo e torna dietro circa un secondo dopo l'ultimo colpo; si vede solo l'attrezzo in mano. Fatto, da
+  giudicare. Resta valido che la prima persona come vista a scelta (tasto V, menu) non va riproposta.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

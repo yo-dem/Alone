@@ -84,6 +84,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         _struck is not null && _hands.Time - _struckAt <= BlowsKeptSeconds && _hands.Time >= _struckAt && _blowsNeeded > 0
             ? (_barAt, Math.Clamp(1f - _blows / _blowsNeeded, 0f, 1f), _struck is BlockPos) : null;
     private Vector3 _barAt;
+    /// <summary>When the last blow landed on a block (the view goes to the character's eyes while blocks are being broken).</summary>
+    public double BlockStruckAt { get; private set; } = double.NegativeInfinity;
 
     /// <summary>The tree a blow from here would land on (straight ahead, or the one the aim is helped to), if any: the character turns to it.</summary>
     public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
@@ -247,6 +249,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             seconds = BreakSeconds(material);
             hit = block.Value.Point - look * 0.05f;
             _barAt = block.Value.Block.Center;
+            BlockStruckAt = hands.Time;
         }
         debris.Chips(hit, -look, 10, chip, chip2);
         _blowsNeeded = Math.Max(1, (int)MathF.Ceiling(seconds / BlowWorth)) * Slowness(tool, tree is not null);
