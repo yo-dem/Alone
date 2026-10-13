@@ -32,7 +32,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | The frame's passes, glass, lights, uniforms | `src/Game.Render.cs` | `docs/engine/rendering.md` |
 | Opening title and HUD | `src/Game.Hud.cs`, `Rendering/TitleCard.cs`, `Rendering/Hud.cs` | `gameplay.md` |
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
-| Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar and the sight), the inventory | `src/Interaction.cs`, `World/Fruits.cs`, `World/Inventory.cs`, `World/Debris.cs` | `gameplay.md` |
+| Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar, the lit face of the block aimed at), the inventory | `src/Interaction.cs`, `World/Fruits.cs`, `World/Inventory.cs`, `World/Debris.cs`, `Rendering/FaceMark.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU; `ALONE_FOX=1` for the fox tried before) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
 | What is held (sword, pickaxe, axe and lantern to start with; the wheel and the keys 1-5 change it; the left button strikes), its model | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |

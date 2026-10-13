@@ -348,6 +348,10 @@ public sealed partial class Game
             _cubeShader.Set("uGlass", 0f);
         }
 
+        // The face of the block the next blow would land on, lit (a little more by night, when the scene is dim).
+        if (_aimedBlock is { } aimed)
+            _faceMark.Draw(view * projection, aimed.Box.Min, aimed.Box.Max, aimed.Normal, new Vector4(new Vector3(1f, 0.92f, 1f) * FaceMarkLight, FaceMarkVeil));
+
         _profiler.Section("pulviscolo+pioggia");
         float heightAboveGround = eye.Y - _ground.Height(eye.X, eye.Z, eye.Y);
         float pointScale = _post.SceneHeight / (2f * MathF.Tan(FieldOfView / 2));
@@ -455,6 +459,9 @@ public sealed partial class Game
             }
         }
     }
+
+    // The lit face of the block aimed at: its light (linear HDR) and how much of a veil lies inside its edge.
+    private const float FaceMarkLight = 1.4f, FaceMarkVeil = 0.22f;
 
     // See-through glass is blended (premultiplied) over what is behind it without writing depth,
     // each thing twice: its far side (front faces culled), then its near side.

@@ -92,29 +92,8 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
-        // The sight: where on a block the next blow would land, a small cross with a dark edge.
-        if (_aimedBlock is { } aimed)
-        {
-            var clip = Vector4.Transform(new Vector4(aimed, 1f), _viewProjection);
-            if (clip.W > 0.1f)
-            {
-                float x = MathF.Round((clip.X / clip.W * 0.5f + 0.5f) * width), y = MathF.Round((0.5f - clip.Y / clip.W * 0.5f) * height);
-                float arm = 5 * s, hole = 2 * s, thick = s;
-                var dark = new Vector4(0.08f, 0.05f, 0.14f, 0.7f);
-                for (int pass = 0; pass < 2; pass++)
-                {
-                    float e = pass == 0 ? s : 0f;
-                    var color = pass == 0 ? dark : white;
-                    _hud.Rect(x - hole - arm - e, y - thick / 2f - e, arm + 2 * e, thick + 2 * e, color);
-                    _hud.Rect(x + hole - e, y - thick / 2f - e, arm + 2 * e, thick + 2 * e, color);
-                    _hud.Rect(x - thick / 2f - e, y - hole - arm - e, thick + 2 * e, arm + 2 * e, color);
-                    _hud.Rect(x - thick / 2f - e, y + hole - e, thick + 2 * e, arm + 2 * e, color);
-                }
-            }
-        }
-
         // The tree or the block being broken: a small bar floating by the trunk, or on the block (a little
-        // under its middle, clear of the sight), emptying blow by blow.
+        // under its middle), emptying blow by blow.
         if (_hands.Breaking is { } felling)
         {
             var clip = Vector4.Transform(new Vector4(felling.At, 1f), _viewProjection);

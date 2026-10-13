@@ -762,7 +762,7 @@ static class Checks
         blocks.Add(at, Resource.Stone);
         var facing = new Hands(from, true, 100, from, from, at.Center - new Vector3(2f, 0f, 0f), Vector3.UnitX);
         Require(hands.CanStrike(facing, Weapon.Pickaxe), "il piccone non si mena verso un blocco");
-        Require(hands.AimedBlock(facing) is { } sight && sight.Block == at, "il mirino non segna il blocco davanti");
+        Require(hands.AimedBlock(facing) is { } sight && sight.Block == at && sight.Normal == -Vector3.UnitX && sight.Box.Min == new Vector3(at.X, at.Bottom, at.Z) && sight.Box.Max == new Vector3(at.X + 1, at.Top, at.Z + 1), "la faccia del blocco davanti non viene segnata");
         Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
         Require(hands.Breaking is { Left: > 0.4f and < 0.6f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
         Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) is null, "la pietra non cede al secondo colpo");

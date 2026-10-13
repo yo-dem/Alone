@@ -243,6 +243,11 @@ non si ricava dal codice.
   lanterna non rompono nulla); l'arbusto non conta come albero da chioma; le mele sono a 0,3 (erano 0,5);
   il mirino è una crocetta sul punto del blocco dove cadrebbe il colpo, e compare solo con un blocco a tiro.
   Conseguenza: vicino alla partenza non ci sono più mele (il primo albero che ne porta è oltre i 70 m).
+  Giudizio sul mirino a crocetta: "il sistema di picconamento non è fluido. Serve qualcosa di più diretto";
+  **al posto del mirino, evidenziare la faccia del blocco che si sta per picconare** (fatto: faccia velata
+  di chiaro con bordo luminoso; la crocetta è tolta; da giudicare). Ha anche chiesto se sia il caso di passare
+  da soli alla prima persona dopo un po' di colpi (l'aveva fatta togliere l'11 ottobre, ora la ripropone
+  lui per il picconamento): gli ho dato un parere e aspetto la sua risposta prima di farla.
 
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).

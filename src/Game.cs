@@ -158,6 +158,7 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoSwapAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SWAP"),
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
+    private FaceMark _faceMark = null!;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
@@ -332,6 +333,7 @@ public sealed partial class Game : IDisposable
         _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
+        _faceMark = new FaceMark(_gl);
         _rain = new RainRenderer(_gl);
         _snow = new SnowRenderer(_gl);
         _post = new PostProcess(_gl);
@@ -808,8 +810,8 @@ public sealed partial class Game : IDisposable
         float lands = sword ? SwordLandsAt : ToolLandsAt;
         if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, sword ? SwordWorth : 1f);
-        // The sight: on the block a blow from here would land on, with something to break it in the hand.
-        _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing))?.Point : null;
+        // The face of the block a blow from here would land on, with something to break it in the hand: it is lit.
+        _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -960,7 +962,7 @@ public sealed partial class Game : IDisposable
     // The sword's blade is across half-way through each of its blows, which are quicker than the
     // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
     private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
-    private Vector3? _aimedBlock; // where on a block the next blow would land (the sight is drawn there)
+    private BlockHit? _aimedBlock; // the block the next blow would land on, and its face (FaceMark lights it)
 
     private void ShowInventory()
     {
@@ -1232,6 +1234,7 @@ public sealed partial class Game : IDisposable
         _groundMap?.Dispose();
         _cloudNoise?.Dispose();
         _motes?.Dispose();
+        _faceMark?.Dispose();
         _rain?.Dispose();
         _snow?.Dispose();
         _post?.Dispose();

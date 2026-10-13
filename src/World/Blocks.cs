@@ -113,7 +113,7 @@ public readonly record struct ColumnSave(int X, int Z, long At);
 public readonly record struct DugSave(int X, int Y, int Z);
 
 /// <summary>Where the view ray meets a block: which, where, and the face's outward normal.</summary>
-public readonly record struct BlockHit(BlockPos Block, Vector3 Point, Vector3 Normal, float Distance);
+public readonly record struct BlockHit(BlockPos Block, Vector3 Point, Vector3 Normal, float Distance, Box Box = default); // (Box: the piece of the block that was met; Normal says which of its faces)
 
 /// <summary>Where the next block would go (on the face or the ground aimed at), and why it cannot, if it cannot.</summary>
 public readonly record struct BlockPlan(BlockPos Position, Vector3 Normal, string? Problem, BlockForm Form = default)
@@ -985,7 +985,7 @@ public sealed class Blocks
                 {
                     if (!RayBox(origin, direction, boxes[i], out float t, out var normal) || t > nearest) continue;
                     nearest = t;
-                    best = new BlockHit(new BlockPos(x, b, z), origin + direction * t, normal, t);
+                    best = new BlockHit(new BlockPos(x, b, z), origin + direction * t, normal, t, boxes[i]);
                 }
             if (tMaxX < tMaxZ) { entered = tMaxX; tMaxX += tDeltaX; x += stepX; }
             else { entered = tMaxZ; tMaxZ += tDeltaZ; z += stepZ; }

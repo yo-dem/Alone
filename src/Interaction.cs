@@ -89,8 +89,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
 
     /// <summary>
-    /// The block a blow from here would land on, and where on it: what the sight on the screen
-    /// marks, so that the block to break can be chosen by turning the view.
+    /// The block a blow from here would land on, and on which face: the face is lit on the
+    /// screen, so that the block to break can be chosen by turning the view.
     /// </summary>
     public BlockHit? AimedBlock(in Hands hands)
     {
