@@ -231,6 +231,15 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         return blocks.Raycast(hands.Eye, hands.Look, limit);
     }
 
+    /// <summary>Where the view meets what a blow along it would reach: a block, the ground, or the end of the reach (the cross).</summary>
+    public Vector3 SightPoint(in Hands hands)
+    {
+        float limit = SightReach;
+        if (terrain.Raycast(hands.Eye, hands.Look, limit, out var ground)) limit = Vector3.Distance(hands.Eye, ground);
+        if (blocks.Raycast(hands.Eye, hands.Look, limit) is { } hit) limit = hit.Distance;
+        return hands.Eye + hands.Look * limit;
+    }
+
     /// <summary>
     /// Whether a blow from here digs ahead (two blocks at once, a slab left on the floor): from
     /// behind, unless looking nearly straight down or up; through the eyes, when it lands on the

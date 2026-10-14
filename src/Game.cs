@@ -74,6 +74,12 @@ public sealed partial class Game : IDisposable
     // in the open again, the view goes back behind FirstViewHold after it was last under cover.
     // (The user's wish, 14 October 2026; the first person as a view to choose stays out.)
     private float _firstView; // 0 behind the character, 1 at its eyes
+    // With something that breaks in the hand, from behind, the view aims past the character (at a
+    // point AimAhead in front of it and AimHeight over its feet) instead of at it: the character
+    // sits under the middle of the screen, which is free for the cross and what it is on.
+    private float _aiming; // 0 at the character, 1 past it
+    private const float AimSeconds = 0.3f, AimAhead = 1.6f, AimHeight = 1.1f;
+    private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
     private double _coveredAt = double.NegativeInfinity;
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
     private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
@@ -740,6 +746,8 @@ public sealed partial class Game : IDisposable
             && _blocks.Raycast(_player.Position + new Vector3(0f, 1f, 0f), Vector3.UnitY, CoverCeiling) is not null) _coveredAt = _time;
         bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt;
         _firstView = Math.Clamp(_firstView + (covered ? dt : -dt) / FirstViewSeconds, 0f, 1f);
+        bool aiming = Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
+        _aiming = Math.Clamp(_aiming + (aiming ? dt : -dt) / AimSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -868,7 +876,7 @@ public sealed partial class Game : IDisposable
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         var pair = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedPair(HandsNow(playing)) : null;
         (_aimedBlock, _aimedPartner) = (pair?.Hit, pair?.Partner);
-        _strikeMark = pair is { } struck ? StrikeMark(struck.Hit, struck.Partner) : null;
+        _strikeMark = playing && Interaction.Breaks(_carried.Held) && _hands.EatProgress is null && !_player.Swimming ? _hands.SightPoint(HandsNow(playing)) : null;
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -921,14 +929,14 @@ public sealed partial class Game : IDisposable
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
         Vector3 mouth = _cat.Bone("head", CatFeet, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
-        // From behind, a blow goes from the chest the way the player looks, never steeply down
-        // (the camera looks down on the character) so that it reaches what stands ahead.
-        Vector3 look = _player.LookDirection;
-        float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
-        look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
-        Vector3 chestAt = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f);
+        // The blow goes along the view, where the cross is: through the eyes from the eyes; from
+        // behind from the point the camera aims at (in the character: nothing between camera and
+        // character counts), along the middle of the screen (the user's wish, 14 October 2026:
+        // "anche da fuori in terza persona... devo vedere il + che si muove a seconda dello sguardo").
         if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
-        return new(_player.Position, playing, _time, hand, mouth, chestAt, look, _player.Pitch);
+        // (From behind: along the middle of the screen, from the point of it abreast of the character.)
+        Vector3 eye = ViewEye(), view = ViewLook(eye);
+        return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
     }
 
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
@@ -1023,19 +1031,7 @@ public sealed partial class Game : IDisposable
     private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
     private BlockHit? _aimedBlock; // the block the next blow would land on
     private BlockPos? _aimedPartner; // and the one broken with it
-    private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): the middle of the face struck
-
-    /// <summary>The middle of the face the blow lands on, across the two blocks broken together.</summary>
-    private Vector3 StrikeMark(BlockHit hit, BlockPos? partner)
-    {
-        Span<Box> boxes = stackalloc Box[2];
-        var box = hit.Box;
-        if (partner is { } other)
-            for (int i = 0, count = _blocks.BoxesOf(other, boxes); i < count; i++)
-                box = new Box(Vector3.Min(box.Min, boxes[i].Min), Vector3.Max(box.Max, boxes[i].Max));
-        Vector3 middle = (box.Min + box.Max) / 2, half = (box.Max - box.Min) / 2;
-        return middle + hit.Normal * Vector3.Dot(Vector3.Abs(hit.Normal), half);
-    }
+    private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
 
     private void ShowInventory()
     {

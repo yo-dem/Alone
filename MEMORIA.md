@@ -314,6 +314,9 @@ non si ricava dal codice.
   prima persona si colpisce esattamente il blocco sotto la crocetta, al centro dello schermo; sulle pareti
   restano i due blocchi insieme, il pavimento da solo); **il piccone in prima persona era troppo alto** (più
   basso, si vede meno manico). In terza persona resta lo scavo davanti senza mira. Da giudicare.
+  Poi: **anche in terza persona, con il piccone, il "+" deve muoversi con lo sguardo** (fatto: con un attrezzo
+  in mano la visuale guarda un po' oltre e sopra il personaggio, che scende sotto il centro, e si colpisce il
+  blocco sotto il "+"; tolta così anche in terza persona la scelta senza mira). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

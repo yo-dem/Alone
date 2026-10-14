@@ -414,6 +414,12 @@ public sealed partial class Game
     private Vector3 ViewLook(Vector3 eye)
     {
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
+        if (_aiming > 0f)
+        {
+            Vector3 flat = Vector3.Normalize(CameraLook with { Y = 0f });
+            Vector3 aim = _player.VisualPosition + new Vector3(0f, AimHeight, 0f) + flat * AimAhead;
+            look = Vector3.Normalize(Vector3.Lerp(look, Vector3.Normalize(aim - eye), AimingEased));
+        }
         if (CameraPitch > CameraPitchStop)
         {
             float tilt = MathF.Min(MathF.Asin(Math.Clamp(look.Y, -1f, 1f)) + CameraPitch - CameraPitchStop, 1.5f);
@@ -430,9 +436,12 @@ public sealed partial class Game
     private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
+    /// <summary>The point of the character the camera behind it aims at (the middle of the screen).</summary>
+    private Vector3 CameraTarget => _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
+
     private Vector3 CatCameraEye()
     {
-        Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
+        Vector3 target = CameraTarget;
         Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom;
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).

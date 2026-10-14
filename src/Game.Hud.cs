@@ -92,13 +92,11 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
-        // Where the blow lands: through the eyes a small cross in the middle of the screen, always
-        // (the blow goes along the view); from behind, on the middle of the face struck.
-        Vector4 at = default;
-        bool marked = ThroughEyes && _hands.EatProgress is null || _strikeMark is { } mark && (at = Vector4.Transform(new Vector4(mark, 1f), _viewProjection)).W > 0.1f;
-        if (marked)
+        // Where the blow lands: a small cross where the view meets what a blow would reach (the
+        // middle of the screen, through the eyes and from behind: the blow goes along the view).
+        if (_strikeMark is { } mark && Vector4.Transform(new Vector4(mark, 1f), _viewProjection) is { W: > 0.1f } at)
         {
-            float cx = MathF.Round(ThroughEyes ? width / 2f : (at.X / at.W * 0.5f + 0.5f) * width), cy = MathF.Round(ThroughEyes ? height / 2f : (0.5f - at.Y / at.W * 0.5f) * height);
+            float cx = MathF.Round((at.X / at.W * 0.5f + 0.5f) * width), cy = MathF.Round((0.5f - at.Y / at.W * 0.5f) * height);
             float arm = 5 * s, thick = Math.Max(2, s);
             var shade = new Vector4(0.08f, 0.05f, 0.14f, 0.6f);
             var cross = new Vector4(1f, 1f, 1f, 0.9f);
