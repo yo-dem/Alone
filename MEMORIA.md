@@ -328,7 +328,8 @@ non si ricava dal codice.
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei
-  modelli esistenti prima di costruirne di finti. Da giudicare.
+  modelli esistenti prima di costruirne di finti. Giudizio: "veramente brutta, troppo sottile e troppo
+  visibile lo stacco": ora più grossa e più lunga (moncone fuori schermo). Non vista: stava giocando. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

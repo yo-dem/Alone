@@ -243,7 +243,7 @@ public sealed partial class Game
             _gl.DepthRange(0.0, 0.02);
             held.Draw(_objectShader, HeldThroughEyes(held));
             if (held == _lantern)
-                _cat.DrawArm(_objectShader, Matrix4x4.CreateRotationX(ArmDown) * Matrix4x4.CreateRotationY(ArmAside)
+                _cat.DrawArm(_objectShader, Matrix4x4.CreateScale(ArmThick, ArmThick, ArmLong) * Matrix4x4.CreateRotationX(ArmDown) * Matrix4x4.CreateRotationY(ArmAside)
                     * Matrix4x4.CreateTranslation(LanternInEyes + ArmGrip + HeldSway) * _viewWorld);
             _gl.DepthRange(0.0, 1.0);
         }
@@ -412,6 +412,7 @@ public sealed partial class Game
     // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the
     // handle, the arm running back down to the corner of the screen, tilted ArmDown and turned ArmAside).
     private const float ArmDown = 0.88f, ArmAside = 0.67f;
+    private const float ArmThick = 1.8f, ArmLong = 1.7f; // (the model's arm is thin for a hand seen so near: thicker round, and long enough that its cut end is off the screen)
     private static readonly Vector3 ArmGrip = new(0f, 0.01f, 0f); // (where the hand is, from the handle)
 
     /// <summary>How far what is held through the eyes is moved by the sway (the eye's frame, metres).</summary>
