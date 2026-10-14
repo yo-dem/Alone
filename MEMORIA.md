@@ -323,6 +323,10 @@ non si ricava dal codice.
   Poi: **blocchi rotti al doppio della velocità** (pietra col piccone in un colpo), **ascia e lanterna più alte in
   prima persona**, e **Ctrl + rotellina oltre lo zoom minimo porta in prima persona** (indietro con la rotellina
   torna dietro): qui la prima persona a scelta la chiede lui, vale solo così (niente tasto V né menu). Da giudicare.
+  Poi: **i pinnacoli nascono su terreno perfettamente piano, senza scalini** (fatto: terreno spianato sotto e
+  attorno, raccordo morbido); in prima persona **campo visivo più largo** (85° invece di 70°), **attrezzi che
+  ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
+  manica, come il braccio di Minecraft: scelta mia, da giudicare).
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

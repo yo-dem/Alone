@@ -15,6 +15,9 @@ public sealed partial class Game : IDisposable
     private const double AutosaveSeconds = 20;
     private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
+    private const float EyesFieldOfView = 85f * MathF.PI / 180f; // (through the eyes a wider view: the user's wish, 14 October 2026)
+    /// <summary>The vertical angle of the view now: wider through the eyes.</summary>
+    private float ViewAngle => float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased);
     private const float NearPlane = 0.1f, FarPlane = 4000f;
 
     private readonly IWindow _window;
@@ -82,7 +85,12 @@ public sealed partial class Game : IDisposable
     private const float AimClearHead = 1.45f, AimClearAngle = 0.07f; // (the top of the head over the feet, and how far over it the middle of the screen stays: radians)
     private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
     private double _coveredAt = double.NegativeInfinity;
-    private bool _eyesChosen; // (Ctrl + wheel past the nearest: the first person, under cover or not)
+    private bool _eyesChosen = Environment.GetEnvironmentVariable("ALONE_EYES") == "1"; // (Ctrl + wheel past the nearest: the first person, under cover or not; debug: ALONE_EYES=1)
+    // Through the eyes what is held sways with the character: a bob with the steps (_bobPhase, as
+    // much as it walks: _bobWeight), a slow breath, and a lag behind the turns of the view (_lagYaw,
+    // _lagPitch follow the player's own a little late).
+    private float _bobPhase, _bobWeight, _lagYaw, _lagPitch;
+    private const float BobPerMetre = 2.6f, BobSide = 0.022f, BobUp = 0.016f, Breath = 0.006f, LagRate = 10f, LagReach = 0.25f, LagMost = 0.07f;
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
     private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
     private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
@@ -748,6 +756,13 @@ public sealed partial class Game : IDisposable
             && _blocks.Raycast(_player.Position + new Vector3(0f, 1f, 0f), Vector3.UnitY, CoverCeiling) is not null) _coveredAt = _time;
         bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _eyesChosen && !_vitals.Dead;
         _firstView = Math.Clamp(_firstView + (covered ? dt : -dt) / FirstViewSeconds, 0f, 1f);
+        float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+        bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
+        _bobPhase += stride * dt * BobPerMetre;
+        _bobWeight = float.Lerp(_bobWeight, walking ? 1f : 0f, 1f - MathF.Exp(-8f * dt));
+        float follow = 1f - MathF.Exp(-LagRate * dt);
+        _lagYaw += MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * follow;
+        _lagPitch += (_player.Pitch - _lagPitch) * follow;
         bool aiming = Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
         _aiming = Math.Clamp(_aiming + (aiming ? dt : -dt) / AimSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;

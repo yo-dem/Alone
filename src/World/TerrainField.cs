@@ -122,9 +122,37 @@ public sealed class TerrainField
     /// The desert: dunes on gentle swells, raised dry above the water. The prairie: a wide, gently
     /// rolling plain. The hills: tall rolling hills. The snowy lands: hills as tall, a little higher.
     /// The islands: sea everywhere but islets (<see cref="IslandShape"/>). Lakes are scooped out of
-    /// the result, mostly in the prairie and the hills.
+    /// the result, mostly in the prairie and the hills. Under a rock spire, and a little round it,
+    /// the land is level (<see cref="Spire.Base"/>, see <see cref="Levelled"/>).
     /// </summary>
-    public float SmoothHeight(float x, float z)
+    public float SmoothHeight(float x, float z) => Levelled(x, z, RawHeight(x, z));
+
+    // How far round a spire's reach the land is level, and over how much more it eases back to its own shape.
+    private const float SpireLevel = 4f, SpireEase = 10f;
+
+    /// <summary>
+    /// The land levelled under the rock spires (the user's wish, 14 October 2026: "i pinnacoli
+    /// devono nascere su superfici perfettamente a livello, senza scalini"): within the spire's
+    /// reach and <see cref="SpireLevel"/> beyond it, exactly at its base (a whole layer, so the
+    /// tiles there are one flat floor); over <see cref="SpireEase"/> more, back to the land's shape.
+    /// </summary>
+    private float Levelled(float x, float z, float h)
+    {
+        int cx = (int)MathF.Floor(x / SpireCell), cz = (int)MathF.Floor(z / SpireCell);
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            if (!MayReach(x, z, cx + dx, cz + dz, SpireCell, SpireReach + SpireLevel + SpireEase) || SpireIn(cx + dx, cz + dz) is not { } spire) continue;
+            float d = MathF.Sqrt((x - spire.X) * (x - spire.X) + (z - spire.Z) * (z - spire.Z)) - spire.Reach - SpireLevel;
+            if (d >= SpireEase) continue;
+            float t = Math.Clamp(d / SpireEase, 0f, 1f);
+            h = float.Lerp(spire.Base, h, t * t * (3f - 2f * t));
+        }
+        return h;
+    }
+
+    // The land's own shape (before the spires level it).
+    private float RawHeight(float x, float z)
     {
         var b = GroundMaterials.Biomes(x, z);
         // Large, slow swells of the land.
@@ -256,7 +284,13 @@ public sealed class TerrainField
     private readonly ConcurrentDictionary<(int X, int Z), (float X, float Z, uint Hash)?> _lakeCells = new();
 
     /// <summary>A rock spire: its centre, its reach (no rock beyond it) and the hash its shape comes from.</summary>
-    public readonly record struct Spire(float X, float Z, float Reach, uint Hash);
+    public readonly record struct Spire(float X, float Z, float Reach, uint Hash, float Base = 0f);
+
+    /// <summary>
+    /// The level the land is brought to under a spire centred at (x, z): its own height there, kept
+    /// out of the water, to a whole metre (so the spire's blocks stand right on it, none half sunk).
+    /// </summary>
+    private float SpireBase(float x, float z) => MathF.Round(MathF.Max(RawHeight(x, z), WaterLevel + 1.5f));
 
     /// <summary>
     /// How tall the rock spires stand over the land at (x, z) (0 away from them; none in flat worlds).
@@ -311,7 +345,7 @@ public sealed class TerrainField
         var b = GroundMaterials.Biomes(px, pz);
         float chance = SpireChance * b.Desert + 0.04f * b.Hills + 0.03f * b.Snow;
         if ((h & 0xFFFF) / 65536f > chance) return null;
-        return new Spire(px, pz, SpireReachOf(h), h);
+        return new Spire(px, pz, SpireReachOf(h), h, field.SpireBase(px, pz));
     }, this);
 
     private readonly ConcurrentDictionary<(int X, int Z), Spire?> _spires = new();
@@ -325,7 +359,7 @@ public sealed class TerrainField
     public void PlaceSpire(float x, float z, uint hash)
     {
         var at = SpireCentre(x, z);
-        _spires[((int)MathF.Floor(at.X / SpireCell), (int)MathF.Floor(at.Y / SpireCell))] = new Spire(at.X, at.Y, SpireReachOf(hash), hash);
+        _spires[((int)MathF.Floor(at.X / SpireCell), (int)MathF.Floor(at.Y / SpireCell))] = new Spire(at.X, at.Y, SpireReachOf(hash), hash, SpireBase(at.X, at.Y));
     }
 
     /// <summary>Where <see cref="PlaceSpire"/> would put a spire asked for at (x, z).</summary>

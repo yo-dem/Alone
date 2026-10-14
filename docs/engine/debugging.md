@@ -43,6 +43,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_SWIM=2` | the swimming strokes at that speed (m/s) wherever the character stands, to see arms and legs out of the water |
 | `ALONE_SWAP=10` | one notch of the wheel at 10 s (the gesture that puts away what is held and takes out the next) |
 | `ALONE_EAT=10` | one press of the key to interact (E) at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |
+| `ALONE_EYES=1` | starts in the first person (as Ctrl + wheel past the nearest zoom does) |
 | `ALONE_TEST_SPIRE=0` | leaves out the test rock spire that `Game.PlaceTestSpire` puts about 24 m from the start (asked on 14 October 2026 to try digging; radius about 9 m, 35 m tall, through `TerrainField.PlaceSpire`, before trees and blocks are built) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |

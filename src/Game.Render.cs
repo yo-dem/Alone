@@ -112,7 +112,7 @@ public sealed partial class Game
         var look = ViewLook(eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         Matrix4x4.Invert(view, out _viewWorld);
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(ViewAngle, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
 
         _profiler.BeginFrame();
@@ -194,7 +194,7 @@ public sealed partial class Game
         _treeShader.Set("uPathCount", plantPath.Length);
         _treeShader.Set("uPath", plantPath);
         _treeShader.Set("uPathSwing", _plantSwing.AsSpan(0, plantPath.Length));
-        if (On("trees")) _trees.Draw(look, FieldOfView, (float)size.X / size.Y, floating: f => _treeShader.Set("uFloat", f ? 1f : 0f),
+        if (On("trees")) _trees.Draw(look, ViewAngle, (float)size.X / size.Y, floating: f => _treeShader.Set("uFloat", f ? 1f : 0f),
             bending: v =>
             {
                 _treeShader.Set("uBend", v >= 0 ? 1f : 0f);
@@ -265,6 +265,16 @@ public sealed partial class Game
         _debris.Collect(_cubeList, time);
         _fruits.Collect(_treeField, _terrainField, eye, _cubeList, time);
         _walkers.Collect(_cubeList, time);
+        if (ThroughEyes && HeldModel == _lantern)
+        {
+            _handCubes.Clear();
+            CollectHand(_handCubes);
+            SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
+            _cubeShader.Set("uGlass", 0f);
+            _gl.DepthRange(0.0, 0.02);
+            _cubes.Draw(_handCubes);
+            _gl.DepthRange(0.0, 1.0);
+        }
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -350,7 +360,7 @@ public sealed partial class Game
 
         _profiler.Section("pulviscolo+pioggia");
         float heightAboveGround = eye.Y - _ground.Height(eye.X, eye.Z, eye.Y);
-        float pointScale = _post.SceneHeight / (2f * MathF.Tan(FieldOfView / 2));
+        float pointScale = _post.SceneHeight / (2f * MathF.Tan(ViewAngle / 2));
         _motes.Draw(view * projection, eye, atmosphere, time, heightAboveGround, pointScale, _indoor);
         if (eye.Y > TerrainField.WaterLevel) _rain.Draw(view * projection, eye, time, _weather.Rain, _weather.Storm, atmosphere.Night, pointScale, _indoor);
         if (eye.Y > TerrainField.WaterLevel) _snow.Draw(view * projection, eye, time, _weather.Snow, _weather.Blizzard, atmosphere.Night, pointScale, _indoor);
@@ -393,7 +403,7 @@ public sealed partial class Game
         float size = _cat.UnitScale * FirstViewSize * StowSize;
         if (held == _lantern)
             return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * 0.6f)
-                * Matrix4x4.CreateTranslation(0.42f, -0.02f, -0.7f) * _viewWorld;
+                * Matrix4x4.CreateRotationZ(-HeldSway.X * 2f) * Matrix4x4.CreateTranslation(LanternInEyes + HeldSway) * _viewWorld;
         float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
         float low = held == _axe ? FirstViewLowAxe : FirstViewLow;
@@ -401,7 +411,41 @@ public sealed partial class Game
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
             * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
-            * Matrix4x4.CreateTranslation(offset) * _viewWorld;
+            * Matrix4x4.CreateTranslation(offset + HeldSway) * _viewWorld;
+    }
+
+    // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
+    private readonly List<DebrisCube> _handCubes = new();
+    private static readonly Vector3 LanternInEyes = new(0.42f, -0.02f, -0.7f);
+    private static readonly Vector3 Glove = new(0.36f, 0.2f, 0.12f), Sleeve = new(0.06f, 0.33f, 0.36f);
+
+    /// <summary>How far what is held through the eyes is moved by the sway (the eye's frame, metres).</summary>
+    private Vector3 HeldSway
+    {
+        get
+        {
+            float s = MathF.Sin(_bobPhase), breath = Breath * MathF.Sin((float)_time * 1.7f);
+            float turnX = Math.Clamp(-MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * LagReach, -LagMost, LagMost);
+            float turnY = Math.Clamp((_lagPitch - _player.Pitch) * LagReach, -LagMost, LagMost);
+            return new Vector3(BobSide * s * _bobWeight + turnX, -BobUp * MathF.Abs(s) * _bobWeight + breath + turnY, 0f);
+        }
+    }
+
+    /// <summary>
+    /// Through the eyes, the hand round the lantern's handle and the arm down to the corner of the
+    /// screen, a few cubes in the pixel style of the world (a glove, then the sleeve), as Minecraft
+    /// shows its arm; drawn over everything, as the lantern is.
+    /// </summary>
+    private void CollectHand(List<DebrisCube> into)
+    {
+        var turn = Quaternion.CreateFromRotationMatrix(_viewWorld);
+        Vector3 at = LanternInEyes + HeldSway;
+        void Cube(Vector3 p, float size, Vector3 tint) => into.Add(new DebrisCube(0, Vector3.Transform(p, _viewWorld), turn, size, tint));
+        Cube(at + new Vector3(0f, -0.005f, 0f), 0.07f, Glove); // (the fist closed on the ring)
+        // The arm, a row of cubes close together from the wrist down to the corner of the screen.
+        var wrist = at + new Vector3(0.03f, -0.045f, 0.03f);
+        var elbow = at + new Vector3(0.22f, -0.42f, 0.28f);
+        for (int i = 0; i <= 6; i++) Cube(Vector3.Lerp(wrist, elbow, i / 6f), 0.075f + 0.004f * i, i == 0 ? Glove : Sleeve);
     }
 
     /// <summary>
