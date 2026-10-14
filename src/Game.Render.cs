@@ -412,8 +412,8 @@ public sealed partial class Game
     // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the
     // handle, the arm running back down to the corner of the screen, tilted ArmDown and turned ArmAside).
     private const float ArmDown = 0.88f, ArmAside = 0.67f;
-    private const float ArmThick = 1.8f, ArmLong = 1.7f; // (the model's arm is thin for a hand seen so near: thicker round, and long enough that its cut end is off the screen)
-    private static readonly Vector3 ArmGrip = new(0f, 0.01f, 0f); // (where the hand is, from the handle)
+    private const float ArmThick = 1.4f, ArmLong = 1.7f; // (the model's arm is thin for a hand seen so near: thicker round, and long enough that its cut end is off the screen)
+    private static readonly Vector3 ArmGrip = new(0.01f, 0.05f, 0f); // (where the hand is, from the handle)
 
     /// <summary>How far what is held through the eyes is moved by the sway (the eye's frame, metres).</summary>
     private Vector3 HeldSway

@@ -324,7 +324,9 @@ non si ricava dal codice.
   prima persona**, e **Ctrl + rotellina oltre lo zoom minimo porta in prima persona** (indietro con la rotellina
   torna dietro): qui la prima persona a scelta la chiede lui, vale solo così (niente tasto V né menu). Da giudicare.
   Poi: **i pinnacoli nascono su terreno perfettamente piano, senza scalini** (fatto: terreno spianato sotto e
-  attorno, raccordo morbido); in prima persona **campo visivo più largo** (85° invece di 70° non si notava: "non mi pare di aver visto le modifiche al fov"; ora 95°), **attrezzi che
+  attorno, raccordo morbido); in prima persona **campo visivo più largo** (85° invece di 70° non si notava: "non mi pare di aver visto le modifiche al fov"; ora 95°). Poi: "entrando nel rifugio... percepisco che divento più basso": gli occhi in prima
+  persona ora sono a 1,5 m invece di 1,02; **il gioco parte alle 10 del mattino**; nel pinnacolo di prova c'è già
+  **una stanza scavata e pavimentata con un corridoio** verso la partenza (solo in un mondo nuovo), **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei

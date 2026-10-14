@@ -92,7 +92,7 @@ public sealed partial class Game : IDisposable
     private float _bobPhase, _bobWeight, _lagYaw, _lagPitch;
     private const float BobPerMetre = 2.6f, BobSide = 0.022f, BobUp = 0.016f, Breath = 0.006f, LagRate = 10f, LagReach = 0.25f, LagMost = 0.07f;
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
-    private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
+    private const float FirstViewEyes = 1.5f; // (over the feet: higher than the adventurers' eyes, 1.02, which made the view seem to shrink on going in, the user said)
     private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
     private const float MineSwing = 0.3f; // (seconds a swing through the eyes: six of Minecraft's ticks)
     private const float MineLandsAt = 0.5f; // (how far through a quick swing it lands)
@@ -608,6 +608,7 @@ public sealed partial class Game : IDisposable
         _blocks.GroundChanged += _treeField.Refresh;
         _blocks.GrassChanged += _grass.Invalidate;
         LoadWorldState();
+        DigTestRoom();
     }
 
     // For trying out digging (asked on 14 October 2026): a rock spire a few metres from the start,
@@ -630,8 +631,40 @@ public sealed partial class Game : IDisposable
             if (away < TerrainField.SpireReachOf(TestSpireShape) + 3f || away > TestSpireAway * 2f
                 || _terrainField.Height(at.X, at.Y) < TerrainField.WaterLevel + 2f) continue;
             _terrainField.PlaceSpire(at.X, at.Y, TestSpireShape);
+            _testSpire = (at, start);
             return;
         }
+    }
+
+    private (Vector2 At, Vector2 Start)? _testSpire;
+
+    /// <summary>
+    /// A shelter already dug in the test spire, to try things out at once (asked on 14 October
+    /// 2026): a room five metres square and three high in its middle, paved, and a passage two
+    /// wide and two high from it out of the rock on the side of the start. Only in a fresh world
+    /// (one whose changes are kept has its own digging).
+    /// </summary>
+    private void DigTestRoom()
+    {
+        if (_testSpire is not var (centre, start) || _save.Options.SaveWorld && _save.World is not null) return;
+        int cx = (int)MathF.Floor(centre.X), cz = (int)MathF.Floor(centre.Y);
+        int floor = (int)MathF.Round(_terrainField.Height(cx + 0.5f, cz + 0.5f) / Blocks.Step);
+        var toStart = start - centre;
+        bool alongX = MathF.Abs(toStart.X) > MathF.Abs(toStart.Y);
+        int way = (alongX ? toStart.X : toStart.Y) > 0 ? 1 : -1;
+        void Open(int x, int z, int high)
+        {
+            if (_terrainField.SpireHeight(x + 0.5f, z + 0.5f) <= 0f) return;
+            for (int k = 0; k < high; k++) _blocks.MarkDug(new BlockPos(x, floor + k * Blocks.Tall, z));
+            _blocks.Add(new BlockPos(x, floor, z), Resource.Flagstone, new BlockForm(BlockShape.Floor));
+        }
+        for (int i = -2; i <= 2; i++)
+        for (int j = -2; j <= 2; j++)
+            Open(cx + i, cz + j, 3);
+        for (int along = 3; along <= 20; along++)
+        for (int across = 0; across <= 1; across++)
+            if (alongX) Open(cx + way * along, cz + across, 2);
+            else Open(cx + across, cz + way * along, 2);
     }
 
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>

@@ -610,6 +610,13 @@ public sealed class Blocks
 
     public List<DugSave> SaveDug() => _dug.Select(p => new DugSave(p.X, p.Y, p.Z)).ToList();
 
+    /// <summary>Digs a spire's block out without a blow (a room ready for trying things out): taken away if laid, never laid if not yet.</summary>
+    public void MarkDug(BlockPos p)
+    {
+        if (_natural.Contains(p)) Remove(p);
+        else _dug.Add(p);
+    }
+
     /// <summary>Restores what was dug out of the spires (before they are laid).</summary>
     public void LoadDug(IEnumerable<DugSave> dug)
     {

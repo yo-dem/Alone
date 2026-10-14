@@ -17,3 +17,5 @@ Key 6 toggles rain; `Weather.Rain` eases in (~8 s) and out (~12 s) and is publis
 ## Motes (`MoteRenderer`)
 
 1800 additive point sprites with no vertex data: each derives position, drift and colour from `gl_VertexID`, wrapped in a box that follows the camera; golden sparkles by day, lilac spores at dusk, blinking fireflies at night, fading out when flying high.
+
+The game starts at ten in the morning (`DayCycle.TimeOfDay` = 10/24; the user's wish of 14 October 2026: it used to start at the real local time). `ALONE_TIME` still sets it.
