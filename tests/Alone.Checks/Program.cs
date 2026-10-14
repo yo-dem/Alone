@@ -866,28 +866,31 @@ static class Checks
         Require(hands.Blow(onSlab with { Time = 300 }, Weapon.Pickaxe) && blocks.At(at) == Resource.Flagstone
             && hands.Blow(onSlab with { Time = 300.7 }, Weapon.Pickaxe) && blocks.At(at) is null && debris.Save().Count == stones,
             "il pavimento non cede in due colpi o restituisce qualcosa");
-        // Two blocks stacked before the body break together, in the time of both.
+        // One block at a time: with two stacked before the body the lower goes first, leaving a slab;
+        // the upper then goes alone and leaves none (it would hang in the air).
         var upper = at with { Y = at.Y + Blocks.Tall };
         blocks.Add(at, Resource.Stone);
         blocks.Add(upper, Resource.Stone);
-        Require(hands.AimedPair(facing) is { Partner: { } paired } && paired == upper, "il blocco sopra non viene preso insieme");
-        for (int i = 1; i <= 4; i++)
-            Require(hands.Blow(facing with { Time = 400 + i * 0.7 }, Weapon.Pickaxe) && (blocks.At(upper) is null && blocks.At(at) != Resource.Stone) == (i == 4), $"la coppia al colpo {i}");
-        Require(blocks.At(at) == Resource.Flagstone, "sotto la coppia non resta il pavimento");
+        Require(hands.AimedBlock(facing)?.Block == at, "dei due blocchi davanti non si prende quello in basso");
+        for (int i = 1; i <= 2; i++)
+            Require(hands.Blow(facing with { Time = 400 + i * 0.7 }, Weapon.Pickaxe) && (blocks.At(at) != Resource.Stone) == (i == 2) && blocks.At(upper) == Resource.Stone, $"il blocco in basso al colpo {i}");
+        Require(blocks.At(at) == Resource.Flagstone, "sotto il blocco in basso non resta il pavimento");
+        Require(hands.AimedBlock(facing)?.Block == upper, "tolto quello in basso non si prende quello sopra");
+        for (int i = 1; i <= 2; i++) hands.Blow(facing with { Time = 410 + i * 0.7 }, Weapon.Pickaxe);
+        Require(blocks.At(upper) is null, "il blocco sopra non cede in due colpi, o vi resta una lastra");
         // A block set where a slab lies takes its place.
         Require(blocks.Add(at, Resource.Stone) && blocks.At(at) == Resource.Stone && blocks.FormAt(at).Shape == BlockShape.Cube, "un blocco non prende il posto del pavimento");
         blocks.Remove(at);
-        // Through the eyes the blow goes along the view: down at the floor ahead, that block alone;
-        // level at a wall, the block looked at and the other at the height of the body.
+        // Along the view (the cross): level at a wall, the block looked at; down at the floor ahead, that one.
         blocks.Add(at, Resource.Stone);
         blocks.Add(upper, Resource.Stone);
         var eyes = feet + new Vector3(0f, 1.02f, 0f);
         var sighted = facing with { Eye = eyes, Sighted = true };
-        Require(hands.AimedPair(sighted with { Look = Vector3.Normalize(new Vector3(1f, 0f, 0f)) }) is { Hit.Block: var looked, Partner: { } other2 } && looked == upper && other2 == at, "guardando la parete dagli occhi non si prende la coppia");
+        Require(hands.AimedBlock(sighted with { Look = Vector3.UnitX })?.Block == upper, "guardando la parete non si prende il blocco guardato");
         blocks.Remove(upper);
         var down = Vector3.Normalize(new Vector3(at.X + 0.5f, at.Top, at.Z + 0.5f) - eyes);
-        Require(hands.AimedPair(sighted with { Look = down, Pitch = MathF.Asin(down.Y) }) is { Hit.Block: var floor, Partner: null } && floor == at, "guardando il pavimento davanti dagli occhi non si prende quel blocco da solo");
-        Require(hands.AimedPair(sighted with { Look = Vector3.Normalize(new Vector3(0f, -1f, 1f)) }) is null, "dagli occhi si colpisce un blocco che non si guarda");
+        Require(hands.AimedBlock(sighted with { Look = down, Pitch = MathF.Asin(down.Y) })?.Block == at, "guardando il pavimento davanti non si prende quel blocco");
+        Require(hands.AimedBlock(sighted with { Look = Vector3.Normalize(new Vector3(0f, -1f, 1f)) }) is null, "si colpisce un blocco che non si guarda");
         blocks.Remove(at);
 
         // The cubes lying about fly into the bag of who stands by them.

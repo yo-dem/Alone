@@ -419,6 +419,16 @@ public sealed partial class Game
             Vector3 flat = Vector3.Normalize(CameraLook with { Y = 0f });
             Vector3 aim = _player.VisualPosition + new Vector3(0f, AimHeight, 0f) + flat * AimAhead;
             look = Vector3.Normalize(Vector3.Lerp(look, Vector3.Normalize(aim - eye), AimingEased));
+            // The middle of the screen (the cross, and the blow along it) never on the character:
+            // never under the line from the eye over its head, however high the player looks.
+            Vector3 overHead = Vector3.Normalize(_player.VisualPosition + new Vector3(0f, AimClearHead, 0f) - eye);
+            float least = MathF.Asin(Math.Clamp(overHead.Y, -1f, 1f)) + AimClearAngle * AimingEased;
+            float rise = MathF.Asin(Math.Clamp(look.Y, -1f, 1f));
+            if (rise < least)
+            {
+                var level = Vector3.Normalize(look with { Y = 0f });
+                look = level * MathF.Cos(least) + new Vector3(0f, MathF.Sin(least), 0f);
+            }
         }
         if (CameraPitch > CameraPitchStop)
         {

@@ -105,37 +105,6 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         return Target(hands, out BlockHit? block) is null ? block : null;
     }
 
-    /// <summary>The blocks a blow from here would break together (<see cref="PartnerOf"/>): their edges are shown.</summary>
-    public (BlockHit Hit, BlockPos? Partner)? AimedPair(in Hands hands) =>
-        AimedBlock(hands) is { } hit ? (hit, PartnerOf(hands, hit.Block)) : null;
-
-    /// <summary>
-    /// The block broken together with <paramref name="block"/>: ahead (not looking straight down
-    /// or up), the other block of its column at the height of the body, so that a passage as tall
-    /// as the character opens at once (the user's wish, 14 October 2026). Not a paving slab.
-    /// </summary>
-    public BlockPos? PartnerOf(in Hands hands, BlockPos block)
-    {
-        if (!DiggingAhead(hands) || blocks.Column(block.X, block.Z) is not { } column) return null;
-        float low = hands.Feet.Y + BodyRows[0], high = hands.Feet.Y + BodyRows[^1];
-        BlockPos? best = null;
-        if (!InBand(block)) return null; // (a block over the head, or the floor: alone)
-        bool InBand(BlockPos at)
-        {
-            Span<Box> boxes = stackalloc Box[2];
-            bool inBand = false;
-            for (int i = 0, count = blocks.BoxesOf(at, boxes); i < count; i++) inBand |= boxes[i].Max.Y > low && boxes[i].Min.Y < high;
-            return inBand;
-        }
-        foreach (int y in column)
-        {
-            var other = block with { Y = y };
-            if (y == block.Y || blocks.FormAt(other).Shape == BlockShape.Floor) continue;
-            if (InBand(other) && (best is null || Math.Abs(y - block.Y) < Math.Abs(best.Value.Y - block.Y))) best = other;
-        }
-        return best;
-    }
-
     /// <summary>Whether a blow from here would land on something (a tree or a block): with nothing there the axe and the pickaxe are not swung.</summary>
     public bool CanStrike(in Hands hands, Weapon tool) => hands.Active && hands.Look != default && Breaks(tool) && (Target(hands, out BlockHit? block) is not null || block is not null);
 
@@ -217,6 +186,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
 
     // Through the eyes: how far the blow reaches along the view (from the eyes).
     public const float SightReach = 3f;
+    private const float PaveAbove = 0.3f; // (how far over the feet the bottom of a block dug ahead may be, to leave a slab)
 
     /// <summary>
     /// Through the eyes the blow goes exactly along the view, as in Minecraft (the user's wish,
@@ -346,12 +316,6 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             seconds = BreakSeconds(material);
             hit = block.Value.Point - look * 0.05f;
             _barAt = block.Value.Block.Center;
-            // (The pair breaks together: as long as the two would one after the other.)
-            if (PartnerOf(hands, block.Value.Block) is { } partner && blocks.At(partner) is { } other)
-            {
-                seconds += BreakSeconds(other);
-                _barAt = (block.Value.Block.Center + partner.Center) / 2;
-            }
         }
         if (tree is null)
         {
@@ -372,25 +336,18 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         }
         else
         {
-            // A block breaks into chips and gives itself back as a cube (with the one broken
-            // with it); glowstone (found only under the water) is no material: it shatters and is
-            // gone, and so does a paving slab. One that stood on the ground leaves a slab there.
+            // A block breaks into chips and gives itself back as a cube; glowstone (found only
+            // under the water) is no material: it shatters and is gone, and so does a paving slab.
+            // Dug ahead at the level the character stands on, it leaves a slab where it stood (not
+            // one over it: a slab would hang in the air once the block under it went too; nor in a shaft).
             var at = block!.Value.Block;
-            var partner = PartnerOf(hands, at);
-            bool ahead = DiggingAhead(hands); // (a shaft, down or up, is not paved)
-            // (The lower first: the slab goes where it stood.)
-            if (partner is { } other && other.Y < at.Y) (at, partner) = (other, at);
-            Break(at);
-            if (partner is { } upper) Break(upper);
-            void Break(BlockPos p)
-            {
-                bool nothing = blocks.GlowstoneAt(p) is not null || blocks.At(p) == Resource.Flagstone;
-                var form = blocks.FormAt(p);
-                var material = blocks.Remove(p) ?? Resource.Wood;
-                debris.Burst(p.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 40, chip, chip2);
-                if (!nothing) debris.Spill(material, 1, p.Center - new Vector3(0, 0.5f, 0), 0.5f);
-                if (ahead) blocks.Pave(p, form);
-            }
+            bool floor = DiggingAhead(hands) && at.Bottom <= hands.Feet.Y + PaveAbove;
+            bool nothing = blocks.GlowstoneAt(at) is not null || blocks.At(at) == Resource.Flagstone;
+            var form = blocks.FormAt(at);
+            var material = blocks.Remove(at) ?? Resource.Wood;
+            debris.Burst(at.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 40, chip, chip2);
+            if (!nothing) debris.Spill(material, 1, at.Center - new Vector3(0, 0.5f, 0), 0.5f);
+            if (floor) blocks.Pave(at, form);
         }
         _struck = null;
         _changed = true;

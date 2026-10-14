@@ -79,6 +79,7 @@ public sealed partial class Game : IDisposable
     // sits under the middle of the screen, which is free for the cross and what it is on.
     private float _aiming; // 0 at the character, 1 past it
     private const float AimSeconds = 0.3f, AimAhead = 1.6f, AimHeight = 1.1f;
+    private const float AimClearHead = 1.45f, AimClearAngle = 0.07f; // (the top of the head over the feet, and how far over it the middle of the screen stays: radians)
     private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
     private double _coveredAt = double.NegativeInfinity;
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
@@ -874,8 +875,8 @@ public sealed partial class Game : IDisposable
         if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
-        var pair = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedPair(HandsNow(playing)) : null;
-        (_aimedBlock, _aimedPartner) = (pair?.Hit, pair?.Partner);
+        _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
+        _strikeReaches = _aimedBlock is not null || _hands.AimedTree(HandsNow(playing)) is not null;
         _strikeMark = playing && Interaction.Breaks(_carried.Held) && _hands.EatProgress is null && !_player.Swimming ? _hands.SightPoint(HandsNow(playing)) : null;
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
@@ -1030,8 +1031,8 @@ public sealed partial class Game : IDisposable
     // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
     private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
     private BlockHit? _aimedBlock; // the block the next blow would land on
-    private BlockPos? _aimedPartner; // and the one broken with it
     private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
+    private bool _strikeReaches; // (whether a blow would land on something: the cross is faint when not)
 
     private void ShowInventory()
     {

@@ -98,8 +98,9 @@ public sealed partial class Game
         {
             float cx = MathF.Round((at.X / at.W * 0.5f + 0.5f) * width), cy = MathF.Round((0.5f - at.Y / at.W * 0.5f) * height);
             float arm = 5 * s, thick = Math.Max(2, s);
-            var shade = new Vector4(0.08f, 0.05f, 0.14f, 0.6f);
-            var cross = new Vector4(1f, 1f, 1f, 0.9f);
+            float strength = _strikeReaches ? 1f : 0.35f;
+            var shade = new Vector4(0.08f, 0.05f, 0.14f, 0.6f * strength);
+            var cross = new Vector4(1f, 1f, 1f, 0.9f * strength);
             _hud.Rect(cx - arm - 1, cy - thick / 2f - 1, 2 * arm + 2, thick + 2, shade);
             _hud.Rect(cx - thick / 2f - 1, cy - arm - 1, thick + 2, 2 * arm + 2, shade);
             _hud.Rect(cx - arm, cy - thick / 2f, 2 * arm, thick, cross);

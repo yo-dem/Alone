@@ -317,6 +317,9 @@ non si ricava dal codice.
   Poi: **anche in terza persona, con il piccone, il "+" deve muoversi con lo sguardo** (fatto: con un attrezzo
   in mano la visuale guarda un po' oltre e sopra il personaggio, che scende sotto il centro, e si colpisce il
   blocco sotto il "+"; tolta così anche in terza persona la scelta senza mira). Da giudicare.
+  Poi: **il "+" non deve mai cadere sul personaggio, deve sempre essere la proiezione di ciò che si punta**
+  (fatto: il centro dello schermo resta sempre sopra la testa; "+" tenue quando nulla è a portata), e **di nuovo
+  un solo blocco per colpo** ("vista la facilità attuale a rompere i blocchi"). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
