@@ -242,6 +242,9 @@ public sealed partial class Game
             // (Over everything, as Minecraft draws the hand: in a narrow passage it would be in the wall.)
             _gl.DepthRange(0.0, 0.02);
             held.Draw(_objectShader, HeldThroughEyes(held));
+            if (held == _lantern)
+                _cat.DrawArm(_objectShader, Matrix4x4.CreateRotationX(ArmDown) * Matrix4x4.CreateRotationY(ArmAside)
+                    * Matrix4x4.CreateTranslation(LanternInEyes + ArmGrip + HeldSway) * _viewWorld);
             _gl.DepthRange(0.0, 1.0);
         }
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each.
@@ -265,16 +268,6 @@ public sealed partial class Game
         _debris.Collect(_cubeList, time);
         _fruits.Collect(_treeField, _terrainField, eye, _cubeList, time);
         _walkers.Collect(_cubeList, time);
-        if (ThroughEyes && HeldModel == _lantern)
-        {
-            _handCubes.Clear();
-            CollectHand(_handCubes);
-            SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
-            _cubeShader.Set("uGlass", 0f);
-            _gl.DepthRange(0.0, 0.02);
-            _cubes.Draw(_handCubes);
-            _gl.DepthRange(0.0, 1.0);
-        }
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -415,9 +408,11 @@ public sealed partial class Game
     }
 
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
-    private readonly List<DebrisCube> _handCubes = new();
     private static readonly Vector3 LanternInEyes = new(0.42f, -0.02f, -0.7f);
-    private static readonly Vector3 Glove = new(0.36f, 0.2f, 0.12f), Sleeve = new(0.06f, 0.33f, 0.36f);
+    // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the
+    // handle, the arm running back down to the corner of the screen, tilted ArmDown and turned ArmAside).
+    private const float ArmDown = 0.88f, ArmAside = 0.67f;
+    private static readonly Vector3 ArmGrip = new(0f, 0.01f, 0f); // (where the hand is, from the handle)
 
     /// <summary>How far what is held through the eyes is moved by the sway (the eye's frame, metres).</summary>
     private Vector3 HeldSway
@@ -431,22 +426,6 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>
-    /// Through the eyes, the hand round the lantern's handle and the arm down to the corner of the
-    /// screen, a few cubes in the pixel style of the world (a glove, then the sleeve), as Minecraft
-    /// shows its arm; drawn over everything, as the lantern is.
-    /// </summary>
-    private void CollectHand(List<DebrisCube> into)
-    {
-        var turn = Quaternion.CreateFromRotationMatrix(_viewWorld);
-        Vector3 at = LanternInEyes + HeldSway;
-        void Cube(Vector3 p, float size, Vector3 tint) => into.Add(new DebrisCube(0, Vector3.Transform(p, _viewWorld), turn, size, tint));
-        Cube(at + new Vector3(0f, -0.005f, 0f), 0.07f, Glove); // (the fist closed on the ring)
-        // The arm, a row of cubes close together from the wrist down to the corner of the screen.
-        var wrist = at + new Vector3(0.03f, -0.045f, 0.03f);
-        var elbow = at + new Vector3(0.22f, -0.42f, 0.28f);
-        for (int i = 0; i <= 6; i++) Cube(Vector3.Lerp(wrist, elbow, i / 6f), 0.075f + 0.004f * i, i == 0 ? Glove : Sleeve);
-    }
 
     /// <summary>
     /// The way the view looks from <paramref name="eye"/>. It aims at the character. Looking up,
