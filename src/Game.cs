@@ -91,7 +91,8 @@ public sealed partial class Game : IDisposable
     // _lagPitch follow the player's own a little late).
     private float _bobPhase, _bobWeight, _lagYaw, _lagPitch;
     private const float BobPerMetre = 2.6f, BobSide = 0.022f, BobUp = 0.016f, Breath = 0.006f, LagRate = 10f, LagReach = 0.25f, LagMost = 0.07f;
-    private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
+    private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind at once: the user's wish)
+    private const float FirstViewOutSeconds = 1.2f; // (going back behind is a slower glide: in half a second it seemed a jump, the user said)
     private const float FirstViewEyes = 1.5f; // (over the feet: higher than the adventurers' eyes, 1.02, which made the view seem to shrink on going in, the user said)
     private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
     private const float MineSwing = 0.3f; // (seconds a swing through the eyes: six of Minecraft's ticks)
@@ -793,7 +794,7 @@ public sealed partial class Game : IDisposable
         if (!_player.Flying && !_player.Swimming && !_vitals.Dead
             && _blocks.Raycast(_player.Position + new Vector3(0f, 1f, 0f), Vector3.UnitY, CoverCeiling) is not null) _coveredAt = _time;
         bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _eyesChosen && !_vitals.Dead;
-        _firstView = Math.Clamp(_firstView + (covered ? dt : -dt) / FirstViewSeconds, 0f, 1f);
+        _firstView = Math.Clamp(_firstView + (covered ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
         _bobPhase += stride * dt * BobPerMetre;

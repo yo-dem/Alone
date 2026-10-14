@@ -440,7 +440,7 @@ public sealed partial class Game
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
         float low = held == _axe ? FirstViewLowAxe : held == _sword ? FirstViewLowSword : FirstViewLow;
         if (held == _sword) size *= FirstViewSword;
-        var lean = held == _sword ? Matrix4x4.CreateRotationZ(-SwordLeanOut)
+        var lean = held == _sword ? Matrix4x4.CreateRotationX(-SwordLeanAhead) * Matrix4x4.CreateRotationZ(-SwordLeanOut)
             : held == _axe ? Matrix4x4.CreateRotationZ(-AxeLeanOut) * Matrix4x4.CreateRotationX(-AxeLeanDown) : Matrix4x4.Identity;
         var offset = new Vector3((held == _sword ? FirstViewSwordAside : 0.56f) - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
@@ -450,7 +450,7 @@ public sealed partial class Game
     }
 
     // How the sword and the axe lean through the eyes, as from behind (radians: out to the right, down ahead).
-    private const float SwordLeanOut = 0.45f, AxeLeanOut = 0.55f, AxeLeanDown = 0.45f;
+    private const float SwordLeanOut = 0.3f, SwordLeanAhead = 0.55f, AxeLeanOut = 0.55f, AxeLeanDown = 0.45f; // (the sword's point ahead and a little to the right, the user asked)
 
     /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>
     private Matrix4x4 LanternThroughEyes()
