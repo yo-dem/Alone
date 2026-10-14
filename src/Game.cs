@@ -92,9 +92,9 @@ public sealed partial class Game : IDisposable
     private float _bobPhase, _bobWeight, _lagYaw, _lagPitch;
     private const float BobPerMetre = 2.6f, BobSide = 0.022f, BobUp = 0.016f, Breath = 0.006f, LagRate = 10f, LagReach = 0.25f, LagMost = 0.07f;
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind at once: the user's wish)
-    private const float FirstViewOutSeconds = 1.2f; // (going back behind is a slower glide: in half a second it seemed a jump, the user said)
+    private const float FirstViewOutSeconds = 1.4f; // (going back behind is a slower glide: in half a second it seemed a jump, the user said)
     private const float FirstViewEyes = 1.5f; // (over the feet: higher than the adventurers' eyes, 1.02, which made the view seem to shrink on going in, the user said)
-    private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
+    private const float FirstViewBodyGone = 0.9f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
     private const float MineSwing = 0.3f; // (seconds a swing through the eyes: six of Minecraft's ticks)
     private const float MineLandsAt = 0.5f; // (how far through a quick swing it lands)
     private float FirstViewEased => _firstView * _firstView * (3f - 2f * _firstView);

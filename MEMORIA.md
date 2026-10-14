@@ -349,7 +349,9 @@ non si ricava dal codice.
   terza persona; spada più grande. Poi: "non ci siamo... continuità tra terza persona e prima": in prima
   persona la spada ora pende verso l'esterno come in terza, l'ascia verso l'esterno e in basso (interpretazione
   mia, da giudicare). Poi: punta della spada più in avanti e un po' a destra; l'uscita dal rifugio
-  verso la terza persona è un'animazione più lenta (1,2 s) e non più uno scatto. Resta il passo 3: posare i blocchi (spigoli chiari del posto dove andrà), **attrezzi che
+  verso la terza persona è un'animazione più lenta (1,2 s) e non più uno scatto. Ascia in prima persona: "ok". Lo scatto all'uscita restava: il corpo
+  ricompariva di colpo a metà scivolata; ora ricompare appena la telecamera esce dalla testa (scivolata di 1,4 s,
+  vista in una sequenza di fotogrammi). Spada spostata più a destra con la stessa inclinazione. Resta il passo 3: posare i blocchi (spigoli chiari del posto dove andrà), **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei
