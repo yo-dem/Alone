@@ -329,7 +329,9 @@ non si ricava dal codice.
   **una stanza scavata e pavimentata con un corridoio** verso la partenza (solo in un mondo nuovo). Il campo visivo largo
   rimpiccioliva e spostava attrezzi, braccio e lanterna ("come se il fov... adesso spaccasse tutto"): ora ciò che si
   tiene in mano ha una proiezione sua a 70°, come in Minecraft; braccio ridotto (1,15); poi lanterna più grande in prima persona, del braccio solo la mano (braccio
-  girato verso l'occhio), campo visivo a 85° su sua richiesta, **attrezzi che
+  girato verso l'occhio), campo visivo a 85° su sua richiesta; lanterna il 10% più piccola e verso l'angolo (se ne vede circa metà); in
+  prima persona **il cambio d'attrezzo è un'uscita in basso del vecchio e un'entrata del nuovo**, non più il gesto
+  che sembrava un colpo, **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei

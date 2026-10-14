@@ -397,11 +397,12 @@ public sealed partial class Game
     private Matrix4x4 HeldThroughEyes(StaticModel held)
     {
         const float deg = MathF.PI / 180f;
-        float size = _cat.UnitScale * FirstViewSize * StowSize;
+        // (Through the eyes a change does not shrink what is held nor swing it: it goes down out of sight, see HeldSway.)
+        float size = _cat.UnitScale * FirstViewSize;
         if (held == _lantern)
             return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * LanternInEyesSize)
                 * Matrix4x4.CreateRotationZ(-HeldSway.X * 2f) * Matrix4x4.CreateTranslation(LanternInEyes + HeldSway) * _viewWorld;
-        float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
+        float p = Stowing ? 0f : Math.Clamp(_cat.StrikeProgress, 0f, 1f);
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
         float low = held == _axe ? FirstViewLowAxe : FirstViewLow;
         var offset = new Vector3(0.56f - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
@@ -412,8 +413,9 @@ public sealed partial class Game
     }
 
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
-    private static readonly Vector3 LanternInEyes = new(0.4f, 0.13f, -0.7f);
-    private const float LanternInEyesSize = 0.85f; // (of the lantern in the hand: bigger through the eyes, the user asked; 0.6 at first)
+    private static readonly Vector3 LanternInEyes = new(0.56f, 0.02f, -0.7f); // (toward the corner: half of it in sight, the user asked)
+    private const float StowDrop = 0.8f; // (how far down what is held goes, through the eyes, to change it)
+    private const float LanternInEyesSize = 0.765f; // (of the lantern in the hand: bigger through the eyes, the user asked; 0.6 at first)
     // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the
     // handle, the arm running back down to the corner of the screen, tilted ArmDown and turned ArmAside).
     private const float ArmDown = 0.4f, ArmAside = 0.3f; // (the arm comes back nearly straight toward the eye, so that little more than the hand shows)
@@ -428,7 +430,14 @@ public sealed partial class Game
             float s = MathF.Sin(_bobPhase), breath = Breath * MathF.Sin((float)_time * 1.7f);
             float turnX = Math.Clamp(-MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * LagReach, -LagMost, LagMost);
             float turnY = Math.Clamp((_lagPitch - _player.Pitch) * LagReach, -LagMost, LagMost);
-            return new Vector3(BobSide * s * _bobWeight + turnX, -BobUp * MathF.Abs(s) * _bobWeight + breath + turnY, 0f);
+            // A change: what was held goes down out of sight in the first half, what is taken comes up in the second.
+            float stow = (float)(_time - _stowSince) / StowSeconds, down = 0f;
+            if (stow is >= 0f and < 1f)
+            {
+                float t = Math.Clamp(1f - MathF.Abs(stow - 0.5f) * 2f, 0f, 1f);
+                down = StowDrop * t * t * (3f - 2f * t);
+            }
+            return new Vector3(BobSide * s * _bobWeight + turnX, -BobUp * MathF.Abs(s) * _bobWeight + breath + turnY - down, 0f);
         }
     }
 
