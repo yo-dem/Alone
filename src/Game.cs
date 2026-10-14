@@ -68,6 +68,21 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
+    // Under cover (a block within CoverCeiling over the head: in a dug spire, in a shelter) the view
+    // glides to the character's eyes in FirstViewSeconds and it is seen as in Minecraft: the body
+    // is not drawn, what the hand holds shows low on the right and swings quickly (MineSwing). Out
+    // in the open again, the view goes back behind FirstViewHold after it was last under cover.
+    // (The user's wish, 14 October 2026; the first person as a view to choose stays out.)
+    private float _firstView; // 0 behind the character, 1 at its eyes
+    private double _coveredAt = double.NegativeInfinity;
+    private const float FirstViewSeconds = 0.5f, FirstViewHold = 2.5f, CoverCeiling = 3f;
+    private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
+    private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
+    private const float MineSwing = 0.3f; // (seconds a swing through the eyes: six of Minecraft's ticks)
+    private const float MineLandsAt = 0.5f; // (how far through a quick swing it lands)
+    private float FirstViewEased => _firstView * _firstView * (3f - 2f * _firstView);
+    private bool ThroughEyes => FirstViewEased >= FirstViewBodyGone;
+    private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes, 0f);
     private Vector3 CameraRight
     {
         get
@@ -723,6 +738,10 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
+        if (!_player.Flying && !_player.Swimming && !_vitals.Dead
+            && _blocks.Raycast(_player.Position + new Vector3(0f, 1f, 0f), Vector3.UnitY, CoverCeiling) is not null) _coveredAt = _time;
+        bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt;
+        _firstView = Math.Clamp(_firstView + (covered ? dt : -dt) / FirstViewSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -839,12 +858,15 @@ public sealed partial class Game : IDisposable
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
+        // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.)
+        float usual = _carried.Held == Weapon.Sword ? PickaxeSeconds * SwordWorth : PickaxeSeconds;
+        _cat.StrikeSpeed = ThroughEyes ? usual / MineSwing : 1f;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
         bool sword = _carried.Held == Weapon.Sword;
-        float lands = sword ? SwordLandsAt : ToolLandsAt;
+        float lands = ThroughEyes ? MineLandsAt : sword ? SwordLandsAt : ToolLandsAt;
         if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
-            _hands.Blow(HandsNow(playing), _carried.Held!.Value, sword ? SwordWorth : 1f);
+            _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         var pair = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedPair(HandsNow(playing)) : null;
         (_aimedBlock, _aimedPartner) = (pair?.Hit, pair?.Partner);
@@ -906,6 +928,7 @@ public sealed partial class Game : IDisposable
         float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
         look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
         Vector3 chestAt = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f);
+        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch);
         return new(_player.Position, playing, _time, hand, mouth, chestAt, look, _player.Pitch);
     }
 

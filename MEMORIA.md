@@ -301,6 +301,10 @@ non si ricava dal codice.
   (il volo era su F). **3) posa dei blocchi** dall'inventario col tasto sinistro, senza mira (davanti al
   personaggio), mostrando **gli spigoli chiari del posto dove andrà** (la vecchia regola "niente anteprima del
   blocco da piazzare" è superata). Rompere un blocco posato sul terreno lascia il pavimento anche fuori dai pinnacoli.
+  Giudizio sullo scavo a due blocchi: "quasi". Richiesta sua: **al coperto la visuale passa da sola in prima
+  persona, "come minecraft"**, e fuori **torna in terza persona in pochi secondi** (fatto: 0,5 s per entrare,
+  2,5 s dopo l'ultimo momento al coperto per uscire; attrezzo in basso a destra disegnato sopra le pareti, colpi
+  rapidi; nessuna crocetta perché non si mira). La prima persona come vista a scelta resta esclusa. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

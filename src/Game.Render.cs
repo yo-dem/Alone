@@ -111,6 +111,7 @@ public sealed partial class Game
         var eye = ViewEye();
         var look = ViewLook(eye);
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
+        Matrix4x4.Invert(view, out _viewWorld);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         _viewProjection = view * projection;
 
@@ -231,8 +232,18 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
-        _cat.Draw(_objectShader, feet, _catHeading);
-        HeldModel?.Draw(_objectShader, HeldPlaced(feet));
+        if (!ThroughEyes)
+        {
+            _cat.Draw(_objectShader, feet, _catHeading);
+            HeldModel?.Draw(_objectShader, HeldPlaced(feet));
+        }
+        else if (HeldModel is { } held)
+        {
+            // (Over everything, as Minecraft draws the hand: in a narrow passage it would be in the wall.)
+            _gl.DepthRange(0.0, 0.02);
+            held.Draw(_objectShader, HeldThroughEyes(held));
+            _gl.DepthRange(0.0, 1.0);
+        }
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each.
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
@@ -375,8 +386,34 @@ public sealed partial class Game
         SaveScreenshot(size.X, size.Y);
     }
 
-    /// <summary>Where the world is seen from: behind the character.</summary>
-    private Vector3 ViewEye() => CatCameraEye();
+    /// <summary>Where the world is seen from: behind the character, or (under cover) on the way to its eyes and at them.</summary>
+    private Vector3 ViewEye() => _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
+
+    // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
+    private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
+    private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
+
+    /// <summary>
+    /// Where what is held goes through the eyes, placed and swung as Minecraft does a tool in the
+    /// first person: low on the right, upright and leaning, its flat side half turned to the eye;
+    /// a swing brings it down toward the middle of the screen and back (the numbers of its
+    /// ItemInHandRenderer, as tried on 13 October 2026). The lantern hangs upright, low on the right.
+    /// </summary>
+    private Matrix4x4 HeldThroughEyes(StaticModel held)
+    {
+        const float deg = MathF.PI / 180f;
+        float size = _cat.UnitScale * FirstViewSize * StowSize;
+        if (held == _lantern)
+            return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * 0.6f)
+                * Matrix4x4.CreateTranslation(0.42f, -0.28f, -0.7f) * _viewWorld;
+        float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
+        float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
+        var offset = new Vector3(0.56f - 0.4f * f1, -0.52f + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
+        return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
+            * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
+            * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
+            * Matrix4x4.CreateTranslation(offset) * _viewWorld;
+    }
 
     /// <summary>
     /// The way the view looks from <paramref name="eye"/>. It aims at the character. Looking up,
@@ -395,6 +432,8 @@ public sealed partial class Game
             float yaw = MathF.Atan2(look.Z, look.X);
             look = new Vector3(MathF.Cos(tilt) * MathF.Cos(yaw), MathF.Sin(tilt), MathF.Cos(tilt) * MathF.Sin(yaw));
         }
+        // Under cover the view glides to the eyes and looks the way the player does.
+        if (_firstView > 0f) look = Vector3.Normalize(Vector3.Lerp(look, _player.LookDirection, FirstViewEased));
         return look;
     }
 
