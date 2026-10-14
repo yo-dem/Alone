@@ -418,14 +418,18 @@ public sealed partial class Game
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
     private const float FirstViewLow = -0.98f, FirstViewLowAxe = -0.5f;
     // The sword is long: smaller through the eyes, lower and farther aside, its point in sight.
-    private const float FirstViewSword = 0.8f, FirstViewLowSword = -0.8f, FirstViewSwordAside = 0.36f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
+    private const float FirstViewSword = 0.8f, FirstViewLowSword = -0.62f, FirstViewSwordAside = 0.2f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
 
     /// <summary>
     /// Where what is held goes through the eyes, placed and swung as Minecraft does a tool in the
-    /// first person: low on the right, upright and leaning, its flat side half turned to the eye;
-    /// a swing brings it down toward the middle of the screen and back (the numbers of its
-    /// ItemInHandRenderer, as tried on 13 October 2026). The lantern hangs upright, low on the right.
+    /// first person: low on the right, leaning, its flat side half turned to the eye; a swing brings
+    /// it down toward the middle of the screen and back (the numbers of its ItemInHandRenderer, as
+    /// tried on 13 October 2026). Then leaning as the character holds it from behind (the user's
+    /// wish of 15 October 2026, "mantenere continuità tra versione terza persona e prima"): the
+    /// sword out to the right (<see cref="SwordLeanOut"/>), the axe out and down (<see cref="AxeLeanOut"/>,
+    /// <see cref="AxeLeanDown"/>). (Taking the hand's very pose from behind was tried: seen from the
+    /// eyes the tools pointed away, foreshortened.)
     /// </summary>
     private Matrix4x4 HeldThroughEyes(StaticModel held)
     {
@@ -436,12 +440,17 @@ public sealed partial class Game
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
         float low = held == _axe ? FirstViewLowAxe : held == _sword ? FirstViewLowSword : FirstViewLow;
         if (held == _sword) size *= FirstViewSword;
+        var lean = held == _sword ? Matrix4x4.CreateRotationZ(-SwordLeanOut)
+            : held == _axe ? Matrix4x4.CreateRotationZ(-AxeLeanOut) * Matrix4x4.CreateRotationX(-AxeLeanDown) : Matrix4x4.Identity;
         var offset = new Vector3((held == _sword ? FirstViewSwordAside : 0.56f) - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
             * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
-            * Matrix4x4.CreateTranslation(offset + HeldSway) * _viewWorld;
+            * lean * Matrix4x4.CreateTranslation(offset + HeldSway) * _viewWorld;
     }
+
+    // How the sword and the axe lean through the eyes, as from behind (radians: out to the right, down ahead).
+    private const float SwordLeanOut = 0.45f, AxeLeanOut = 0.55f, AxeLeanDown = 0.45f;
 
     /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>
     private Matrix4x4 LanternThroughEyes()

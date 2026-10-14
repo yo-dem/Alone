@@ -1006,9 +1006,9 @@ public sealed partial class Game : IDisposable
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>Where the tool in the right hand goes: on the bone of the hand (the pickaxe and the axe turned round, point and blade ahead).</summary>
-    private Matrix4x4 HeldPlaced(Vector3 feet)
+    private Matrix4x4 HeldPlaced(Vector3 feet, bool shrink = true)
     {
-        float size = StowSize;
+        float size = shrink ? StowSize : 1f;
         // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
         var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
         return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);

@@ -346,7 +346,9 @@ non si ricava dal codice.
   lanterna nella mano sinistra insieme all'attrezzo, anche in prima persona; tasti 4 stella, 5 pioggia, 6 neve,
   7 volo. Da giudicare. Poi: in terza persona lanterna e piccone un poco più alti (quasi
   sfioravano terra); in prima persona lanterna e piccone molto più bassi, se ne vede il minimo, in continuità con la
-  terza persona; spada più grande. Resta il passo 3: posare i blocchi (spigoli chiari del posto dove andrà), **attrezzi che
+  terza persona; spada più grande. Poi: "non ci siamo... continuità tra terza persona e prima": in prima
+  persona la spada ora pende verso l'esterno come in terza, l'ascia verso l'esterno e in basso (interpretazione
+  mia, da giudicare). Resta il passo 3: posare i blocchi (spigoli chiari del posto dove andrà), **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei
