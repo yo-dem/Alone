@@ -877,6 +877,18 @@ static class Checks
         // A block set where a slab lies takes its place.
         Require(blocks.Add(at, Resource.Stone) && blocks.At(at) == Resource.Stone && blocks.FormAt(at).Shape == BlockShape.Cube, "un blocco non prende il posto del pavimento");
         blocks.Remove(at);
+        // Through the eyes the blow goes along the view: down at the floor ahead, that block alone;
+        // level at a wall, the block looked at and the other at the height of the body.
+        blocks.Add(at, Resource.Stone);
+        blocks.Add(upper, Resource.Stone);
+        var eyes = feet + new Vector3(0f, 1.02f, 0f);
+        var sighted = facing with { Eye = eyes, Sighted = true };
+        Require(hands.AimedPair(sighted with { Look = Vector3.Normalize(new Vector3(1f, 0f, 0f)) }) is { Hit.Block: var looked, Partner: { } other2 } && looked == upper && other2 == at, "guardando la parete dagli occhi non si prende la coppia");
+        blocks.Remove(upper);
+        var down = Vector3.Normalize(new Vector3(at.X + 0.5f, at.Top, at.Z + 0.5f) - eyes);
+        Require(hands.AimedPair(sighted with { Look = down, Pitch = MathF.Asin(down.Y) }) is { Hit.Block: var floor, Partner: null } && floor == at, "guardando il pavimento davanti dagli occhi non si prende quel blocco da solo");
+        Require(hands.AimedPair(sighted with { Look = Vector3.Normalize(new Vector3(0f, -1f, 1f)) }) is null, "dagli occhi si colpisce un blocco che non si guarda");
+        blocks.Remove(at);
 
         // The cubes lying about fly into the bag of who stands by them.
         var bag = new Inventory();

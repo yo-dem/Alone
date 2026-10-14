@@ -8,9 +8,10 @@ namespace Alone;
 /// What eating needs to know each frame: where the player stands, whether the game is being
 /// played, the clock, and where the hand that takes the food and the mouth are; and for a blow of
 /// the pickaxe, where it comes from and which way it goes (and how high the player looks, in
-/// radians: it picks the row of blocks, see <see cref="Interaction.FacingBlock"/>).
+/// radians: see <see cref="Interaction.FacingBlock"/>); <paramref name="Sighted"/> through the
+/// eyes, where the blow goes exactly along the view (the cross in the middle of the screen).
 /// </summary>
-public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vector3 Hand, Vector3 Mouth, Vector3 Eye = default, Vector3 Look = default, float Pitch = 0f);
+public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vector3 Hand, Vector3 Mouth, Vector3 Eye = default, Vector3 Look = default, float Pitch = 0f, bool Sighted = false);
 
 /// <summary>
 /// Eating: the left button on a fruit within <see cref="Reach"/> starts it. The fruit is taken from
@@ -115,18 +116,22 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// </summary>
     public BlockPos? PartnerOf(in Hands hands, BlockPos block)
     {
-        if (hands.Pitch < DigDown || hands.Pitch > DigUp || blocks.Column(block.X, block.Z) is not { } column) return null;
+        if (!DiggingAhead(hands) || blocks.Column(block.X, block.Z) is not { } column) return null;
         float low = hands.Feet.Y + BodyRows[0], high = hands.Feet.Y + BodyRows[^1];
         BlockPos? best = null;
-        Span<Box> boxes = stackalloc Box[2];
+        if (!InBand(block)) return null; // (a block over the head, or the floor: alone)
+        bool InBand(BlockPos at)
+        {
+            Span<Box> boxes = stackalloc Box[2];
+            bool inBand = false;
+            for (int i = 0, count = blocks.BoxesOf(at, boxes); i < count; i++) inBand |= boxes[i].Max.Y > low && boxes[i].Min.Y < high;
+            return inBand;
+        }
         foreach (int y in column)
         {
             var other = block with { Y = y };
             if (y == block.Y || blocks.FormAt(other).Shape == BlockShape.Floor) continue;
-            int count = blocks.BoxesOf(other, boxes);
-            bool inBand = false;
-            for (int i = 0; i < count; i++) inBand |= boxes[i].Max.Y > low && boxes[i].Min.Y < high;
-            if (inBand && (best is null || Math.Abs(y - block.Y) < Math.Abs(best.Value.Y - block.Y))) best = other;
+            if (InBand(other) && (best is null || Math.Abs(y - block.Y) < Math.Abs(best.Value.Y - block.Y))) best = other;
         }
         return best;
     }
@@ -195,6 +200,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// </summary>
     public BlockHit? FacingBlock(in Hands hands)
     {
+        if (hands.Sighted) return SightedBlock(hands);
         Vector3 feet = hands.Feet;
         if (hands.Pitch < DigDown) return blocks.Raycast(feet + new Vector3(0f, LowRow, 0f), -Vector3.UnitY, LowRow + UnderReach);
         if (hands.Pitch > DigUp) return blocks.Raycast(feet + new Vector3(0f, OverFrom, 0f), Vector3.UnitY, OverReach);
@@ -208,6 +214,31 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
                 best = hit;
         return best;
     }
+
+    // Through the eyes: how far the blow reaches along the view (from the eyes).
+    public const float SightReach = 3f;
+
+    /// <summary>
+    /// Through the eyes the blow goes exactly along the view, as in Minecraft (the user's wish,
+    /// 14 October 2026: "la crocetta deve seguire perfettamente la mia vista... deve permettere di
+    /// colpire anche il pavimento che ho davanti"): the block the cross in the middle of the screen
+    /// is on, within <see cref="SightReach"/>, not behind the ground.
+    /// </summary>
+    private BlockHit? SightedBlock(in Hands hands)
+    {
+        float limit = SightReach;
+        if (terrain.Raycast(hands.Eye, hands.Look, limit, out var ground)) limit = Vector3.Distance(hands.Eye, ground) + 0.05f;
+        return blocks.Raycast(hands.Eye, hands.Look, limit);
+    }
+
+    /// <summary>
+    /// Whether a blow from here digs ahead (two blocks at once, a slab left on the floor): from
+    /// behind, unless looking nearly straight down or up; through the eyes, when it lands on the
+    /// side of a block (not on a floor or a ceiling).
+    /// </summary>
+    private bool DiggingAhead(in Hands hands) => hands.Sighted
+        ? SightedBlock(hands) is { } hit && MathF.Abs(hit.Normal.Y) < 0.5f
+        : hands.Pitch >= DigDown && hands.Pitch <= DigUp;
 
     private Hands _hands;
     private GroundFruit? _eating;
@@ -337,7 +368,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             // gone, and so does a paving slab. One that stood on the ground leaves a slab there.
             var at = block!.Value.Block;
             var partner = PartnerOf(hands, at);
-            bool ahead = hands.Pitch >= DigDown && hands.Pitch <= DigUp; // (a shaft, down or up, is not paved)
+            bool ahead = DiggingAhead(hands); // (a shaft, down or up, is not paved)
             // (The lower first: the slab goes where it stood.)
             if (partner is { } other && other.Y < at.Y) (at, partner) = (other, at);
             Break(at);

@@ -927,7 +927,7 @@ public sealed partial class Game : IDisposable
         float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
         look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
         Vector3 chestAt = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f);
-        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch);
+        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
         return new(_player.Position, playing, _time, hand, mouth, chestAt, look, _player.Pitch);
     }
 

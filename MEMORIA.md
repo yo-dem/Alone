@@ -308,6 +308,12 @@ non si ricava dal codice.
   Giudizio: **"molto meglio"**. Poi: uscendo si torna in terza persona **alla stessa velocità con cui si entra**
   (fatto), e **via gli spigoli illuminati: al loro posto una crocetta che indica dove si colpisce** (fatto: al
   centro della faccia colpita, in prima e in terza persona). Da giudicare.
+  Poi: blocchi "con le texture che vibrano" nello scavo (causa probabile, non vista in movimento: le facce del
+  terreno nascosto sotto il pinnacolo sullo stesso piano della roccia; ora la roccia sta 4 mm più in fuori);
+  **la crocetta deve seguire perfettamente la vista e permettere di colpire il pavimento davanti** (fatto: in
+  prima persona si colpisce esattamente il blocco sotto la crocetta, al centro dello schermo; sulle pareti
+  restano i due blocchi insieme, il pavimento da solo); **il piccone in prima persona era troppo alto** (più
+  basso, si vede meno manico). In terza persona resta lo scavo davanti senza mira. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

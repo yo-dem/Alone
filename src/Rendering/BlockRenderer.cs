@@ -386,6 +386,8 @@ public sealed unsafe class BlockRenderer : IDisposable
     private static readonly Vector3 RockDark = new(0.30f, 0.23f, 0.36f), RockLight = new(0.46f, 0.35f, 0.50f);
 
     /// <summary>A natural block's visible faces (the spires' rock, a vein, glowstone), each a grid of little shaded squares.</summary>
+    private const float NaturalLift = 0.004f; // (metres: see Block)
+
     private static void Block(BlockMesh m, BlockPos p, Resource? vein, Func<int, int, bool> visible, int? glowstone = null)
     {
         var center = p.Center;
@@ -398,7 +400,10 @@ public sealed unsafe class BlockRenderer : IDisposable
         {
             if (!visible(f, 0) && !visible(f, 1)) continue;
             var (n, u, v) = Faces[f];
-            var corner = center + n * half - u * half - v * half;
+            // (A hair outward: a spire's lowest blocks go down under the terrain's top, and where a
+            // dug neighbour's ground is lower the terrain's half-metre step face lies in the very
+            // plane of the rock's face; the two fought for the pixels, "texture che vibrano".)
+            var corner = center + n * (half + NaturalLift) - u * half - v * half;
             for (int j = 0; j < grid; j++)
             for (int i = 0; i < grid; i++)
             {
@@ -408,10 +413,12 @@ public sealed unsafe class BlockRenderer : IDisposable
                 var (color, emissive) = glowstone is { } glow ? Glowstone(Blocks.GlowstoneColors[glow], i, j, f, p)
                     : vein is { } ore ? Vein(ore, rock, Hash(p.X * 5 + f * 97 + i * 31, p.Y * 19 + j * 43, p.Z * 3 + i * 7 + j), h)
                     : (rock, 0f);
-                var a = corner + u * (i * size) + v * (j * size);
-                var b = a + u * size;
-                var c = b + v * size;
-                var d = a + v * size;
+                // (The face is as much wider at its rim, or a gap would open along a jutting edge.)
+                float Along(int k) => k == 0 ? -NaturalLift : k == grid ? Blocks.Size + NaturalLift : k * size;
+                var a = corner + u * Along(i) + v * Along(j);
+                var b = corner + u * Along(i + 1) + v * Along(j);
+                var c = corner + u * Along(i + 1) + v * Along(j + 1);
+                var d = corner + u * Along(i) + v * Along(j + 1);
                 m.Triangle(a, b, c, color, emissive);
                 m.Triangle(a, c, d, color, emissive);
             }
