@@ -305,6 +305,9 @@ non si ricava dal codice.
   persona, "come minecraft"**, e fuori **torna in terza persona in pochi secondi** (fatto: 0,5 s per entrare,
   2,5 s dopo l'ultimo momento al coperto per uscire; attrezzo in basso a destra disegnato sopra le pareti, colpi
   rapidi; nessuna crocetta perché non si mira). La prima persona come vista a scelta resta esclusa. Da giudicare.
+  Giudizio: **"molto meglio"**. Poi: uscendo si torna in terza persona **alla stessa velocità con cui si entra**
+  (fatto), e **via gli spigoli illuminati: al loro posto una crocetta che indica dove si colpisce** (fatto: al
+  centro della faccia colpita, in prima e in terza persona). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

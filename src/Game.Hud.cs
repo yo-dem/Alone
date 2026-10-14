@@ -92,6 +92,20 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
+        // Where the blow lands: a small cross on the middle of the face struck (in place of the
+        // bright edges, 14 October 2026: the user's wish).
+        if (_strikeMark is { } mark && Vector4.Transform(new Vector4(mark, 1f), _viewProjection) is { W: > 0.1f } at)
+        {
+            float cx = MathF.Round((at.X / at.W * 0.5f + 0.5f) * width), cy = MathF.Round((0.5f - at.Y / at.W * 0.5f) * height);
+            float arm = 5 * s, thick = Math.Max(2, s);
+            var shade = new Vector4(0.08f, 0.05f, 0.14f, 0.6f);
+            var cross = new Vector4(1f, 1f, 1f, 0.9f);
+            _hud.Rect(cx - arm - 1, cy - thick / 2f - 1, 2 * arm + 2, thick + 2, shade);
+            _hud.Rect(cx - thick / 2f - 1, cy - arm - 1, thick + 2, 2 * arm + 2, shade);
+            _hud.Rect(cx - arm, cy - thick / 2f, 2 * arm, thick, cross);
+            _hud.Rect(cx - thick / 2f, cy - arm, thick, 2 * arm, cross);
+        }
+
         // The tree or the block being broken: a small bar floating by the trunk, or on the block (a little
         // under its middle), emptying blow by blow.
         if (_hands.Breaking is { } felling)

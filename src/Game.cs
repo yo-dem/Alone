@@ -75,7 +75,7 @@ public sealed partial class Game : IDisposable
     // (The user's wish, 14 October 2026; the first person as a view to choose stays out.)
     private float _firstView; // 0 behind the character, 1 at its eyes
     private double _coveredAt = double.NegativeInfinity;
-    private const float FirstViewSeconds = 0.5f, FirstViewHold = 2.5f, CoverCeiling = 3f;
+    private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
     private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
     private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
     private const float MineSwing = 0.3f; // (seconds a swing through the eyes: six of Minecraft's ticks)
@@ -181,7 +181,6 @@ public sealed partial class Game : IDisposable
     private static readonly double AutoSwapAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_SWAP"),
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
-    private BlockMark _blockMark = null!;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
@@ -356,7 +355,6 @@ public sealed partial class Game : IDisposable
         _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
-        _blockMark = new BlockMark(_gl);
         _rain = new RainRenderer(_gl);
         _snow = new SnowRenderer(_gl);
         _post = new PostProcess(_gl);
@@ -870,6 +868,7 @@ public sealed partial class Game : IDisposable
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         var pair = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedPair(HandsNow(playing)) : null;
         (_aimedBlock, _aimedPartner) = (pair?.Hit, pair?.Partner);
+        _strikeMark = pair is { } struck ? StrikeMark(struck.Hit, struck.Partner) : null;
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -1022,8 +1021,21 @@ public sealed partial class Game : IDisposable
     // The sword's blade is across half-way through each of its blows, which are quicker than the
     // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
     private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
-    private BlockHit? _aimedBlock; // the block the next blow would land on (BlockMark shows its edges)
+    private BlockHit? _aimedBlock; // the block the next blow would land on
     private BlockPos? _aimedPartner; // and the one broken with it
+    private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): the middle of the face struck
+
+    /// <summary>The middle of the face the blow lands on, across the two blocks broken together.</summary>
+    private Vector3 StrikeMark(BlockHit hit, BlockPos? partner)
+    {
+        Span<Box> boxes = stackalloc Box[2];
+        var box = hit.Box;
+        if (partner is { } other)
+            for (int i = 0, count = _blocks.BoxesOf(other, boxes); i < count; i++)
+                box = new Box(Vector3.Min(box.Min, boxes[i].Min), Vector3.Max(box.Max, boxes[i].Max));
+        Vector3 middle = (box.Min + box.Max) / 2, half = (box.Max - box.Min) / 2;
+        return middle + hit.Normal * Vector3.Dot(Vector3.Abs(hit.Normal), half);
+    }
 
     private void ShowInventory()
     {
@@ -1295,7 +1307,6 @@ public sealed partial class Game : IDisposable
         _groundMap?.Dispose();
         _cloudNoise?.Dispose();
         _motes?.Dispose();
-        _blockMark?.Dispose();
         _rain?.Dispose();
         _snow?.Dispose();
         _post?.Dispose();
