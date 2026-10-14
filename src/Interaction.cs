@@ -7,9 +7,10 @@ namespace Alone;
 /// <summary>
 /// What eating needs to know each frame: where the player stands, whether the game is being
 /// played, the clock, and where the hand that takes the food and the mouth are; and for a blow of
-/// the pickaxe, where it comes from and which way it goes.
+/// the pickaxe, where it comes from and which way it goes (and how high the player looks, in
+/// radians: it picks the row of blocks, see <see cref="Interaction.FacingBlock"/>).
 /// </summary>
-public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vector3 Hand, Vector3 Mouth, Vector3 Eye = default, Vector3 Look = default);
+public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vector3 Hand, Vector3 Mouth, Vector3 Eye = default, Vector3 Look = default, float Pitch = 0f);
 
 /// <summary>
 /// Eating: the left button on a fruit within <see cref="Reach"/> starts it. The fruit is taken from
@@ -71,9 +72,14 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     // than LockSeconds ago) they land on it wherever the player turns the view, which then only
     // shows the character from the side; it is let go by stopping, or by walking out of its reach.
     private const float AssistReach = 2.2f, LockReach = 2.8f;
-    // (For blocks: how far from the line of the blow the rays are fanned, in radians, and how many to a ring.)
-    private static readonly float[] BlockAssistRings = [0.06f, 0.12f, 0.2f, 0.3f, 0.42f];
-    private const int BlockAssistRays = 8;
+    // Blocks are not aimed at (FacingBlock): the view's height picks the row, below RowDown the
+    // block under the feet, above RowUp the one over the head, and in between the row at the
+    // feet or, from RowHigh, the one at the head. FacingReach: how far ahead of the middle of the
+    // body (the next column, also across a corner).
+    public const float RowDown = -0.7f, RowHigh = 0.1f, RowUp = 0.6f;
+    private const float FacingReach = 1.3f;
+    private const float LowRow = 0.25f, HighRow = 1.25f; // (over the feet: where the rays ahead go)
+    private const float UnderReach = 0.7f, OverFrom = 1f, OverReach = 1.6f;
     private const double LockSeconds = 1.2;
     private static readonly float AssistAngle = MathF.Cos(100f * MathF.PI / 180f);
     private readonly List<TreeInstance> _nearTrees = new();
@@ -91,10 +97,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// <summary>The tree a blow from here would land on (straight ahead, or the one the aim is helped to), if any: the character turns to it.</summary>
     public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
 
-    /// <summary>
-    /// The block a blow from here would land on: it is shown a little brighter, so that the
-    /// block to break can be chosen by turning the view.
-    /// </summary>
+    /// <summary>The block a blow from here would land on (<see cref="FacingBlock"/>): it is shown brighter.</summary>
     public BlockHit? AimedBlock(in Hands hands)
     {
         if (!hands.Active || hands.Look == default) return null;
@@ -105,10 +108,11 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     public bool CanStrike(in Hands hands, Weapon tool) => hands.Active && hands.Look != default && Breaks(tool) && (Target(hands, out BlockHit? block) is not null || block is not null);
 
     /// <summary>
-    /// What a blow from here lands on, straight ahead within <see cref="StrikeReach"/> (not
-    /// through the ground), whatever the tool: the tree or the block met first, or else a tree
-    /// near enough beside the line of the blow (the aim is helped: trees are thin enough to miss).
-    /// Either the tree is returned or the block is given.
+    /// What a blow from here lands on, whatever the tool: a tree straight ahead within
+    /// <see cref="StrikeReach"/> (not through the ground) and nearer than the block before the
+    /// character (<see cref="FacingBlock"/>), or that block, or else a tree near enough beside the
+    /// line of the blow (the aim is helped: trees are thin enough to miss). Either the tree is
+    /// returned or the block is given.
     /// </summary>
     private (TreeInstance Tree, TreeModels.Yield Yield, float Distance)? Target(in Hands hands, out BlockHit? block)
     {
@@ -125,34 +129,14 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         }
         float limit = StrikeReach;
         if (terrain.Raycast(eye, look, limit, out var ground)) limit = Vector3.Distance(eye, ground) + 0.3f;
-        block = blocks.Raycast(eye, look, limit);
-        if (block is { } near) limit = near.Distance;
+        block = FacingBlock(hands);
+        if (block is { } near) limit = MathF.Min(limit, new Vector2(near.Point.X - eye.X, near.Point.Z - eye.Z).Length());
         if (trees.Pick(eye, look, limit) is { } ahead)
         {
             block = null;
             return ahead;
         }
         if (block is not null) return null;
-        // The aim is helped to a block too: with none straight ahead, the one nearest to the line
-        // of the blow (rays fanned out round it, the narrowest ring first), not one behind the ground.
-        Vector3 side = Vector3.Cross(look, Vector3.UnitY);
-        side = side.LengthSquared() > 1e-4f ? Vector3.Normalize(side) : Vector3.UnitX;
-        Vector3 over = Vector3.Cross(side, look);
-        foreach (float ring in BlockAssistRings)
-        {
-            BlockHit? found = null;
-            for (int i = 0; i < BlockAssistRays; i++)
-            {
-                float turn = (i + 0.5f * (ring > 0.2f ? 1f : 0f)) * MathF.Tau / BlockAssistRays;
-                Vector3 to = Vector3.Normalize(look * MathF.Cos(ring) + (side * MathF.Cos(turn) + over * MathF.Sin(turn)) * MathF.Sin(ring));
-                if (blocks.Raycast(eye, to, StrikeReach) is { } met && (found is null || met.Distance < found.Value.Distance)
-                    && !(terrain.Raycast(eye, to, met.Distance, out var bank) && Vector3.Distance(eye, bank) < met.Distance - 0.3f))
-                    found = met;
-            }
-            if (found is null) continue;
-            block = found;
-            return null;
-        }
         var flat = new Vector2(look.X, look.Z);
         if (flat.LengthSquared() < 1e-6f) return null;
         flat = Vector2.Normalize(flat);
@@ -171,6 +155,26 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             best = (tree, yield, MathF.Max(gap, 0.3f));
         }
         return best;
+    }
+
+    /// <summary>
+    /// The block a blow lands on: no aiming, the one next to the character the way the player
+    /// faces (as in Dragon Quest Builders), in the row the height of the view picks (<see cref="RowDown"/>,
+    /// <see cref="RowHigh"/>, <see cref="RowUp"/>): under the feet, at the feet, at the head, over
+    /// the head. Ahead, with the row picked open, the other row is taken. To break another block
+    /// the player turns or takes a step; inside a dug spire it works as it does in the open.
+    /// </summary>
+    public BlockHit? FacingBlock(in Hands hands)
+    {
+        Vector3 feet = hands.Feet;
+        if (hands.Pitch < RowDown) return blocks.Raycast(feet + new Vector3(0f, LowRow, 0f), -Vector3.UnitY, LowRow + UnderReach);
+        if (hands.Pitch > RowUp) return blocks.Raycast(feet + new Vector3(0f, OverFrom, 0f), Vector3.UnitY, OverReach);
+        var flat = new Vector3(hands.Look.X, 0f, hands.Look.Z);
+        if (flat.LengthSquared() < 1e-6f) return null;
+        flat = Vector3.Normalize(flat);
+        bool high = hands.Pitch > RowHigh;
+        BlockHit? Row(float over) => blocks.Raycast(feet + new Vector3(0f, over, 0f), flat, FacingReach);
+        return Row(high ? HighRow : LowRow) ?? Row(high ? LowRow : HighRow);
     }
 
     private Hands _hands;

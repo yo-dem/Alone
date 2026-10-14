@@ -24,6 +24,7 @@ public sealed partial class Game : IDisposable
     private Shader _terrainShader = null!;
     private Shader _objectShader = null!;
     private Shader _blockShader = null!;
+    private Shader _blockCutShader = null!; // (in a dug spire: the blocks between camera and character cut away)
     private BlockAtlas _blockAtlas = null!;
     private Shader _cubeShader = null!;
     private Shader _grassShader = null!;
@@ -68,18 +69,11 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
-    // Over the shoulder: with something that breaks in the hand and a block in reach, the camera
-    // moves to the right of the character and a little nearer, and looks past it at what is ahead
-    // (not at the character): the middle of the screen is then free, and the block there, if the
-    // character can reach it, is the one a blow lands on (it shows a little brighter). The camera
-    // goes back behind ShoulderHold after the last moment a block was in reach.
-    private float _shoulder; // 0 behind the character, 1 over its shoulder
-    private double _blockNearAt = double.NegativeInfinity;
-    private const float ShoulderSeconds = 0.35f, ShoulderHold = 1.2f;
-    private const float ShoulderSide = 0.75f; // (metres to the right)
-    private const float ShoulderZoom = 0.8f;  // (of the usual distance)
-    private const float ShoulderAhead = 2.5f; // (metres ahead of the character, at the height of the chest: where the view aims)
-    private float ShoulderEased => _shoulder * _shoulder * (3f - 2f * _shoulder);
+    // In a dug spire (rock over the character's head, within EnclosedCeiling of the chest) the
+    // camera goes through the blocks (CatCameraEye), easing in and out over EnclosedSeconds; with
+    // the eye inside the rock the screen darkens round the character (RockWindow) over RockShadeSeconds.
+    private float _enclosed, _rockShade;
+    private const float EnclosedCeiling = 4f, EnclosedSeconds = 0.4f, RockShadeSeconds = 0.15f;
     private Vector3 CameraRight
     {
         get
@@ -179,6 +173,7 @@ public sealed partial class Game : IDisposable
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
     private BlockMark _blockMark = null!;
+    private RockWindow _rockWindow = null!;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
@@ -300,6 +295,7 @@ public sealed partial class Game : IDisposable
         _groundHay = new GroundHayTexture(_gl);
         _objectShader = new Shader(_gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
         _blockShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
+        _blockCutShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockCutFragment);
         _blockAtlas = new BlockAtlas(_gl);
         _cubeShader = new Shader(_gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         _grassShader = new Shader(_gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
@@ -354,6 +350,7 @@ public sealed partial class Game : IDisposable
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _blockMark = new BlockMark(_gl);
+        _rockWindow = new RockWindow(_gl);
         _rain = new RainRenderer(_gl);
         _snow = new SnowRenderer(_gl);
         _post = new PostProcess(_gl);
@@ -604,7 +601,7 @@ public sealed partial class Game : IDisposable
     private void PlaceTestSpire()
     {
         if (!TestSpire) return;
-        var start = SpawnAt ?? FindSpawn();
+        var start = FindSpawn(); // (the default start, also when ALONE_POS puts the player elsewhere)
         for (int k = 0; k < 8; k++)
         {
             float a = k * MathF.Tau / 8f;
@@ -735,11 +732,9 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        // A block in reach, in the middle of the screen or straight before the chest: over the shoulder.
-        bool breaker = playing && Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
-        if (breaker && (_aimedBlock is not null || _hands.AimedBlock(HandsNow(playing, chest: true)) is not null)) _blockNearAt = _time;
-        bool over = breaker && _time - _blockNearAt < ShoulderHold && _time >= _blockNearAt;
-        _shoulder = Math.Clamp(_shoulder + (over ? dt : -dt) / ShoulderSeconds, 0f, 1f);
+        bool roofed = !_player.Flying && _blocks.Raycast(_player.Position + new Vector3(0f, 0.8f, 0f), Vector3.UnitY, EnclosedCeiling) is not null;
+        _enclosed = Math.Clamp(_enclosed + (roofed ? dt : -dt) / EnclosedSeconds, 0f, 1f);
+        _rockShade = Math.Clamp(_rockShade + (_enclosed > 0f && _blocks.Inside(ViewEye()) ? dt : -dt) / RockShadeSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -782,7 +777,9 @@ public sealed partial class Game : IDisposable
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
         bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
-        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing)) ?? _aimedBlock?.Block.Center : null; // (or the block)
+        // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
+        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing))
+            ?? (_aimedBlock is { } ahead && new Vector2(ahead.Point.X - _player.Position.X, ahead.Point.Z - _player.Position.Z).Length() > 0.4f ? ahead.Block.Center : null) : null;
         if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
@@ -909,8 +906,7 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
-    /// <param name="chest">The blow from the chest the way the player looks, even with the camera over the shoulder.</param>
-    private Hands HandsNow(bool playing, bool chest = false)
+    private Hands HandsNow(bool playing)
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
@@ -921,14 +917,7 @@ public sealed partial class Game : IDisposable
         float rise = Math.Clamp(look.Y, -0.25f, 0.7f);
         look = Vector3.Normalize(look with { Y = 0f }) * MathF.Sqrt(1f - rise * rise) + new Vector3(0f, rise, 0f);
         Vector3 chestAt = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f);
-        if (_shoulder > 0f && !chest)
-        {
-            // Over the shoulder the blow goes where the middle of the screen is: along the view,
-            // from the point of it abreast of the character (nothing between camera and character counts).
-            Vector3 eye = ViewEye(), view = ViewLook(eye);
-            return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(chestAt - eye, view)), view);
-        }
-        return new(_player.Position, playing, _time, hand, mouth, chestAt, look);
+        return new(_player.Position, playing, _time, hand, mouth, chestAt, look, _player.Pitch);
     }
 
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
@@ -1318,6 +1307,8 @@ public sealed partial class Game : IDisposable
         _groundHay?.Dispose();
         _objectShader?.Dispose();
         _blockShader?.Dispose();
+        _blockCutShader?.Dispose();
+        _rockWindow?.Dispose();
         _blockAtlas?.Dispose();
         _grassShader?.Dispose();
         _treeShader?.Dispose();

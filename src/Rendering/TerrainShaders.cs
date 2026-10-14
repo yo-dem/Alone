@@ -1763,6 +1763,9 @@ public static class TerrainShaders
         }
         """;
 
+    /// <summary>The blocks in a dug spire (<see cref="BlockFragment"/> with the cut; apart, since a discard costs the early depth test).</summary>
+    public static readonly string BlockCutFragment = BlockFragment.Replace("#version 330 core\n", "#version 330 core\n#define BLOCK_CUT\n");
+
     /// <summary>
     /// The blocks, lit like every object: the material's picture (colour, and glow in alpha) where
     /// the vertex names one, crisp texel by texel up close.
@@ -1776,11 +1779,35 @@ public static class TerrainShaders
         in vec3 vPicture;
 
         uniform sampler2DArray uBlockAtlas;
+        // The cut: what stands between the camera (uCutEye) and the character's chest (uCutAt),
+        // within uCutRadius of that line and over uCutFloor, is not drawn; the box uKeepMin..uKeepMax
+        // (the block a blow would land on) always is.
+        uniform vec3 uCutEye;
+        uniform vec3 uCutAt;
+        uniform float uCutFloor;
+        uniform float uCutRadius;
+        uniform vec3 uKeepMin;
+        uniform vec3 uKeepMax;
 
         out vec4 FragColor;
 
         void main()
         {
+        #ifdef BLOCK_CUT
+            if (vWorldPos.y > uCutFloor)
+            {
+                vec3 d = uCutAt - uCutEye;
+                float t = dot(vWorldPos - uCutEye, d) / max(dot(d, d), 1e-4);
+                bool kept = all(greaterThan(vWorldPos, uKeepMin - 0.01)) && all(lessThan(vWorldPos, uKeepMax + 0.01));
+                if (t > 0.0 && t < 1.0 && !kept && length(vWorldPos - uCutEye - d * t) < uCutRadius) discard;
+            }
+            // (Seen from inside the rock, the back faces are drawn too: flat and dark.)
+            if (!gl_FrontFacing)
+            {
+                FragColor = vec4(0.025, 0.015, 0.04, 1.0);
+                return;
+            }
+        #endif
             vec3 n = normalize(vNormal);
             vec3 base = vColor;
             float glow = vEmissive;

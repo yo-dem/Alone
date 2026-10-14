@@ -272,6 +272,15 @@ non si ricava dal codice.
   `dotnet build tests/Alone.Checks -o <cartella> -p:UseAppHost=false`). Da giudicare. È il quarto tentativo
   sul modo di scegliere il blocco: se non va, proporre la scelta automatica del blocco davanti, senza mira.
 
+- 14 ottobre 2026: "il sistema di rottura dei blocchi è davvero poco intuitivo e quasi inutilizzabile", dentro
+  un pinnacolo scavato "non riesco a selezionare cosa picconare"; ha chiesto idee "anche stravolgendo il metodo"
+  e un pinnacolo di prova vicino alla partenza (fatto: `ALONE_TEST_SPIRE=0` lo toglie). Fra le idee ha scelto
+  **"A + C"**: **niente mira**, il colpo cade sul blocco accanto al personaggio nella direzione in cui guarda,
+  e l'altezza della visuale sceglie la fila (sotto i piedi, ai piedi, alla testa, sopra la testa), come in
+  Dragon Quest Builders; **in un pinnacolo scavato la telecamera passa attraverso la roccia**, i blocchi fra
+  telecamera e personaggio spariscono e, con l'occhio nella roccia, tutto è scuro tranne una finestra rotonda
+  sul personaggio. Via la telecamera sopra la spalla e il puntino. Scartate per ora: lo scavo camminando (la
+  "trivella", da aggiungere solo se blocco per blocco è lento) e il colpo ad area. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

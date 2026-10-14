@@ -241,10 +241,15 @@ public sealed partial class Game
         // What the player built (and the rock spires): crystal blocks glow steadily.
         // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)
         var inView = new Frustum(view * projection);
-        SetWorldUniforms(_blockShader, view * projection, eye, atmosphere, time);
+        // (In a dug spire, with the cut: see SetBlockCut.)
+        var blockShader = _enclosed > 0f ? _blockCutShader : _blockShader;
+        SetWorldUniforms(blockShader, view * projection, eye, atmosphere, time);
         _blockAtlas.Bind();
-        _blockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+        blockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+        if (blockShader == _blockCutShader) SetBlockCut(eye);
+        if (_rockShade > 0f) _gl.Disable(EnableCap.CullFace);
         _blockRenderer.Draw(inView);
+        if (_rockShade > 0f) _gl.Enable(EnableCap.CullFace);
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
         _blockRenderer.DrawFar(_blocks, inView);
@@ -344,6 +349,20 @@ public sealed partial class Game
             _blockMark.Draw(view * projection, boxes[.._blocks.BoxesOf(aimed.Block, boxes)], BlockMarkGain);
         }
 
+        // The camera in the rock: dark round a window onto the character.
+        if (_rockShade > 0f)
+        {
+            Vector3 chest = _player.VisualPosition + new Vector3(0f, BlockCutChest, 0f);
+            var middle = Vector4.Transform(new Vector4(chest, 1f), view * projection);
+            var rim = Vector4.Transform(new Vector4(chest + CameraRight * RockWindowRadius, 1f), view * projection);
+            if (middle.W > 0.05f && rim.W > 0.05f)
+            {
+                var at = new Vector2(middle.X, middle.Y) / middle.W;
+                float aspect = _post.SceneWidth / (float)_post.SceneHeight;
+                _rockWindow.Draw(_blocks, _player.Position, eye, view * projection, depthUnit: 4, at, MathF.Abs(rim.X / rim.W - at.X) * aspect, aspect, _rockShade);
+            }
+        }
+
         _profiler.Section("pulviscolo+pioggia");
         float heightAboveGround = eye.Y - _ground.Height(eye.X, eye.Z, eye.Y);
         float pointScale = _post.SceneHeight / (2f * MathF.Tan(FieldOfView / 2));
@@ -369,7 +388,7 @@ public sealed partial class Game
         SaveScreenshot(size.X, size.Y);
     }
 
-    /// <summary>Where the world is seen from: behind the character (or over its shoulder: see _shoulder).</summary>
+    /// <summary>Where the world is seen from: behind the character.</summary>
     private Vector3 ViewEye() => CatCameraEye();
 
     /// <summary>
@@ -378,18 +397,11 @@ public sealed partial class Game
     /// and the view itself tilts up, by exactly as much as the player looks higher: the same feel
     /// of the mouse all the way to the sky. (A first version turned the view toward the sky over a
     /// narrow range, some sixty degrees for twenty of the mouse: a small move upward left the
-    /// horizon for the stars.) Over the shoulder it aims past the character instead, at a point
-    /// ahead of it and as far to the right as the camera is, so the character stays to the left.
+    /// horizon for the stars.)
     /// </summary>
     private Vector3 ViewLook(Vector3 eye)
     {
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
-        if (_shoulder > 0f)
-        {
-            Vector3 flat = Vector3.Normalize(CameraLook with { Y = 0f });
-            Vector3 aim = _player.VisualPosition + new Vector3(0f, StrikeHeight, 0f) + flat * ShoulderAhead + CameraRight * ShoulderSide;
-            look = Vector3.Normalize(Vector3.Lerp(look, Vector3.Normalize(aim - eye), ShoulderEased));
-        }
         if (CameraPitch > CameraPitchStop)
         {
             float tilt = MathF.Min(MathF.Asin(Math.Clamp(look.Y, -1f, 1f)) + CameraPitch - CameraPitchStop, 1.5f);
@@ -399,16 +411,47 @@ public sealed partial class Game
         return look;
     }
 
+    // In a dug spire the blocks between the camera and the character are cut away (BlockFragment discards them):
+    // within BlockCutRadius of the line from the eye to the chest, short of the chest, and over the
+    // floor the character stands on (which stays, with the block a blow would land on).
+    private const float BlockCutRadius = 0.9f, BlockCutChest = 0.7f;
+    private const float RockWindowRadius = 1.3f; // (metres round the chest: the window onto the character, with the camera in the rock)
+
+    private void SetBlockCut(Vector3 eye)
+    {
+        _blockCutShader.Set("uCutEye", eye);
+        _blockCutShader.Set("uCutAt", _player.VisualPosition + new Vector3(0f, BlockCutChest, 0f));
+        _blockCutShader.Set("uCutFloor", MathF.Min(_player.Position.Y, _player.VisualPosition.Y) + 0.1f);
+        _blockCutShader.Set("uCutRadius", BlockCutRadius * _enclosed); // (growing as the camera starts to go through the blocks)
+        Vector3 keepMin = Vector3.One, keepMax = Vector3.Zero; // (none)
+        if (_aimedBlock is { } aimed) (keepMin, keepMax) = (new Vector3(aimed.Block.X, aimed.Block.Bottom, aimed.Block.Z), new Vector3(aimed.Block.X + 1, aimed.Block.Top, aimed.Block.Z + 1));
+        _blockCutShader.Set("uKeepMin", keepMin);
+        _blockCutShader.Set("uKeepMax", keepMax);
+    }
+
     private const float GroundSmoothClear = 0.85f;
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
     private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
+    /// <summary>
+    /// Behind the character. Out in the open the blocks stop the camera as the ground does; with
+    /// rock over the character (in a dug spire) it goes through them (<see cref="_enclosed"/> eases
+    /// from one to the other) and those between it and the character are cut away as they are
+    /// drawn (BlockFragment); with the eye inside the rock, all but a window onto the character is dark (RockWindow).
+    /// </summary>
     private Vector3 CatCameraEye()
     {
+        if (_enclosed <= 0f) return CatCameraEye(throughBlocks: false);
+        if (_enclosed >= 1f) return CatCameraEye(throughBlocks: true);
+        float eased = _enclosed * _enclosed * (3f - 2f * _enclosed);
+        return Vector3.Lerp(CatCameraEye(throughBlocks: false), CatCameraEye(throughBlocks: true), eased);
+    }
+
+    private Vector3 CatCameraEye(bool throughBlocks)
+    {
         Vector3 target = _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
-        float shoulder = ShoulderEased;
-        Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom * float.Lerp(1f, ShoulderZoom, shoulder) + CameraRight * ShoulderSide * shoulder;
+        Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom;
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
         Vector3 last = target - CameraLook * 0.3f + new Vector3(0f, 0.35f, 0f);
@@ -417,14 +460,14 @@ public sealed partial class Game
         {
             Vector3 point = Vector3.Lerp(target, wanted, i / (float)samples);
             // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
-            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
+            float clear = (throughBlocks ? _terrainField.Height(point.X, point.Z) : _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f)) + 0.25f;
             if (clear - point.Y > CameraLift) break;
             // The camera must not feel the steps of the ground: it keeps over the smooth surface the
             // tiles are cut from (GroundSmoothClear above it clears their half-metre steps, and the
             // thick of the grass), which has no edges to jump at; the stepped ground itself counts
             // only where it still stands higher (a steep bank, blocks).
             point.Y = MathF.Max(point.Y, MathF.Max(clear, _terrainField.SmoothHeight(point.X, point.Z) + GroundSmoothClear));
-            if (_ground.Solid(point)) break;
+            if (!throughBlocks && _ground.Solid(point)) break;
             last = point;
         }
         return last;

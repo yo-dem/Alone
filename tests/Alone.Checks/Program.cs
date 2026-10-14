@@ -757,18 +757,32 @@ static class Checks
             return gone.Count > 0;
         }
 
-        // A block: two blows for stone, and it gives itself back.
-        var at = new BlockPos((int)MathF.Floor(from.X) + 3, (int)MathF.Round(terrain.Height(from.X + 3.5f, from.Z) / Blocks.Step) + 2, (int)MathF.Floor(from.Z));
+        // A block: two blows for stone, and it gives itself back. It is not aimed at: the blow lands
+        // on the block next to the character the way it faces, in the row the height of the view picks.
+        var feet = new Vector3(MathF.Floor(from.X) + 0.5f, 0f, MathF.Floor(from.Z) + 0.5f);
+        feet.Y = terrain.Height(feet.X, feet.Z);
+        int row = (int)MathF.Floor(feet.Y / Blocks.Step);
+        var at = new BlockPos((int)MathF.Floor(feet.X) + 1, row, (int)MathF.Floor(feet.Z));
         blocks.Add(at, Resource.Stone);
-        var facing = new Hands(from, true, 100, from, from, at.Center - new Vector3(2f, 0f, 0f), Vector3.UnitX);
+        var facing = new Hands(feet, true, 100, feet, feet, feet + new Vector3(0f, 0.8f, 0f), Vector3.UnitX);
         Require(hands.CanStrike(facing, Weapon.Pickaxe), "il piccone non si mena verso un blocco");
         Require(hands.AimedBlock(facing) is { } sight && sight.Block == at && sight.Normal == -Vector3.UnitX && sight.Box.Min == new Vector3(at.X, at.Bottom, at.Z) && sight.Box.Max == new Vector3(at.X + 1, at.Top, at.Z + 1), "il blocco davanti non viene segnato");
         Span<Box> pieces = stackalloc Box[2];
         Require(blocks.BoxesOf(at, pieces) == 1 && pieces[0] == hands.AimedBlock(facing)!.Value.Box, "il blocco segnato non è il suo cubo intero");
-        // The aim is helped to a block too: a look a little off it still finds it, one far off does not.
-        var offBlock = Vector3.Normalize(new Vector3(1f, 0f, 0.42f));
-        Require(blocks.Raycast(facing.Eye, offBlock, Interaction.StrikeReach) is null && hands.AimedBlock(facing with { Look = offBlock }) is { } helped && helped.Block == at, "la mira non viene aiutata verso il blocco vicino");
-        Require(hands.AimedBlock(facing with { Look = Vector3.UnitZ }) is null, "la mira trova un blocco che sta tutto da un'altra parte");
+        // Turned the other way, nothing; looking a little up, the row at the head is open and the one at the feet is taken.
+        Require(hands.AimedBlock(facing with { Look = Vector3.UnitZ }) is null, "girati da un'altra parte si trova ancora il blocco");
+        Require(hands.AimedBlock(facing with { Pitch = 0.3f })?.Block == at, "guardando un po' in alto non si prende il blocco ai piedi se sopra non c'è nulla");
+        var head = at with { Y = at.Y + Blocks.Tall };
+        var under = new BlockPos((int)MathF.Floor(feet.X), row - Blocks.Tall, (int)MathF.Floor(feet.Z));
+        var over = new BlockPos((int)MathF.Floor(feet.X), row + 2 * Blocks.Tall, (int)MathF.Floor(feet.Z));
+        blocks.Add(head, Resource.Stone);
+        blocks.Add(under, Resource.Stone);
+        blocks.Add(over, Resource.Stone);
+        Require(hands.AimedBlock(facing with { Pitch = 0.3f })?.Block == head && hands.AimedBlock(facing)?.Block == at, "l'altezza della vista non sceglie la fila");
+        Require(hands.AimedBlock(facing with { Pitch = -1f })?.Block == under && hands.AimedBlock(facing with { Pitch = 1f })?.Block == over, "guardando giù o su non si prende il blocco sotto i piedi o sopra la testa");
+        blocks.Remove(head);
+        blocks.Remove(under);
+        blocks.Remove(over);
         Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
         Require(hands.Breaking is { Left: > 0.4f and < 0.6f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
         Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) is null, "la pietra non cede al secondo colpo");
