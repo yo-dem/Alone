@@ -24,7 +24,6 @@ public sealed partial class Game : IDisposable
     private Shader _terrainShader = null!;
     private Shader _objectShader = null!;
     private Shader _blockShader = null!;
-    private Shader _blockCutShader = null!; // (in a dug spire: the blocks between camera and character cut away)
     private BlockAtlas _blockAtlas = null!;
     private Shader _cubeShader = null!;
     private Shader _grassShader = null!;
@@ -69,11 +68,6 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
-    // In a dug spire (rock over the character's head, within EnclosedCeiling of the chest) the
-    // camera goes through the blocks (CatCameraEye), easing in and out over EnclosedSeconds; with
-    // the eye inside the rock the screen darkens round the character (RockWindow) over RockShadeSeconds.
-    private float _enclosed, _rockShade;
-    private const float EnclosedCeiling = 4f, EnclosedSeconds = 0.4f, RockShadeSeconds = 0.15f;
     private Vector3 CameraRight
     {
         get
@@ -173,7 +167,6 @@ public sealed partial class Game : IDisposable
         System.Globalization.CultureInfo.InvariantCulture, out double swapAt) ? swapAt : double.PositiveInfinity;
     private bool _autoSwapped;
     private BlockMark _blockMark = null!;
-    private RockWindow _rockWindow = null!;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
@@ -295,7 +288,6 @@ public sealed partial class Game : IDisposable
         _groundHay = new GroundHayTexture(_gl);
         _objectShader = new Shader(_gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
         _blockShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
-        _blockCutShader = new Shader(_gl, TerrainShaders.BlockVertex, TerrainShaders.BlockCutFragment);
         _blockAtlas = new BlockAtlas(_gl);
         _cubeShader = new Shader(_gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         _grassShader = new Shader(_gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
@@ -350,7 +342,6 @@ public sealed partial class Game : IDisposable
         _cloudNoise = new CloudNoise(_gl);
         _motes = new MoteRenderer(_gl);
         _blockMark = new BlockMark(_gl);
-        _rockWindow = new RockWindow(_gl);
         _rain = new RainRenderer(_gl);
         _snow = new SnowRenderer(_gl);
         _post = new PostProcess(_gl);
@@ -732,9 +723,6 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        bool roofed = !_player.Flying && _blocks.Raycast(_player.Position + new Vector3(0f, 0.8f, 0f), Vector3.UnitY, EnclosedCeiling) is not null;
-        _enclosed = Math.Clamp(_enclosed + (roofed ? dt : -dt) / EnclosedSeconds, 0f, 1f);
-        _rockShade = Math.Clamp(_rockShade + (_enclosed > 0f && _blocks.Inside(ViewEye()) ? dt : -dt) / RockShadeSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
         {
@@ -1307,8 +1295,6 @@ public sealed partial class Game : IDisposable
         _groundHay?.Dispose();
         _objectShader?.Dispose();
         _blockShader?.Dispose();
-        _blockCutShader?.Dispose();
-        _rockWindow?.Dispose();
         _blockAtlas?.Dispose();
         _grassShader?.Dispose();
         _treeShader?.Dispose();

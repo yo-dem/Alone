@@ -286,6 +286,9 @@ non si ricava dal codice.
   andavano sotto i piedi. Ora si scava sempre davanti, all'altezza del corpo, il blocco più vicino e più basso
   per primo: tenere premuto e camminare apre una galleria. Sotto i piedi o sopra la testa solo guardando quasi
   in verticale. Regola: **lo scavo deve essere estremamente semplice**, niente che dipenda dalla mira fine. Da giudicare.
+  Giudizio: **"molto meglio"** (lo scavo davanti all'altezza del corpo va bene). Invece **le mura del pinnacolo
+  che diventano trasparenti entrando "troppo innaturale"**: tolte (taglio e finestra scura); la telecamera torna
+  a fermarsi contro la roccia. Non riproporre muri trasparenti o tagliati.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
