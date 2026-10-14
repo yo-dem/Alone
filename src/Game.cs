@@ -846,7 +846,8 @@ public sealed partial class Game : IDisposable
         if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, sword ? SwordWorth : 1f);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
-        _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
+        var pair = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedPair(HandsNow(playing)) : null;
+        (_aimedBlock, _aimedPartner) = (pair?.Hit, pair?.Partner);
         _strikeWas = strike;
         if (!_autoAte && _time > AutoEatAt)
         {
@@ -998,7 +999,8 @@ public sealed partial class Game : IDisposable
     // The sword's blade is across half-way through each of its blows, which are quicker than the
     // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
     private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
-    private BlockHit? _aimedBlock; // the block the next blow would land on (BlockMark shows it brighter)
+    private BlockHit? _aimedBlock; // the block the next blow would land on (BlockMark shows its edges)
+    private BlockPos? _aimedPartner; // and the one broken with it
 
     private void ShowInventory()
     {

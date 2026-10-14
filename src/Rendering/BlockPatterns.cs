@@ -38,6 +38,7 @@ public static class BlockPatterns
     public static readonly Vector3 Slate = new(0.33f, 0.36f, 0.50f);
     public static readonly Vector3 Painted = new(0.22f, 0.47f, 0.50f);
     public static readonly Vector3 Larch = new(0.76f, 0.67f, 0.54f);
+    public static readonly Vector3 Flagstone = new(0.44f, 0.35f, 0.50f), FlagstoneJoint = new(0.24f, 0.18f, 0.29f);
 
     /// <summary>
     /// One texel of a material's picture (x to the right, y up, both 0..<see cref="Size"/>−1): its
@@ -131,6 +132,15 @@ public static class BlockPatterns
                 if (tx == 0 || ty == 0) return (Grout * (0.92f + 0.14f * n), 0f);
                 bool pale = (x / 8 + y / 8) % 2 == 0, inset = pale && Math.Abs(tx - 4) + Math.Abs(ty - 4) <= 1;
                 return ((pale && !inset ? CeramicLight : CeramicDark) * (0.94f + 0.08f * n + 0.05f * Hash(x / 8, y / 8, 17)), 0f);
+            }
+            case Resource.Flagstone:
+            {
+                // Big squared slabs in the violet of the spires' rock: half a metre deep, a metre or
+                // half a metre long, every other row shifted; each slab a tone of its own, softly clouded.
+                int row = y / 8, shift = row % 2 * 4, sx = (x + shift) % Size;
+                int length = Hash(row, 0, 18) < 0.5f ? 16 : 8, slab = sx / length;
+                if (y % 8 == 0 || sx % length == 0) return (FlagstoneJoint * (0.9f + 0.2f * n), 0f);
+                return (Flagstone * (0.86f + 0.2f * Hash(slab, row, 19) + 0.06f * Cloud(x, y, 4, 21) + 0.05f * n), 0f);
             }
             default:
                 return (new Vector3(1f, 0f, 1f), 0f); // (not a material to build with: never drawn)

@@ -20,9 +20,11 @@ public readonly record struct BlockPos(int X, int Y, int Z)
 /// a pane (a wall a quarter of a metre thin through the middle of the cell: windows, shutters,
 /// the filling of a timber frame, set back from its posts), a beam (half a metre square, across
 /// the top of the cell: ceilings, lintels), a wedge (a slope half a metre thick rising a block in
-/// a block, hollow underneath: a roof's pitch) and a wedge corner (where two pitches meet at the corner of a hipped roof).
+/// a block, hollow underneath: a roof's pitch), a wedge corner (where two pitches meet at the corner of a hipped roof)
+/// and a floor (a paving slab <see cref="Blocks.FloorThickness"/> thick on the ground: laid by itself where a block
+/// standing on the ground is broken, see <see cref="Blocks.Pave"/>).
 /// </summary>
-public enum BlockShape { Cube, Slab, Stair, Corbel, Post, Pane, Beam, Wedge, WedgeCorner }
+public enum BlockShape { Cube, Slab, Stair, Corbel, Post, Pane, Beam, Wedge, WedgeCorner, Floor }
 
 /// <summary>
 /// A block's shape and the way it is turned (<see cref="Facing"/>: 0 +x, 1 +z, 2 −x, 3 −z: the
@@ -36,14 +38,14 @@ public enum BlockShape { Cube, Slab, Stair, Corbel, Post, Pane, Beam, Wedge, Wed
 public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
 {
     /// <summary>How many steps of its column the block takes up.</summary>
-    public int Steps => Shape == BlockShape.Slab ? 1 : Blocks.Tall;
+    public int Steps => Shape is BlockShape.Slab or BlockShape.Floor ? 1 : Blocks.Tall;
 
     /// <summary>Whether the shape is turned one way or another (<see cref="Facing"/> counts).</summary>
-    public bool Turns => Shape is not (BlockShape.Cube or BlockShape.Slab or BlockShape.Post);
+    public bool Turns => Shape is not (BlockShape.Cube or BlockShape.Slab or BlockShape.Post or BlockShape.Floor);
 
     /// <summary>Whether the whole top (bottom) of the block's cell is covered: what sits right on it (hangs right under it) hides its face there.</summary>
     public bool FullTop => Shape is BlockShape.Cube or BlockShape.Slab or BlockShape.Corbel;
-    public bool FullBottom => Shape is BlockShape.Cube or BlockShape.Slab or BlockShape.Stair;
+    public bool FullBottom => Shape is BlockShape.Cube or BlockShape.Slab or BlockShape.Stair or BlockShape.Floor;
 
     /// <summary>Whether the block wholly fills its <paramref name="step"/> (0 the lower, 1 the upper) on the side of its cell looking toward (dx, dz).</summary>
     public bool FillsSide(int step, int dx, int dz) => Shape switch
@@ -68,6 +70,11 @@ public readonly record struct BlockForm(BlockShape Shape, int Facing = 0)
         if (Shape == BlockShape.Cube)
         {
             into[0] = new Box(new Vector3(x, y, z), new Vector3(x + 1, y + Blocks.Size, z + 1));
+            return 1;
+        }
+        if (Shape == BlockShape.Floor)
+        {
+            into[0] = new Box(new Vector3(x, y, z), new Vector3(x + 1, y + Blocks.FloorThickness, z + 1));
             return 1;
         }
         if (Shape == BlockShape.Post)
@@ -138,6 +145,7 @@ public sealed class Blocks
     public const float Size = 1f;
     public const float Step = TerrainField.LayerHeight; // 0.5 m
     public const int Tall = 2;                          // a block is two steps tall
+    public const float FloorThickness = 0.06f;          // a paving slab (BlockShape.Floor)
     public const int ChunkSize = 16;                     // columns per side of a mesh chunk
     public const float RegrowSeconds = 90f;              // how long the grass takes to grow back
     public const float SpireRadius = 600f;               // rock spires are laid as blocks within this
@@ -295,6 +303,10 @@ public sealed class Blocks
 
     public bool Add(BlockPos p, Resource resource, BlockForm form = default)
     {
+        // (A paving slab gives way to a block set on its place.)
+        if (Overlaps(p, form) && form.Shape != BlockShape.Floor && _columns.TryGetValue((p.X, p.Z), out var column))
+            foreach (int y in column.ToList())
+                if (y < p.Y + form.Steps && p.Y < y + 1 && FormAt(p with { Y = y }).Shape == BlockShape.Floor) Remove(p with { Y = y });
         if (Overlaps(p, form)) return false;
         Insert(p, resource, form);
         _placed[(p.X, p.Z)] = _placed.GetValueOrDefault((p.X, p.Z)) + 1;
@@ -325,6 +337,28 @@ public sealed class Blocks
         }
         Changed(p);
         return resource;
+    }
+
+    /// <summary>
+    /// After a block is broken digging ahead: if it stood on the ground (its bottom at or under
+    /// the terrain's top there, its top over it) or on the rock of a spire, a paving slab of
+    /// <see cref="Resource.Flagstone"/> is laid where it stood, so that what is dug is floored at
+    /// once (the user's idea, 14 October 2026). A slab breaks in a couple of blows and gives
+    /// nothing back; none is laid where a slab was. Returns where it was laid.
+    /// </summary>
+    public BlockPos? Pave(BlockPos broken, BlockForm brokenForm)
+    {
+        if (brokenForm.Shape == BlockShape.Floor) return null;
+        var form = new BlockForm(BlockShape.Floor);
+        var under = broken with { Y = broken.Y - Tall };
+        if (_natural.Contains(under) && FormAt(under).FullTop)
+            return Add(broken, Resource.Flagstone, form) ? broken : null;
+        float ground = GroundAt(broken.X, broken.Z);
+        if (broken.Bottom > ground + 0.01f || broken.Top <= ground) return null;
+        int step = (int)MathF.Round(ground / Step);
+        if (MathF.Abs(step * Step - ground) > 0.02f) return null;
+        var at = new BlockPos(broken.X, step, broken.Z);
+        return Add(at, Resource.Flagstone, form) ? at : null;
     }
 
     /// <summary>Whether a block belongs to a rock spire.</summary>

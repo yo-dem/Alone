@@ -53,12 +53,13 @@ public sealed class Debris
     }
 
     /// <summary>A spray of chips from where a blow lands, mostly back toward <paramref name="toward"/> (the player).</summary>
-    public void Chips(Vector3 at, Vector3 toward, int count, Vector3 color, Vector3 color2)
+    /// <param name="scale">How big the chips are, beside the usual (blocks being dug throw bigger ones).</param>
+    public void Chips(Vector3 at, Vector3 toward, int count, Vector3 color, Vector3 color2, float scale = 1f)
     {
         for (int i = 0; i < count; i++)
         {
             var direction = Vector3.Normalize(toward * 1.1f + RandomUnit() * 0.9f + Vector3.UnitY * 0.7f);
-            AddChip(at, direction * (2f + 3f * _random.NextSingle()), 0.035f + 0.05f * _random.NextSingle(),
+            AddChip(at, direction * (2f + 3f * _random.NextSingle()), (0.035f + 0.05f * _random.NextSingle()) * scale,
                 0.5f + 0.6f * _random.NextSingle(), _random.NextSingle() < 0.35f ? color2 : color);
         }
     }
@@ -76,6 +77,18 @@ public sealed class Debris
             var velocity = (landing - from) / t + Vector3.UnitY * (0.5f * Gravity * t);
             AddChip(from, velocity, 0.03f + 0.03f * _random.NextSingle(), t + 0.4f + 0.4f * _random.NextSingle(),
                 _random.NextSingle() < 0.5f ? color2 : color);
+        }
+    }
+
+    /// <summary>A puff of dust from where a blow lands: many tiny grains drifting out over a face (<paramref name="across"/> wide) and soon gone.</summary>
+    public void Dust(Vector3 at, Vector3 toward, float across, int count, Vector3 color)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var spread = RandomUnit() * across * 0.5f;
+            var velocity = toward * (0.6f + 1.2f * _random.NextSingle()) + RandomUnit() * 0.6f + Vector3.UnitY * (0.6f + 0.8f * _random.NextSingle());
+            AddChip(at + spread - Vector3.Dot(spread, toward) * toward, velocity, 0.012f + 0.016f * _random.NextSingle(), 0.35f + 0.35f * _random.NextSingle(),
+                Vector3.Lerp(color, Vector3.One, 0.35f));
         }
     }
 

@@ -186,7 +186,7 @@ public sealed unsafe class BlockRenderer : IDisposable
             var box = boxes[b];
             Vector3 center = (box.Min + box.Max) / 2, extent = (box.Max - box.Min) / 2;
             float Half(Vector3 axis) => MathF.Abs(axis.X) * extent.X + MathF.Abs(axis.Y) * extent.Y + MathF.Abs(axis.Z) * extent.Z;
-            int step = (int)MathF.Round(box.Min.Y / Blocks.Step), above = (int)MathF.Round(box.Max.Y / Blocks.Step);
+            int step = (int)MathF.Round(box.Min.Y / Blocks.Step), above = (int)MathF.Ceiling(box.Max.Y / Blocks.Step - 0.01f); // (a paving slab ends inside its step)
             for (int f = 0; f < 6; f++)
             {
                 var (n, u, v) = Faces[f];

@@ -337,11 +337,17 @@ public sealed partial class Game
             _cubeShader.Set("uGlass", 0f);
         }
 
-        // The block the next blow would land on, a little brighter.
+        // The blocks the next blow would break: their edges, bright.
         if (_aimedBlock is { } aimed)
         {
             Span<Box> boxes = stackalloc Box[2];
-            _blockMark.Draw(view * projection, boxes[.._blocks.BoxesOf(aimed.Block, boxes)], BlockMarkGain);
+            int count = _blocks.BoxesOf(aimed.Block, boxes);
+            var box = boxes[0];
+            for (int i = 1; i < count; i++) box = new Box(Vector3.Min(box.Min, boxes[i].Min), Vector3.Max(box.Max, boxes[i].Max));
+            if (_aimedPartner is { } partner)
+                for (int i = 0, more = _blocks.BoxesOf(partner, boxes); i < more; i++)
+                    box = new Box(Vector3.Min(box.Min, boxes[i].Min), Vector3.Max(box.Max, boxes[i].Max));
+            _blockMark.DrawEdges(view * projection, box, BlockEdgeColor);
         }
 
         _profiler.Section("pulviscolo+pioggia");
@@ -472,7 +478,7 @@ public sealed partial class Game
         }
     }
 
-    private const float BlockMarkGain = 0.8f; // how much brighter the block aimed at shows (0.3 and 0.45 were hard to find, by night most of all)
+    private static readonly Vector3 BlockEdgeColor = new(1.6f, 1.5f, 1.7f); // (over 1: the edges glow a little, by night as by day)
 
     // See-through glass is blended (premultiplied) over what is behind it without writing depth,
     // each thing twice: its far side (front faces culled), then its near side.

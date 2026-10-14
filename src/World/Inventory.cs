@@ -10,7 +10,7 @@ public readonly record struct SlotSave(Resource Resource, int Count);
 /// </summary>
 public sealed class Inventory
 {
-    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi", "Mattoni", "Pietra squadrata", "Selciato", "Piastrelle", "Parquet", "Ardesia", "Legno dipinto", "Assi chiare"];
+    public static readonly string[] Names = ["Legno", "Pietra", "Cristallo", "Semi d'erba", "Vetro", "Semi di canna", "Frutti", "Intonaco", "Tegole", "Assi", "Mattoni", "Pietra squadrata", "Selciato", "Piastrelle", "Parquet", "Ardesia", "Legno dipinto", "Assi chiare", "Lastre"];
     public const int SlotCount = 8;
 
     private readonly Amount?[] _slots = new Amount?[SlotCount];

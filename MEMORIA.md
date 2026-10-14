@@ -289,6 +289,18 @@ non si ricava dal codice.
   Giudizio: **"molto meglio"** (lo scavo davanti all'altezza del corpo va bene). Invece **le mura del pinnacolo
   che diventano trasparenti entrando "troppo innaturale"**: tolte (taglio e finestra scura); la telecamera torna
   a fermarsi contro la roccia. Non riproporre muri trasparenti o tagliati.
+  Poi, sempre il 14 ottobre, idee sue approvate in blocco: **ogni colpo davanti rompe i due blocchi** all'altezza
+  del corpo (un varco alto quanto il personaggio; pozzi in verticale a un blocco), **spigoli chiari** dei blocchi
+  che verranno rotti (al posto del blocco schiarito), **più detriti e polvere a ogni colpo**, e **il pavimento**:
+  dove si scava si posa da sola una lastra sottile (scelte da lui: **lastre lisce squadrate nel viola della
+  roccia**), che si rompe con un paio di colpi lasciando il terreno normale e non restituisce nulla. Fatto, da
+  giudicare. Prossimi passi concordati, uno alla volta: **2) inventario unico**: in cima alla colonna di sinistra
+  le caselle fisse degli attrezzi (spada, piccone, ascia: tasti 1-3), sotto i materiali; la rotellina scorre
+  tutto; **la lanterna non è più nella rotellina: il tasto F la prende nella mano sinistra** (si può avere lanterna
+  più spada, ascia, piccone o blocco); i tasti di prova diventano **4 stella cadente, 5 pioggia, 6 neve, 7 volo**
+  (il volo era su F). **3) posa dei blocchi** dall'inventario col tasto sinistro, senza mira (davanti al
+  personaggio), mostrando **gli spigoli chiari del posto dove andrà** (la vecchia regola "niente anteprima del
+  blocco da piazzare" è superata). Rompere un blocco posato sul terreno lascia il pavimento anche fuori dai pinnacoli.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

@@ -45,7 +45,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     private static float BreakSeconds(Resource r) => r switch
     {
         Resource.Stone or Resource.Masonry or Resource.Cobble or Resource.Brick => 0.6f, Resource.Glass or Resource.Crystal => 0.35f,
-        Resource.Plaster => 0.4f, Resource.Tile or Resource.Slate or Resource.Ceramic => 0.5f, _ => 0.45f,
+        Resource.Plaster => 0.4f, Resource.Tile or Resource.Slate or Resource.Ceramic => 0.5f, Resource.Flagstone => 0.7f, _ => 0.45f,
     };
     // (The other materials: chips of the mean colour of their picture, and a darker one.)
     private static (Vector3, Vector3) ChipsOf(Resource r) => r switch
@@ -97,11 +97,38 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// <summary>The tree a blow from here would land on (straight ahead, or the one the aim is helped to), if any: the character turns to it.</summary>
     public Vector3? AimedTree(in Hands hands) => hands.Look == default ? null : Target(hands, out _)?.Tree.Position;
 
-    /// <summary>The block a blow from here would land on (<see cref="FacingBlock"/>): it is shown brighter.</summary>
+    /// <summary>The block a blow from here would land on (<see cref="FacingBlock"/>).</summary>
     public BlockHit? AimedBlock(in Hands hands)
     {
         if (!hands.Active || hands.Look == default) return null;
         return Target(hands, out BlockHit? block) is null ? block : null;
+    }
+
+    /// <summary>The blocks a blow from here would break together (<see cref="PartnerOf"/>): their edges are shown.</summary>
+    public (BlockHit Hit, BlockPos? Partner)? AimedPair(in Hands hands) =>
+        AimedBlock(hands) is { } hit ? (hit, PartnerOf(hands, hit.Block)) : null;
+
+    /// <summary>
+    /// The block broken together with <paramref name="block"/>: ahead (not looking straight down
+    /// or up), the other block of its column at the height of the body, so that a passage as tall
+    /// as the character opens at once (the user's wish, 14 October 2026). Not a paving slab.
+    /// </summary>
+    public BlockPos? PartnerOf(in Hands hands, BlockPos block)
+    {
+        if (hands.Pitch < DigDown || hands.Pitch > DigUp || blocks.Column(block.X, block.Z) is not { } column) return null;
+        float low = hands.Feet.Y + BodyRows[0], high = hands.Feet.Y + BodyRows[^1];
+        BlockPos? best = null;
+        Span<Box> boxes = stackalloc Box[2];
+        foreach (int y in column)
+        {
+            var other = block with { Y = y };
+            if (y == block.Y || blocks.FormAt(other).Shape == BlockShape.Floor) continue;
+            int count = blocks.BoxesOf(other, boxes);
+            bool inBand = false;
+            for (int i = 0; i < count; i++) inBand |= boxes[i].Max.Y > low && boxes[i].Min.Y < high;
+            if (inBand && (best is null || Math.Abs(y - block.Y) < Math.Abs(best.Value.Y - block.Y))) best = other;
+        }
+        return best;
     }
 
     /// <summary>Whether a blow from here would land on something (a tree or a block): with nothing there the axe and the pickaxe are not swung.</summary>
@@ -279,8 +306,20 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             seconds = BreakSeconds(material);
             hit = block.Value.Point - look * 0.05f;
             _barAt = block.Value.Block.Center;
+            // (The pair breaks together: as long as the two would one after the other.)
+            if (PartnerOf(hands, block.Value.Block) is { } partner && blocks.At(partner) is { } other)
+            {
+                seconds += BreakSeconds(other);
+                _barAt = (block.Value.Block.Center + partner.Center) / 2;
+            }
         }
-        debris.Chips(hit, -look, 10, chip, chip2);
+        if (tree is null)
+        {
+            // Digging: bigger chips and a puff of dust off the face struck, to make every blow felt.
+            debris.Chips(hit, block!.Value.Normal, 20, chip, chip2, scale: 1.6f);
+            debris.Dust(hit, block.Value.Normal, 0.8f, 18, chip);
+        }
+        else debris.Chips(hit, -look, 10, chip, chip2);
         _blowsNeeded = Math.Max(1, (int)MathF.Ceiling(seconds / BlowWorth)) * Slowness(tool, tree is not null);
         if (_blows < _blowsNeeded - 0.01f) return true;
 
@@ -293,13 +332,25 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         }
         else
         {
-            // A block breaks into chips and gives itself back as a cube; glowstone (found only
-            // under the water) is no material: it shatters and is gone.
+            // A block breaks into chips and gives itself back as a cube (with the one broken
+            // with it); glowstone (found only under the water) is no material: it shatters and is
+            // gone, and so does a paving slab. One that stood on the ground leaves a slab there.
             var at = block!.Value.Block;
-            bool glowstone = blocks.GlowstoneAt(at) is not null;
-            var material = blocks.Remove(at) ?? Resource.Wood;
-            debris.Burst(at.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 25, chip, chip2);
-            if (!glowstone) debris.Spill(material, 1, at.Center - new Vector3(0, 0.5f, 0), 0.5f);
+            var partner = PartnerOf(hands, at);
+            bool ahead = hands.Pitch >= DigDown && hands.Pitch <= DigUp; // (a shaft, down or up, is not paved)
+            // (The lower first: the slab goes where it stood.)
+            if (partner is { } other && other.Y < at.Y) (at, partner) = (other, at);
+            Break(at);
+            if (partner is { } upper) Break(upper);
+            void Break(BlockPos p)
+            {
+                bool nothing = blocks.GlowstoneAt(p) is not null || blocks.At(p) == Resource.Flagstone;
+                var form = blocks.FormAt(p);
+                var material = blocks.Remove(p) ?? Resource.Wood;
+                debris.Burst(p.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 40, chip, chip2);
+                if (!nothing) debris.Spill(material, 1, p.Center - new Vector3(0, 0.5f, 0), 0.5f);
+                if (ahead) blocks.Pave(p, form);
+            }
         }
         _struck = null;
         _changed = true;

@@ -21,6 +21,7 @@ public enum Resource
     Slate,   // blue-grey roof slates: the roofs of towers and halls
     Painted, // boards painted teal, worn: shutters and doors
     Larch,   // pale boards: the ceilings, light over the dark beams
+    Flagstone, // big squared slabs in the violet of the spires' rock: the floor laid where a block on the ground is broken (gives nothing back)
 }
 
 public static class Resources
