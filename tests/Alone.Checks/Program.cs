@@ -815,7 +815,7 @@ static class Checks
             return gone.Count > 0;
         }
 
-        // A block: two blows for stone, and it gives itself back. It is not aimed at: the blow lands
+        // A block: one blow for stone, and it gives itself back. It is not aimed at: the blow lands
         // on the block next to the character the way it faces, in the row the height of the view picks.
         var feet = new Vector3(MathF.Floor(from.X) + 0.5f, 0f, MathF.Floor(from.Z) + 0.5f);
         feet.Y = terrain.Height(feet.X, feet.Z);
@@ -845,39 +845,38 @@ static class Checks
         blocks.Remove(under);
         blocks.Remove(over);
         blocks.Add(at, Resource.Stone);
-        Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
-        Require(hands.Breaking is { Left: > 0.4f and < 0.6f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
-        Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) != Resource.Stone, "la pietra non cede al secondo colpo");
+        Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) != Resource.Stone, "la pietra non cede al primo colpo di piccone");
         // It stood on the ground: a paving slab is laid in its place.
         Require(blocks.At(at) == Resource.Flagstone && blocks.FormAt(at).Shape == BlockShape.Floor, "dove c'era il blocco non resta il pavimento");
         Require(hands.Breaking is null && hands.AimedBlock(facing) is null, "barra o mirino restano dopo il blocco rotto");
-        // With the axe or the sword a block takes three times as long: six blows for stone.
+        // With the axe or the sword a block takes three times as long: three blows for stone, the bar emptying.
         foreach (var tool in new[] { Weapon.Axe, Weapon.Sword })
         {
             blocks.Add(at, Resource.Stone);
             Require(hands.CanStrike(facing, tool), $"{tool} non si mena verso un blocco");
-            for (int i = 1; i <= 6; i++)
-                Require(hands.Blow(facing with { Time = 200 + i * 0.7 }, tool) && (blocks.At(at) != Resource.Stone) == (i == 6), $"la pietra con {tool} al colpo {i}");
+            for (int i = 1; i <= 3; i++)
+            {
+                Require(hands.Blow(facing with { Time = 200 + i * 0.7 }, tool) && (blocks.At(at) != Resource.Stone) == (i == 3), $"la pietra con {tool} al colpo {i}");
+                if (i == 1) Require(hands.Breaking is { Left: > 0.6f and < 0.7f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
+            }
         }
         Require(debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco rotto non lascia un cubetto");
-        // The paving slab: two blows of the pickaxe looking down from on it, and nothing given back.
+        // The paving slab: one blow of the pickaxe looking down from on it, and nothing given back.
         var onSlab = facing with { Feet = new Vector3(at.X + 0.5f, at.Bottom + Blocks.FloorThickness, at.Z + 0.5f), Pitch = -1.3f };
         int stones = debris.Save().Count;
-        Require(hands.Blow(onSlab with { Time = 300 }, Weapon.Pickaxe) && blocks.At(at) == Resource.Flagstone
-            && hands.Blow(onSlab with { Time = 300.7 }, Weapon.Pickaxe) && blocks.At(at) is null && debris.Save().Count == stones,
-            "il pavimento non cede in due colpi o restituisce qualcosa");
+        Require(blocks.At(at) == Resource.Flagstone && hands.Blow(onSlab with { Time = 300.7 }, Weapon.Pickaxe) && blocks.At(at) is null && debris.Save().Count == stones,
+            "il pavimento non cede al colpo o restituisce qualcosa");
         // One block at a time: with two stacked before the body the lower goes first, leaving a slab;
         // the upper then goes alone and leaves none (it would hang in the air).
         var upper = at with { Y = at.Y + Blocks.Tall };
         blocks.Add(at, Resource.Stone);
         blocks.Add(upper, Resource.Stone);
         Require(hands.AimedBlock(facing)?.Block == at, "dei due blocchi davanti non si prende quello in basso");
-        for (int i = 1; i <= 2; i++)
-            Require(hands.Blow(facing with { Time = 400 + i * 0.7 }, Weapon.Pickaxe) && (blocks.At(at) != Resource.Stone) == (i == 2) && blocks.At(upper) == Resource.Stone, $"il blocco in basso al colpo {i}");
+        Require(hands.Blow(facing with { Time = 400.7 }, Weapon.Pickaxe) && blocks.At(at) != Resource.Stone && blocks.At(upper) == Resource.Stone, "il blocco in basso non cede da solo");
         Require(blocks.At(at) == Resource.Flagstone, "sotto il blocco in basso non resta il pavimento");
         Require(hands.AimedBlock(facing)?.Block == upper, "tolto quello in basso non si prende quello sopra");
-        for (int i = 1; i <= 2; i++) hands.Blow(facing with { Time = 410 + i * 0.7 }, Weapon.Pickaxe);
-        Require(blocks.At(upper) is null, "il blocco sopra non cede in due colpi, o vi resta una lastra");
+        hands.Blow(facing with { Time = 410.7 }, Weapon.Pickaxe);
+        Require(blocks.At(upper) is null, "il blocco sopra non cede, o vi resta una lastra");
         // A block set where a slab lies takes its place.
         Require(blocks.Add(at, Resource.Stone) && blocks.At(at) == Resource.Stone && blocks.FormAt(at).Shape == BlockShape.Cube, "un blocco non prende il posto del pavimento");
         blocks.Remove(at);

@@ -378,7 +378,7 @@ public sealed partial class Game
 
     // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
-    private const float FirstViewLow = -0.7f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
+    private const float FirstViewLow = -0.7f, FirstViewLowAxe = -0.58f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
 
     /// <summary>
@@ -393,10 +393,11 @@ public sealed partial class Game
         float size = _cat.UnitScale * FirstViewSize * StowSize;
         if (held == _lantern)
             return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * 0.6f)
-                * Matrix4x4.CreateTranslation(0.42f, -0.28f, -0.7f) * _viewWorld;
+                * Matrix4x4.CreateTranslation(0.42f, -0.02f, -0.7f) * _viewWorld;
         float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
-        var offset = new Vector3(0.56f - 0.4f * f1, FirstViewLow + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
+        float low = held == _axe ? FirstViewLowAxe : FirstViewLow;
+        var offset = new Vector3(0.56f - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
             * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)

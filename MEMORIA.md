@@ -320,6 +320,9 @@ non si ricava dal codice.
   Poi: **il "+" non deve mai cadere sul personaggio, deve sempre essere la proiezione di ciò che si punta**
   (fatto: il centro dello schermo resta sempre sopra la testa; "+" tenue quando nulla è a portata), e **di nuovo
   un solo blocco per colpo** ("vista la facilità attuale a rompere i blocchi"). Da giudicare.
+  Poi: **blocchi rotti al doppio della velocità** (pietra col piccone in un colpo), **ascia e lanterna più alte in
+  prima persona**, e **Ctrl + rotellina oltre lo zoom minimo porta in prima persona** (indietro con la rotellina
+  torna dietro): qui la prima persona a scelta la chiede lui, vale solo così (niente tasto V né menu). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

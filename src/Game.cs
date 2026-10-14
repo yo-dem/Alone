@@ -82,6 +82,7 @@ public sealed partial class Game : IDisposable
     private const float AimClearHead = 1.45f, AimClearAngle = 0.07f; // (the top of the head over the feet, and how far over it the middle of the screen stays: radians)
     private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
     private double _coveredAt = double.NegativeInfinity;
+    private bool _eyesChosen; // (Ctrl + wheel past the nearest: the first person, under cover or not)
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind as quickly as it came: the user's wish)
     private const float FirstViewEyes = 1.02f; // (the adventurers' eyes, above their feet)
     private const float FirstViewBodyGone = 0.6f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
@@ -745,7 +746,7 @@ public sealed partial class Game : IDisposable
 
         if (!_player.Flying && !_player.Swimming && !_vitals.Dead
             && _blocks.Raycast(_player.Position + new Vector3(0f, 1f, 0f), Vector3.UnitY, CoverCeiling) is not null) _coveredAt = _time;
-        bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt;
+        bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _eyesChosen && !_vitals.Dead;
         _firstView = Math.Clamp(_firstView + (covered ? dt : -dt) / FirstViewSeconds, 0f, 1f);
         bool aiming = Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
         _aiming = Math.Clamp(_aiming + (aiming ? dt : -dt) / AimSeconds, 0f, 1f);
@@ -1152,7 +1153,14 @@ public sealed partial class Game : IDisposable
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
         if (Ctrl)
         {
-            // With Ctrl the wheel moves the camera nearer (wheel up) or farther, an eighth a notch.
+            // With Ctrl the wheel moves the camera nearer (wheel up) or farther, an eighth a notch;
+            // nearer still than the nearest, the view goes to the eyes (and farther, back behind).
+            if (wheel.Y > 0f && _cameraZoom <= MinCameraZoom + 1e-4f) _eyesChosen = true;
+            else if (wheel.Y < 0f && _eyesChosen)
+            {
+                _eyesChosen = false;
+                return;
+            }
             _cameraZoom = Math.Clamp(_cameraZoom * MathF.Exp(-CameraZoomStep * wheel.Y), MinCameraZoom, MaxCameraZoom);
             _save.Options.CameraZoom = _cameraZoom;
             _dirty = true;

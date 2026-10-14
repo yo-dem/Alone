@@ -43,11 +43,12 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     private static readonly (Vector3, Vector3) WoodChips = (new(0.42f, 0.29f, 0.26f), new(0.27f, 0.18f, 0.19f));
     private static readonly (Vector3, Vector3) StoneChips = (new(0.52f, 0.48f, 0.56f), new(0.40f, 0.37f, 0.46f));
     private static readonly (Vector3, Vector3) CrystalChips = (new(0.75f, 0.55f, 1.0f), new(0.45f, 0.85f, 1.0f));
-    private static float BreakSeconds(Resource r) => r switch
+    private static float BreakSeconds(Resource r) => BlockHaste * r switch
     {
         Resource.Stone or Resource.Masonry or Resource.Cobble or Resource.Brick => 0.6f, Resource.Glass or Resource.Crystal => 0.35f,
         Resource.Plaster => 0.4f, Resource.Tile or Resource.Slate or Resource.Ceramic => 0.5f, Resource.Flagstone => 0.7f, _ => 0.45f,
     };
+    private const float BlockHaste = 0.5f; // (blocks break twice as fast as first set: the user's wish, 14 October 2026; stone with the pickaxe in one blow)
     // (The other materials: chips of the mean colour of their picture, and a darker one.)
     private static (Vector3, Vector3) ChipsOf(Resource r) => r switch
     {
