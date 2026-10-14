@@ -558,6 +558,7 @@ public sealed partial class Game : IDisposable
     {
         _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
+        PlaceTestSpire();
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, _save.Seed);
@@ -590,6 +591,30 @@ public sealed partial class Game : IDisposable
         _blocks.GroundChanged += _treeField.Refresh;
         _blocks.GrassChanged += _grass.Invalidate;
         LoadWorldState();
+    }
+
+    // For trying out digging (asked on 14 October 2026): a rock spire a few metres from the start,
+    // short and of middling width (radius about 9 m, 35 m tall), in place of whatever its cell held.
+    // ALONE_TEST_SPIRE=0 leaves the world as generated.
+    private static readonly bool TestSpire = Environment.GetEnvironmentVariable("ALONE_TEST_SPIRE") != "0";
+    private const float TestSpireAway = 24f; // (from the start to the spire's centre)
+    private const uint TestSpireShape = 0x04_00_00_5Au; // (radius 4/15 of the way, height 0/15; the low byte wobbles the outline)
+
+    /// <summary>The test spire: ahead of the start (toward +X, or the first way round that leaves the start on open ground).</summary>
+    private void PlaceTestSpire()
+    {
+        if (!TestSpire) return;
+        var start = SpawnAt ?? FindSpawn();
+        for (int k = 0; k < 8; k++)
+        {
+            float a = k * MathF.Tau / 8f;
+            var at = TerrainField.SpireCentre(start.X + MathF.Cos(a) * TestSpireAway, start.Y + MathF.Sin(a) * TestSpireAway);
+            float away = Vector2.Distance(at, start);
+            if (away < TerrainField.SpireReachOf(TestSpireShape) + 3f || away > TestSpireAway * 2f
+                || _terrainField.Height(at.X, at.Y) < TerrainField.WaterLevel + 2f) continue;
+            _terrainField.PlaceSpire(at.X, at.Y, TestSpireShape);
+            return;
+        }
     }
 
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>

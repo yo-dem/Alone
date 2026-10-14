@@ -311,11 +311,32 @@ public sealed class TerrainField
         var b = GroundMaterials.Biomes(px, pz);
         float chance = SpireChance * b.Desert + 0.04f * b.Hills + 0.03f * b.Snow;
         if ((h & 0xFFFF) / 65536f > chance) return null;
-        float radius = 7f + 9f * ((h >> 24) & 0xF) / 15f;
-        return new Spire(px, pz, radius * 1.4f, h);
+        return new Spire(px, pz, SpireReachOf(h), h);
     }, this);
 
     private readonly ConcurrentDictionary<(int X, int Z), Spire?> _spires = new();
+
+    /// <summary>
+    /// Puts a spire at (x, z) in place of whatever its cell holds (for tests: one by the start).
+    /// The centre is pulled into the middle 60% of its cell (where MayReach looks for it); the
+    /// spire's shape comes from <paramref name="hash"/> as for any other. Call it before anything
+    /// built from the terrain (trees, blocks) looks at that ground.
+    /// </summary>
+    public void PlaceSpire(float x, float z, uint hash)
+    {
+        var at = SpireCentre(x, z);
+        _spires[((int)MathF.Floor(at.X / SpireCell), (int)MathF.Floor(at.Y / SpireCell))] = new Spire(at.X, at.Y, SpireReachOf(hash), hash);
+    }
+
+    /// <summary>Where <see cref="PlaceSpire"/> would put a spire asked for at (x, z).</summary>
+    public static Vector2 SpireCentre(float x, float z)
+    {
+        int cx = (int)MathF.Floor(x / SpireCell), cz = (int)MathF.Floor(z / SpireCell);
+        return new(Math.Clamp(x, (cx + 0.2f) * SpireCell, (cx + 0.8f) * SpireCell), Math.Clamp(z, (cz + 0.2f) * SpireCell, (cz + 0.8f) * SpireCell));
+    }
+
+    /// <summary>How far from its centre a spire of this shape can have rock.</summary>
+    public static float SpireReachOf(uint hash) => (7f + 9f * ((hash >> 24) & 0xF) / 15f) * 1.4f;
 
     /// <summary>A tall rock needle with a steep flank and a rounded top: how tall this one spire stands at (x, z).</summary>
     public float SpireHeight(Spire spire, float x, float z)
