@@ -15,7 +15,7 @@ public sealed partial class Game : IDisposable
     private const double AutosaveSeconds = 20;
     private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
-    private const float EyesFieldOfView = 95f * MathF.PI / 180f; // (through the eyes a wider view: the user's wish, 14 October 2026)
+    private const float EyesFieldOfView = 85f * MathF.PI / 180f; // (through the eyes a wider view: the user's wish, 14 October 2026)
     /// <summary>The vertical angle of the view now: wider through the eyes.</summary>
     private float ViewAngle => float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased);
     private const float NearPlane = 0.1f, FarPlane = 4000f;

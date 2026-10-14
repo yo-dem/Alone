@@ -328,7 +328,8 @@ non si ricava dal codice.
   persona ora sono a 1,5 m invece di 1,02; **il gioco parte alle 10 del mattino**; nel pinnacolo di prova c'è già
   **una stanza scavata e pavimentata con un corridoio** verso la partenza (solo in un mondo nuovo). Il campo visivo largo
   rimpiccioliva e spostava attrezzi, braccio e lanterna ("come se il fov... adesso spaccasse tutto"): ora ciò che si
-  tiene in mano ha una proiezione sua a 70°, come in Minecraft; braccio ridotto (1,15), **attrezzi che
+  tiene in mano ha una proiezione sua a 70°, come in Minecraft; braccio ridotto (1,15); poi lanterna più grande in prima persona, del braccio solo la mano (braccio
+  girato verso l'occhio), campo visivo a 85° su sua richiesta, **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei

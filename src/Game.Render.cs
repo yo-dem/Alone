@@ -399,7 +399,7 @@ public sealed partial class Game
         const float deg = MathF.PI / 180f;
         float size = _cat.UnitScale * FirstViewSize * StowSize;
         if (held == _lantern)
-            return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * 0.6f)
+            return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * LanternInEyesSize)
                 * Matrix4x4.CreateRotationZ(-HeldSway.X * 2f) * Matrix4x4.CreateTranslation(LanternInEyes + HeldSway) * _viewWorld;
         float p = Math.Clamp(_cat.StrikeProgress, 0f, 1f);
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
@@ -412,12 +412,13 @@ public sealed partial class Game
     }
 
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
-    private static readonly Vector3 LanternInEyes = new(0.42f, -0.02f, -0.7f);
+    private static readonly Vector3 LanternInEyes = new(0.4f, 0.13f, -0.7f);
+    private const float LanternInEyesSize = 0.85f; // (of the lantern in the hand: bigger through the eyes, the user asked; 0.6 at first)
     // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the
     // handle, the arm running back down to the corner of the screen, tilted ArmDown and turned ArmAside).
-    private const float ArmDown = 0.88f, ArmAside = 0.67f;
+    private const float ArmDown = 0.4f, ArmAside = 0.3f; // (the arm comes back nearly straight toward the eye, so that little more than the hand shows)
     private const float ArmThick = 1.15f, ArmLong = 1.7f; // (the model's arm is thin for a hand seen so near: thicker round, and long enough that its cut end is off the screen)
-    private static readonly Vector3 ArmGrip = new(0.02f, 0.08f, 0f); // (where the hand is, from the handle)
+    private static readonly Vector3 ArmGrip = new(0.02f, 0.04f, 0f); // (where the hand is, from the handle)
 
     /// <summary>How far what is held through the eyes is moved by the sway (the eye's frame, metres).</summary>
     private Vector3 HeldSway
