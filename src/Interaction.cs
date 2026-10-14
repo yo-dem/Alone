@@ -72,14 +72,14 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     // than LockSeconds ago) they land on it wherever the player turns the view, which then only
     // shows the character from the side; it is let go by stopping, or by walking out of its reach.
     private const float AssistReach = 2.2f, LockReach = 2.8f;
-    // Blocks are not aimed at (FacingBlock): the view's height picks the row, below RowDown the
-    // block under the feet, above RowUp the one over the head, and in between the row at the
-    // feet or, from RowHigh, the one at the head. FacingReach: how far ahead of the middle of the
-    // body (the next column, also across a corner).
-    public const float RowDown = -0.7f, RowHigh = 0.1f, RowUp = 0.6f;
-    private const float FacingReach = 1.3f;
-    private const float LowRow = 0.25f, HighRow = 1.25f; // (over the feet: where the rays ahead go)
-    private const float UnderReach = 0.7f, OverFrom = 1f, OverReach = 1.6f;
+    // Blocks are not aimed at (FacingBlock): what is ahead at the height of the body, the nearest
+    // first and the lowest of a column first, within FacingReach of the middle of the body; only
+    // looking nearly straight down (past DigDown) the block under the feet, nearly straight up
+    // (past DigUp) the one over the head.
+    public const float DigDown = -1.0f, DigUp = 1.0f;
+    private const float FacingReach = 2f;
+    private static readonly float[] BodyRows = [0.25f, 0.75f, 1.25f]; // (over the feet: where the rays ahead go)
+    private const float LowRow = 0.25f, UnderReach = 0.7f, OverFrom = 1f, OverReach = 1.6f;
     private const double LockSeconds = 1.2;
     private static readonly float AssistAngle = MathF.Cos(100f * MathF.PI / 180f);
     private readonly List<TreeInstance> _nearTrees = new();
@@ -158,23 +158,28 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     }
 
     /// <summary>
-    /// The block a blow lands on: no aiming, the one next to the character the way the player
-    /// faces (as in Dragon Quest Builders), in the row the height of the view picks (<see cref="RowDown"/>,
-    /// <see cref="RowHigh"/>, <see cref="RowUp"/>): under the feet, at the feet, at the head, over
-    /// the head. Ahead, with the row picked open, the other row is taken. To break another block
-    /// the player turns or takes a step; inside a dug spire it works as it does in the open.
+    /// The block a blow lands on: no aiming. The one before the character the way the player
+    /// faces, at the height of its body (<see cref="BodyRows"/>): the nearest, and of one column
+    /// the lowest, so that holding the button and walking on digs a passage as tall as the
+    /// character. How high the player looks does not matter, save nearly straight down (past
+    /// <see cref="DigDown"/>: the block under the feet) or up (past <see cref="DigUp"/>: the one
+    /// over the head). (The first version, 14 October 2026, picked a row by the height of the view;
+    /// from behind the character the view looks down on it, and the blows went under the feet.)
     /// </summary>
     public BlockHit? FacingBlock(in Hands hands)
     {
         Vector3 feet = hands.Feet;
-        if (hands.Pitch < RowDown) return blocks.Raycast(feet + new Vector3(0f, LowRow, 0f), -Vector3.UnitY, LowRow + UnderReach);
-        if (hands.Pitch > RowUp) return blocks.Raycast(feet + new Vector3(0f, OverFrom, 0f), Vector3.UnitY, OverReach);
+        if (hands.Pitch < DigDown) return blocks.Raycast(feet + new Vector3(0f, LowRow, 0f), -Vector3.UnitY, LowRow + UnderReach);
+        if (hands.Pitch > DigUp) return blocks.Raycast(feet + new Vector3(0f, OverFrom, 0f), Vector3.UnitY, OverReach);
         var flat = new Vector3(hands.Look.X, 0f, hands.Look.Z);
         if (flat.LengthSquared() < 1e-6f) return null;
         flat = Vector3.Normalize(flat);
-        bool high = hands.Pitch > RowHigh;
-        BlockHit? Row(float over) => blocks.Raycast(feet + new Vector3(0f, over, 0f), flat, FacingReach);
-        return Row(high ? HighRow : LowRow) ?? Row(high ? LowRow : HighRow);
+        BlockHit? best = null;
+        foreach (float over in BodyRows)
+            if (blocks.Raycast(feet + new Vector3(0f, over, 0f), flat, FacingReach) is { } hit
+                && (best is null || hit.Distance < best.Value.Distance - 0.05f))
+                best = hit;
+        return best;
     }
 
     private Hands _hands;

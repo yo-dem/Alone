@@ -28,6 +28,7 @@ var checks = new List<(string Name, Action Run)>
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("ascia e piccone: i colpi dell'una abbattono un albero, dell'altro rompono un blocco, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
+    ("scavo: tenendo premuto e camminando si attraversa un pinnacolo, in piano, in discesa e in salita", Checks.DiggingThroughASpire),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
@@ -696,6 +697,64 @@ static class Checks
         static (float, float, int) Key(TreeInstance t) => (t.Position.X, t.Position.Z, t.Variant);
     }
 
+    /// <summary>
+    /// Digging as the player does it: facing the spire, the blows land on what is before the
+    /// character (Interaction.FacingBlock), and whenever nothing is there it walks on (W held,
+    /// pushed out of the blocks, up the steps). Level, looking down and looking up, the way through
+    /// must not stall: every column it meets is opened enough to walk on.
+    /// </summary>
+    public static void DiggingThroughASpire()
+    {
+        var terrain = new TerrainField(1337);
+        terrain.PlaceSpire(-756f, -324f, 0x04_00_00_5Au); // (the test spire of the game's start)
+        foreach (var (pitch, name) in new[] { (-0.9f, "guardando giù"), (-0.2f, "guardando dritto"), (0.8f, "guardando su") })
+        {
+            var blocks = new Blocks(terrain);
+            blocks.UpdateSpires(new Vector3(-756f, 0f, -324f));
+            var ground = new Ground(terrain, blocks);
+            var hands = new Interaction(terrain, blocks, new Debris(), new Fruits(), new TreeField(terrain, 1337), new Vitals());
+            var feet = new Vector3(-776.5f, 0f, -324.3f);
+            feet.Y = terrain.Height(feet.X, feet.Z);
+            float startY = feet.Y;
+            int dug = 0, stalled = 0;
+            float bestX = feet.X;
+            for (int step = 0; step < 4000 && feet.X < -754f && stalled < 60; step++)
+            {
+                var now = new Hands(feet, true, step * 0.1, feet, feet, feet + new Vector3(0f, 0.8f, 0f), Vector3.UnitX, pitch);
+                if (hands.FacingBlock(now) is { } hit)
+                {
+                    blocks.Remove(hit.Block);
+                    dug++;
+                    continue;
+                }
+                var velocity = Vector3.Zero;
+                feet.X += 0.1f;
+                feet.Y = ground.Height(feet.X, feet.Z, feet.Y + 0.55f, Player.BodyRadius);
+                blocks.ResolveCollision(ref feet, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
+                if (feet.X > bestX + 0.01f) (bestX, stalled) = (feet.X, 0);
+                else stalled++;
+            }
+            Require(feet.X >= -754f, $"scavo {name}: fermo a x {feet.X:0.0} (y {feet.Y:0.0}) dopo {dug} blocchi");
+            Require(MathF.Abs(feet.Y - startY) < 2f, $"scavo {name}: la galleria sale o scende ({startY:0.0} -> {feet.Y:0.0})");
+        }
+        // Looking straight down from the top of the spire, a shaft down to the ground.
+        {
+            var blocks = new Blocks(terrain);
+            blocks.UpdateSpires(new Vector3(-756f, 0f, -324f));
+            var ground = new Ground(terrain, blocks);
+            var hands = new Interaction(terrain, blocks, new Debris(), new Fruits(), new TreeField(terrain, 1337), new Vitals());
+            var feet = new Vector3(-755.5f, 0f, -323.5f);
+            feet.Y = ground.Height(feet.X, feet.Z, 500f);
+            float top = feet.Y;
+            for (int i = 0; i < 200 && hands.FacingBlock(new Hands(feet, true, i, feet, feet, feet, Vector3.UnitX, -1.4f)) is { } hit; i++)
+            {
+                blocks.Remove(hit.Block);
+                feet.Y = ground.Height(feet.X, feet.Z, feet.Y + 0.1f, Player.BodyRadius);
+            }
+            Require(top - feet.Y > 10f && feet.Y - terrain.Height(feet.X, feet.Z) < 0.6f, $"scavo in giù: da {top:0.0} fermo a {feet.Y:0.0}");
+        }
+    }
+
     public static void PickaxeBreaks()
     {
         var terrain = new TerrainField(1337);
@@ -769,20 +828,24 @@ static class Checks
         Require(hands.AimedBlock(facing) is { } sight && sight.Block == at && sight.Normal == -Vector3.UnitX && sight.Box.Min == new Vector3(at.X, at.Bottom, at.Z) && sight.Box.Max == new Vector3(at.X + 1, at.Top, at.Z + 1), "il blocco davanti non viene segnato");
         Span<Box> pieces = stackalloc Box[2];
         Require(blocks.BoxesOf(at, pieces) == 1 && pieces[0] == hands.AimedBlock(facing)!.Value.Box, "il blocco segnato non è il suo cubo intero");
-        // Turned the other way, nothing; looking a little up, the row at the head is open and the one at the feet is taken.
+        // Turned the other way, nothing; however high the view, the lowest block before the body
+        // first, then the one over it; nearly straight down or up, the block under the feet or over the head.
         Require(hands.AimedBlock(facing with { Look = Vector3.UnitZ }) is null, "girati da un'altra parte si trova ancora il blocco");
-        Require(hands.AimedBlock(facing with { Pitch = 0.3f })?.Block == at, "guardando un po' in alto non si prende il blocco ai piedi se sopra non c'è nulla");
         var head = at with { Y = at.Y + Blocks.Tall };
         var under = new BlockPos((int)MathF.Floor(feet.X), row - Blocks.Tall, (int)MathF.Floor(feet.Z));
         var over = new BlockPos((int)MathF.Floor(feet.X), row + 2 * Blocks.Tall, (int)MathF.Floor(feet.Z));
         blocks.Add(head, Resource.Stone);
         blocks.Add(under, Resource.Stone);
         blocks.Add(over, Resource.Stone);
-        Require(hands.AimedBlock(facing with { Pitch = 0.3f })?.Block == head && hands.AimedBlock(facing)?.Block == at, "l'altezza della vista non sceglie la fila");
-        Require(hands.AimedBlock(facing with { Pitch = -1f })?.Block == under && hands.AimedBlock(facing with { Pitch = 1f })?.Block == over, "guardando giù o su non si prende il blocco sotto i piedi o sopra la testa");
+        foreach (float pitch in new[] { -0.9f, -0.4f, 0f, 0.5f, 0.9f })
+            Require(hands.AimedBlock(facing with { Pitch = pitch })?.Block == at, $"guardando a {pitch} non si prende il blocco più basso davanti");
+        blocks.Remove(at);
+        Require(hands.AimedBlock(facing)?.Block == head, "tolto il blocco ai piedi non si prende quello sopra");
+        Require(hands.AimedBlock(facing with { Pitch = -1.3f })?.Block == under && hands.AimedBlock(facing with { Pitch = 1.3f })?.Block == over, "guardando giù o su non si prende il blocco sotto i piedi o sopra la testa");
         blocks.Remove(head);
         blocks.Remove(under);
         blocks.Remove(over);
+        blocks.Add(at, Resource.Stone);
         Require(hands.Blow(facing, Weapon.Pickaxe) && blocks.At(at) == Resource.Stone, "la pietra cede al primo colpo");
         Require(hands.Breaking is { Left: > 0.4f and < 0.6f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
         Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) is null, "la pietra non cede al secondo colpo");

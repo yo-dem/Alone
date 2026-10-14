@@ -281,6 +281,11 @@ non si ricava dal codice.
   telecamera e personaggio spariscono e, con l'occhio nella roccia, tutto è scuro tranne una finestra rotonda
   sul personaggio. Via la telecamera sopra la spalla e il puntino. Scartate per ora: lo scavo camminando (la
   "trivella", da aggiungere solo se blocco per blocco è lento) e il colpo ad area. Da giudicare.
+  Provato: **"non funziona"**, "spacco i primi blocchi poi non seleziona", "mi serve ESTREMA semplicità per lo
+  scavo". Causa: la fila dipendeva dall'altezza della visuale, e guardando il personaggio dall'alto i colpi
+  andavano sotto i piedi. Ora si scava sempre davanti, all'altezza del corpo, il blocco più vicino e più basso
+  per primo: tenere premuto e camminare apre una galleria. Sotto i piedi o sopra la testa solo guardando quasi
+  in verticale. Regola: **lo scavo deve essere estremamente semplice**, niente che dipenda dalla mira fine. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
