@@ -337,7 +337,10 @@ non si ricava dal codice.
   capito: in terza persona il piccone "si muove in maniera innaturale" rispetto all'ascia (che va "perfettamente").
   Poi precisato: postura e movimento non belli come l'ascia, e tenuto "da troppo in basso": ora il piccone si porta
   al fianco e colpisce come l'ascia, impugnato più in alto; in prima persona un po' più basso; della spada in prima
-  persona si vede la lama con la punta, l'elsa (senza mano) fuori schermo. Da giudicare, **attrezzi che
+  persona si vede la lama con la punta, l'elsa (senza mano) fuori schermo. Giudizio: **il movimento del piccone in
+  terza persona ora è "perfetto"**. Poi: spada più grande con l'elsa ben sotto; da fermo il braccio col piccone un
+  po' alzato (la punta finiva sotto terra); girandosi, ciò che si tiene in prima persona resta indietro dal lato
+  opposto (faceva il contrario). Da giudicare, **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei

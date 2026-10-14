@@ -387,7 +387,7 @@ public sealed partial class Game
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
     private const float FirstViewLow = -0.76f, FirstViewLowAxe = -0.5f;
     // The sword is long: smaller through the eyes, lower and farther aside, its point in sight.
-    private const float FirstViewSword = 0.48f, FirstViewLowSword = -0.66f, FirstViewSwordAside = 0.46f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
+    private const float FirstViewSword = 0.62f, FirstViewLowSword = -0.68f, FirstViewSwordAside = 0.38f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
 
     /// <summary>
@@ -431,7 +431,7 @@ public sealed partial class Game
         get
         {
             float s = MathF.Sin(_bobPhase), breath = Breath * MathF.Sin((float)_time * 1.7f);
-            float turnX = Math.Clamp(-MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * LagReach, -LagMost, LagMost);
+            float turnX = Math.Clamp(MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * LagReach, -LagMost, LagMost); // (turning left, what is held is left behind to the right)
             float turnY = Math.Clamp((_lagPitch - _player.Pitch) * LagReach, -LagMost, LagMost);
             // A change: what was held goes down out of sight in the first half, what is taken comes up in the second.
             float stow = (float)(_time - _stowSince) / StowSeconds, down = 0f;

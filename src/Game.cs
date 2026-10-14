@@ -910,7 +910,9 @@ public sealed partial class Game : IDisposable
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
         _cat.Carry = _shown is Weapon.Lantern ? "Holding_A" : null; // (before the chest: at the side the lantern hanging from the hand would be in the ground; the pickaxe is carried as the axe is, the user's wish)
-        _cat.CarryLift = _shown is Weapon.Lantern ? LanternLift : 0f;
+        // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
+        bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
+        _cat.CarryLift = _shown is Weapon.Lantern ? LanternLift : _shown is Weapon.Pickaxe && still ? PickaxeRestLift : 0f;
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
@@ -990,6 +992,7 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
     }
 
+    private const float PickaxeRestLift = -0.3f; // (radians, up: the arm with the pickaxe, standing still)
     private const float PickaxeGrip = 0.25f; // (the model's units: how much higher up the handle the hand holds the pickaxe)
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
