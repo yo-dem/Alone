@@ -796,7 +796,8 @@ public sealed partial class Game : IDisposable
         float follow = 1f - MathF.Exp(-LagRate * dt);
         _lagYaw += MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * follow;
         _lagPitch += (_player.Pitch - _lagPitch) * follow;
-        bool aiming = Interaction.Breaks(_carried.Held) && !_player.Swimming && !_vitals.Dead;
+        // (Whatever is in the hand: the framing changing with it, on taking the lantern, was a jolt.)
+        bool aiming = !_player.Swimming && !_vitals.Dead;
         _aiming = Math.Clamp(_aiming + (aiming ? dt : -dt) / AimSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)

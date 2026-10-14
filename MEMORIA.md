@@ -331,7 +331,10 @@ non si ricava dal codice.
   tiene in mano ha una proiezione sua a 70°, come in Minecraft; braccio ridotto (1,15); poi lanterna più grande in prima persona, del braccio solo la mano (braccio
   girato verso l'occhio), campo visivo a 85° su sua richiesta; lanterna il 10% più piccola e verso l'angolo (se ne vede circa metà); in
   prima persona **il cambio d'attrezzo è un'uscita in basso del vecchio e un'entrata del nuovo**, non più il gesto
-  che sembrava un colpo, **attrezzi che
+  che sembrava un colpo. Giudizio: **"la lanterna in prima persona è perfetta adesso. Il piccone
+  anche"** (approvati, non ritoccarli); ascia un po' più alta, spada più piccola con la punta in vista; in terza
+  persona l'inquadratura non cambia più prendendo la lanterna (era uno scatto non voluto). Segnalato e non ancora
+  capito: in terza persona il piccone "si muove in maniera innaturale" rispetto all'ascia (che va "perfettamente"), **attrezzi che
   ondeggiano** con i passi, il respiro e le girate, e **la mano sulla lanterna** (fatta a cubetti, guanto e
   manica, come il braccio di Minecraft: scelta mia). L'utente: "perché per la mano non hai usato la mano già
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei
