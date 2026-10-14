@@ -385,9 +385,9 @@ public sealed partial class Game
 
     // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
-    private const float FirstViewLow = -0.7f, FirstViewLowAxe = -0.5f;
+    private const float FirstViewLow = -0.76f, FirstViewLowAxe = -0.5f;
     // The sword is long: smaller through the eyes, lower and farther aside, its point in sight.
-    private const float FirstViewSword = 0.48f, FirstViewLowSword = -0.5f, FirstViewSwordAside = 0.46f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
+    private const float FirstViewSword = 0.48f, FirstViewLowSword = -0.66f, FirstViewSwordAside = 0.46f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
 
     /// <summary>

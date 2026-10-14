@@ -909,7 +909,7 @@ public sealed partial class Game : IDisposable
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown is null ? 0f : HeldOut;
-        _cat.Carry = _shown is Weapon.Pickaxe or Weapon.Lantern ? "Holding_A" : null; // (before the chest: at the side the pickaxe's point, or the lantern hanging from the hand, would be in the ground)
+        _cat.Carry = _shown is Weapon.Lantern ? "Holding_A" : null; // (before the chest: at the side the lantern hanging from the hand would be in the ground; the pickaxe is carried as the axe is, the user's wish)
         _cat.CarryLift = _shown is Weapon.Lantern ? LanternLift : 0f;
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
@@ -990,6 +990,7 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
     }
 
+    private const float PickaxeGrip = 0.25f; // (the model's units: how much higher up the handle the hand holds the pickaxe)
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
@@ -1007,7 +1008,9 @@ public sealed partial class Game : IDisposable
             return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * scale)
                 * Matrix4x4.CreateRotationY(-_catHeading) * Matrix4x4.CreateTranslation(hand.Translation);
         }
-        return Matrix4x4.CreateScale(size) * (_shown is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+        // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
+        var grip = _shown == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
+        return grip * Matrix4x4.CreateScale(size) * (_shown is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
     }
 
     // The lantern: its size beside the pack's own, where on its handle the hand holds it and
@@ -1053,7 +1056,7 @@ public sealed partial class Game : IDisposable
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
         if (_carried.Held == Weapon.Sword) _cat.Strike(SwordBlows);
-        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(PickaxeBlow);
+        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
         else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
     }
 
@@ -1067,11 +1070,9 @@ public sealed partial class Game : IDisposable
         new("Melee_1H_Attack_Slice_Horizontal", 0f, 1f, 0.6f),
         new("Melee_1H_Attack_Chop", 0f, 0.9f, 0.55f),
     ];
-    // (The clip brings the pickaxe down, leaves it there a second and lifts it again, every
-    // PickaxeLoop seconds: a blow here is the lift and the fall, without the wait.)
-    private static readonly SkinnedAnimalRenderer.Blow[] PickaxeBlow = [new("Pickaxing", 1.2f, 0.27f, PickaxeSeconds, PickaxeLoop)];
-
-    private const float PickaxeLoop = 1.8667f, PickaxeSeconds = 0.7f;
+    // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
+    // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)
+    private const float PickaxeSeconds = 0.7f; // (a blow of the pickaxe or the axe)
     // (The axe's clip is one chop every AxeLoop seconds: it comes down in the first 0.4 s and is
     // lifted again from 0.6 s on; a blow is the lift and the fall.)
     private static readonly SkinnedAnimalRenderer.Blow[] AxeBlow = [new("Chopping", 0.75f, 0.42f, PickaxeSeconds, AxeLoop)];
