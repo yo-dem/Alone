@@ -416,9 +416,9 @@ public sealed partial class Game
 
     // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
-    private const float FirstViewLow = -0.76f, FirstViewLowAxe = -0.5f;
+    private const float FirstViewLow = -0.98f, FirstViewLowAxe = -0.5f;
     // The sword is long: smaller through the eyes, lower and farther aside, its point in sight.
-    private const float FirstViewSword = 0.62f, FirstViewLowSword = -0.68f, FirstViewSwordAside = 0.38f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
+    private const float FirstViewSword = 0.8f, FirstViewLowSword = -0.8f, FirstViewSwordAside = 0.36f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
 
     /// <summary>
@@ -459,7 +459,7 @@ public sealed partial class Game
 
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
     private static readonly Vector3 LanternInEyes = new(0.56f, 0.02f, -0.7f); // (toward the corner: half of it in sight, the user asked; in the right hand, as it was)
-    private static readonly Vector3 LeftLanternInEyes = LanternInEyes with { X = -LanternInEyes.X }; // (in the left hand since 15 October 2026)
+    private static readonly Vector3 LeftLanternInEyes = new(-LanternInEyes.X, -0.2f, LanternInEyes.Z); // (in the left hand since 15 October 2026; lower, little of it in sight, as from behind)
     private const float StowDrop = 0.8f; // (how far down what is held goes, through the eyes, to change it)
     private const float LanternInEyesSize = 0.765f; // (of the lantern in the hand: bigger through the eyes, the user asked; 0.6 at first)
     // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the

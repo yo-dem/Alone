@@ -920,7 +920,7 @@ public sealed partial class Game : IDisposable
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
-        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestLift : 0f;
+        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : 0f;
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
@@ -1000,7 +1000,7 @@ public sealed partial class Game : IDisposable
         return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
     }
 
-    private const float PickaxeRestLift = -0.3f; // (radians, up: the arm with the pickaxe, standing still)
+    private const float PickaxeRestLift = -0.35f, PickaxeLift = -0.15f; // (moving too, a little: its point almost brushed the ground) // (radians, up: the arm with the pickaxe, standing still)
     private const float PickaxeGrip = 0.25f; // (the model's units: how much higher up the handle the hand holds the pickaxe)
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
@@ -1043,7 +1043,7 @@ public sealed partial class Game : IDisposable
     private const float LanternSize = 0.7f, LanternHandle = 1.06f, LanternFlame = 0.38f;
     private static readonly Vector3 LanternLight = new(3.0f, 1.9f, 1.0f);
     private const float LanternRadius = 12f;
-    private const float LanternLeftLift = -0.7f; // how far the left arm holding it is raised from the shoulder (radians): running, the trunk leans and the lantern would dip into the ground
+    private const float LanternLeftLift = -0.85f; // how far the left arm holding it is raised from the shoulder (radians): running, the trunk leans and the lantern would dip into the ground
 
     /// <summary>The light of the lantern in the left hand, if it is there.</summary>
     private PointLight? LanternLit()
