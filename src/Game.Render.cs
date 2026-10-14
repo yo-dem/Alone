@@ -159,6 +159,7 @@ public sealed partial class Game
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             _cat.DrawShadow(_shadowMap.LightViewProjection, CatFeet, _catHeading);
             HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(CatFeet));
+            if (LanternShown) _lantern.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), LanternPlaced(CatFeet));
             foreach (var (herds, model) in Herds)
             {
                 if (herds.All.Count == 0) continue;
@@ -232,22 +233,30 @@ public sealed partial class Game
         _objectShader.Set("uGlass", 0f);
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
+        var handView = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
         if (!ThroughEyes)
         {
             _cat.Draw(_objectShader, feet, _catHeading);
             HeldModel?.Draw(_objectShader, HeldPlaced(feet));
+            if (LanternShown) _lantern.Draw(_objectShader, LanternPlaced(feet));
         }
-        else if (HeldModel is { } held)
+        else
         {
             // (Over everything, as Minecraft draws the hand: in a narrow passage it would be in the wall.
             // And with a view of its own, as Minecraft's: the world's wider angle through the eyes
             // would shrink what is held and push it to the corner.)
             _gl.DepthRange(0.0, 0.02);
-            _objectShader.Set("uViewProj", view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane));
-            held.Draw(_objectShader, HeldThroughEyes(held));
-            if (held == _lantern)
+            _objectShader.Set("uViewProj", handView);
+            if (HeldModel is { } held) held.Draw(_objectShader, HeldThroughEyes(held));
+            if (LanternShown)
+            {
+                // The lantern on the left, in the character's own left hand: the right arm's mesh mirrored.
+                _lantern.Draw(_objectShader, LanternThroughEyes());
+                _gl.Disable(EnableCap.CullFace); // (mirrored, its faces turn the other way)
                 _cat.DrawArm(_objectShader, Matrix4x4.CreateScale(ArmThick, ArmThick, ArmLong) * Matrix4x4.CreateRotationX(ArmDown) * Matrix4x4.CreateRotationY(ArmAside)
-                    * Matrix4x4.CreateTranslation(LanternInEyes + ArmGrip + HeldSway) * _viewWorld);
+                    * Matrix4x4.CreateScale(-1f, 1f, 1f) * Matrix4x4.CreateTranslation(LeftLanternInEyes + ArmGrip with { X = -ArmGrip.X } + HeldSway) * _viewWorld);
+                _gl.Enable(EnableCap.CullFace);
+            }
             _objectShader.Set("uViewProj", view * projection);
             _gl.DepthRange(0.0, 1.0);
         }
@@ -272,6 +281,28 @@ public sealed partial class Game
         _debris.Collect(_cubeList, time);
         _fruits.Collect(_treeField, _terrainField, eye, _cubeList, time);
         _walkers.Collect(_cubeList, time);
+        if (HeldMaterial is { } material)
+        {
+            float shrink = ThroughEyes ? 1f : StowSize;
+            if (ThroughEyes)
+            {
+                _heldCube.Clear();
+                var at = Vector3.Transform(BlockInEyes + HeldSway, _viewWorld);
+                var turn = Quaternion.CreateFromRotationMatrix(_viewWorld) * Quaternion.CreateFromYawPitchRoll(0.6f, -0.15f, 0f);
+                _heldCube.Add(new DebrisCube(Debris.ModelOf(material), at, turn, BlockInEyesSize, Vector3.One));
+                SetWorldUniforms(_cubeShader, handView, eye, atmosphere, time);
+                _cubeShader.Set("uGlass", 0f);
+                _gl.DepthRange(0.0, 0.02);
+                _cubes.Draw(_heldCube);
+                _gl.DepthRange(0.0, 1.0);
+            }
+            else if (shrink > 0f)
+            {
+                var hand = _cat.Bone("handslot.r", feet, _catHeading).Translation;
+                _cubeList.Add(new DebrisCube(Debris.ModelOf(material), hand + new Vector3(0f, HeldBlockSize * 0.3f, 0f),
+                    Quaternion.CreateFromYawPitchRoll(MathF.PI / 2f - _catHeading, 0f, 0f), HeldBlockSize * shrink, Vector3.One));
+            }
+        }
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -401,9 +432,6 @@ public sealed partial class Game
         const float deg = MathF.PI / 180f;
         // (Through the eyes a change does not shrink what is held nor swing it: it goes down out of sight, see HeldSway.)
         float size = _cat.UnitScale * FirstViewSize;
-        if (held == _lantern)
-            return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * LanternSize * LanternInEyesSize)
-                * Matrix4x4.CreateRotationZ(-HeldSway.X * 2f) * Matrix4x4.CreateTranslation(LanternInEyes + HeldSway) * _viewWorld;
         float p = Stowing ? 0f : Math.Clamp(_cat.StrikeProgress, 0f, 1f);
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
         float low = held == _axe ? FirstViewLowAxe : held == _sword ? FirstViewLowSword : FirstViewLow;
@@ -415,8 +443,23 @@ public sealed partial class Game
             * Matrix4x4.CreateTranslation(offset + HeldSway) * _viewWorld;
     }
 
+    /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>
+    private Matrix4x4 LanternThroughEyes()
+    {
+        var swing = LanternSwing;
+        return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(_cat.UnitScale * FirstViewSize * LanternSize * LanternInEyesSize)
+            * Matrix4x4.CreateRotationX(-swing.X * 0.6f) * Matrix4x4.CreateRotationZ(swing.Y - HeldSway.X * 2f)
+            * Matrix4x4.CreateTranslation(LeftLanternInEyes + HeldSway) * _viewWorld;
+    }
+
+    // A block held, through the eyes: where (the eye's frame) and how big.
+    private static readonly Vector3 BlockInEyes = new(0.42f, -0.36f, -0.7f);
+    private const float BlockInEyesSize = 0.3f;
+    private readonly List<DebrisCube> _heldCube = new();
+
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
-    private static readonly Vector3 LanternInEyes = new(0.56f, 0.02f, -0.7f); // (toward the corner: half of it in sight, the user asked)
+    private static readonly Vector3 LanternInEyes = new(0.56f, 0.02f, -0.7f); // (toward the corner: half of it in sight, the user asked; in the right hand, as it was)
+    private static readonly Vector3 LeftLanternInEyes = LanternInEyes with { X = -LanternInEyes.X }; // (in the left hand since 15 October 2026)
     private const float StowDrop = 0.8f; // (how far down what is held goes, through the eyes, to change it)
     private const float LanternInEyesSize = 0.765f; // (of the lantern in the hand: bigger through the eyes, the user asked; 0.6 at first)
     // The character's own right arm holding it (SkinnedAnimalRenderer.DrawArm: the hand at the

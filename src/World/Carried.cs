@@ -7,48 +7,97 @@ public enum Weapon { Sword, Pickaxe, Axe, Lantern }
 public sealed class CarriedSave
 {
     public List<Weapon> Owned { get; set; } = new();
-    /// <summary>Which of <see cref="Owned"/> is in the hand (-1: none, the hand is empty).</summary>
+    /// <summary>The place in the column held (see <see cref="Carried.HeldIndex"/>; -1: the hand is empty).</summary>
     public int Held { get; set; } = -1;
+    /// <summary>Whether the lantern is in the left hand.</summary>
+    public bool Lantern { get; set; }
 }
 
 /// <summary>
-/// The weapons the player has and the one in the hand. A game starts with a sword, held, a
-/// pickaxe (it breaks blocks), an axe (it fells trees) and a lantern (it gives light); the wheel
-/// goes through the empty hand and each weapon owned in turn.
+/// What the player has and holds. One column (the user's design of 14 October 2026): the tools
+/// first, in places of their own (<see cref="Tools"/>: the sword, the pickaxe, the axe), then the
+/// inventory's slots (a material held is a block to set), and past them the empty hand; the wheel
+/// goes through the tools, the slots with something in them and the empty hand in turn, the
+/// number keys take the tools. The lantern is not in the column: it is taken in the left hand
+/// and put away again (<see cref="ToggleLantern"/>), whatever the right hand holds.
 /// </summary>
 public sealed class Carried
 {
     private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Lantern]; // owned from the first moment
     private readonly List<Weapon> _owned = [.. Start];
+    private readonly List<Weapon> _tools = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe];
     private int _held;
 
     public IReadOnlyList<Weapon> Owned => _owned;
-    /// <summary>Which of <see cref="Owned"/> is in the hand (-1: the hand is empty).</summary>
+    /// <summary>The tools in the column, in their order (what is owned, but the lantern).</summary>
+    public IReadOnlyList<Weapon> Tools => _tools;
+    /// <summary>The place in the column held: a tool (0 to <see cref="Tools"/>.Count − 1), an inventory slot after them, or -1 (the hand is empty).</summary>
     public int HeldIndex => _held;
-    public Weapon? Held => _held >= 0 ? _owned[_held] : null;
+    /// <summary>The tool in the right hand, if it holds one.</summary>
+    public Weapon? Held => _held >= 0 && _held < _tools.Count ? _tools[_held] : null;
+    /// <summary>The inventory slot in the right hand, if it holds a material.</summary>
+    public int? HeldSlot => _held >= _tools.Count ? _held - _tools.Count : null;
+    /// <summary>Whether the lantern is in the left hand.</summary>
+    public bool LanternLit { get; private set; }
 
     /// <summary>A weapon found: owned from now on (once).</summary>
     public bool Add(Weapon weapon)
     {
         if (_owned.Contains(weapon)) return false;
         _owned.Add(weapon);
+        Sorted();
         return true;
     }
 
-    /// <summary>One step of the wheel: the next choice (or the one before), the empty hand among them.</summary>
-    public void Scroll(int step)
+    private void Sorted()
     {
-        int choices = _owned.Count + 1; // (the empty hand is choice 0)
-        _held = ((_held + 1 + step) % choices + choices) % choices - 1;
+        _tools.Clear();
+        _tools.AddRange(_owned.Where(w => w != Weapon.Lantern));
     }
 
-    /// <summary>A number key: the weapon owned at that place, or past the last one the empty hand.</summary>
-    public void Hold(int choice)
+    /// <summary>The lantern taken in the left hand, or put away (if it is owned).</summary>
+    public void ToggleLantern()
     {
-        if (choice >= 0 && choice <= _owned.Count) _held = choice < _owned.Count ? choice : -1;
+        if (_owned.Contains(Weapon.Lantern)) LanternLit = !LanternLit;
     }
 
-    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held };
+    /// <summary>
+    /// One step of the wheel: the next place (or the one before) among the tools, the slots of
+    /// <paramref name="slots"/> that have something in them (<paramref name="filled"/>) and the empty hand.
+    /// </summary>
+    public void Scroll(int step, int slots = 0, Func<int, bool>? filled = null)
+    {
+        var places = Places(slots, filled);
+        int at = places.IndexOf(_held);
+        if (at < 0) at = places.Count - 1; // (from a slot just emptied: as from the empty hand)
+        _held = places[((at + step) % places.Count + places.Count) % places.Count];
+    }
+
+    private List<int> Places(int slots, Func<int, bool>? filled)
+    {
+        var places = Enumerable.Range(0, _tools.Count).ToList();
+        for (int i = 0; i < slots; i++)
+            if (filled?.Invoke(i) == true) places.Add(_tools.Count + i);
+        places.Add(-1);
+        return places;
+    }
+
+    /// <summary>A number key: the tool at that place (none past the last: nothing changes).</summary>
+    public void Hold(int tool)
+    {
+        if (tool >= 0 && tool < _tools.Count) _held = tool;
+    }
+
+    /// <summary>A tool by its name (if owned).</summary>
+    public void Hold(Weapon tool) => Hold(_tools.IndexOf(tool));
+
+    /// <summary>The hand emptied (into the water, or a slot held run out).</summary>
+    public void Empty() => _held = -1;
+
+    /// <summary>An inventory slot taken in the hand.</summary>
+    public void HoldSlot(int slot) => _held = _tools.Count + slot;
+
+    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit };
 
     /// <summary>
     /// A save without this (or with nothing owned) is a fresh start: the sword, in the hand. What a
@@ -58,6 +107,8 @@ public sealed class Carried
     {
         _owned.Clear();
         _owned.AddRange(save is { Owned.Count: > 0 } ? save.Owned.Union(Start) : Start);
-        _held = save is { Owned.Count: > 0 } ? Math.Clamp(save.Held, -1, _owned.Count - 1) : 0;
+        Sorted();
+        _held = save is { Owned.Count: > 0 } ? Math.Max(save.Held, -1) : 0;
+        LanternLit = save?.Lantern ?? false;
     }
 }

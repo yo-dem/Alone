@@ -70,6 +70,13 @@ public sealed unsafe class StaticModel : IDisposable
             }
         }
         _count = vertices.Count / Stride;
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        for (int i = 0; i < vertices.Count; i += Stride)
+        {
+            var at = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
+            (low, high) = (Vector3.Min(low, at), Vector3.Max(high, at));
+        }
+        Bounds = (low, high);
         _vao = gl.GenVertexArray();
         _vbo = gl.GenBuffer();
         gl.BindVertexArray(_vao);
@@ -83,6 +90,17 @@ public sealed unsafe class StaticModel : IDisposable
             gl.EnableVertexAttribArray(attribute);
         }
         gl.BindVertexArray(0);
+    }
+
+    /// <summary>The model's box (its own units).</summary>
+    public (Vector3 Min, Vector3 Max) Bounds { get; }
+
+    /// <summary>Its triangles, with whatever shader is bound (the icons: <see cref="IconRenderer.Draw(StaticModel, float, float, float, float)"/>).</summary>
+    public void DrawVertices()
+    {
+        _gl.BindVertexArray(_vao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_count);
+        _gl.BindVertexArray(0);
     }
 
     public void Draw(Shader shader, Matrix4x4 model)

@@ -190,7 +190,13 @@ public sealed partial class Game : IDisposable
     private const float StowSeconds = 0.6f;
     private static readonly SkinnedAnimalRenderer.Blow[] StowGesture = [new("Throw", 0f, StowReach, StowSeconds / 2f), new("Throw", StowReach, 0f, StowSeconds / 2f)];
     private const float StowReach = 0.55f; // (when in the clip the hand is farthest behind)
-    private Weapon? _shown;
+    private Hand _shown; // (what the right hand shows: it follows the choice half-way through the gesture)
+
+    /// <summary>What is in the right hand: a tool, a material (a block to set), or nothing.</summary>
+    private readonly record struct Hand(Weapon? Tool, Resource? Material);
+
+    /// <summary>What the player has chosen for the right hand.</summary>
+    private Hand Chosen => new(_carried.Held, _carried.HeldSlot is { } slot && slot < Inventory.SlotCount ? _inventory[slot]?.Resource : null);
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
     // Debug (ALONE_SWAP=10): one notch of the wheel at 10 s, to photograph the change.
@@ -203,8 +209,6 @@ public sealed partial class Game : IDisposable
     private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
     private double _lastScroll = double.NegativeInfinity;
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
-    private double _carriedShownUntil = double.NegativeInfinity;
-    private const double CarriedShownSeconds = 2.5;
     private Pigs _pigs = null!, _rabbits = null!, _chicks = null!; // (herds of the same making, each with its own model)
     private KenneyPetRenderer _pigModel = null!, _rabbitModel = null!, _chickModel = null!;
     private IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(_pigs, _pigModel), (_rabbits, _rabbitModel), (_chicks, _chickModel)];
@@ -335,13 +339,14 @@ public sealed partial class Game : IDisposable
         // Debug (ALONE_HAND=empty, pickaxe, axe or lantern): the hand for this run, whatever was saved.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float zoom))
             _cameraZoom = Math.Clamp(zoom, MinCameraZoom, MaxCameraZoom);
-        if (Enum.TryParse(Environment.GetEnvironmentVariable("ALONE_HAND"), ignoreCase: true, out Weapon tried)) _carried.Hold(_carried.Owned.ToList().IndexOf(tried));
-        if (Environment.GetEnvironmentVariable("ALONE_HAND") == "empty")
+        // (ALONE_HAND=lantern: the lantern in the left hand, the right as it was.)
+        if (Enum.TryParse(Environment.GetEnvironmentVariable("ALONE_HAND"), ignoreCase: true, out Weapon tried))
         {
-            _carried.Scroll(-1 - _carried.HeldIndex);
-            _carriedShownUntil = 30; // (and the list of what can be held, to look at it)
+            if (tried == Weapon.Lantern) { if (!_carried.LanternLit) _carried.ToggleLantern(); }
+            else _carried.Hold(tried);
         }
-        _shown = _carried.Held;
+        if (Environment.GetEnvironmentVariable("ALONE_HAND") == "empty") _carried.Empty();
+        _shown = Chosen;
         // Debug (ALONE_HEALTH=60): start injured, without changing the save.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_HEALTH"), System.Globalization.CultureInfo.InvariantCulture, out float health))
             _vitals.Load(new VitalsSave(health));
@@ -807,9 +812,11 @@ public sealed partial class Game : IDisposable
             _orbitYaw = MathF.IEEERemainder(_orbitYaw, MathF.Tau) * (1f - back);
             _orbitPitch *= 1f - back;
         }
-        // In the water the hands are empty: what was held is put away, and stays so on coming out.
-        if (_player.Swimming && _carried.Held is not null) _carried.Hold(_carried.Owned.Count);
-        _player.EmptyHanded = _carried.Held is null;
+        // In the water the hands are empty: what was held is put away, and stays so on coming out
+        // (the lantern too); a slot held that has run out leaves the hand empty.
+        if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
+        if (_carried.HeldSlot is { } heldSlot && (heldSlot >= Inventory.SlotCount || _inventory[heldSlot] is null)) _carried.Empty();
+        _player.EmptyHanded = _carried.HeldIndex < 0;
         _player.Update(_ground, dt, move,
             up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
@@ -896,23 +903,24 @@ public sealed partial class Game : IDisposable
         }
         // What the wheel chose is put away and taken out with a gesture, once the blow under way
         // is over: half-way through it, behind the back, the hand changes what it shows.
-        bool changing = _shown != _carried.Held;
+        bool changing = _shown != Chosen;
         if (changing && !Stowing && _cat.StrikeProgress < 0f && _hands.EatProgress is null)
         {
             _stowSince = _time;
             _cat.Strike(StowGesture, through: true);
         }
-        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = _carried.Held;
+        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
         _cat.SwimSpeed = TestSwim ?? (_player.Swimming ? new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() : -1f);
         if (_player.OnGround && (_trail.Count == 0 || Vector3.DistanceSquared(_trail[^1].At, _player.Position) >= TrailStep * TrailStep))
             _trail.Add((_player.Position, _time));
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
-        _cat.CarryOut = _shown is null ? 0f : HeldOut;
-        _cat.Carry = _shown is Weapon.Lantern ? "Holding_A" : null; // (before the chest: at the side the lantern hanging from the hand would be in the ground; the pickaxe is carried as the axe is, the user's wish)
+        _cat.CarryOut = _shown.Tool is null ? 0f : HeldOut;
+        _cat.Carry = _shown.Material is not null ? "Holding_A" : null; // (a block held before the chest; the pickaxe is carried as the axe is, the user's wish)
+        _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
-        _cat.CarryLift = _shown is Weapon.Lantern ? LanternLift : _shown is Weapon.Pickaxe && still ? PickaxeRestLift : 0f;
+        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestLift : 0f;
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
@@ -997,37 +1005,51 @@ public sealed partial class Game : IDisposable
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
     private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
-    /// <summary>
-    /// Where what is held goes: on the bone of the right hand (the pickaxe and the axe turned round, point
-    /// and blade ahead); the lantern hangs from the hand by its handle, upright whatever the arm does.
-    /// </summary>
+    /// <summary>Where the tool in the right hand goes: on the bone of the hand (the pickaxe and the axe turned round, point and blade ahead).</summary>
     private Matrix4x4 HeldPlaced(Vector3 feet)
     {
         float size = StowSize;
-        if (_shown == Weapon.Lantern)
-        {
-            var hand = _cat.Bone("handslot.r", feet, _catHeading);
-            float scale = new Vector3(hand.M11, hand.M12, hand.M13).Length() * LanternSize;
-            return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(size * scale)
-                * Matrix4x4.CreateRotationY(-_catHeading) * Matrix4x4.CreateTranslation(hand.Translation);
-        }
         // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
-        var grip = _shown == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
-        return grip * Matrix4x4.CreateScale(size) * (_shown is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+        var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
+        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
     }
+
+    /// <summary>
+    /// The lantern in the left hand (F): it hangs from the hand by its handle, upright whatever the
+    /// arm does, and swings with the steps (<see cref="LanternSwing"/>).
+    /// </summary>
+    private Matrix4x4 LanternPlaced(Vector3 feet)
+    {
+        var hand = _cat.Bone("handslot.l", feet, _catHeading);
+        float scale = new Vector3(hand.M11, hand.M12, hand.M13).Length() * LanternSize;
+        var swing = LanternSwing;
+        return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(scale)
+            * Matrix4x4.CreateRotationX(swing.X) * Matrix4x4.CreateRotationZ(swing.Y)
+            * Matrix4x4.CreateRotationY(-_catHeading) * Matrix4x4.CreateTranslation(hand.Translation);
+    }
+
+    /// <summary>
+    /// How far the lantern swings from upright, about its handle (radians: ahead and back, to the
+    /// sides), with the steps while the character moves (the user's wish, 15 October 2026).
+    /// </summary>
+    private Vector2 LanternSwing => new Vector2(LanternSwingAhead * MathF.Sin(_bobPhase), LanternSwingAside * MathF.Sin(_bobPhase * 0.5f)) * _bobWeight;
+    private const float LanternSwingAhead = 0.28f, LanternSwingAside = 0.16f;
+
+    /// <summary>Whether the lantern shows in the left hand (taken with F; put away in the water, while eating and when dead).</summary>
+    private bool LanternShown => _carried.LanternLit && !_player.Swimming && _hands.EatProgress is null && !_vitals.Dead && _cat.HasArm;
 
     // The lantern: its size beside the pack's own, where on its handle the hand holds it and
     // where its flame is (in the model's units, from its foot), and the light it gives.
     private const float LanternSize = 0.7f, LanternHandle = 1.06f, LanternFlame = 0.38f;
     private static readonly Vector3 LanternLight = new(3.0f, 1.9f, 1.0f);
     private const float LanternRadius = 12f;
-    private const float LanternLift = -0.7f; // how far the arm holding it is raised from the shoulder (radians): running, the trunk leans and the lantern would dip into the ground
+    private const float LanternLeftLift = -0.7f; // how far the left arm holding it is raised from the shoulder (radians): running, the trunk leans and the lantern would dip into the ground
 
-    /// <summary>The light of the lantern in the hand, if it is (not put away, not while eating).</summary>
+    /// <summary>The light of the lantern in the left hand, if it is there.</summary>
     private PointLight? LanternLit()
     {
-        if (HeldModel != _lantern) return null;
-        return new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), HeldPlaced(CatFeet)), LanternLight * StowSize, LanternRadius);
+        if (!LanternShown) return null;
+        return new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LanternPlaced(CatFeet)), LanternLight, LanternRadius);
     }
 
     /// <summary>Put away or taken out, what is held shrinks to nothing behind the back, where the hand is half-way through the gesture.</summary>
@@ -1040,8 +1062,10 @@ public sealed partial class Game : IDisposable
         }
     }
 
-    /// <summary>What shows in the hand (the sword, the pickaxe, the axe, the lantern), unless the hand is empty or busy with food.</summary>
-    private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : _shown switch
+    /// <summary>The tool that shows in the right hand (the sword, the pickaxe, the axe), unless it holds none or is busy with food.</summary>
+    private StaticModel? HeldModel => _hands.EatProgress is not null || !_cat.HasArm ? null : ToolModel(_shown.Tool);
+
+    private StaticModel? ToolModel(Weapon? tool) => tool switch
     {
         Weapon.Sword => _sword,
         Weapon.Pickaxe => _pickaxe,
@@ -1049,6 +1073,10 @@ public sealed partial class Game : IDisposable
         Weapon.Lantern => _lantern,
         _ => null,
     };
+
+    /// <summary>The material that shows in the right hand (a block to set), unless it is busy with food.</summary>
+    private Resource? HeldMaterial => _hands.EatProgress is not null || !_cat.HasArm ? null : _shown.Material;
+    private const float HeldBlockSize = 0.22f; // (metres: a block held, from behind)
 
     /// <summary>
     /// The left button: a slash of the sword (swung also at nothing) or a blow of the pickaxe (the
@@ -1127,21 +1155,25 @@ public sealed partial class Game : IDisposable
                 if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
                 _lastForwardTap = _time;
                 break;
-            case Key.Number1 or Key.Number2 or Key.Number3 or Key.Number4 or Key.Number5: // what is held: each weapon owned, then the empty hand
+            case Key.Number1 or Key.Number2 or Key.Number3: // the tools in the right hand: the sword, the pickaxe, the axe
                 if (!_mouseCaptured || _vitals.Dead) break;
                 _carried.Hold(key - Key.Number1);
                 CarriedChanged();
                 break;
-            case Key.Number6: // rain on / off; pressed twice quickly: a storm with lightning
+            case Key.Number4: // debug: a shooting star across the view
+                SkyRenderer.LaunchShootingStar((float)_time, _player.LookDirection);
+                break;
+            case Key.Number5: // rain on / off; pressed twice quickly: a storm with lightning
                 if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
                 _lastRainTap = _time;
                 break;
-            case Key.Number7: // snow on / off; pressed twice quickly: a blizzard
+            case Key.Number6: // snow on / off; pressed twice quickly: a blizzard
                 if (_time - _lastSnowTap <= WeatherDoubleTap) _weather.StartBlizzard(); else _weather.ToggleSnow();
                 _lastSnowTap = _time;
                 break;
-            case Key.Number8: // debug: a shooting star across the view
-                SkyRenderer.LaunchShootingStar((float)_time, _player.LookDirection);
+            case Key.Number7: // flying on / off (it was on F, which now takes the lantern)
+                _player.Flying = !_player.Flying;
+                _player.Velocity = Vector3.Zero;
                 break;
             case Key.F10:
                 NextMonitor();
@@ -1158,9 +1190,10 @@ public sealed partial class Game : IDisposable
                 _hands.Interact(HandsNow(playing: true));
                 if (_hands.TakeChanged()) _dirty = true;
                 break;
-            case Key.F:
-                _player.Flying = !_player.Flying;
-                _player.Velocity = Vector3.Zero;
+            case Key.F: // the lantern taken in the left hand, or put away
+                if (!_mouseCaptured || _vitals.Dead) break;
+                _carried.ToggleLantern();
+                _dirty = true;
                 break;
         }
     }
@@ -1224,14 +1257,13 @@ public sealed partial class Game : IDisposable
         double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
         if (now - _lastScroll < ScrollMinInterval) return;
         _lastScroll = now;
-        _carried.Scroll(Math.Sign(wheel.Y)); // (wheel up: the next one; the other way round until 11 October 2026)
+        _carried.Scroll(Math.Sign(wheel.Y), Inventory.SlotCount, slot => _inventory[slot] is not null); // (wheel up: the next one; the other way round until 11 October 2026)
         CarriedChanged();
     }
 
-    /// <summary>What is held was chosen (wheel or number key): the list shows for a moment.</summary>
+    /// <summary>What is held was chosen (wheel or number key): the column comes back in sight.</summary>
     private void CarriedChanged()
     {
-        _carriedShownUntil = _time + CarriedShownSeconds;
         ShowInventory();
         _dirty = true;
     }
@@ -1295,7 +1327,7 @@ public sealed partial class Game : IDisposable
         _save.World = null;
         _vitals.Reset();
         _carried.Load(null);
-        _shown = _carried.Held;
+        _shown = Chosen;
         _inventory.Clear();
         BuildWorld();
         Respawn();

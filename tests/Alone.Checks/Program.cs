@@ -21,7 +21,7 @@ var checks = new List<(string Name, Action Run)>
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
-    ("armi: si parte con la spada, la rotellina la toglie e la rimette", Checks.CarriedWeapons),
+    ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
@@ -298,42 +298,49 @@ static class Checks
 
     public static void CarriedWeapons()
     {
+        // One column: the tools (1, 2, 3), then the slots with something in them, then the empty
+        // hand; the lantern is not in it but in the left hand (F), whatever the right one holds.
         var carried = new Carried();
-        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 4, "non si parte con la spada in mano, il piccone, l'ascia e la lanterna");
-        carried.Scroll(1);
+        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 4 && carried.Tools.SequenceEqual([Weapon.Sword, Weapon.Pickaxe, Weapon.Axe]) && !carried.LanternLit,
+            "non si parte con la spada in mano, il piccone, l'ascia e la lanterna spenta");
+        bool Filled(int slot) => slot is 1 or 4;
+        carried.Scroll(1, 8, Filled);
         Require(carried.Held == Weapon.Pickaxe, "la rotellina non passa dalla spada al piccone");
-        carried.Scroll(1);
+        carried.Scroll(1, 8, Filled);
         Require(carried.Held == Weapon.Axe, "la rotellina non passa dal piccone all'ascia");
-        carried.Scroll(1);
-        Require(carried.Held == Weapon.Lantern, "la rotellina non passa dall'ascia alla lanterna");
-        carried.Scroll(1);
-        Require(carried.Held is null && carried.HeldIndex == -1, "la rotellina non svuota la mano");
-        carried.Scroll(1);
+        carried.Scroll(1, 8, Filled);
+        Require(carried.Held is null && carried.HeldSlot == 1, "la rotellina non passa dall'ascia alla prima casella piena");
+        carried.Scroll(1, 8, Filled);
+        Require(carried.HeldSlot == 4, "la rotellina non salta le caselle vuote");
+        carried.Scroll(1, 8, Filled);
+        Require(carried.HeldIndex == -1 && carried.HeldSlot is null, "la rotellina non svuota la mano dopo l'ultima casella");
+        carried.Scroll(1, 8, Filled);
         Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
-        carried.Scroll(-1);
-        Require(carried.Held is null, "la rotellina al contrario non svuota la mano");
+        carried.Scroll(-1, 8, Filled);
+        Require(carried.HeldIndex == -1, "la rotellina al contrario non svuota la mano");
         carried.Hold(1);
         Require(carried.Held == Weapon.Pickaxe, "il tasto 2 non prende il piccone");
         carried.Hold(2);
         Require(carried.Held == Weapon.Axe, "il tasto 3 non prende l'ascia");
         carried.Hold(3);
-        Require(carried.Held == Weapon.Lantern, "il tasto 4 non prende la lanterna");
-        carried.Hold(4);
-        Require(carried.Held is null, "il tasto 5 non svuota la mano");
+        Require(carried.Held == Weapon.Axe, "un tasto senza attrezzo cambia la mano");
         carried.Hold(0);
         Require(carried.Held == Weapon.Sword, "il tasto 1 non prende la spada");
-        carried.Hold(7);
-        Require(carried.Held == Weapon.Sword, "un tasto senza arma cambia la mano");
-        carried.Hold(4);
+        carried.ToggleLantern();
+        Require(carried.LanternLit && carried.Held == Weapon.Sword, "la lanterna non si prende nella mano sinistra, o toglie la spada");
         Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 4, "la stessa arma due volte");
-        // The hand empty is what is saved; a save without weapons is a fresh start.
+        // A slot held and the lantern are saved; a save without weapons is a fresh start.
+        carried.HoldSlot(4);
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.Held is null && again.Owned.Count == 4, "la mano vuota non si salva");
+        Require(again.HeldSlot == 4 && again.LanternLit && again.Owned.Count == 4, "la casella in mano o la lanterna non si salvano");
+        carried.Empty();
+        again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
+        Require(again.HeldIndex == -1, "la mano vuota non si salva");
         again.Load(new CarriedSave { Owned = [Weapon.Sword], Held = 0 });
         Require(again.Held == Weapon.Sword && again.Owned.Contains(Weapon.Pickaxe) && again.Owned.Contains(Weapon.Axe) && again.Owned.Contains(Weapon.Lantern), "un salvataggio di prima di piccone, ascia e lanterna non li riceve");
         again.Load(null);
-        Require(again.Held == Weapon.Sword, "un salvataggio senza armi non riparte dalla spada");
+        Require(again.Held == Weapon.Sword && !again.LanternLit, "un salvataggio senza armi non riparte dalla spada");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
         Require(again.Held == Weapon.Sword, "un salvataggio vecchio non riparte dalla spada");
     }
