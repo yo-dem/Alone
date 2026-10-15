@@ -251,7 +251,6 @@ public sealed partial class Game : IDisposable
     private TrailMap _trailMap = null!;
     private StoneRenderer _stones = null!; // (loose stones about the land)
     private const float TrailAhead = 4f;      // (metres before the start where the path begins)
-    private const float TrailShorter = 0.5f;  // (how much shorter the grass is in the path's middle)
     private const float TrailTreeClear = 3.5f; // (how far from the path's line no tree or bush stands)
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
@@ -605,8 +604,8 @@ public sealed partial class Game : IDisposable
         _grass.GrowthState = (x, z) =>
         {
             var state = _blocks.GrassGrowthState(x, z);
-            // The same meadow on the path, only shorter (the user's choice).
-            return (state.Growth * (1f - TrailShorter * _path.Bare(x, z)), state.Rate);
+            // Not a blade on the path (the user's choice).
+            return _path.Bare(x, z) > 0.02f ? (0f, 0f) : state;
         };
         _grass.Planted = _blocks.Planted;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Bare(x, z) > 0.05f;

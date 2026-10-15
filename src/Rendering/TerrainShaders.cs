@@ -454,7 +454,7 @@ public static class TerrainShaders
         uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
         uniform vec2 uTrailOrigin;   // the map's corner (world xz)
         uniform vec2 uTrailSize;     // and how much it covers (metres)
-        const vec3 TrailDirt = vec3(0.62, 0.52, 0.40); // (the path's dusty earth, lighter than the land; a darkened ground looked like a shadow)
+        const vec3 TrailShade = vec3(0.58, 0.54, 0.48); // (the path's ground: the meadow's own colour round it, darker and a touch warmer)
 
         out vec4 FragColor;
 
@@ -536,8 +536,9 @@ public static class TerrainShaders
                 float strength = mix(1.0, 0.35, w.y) * mix(1.0, 0.45, damp) * (1.0 - w.x);
                 albedo *= 1.0 + detail * strength * (1.0 - smoothstep(15.0, 45.0, dist));
             }
-            // The footpath: the land's own ground, its grain and fibres, only darker (the user's
-            // choice: a flat earth colour looked like chocolate, a photograph did not please at all).
+            // The footpath: the meadow's own colour round it, darker, with the land's hay fibres
+            // drawn strongly over it in dark and light streaks (the user's choice: a flat earth colour
+            // looked like chocolate, a photograph did not please at all, a sandy earth neither).
             vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
@@ -547,10 +548,12 @@ public static class TerrainShaders
                 if (worn > 0.0)
                 {
                     float onPath = smoothstep(0.0, 1.0, worn);
-                    albedo = mix(albedo, TrailDirt * (0.9 + 0.2 * mid), onPath * far);
-                    // A stronger weave of trodden fibres on the path, kept farther than the land's.
-                    float weave = texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 255.0 / 128.0 - 1.0;
-                    albedo *= 1.0 + weave * 0.7 * onPath * (1.0 - smoothstep(40.0, 110.0, dist));
+                    albedo = mix(albedo, grass * TrailShade * (0.9 + 0.2 * mid), onPath * far);
+                    // The hay fibres in two layers (the second turned and larger), far stronger than
+                    // on the land, kept farther: dark streaks and light ones.
+                    float weave = (texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 0.6
+                                 + texture(uGroundHay, mat2(0.6, 0.8, -0.8, 0.6) * xz / (uGroundHayMetres * 1.1)).r * 0.4) * 255.0 / 128.0 - 1.0;
+                    albedo *= max(1.0 + weave * 1.4 * onPath * (1.0 - smoothstep(50.0, 120.0, dist)), 0.25);
                 }
             }
             return albedo * (0.75 + 0.5 * fine);

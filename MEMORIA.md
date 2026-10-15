@@ -428,6 +428,9 @@ non si ricava dal codice.
   corta**. Fatto: larghezza fra circa 1,2 e 2,8 m, ogni 45 m circa un ramo che si stacca, si allontana 4-8 m e rientra
   dopo 20-38 m, erba del prato alta la metà al centro del sentiero; restano la terra sabbia sotto e i sassolini ai lati.
   Non visto in gioco (stava giocando). Da giudicare.
+  Poi: **"elimina OGNI TRACCIA di fili d'erba nel sentiero"**; **usare la trama del resto del terreno con tracce scure
+  e tracce più chiare di quel fieno**; **scurire il terreno e dargli il colore dell'erba attorno**. Fatto: niente erba
+  sul sentiero, colore del prato attorno scurito, fibre di fieno in due strati molto marcate. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
