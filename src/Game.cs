@@ -71,11 +71,10 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
-    // Under cover (a block within CoverCeiling over the head: in a dug spire, in a shelter) the view
-    // glides to the character's eyes in FirstViewSeconds and it is seen as in Minecraft: the body
-    // is not drawn, what the hand holds shows low on the right and swings quickly (MineSwing). Out
-    // in the open again, the view goes back behind FirstViewHold after it was last under cover.
-    // (The user's wish, 14 October 2026; the first person as a view to choose stays out.)
+    // With the pickaxe in the hand the view glides to the character's eyes in FirstViewSeconds and
+    // it is seen as in Minecraft: the body is not drawn, what the hand holds shows low on the right
+    // and swings quickly (MineSwing). With anything else it goes back behind. (The user's wish on the
+    // TestPersona branch, 15 October 2026: before, cover, a cavity or looking down at a block took it there.)
     private float _firstView; // 0 behind the character, 1 at its eyes
     // With something that breaks in the hand, from behind, the view aims past the character (at a
     // point AimAhead in front of it and AimHeight over its feet) instead of at it: the character
@@ -84,25 +83,13 @@ public sealed partial class Game : IDisposable
     private const float AimSeconds = 0.3f, AimAhead = 1.6f, AimHeight = 1.1f;
     private const float AimClearHead = 1.45f, AimClearAngle = 0.07f; // (the top of the head over the feet, and how far over it the middle of the screen stays: radians)
     private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
-    private double _coveredAt = double.NegativeInfinity;
     private bool _eyesChosen = Environment.GetEnvironmentVariable("ALONE_EYES") == "1"; // (Ctrl + wheel past the nearest: the first person, under cover or not; debug: ALONE_EYES=1)
     // Through the eyes what is held sways with the character: a bob with the steps (_bobPhase, as
     // much as it walks: _bobWeight), a slow breath, and a lag behind the turns of the view (_lagYaw,
     // _lagPitch follow the player's own a little late).
     private float _bobPhase, _bobWeight, _lagYaw, _lagPitch;
     private const float BobPerMetre = 2.6f, BobSide = 0.022f, BobUp = 0.016f, Breath = 0.006f, LagRate = 10f, LagReach = 0.25f, LagMost = 0.07f;
-    private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind at once: the user's wish)
-    // In a cavity the view stays at the eyes the whole time, however high the vault and even under a
-    // gap in it (the user's wish, 15 October 2026): it is entered under a block within CoverCeiling,
-    // or with blocks round about (CavityWallsIn of the eight ways level, within CavityReach); it is kept
-    // while there is a block within CavityCeiling overhead or CavityWallsKeep of the eight ways are walled.
-    private bool _inCavity;
-    private const float CavityCeiling = 16f, CavityReach = 8f;
-    private const int CavityWallsIn = 6, CavityWallsKeep = 5;
-    private bool _lookingDown;
-    private const float LookDownIn = -0.5f, LookDownOut = -0.35f; // (the player's pitch, radians)
-    private double _breakableBelowAt = double.NegativeInfinity;
-    private const float LookDownHold = 1f;
+    private const float FirstViewSeconds = 0.5f;
     private const float FirstViewOutSeconds = 1.4f; // (going back behind is a slower glide: in half a second it seemed a jump, the user said)
     private const float FirstViewEyes = 1.5f; // (over the feet: higher than the adventurers' eyes, 1.02, which made the view seem to shrink on going in, the user said)
     private const float FirstViewBodyGone = 0.9f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
@@ -803,18 +790,8 @@ public sealed partial class Game : IDisposable
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
         bool afoot = !_player.Flying && !_player.Swimming && !_vitals.Dead;
-        _inCavity = afoot && InCavity(_inCavity);
-        if (_inCavity) _coveredAt = _time;
-        // Looking down with something that breaks in the hand, the view goes to the eyes at once: from
-        // behind, the blocks on the ground before the character were hard to strike (the user's wish,
-        // 15 October 2026). Only with a tool in the hand and a block it can break within reach of
-        // the eyes (not a tree: the user's wish; kept LookDownHold after the last, so that breaking one does not
-        // send the view back at once); it goes back behind once the look is raised past LookDownOut.
-        bool downward = playing && afoot && _carried.Held is { } tool && Interaction.Breaks(tool) && _player.Pitch < (_lookingDown ? LookDownOut : LookDownIn);
-        if (downward && _hands.AimedBlock(HandsNow(playing, eyes: true)) is not null) _breakableBelowAt = _time;
-        _lookingDown = downward && _time - _breakableBelowAt < (_lookingDown ? LookDownHold : 0.001f) && _time >= _breakableBelowAt;
-        bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _lookingDown || _eyesChosen && !_vitals.Dead;
-        _firstView = Math.Clamp(_firstView + (covered ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
+        bool atEyes = afoot && _carried.Held == Weapon.Pickaxe || _eyesChosen && !_vitals.Dead;
+        _firstView = Math.Clamp(_firstView + (atEyes ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
         _bobPhase += stride * dt * BobPerMetre;
@@ -1008,24 +985,8 @@ public sealed partial class Game : IDisposable
         UpdateTitle(deltaTime);
     }
 
-    /// <summary>Whether the character is in a cavity of blocks (see <see cref="CavityCeiling"/>); <paramref name="inside"/>: whether it was last frame.</summary>
-    private bool InCavity(bool inside)
-    {
-        Vector3 chest = _player.Position + new Vector3(0f, 1f, 0f);
-        if (_blocks.Raycast(chest, Vector3.UnitY, inside ? CavityCeiling : CoverCeiling) is not null) return true;
-        int walls = 0, needed = inside ? CavityWallsKeep : CavityWallsIn;
-        for (int i = 0; i < 8; i++)
-        {
-            float a = i * MathF.PI / 4f;
-            if (_blocks.Raycast(chest, new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)), CavityReach) is not null) walls++;
-            if (walls >= needed) return true;
-            if (walls + 7 - i < needed) return false;
-        }
-        return false;
-    }
-
-    /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/> (<paramref name="eyes"/>: as if seen through the eyes).</summary>
-    private Hands HandsNow(bool playing, bool eyes = false)
+    /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
+    private Hands HandsNow(bool playing)
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
@@ -1034,7 +995,7 @@ public sealed partial class Game : IDisposable
         // behind from the point the camera aims at (in the character: nothing between camera and
         // character counts), along the middle of the screen (the user's wish, 14 October 2026:
         // "anche da fuori in terza persona... devo vedere il + che si muove a seconda dello sguardo").
-        if (ThroughEyes || eyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
+        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
         // (From behind: along the middle of the screen, from the point of it abreast of the character.)
         Vector3 eye = ViewEye(), view = ViewLook(eye);
         return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
