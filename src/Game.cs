@@ -608,6 +608,7 @@ public sealed partial class Game : IDisposable
             return wear <= 0f ? state : wear >= TrailBare ? (0f, 0f) : (state.Growth * (1f - wear / TrailBare * 0.75f), state.Rate);
         };
         _grass.Planted = _blocks.Planted;
+        _grass.Verge = _path.Verge;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Wear(x, z) > 0.05f;
         _treeField.Cleared = (x, z) => _path.Distance(x, z) < TrailTreeClear;
         _creatures.Indoors = _blocks.Indoors;

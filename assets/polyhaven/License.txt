@@ -1,2 +1,0 @@
-rocky_trail.png: "Rocky Trail" by Amal Kumar, Poly Haven (https://polyhaven.com/a/rocky_trail),
-diffuse map at 1k, converted to an 8-bit RGBA PNG. Licence: CC0 1.0 (public domain).

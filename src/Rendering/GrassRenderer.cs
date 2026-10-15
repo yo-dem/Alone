@@ -32,6 +32,10 @@ public sealed unsafe class GrassRenderer : IDisposable
     private const float ClumpRadius = 0.3f;
     // Short, spreading tufts that carpet the ground between the taller ones.
     private const float CarpetMin = 0.25f, CarpetMax = 0.5f;
+    // The verge's tufts (Verge): candidate places a square metre, a clump's spread, the short
+    // tufts' and the tall ones' heights, and the share of tall clumps.
+    private const float VergeClumpsPerSquareMetre = 1.6f, VergeClumpRadius = 0.22f;
+    private const float VergeShortMin = 0.18f, VergeShortMax = 0.45f, VergeTallMin = 1.1f, VergeTallMax = 1.7f, VergeTallChance = 0.15f;
     private const int FloatsPerBlade = 15;
     private const int UploadsPerFrame = 4;
     // Immutable, shared noise makes complementary species gather in irregular patches.
@@ -76,6 +80,11 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     /// <summary>Whether grass was planted at (x, z): it grows there whatever the ground (sand, bare earth).</summary>
     public Func<float, float, bool>? Planted { get; set; }
+    /// <summary>
+    /// How thick the extra tufts are at (x, z), 0 to 1 (by the footpath: <see cref="Trail.Verge"/>):
+    /// dense little tufts and now and then a tall one, besides the meadow's own grass.
+    /// </summary>
+    public Func<float, float, float>? Verge { get; set; }
 
     // At most one job per tile. Changes during a job invalidate its result and schedule the latest
     // revision when it finishes. Tile identity also rejects results from evicted/recreated tiles.
@@ -455,6 +464,60 @@ public sealed unsafe class GrassRenderer : IDisposable
                 blades.Add(rosette ? 0.55f : 0.95f);
                 blades.Add(growthExtra.Growth - elapsedExtra * growthExtra.Rate);
                 blades.Add(growthExtra.Rate);
+            }
+        }
+        // The verge's tufts (Verge), on their own stream so the meadow's grass stays as it was: a
+        // few candidate places a square metre, kept as the verge is thick; each a crowd of short
+        // tufts, a few of them tall.
+        if (Verge is { } verge)
+        {
+            var random = new ClumpRandom(seed ^ 0x27d4eb2fu);
+            int candidates = (int)(TileSize * TileSize * VergeClumpsPerSquareMetre);
+            for (int b = 0; b < candidates; b++)
+            {
+                float lx = random.NextSingle() * TileSize, lz = random.NextSingle() * TileSize;
+                float keep = random.NextSingle(), tallRoll = random.NextSingle(), sizeRoll = random.NextSingle();
+                float strength = verge(x0 + lx, z0 + lz);
+                if (keep >= strength) continue;
+                int i = (int)(lx / t), j = (int)(lz / t);
+                float fx = (x0 + lx) / t - 0.5f - i0, fz = (z0 + lz) / t - 0.5f - j0;
+                int ci = (int)MathF.Floor(fx), cj = (int)MathF.Floor(fz);
+                float ux = fx - ci, uz = fz - cj;
+                float y = float.Lerp(float.Lerp(S(ci, cj), S(ci + 1, cj), ux), float.Lerp(S(ci, cj + 1), S(ci + 1, cj + 1), ux), uz);
+                float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * t), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * t);
+                float normalY = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
+                var center = new Vector3(x0 + lx, y - 0.02f, z0 + lz);
+                if (normalY < 0.6f || y < TerrainField.WaterLevel + 1f) continue;
+                var color = GroundMaterials.SurfaceColor(center + new Vector3(0, 0.02f, 0), normalY);
+                bool tall = tallRoll < VergeTallChance;
+                // Thicker where the verge is thick: more tufts, crowded closer.
+                int tufts = tall ? 1 + random.Next(2) : 2 + (int)(sizeRoll * (2f + 4f * strength));
+                for (int q = 0; q < tufts; q++)
+                {
+                    float a = random.NextSingle() * MathF.Tau, d = VergeClumpRadius * MathF.Sqrt(random.NextSingle());
+                    float ox = MathF.Cos(a) * d, oz = MathF.Sin(a) * d;
+                    var root = new Vector3(center.X + ox, center.Y + gx * ox + gz * oz, center.Z + oz);
+                    float r = random.NextSingle();
+                    float tuftHeight = tall ? float.Lerp(VergeTallMin, VergeTallMax, r) : float.Lerp(VergeShortMin, VergeShortMax, r * r);
+                    int bladeCount = tall ? MaxTuft : MinTuft + 2 + random.Next(MaxTuft - MinTuft - 1);
+                    float variety = random.NextSingle(), flexibility = 0.55f + 0.45f * random.NextSingle();
+                    float thinning = random.NextSingle(), spin = random.NextSingle() * MathF.Tau;
+                    var state = GrowthState?.Invoke(root.X, root.Z) ?? (Growth: 1f, Rate: 0f);
+                    bool gone = state.Growth <= 0f && state.Rate <= 0f;
+                    float elapsed = (Environment.TickCount64 - builtAt) / 1000f;
+                    for (int k = 0; k < bladeCount; k++)
+                    {
+                        float facing = spin + (k + 0.4f * random.NextSingle()) * MathF.Tau / bladeCount;
+                        float outer = k / (float)(bladeCount - 1);
+                        var jitter = new Vector2(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 0.04f;
+                        float bend = 0.05f + 0.45f * outer + 0.15f * random.NextSingle();
+                        float height = tuftHeight * (1f - 0.35f * outer) * (0.85f + 0.3f * random.NextSingle());
+                        float shade = random.NextSingle() * random.NextSingle();
+                        if (gone) continue;
+                        blades.AddRange([root.X + jitter.X, root.Y, root.Z + jitter.Y, bend, facing, height, thinning, shade,
+                            color.X, color.Y, color.Z, variety, flexibility, state.Growth - elapsed * state.Rate, state.Rate]);
+                    }
+                }
             }
         }
         // The columns the tufts stand in.

@@ -109,12 +109,35 @@ public sealed class Trail
     {
         var (distance, along) = Nearest(x, z);
         if (float.IsPositiveInfinity(distance)) return 0f;
-        float half = HalfWidth + WidthWander * (ValueNoise(along * 0.05f, _seed + 7) * 2f - 1f);
-        // The ends taper off into the grass over a few metres.
-        float total = _along[^1];
-        half *= Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((total - along) / 4f, 0f, 1f);
+        float half = HalfAt(along);
         float ragged = distance + Fray * (Noise2(x * 1.1f, z * 1.1f, _seed + 11) * 2f - 1f);
         return Smooth(half + 0.2f, half - 0.25f, ragged);
+    }
+
+    // Half the path's width a given way along it: it wanders, and the ends taper off into the
+    // grass over a few metres.
+    private float HalfAt(float along)
+    {
+        float half = HalfWidth + WidthWander * (ValueNoise(along * 0.05f, _seed + 7) * 2f - 1f);
+        return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_along[^1] - along) / 4f, 0f, 1f);
+    }
+
+    // The verge: dense tufts of grass beside the path (asked for on 15 October 2026: "piccoli ciuffi
+    // addensati e alcuni belli alti", not only on the edges, thicker in places). Thickest at the edge,
+    // thinning out over VergeNear to VergeNear + VergeFar metres, the farther and the thicker where
+    // broad patches say so.
+    private const float VergeNear = 0.6f, VergeFar = 2.4f;
+
+    /// <summary>How thick the tufts beside the path are at (x, z): 0 to 1, 0 on its trodden middle and away from it.</summary>
+    public float Verge(float x, float z)
+    {
+        var (distance, along) = Nearest(x, z);
+        if (float.IsPositiveInfinity(distance)) return 0f;
+        float beyond = distance - HalfAt(along);
+        if (beyond < -0.25f || beyond > VergeNear + VergeFar) return 0f;
+        float patch = Noise2(x * 0.15f, z * 0.15f, _seed + 13);
+        float reach = VergeNear + VergeFar * patch;
+        return Smooth(-0.25f, 0f, beyond) * Smooth(reach, reach * 0.3f, beyond) * (0.35f + 0.65f * patch);
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>

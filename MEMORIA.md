@@ -391,6 +391,9 @@ non si ricava dal codice.
   non aggiungere cose non chieste), la texture "sembra cioccolata". Rifatto: foto vera di un sentiero sassoso
   (Poly Haven "Rocky Trail", CC0) e sassi sparsi a gruppetti in tutto il mondo, pochi anche ai bordi del sentiero.
   Ho inteso "erba nuova" come i cespugli verdi. Da giudicare.
+  Giudizio: la foto **"non mi piace affatto"** (non riproporla): **il sentiero usa la texture del terreno che c'è
+  in tutto il mondo, più scura**; accanto al sentiero **ciuffi d'erba piccoli e addensati e alcuni belli alti, non solo
+  ai bordi, a volte più spessi**. Fatto (scurimento 0,55, fascia fino a circa 3 m, 15% di ciuffi alti: numeri miei). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

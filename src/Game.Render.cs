@@ -228,8 +228,6 @@ public sealed partial class Game
         _terrainShader.Set("uTrail", TrailMap.Unit);
         _terrainShader.Set("uTrailOrigin", _trailMap.Origin);
         _terrainShader.Set("uTrailSize", _trailMap.Size);
-        _terrainShader.Set("uTrailGround", TrailMap.GroundUnit);
-        _terrainShader.Set("uTrailGroundMetres", TrailMap.GroundMetres);
         _trailMap.Bind();
         if (On("terrain")) _terrain.Draw(view * projection);
 

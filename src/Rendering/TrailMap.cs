@@ -6,20 +6,17 @@ namespace Alone.Rendering;
 
 /// <summary>
 /// The path's wear (<see cref="Trail.Wear"/>) over the box round it, as an R8 texture of
-/// <see cref="TexelsPerMetre"/> the terrain shader reads to paint the trodden earth, and the earth
-/// itself: a photograph of a stony dirt trail, Poly Haven's "Rocky Trail" (CC0, 2 x 2 m,
-/// assets/polyhaven), on <see cref="GroundUnit"/>. Built once with the world.
+/// <see cref="TexelsPerMetre"/> the terrain shader reads to paint the trodden earth. Built once
+/// with the world.
 /// </summary>
 public sealed unsafe class TrailMap : IDisposable
 {
     public const int Unit = 14; // (13 is the stone pictures': StructureRenderer.Unit)
-    public const int GroundUnit = 15;
-    public const float GroundMetres = 2f; // (how much ground the photograph covers)
     private const int TexelsPerMetre = 4;
     private const int MaxSide = 4096;
 
     private readonly GL _gl;
-    private readonly uint _texture, _ground;
+    private readonly uint _texture;
 
     /// <summary>The world xz of the texture's corner, and how much it covers (metres).</summary>
     public Vector2 Origin { get; }
@@ -51,31 +48,14 @@ public sealed unsafe class TrailMap : IDisposable
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
-
-        byte[] ground = PngRgba.Read(Path.Combine(AppContext.BaseDirectory, "assets/polyhaven/rocky_trail.png"), out int gw, out int gh);
-        _ground = gl.GenTexture();
-        gl.BindTexture(TextureTarget.Texture2D, _ground);
-        fixed (byte* p = ground)
-            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)gw, (uint)gh, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
-        gl.GenerateMipmap(TextureTarget.Texture2D);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
     }
 
     public void Bind()
     {
         _gl.ActiveTexture(TextureUnit.Texture0 + Unit);
         _gl.BindTexture(TextureTarget.Texture2D, _texture);
-        _gl.ActiveTexture(TextureUnit.Texture0 + GroundUnit);
-        _gl.BindTexture(TextureTarget.Texture2D, _ground);
         _gl.ActiveTexture(TextureUnit.Texture0);
     }
 
-    public void Dispose()
-    {
-        _gl.DeleteTexture(_texture);
-        _gl.DeleteTexture(_ground);
-    }
+    public void Dispose() => _gl.DeleteTexture(_texture);
 }

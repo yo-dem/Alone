@@ -454,8 +454,7 @@ public static class TerrainShaders
         uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
         uniform vec2 uTrailOrigin;   // the map's corner (world xz)
         uniform vec2 uTrailSize;     // and how much it covers (metres)
-        uniform sampler2D uTrailGround;  // a photograph of a stony dirt trail (TrailMap)
-        uniform float uTrailGroundMetres; // and how much ground it covers
+        const float TrailDark = 0.55; // (how dark the path's ground is, against the land's)
 
         out vec4 FragColor;
 
@@ -537,30 +536,15 @@ public static class TerrainShaders
                 float strength = mix(1.0, 0.35, w.y) * mix(1.0, 0.45, damp) * (1.0 - w.x);
                 albedo *= 1.0 + detail * strength * (1.0 - smoothstep(15.0, 45.0, dist));
             }
-            // The footpath: a photograph of a stony dirt trail (the user asked for a realistic
-            // texture: the flat, mottled earth painted before looked like chocolate). Two copies, the
-            // second turned and shifted, take turns by broad patches so its 2 m do not repeat in
-            // rows; at the frayed edge the stones (the lighter parts) reach out farther than the dirt.
-            float onPath = 0.0;
+            // The footpath: the land's own ground, its grain and fibres, only darker (the user's
+            // choice: a flat earth colour looked like chocolate, a photograph did not please at all).
             vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
                 float worn = texture(uTrail, trailUv).r;
-                if (worn > 0.0)
-                {
-                    vec2 uv = xz / uTrailGroundMetres;
-                    vec3 first = texture(uTrailGround, uv).rgb;
-                    vec3 second = texture(uTrailGround, mat2(0.8, 0.6, -0.6, 0.8) * uv + vec2(0.37, 0.71)).rgb;
-                    vec3 earth = mix(first, second, smoothstep(0.4, 0.6, noise2(xz * 0.3, 9.0)));
-                    float light = dot(earth, vec3(0.3, 0.59, 0.11));
-                    // Darker and with more contrast than the photograph: under the day's warm light,
-                    // taken as it is, it came out a pale sandy strip lighter than the hay.
-                    earth = max(vec3(0.42, 0.37, 0.33) + (earth - vec3(0.42, 0.37, 0.33)) * 1.5, 0.0) * 0.72;
-                    onPath = smoothstep(0.15, 0.6, worn + (light - 0.42) * 0.8);
-                    albedo = mix(albedo, earth, onPath);
-                }
+                if (worn > 0.0) albedo *= mix(1.0, TrailDark, smoothstep(0.0, 0.8, worn));
             }
-            return albedo * (0.75 + 0.5 * mix(fine, 0.5, onPath)); // (the photograph has its own grain)
+            return albedo * (0.75 + 0.5 * fine);
         }
 
         // Glitter: a few tiny grains that catch the light and twinkle, thickest on sand, brightest at

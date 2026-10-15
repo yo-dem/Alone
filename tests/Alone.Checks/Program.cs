@@ -22,7 +22,7 @@ var checks = new List<(string Name, Action Run)>
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
-    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; sassi sparsi ovunque, qualcuno ai bordi", Checks.FootpathIsLaid),
+    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; ciuffi ai lati; sassi sparsi ovunque, qualcuno ai bordi", Checks.FootpathIsLaid),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -387,6 +387,16 @@ static class Checks
         var aside = middle + across * 4f;
         Require(trail.Wear(aside.X, aside.Y) == 0f && trail.Distance(aside.X, aside.Y) > 3f, "a quattro metri dal sentiero il terreno è consumato");
         Require(trail.Wear(start.X + 500f, start.Y + 500f) == 0f, "lontano dal sentiero il terreno è consumato");
+        // Tufts beside it: thick by the edge, none on its middle, none far away.
+        float verge = 0f;
+        for (int i = 0; i < trail.Points.Count; i += 3)
+        {
+            var p0 = trail.Points[i];
+            verge = MathF.Max(verge, MathF.Max(trail.Verge(p0.X + across.X * 1.1f, p0.Y + across.Y * 1.1f), trail.Verge(p0.X - across.X * 1.1f, p0.Y - across.Y * 1.1f)));
+            Require(trail.Wear(p0.X, p0.Y) < 0.9f || trail.Verge(p0.X, p0.Y) == 0f, $"ciuffi in mezzo al sentiero a {p0}");
+        }
+        Require(verge > 0.3f, $"accanto al sentiero i ciuffi sono radi ({verge})");
+        Require(trail.Verge(aside.X + across.X * 2f, aside.Y + across.Y * 2f) == 0f, "ciuffi a sei metri dal sentiero");
         // Loose stones, from the seed, all over the land and not only along the path: none in the
         // water, none on its trodden middle, sitting on the ground; a few on its edges.
         var stones = new Stones(terrain, trail, 1337, 10);
