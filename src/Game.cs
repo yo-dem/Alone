@@ -609,6 +609,7 @@ public sealed partial class Game : IDisposable
         };
         _grass.Planted = _blocks.Planted;
         _grass.Verge = _path.Verge;
+        _grass.Markers = _path.Markers;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Wear(x, z) > 0.05f;
         _treeField.Cleared = (x, z) => _path.Distance(x, z) < TrailTreeClear;
         _creatures.Indoors = _blocks.Indoors;

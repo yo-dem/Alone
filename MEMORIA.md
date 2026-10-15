@@ -396,6 +396,9 @@ non si ricava dal codice.
   ai bordi, a volte più spessi**. Fatto (scurimento 0,55, fascia fino a circa 3 m, 15% di ciuffi alti: numeri miei). Da giudicare.
   Poi: **più largo, ma dal confine attuale al nuovo deve solo sfumare verso il resto del terreno**. Fatto: il centro
   resta com'era, oltre il vecchio bordo 1,2 m (numero mio) in cui terreno scuro ed erba bassa sfumano nel prato. Da giudicare.
+  Poi: **in lontananza il sentiero deve un po' dissolversi**, **sfumatura più larga** e **qualche ciuffo evidente per
+  segnarlo**. Fatto: oltre i 35 m lo scuro cala a macchie fino a 140 m, sfumatura di 1,8 m, ogni 7 m circa (70% dei
+  posti) un ciuffo alto e folto (1,2-1,8 m) su un lato o sull'altro; numeri miei. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

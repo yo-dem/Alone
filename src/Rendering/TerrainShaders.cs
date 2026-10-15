@@ -542,7 +542,9 @@ public static class TerrainShaders
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
                 float worn = texture(uTrail, trailUv).r;
-                if (worn > 0.0) albedo *= mix(1.0, TrailDark, smoothstep(0.0, 0.8, worn));
+                // Far away it dissolves a little into the land, unevenly (by the mid noise's patches).
+                float far = mix(1.0, 0.25 + 0.45 * mid, smoothstep(35.0, 140.0, dist));
+                if (worn > 0.0) albedo *= mix(1.0, TrailDark, smoothstep(0.0, 0.8, worn) * far);
             }
             return albedo * (0.75 + 0.5 * fine);
         }

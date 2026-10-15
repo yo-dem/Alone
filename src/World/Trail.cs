@@ -19,7 +19,7 @@ public sealed class Trail
     private const float Fray = 0.3f;     // (how far the ragged edge strays in and out)
     // Past the worn edge the path fades into the land over FadeWidth metres, from FadeStart of wear
     // to none (asked for on 15 October 2026: wider, but only fading from the old edge outward).
-    private const float FadeWidth = 1.2f, FadeStart = 0.5f;
+    private const float FadeWidth = 1.8f, FadeStart = 0.5f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
     private const float CellSize = 8f;   // (the grid that finds the stretches near a point)
@@ -61,7 +61,28 @@ public sealed class Trail
         }
         Min = min - new Vector2(reach);
         Max = max + new Vector2(reach);
+        // The marker tufts: every MarkerEvery metres or so, on one side or the other, just past the
+        // worn edge (a little into the fade, where the ground is still darker).
+        var markers = new List<Vector2>();
+        float total = _along[^1];
+        for (int k = 0; ; k++)
+        {
+            float along = 3f + (k + 0.6f * (Hash(k, 1, seed + 51) - 0.5f)) * MarkerEvery;
+            if (along > total - 3f) break;
+            if (Hash(k, 2, seed + 51) > MarkerChance) continue;
+            var (at, across) = PointAt(along);
+            float side = Hash(k, 3, seed + 51) < 0.5f ? -1f : 1f;
+            markers.Add(at + across * side * (HalfAt(along) + 0.45f + 0.4f * Hash(k, 4, seed + 51)));
+        }
+        Markers = markers;
     }
+
+    // Tall, thick tufts along the path now and then, to mark it out (asked for on 15 October 2026:
+    // "qualche ciuffo evidente per segnarlo"), every MarkerEvery metres in MarkerChance of the places.
+    private const float MarkerEvery = 7f, MarkerChance = 0.7f;
+
+    /// <summary>Where the marker tufts stand (the middle of each).</summary>
+    public IReadOnlyList<Vector2> Markers { get; }
 
     private static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 
@@ -105,6 +126,17 @@ public sealed class Trail
             for (int i = 1; i < points.Count - 1; i++)
                 points[i] = points[i] * 0.5f + (points[i - 1] + points[i + 1]) * 0.25f;
         return new Trail(points, seed);
+    }
+
+    // Where the path is, a given way along it, and the way across it (to its left).
+    private (Vector2 At, Vector2 Across) PointAt(float along)
+    {
+        along = Math.Clamp(along, 0f, _along[^1]);
+        int i = Math.Max(0, Array.BinarySearch(_along, along) is int found && found >= 0 ? found : ~found - 1);
+        i = Math.Min(i, _points.Count - 2);
+        float t = (along - _along[i]) / MathF.Max(_along[i + 1] - _along[i], 1e-4f);
+        var way = Vector2.Normalize(_points[i + 1] - _points[i]);
+        return (Vector2.Lerp(_points[i], _points[i + 1], t), new Vector2(-way.Y, way.X));
     }
 
     /// <summary>How bare the ground is at (x, z): 1 in the middle of the path, fading from half worn at its frayed edge to 0 over <see cref="FadeWidth"/>.</summary>

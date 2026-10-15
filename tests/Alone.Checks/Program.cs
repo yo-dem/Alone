@@ -22,7 +22,7 @@ var checks = new List<(string Name, Action Run)>
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
-    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; ciuffi ai lati; sassi sparsi ovunque, qualcuno ai bordi", Checks.FootpathIsLaid),
+    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; ciuffi ai lati e segnavia; sassi sparsi ovunque, qualcuno ai bordi", Checks.FootpathIsLaid),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -397,6 +397,10 @@ static class Checks
         }
         Require(verge > 0.3f, $"accanto al sentiero i ciuffi sono radi ({verge})");
         Require(trail.Verge(aside.X + across.X * 2f, aside.Y + across.Y * 2f) == 0f, "ciuffi a sei metri dal sentiero");
+        // Marker tufts now and then, just off its worn middle.
+        Require(trail.Markers.Count > 15, $"solo {trail.Markers.Count} ciuffi a segnare il sentiero");
+        foreach (var m in trail.Markers)
+            Require(trail.Wear(m.X, m.Y) < 0.6f && trail.Distance(m.X, m.Y) < 3f, $"un ciuffo segnavia fuori posto a {m}");
         // Loose stones, from the seed, all over the land and not only along the path: none in the
         // water, none on its trodden middle, sitting on the ground; a few on its edges.
         var stones = new Stones(terrain, trail, 1337, 10);
