@@ -17,6 +17,9 @@ public sealed class Trail
     public const float Length = 260f;    // the most it runs
     private const float HalfWidth = 0.8f, WidthWander = 0.25f; // (metres: half its width, and how much that changes along it)
     private const float Fray = 0.3f;     // (how far the ragged edge strays in and out)
+    // Past the worn edge the path fades into the land over FadeWidth metres, from FadeStart of wear
+    // to none (asked for on 15 October 2026: wider, but only fading from the old edge outward).
+    private const float FadeWidth = 1.2f, FadeStart = 0.5f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
     private const float CellSize = 8f;   // (the grid that finds the stretches near a point)
@@ -37,7 +40,7 @@ public sealed class Trail
         _seed = seed;
         _along = new float[points.Count];
         for (int i = 1; i < points.Count; i++) _along[i] = _along[i - 1] + Vector2.Distance(points[i - 1], points[i]);
-        float reach = HalfWidth + WidthWander + Fray + 1f;
+        float reach = HalfWidth + WidthWander + Fray + FadeWidth + 1f;
         var min = new Vector2(float.MaxValue);
         var max = new Vector2(float.MinValue);
         for (int i = 0; i < points.Count; i++)
@@ -104,14 +107,17 @@ public sealed class Trail
         return new Trail(points, seed);
     }
 
-    /// <summary>How bare the ground is at (x, z): 1 in the middle of the path, 0 off it (its edges frayed).</summary>
+    /// <summary>How bare the ground is at (x, z): 1 in the middle of the path, fading from half worn at its frayed edge to 0 over <see cref="FadeWidth"/>.</summary>
     public float Wear(float x, float z)
     {
         var (distance, along) = Nearest(x, z);
         if (float.IsPositiveInfinity(distance)) return 0f;
         float half = HalfAt(along);
         float ragged = distance + Fray * (Noise2(x * 1.1f, z * 1.1f, _seed + 11) * 2f - 1f);
-        return Smooth(half + 0.2f, half - 0.25f, ragged);
+        float edge = half + 0.2f;
+        // (The fade shrinks with the tapering ends, so they leave no smudge.)
+        float fade = FadeStart * Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + FadeWidth, edge, ragged);
+        return MathF.Max(Smooth(edge, half - 0.25f, ragged), fade);
     }
 
     // Half the path's width a given way along it: it wanders, and the ends taper off into the
