@@ -92,6 +92,15 @@ public sealed partial class Game : IDisposable
     private float _bobPhase, _bobWeight, _lagYaw, _lagPitch;
     private const float BobPerMetre = 2.6f, BobSide = 0.022f, BobUp = 0.016f, Breath = 0.006f, LagRate = 10f, LagReach = 0.25f, LagMost = 0.07f;
     private const float FirstViewSeconds = 0.5f, FirstViewHold = 0.1f, CoverCeiling = 3f; // (out again, back behind at once: the user's wish)
+    // In a cavity the view stays at the eyes the whole time, however high the vault and even under a
+    // gap in it (the user's wish, 15 October 2026): it is entered under a block within CoverCeiling,
+    // or with blocks round about (CavityWallsIn of the eight ways level, within CavityReach); it is kept
+    // while there is a block within CavityCeiling overhead or CavityWallsKeep of the eight ways are walled.
+    private bool _inCavity;
+    private const float CavityCeiling = 16f, CavityReach = 8f;
+    private const int CavityWallsIn = 6, CavityWallsKeep = 5;
+    private bool _lookingDown;
+    private const float LookDownIn = -0.5f, LookDownOut = -0.35f; // (the player's pitch, radians)
     private const float FirstViewOutSeconds = 1.4f; // (going back behind is a slower glide: in half a second it seemed a jump, the user said)
     private const float FirstViewEyes = 1.5f; // (over the feet: higher than the adventurers' eyes, 1.02, which made the view seem to shrink on going in, the user said)
     private const float FirstViewBodyGone = 0.9f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
@@ -791,9 +800,14 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        if (!_player.Flying && !_player.Swimming && !_vitals.Dead
-            && _blocks.Raycast(_player.Position + new Vector3(0f, 1f, 0f), Vector3.UnitY, CoverCeiling) is not null) _coveredAt = _time;
-        bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _eyesChosen && !_vitals.Dead;
+        bool afoot = !_player.Flying && !_player.Swimming && !_vitals.Dead;
+        _inCavity = afoot && InCavity(_inCavity);
+        if (_inCavity) _coveredAt = _time;
+        // Looking down with something that breaks in the hand, the view goes to the eyes at once: from
+        // behind, the blocks on the ground before the character were hard to strike (the user's wish,
+        // 15 October 2026). It goes back behind once the look is raised past LookDownOut.
+        _lookingDown = playing && afoot && Interaction.Breaks(_carried.Held) && _player.Pitch < (_lookingDown ? LookDownOut : LookDownIn);
+        bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _lookingDown || _eyesChosen && !_vitals.Dead;
         _firstView = Math.Clamp(_firstView + (covered ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
@@ -986,6 +1000,22 @@ public sealed partial class Game : IDisposable
         _sinceSave += deltaTime;
         if (_dirty && _sinceSave > AutosaveSeconds) SaveState();
         UpdateTitle(deltaTime);
+    }
+
+    /// <summary>Whether the character is in a cavity of blocks (see <see cref="CavityCeiling"/>); <paramref name="inside"/>: whether it was last frame.</summary>
+    private bool InCavity(bool inside)
+    {
+        Vector3 chest = _player.Position + new Vector3(0f, 1f, 0f);
+        if (_blocks.Raycast(chest, Vector3.UnitY, inside ? CavityCeiling : CoverCeiling) is not null) return true;
+        int walls = 0, needed = inside ? CavityWallsKeep : CavityWallsIn;
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * MathF.PI / 4f;
+            if (_blocks.Raycast(chest, new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)), CavityReach) is not null) walls++;
+            if (walls >= needed) return true;
+            if (walls + 7 - i < needed) return false;
+        }
+        return false;
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
