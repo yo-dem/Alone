@@ -21,7 +21,7 @@ public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vect
 /// fruit is refused (<see cref="BalkedAt"/>) and stays where it is.
 /// Breaking: each blow that lands (<see cref="Blow"/>) of the axe, the pickaxe or the sword on a tree or a block
 /// within <see cref="StrikeReach"/> throws chips, and after a few blows the thing bursts into
-/// cubes of its material that <see cref="Debris"/> lets the player pick up. Each thing has its tool
+/// chips and is gone (nothing is gathered since the inventory went, 15 October 2026). Each thing has its tool
 /// (the axe for trees, the pickaxe for blocks); with another it takes <see cref="Slowness"/> times as long.
 /// </summary>
 public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debris, Fruits fruits, TreeField trees, Vitals vitals)
@@ -264,8 +264,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// <summary>
     /// A blow lands (of the axe, the pickaxe or the sword): on what it meets within <see cref="StrikeReach"/>
     /// (not through the ground) chips fly, and once it has taken its blows (<see cref="Slowness"/> times
-    /// as many with the wrong tool) it breaks, bursting into chips and cubes of its material (a block
-    /// gives itself back; a tree never comes back). Returns whether it met anything.
+    /// as many with the wrong tool) it breaks, bursting into chips (a tree never comes back).
+    /// Returns whether it met anything.
     /// </summary>
     /// <param name="worth">How much of a blow of the axe this one is (a quicker blow is worth less: what counts is the time).</param>
     public bool Blow(in Hands hands, Weapon tool, float worth = 1f)
@@ -318,17 +318,14 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         {
             var yield = broken.Yield;
             debris.Burst(broken.Tree.Position, yield.PickHeight * 1.5f, yield.PickRadius * 1.5f, 40 + 10 * Math.Min(yield.Amount.Count, 8), chip, chip2);
-            debris.Spill(yield.Amount.Resource, Math.Min(yield.Amount.Count, 32), broken.Tree.Position, MathF.Min(yield.PickHeight, 3f));
             trees.Gather(broken.Tree);
         }
         else
         {
-            // A block breaks into chips and gives itself back as a cube (a paving slab gives nothing).
+            // A block breaks into chips.
             var at = block!.Value.Block;
-            bool nothing = blocks.At(at) == Resource.Flagstone;
-            var material = blocks.Remove(at) ?? Resource.Wood;
+            blocks.Remove(at);
             debris.Burst(at.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 40, chip, chip2);
-            if (!nothing) debris.Spill(material, 1, at.Center - new Vector3(0, 0.5f, 0), 0.5f);
         }
         _struck = null;
         _changed = true;

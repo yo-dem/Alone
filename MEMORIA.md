@@ -365,6 +365,13 @@ non si ricava dal codice.
   pietra luminosa dei fondali, vene, scavo e lastre; la luce dei fondali ora segue le curve di livello. Scelte mie,
   da giudicare: il piccone resta (abbatte alberi, più lento dell'ascia) e il codice generico dei blocchi resta
   dormiente. Non ancora visto dall'utente.
+  Poi, sempre il 15 ottobre: "entrare in acqua fa cambiare visuale per un istante, e anche uscire... deve essere
+  una esperienza smooth" (fatto: stessa inquadratura dentro e fuori dall'acqua); **immersione: Shift scende verso il
+  fondale, Spazio torna in superficie** (scelta mia: senza tasti, sott'acqua si resta sospesi; vicino alla superficie
+  si galleggia); **le canne nascono solo sulla riva asciutta**; **via la prima persona automatica col piccone**
+  (resta solo Ctrl + rotellina); **via tutto l'inventario dei blocchi** (conseguenza mia: gli alberi abbattuti non
+  danno più nulla, niente cubetti) e **i tre riquadri degli attrezzi in basso al centro** (tolto anche il riquadro
+  della lanterna: F la prende ancora). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

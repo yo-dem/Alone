@@ -32,10 +32,10 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | The frame's passes, glass, lights, uniforms | `src/Game.Render.cs` | `docs/engine/rendering.md` |
 | Opening title and HUD | `src/Game.Hud.cs`, `Rendering/TitleCard.cs`, `Rendering/Hud.cs` | `gameplay.md` |
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
-| Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar, the camera over the shoulder and the brighter block aimed at), the inventory | `src/Interaction.cs`, `World/Fruits.cs`, `World/Inventory.cs`, `World/Debris.cs`, `Rendering/BlockMark.cs` | `gameplay.md` |
+| Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar), chips | `src/Interaction.cs`, `World/Fruits.cs`, `World/Debris.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU; `ALONE_FOX=1` for the fox tried before) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
-| What is held: one column of tools (sword, pickaxe, axe: keys 1-3) and inventory slots, gone through by the wheel; the lantern in the left hand (F); the left button strikes. Their models | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
+| What is held: the tools (sword, pickaxe, axe: keys 1-3, a row at the bottom of the screen), gone through by the wheel; the lantern in the left hand (F); the left button strikes. Their models | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Material IDs, world blocks and shapes (`BlockShape`), chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Dormant architecture helpers: pieces, collision, drawing | `World/Structures.cs`, `Rendering/StructureRenderer.cs`, `StonePictures.cs` | `docs/engine/world.md`, `rendering.md` |
@@ -53,7 +53,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 
 ## The frame
 
-Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → the blows of the left button (`Interaction.Blow` when a blow of the pickaxe lands) → `Interaction.Update` (eating fruit where it lies) → `Debris.Update` (cubes picked up into the `Inventory`) → blocks.
+Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → the blows of the left button (`Interaction.Blow` when a blow of the pickaxe lands) → `Interaction.Update` (eating fruit where it lies) → `Debris.Update` (chips) → blocks.
 
 Render (`Game.OnRender`): shadow map (terrain, trees, blocks, chickens, cat, pigs) → `PostProcess.BeginScene` (HDR) → trees → grass → terrain (last of the three, so what covers it saves its shading) → creatures, chickens, cat, pigs, blocks, cubes, ground fruit and walkers → snapshot for the water → clouds (half resolution) → sky → water → glass → motes, rain, snow → opening title → `PostProcess.Finish` (bloom, tone map) → HUD. All scene shaders output linear HDR; tone mapping lives only in the composite pass.
 

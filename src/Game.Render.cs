@@ -34,6 +34,7 @@ public sealed partial class Game
     private int _ripplerCount;
     private double _ripplersAt = double.NegativeInfinity;
     private bool _inWater;
+    private const float WakeDeepest = 1.6f; // (feet under the surface: the head of the 1.25 m character goes under past this)
     // Debug (ALONE_WAKE_TEST=1): something swims round in a circle ahead of the player, to watch the wake.
     private static readonly bool WakeTest = Environment.GetEnvironmentVariable("ALONE_WAKE_TEST") == "1";
 
@@ -57,7 +58,8 @@ public sealed partial class Game
             for (int i = 0; i < _ripplerCount; i++) _ripplers[i] = _rippleScratch[i].Rippler;
             _ripplersAt = _time;
         }
-        _inWater = _player.Position.Y < TerrainField.WaterLevel - 0.1f;
+        // (A swimmer pushes the surface; one diving deep, the head well under, leaves it be.)
+        _inWater = _player.Position.Y < TerrainField.WaterLevel - 0.1f && _player.Position.Y > TerrainField.WaterLevel - WakeDeepest;
     }
 
     // What pushes the water this frame (x, z, radius, push per second), for RippleSim.Step, and
@@ -275,33 +277,11 @@ public sealed partial class Game
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
 
-        // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
+        // Chips, the fruit and the walkers (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
         _debris.Collect(_cubeList, time);
         _fruits.Collect(_treeField, _terrainField, eye, _cubeList, time);
         _walkers.Collect(_cubeList, time);
-        if (HeldMaterial is { } material)
-        {
-            float shrink = ThroughEyes ? 1f : StowSize;
-            if (ThroughEyes)
-            {
-                _heldCube.Clear();
-                var at = Vector3.Transform(BlockInEyes + HeldSway, _viewWorld);
-                var turn = Quaternion.CreateFromRotationMatrix(_viewWorld) * Quaternion.CreateFromYawPitchRoll(0.6f, -0.15f, 0f);
-                _heldCube.Add(new DebrisCube(Debris.ModelOf(material), at, turn, BlockInEyesSize, Vector3.One));
-                SetWorldUniforms(_cubeShader, handView, eye, atmosphere, time);
-                _cubeShader.Set("uGlass", 0f);
-                _gl.DepthRange(0.0, 0.02);
-                _cubes.Draw(_heldCube);
-                _gl.DepthRange(0.0, 1.0);
-            }
-            else if (shrink > 0f)
-            {
-                var hand = _cat.Bone("handslot.r", feet, _catHeading).Translation;
-                _cubeList.Add(new DebrisCube(Debris.ModelOf(material), hand + new Vector3(0f, HeldBlockSize * 0.3f, 0f),
-                    Quaternion.CreateFromYawPitchRoll(MathF.PI / 2f - _catHeading, 0f, 0f), HeldBlockSize * shrink, Vector3.One));
-            }
-        }
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(_cubeShader, view * projection, eye, atmosphere, time);
@@ -460,11 +440,6 @@ public sealed partial class Game
             * Matrix4x4.CreateTranslation(LeftLanternInEyes + HeldSway) * _viewWorld;
     }
 
-    // A block held, through the eyes: where (the eye's frame) and how big.
-    private static readonly Vector3 BlockInEyes = new(0.42f, -0.36f, -0.7f);
-    private const float BlockInEyesSize = 0.3f;
-    private readonly List<DebrisCube> _heldCube = new();
-
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
     private static readonly Vector3 LanternInEyes = new(0.56f, 0.02f, -0.7f); // (toward the corner: half of it in sight, the user asked; in the right hand, as it was)
     private static readonly Vector3 LeftLanternInEyes = new(-LanternInEyes.X, -0.2f, LanternInEyes.Z); // (in the left hand since 15 October 2026; lower, little of it in sight, as from behind)
@@ -510,18 +485,20 @@ public sealed partial class Game
         if (_aiming > 0f)
         {
             Vector3 flat = Vector3.Normalize(CameraLook with { Y = 0f });
-            Vector3 aim = _player.VisualPosition + new Vector3(0f, AimHeight, 0f) + flat * AimAhead;
-            look = Vector3.Normalize(Vector3.Lerp(look, Vector3.Normalize(aim - eye), AimingEased));
+            Vector3 aim = Vector3.Normalize(_player.VisualPosition + new Vector3(0f, AimHeight, 0f) + flat * AimAhead - eye);
             // The middle of the screen (the cross, and the blow along it) never on the character:
             // never under the line from the eye over its head, however high the player looks.
             Vector3 overHead = Vector3.Normalize(_player.VisualPosition + new Vector3(0f, AimClearHead, 0f) - eye);
-            float least = MathF.Asin(Math.Clamp(overHead.Y, -1f, 1f)) + AimClearAngle * AimingEased;
-            float rise = MathF.Asin(Math.Clamp(look.Y, -1f, 1f));
+            float least = MathF.Asin(Math.Clamp(overHead.Y, -1f, 1f)) + AimClearAngle;
+            float rise = MathF.Asin(Math.Clamp(aim.Y, -1f, 1f));
             if (rise < least)
             {
-                var level = Vector3.Normalize(look with { Y = 0f });
-                look = level * MathF.Cos(least) + new Vector3(0f, MathF.Sin(least), 0f);
+                var level = Vector3.Normalize(aim with { Y = 0f });
+                aim = level * MathF.Cos(least) + new Vector3(0f, MathF.Sin(least), 0f);
             }
+            // (The aimed way, kept over the head, blended in whole: the limit applied to the blend
+            // instead made the view jump the moment the blend reached nothing, going into the water.)
+            look = Vector3.Normalize(Vector3.Lerp(look, aim, AimingEased));
         }
         if (CameraPitch > CameraPitchStop)
         {

@@ -51,18 +51,6 @@ public sealed partial class Game : IDisposable
     private SkinnedAnimalRenderer _cat = null!;
     // What the character carries, the sword's model, and the view: from behind or through its eyes.
     private readonly Carried _carried = new();
-    private readonly Inventory _inventory = new();
-    // The inventory (a column of slots on the left) shows when something goes into the bag, stays in
-    // place while the player stands still or potters about, and slides out of the screen to the left
-    // (over InventoryOutSeconds) once they have plainly been on the run for InventoryRunDelay seconds
-    // (faster than RunningSpeed). It comes in over InventoryInSeconds; _inventoryShown goes from 0
-    // (out) to 1 (in place), springing past its place on the way in (see DrawHud).
-    private const float InventoryOutSeconds = 0.4f, InventoryInSeconds = 0.6f;
-    private const float InventoryRunDelay = 2f, RunningSpeed = 3f;
-    private double _notRunningAt; // when the player was last not running, or the inventory opened
-    private bool _inventoryOpen;
-    private float _inventoryShown;
-    private bool _inventoryEntering;
     // Free look: while the right button is held the mouse turns the camera round the character
     // (these angles, added to the player's own) and not the way it walks; let go, they ease back
     // to nothing and the camera is behind again in about half a second.
@@ -71,10 +59,11 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_ORBIT=1.57): the camera held that far round the character (radians), to see it from the side.
     private static readonly float? HeldOrbit = float.TryParse(Environment.GetEnvironmentVariable("ALONE_ORBIT"),
         System.Globalization.CultureInfo.InvariantCulture, out float orbit) ? orbit : null;
-    // With the pickaxe in the hand the view glides to the character's eyes in FirstViewSeconds and
-    // it is seen as in Minecraft: the body is not drawn, what the hand holds shows low on the right
-    // and swings quickly (MineSwing). With anything else it goes back behind. (The user's wish on the
-    // TestPersona branch, 15 October 2026: before, cover, a cavity or looking down at a block took it there.)
+    // Only when chosen (Ctrl + wheel past the nearest) the view glides to the character's eyes in
+    // FirstViewSeconds and it is seen as in Minecraft: the body is not drawn, what the hand holds
+    // shows low on the right and swings quickly (MineSwing). Nothing takes it there by itself any
+    // more (TestPersona, 15 October 2026: the pickaxe in the hand did for a while; before, cover,
+    // a cavity or looking down at a block).
     private float _firstView; // 0 behind the character, 1 at its eyes
     // With something that breaks in the hand, from behind, the view aims past the character (at a
     // point AimAhead in front of it and AimHeight over its feet) instead of at it: the character
@@ -162,6 +151,7 @@ public sealed partial class Game : IDisposable
     // The swimmer rides the swell like the lotus, and is drawn a little higher the more it leans
     // into the water (its head stays out); _afloat eases both in and out at the shore.
     private float _afloat;
+    private const float SurfaceFade = 0.8f;
     private Vector3 CatFeet
     {
         get
@@ -169,7 +159,10 @@ public sealed partial class Game : IDisposable
             Vector3 feet = _player.VisualPosition;
             if (_afloat < 0.001f) return feet;
             float swell = WaterRenderer.SwellHeight(new Vector2(feet.X, feet.Z), (float)_time, TerrainField.WaterLevel - _terrainField.Height(feet.X, feet.Z));
-            return feet + new Vector3(0f, _afloat * (swell + _cat.SwimRise), 0f);
+            // (Diving, the swell and the lift that keeps the head out fade over the first SurfaceFade
+            // metres under the floating depth: down by the floor the swimmer is where its feet are.)
+            float surface = Math.Clamp(1f - (TerrainField.WaterLevel - Player.FloatDepth - feet.Y) / SurfaceFade, 0f, 1f);
+            return feet + new Vector3(0f, _afloat * surface * (swell + _cat.SwimRise), 0f);
         }
     }
     // Debug (ALONE_SWIM=2): the swimming strokes at that speed wherever the character is, to see them out of the water.
@@ -191,11 +184,11 @@ public sealed partial class Game : IDisposable
     private const float StowReach = 0.55f; // (when in the clip the hand is farthest behind)
     private Hand _shown; // (what the right hand shows: it follows the choice half-way through the gesture)
 
-    /// <summary>What is in the right hand: a tool, a material (a block to set), or nothing.</summary>
-    private readonly record struct Hand(Weapon? Tool, Resource? Material);
+    /// <summary>What is in the right hand: a tool, or nothing.</summary>
+    private readonly record struct Hand(Weapon? Tool);
 
     /// <summary>What the player has chosen for the right hand.</summary>
-    private Hand Chosen => new(_carried.Held, _carried.HeldSlot is { } slot && slot < Inventory.SlotCount ? _inventory[slot]?.Resource : null);
+    private Hand Chosen => new(_carried.Held);
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
     // Debug (ALONE_SWAP=10): one notch of the wheel at 10 s, to photograph the change.
@@ -332,8 +325,6 @@ public sealed partial class Game : IDisposable
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Carried);
-        if (_save.Slots is { } slots) _inventory.Load(slots);
-        _inventoryOpen = true; // (in place at the start, until the player runs off)
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
         // Debug (ALONE_HAND=empty, pickaxe, axe or lantern): the hand for this run, whatever was saved.
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_ZOOM"), System.Globalization.CultureInfo.InvariantCulture, out float zoom))
@@ -621,7 +612,6 @@ public sealed partial class Game : IDisposable
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _fruits.Load(world.PickedFruit);
-        _debris.Load(world.Drops);
     }
 
     /// <summary>
@@ -680,7 +670,6 @@ public sealed partial class Game : IDisposable
     {
         _save.Vitals = _vitals.Save();
         _save.Carried = _carried.Save();
-        _save.Slots = _inventory.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
         _save.World = !_save.Options.SaveWorld ? null : new WorldSave
         {
@@ -689,7 +678,6 @@ public sealed partial class Game : IDisposable
             PlantedGrass = _blocks.SavePlanted(),
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
-            Drops = _debris.Save(),
             PickedFruit = _fruits.Save(),
         };
         SaveGame.Write(_save);
@@ -728,8 +716,7 @@ public sealed partial class Game : IDisposable
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        bool afoot = !_player.Flying && !_player.Swimming && !_vitals.Dead;
-        bool atEyes = afoot && _carried.Held == Weapon.Pickaxe || _eyesChosen && !_vitals.Dead;
+        bool atEyes = _eyesChosen && !_vitals.Dead;
         _firstView = Math.Clamp(_firstView + (atEyes ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
@@ -738,8 +725,9 @@ public sealed partial class Game : IDisposable
         float follow = 1f - MathF.Exp(-LagRate * dt);
         _lagYaw += MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * follow;
         _lagPitch += (_player.Pitch - _lagPitch) * follow;
-        // (Whatever is in the hand: the framing changing with it, on taking the lantern, was a jolt.)
-        bool aiming = !_player.Swimming && !_vitals.Dead;
+        // (Whatever is in the hand: the framing changing with it, on taking the lantern, was a jolt;
+        // and in the water too: going in and out of it changed the framing, the user said.)
+        bool aiming = !_vitals.Dead;
         _aiming = Math.Clamp(_aiming + (aiming ? dt : -dt) / AimSeconds, 0f, 1f);
         if (HeldOrbit is { } heldOrbit) _orbitYaw = heldOrbit;
         else if (!FreeLook)
@@ -750,9 +738,8 @@ public sealed partial class Game : IDisposable
             _orbitPitch *= 1f - back;
         }
         // In the water the hands are empty: what was held is put away, and stays so on coming out
-        // (the lantern too); a slot held that has run out leaves the hand empty.
+        // (the lantern too).
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
-        if (_carried.HeldSlot is { } heldSlot && (heldSlot >= Inventory.SlotCount || _inventory[heldSlot] is null)) _carried.Empty();
         _player.EmptyHanded = _carried.HeldIndex < 0;
         _player.Update(_ground, dt, move,
             up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
@@ -853,7 +840,6 @@ public sealed partial class Game : IDisposable
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown.Tool is null ? 0f : HeldOut;
-        _cat.Carry = _shown.Material is not null ? "Holding_A" : null; // (a block held before the chest; the pickaxe is carried as the axe is, the user's wish)
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
@@ -897,17 +883,7 @@ public sealed partial class Game : IDisposable
             _ateSeen = _hands.AteAt;
             _cat.Gesture(positive: true);
         }
-        if (_debris.Update(dt, _ground, _player.Position, _inventory) > 0)
-        {
-            _dirty = true;
-            ShowInventory();
-        }
-        if (new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() < RunningSpeed) _notRunningAt = _time;
-        if (_time - _notRunningAt >= InventoryRunDelay) _inventoryOpen = false;
-        _inventoryEntering = _inventoryOpen;
-        _inventoryShown = _inventoryOpen
-            ? MathF.Min(1f, _inventoryShown + dt / InventoryInSeconds)
-            : MathF.Max(0f, _inventoryShown - dt / InventoryOutSeconds);
+        _debris.Update(dt, _ground);
         _blockRenderer.Update(_blocks);
         _blocks.Update();
         _indoor.Update(_blocks, _player.Eye, _time);
@@ -1012,9 +988,6 @@ public sealed partial class Game : IDisposable
         _ => null,
     };
 
-    /// <summary>The material that shows in the right hand (a block to set), unless it is busy with food.</summary>
-    private Resource? HeldMaterial => _hands.EatProgress is not null || !_cat.HasArm ? null : _shown.Material;
-    private const float HeldBlockSize = 0.22f; // (metres: a block held, from behind)
 
     /// <summary>
     /// The left button: a slash of the sword (swung also at nothing) or a blow of the pickaxe (the
@@ -1053,12 +1026,6 @@ public sealed partial class Game : IDisposable
     private BlockHit? _aimedBlock; // the block the next blow would land on
     private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
     private bool _strikeReaches; // (whether a blow would land on something: the cross is faint when not)
-
-    private void ShowInventory()
-    {
-        _inventoryOpen = true;
-        _notRunningAt = _time;
-    }
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 
@@ -1195,16 +1162,12 @@ public sealed partial class Game : IDisposable
         double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
         if (now - _lastScroll < ScrollMinInterval) return;
         _lastScroll = now;
-        _carried.Scroll(Math.Sign(wheel.Y), Inventory.SlotCount, slot => _inventory[slot] is not null); // (wheel up: the next one; the other way round until 11 October 2026)
+        _carried.Scroll(Math.Sign(wheel.Y)); // (wheel up: the next one; the other way round until 11 October 2026)
         CarriedChanged();
     }
 
-    /// <summary>What is held was chosen (wheel or number key): the column comes back in sight.</summary>
-    private void CarriedChanged()
-    {
-        ShowInventory();
-        _dirty = true;
-    }
+    /// <summary>What is held was chosen (wheel or number key).</summary>
+    private void CarriedChanged() => _dirty = true;
 
     private void OpenMenu()
     {
@@ -1266,7 +1229,6 @@ public sealed partial class Game : IDisposable
         _vitals.Reset();
         _carried.Load(null);
         _shown = Chosen;
-        _inventory.Clear();
         BuildWorld();
         Respawn();
         _menu.Close();

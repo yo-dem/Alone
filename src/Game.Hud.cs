@@ -121,60 +121,29 @@ public sealed partial class Game
             }
         }
 
-        // The column on the left edge (the user's design of 14 October 2026): the tools in places
-        // of their own at the top, each with its key (1, 2, 3), the inventory's slots under them,
-        // each with its material turning in it and the count, and last the lantern (F), lit when it
-        // is in the left hand; what the right hand holds is framed in pink. On the run it slides
-        // out of the screen to the left; something picked up or chosen brings it back in place.
-        int tools = _carried.Tools.Count, places = tools + Inventory.SlotCount + 1;
-        // (As big as before, 26 a scale step, unless the column would not fit the screen's height: then smaller.)
-        float unit = MathF.Min(s, height * 0.92f / (places * 26f + (places - 1) * 4f + 2 * 8f));
-        int slotSize = (int)(26 * unit), gap = (int)MathF.Max(1, 4 * unit), part = (int)(8 * unit);
-        // Coming in, a damped spring, 1 - cos(3.5 pi t) e^(-4.5 t): it springs about a quarter of
-        // the way past its place to the right, then settles with smaller and smaller bounces (and
-        // is exactly in place at t = 1). Going out, 1 - easeInBack(1 - shown): it first draws back
-        // a touch to the right, then slides away.
-        const float back = 2.6f;
-        static float InBack(float t) => (back + 1f) * t * t * t - back * t * t;
-        static float Spring(float t) => 1f - MathF.Cos(3.5f * MathF.PI * t) * MathF.Exp(-4.5f * t);
-        float slide = _inventoryEntering ? Spring(_inventoryShown) : 1f - InBack(1f - _inventoryShown);
-        float barX = float.Lerp(-slotSize - 12 * s, 10 * s, slide);
-        float barY = (height - (places * slotSize + (places - 1) * gap + 2 * part)) / 2f;
-        // (Place p: the tools, then the slots after a parting, then the lantern after another.)
-        float PlaceY(int p) => barY + p * (slotSize + gap) + (p >= tools ? part : 0) + (p >= tools + Inventory.SlotCount ? part : 0);
-        int lanternPlace = tools + Inventory.SlotCount;
+        // The tools in a row at the bottom, in the middle (the user's wish, 15 October 2026: the
+        // column on the left, with the inventory's slots and the lantern, is gone), each with its
+        // key (1, 2, 3); what the right hand holds is framed in pink.
+        int tools = _carried.Tools.Count;
+        int slotSize = (int)(26 * s), gap = (int)MathF.Max(1, 4 * s);
+        float rowX = (width - (tools * slotSize + (tools - 1) * gap)) / 2f, rowY = height - slotSize - 10 * s;
+        float PlaceX(int t) => rowX + t * (slotSize + gap);
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
-        for (int p = 0; p < places; p++)
+        for (int t = 0; t < tools; t++)
         {
-            bool chosen = p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit;
-            _hud.Rect(barX, PlaceY(p), slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-            _hud.Frame(barX, PlaceY(p), slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
+            bool chosen = t == _carried.HeldIndex;
+            _hud.Rect(PlaceX(t), rowY, slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+            _hud.Frame(PlaceX(t), rowY, slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         }
         _hud.End();
         _icons.Begin(width, height);
         for (int t = 0; t < tools; t++)
             if (ToolModel(_carried.Tools[t]) is { } model)
-                _icons.Draw(model, barX + slotSize / 2f, PlaceY(t) + slotSize / 2f, slotSize * 0.8f, 0.6f);
-        for (int i = 0; i < Inventory.SlotCount; i++)
-            if (_inventory[i] is { } stack)
-            {
-                float turn = (float)_time * 1.2f + i * 0.7f;
-                _icons.Draw(stack.Resource, stack.Count, barX + slotSize / 2f, PlaceY(tools + i) + slotSize / 2f - s, slotSize * 0.55f, turn);
-            }
-        if (_carried.Owned.Contains(Weapon.Lantern))
-            _icons.Draw(_lantern, barX + slotSize / 2f, PlaceY(lanternPlace) + slotSize / 2f, slotSize * 0.72f, 0f);
+                _icons.Draw(model, PlaceX(t) + slotSize / 2f, rowY + slotSize / 2f, slotSize * 0.8f, 0.6f);
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        for (int i = 0; i < Inventory.SlotCount; i++)
-        {
-            if (_inventory[i] is not { } stack) continue;
-            // At most three characters, so counts never run into the next slot: 999, then 1K, 12K...
-            string number = stack.Count < 1000 ? stack.Count.ToString() : $"{stack.Count / 1000}K";
-            _hud.Text(number, barX + slotSize - Hud.TextWidth(number, s) - s, PlaceY(tools + i) + slotSize - 8 * s, s, white);
-        }
-        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", barX + 2 * s, PlaceY(t) + 2 * s, s, soft);
-        _hud.Text("F", barX + 2 * s, PlaceY(lanternPlace) + 2 * s, s, _carried.LanternLit ? white : soft);
+        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", PlaceX(t) + 2 * s, rowY + 2 * s, s, soft);
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);

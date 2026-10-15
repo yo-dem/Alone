@@ -7,9 +7,8 @@ public readonly record struct DebrisCube(int Model, Vector3 Position, Quaternion
 
 /// <summary>
 /// What flies off the things the player breaks: chips (tiny tinted cubes that spray from where the
-/// blow lands, bounce and shrink away) and, when something breaks, cubes of its material that
-/// scatter, settle and then float spinning over the ground until the player comes near: then they
-/// are drawn to the player and go into the inventory (if there is room).
+/// blow lands, bounce and shrink away), dust and crumbs. (Until 15 October 2026, TestPersona, a
+/// broken thing also spilled cubes of its material that flew into the inventory; it is gone.)
 /// </summary>
 public sealed class Debris
 {
@@ -17,27 +16,13 @@ public sealed class Debris
     public static int ModelOf(Resource resource) => 1 + (int)resource;
 
     private const float Gravity = 14f;
-    private const float DropSize = 0.28f;
-    private const float AttractRadius = 2f;   // from the player's chest
-    private const float CollectRadius = 1.1f;
-    private const float AttractSpeed = 9f;
-
     private struct Chip
     {
         public Vector3 Position, Velocity, Axis, Color;
         public float Angle, Spin, Size, Life, Age;
     }
 
-    private sealed class Drop
-    {
-        public Resource Resource;
-        public Vector3 Position, Velocity;
-        public float Angle, Age, Phase;
-        public bool Resting, Attracted;
-    }
-
     private readonly List<Chip> _chips = new();
-    private readonly List<Drop> _drops = new();
     private readonly Random _random = new();
 
     private Vector3 RandomUnit()
@@ -128,35 +113,8 @@ public sealed class Debris
         Color = color * (0.85f + 0.3f * _random.NextSingle()),
     });
 
-    /// <summary><paramref name="count"/> cubes of a material thrown out of a broken thing.</summary>
-    public void Spill(Resource resource, int count, Vector3 foot, float height)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            var outward = Horizontal();
-            _drops.Add(new Drop
-            {
-                Resource = resource,
-                Position = foot + outward * 0.3f + Vector3.UnitY * (0.4f + height * _random.NextSingle()),
-                Velocity = outward * (1.5f + 2f * _random.NextSingle()) + Vector3.UnitY * (2.5f + 2f * _random.NextSingle()),
-                Angle = _random.NextSingle() * MathF.Tau,
-                Phase = _random.NextSingle() * MathF.Tau,
-            });
-        }
-    }
-
-    public List<DropSave> Save() => _drops.Select(d => new DropSave(d.Resource, d.Position.X, d.Position.Y, d.Position.Z)).ToList();
-
-    /// <summary>Restores the cubes left lying on the ground.</summary>
-    public void Load(IEnumerable<DropSave> drops)
-    {
-        _drops.Clear();
-        foreach (var d in drops)
-            _drops.Add(new Drop { Resource = d.Resource, Position = new Vector3(d.X, d.Y, d.Z), Resting = true, Age = 10f, Phase = _random.NextSingle() * MathF.Tau });
-    }
-
-    /// <summary>Moves everything; cubes near the player fly to them and into the inventory. Returns how many were picked up.</summary>
-    public int Update(float dt, Ground ground, Vector3 feet, Inventory inventory)
+    /// <summary>Moves everything.</summary>
+    public void Update(float dt, Ground ground)
     {
         for (int i = _chips.Count - 1; i >= 0; i--)
         {
@@ -171,49 +129,6 @@ public sealed class Debris
             c.Angle += c.Spin * dt;
             _chips[i] = c;
         }
-
-        int collected = 0;
-        var chest = feet + new Vector3(0, 1f, 0);
-        for (int i = _drops.Count - 1; i >= 0; i--)
-        {
-            var d = _drops[i];
-            d.Age += dt;
-            var toPlayer = chest - d.Position;
-            float distance = toPlayer.Length();
-            // Drawn in from a few metres, as soon as it has settled (or after a moment in the air).
-            if (!d.Attracted && (d.Resting || d.Age > 0.8f) && distance < AttractRadius && inventory.HasRoomFor(d.Resource)) d.Attracted = true;
-            if (d.Attracted)
-            {
-                // Drawn to the player, faster and faster.
-                var target = toPlayer / MathF.Max(distance, 1e-3f) * AttractSpeed;
-                d.Velocity = Vector3.Lerp(d.Velocity, target, 1f - MathF.Exp(-14f * dt));
-                d.Position += d.Velocity * dt;
-                d.Angle += 10f * dt;
-                if (distance < CollectRadius && inventory.Add(d.Resource, 1))
-                {
-                    _drops.RemoveAt(i);
-                    collected++;
-                    continue;
-                }
-                if (distance > AttractRadius * 3f || !inventory.HasRoomFor(d.Resource))
-                {
-                    d.Attracted = false;
-                    d.Resting = false;
-                }
-                continue;
-            }
-            if (!d.Resting)
-            {
-                Fall(ref d.Position, ref d.Velocity, DropSize, ground, dt, out bool landed);
-                if (landed && d.Velocity.LengthSquared() < 0.5f)
-                {
-                    d.Resting = true;
-                    d.Velocity = Vector3.Zero;
-                }
-            }
-            d.Angle += (d.Resting ? 1.6f : 6f) * dt;
-        }
-        return collected;
     }
 
     // Gravity, bounces off the blocks' sides and ceilings, and bounces on the ground that sap the speed.
@@ -243,19 +158,13 @@ public sealed class Debris
         velocity.Z *= 0.55f;
     }
 
-    /// <summary>Everything to draw now: chips shrink away at the end of their life, resting cubes bob and spin.</summary>
+    /// <summary>Everything to draw now: chips shrink away at the end of their life.</summary>
     public void Collect(List<DebrisCube> cubes, float time)
     {
         foreach (var c in _chips)
         {
             float shrink = MathF.Min(1f, (c.Life - c.Age) / (c.Life * 0.3f));
             cubes.Add(new DebrisCube(ChipModel, c.Position, Quaternion.CreateFromAxisAngle(c.Axis, c.Angle), c.Size * shrink, c.Color));
-        }
-        foreach (var d in _drops)
-        {
-            float bob = d.Resting ? 0.3f + 0.08f * MathF.Sin(time * 2.5f + d.Phase) : 0f; // floating over the grass
-            var rotation = Quaternion.CreateFromYawPitchRoll(d.Angle, d.Resting ? 0.2f : d.Angle * 0.7f, 0f);
-            cubes.Add(new DebrisCube(ModelOf(d.Resource), d.Position + new Vector3(0, bob, 0), rotation, DropSize, Vector3.One));
         }
     }
 }

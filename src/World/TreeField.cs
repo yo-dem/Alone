@@ -540,9 +540,11 @@ public sealed class TreeField
     }
 
     /// <summary>
-    /// Scattered reed clumps in the reed beds along the shores and in the shallows, of very different
+    /// Scattered reed clumps in the reed beds along the shores, on the dry ground, of very different
     /// heights: mostly middling, some low, the odd one towering over the rest.
     /// </summary>
+    private const float ReedsAbove = 0.1f, ReedsHighest = 1.4f; // (metres over the water: the band of the shore they grow in)
+
     private void AddReeds(List<TreeInstance> list, int cx, int cz, Random random)
     {
         if (GroundMaterials.Snow((cx + 0.5f) * CellSize, (cz + 0.5f) * CellSize) > 0.6f) return; // not in the snow
@@ -552,7 +554,7 @@ public sealed class TreeField
         for (float tx = cx * CellSize; tx < (cx + 1) * CellSize; tx += t)
         {
             var center = new Vector3(tx + t / 2, _terrain.Height(tx + t / 2, tz + t / 2), tz + t / 2);
-            if (center.Y < water - 1.2f || center.Y > water + 1.0f) continue;
+            if (center.Y < water + ReedsAbove || center.Y > water + ReedsHighest) continue; // (on the dry shore only: the user's wish, 15 October 2026; they grew out of the shallows too)
             float bed = GroundMaterials.Reeds(center.X, center.Z);
             if (random.NextSingle() > bed * 0.3f) continue;
             float roll = random.NextSingle();

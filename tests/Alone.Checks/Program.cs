@@ -21,6 +21,7 @@ var checks = new List<(string Name, Action Run)>
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
+    ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -28,7 +29,7 @@ var checks = new List<(string Name, Action Run)>
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
-    ("ascia e piccone: i colpi abbattono un albero, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
+    ("ascia e piccone: i colpi abbattono un albero", Checks.PickaxeBreaks),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
@@ -334,27 +335,49 @@ static class Checks
         }
     }
 
+    public static void DivingDown()
+    {
+        var terrain = new TerrainField(1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        Vector2? deep = null;
+        for (float r = 0; r < 3000f && deep is null; r += 16f)
+        for (float a = 0; a < MathF.Tau && deep is null; a += 0.15f)
+            if (terrain.Height(MathF.Cos(a) * r, MathF.Sin(a) * r) < TerrainField.WaterLevel - 8f) deep = new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r);
+        Require(deep is not null, "nessun lago profondo");
+        float rest = TerrainField.WaterLevel - Player.FloatDepth;
+        var player = new Player { Position = new Vector3(deep!.Value.X, rest, deep.Value.Y) };
+        void Run(float seconds, bool up, bool down)
+        {
+            for (int i = 0; i < seconds * 60; i++) player.Update(ground, 1f / 60f, Vector2.Zero, up, down, sprint: false);
+        }
+        Run(1f, false, false);
+        Near(player.Position.Y, rest, 0.15f, "a riposo non si galleggia");
+        Run(2f, false, true);
+        float dived = player.Position.Y;
+        Require(dived < rest - 3f && player.Swimming, $"con Shift non si scende: {rest - dived} m sotto");
+        Run(3f, false, false);
+        Require(MathF.Abs(player.Position.Y - dived) < 0.5f, $"lasciato Shift non si resta giù: da {dived} a {player.Position.Y}");
+        Run(4f, true, false);
+        Run(2f, false, false);
+        Near(player.Position.Y, rest, 0.15f, "con Spazio non si torna a galla");
+    }
+
     public static void CarriedWeapons()
     {
-        // One column: the tools (1, 2, 3), then the slots with something in them, then the empty
-        // hand; the lantern is not in it but in the left hand (F), whatever the right one holds.
+        // The tools (1, 2, 3), then the empty hand; the lantern is not among them but in the left
+        // hand (F), whatever the right one holds.
         var carried = new Carried();
         Require(carried.Held == Weapon.Sword && carried.Owned.Count == 4 && carried.Tools.SequenceEqual([Weapon.Sword, Weapon.Pickaxe, Weapon.Axe]) && !carried.LanternLit,
             "non si parte con la spada in mano, il piccone, l'ascia e la lanterna spenta");
-        bool Filled(int slot) => slot is 1 or 4;
-        carried.Scroll(1, 8, Filled);
+        carried.Scroll(1);
         Require(carried.Held == Weapon.Pickaxe, "la rotellina non passa dalla spada al piccone");
-        carried.Scroll(1, 8, Filled);
+        carried.Scroll(1);
         Require(carried.Held == Weapon.Axe, "la rotellina non passa dal piccone all'ascia");
-        carried.Scroll(1, 8, Filled);
-        Require(carried.Held is null && carried.HeldSlot == 1, "la rotellina non passa dall'ascia alla prima casella piena");
-        carried.Scroll(1, 8, Filled);
-        Require(carried.HeldSlot == 4, "la rotellina non salta le caselle vuote");
-        carried.Scroll(1, 8, Filled);
-        Require(carried.HeldIndex == -1 && carried.HeldSlot is null, "la rotellina non svuota la mano dopo l'ultima casella");
-        carried.Scroll(1, 8, Filled);
+        carried.Scroll(1);
+        Require(carried.HeldIndex == -1, "la rotellina non svuota la mano dopo l'ascia");
+        carried.Scroll(1);
         Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
-        carried.Scroll(-1, 8, Filled);
+        carried.Scroll(-1);
         Require(carried.HeldIndex == -1, "la rotellina al contrario non svuota la mano");
         carried.Hold(1);
         Require(carried.Held == Weapon.Pickaxe, "il tasto 2 non prende il piccone");
@@ -367,11 +390,13 @@ static class Checks
         carried.ToggleLantern();
         Require(carried.LanternLit && carried.Held == Weapon.Sword, "la lanterna non si prende nella mano sinistra, o toglie la spada");
         Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 4, "la stessa arma due volte");
-        // A slot held and the lantern are saved; a save without weapons is a fresh start.
-        carried.HoldSlot(4);
+        // What is held and the lantern are saved (a slot of the old inventory held reads as the empty hand); a save without weapons is a fresh start.
+        carried.Hold(2);
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.HeldSlot == 4 && again.LanternLit && again.Owned.Count == 4, "la casella in mano o la lanterna non si salvano");
+        Require(again.Held == Weapon.Axe && again.LanternLit && again.Owned.Count == 4, "l'attrezzo in mano o la lanterna non si salvano");
+        again.Load(new CarriedSave { Owned = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe], Held = 7 });
+        Require(again.HeldIndex == -1, "una casella dell'inventario di prima resta in mano");
         carried.Empty();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
         Require(again.HeldIndex == -1, "la mano vuota non si salva");
@@ -806,7 +831,7 @@ static class Checks
         var small = TreeModels.YieldOf(tree.Variant, 0.6f)!.Value;
         var big = TreeModels.YieldOf(tree.Variant, 1.6f)!.Value;
         Require(big.Seconds > small.Seconds && big.Amount.Count > small.Amount.Count, "un albero più grosso non dura né rende di più");
-        Require(hands.TakeChanged() && debris.Save().Any(d => d.Resource == Resource.Wood), "l'albero abbattuto non lascia legno");
+        Require(hands.TakeChanged(), "l'albero abbattuto non cambia il mondo");
 
         // With the pickaxe or the sword a tree takes twice as long (the sword's quicker blows count for less).
         foreach (var (tool, worth) in new[] { (Weapon.Pickaxe, 1f), (Weapon.Sword, 0.5f) })
@@ -825,18 +850,6 @@ static class Checks
             trees.Near(t.Position, 0.1f, gone);
             return gone.Count > 0;
         }
-
-        // The cubes lying about fly into the bag of who stands by them.
-        var bag = new Inventory();
-        var ground = new Ground(terrain, blocks);
-        for (int i = 0; i < 240; i++) debris.Update(1f / 60f, ground, from + new Vector3(0f, 0f, 500f), bag); // (they settle first)
-        var lying = debris.Save()[0];
-        int picked = 0;
-        for (int i = 0; i < 600 && picked == 0; i++) picked += debris.Update(1f / 60f, ground, new Vector3(lying.X, lying.Y - 1f, lying.Z), bag);
-        Require(picked > 0 && bag[0] is { Count: > 0 }, "i cubetti non entrano nelle caselle");
-        var copy = new Inventory();
-        copy.Load(bag.Save());
-        Require(Enumerable.Range(0, Inventory.SlotCount).All(i => copy[i] == bag[i]), "la borsa salvata non torna uguale");
     }
 
     public static void PlantStems()

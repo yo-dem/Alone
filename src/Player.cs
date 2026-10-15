@@ -71,7 +71,10 @@ public sealed class Player
     private const float DiveSpeed = WalkSpeed, DiveSprintSpeed = 8.5f, DiveAccel = 3.5f, DiveDepth = 0.5f;
     private const float SwimDrag = 1.2f;
     private const float SwimDepth = 0.75f;   // feet this far below the surface: swimming
-    private const float FloatDepth = 0.85f;  // where idle swimmers rest: head and shoulders of the 1.25 m character out (1.7 m, from the 2 m body of old, left it wholly under)
+    private const float DiveDownSpeed = 2.5f; // (m/s down with Shift)
+    private const float DiveStop = 4f;        // (how fast the swimmer stops going up or down, let alone under the water: per second)
+    private const float FloatBand = 0.6f;     // (how far under the floating depth the swimmer still floats up by itself)
+    public const float FloatDepth = 0.85f;   // where idle swimmers rest: head and shoulders of the 1.25 m character out (1.7 m, from the 2 m body of old, left it wholly under)
     private const float SwimClimb = 1.6f;    // swimmers can pull themselves onto ledges this high
 
     public Vector3 Position; // feet
@@ -204,11 +207,15 @@ public sealed class Player
             float speed = float.Lerp(sprint ? SwimSprintSpeed : SwimSpeed, sprint ? DiveSprintSpeed : DiveSpeed, under);
             float accel = float.Lerp(SwimAccel, DiveAccel, under);
             var target = wish * speed;
-            // The head stays out of the water: there is no diving, and who went under (a jump in, a
-            // fall) comes up quickly to the floating depth. Space still lifts, to climb out.
+            // Diving (the user's wish, 15 October 2026): Shift goes down toward the floor, Space back
+            // up. Left alone near the surface (within FloatBand of the floating depth) the swimmer
+            // floats there, head and shoulders out; deeper, it stays where it is, to look round the floor.
             float rest = TerrainField.WaterLevel - FloatDepth;
-            target.Y = up ? speed : Math.Clamp((rest - Position.Y) * 4f, -0.6f, 3f);
+            bool hovering = !up && !down && Position.Y <= rest - FloatBand;
+            target.Y = up ? speed : down ? -DiveDownSpeed : hovering ? 0f : Math.Clamp((rest - Position.Y) * 4f, -0.6f, 3f);
             Velocity = Approach(Velocity, target, target == Vector3.Zero ? SwimDrag : accel, dt);
+            // (Shift or Space let go down there, the swimmer stops within half a metre or so, not drifting on for two.)
+            if (hovering) Velocity.Y *= MathF.Exp(-DiveStop * dt);
         }
         else
         {
