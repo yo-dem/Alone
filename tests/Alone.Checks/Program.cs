@@ -407,6 +407,29 @@ static class Checks
         widths.Sort(); // (the median, as a fork beside the path widens a few of them)
         Require(widths.Min() < 2.2f && widths.Max() > 2.6f && widths[widths.Count / 2] < 4f, $"metà larghezza fra {widths.Min()} e {widths.Max()} m: troppo regolare o troppo largo");
         Require(fades, "il colore del sentiero non sfuma oltre il bordo");
+        // Past the edge the meadow starts short and grows to its full height a few metres out.
+        Require(trail.Verge(start.X + 500f, start.Y + 500f) == 1f, "lontano dal sentiero l'erba è accorciata");
+        int verges = 0;
+        for (int i = 8; i < trail.Points.Count - 8; i += 6)
+        {
+            var p0 = trail.Points[i];
+            var way = Vector2.Normalize(trail.Points[i + 1] - p0);
+            var side = new Vector2(-way.Y, way.X);
+            for (float d = 0f; d < 6f; d += 0.05f)
+            {
+                var q = p0 + side * d;
+                if (trail.Bare(q.X, q.Y) > 0f) continue;
+                Require(trail.Verge(q.X, q.Y) < 0.3f, $"al bordo del sentiero l'erba è già alta ({trail.Verge(q.X, q.Y)})");
+                var beyond = q + side * 4f; // (past the widest rise and the ragged edge)
+                if (trail.Distance(beyond.X, beyond.Y) > trail.Distance(q.X, q.Y) + 3f)
+                {
+                    Require(trail.Verge(beyond.X, beyond.Y) > 0.99f, "quattro metri oltre il bordo l'erba non è ancora alta");
+                    verges++;
+                }
+                break;
+            }
+        }
+        Require(verges > 5, $"il bordo del sentiero si trova solo {verges} volte");
         // Forks that join again: branches start and end on the main path and bow out between.
         Require(trail.Strands.Count >= 3, $"solo {trail.Strands.Count - 1} biforcazioni");
         foreach (var branch in trail.Strands.Skip(1))

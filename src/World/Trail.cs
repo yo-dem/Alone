@@ -23,6 +23,9 @@ public sealed class Trail
     // Past the edge the earth's colour fades into the land's over about FadeWidth metres (wider and
     // narrower by broad patches), from FadeStart of it to none.
     private const float FadeWidth = 1.2f, FadeStart = 0.6f;
+    // Past the edge the meadow rises from short blades (VergeLow of its height) to its full height
+    // over about VergeWidth metres (wider and narrower by patches).
+    private const float VergeWidth = 2.5f, VergeLow = 0.12f;
     // The forks: every BranchEvery metres or so, in BranchChance of the places, a branch BranchLength
     // metres long (along the main path) that bows out BranchBow metres to one side and joins it again;
     // a little narrower than the main path (BranchWidth of it).
@@ -195,6 +198,20 @@ public sealed class Trail
     {
         var (bare, border) = BareAndBorder(x, z);
         return border * (1f - bare);
+    }
+
+    /// <summary>How tall the meadow grows at (x, z), against its own height: <see cref="VergeLow"/> right at the path's edge, rising to 1 about <see cref="VergeWidth"/> farther out.</summary>
+    public float Verge(float x, float z)
+    {
+        var (distance, along, width) = Nearest(x, z);
+        if (float.IsPositiveInfinity(distance)) return 1f;
+        float half = HalfAt(along) * width;
+        float ragged = distance + Fray * (Noise2(x * 0.9f, z * 0.9f, _seed + 11) * 2f - 1f);
+        float edge = half + 0.15f;
+        float rise = VergeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 19));
+        // (Where the ends taper away the verge shrinks with them, so they leave no short patch.)
+        float t = Math.Clamp((ragged - edge) / (rise * Math.Clamp(half / (HalfWidth - WidthWander), 0.05f, 1f)), 0f, 1f);
+        return float.Lerp(VergeLow, 1f, t * t * (3f - 2f * t));
     }
 
     private (float Bare, float Border) BareAndBorder(float x, float z)

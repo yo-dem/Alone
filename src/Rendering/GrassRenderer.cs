@@ -74,6 +74,9 @@ public sealed unsafe class GrassRenderer : IDisposable
     /// </summary>
     public Func<float, float, (float Growth, float Rate)>? GrowthState { get; set; }
 
+    /// <summary>How tall the grass grows at (x, z), against its own height (1 for the plain meadow; less at the footpath's verge). Called from worker threads.</summary>
+    public Func<float, float, float>? HeightScale { get; set; }
+
     /// <summary>Whether grass was planted at (x, z): it grows there whatever the ground (sand, bare earth).</summary>
     public Func<float, float, bool>? Planted { get; set; }
 
@@ -382,6 +385,7 @@ public sealed unsafe class GrassRenderer : IDisposable
                     : minHeight + (maxHeight - minHeight) * (0.6f * r + 0.4f * r * r);
                 float thinning = random.NextSingle();
                 float spin = random.NextSingle() * MathF.Tau;
+                tuftHeight *= HeightScale?.Invoke(root.X, root.Z) ?? 1f;
                 int tuftStart = blades.Count;
                 for (int k = 0; k < bladeCount; k++)
                 {
@@ -434,6 +438,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             float shapeExtra = (rosette ? 1f : 2f) + extra.NextSingle();
             // Short clearings keep both additions low; tall meadows retain the old canopy.
             float heightExtra = (rosette ? 0.55f : 0.9f) * (0.8f + extra.NextSingle() * 0.4f) * float.Lerp(1f, 0.55f, low);
+            heightExtra *= HeightScale?.Invoke(center.X, center.Z) ?? 1f;
             var growthExtra = GrowthState?.Invoke(center.X, center.Z) ?? (Growth: 1f, Rate: 0f);
             if (growthExtra.Growth <= 0f && growthExtra.Rate <= 0f) continue;
             float elapsedExtra = (Environment.TickCount64 - builtAt) / 1000f;

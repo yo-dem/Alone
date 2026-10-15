@@ -435,6 +435,9 @@ non si ricava dal codice.
   colore "come prima" (chiaro) ma preso dal prato attorno. Alla mia domanda ha scelto **larghezza media di circa 5 m**
   (irregolare). Regola: **non cambiare la larghezza del sentiero senza che lo chieda**. Fatto: 5 m circa (3,3-6,7),
   rami più lontani, colore del prato attorno alla luminosità del sentiero sabbia. Da giudicare.
+  Poi: **colore costante giallino, a volte verdino** come l'inizio del sentiero di prima, **non più preso dal
+  terreno attorno**; **lungo tutto il bordo partono fili d'erba corti che allontanandosi diventano erba alta**.
+  Fatto (fili al 12% dell'altezza sul bordo, prato pieno a circa 2,5 m: numeri miei). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

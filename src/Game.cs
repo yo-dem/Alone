@@ -599,14 +599,15 @@ public sealed partial class Game : IDisposable
         _chicks = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Chick) { TrunkIn = _treeField.TrunkIn };
         _walkers = new Walkers(_ground, _blocks);
 
-        // No grass on the path, shorter tufts at its frayed edge, and the meadow thinned out in its
-        // border (more toward the path).
+        // No grass on the path.
         _grass.GrowthState = (x, z) =>
         {
             var state = _blocks.GrassGrowthState(x, z);
             // Not a blade on the path (the user's choice).
             return _path.Bare(x, z) > 0.02f ? (0f, 0f) : state;
         };
+        // From its edge the meadow starts as short blades and rises to its full height a few metres out.
+        _grass.HeightScale = _path.Verge;
         _grass.Planted = _blocks.Planted;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Bare(x, z) > 0.05f;
         _treeField.Cleared = (x, z) => _path.Distance(x, z) < TrailTreeClear;
