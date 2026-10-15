@@ -807,11 +807,11 @@ public sealed partial class Game : IDisposable
         if (_inCavity) _coveredAt = _time;
         // Looking down with something that breaks in the hand, the view goes to the eyes at once: from
         // behind, the blocks on the ground before the character were hard to strike (the user's wish,
-        // 15 October 2026). Only with a tool in the hand and something it can break within reach of
-        // the eyes (a block, a tree; kept LookDownHold after the last, so that breaking one does not
+        // 15 October 2026). Only with a tool in the hand and a block it can break within reach of
+        // the eyes (not a tree: the user's wish; kept LookDownHold after the last, so that breaking one does not
         // send the view back at once); it goes back behind once the look is raised past LookDownOut.
         bool downward = playing && afoot && _carried.Held is { } tool && Interaction.Breaks(tool) && _player.Pitch < (_lookingDown ? LookDownOut : LookDownIn);
-        if (downward && _hands.CanStrike(HandsNow(playing, eyes: true), _carried.Held!.Value)) _breakableBelowAt = _time;
+        if (downward && _hands.AimedBlock(HandsNow(playing, eyes: true)) is not null) _breakableBelowAt = _time;
         _lookingDown = downward && _time - _breakableBelowAt < (_lookingDown ? LookDownHold : 0.001f) && _time >= _breakableBelowAt;
         bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _lookingDown || _eyesChosen && !_vitals.Dead;
         _firstView = Math.Clamp(_firstView + (covered ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
