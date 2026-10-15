@@ -18,7 +18,7 @@ public sealed class Trail
     public const float Length = 260f;    // the most it runs
     // Half its width, and how much that changes along it: slowly, and a little faster on top (the
     // user: "irregolare, a volte più largo a volte più stretto").
-    private const float HalfWidth = 1f, WidthWander = 0.4f, WidthFlicker = 0.15f;
+    private const float HalfWidth = 2.5f, WidthWander = 0.6f, WidthFlicker = 0.25f;
     private const float Fray = 0.3f;     // (how far the ragged edge strays in and out)
     // Past the edge the earth's colour fades into the land's over about FadeWidth metres (wider and
     // narrower by broad patches), from FadeStart of it to none.
@@ -27,7 +27,7 @@ public sealed class Trail
     // metres long (along the main path) that bows out BranchBow metres to one side and joins it again;
     // a little narrower than the main path (BranchWidth of it).
     private const float BranchEvery = 45f, BranchChance = 0.7f, BranchWidth = 0.75f;
-    private const float BranchLengthMin = 20f, BranchLengthMax = 38f, BranchBowMin = 4f, BranchBowMax = 8f;
+    private const float BranchLengthMin = 30f, BranchLengthMax = 50f, BranchBowMin = 8f, BranchBowMax = 13f, BranchBowLeast = 6.5f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
     private const float CellSize = 8f;   // (the grid that finds the stretches near a point)
@@ -151,23 +151,31 @@ public sealed class Trail
             int span = (int)(float.Lerp(BranchLengthMin, BranchLengthMax, R(1)) / Step);
             if (from + span >= points.Count - 4) break;
             if (R(2) > BranchChance) continue;
-            float bow = float.Lerp(BranchBowMin, BranchBowMax, R(3)) * (R(4) < 0.5f ? -1f : 1f);
-            var branch = new List<Vector2>();
-            var alongs = new List<float>();
-            bool open = true;
-            for (int j = 0; j <= span && open; j++)
+            // Its side and bow from the seed; where that would cross water or steep ground, the other
+            // side, then smaller bows (down to BranchBowLeast), before giving it up.
+            float side = R(4) < 0.5f ? -1f : 1f;
+            float wide = float.Lerp(BranchBowMin, BranchBowMax, R(3));
+            foreach (float tryBow in (ReadOnlySpan<float>)[wide * side, -wide * side, wide * 0.75f * side, -wide * 0.75f * side, BranchBowLeast * side, -BranchBowLeast * side])
             {
-                int i = from + j;
-                var way = Vector2.Normalize(points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]);
-                float t = j / (float)span;
-                // (A little wobble of its own, so it is not a copy of the main path.)
-                float wobble = (ValueNoise(j * 0.15f, seed + 73 + k) - 0.5f) * 1.5f * MathF.Sin(MathF.PI * t);
-                var q = points[i] + new Vector2(-way.Y, way.X) * (bow * MathF.Sin(MathF.PI * t) + wobble);
-                open = Walkable(q);
-                branch.Add(q);
-                alongs.Add(i * Step);
+                var branch = new List<Vector2>();
+                var alongs = new List<float>();
+                bool open = true;
+                for (int j = 0; j <= span && open; j++)
+                {
+                    int i = from + j;
+                    var way = Vector2.Normalize(points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]);
+                    float t = j / (float)span;
+                    // (A little wobble of its own, so it is not a copy of the main path.)
+                    float wobble = (ValueNoise(j * 0.15f, seed + 73 + k) - 0.5f) * 1.5f * MathF.Sin(MathF.PI * t);
+                    var q = points[i] + new Vector2(-way.Y, way.X) * (tryBow * MathF.Sin(MathF.PI * t) + wobble);
+                    open = Walkable(q);
+                    branch.Add(q);
+                    alongs.Add(i * Step);
+                }
+                if (!open) continue;
+                branches.Add((branch, alongs));
+                break;
             }
-            if (open) branches.Add((branch, alongs));
         }
         return new Trail(points, branches, seed);
     }

@@ -64,7 +64,7 @@ public sealed class Stones
 
     // The border's stones: a candidate every BorderEvery metres of path on each side, BorderNear to
     // BorderNear + BorderFar metres from its line, kept in BorderStones of the places at the edge.
-    private const float BorderEvery = 0.5f, BorderNear = 0.6f, BorderFar = 2f, BorderStones = 0.5f;
+    private const float BorderEvery = 0.5f, BorderNear = 1.6f, BorderFar = 3.2f, BorderStones = 0.5f;
 
     public static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 

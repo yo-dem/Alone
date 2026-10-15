@@ -251,7 +251,7 @@ public sealed partial class Game : IDisposable
     private TrailMap _trailMap = null!;
     private StoneRenderer _stones = null!; // (loose stones about the land)
     private const float TrailAhead = 4f;      // (metres before the start where the path begins)
-    private const float TrailTreeClear = 3.5f; // (how far from the path's line no tree or bush stands)
+    private const float TrailTreeClear = 5.5f; // (how far from the path's line no tree or bush stands)
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
 

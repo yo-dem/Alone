@@ -431,6 +431,10 @@ non si ricava dal codice.
   Poi: **"elimina OGNI TRACCIA di fili d'erba nel sentiero"**; **usare la trama del resto del terreno con tracce scure
   e tracce più chiare di quel fieno**; **scurire il terreno e dargli il colore dell'erba attorno**. Fatto: niente erba
   sul sentiero, colore del prato attorno scurito, fibre di fieno in due strati molto marcate. Da giudicare.
+  Giudizio: **"hai rimpicciolito la larghezza per l'ennesima volta"** e **niente colore scuro né "quel marrone"**: il
+  colore "come prima" (chiaro) ma preso dal prato attorno. Alla mia domanda ha scelto **larghezza media di circa 5 m**
+  (irregolare). Regola: **non cambiare la larghezza del sentiero senza che lo chieda**. Fatto: 5 m circa (3,3-6,7),
+  rami più lontani, colore del prato attorno alla luminosità del sentiero sabbia. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
