@@ -13,13 +13,14 @@ using Silk.NET.Input;
 
 var checks = new List<(string Name, Action Run)>
 {
-    ("terreno: stesso seme, stesso mondo", Checks.TerrainIsDeterministic),
+    ("terreno: stesso seme, stesso mondo, pendii senza gradini", Checks.TerrainIsDeterministic),
     ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
     ("prato: fieno, poi verde, poi macchie cosmiche", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
     ("camminatori: solo di notte, fermati dalla luce e dai muri, colpiscono senza ritirarsi", Checks.WalkersFearTheLight),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
+    ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -27,8 +28,7 @@ var checks = new List<(string Name, Action Run)>
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
-    ("ascia e piccone: i colpi dell'una abbattono un albero, dell'altro rompono un blocco, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
-    ("scavo: tenendo premuto e camminando si attraversa un pinnacolo, in piano, in discesa e in salita", Checks.DiggingThroughASpire),
+    ("ascia e piccone: i colpi abbattono un albero, i cubetti finiscono nelle caselle", Checks.PickaxeBreaks),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
@@ -81,8 +81,11 @@ static class Checks
             Require(a.Height(x, z) == b.Height(x, z), $"altezze diverse in {x},{z} con lo stesso seme");
             Require(a.SmoothHeight(x, z) == b.SmoothHeight(x, z), $"superficie diversa in {x},{z} con lo stesso seme");
             if (a.Height(x, z) != other.Height(x, z)) different++;
-            float layers = a.Height(x, z) / TerrainField.LayerHeight;
-            Near(layers, MathF.Round(layers), 1e-3f, "altezza non a strati di mezzo metro");
+            // Soft slopes, no steps: ten centimetres aside the land rises or falls by a few at most
+            // (above the water: under it the land drops three times faster).
+            if (a.Height(x, z) < TerrainField.WaterLevel) continue;
+            float rise = MathF.Max(MathF.Abs(a.Height(x + 0.1f, z) - a.Height(x, z)), MathF.Abs(a.Height(x, z + 0.1f) - a.Height(x, z)));
+            Require(rise < 0.1f, $"il terreno fa un gradino in {x},{z}: {rise} m in 10 cm, a {a.Height(x, z)} m");
         }
         Require(different > 100, "un altro seme dà lo stesso mondo");
     }
@@ -294,6 +297,41 @@ static class Checks
         var vitals = new Vitals();
         vitals.Land(Drop(30f));
         Require(vitals.Dead, "trenta metri non uccidono");
+    }
+
+    public static void SlopesAreRunSmoothly()
+    {
+        var terrain = new TerrainField(1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        // A dry hillside: the land rising by a fifth to a half of a metre a metre.
+        Vector3? found = null;
+        for (float r = 0; r < 3000f && found is null; r += 16f)
+        for (float a = 0; a < MathF.Tau && found is null; a += 0.15f)
+        {
+            float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
+            var n = terrain.Normal(x, z);
+            float steep = MathF.Sqrt(1f - n.Y * n.Y) / n.Y;
+            if (terrain.Height(x, z) > TerrainField.WaterLevel + 6f && steep is > 0.2f and < 0.5f) found = new Vector3(x, 0f, z);
+        }
+        Require(found is { } , "nessun pendio asciutto");
+        var at = found!.Value;
+        var down = terrain.Normal(at.X, at.Z);
+        float yaw = MathF.Atan2(down.Z, down.X); // (the normal leans downhill)
+        foreach (var (way, name) in new[] { (yaw + MathF.PI, "in salita"), (yaw, "in discesa") })
+        foreach (bool jumping in new[] { false, true })
+        {
+            var player = new Player { Position = at with { Y = terrain.Height(at.X, at.Z) }, Yaw = way };
+            var start = player.Position;
+            float worst = 0f;
+            for (int i = 0; i < 120; i++)
+            {
+                player.Update(ground, 1f / 60f, new Vector2(0, 1), up: jumping, down: false, sprint: true);
+                if (player.OnGround && i > 20) worst = MathF.Max(worst, MathF.Abs(player.VisualPosition.Y - terrain.Height(player.Position.X, player.Position.Z)));
+            }
+            float travelled = new Vector2(player.Position.X - start.X, player.Position.Z - start.Z).Length();
+            Require(worst < 0.04f, $"{name}{(jumping ? " saltando" : "")} il corpo si stacca dal terreno di {worst} m");
+            Require(travelled > 2f * 4f, $"{name}{(jumping ? " saltando" : "")} si avanza solo di {travelled} m in due secondi");
+        }
     }
 
     public static void CarriedWeapons()
@@ -727,57 +765,6 @@ static class Checks
     /// pushed out of the blocks, up the steps). Level, looking down and looking up, the way through
     /// must not stall: every column it meets is opened enough to walk on.
     /// </summary>
-    public static void DiggingThroughASpire()
-    {
-        var terrain = new TerrainField(1337);
-        terrain.PlaceSpire(-756f, -324f, 0x04_00_00_5Au); // (the test spire of the game's start)
-        foreach (var (pitch, name) in new[] { (-0.9f, "guardando giù"), (-0.2f, "guardando dritto"), (0.8f, "guardando su") })
-        {
-            var blocks = new Blocks(terrain);
-            blocks.UpdateSpires(new Vector3(-756f, 0f, -324f));
-            var ground = new Ground(terrain, blocks);
-            var hands = new Interaction(terrain, blocks, new Debris(), new Fruits(), new TreeField(terrain, 1337), new Vitals());
-            var feet = new Vector3(-776.5f, 0f, -324.3f);
-            feet.Y = terrain.Height(feet.X, feet.Z);
-            float startY = feet.Y;
-            int dug = 0, stalled = 0;
-            float bestX = feet.X;
-            for (int step = 0; step < 4000 && feet.X < -754f && stalled < 60; step++)
-            {
-                var now = new Hands(feet, true, step * 0.7, feet, feet, feet + new Vector3(0f, 0.8f, 0f), Vector3.UnitX, pitch);
-                if (hands.Blow(now, Weapon.Pickaxe))
-                {
-                    dug++;
-                    continue;
-                }
-                var velocity = Vector3.Zero;
-                feet.X += 0.1f;
-                feet.Y = ground.Height(feet.X, feet.Z, feet.Y + 0.55f, Player.BodyRadius);
-                blocks.ResolveCollision(ref feet, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
-                if (feet.X > bestX + 0.01f) (bestX, stalled) = (feet.X, 0);
-                else stalled++;
-            }
-            Require(feet.X >= -754f, $"scavo {name}: fermo a x {feet.X:0.0} (y {feet.Y:0.0}) dopo {dug} colpi");
-            // (Where the passage was dug at ground level, it is paved.)
-            int paved = Enumerable.Range(-764, 8).Count(x => blocks.Column(x, -325) is { } column && column.Any(y => blocks.At(new BlockPos(x, y, -325)) == Resource.Flagstone));
-            Require(paved == 8, $"scavo {name}: pavimentate {paved} colonne della galleria su 8");
-            Require(MathF.Abs(feet.Y - startY) < 2f, $"scavo {name}: la galleria sale o scende ({startY:0.0} -> {feet.Y:0.0})");
-        }
-        // Looking straight down from the top of the spire, a shaft down to the ground.
-        {
-            var blocks = new Blocks(terrain);
-            blocks.UpdateSpires(new Vector3(-756f, 0f, -324f));
-            var ground = new Ground(terrain, blocks);
-            var hands = new Interaction(terrain, blocks, new Debris(), new Fruits(), new TreeField(terrain, 1337), new Vitals());
-            var feet = new Vector3(-755.5f, 0f, -323.5f);
-            feet.Y = ground.Height(feet.X, feet.Z, 500f);
-            float top = feet.Y;
-            for (int i = 0; i < 400 && hands.Blow(new Hands(feet, true, i * 0.7, feet, feet, feet, Vector3.UnitX, -1.4f), Weapon.Pickaxe); i++)
-                feet.Y = ground.Height(feet.X, feet.Z, feet.Y + 0.1f, Player.BodyRadius);
-            Require(top - feet.Y > 10f && feet.Y - terrain.Height(feet.X, feet.Z) < 0.6f, $"scavo in giù: da {top:0.0} fermo a {feet.Y:0.0}");
-        }
-    }
-
     public static void PickaxeBreaks()
     {
         var terrain = new TerrainField(1337);
@@ -838,83 +825,6 @@ static class Checks
             trees.Near(t.Position, 0.1f, gone);
             return gone.Count > 0;
         }
-
-        // A block: one blow for stone, and it gives itself back. It is not aimed at: the blow lands
-        // on the block next to the character the way it faces, in the row the height of the view picks.
-        var feet = new Vector3(MathF.Floor(from.X) + 0.5f, 0f, MathF.Floor(from.Z) + 0.5f);
-        feet.Y = terrain.Height(feet.X, feet.Z);
-        int row = (int)MathF.Floor(feet.Y / Blocks.Step);
-        var at = new BlockPos((int)MathF.Floor(feet.X) + 1, row, (int)MathF.Floor(feet.Z));
-        blocks.Add(at, Resource.Stone);
-        var facing = new Hands(feet, true, 100, feet, feet, feet + new Vector3(0f, 0.8f, 0f), Vector3.UnitX);
-        Require(hands.CanStrike(facing, Weapon.Pickaxe), "il piccone non si mena verso un blocco");
-        Require(hands.AimedBlock(facing) is { } sight && sight.Block == at && sight.Normal == -Vector3.UnitX && sight.Box.Min == new Vector3(at.X, at.Bottom, at.Z) && sight.Box.Max == new Vector3(at.X + 1, at.Top, at.Z + 1), "il blocco davanti non viene segnato");
-        Span<Box> pieces = stackalloc Box[2];
-        Require(blocks.BoxesOf(at, pieces) == 1 && pieces[0] == hands.AimedBlock(facing)!.Value.Box, "il blocco segnato non è il suo cubo intero");
-        // Turned the other way, nothing; however high the view, the lowest block before the body
-        // first, then the one over it; nearly straight down or up, the block under the feet or over the head.
-        Require(hands.AimedBlock(facing with { Look = Vector3.UnitZ }) is null, "girati da un'altra parte si trova ancora il blocco");
-        var head = at with { Y = at.Y + Blocks.Tall };
-        var under = new BlockPos((int)MathF.Floor(feet.X), row - Blocks.Tall, (int)MathF.Floor(feet.Z));
-        var over = new BlockPos((int)MathF.Floor(feet.X), row + 2 * Blocks.Tall, (int)MathF.Floor(feet.Z));
-        blocks.Add(head, Resource.Stone);
-        blocks.Add(under, Resource.Stone);
-        blocks.Add(over, Resource.Stone);
-        foreach (float pitch in new[] { -0.9f, -0.4f, 0f, 0.5f, 0.9f })
-            Require(hands.AimedBlock(facing with { Pitch = pitch })?.Block == at, $"guardando a {pitch} non si prende il blocco più basso davanti");
-        blocks.Remove(at);
-        Require(hands.AimedBlock(facing)?.Block == head, "tolto il blocco ai piedi non si prende quello sopra");
-        Require(hands.AimedBlock(facing with { Pitch = -1.3f })?.Block == under && hands.AimedBlock(facing with { Pitch = 1.3f })?.Block == over, "guardando giù o su non si prende il blocco sotto i piedi o sopra la testa");
-        blocks.Remove(head);
-        blocks.Remove(under);
-        blocks.Remove(over);
-        blocks.Add(at, Resource.Stone);
-        Require(hands.Blow(facing with { Time = 100.7 }, Weapon.Pickaxe) && blocks.At(at) != Resource.Stone, "la pietra non cede al primo colpo di piccone");
-        // It stood on the ground: a paving slab is laid in its place.
-        Require(blocks.At(at) == Resource.Flagstone && blocks.FormAt(at).Shape == BlockShape.Floor, "dove c'era il blocco non resta il pavimento");
-        Require(hands.Breaking is null && hands.AimedBlock(facing) is null, "barra o mirino restano dopo il blocco rotto");
-        // With the axe or the sword a block takes three times as long: three blows for stone, the bar emptying.
-        foreach (var tool in new[] { Weapon.Axe, Weapon.Sword })
-        {
-            blocks.Add(at, Resource.Stone);
-            Require(hands.CanStrike(facing, tool), $"{tool} non si mena verso un blocco");
-            for (int i = 1; i <= 3; i++)
-            {
-                Require(hands.Blow(facing with { Time = 200 + i * 0.7 }, tool) && (blocks.At(at) != Resource.Stone) == (i == 3), $"la pietra con {tool} al colpo {i}");
-                if (i == 1) Require(hands.Breaking is { Left: > 0.6f and < 0.7f } bar && bar.Block && bar.At == at.Center, "il blocco colpito non ha la sua barra");
-            }
-        }
-        Require(debris.Save().Any(d => d.Resource == Resource.Stone), "il blocco rotto non lascia un cubetto");
-        // The paving slab: one blow of the pickaxe looking down from on it, and nothing given back.
-        var onSlab = facing with { Feet = new Vector3(at.X + 0.5f, at.Bottom + Blocks.FloorThickness, at.Z + 0.5f), Pitch = -1.3f };
-        int stones = debris.Save().Count;
-        Require(blocks.At(at) == Resource.Flagstone && hands.Blow(onSlab with { Time = 300.7 }, Weapon.Pickaxe) && blocks.At(at) is null && debris.Save().Count == stones,
-            "il pavimento non cede al colpo o restituisce qualcosa");
-        // One block at a time: with two stacked before the body the lower goes first, leaving a slab;
-        // the upper then goes alone and leaves none (it would hang in the air).
-        var upper = at with { Y = at.Y + Blocks.Tall };
-        blocks.Add(at, Resource.Stone);
-        blocks.Add(upper, Resource.Stone);
-        Require(hands.AimedBlock(facing)?.Block == at, "dei due blocchi davanti non si prende quello in basso");
-        Require(hands.Blow(facing with { Time = 400.7 }, Weapon.Pickaxe) && blocks.At(at) != Resource.Stone && blocks.At(upper) == Resource.Stone, "il blocco in basso non cede da solo");
-        Require(blocks.At(at) == Resource.Flagstone, "sotto il blocco in basso non resta il pavimento");
-        Require(hands.AimedBlock(facing)?.Block == upper, "tolto quello in basso non si prende quello sopra");
-        hands.Blow(facing with { Time = 410.7 }, Weapon.Pickaxe);
-        Require(blocks.At(upper) is null, "il blocco sopra non cede, o vi resta una lastra");
-        // A block set where a slab lies takes its place.
-        Require(blocks.Add(at, Resource.Stone) && blocks.At(at) == Resource.Stone && blocks.FormAt(at).Shape == BlockShape.Cube, "un blocco non prende il posto del pavimento");
-        blocks.Remove(at);
-        // Along the view (the cross): level at a wall, the block looked at; down at the floor ahead, that one.
-        blocks.Add(at, Resource.Stone);
-        blocks.Add(upper, Resource.Stone);
-        var eyes = feet + new Vector3(0f, 1.02f, 0f);
-        var sighted = facing with { Eye = eyes, Sighted = true };
-        Require(hands.AimedBlock(sighted with { Look = Vector3.UnitX })?.Block == upper, "guardando la parete non si prende il blocco guardato");
-        blocks.Remove(upper);
-        var down = Vector3.Normalize(new Vector3(at.X + 0.5f, at.Top, at.Z + 0.5f) - eyes);
-        Require(hands.AimedBlock(sighted with { Look = down, Pitch = MathF.Asin(down.Y) })?.Block == at, "guardando il pavimento davanti non si prende quel blocco");
-        Require(hands.AimedBlock(sighted with { Look = Vector3.Normalize(new Vector3(0f, -1f, 1f)) }) is null, "si colpisce un blocco che non si guarda");
-        blocks.Remove(at);
 
         // The cubes lying about fly into the bag of who stands by them.
         var bag = new Inventory();
@@ -1135,20 +1045,21 @@ static class Checks
         for (float a = 0; a < MathF.Tau; a += 0.2f)
         {
             float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
-            if (terrain.Height(x, z) > TerrainField.WaterLevel + 3f && terrain.Normal(x, z).Y > 0.95f && terrain.SpireHeight(x, z) <= 0f
-                && terrain.Height(x + 3f, z) == terrain.Height(x, z)) return (x, z);
+            if (terrain.Height(x, z) > TerrainField.WaterLevel + 3f && terrain.Normal(x, z).Y > 0.95f
+                && MathF.Abs(terrain.Height(x + 3f, z) - terrain.Height(x, z)) < 0.1f) return (x, z);
         }
         throw new Exception("nessun terreno asciutto");
     }
 
-    // The centre of a grassy tile.
+    // A grassy, nearly flat place.
     private static Vector3 Meadow(TerrainField terrain, Interaction hands)
     {
         for (float r = 0; r < 3000f; r += 10f)
         for (float a = 0; a < MathF.Tau; a += 0.3f)
         {
-            var p = terrain.TileCenter(MathF.Cos(a) * r, MathF.Sin(a) * r);
-            if (terrain.SpireHeight(p.X, p.Z) <= 0f && terrain.Normal(p.X, p.Z).Y > 0.97f
+            float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
+            var p = new Vector3(x, terrain.Height(x, z), z);
+            if (terrain.Normal(p.X, p.Z).Y > 0.97f
                 && Blocks.TileColumns(p.X, p.Z).All(c => hands.GrassAt(new Vector3(c.X + 0.5f, terrain.Height(c.X + 0.5f, c.Z + 0.5f), c.Z + 0.5f))))
                 return p;
         }

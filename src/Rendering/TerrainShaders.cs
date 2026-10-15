@@ -418,7 +418,7 @@ public static class TerrainShaders
         layout(location = 0) in vec3 aPos;
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in float aSlope; // normal.y of the smooth land: picks the material
-        layout(location = 3) in float aAo;    // darker at the foot of the walls
+        layout(location = 3) in float aAo;    // ambient occlusion (1 everywhere since the land is smooth)
 
         uniform mat4 uViewProj;
 
@@ -454,91 +454,30 @@ public static class TerrainShaders
 
         out vec4 FragColor;
 
-        // Light from the rocks under the water: from the edges of some of the submerged rocks
-        // (the floor's 2 m tiles), light seeps out, as if from cracks: along the rim of the top
-        // where the rock drops to a lower one (the neighbours' heights from the SeaFloorMap, as
-        // TerrainField.TileHeight: its texels sit on the tiles' centres) and down the walls of the
-        // step, brightest at the top edge; pink, blue or gold, one colour to each cluster of
-        // rocks, pulsing slowly, broken here and there. Seen from the surface, even through the
-        // mirrored sky at night (its light passes through the water: the water's glowBelow), it
-        // gives the water depth. Rocks light up in clusters where a broad noise says.
-        uniform sampler2D uSeaFloor;
-        uniform vec2 uSeaFloorOrigin;
-
-        // The smooth height at the centre of a 2 m tile, or -1e4 off the map.
-        float tileSmooth(vec2 tile)
-        {
-            ivec2 t = ivec2(tile - floor(uSeaFloorOrigin / 2.0 + 0.5));
-            if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, textureSize(uSeaFloor, 0)))) return -1e4;
-            return texelFetch(uSeaFloor, t, 0).r;
-        }
-
-        // The layered height of a 2 m tile (TerrainField.TileAt away from the shores), or -1e4 off the map.
-        float tileHeight(vec2 tile)
-        {
-            float s = tileSmooth(tile);
-            return s < -1e3 ? s : round(s / 0.5) * 0.5;
-        }
-
-        // Whether the 2 m tile is split into finer tiles along the shore (TerrainField.HalfBelow, HalfAbove).
-        bool fineTile(vec2 tile) { float s = tileSmooth(tile) - uWaterLevel; return s > -4.0 && s < 1.0; }
-
+        // Light from the floors under the water: along some of the lines where the floor crosses
+        // a half metre of height (contour lines, thin where it is steep, gone where it is flat)
+        // light seeps out, as if from cracks; pink, blue or gold, by broad patches, pulsing slowly,
+        // broken here and there. Seen from the surface, even through the mirrored sky at night
+        // (its light passes through the water: the water's glowBelow), it gives the water depth.
+        // (Until 15 October 2026 it lit the rims and walls of the floor's 2 m tiles, when the land
+        // was cut into half-metre layers.)
         vec3 rockLight(vec3 p, vec3 n, float dist)
         {
-            if (uWaterLevel - p.y < 0.4 || dist > 180.0) return vec3(0.0);
-            bool wall = abs(n.y) < 0.4;
-            if (!wall && n.y < 0.6) return vec3(0.0);
-            // Which rock: on a wall, the tile behind it (the higher one: nudged against the normal).
-            vec2 tile = floor((p.xz - (wall ? n.xz * 0.05 : vec2(0.0))) / 2.0);
-            float chance = smoothstep(0.5, 0.75, noise2(tile * 0.11, 12.0)) * 0.8;
-            if (hash13(vec3(tile, 91.0)) > chance) return vec3(0.0);
-
-            float light;
-            if (wall)
-            {
-                // Down the wall from the top edge of each half-metre layer.
-                float up = fract(p.y / 0.5);
-                light = pow(up, 6.0) * 1.4 + pow(up, 2.0) * 0.3;
-            }
-            else
-            {
-                // Along the rim of the top, on each side where the rock drops (on the 2 m tiles:
-                // the finer ones of the shores light up down their walls only).
-                if (fineTile(tile)) return vec3(0.0);
-                float own = tileHeight(tile);
-                if (own < -1e3) return vec3(0.0); // off the map
-                vec2 local = p.xz - tile * 2.0;
-                light = 0.0;
-                vec4 edges = vec4(local.x, 2.0 - local.x, local.y, 2.0 - local.y);
-                vec2 sides[4] = vec2[4](vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0));
-                for (int k = 0; k < 4; k++)
-                {
-                    if (edges[k] > 0.8) continue;
-                    float below = tileHeight(tile + sides[k]);
-                    if (below < -1e3 || own - below < 0.25) continue;
-                    light = max(light, exp(-edges[k] / 0.1) * 1.3 + exp(-edges[k] / 0.35) * 0.3);
-                }
-                if (light <= 0.0) return vec3(0.0);
-            }
-            float along = dot(p.xz, wall ? vec2(-n.z, n.x) : vec2(0.7, 0.7));
-            float seep = 0.35 + 0.65 * smoothstep(0.3, 0.7, noise2(vec2(along * 1.4, p.y * 2.0 + p.x * 0.3), 13.0));
+            if (uWaterLevel - p.y < 0.4 || dist > 180.0 || n.y < 0.4) return vec3(0.0);
+            float chance = smoothstep(0.55, 0.72, noise2(p.xz * 0.055, 12.0));
+            if (chance <= 0.0) return vec3(0.0);
+            // How far, across the ground, from the nearest contour line below.
+            float over = fract(p.y / 0.5) * 0.5;
+            float steep = sqrt(max(1.0 - n.y * n.y, 0.0)) / n.y;
+            float across = over / max(steep, 0.02);
+            float light = exp(-across / 0.1) * 1.3 + exp(-across / 0.35) * 0.3;
+            if (light < 0.01) return vec3(0.0);
+            float seep = 0.35 + 0.65 * smoothstep(0.3, 0.7, noise2(vec2(p.x * 1.4 + p.z * 0.9, p.y * 2.0 + p.x * 0.3), 13.0));
             vec3 pink = vec3(1.0, 0.35, 0.75), blue = vec3(0.2, 0.5, 1.0), gold = vec3(1.0, 0.75, 0.25);
-            float hue = noise2(floor(tile / 6.0) * 0.7, 14.0);
+            float hue = noise2(p.xz * 0.018, 14.0);
             vec3 tint = hue < 0.4 ? pink : hue < 0.62 ? blue : gold;
-            float pulse = 0.75 + 0.25 * sin(uTime * 0.35 + hash13(vec3(tile, 92.0)) * 30.0);
-            return tint * light * seep * pulse * 1.8 * smoothstep(180.0, 110.0, dist) * mix(0.35, 1.0, uNight);
-        }
-
-        // The land is made of tiles: a faint groove along their edges, fading with distance.
-        float tileEdges(vec3 p, vec3 n, float dist)
-        {
-            // (Not under the water: through the shallows the grooves read as a grid.)
-            if (n.y < 0.5 || dist > 60.0 || p.y < 14.8) return 1.0;
-            // (Nor on the finer tiles of the shores, whose edges are not on this grid.)
-            if (p.y < 16.5 && fineTile(floor(p.xz / 2.0))) return 1.0;
-            vec2 f = fract(p.xz / 2.0); // TerrainField.TileSize
-            float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 2.0;
-            return mix(1.0, 0.86 + 0.14 * smoothstep(0.0, 0.03, edge), smoothstep(60.0, 20.0, dist));
+            float pulse = 0.75 + 0.25 * sin(uTime * 0.35 + noise2(p.xz * 0.04, 15.0) * 30.0);
+            return tint * light * seep * pulse * chance * 1.8 * smoothstep(180.0, 110.0, dist) * mix(0.35, 1.0, uNight);
         }
 
         // Each noise is computed once and handed to the material functions (they were computed up
@@ -589,12 +528,9 @@ public static class TerrainShaders
             if (slope > 0.6 && dist < 45.0)
             {
                 float detail = texture(uGroundHay, xz / uGroundHayMetres).r * 255.0 / 128.0 - 1.0;
-                vec2 tile = fract(xz / 2.0);
-                float joint = min(min(tile.x, 1.0 - tile.x), min(tile.y, 1.0 - tile.y)) * 2.0;
-                float fibres = p.y >= 16.5 ? smoothstep(0.015, 0.045, joint) : 1.0;
                 // Texture the bare shore and dry sand too; rocks retain their own strata.
                 float strength = mix(1.0, 0.35, w.y) * mix(1.0, 0.45, damp) * (1.0 - w.x);
-                albedo *= 1.0 + detail * fibres * strength * (1.0 - smoothstep(15.0, 45.0, dist));
+                albedo *= 1.0 + detail * strength * (1.0 - smoothstep(15.0, 45.0, dist));
             }
             return albedo * (0.75 + 0.5 * fine);
         }
@@ -638,7 +574,7 @@ public static class TerrainShaders
             }
             float sandy;
             vec3 albedo = terrainAlbedo(vWorldPos, vSlope, dist, sandy);
-            albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo * tileEdges(vWorldPos, n, dist);
+            albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo;
             // Sown ground looks watered: darker and a touch cooler on the tile's top, drying as the grass grows.
             albedo *= mix(vec3(1.0), vec3(0.42, 0.40, 0.48), wetGround(vWorldPos) * step(0.7, n.y));
             albedo = groundDayColor(albedo);

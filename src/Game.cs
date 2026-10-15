@@ -564,8 +564,7 @@ public sealed partial class Game : IDisposable
             {
                 float a = k * MathF.Tau / steps;
                 float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
-                if (_terrainField.Height(x, z) < TerrainField.WaterLevel + 2f || _terrainField.Normal(x, z).Y < 0.9f
-                    || _terrainField.SpireHeight(x, z) > 0f) continue;
+                if (_terrainField.Height(x, z) < TerrainField.WaterLevel + 2f || _terrainField.Normal(x, z).Y < 0.9f) continue;
                 if (GroundMaterials.Biomes(x, z).Prairie > 0.8f) return new Vector2(x, z);
                 fallback ??= new Vector2(x, z);
             }
@@ -579,7 +578,6 @@ public sealed partial class Game : IDisposable
     {
         _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
-        PlaceTestSpire();
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, _save.Seed);
@@ -612,63 +610,6 @@ public sealed partial class Game : IDisposable
         _blocks.GroundChanged += _treeField.Refresh;
         _blocks.GrassChanged += _grass.Invalidate;
         LoadWorldState();
-        DigTestRoom();
-    }
-
-    // For trying out digging (asked on 14 October 2026): a rock spire a few metres from the start,
-    // short and of middling width (radius about 9 m, 35 m tall), in place of whatever its cell held.
-    // ALONE_TEST_SPIRE=0 leaves the world as generated.
-    private static readonly bool TestSpire = Environment.GetEnvironmentVariable("ALONE_TEST_SPIRE") != "0";
-    private const float TestSpireAway = 24f; // (from the start to the spire's centre)
-    private const uint TestSpireShape = 0x04_00_00_5Au; // (radius 4/15 of the way, height 0/15; the low byte wobbles the outline)
-
-    /// <summary>The test spire: ahead of the start (toward +X, or the first way round that leaves the start on open ground).</summary>
-    private void PlaceTestSpire()
-    {
-        if (!TestSpire) return;
-        var start = FindSpawn(); // (the default start, also when ALONE_POS puts the player elsewhere)
-        for (int k = 0; k < 8; k++)
-        {
-            float a = k * MathF.Tau / 8f;
-            var at = TerrainField.SpireCentre(start.X + MathF.Cos(a) * TestSpireAway, start.Y + MathF.Sin(a) * TestSpireAway);
-            float away = Vector2.Distance(at, start);
-            if (away < TerrainField.SpireReachOf(TestSpireShape) + 3f || away > TestSpireAway * 2f
-                || _terrainField.Height(at.X, at.Y) < TerrainField.WaterLevel + 2f) continue;
-            _terrainField.PlaceSpire(at.X, at.Y, TestSpireShape);
-            _testSpire = (at, start);
-            return;
-        }
-    }
-
-    private (Vector2 At, Vector2 Start)? _testSpire;
-
-    /// <summary>
-    /// A shelter already dug in the test spire, to try things out at once (asked on 14 October
-    /// 2026): a room five metres square and three high in its middle, paved, and a passage two
-    /// wide and two high from it out of the rock on the side of the start. Only in a fresh world
-    /// (one whose changes are kept has its own digging).
-    /// </summary>
-    private void DigTestRoom()
-    {
-        if (_testSpire is not var (centre, start) || _save.Options.SaveWorld && _save.World is not null) return;
-        int cx = (int)MathF.Floor(centre.X), cz = (int)MathF.Floor(centre.Y);
-        int floor = (int)MathF.Round(_terrainField.Height(cx + 0.5f, cz + 0.5f) / Blocks.Step);
-        var toStart = start - centre;
-        bool alongX = MathF.Abs(toStart.X) > MathF.Abs(toStart.Y);
-        int way = (alongX ? toStart.X : toStart.Y) > 0 ? 1 : -1;
-        void Open(int x, int z, int high)
-        {
-            if (_terrainField.SpireHeight(x + 0.5f, z + 0.5f) <= 0f) return;
-            for (int k = 0; k < high; k++) _blocks.MarkDug(new BlockPos(x, floor + k * Blocks.Tall, z));
-            _blocks.Add(new BlockPos(x, floor, z), Resource.Flagstone, new BlockForm(BlockShape.Floor));
-        }
-        for (int i = -2; i <= 2; i++)
-        for (int j = -2; j <= 2; j++)
-            Open(cx + i, cz + j, 3);
-        for (int along = 3; along <= 20; along++)
-        for (int across = 0; across <= 1; across++)
-            if (alongX) Open(cx + way * along, cz + across, 2);
-            else Open(cx + across, cz + way * along, 2);
     }
 
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>
@@ -676,7 +617,6 @@ public sealed partial class Game : IDisposable
     {
         if (!_save.Options.SaveWorld || _save.World is not { } world) return;
         _blocks.Load(world.Blocks);
-        _blocks.LoadDug(world.Dug);
         _blocks.LoadGrass(world.TornGrass, world.PlantedGrass);
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
@@ -745,7 +685,6 @@ public sealed partial class Game : IDisposable
         _save.World = !_save.Options.SaveWorld ? null : new WorldSave
         {
             Blocks = _blocks.Save(),
-            Dug = _blocks.SaveDug(),
             TornGrass = _blocks.SaveTorn(),
             PlantedGrass = _blocks.SavePlanted(),
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
@@ -969,9 +908,7 @@ public sealed partial class Game : IDisposable
         _inventoryShown = _inventoryOpen
             ? MathF.Min(1f, _inventoryShown + dt / InventoryInSeconds)
             : MathF.Max(0f, _inventoryShown - dt / InventoryOutSeconds);
-        _blocks.UpdateSpires(_player.Position);
         _blockRenderer.Update(_blocks);
-        _blockRenderer.UpdateFar(_player.Eye, _blocks, _terrainField);
         _blocks.Update();
         _indoor.Update(_blocks, _player.Eye, _time);
         if (double.IsNaN(_loadedAt) && ((_terrain.Ready && _grass.Ready && _treeField.Ready) || Opening > LoadingMaxSeconds))

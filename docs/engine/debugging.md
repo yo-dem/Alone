@@ -44,7 +44,6 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_SWAP=10` | one notch of the wheel at 10 s (the gesture that puts away what is held and takes out the next) |
 | `ALONE_EAT=10` | one press of the key to interact (E) at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |
 | `ALONE_EYES=1` | starts in the first person (as Ctrl + wheel past the nearest zoom does) |
-| `ALONE_TEST_SPIRE=0` | leaves out the test rock spire (in a fresh world it has a paved room 5×5×3 m dug in its middle and a passage 2 wide out toward the start: `Game.DigTestRoom`) that `Game.PlaceTestSpire` puts about 24 m from the start (asked on 14 October 2026 to try digging; radius about 9 m, 35 m tall, through `TerrainField.PlaceSpire`, before trees and blocks are built) |
 | `ALONE_DEMO=1` | builds a small block house with glass windows ahead of the classic spawn (-517, 128), with slabs and stairs: a doorstep, a canopy, eaves and a hipped roof (seen well from `ALONE_POS=-524,122 ALONE_HEIGHT=3 ALONE_YAW=0.6 ALONE_PITCH=-0.1`, or from above with `ALONE_POS=-505,138 ALONE_HEIGHT=7 ALONE_YAW=3.9 ALONE_PITCH=-0.5`) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_WALKERS=1` | the walkers of the night back in the game (they are off without it), with three of them 6–7 m ahead of the player, whatever the hour (by day they sink away at once; with `ALONE_TIME=0.92 ALONE_SHOT_AT=10.6` they are caught on their way) |

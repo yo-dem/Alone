@@ -308,8 +308,8 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     private (float[] Blades, float[] Keys, ulong Columns) BuildBlades(int tx, int tz, long builtAt)
     {
-        // The smooth height at the centre of every terrain tile under this grass tile (plus a ring,
-        // for slopes): blades stand on the tile's layer, and the smooth slope picks the material.
+        // The height at the centre of every 2 m square under this grass tile (plus a ring, for
+        // slopes): blades stand on the land between them, and the slope picks the material.
         const float t = TerrainField.TileSize;
         const int n = (int)(TileSize / t) + 2;
         float x0 = tx * TileSize, z0 = tz * TileSize;
@@ -337,9 +337,11 @@ public sealed unsafe class GrassRenderer : IDisposable
             float tall = GroundMaterials.TallGrass(x0 + lx, z0 + lz);
             if (random.NextSingle() > 0.9f + 0.1f * tall) continue;
             int i = (int)(lx / t), j = (int)(lz / t);
-            // The tile the clump stands on (finer along the shores: TerrainField.TileAt).
-            var tile = _terrain.TileAt(x0 + lx, z0 + lz, S(i, j));
-            float y = tile.Height;
+            // (Between the four nearest centres: the land is smooth, a few centimetres off at most.)
+            float fx = (x0 + lx) / t - 0.5f - i0, fz = (z0 + lz) / t - 0.5f - j0;
+            int ci = (int)MathF.Floor(fx), cj = (int)MathF.Floor(fz);
+            float ux = fx - ci, uz = fz - cj;
+            float y = float.Lerp(float.Lerp(S(ci, cj), S(ci + 1, cj), ux), float.Lerp(S(ci, cj + 1), S(ci + 1, cj + 1), ux), uz);
             float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * t), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * t);
             float normalY = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
             var center = new Vector3(x0 + lx, y - 0.02f, z0 + lz);
@@ -358,16 +360,13 @@ public sealed unsafe class GrassRenderer : IDisposable
             float low = GroundMaterials.ShortGrass(center.X, center.Z);
             maxHeight = float.Lerp(maxHeight, ShortMaxHeight, low);
             float minHeight = float.Lerp(MinHeight, ShortMinHeight, low);
-            // A clump: a few tufts crowded together, kept on this terrain tile's flat top (so none
-            // floats over or sinks under a neighbouring layer).
-            float tileX0 = tile.X, tileZ0 = tile.Z, side = tile.Size;
+            // A clump: a few tufts crowded together, each root on the slope of the land.
             int tufts = 1 + random.Next(MaxTuftsPerClump);
             for (int q = 0; q < tufts; q++)
             {
                 float a = random.NextSingle() * MathF.Tau, d = ClumpRadius * MathF.Sqrt(random.NextSingle());
-                var root = new Vector3(
-                    Math.Clamp(center.X + MathF.Cos(a) * d, tileX0 + 0.03f, tileX0 + side - 0.03f), center.Y,
-                    Math.Clamp(center.Z + MathF.Sin(a) * d, tileZ0 + 0.03f, tileZ0 + side - 0.03f));
+                float ox = MathF.Cos(a) * d, oz = MathF.Sin(a) * d;
+                var root = new Vector3(center.X + ox, center.Y + gx * ox + gz * oz, center.Z + oz);
                 // One tuft: its blades spring from (almost) the same root, fanned out all around it
                 // (each leans the way it faces) and share the thinning key, so a whole tuft thins out
                 // together. The middle blades stand tallest and straightest, the outer ones bow out.

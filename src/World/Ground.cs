@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Alone.World;
 
-/// <summary>What the player can stand on: the terrain tiles, the blocks (placed, and the rock spires) and the architecture of the world.</summary>
+/// <summary>What the player can stand on: the land, the blocks placed and the architecture of the world.</summary>
 public sealed class Ground(TerrainField terrain, Blocks blocks, Structures? structures = null)
 {
     /// <summary>
@@ -18,9 +18,12 @@ public sealed class Ground(TerrainField terrain, Blocks blocks, Structures? stru
         return land;
     }
 
+    /// <summary>The height of the land alone under (x, z): its slopes are no steps.</summary>
+    public float Land(float x, float z) => terrain.Height(x, z);
+
     /// <summary>Whether a point is inside a block (small things falling bounce off them).</summary>
     public bool Solid(Vector3 p) => blocks.Inside(p) || (structures?.Inside(p) ?? false);
 
-    /// <summary>Whether a body overlaps placed or natural blocks.</summary>
+    /// <summary>Whether a body overlaps blocks or the architecture.</summary>
     public bool Blocked(Vector3 min, Vector3 max) => blocks.Overlaps(min, max) || (structures?.Overlaps(min, max) ?? false);
 }

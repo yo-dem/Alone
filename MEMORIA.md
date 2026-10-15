@@ -357,6 +357,14 @@ non si ricava dal codice.
   esistente nel modello?": ora la lanterna la tiene **il braccio vero del personaggio**. Regola: usare i pezzi dei
   modelli esistenti prima di costruirne di finti. Giudizio: "veramente brutta, troppo sottile e troppo
   visibile lo stacco": ora più grossa e più lunga (moncone fuori schermo). Non vista: stava giocando. Da giudicare.
+- 15 ottobre 2026: "c'è qualcosa che non mi convince e forse adesso cambiamo un po' tutto". Branch di prova
+  **`TestPersona`** (da `KayKit`, commit `d1bff4a`): "smontiamo un po' di cose fatte e se ci va le riprendiamo dal
+  commit". Prima scelta: **la prima persona si attiva da sola solo col piccone in mano** (via riparo, cavità e
+  sguardo in basso). Poi: **"i pinnacoli e i blocchi da rompere non esistono più. Il mondo non è più a gradini ma
+  con declivi morbidi"**, "rendendo tutto compatibile con le nuove scelte". Fatto: terreno continuo, via pinnacoli,
+  pietra luminosa dei fondali, vene, scavo e lastre; la luce dei fondali ora segue le curve di livello. Scelte mie,
+  da giudicare: il piccone resta (abbatte alberi, più lento dell'ascia) e il codice generico dei blocchi resta
+  dormiente. Non ancora visto dall'utente.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

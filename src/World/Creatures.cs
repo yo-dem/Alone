@@ -284,9 +284,8 @@ public sealed class Creatures
             float angle = flock.Angle, spin = flock.Spin;
             float radius = flock.Radius + away * away * FlockAwayDistance, height = flock.Height + away * 60f;
             var center = _flockAnchor + new Vector3(MathF.Cos(angle) * radius, 0, MathF.Sin(angle) * radius);
-            // Follow the smooth land shape, eased, never the layered tiles: their half-metre steps
-            // would make the whole flock jump.
-            float target = MathF.Max(_terrain.SmoothHeight(center.X, center.Z) + _terrain.SpireHeight(center.X, center.Z), water) + height;
+            // Follow the land's shape, eased.
+            float target = MathF.Max(_terrain.Height(center.X, center.Z), water) + height;
             flock.Altitude = float.IsNaN(flock.Altitude) ? target : flock.Altitude + (target - flock.Altitude) * (1f - MathF.Exp(-0.3f * dt));
             center.Y = flock.Altitude;
             var heading = new Vector3(-MathF.Sin(angle), 0, MathF.Cos(angle)) * spin * radius;

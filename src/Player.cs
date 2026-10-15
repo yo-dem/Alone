@@ -250,9 +250,12 @@ public sealed class Player
         if (speed < 0.5f) return 0f;
         way /= speed;
         float far = BodyRadius + speed * StepRampTime;
+        // (A step is what rises over the slope of the land: going up a hill is no step.)
+        float here = surface.Land(Position.X, Position.Z);
         float Rise(float along)
         {
-            float rise = surface.Height(Position.X + way.X * along, Position.Z + way.Y * along, Position.Y + StepHeight) - Position.Y;
+            float x = Position.X + way.X * along, z = Position.Z + way.Y * along;
+            float rise = surface.Height(x, z, Position.Y + StepHeight) - Position.Y - MathF.Max(surface.Land(x, z) - here, 0f);
             return rise > 0.1f && rise <= StepHeight ? rise : 0f;
         }
         const int Samples = 6;
@@ -282,9 +285,10 @@ public sealed class Player
             // faster the cat goes, so the arc is already over the edge on reaching it.
             float reachX = MathF.Sign(delta.X) * Radius, reachZ = MathF.Sign(delta.Z) * Radius;
             float leadX = Velocity.X * StepHopLead, leadZ = Velocity.Z * StepHopLead;
+            float here = surface.Land(Position.X, Position.Z);
             float Rise(float x, float z)
             {
-                float rise = surface.Height(x, z, Position.Y + StepHeight) - Position.Y;
+                float rise = surface.Height(x, z, Position.Y + StepHeight) - Position.Y - MathF.Max(surface.Land(x, z) - here, 0f);
                 return rise > 0.1f && rise <= StepHeight ? rise : 0f;
             }
             float ahead = Rise(Position.X + delta.X + reachX, Position.Z + delta.Z + reachZ);
@@ -311,9 +315,12 @@ public sealed class Player
             Velocity.Y = dt > 0f ? delta.Y / dt : 0f;
         }
         // How high a wall ahead can be and still let the player through: a step when walking, a
-        // ledge when swimming, nothing while airborne (unless the feet are already above it).
-        // (Without the hop a step is simply walked up, from the ground.)
-        float climb = Flying ? float.MaxValue : Swimming ? SwimClimb : !HopsSteps && wasOnGround ? StepHeight : 0.05f;
+        // ledge when swimming. (Without the hop a step is simply walked up, from the ground, and in
+        // the air too: the land is all soft slopes, and landing on one going up must not stop the
+        // run dead, as it did when a wall of a twentieth of a metre was all the air let through.
+        // With the hop, nothing while airborne unless the feet are already above it.)
+        float landBefore = surface.Land(Position.X, Position.Z);
+        float climb = Flying ? float.MaxValue : Swimming ? SwimClimb : !HopsSteps ? StepHeight : 0.05f;
 
         Position.X += delta.X;
         if (delta.X != 0 && surface.Height(Position.X + MathF.Sign(delta.X) * Radius, Position.Z, Position.Y + climb) - Position.Y > climb)
@@ -329,6 +336,7 @@ public sealed class Player
         }
 
         float startY = Position.Y;
+        float slope = surface.Land(Position.X, Position.Z) - landBefore; // (how much the land itself rose under the feet this frame)
         Position.Y += delta.Y;
         // (Flying, only what is at the feet counts as ground: not the top of an arch or a roof flown under.)
         float ground = surface.Height(Position.X, Position.Z, Position.Y + (Flying ? StepHeight : climb));
@@ -339,7 +347,8 @@ public sealed class Player
             // A step is how far the ground rose over where the feet were, not over where this
             // frame's fall took them: after a long frame (a garbage collection) gravity sinks the
             // feet several centimetres into the ground, which must not ease the camera up like a step.
-            float rise = ground - startY;
+            // (What the slope of the land accounts for is no step.)
+            float rise = ground - startY - MathF.Max(slope, 0f);
             if (rise > 0.05f && !Flying)
             {
                 // The camera eases up the step (less what was climbed already on the way to it).
@@ -360,7 +369,8 @@ public sealed class Player
         else if (!Flying && !Swimming && !_autoHopping && wasOnGround && Velocity.Y <= 0 && Position.Y - ground < GroundSnap)
         {
             // Walking down a step: follow the ground instead of hopping off it, the camera easing down.
-            float drop = Position.Y - ground;
+            // (Again, what the land's slope accounts for is no step: going down a hill the body keeps to it.)
+            float drop = Position.Y - ground - MathF.Max(-slope, 0f);
             if (drop >= StepDropMin && HopsSteps)
             {
                 // (A second step met before the first hop is over carries on from where the cat is seen.)
@@ -369,7 +379,7 @@ public sealed class Player
                 _dropDuration = StepDropTime * MathF.Sqrt(_dropHeight / 0.5f);
                 _dropLandingTime = 0f;
             }
-            else _stepOffset += drop;
+            else _stepOffset += MathF.Max(drop, 0f);
             Position.Y = ground;
             Velocity.Y = 0;
             OnGround = true;

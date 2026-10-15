@@ -116,9 +116,6 @@ public readonly record struct BlockSave(Resource Resource, int X, int Y, int Z, 
 /// <summary>A 1 m column of torn-up or planted grass (<see cref="At"/>: when it was planted, Unix ms).</summary>
 public readonly record struct ColumnSave(int X, int Z, long At);
 
-/// <summary>A block of a rock spire the player dug out: it is not laid again.</summary>
-public readonly record struct DugSave(int X, int Y, int Z);
-
 /// <summary>Where the view ray meets a block: which, where, and the face's outward normal.</summary>
 public readonly record struct BlockHit(BlockPos Block, Vector3 Point, Vector3 Normal, float Distance, Box Box = default); // (Box: the piece of the block that was met; Normal says which of its faces)
 
@@ -135,21 +132,17 @@ public readonly record struct BlockPlan(BlockPos Position, Vector3 Normal, strin
 /// (<see cref="Raycast"/>), where the next block goes (<see cref="Plan"/>), where the grass has been
 /// cleared around the blocks and how far it has grown back (<see cref="GrassGrowth"/>), and what is
 /// under a roof, where nothing from outside gets (<see cref="Indoors"/>).
-/// The rock spires are natural stone blocks too (<see cref="UpdateSpires"/>): laid within
-/// <see cref="SpireRadius"/> of the player, solid through, all on one 1 m grid, and dug like any
-/// block; only the blocks dug out of them are saved. Veins of glass and of glowing crystal wind
-/// through them (<see cref="VeinAt"/>): the only place those materials are found.
+/// (Since the TestPersona branch, 15 October 2026, the world holds no blocks of its own: the rock
+/// spires, the glowstone outcrops and their veins are gone, with the digging and paving of them.)
 /// </summary>
 public sealed class Blocks
 {
     public const float Size = 1f;
-    public const float Step = TerrainField.LayerHeight; // 0.5 m
+    public const float Step = 0.5f;
     public const int Tall = 2;                          // a block is two steps tall
     public const float FloorThickness = 0.06f;          // a paving slab (BlockShape.Floor)
     public const int ChunkSize = 16;                     // columns per side of a mesh chunk
     public const float RegrowSeconds = 90f;              // how long the grass takes to grow back
-    public const float SpireRadius = 600f;               // rock spires are laid as blocks within this
-    private const float SpireForget = 700f;              // and taken away beyond this
 
     private readonly TerrainField _terrain;
     private readonly Dictionary<BlockPos, Resource> _blocks = new();
@@ -158,16 +151,9 @@ public sealed class Blocks
     private readonly HashSet<BlockPos> _crystals = new();                    // the crystal blocks (the lights)
     private readonly Dictionary<BlockPos, BlockForm> _forms = new();         // the blocks that are not whole cubes
 
-    // The rock spires: their natural blocks, those dug out of them (never laid again), the blocks
-    // each spire laid (by its centre), the ground under each column (cached: noise is slow), the
-    // columns holding blocks the player placed, and where the spires were last looked for.
-    private readonly HashSet<BlockPos> _natural = new();
-    private readonly Dictionary<BlockPos, Resource> _veins = new(); // the natural blocks holding glass or crystal
-    private readonly HashSet<BlockPos> _dug = new();
-    private readonly Dictionary<(float X, float Z), List<BlockPos>> _spires = new();
+    // The ground under each column (cached: noise is slow) and the columns holding blocks the player placed.
     private readonly Dictionary<(int X, int Z), float> _ground = new();
     private readonly Dictionary<(int X, int Z), int> _placed = new();
-    private Vector2? _spiresCheckedAt;
 
     // Columns cleared of grass and flowers (under and around blocks near the ground), and those growing
     // back since when (ms). Read by the grass and flower builders on worker threads: replaced whole.
@@ -314,23 +300,11 @@ public sealed class Blocks
         return true;
     }
 
-    /// <summary>Takes a block away (a natural one is remembered as dug). Returns what it gives: nothing for glowstone.</summary>
+    /// <summary>Takes a block away. Returns what it gives.</summary>
     public Resource? Remove(BlockPos p)
     {
         if (Delete(p) is not { } resource) return null;
-        if (_glowstones.Remove(p))
-        {
-            _natural.Remove(p);
-            _dug.Add(p);
-            Changed(p);
-            return null;
-        }
-        if (_natural.Remove(p))
-        {
-            _dug.Add(p);
-            if (_veins.Remove(p, out var ore)) resource = ore; // a vein gives its mineral
-        }
-        else if (_placed.TryGetValue((p.X, p.Z), out int placed))
+        if (_placed.TryGetValue((p.X, p.Z), out int placed))
         {
             if (placed <= 1) _placed.Remove((p.X, p.Z));
             else _placed[(p.X, p.Z)] = placed - 1;
@@ -338,34 +312,6 @@ public sealed class Blocks
         Changed(p);
         return resource;
     }
-
-    /// <summary>
-    /// After a block is broken digging ahead: if it stood on the ground (its bottom at or under
-    /// the terrain's top there, its top over it) or on the rock of a spire, a paving slab of
-    /// <see cref="Resource.Flagstone"/> is laid where it stood, so that what is dug is floored at
-    /// once (the user's idea, 14 October 2026). A slab breaks in a couple of blows and gives
-    /// nothing back; none is laid where a slab was. Returns where it was laid.
-    /// </summary>
-    public BlockPos? Pave(BlockPos broken, BlockForm brokenForm)
-    {
-        if (brokenForm.Shape == BlockShape.Floor) return null;
-        var form = new BlockForm(BlockShape.Floor);
-        var under = broken with { Y = broken.Y - Tall };
-        if (_natural.Contains(under) && FormAt(under).FullTop)
-            return Add(broken, Resource.Flagstone, form) ? broken : null;
-        float ground = GroundAt(broken.X, broken.Z);
-        if (broken.Bottom > ground + 0.01f || broken.Top <= ground) return null;
-        int step = (int)MathF.Round(ground / Step);
-        if (MathF.Abs(step * Step - ground) > 0.02f) return null;
-        var at = new BlockPos(broken.X, step, broken.Z);
-        return Add(at, Resource.Flagstone, form) ? at : null;
-    }
-
-    /// <summary>Whether a block belongs to a rock spire.</summary>
-    public bool IsNatural(BlockPos p) => _natural.Contains(p);
-
-    /// <summary>The mineral a spire's block holds (glass or crystal), if it is part of a vein.</summary>
-    public Resource? VeinAt(BlockPos p) => _veins.TryGetValue(p, out var r) ? r : null;
 
     private void Insert(BlockPos p, Resource resource, BlockForm form = default)
     {
@@ -389,239 +335,12 @@ public sealed class Blocks
         return resource;
     }
 
-    /// <summary>The ground (terrain tile top) under a column, cached. Main thread only.</summary>
+    /// <summary>The ground under the middle of a column, cached. Main thread only.</summary>
     public float GroundAt(int x, int z)
     {
         if (!_ground.TryGetValue((x, z), out float ground))
             _ground[(x, z)] = ground = _terrain.Height(x + 0.5f, z + 0.5f);
         return ground;
-    }
-
-    // ---- The rock spires -----------------------------------------------------------------------
-
-    /// <summary>
-    /// Lays the rock spires near the camera as natural stone blocks, and takes away those left far
-    /// behind. Every column of a spire is a solid stack from the 1 m level at or just under its
-    /// ground up to the spire's height there, so all its blocks line up and hide each other's faces.
-    /// </summary>
-    public void UpdateSpires(Vector3 camera)
-    {
-        var at = new Vector2(camera.X, camera.Z);
-        if (_spiresCheckedAt is { } last && Vector2.Distance(last, at) < 16f) return;
-        _spiresCheckedAt = at;
-        bool changed = false;
-
-        foreach (var key in _spires.Keys.ToList())
-        {
-            if (Vector2.Distance(new Vector2(key.X, key.Z), at) < SpireForget) continue;
-            foreach (var p in _spires[key])
-                if (_natural.Remove(p) && Delete(p) is not null) MarkDirty(p);
-            foreach (var p in _spires[key]) _veins.Remove(p);
-            _spires.Remove(key);
-            changed = true;
-        }
-
-        foreach (var spire in _terrain.SpiresNear(at.X, at.Y, SpireRadius))
-        {
-            if (_spires.ContainsKey((spire.X, spire.Z))) continue;
-            var laid = new List<BlockPos>();
-            for (int z = (int)MathF.Floor(spire.Z - spire.Reach); z <= (int)MathF.Ceiling(spire.Z + spire.Reach); z++)
-            for (int x = (int)MathF.Floor(spire.X - spire.Reach); x <= (int)MathF.Ceiling(spire.X + spire.Reach); x++)
-            {
-                float rise = _terrain.SpireHeight(x + 0.5f, z + 0.5f);
-                if (rise < Size / 2) continue;
-                float ground = GroundAt(x, z);
-                int bottom = (int)MathF.Floor(ground / Size);
-                int count = (int)MathF.Round(ground + rise - bottom * Size);
-                for (int k = 0; k < count; k++)
-                {
-                    var p = new BlockPos(x, (bottom + k) * Tall, z);
-                    if (_dug.Contains(p) || Overlaps(p)) continue;
-                    Insert(p, Resource.Stone);
-                    _natural.Add(p);
-                    if (Vein(p) is { } ore) _veins[p] = ore;
-                    laid.Add(p);
-                }
-            }
-            foreach (var p in laid) MarkDirty(p);
-            _spires[(spire.X, spire.Z)] = laid;
-            changed = true;
-        }
-        if (UpdateOutcrops(at)) changed = true;
-        if (changed) Version++;
-    }
-
-    // ---- Glowstone outcrops on the lake and sea floors ------------------------------------------
-
-    // In about one cell of OutcropCell metres in OutcropChance, where the water is at least
-    // OutcropMinDepth deep, a small cluster of glowstone rises from the floor: a few columns, the
-    // middle one tallest, always OutcropClearance under the surface. Glowstone is found only
-    // there: dark rock split by glowing cracks, cyan, pink or gold (GlowstoneColors, one to each
-    // cluster), lighting the water round it (Lights). It is no material: broken, it is gone for
-    // good (Remove gives nothing; it is remembered as dug). Laid within OutcropRadius, taken away
-    // beyond OutcropForget.
-    private const float OutcropCell = 14f, OutcropChance = 0.35f, OutcropMinDepth = 4f, OutcropClearance = 2.5f;
-    private const float OutcropRadius = 160f, OutcropForget = 200f;
-    private readonly Dictionary<(int X, int Z), List<BlockPos>> _outcrops = new();
-    private readonly Dictionary<BlockPos, int> _glowstones = new(); // and its colour (GlowstoneColors)
-
-    public static readonly Vector3[] GlowstoneColors = [new(0.3f, 0.9f, 1.0f), new(1.0f, 0.4f, 0.8f), new(1.0f, 0.75f, 0.3f)];
-
-    /// <summary>The colour of a glowstone block (an index into <see cref="GlowstoneColors"/>), or null if it is none.</summary>
-    public int? GlowstoneAt(BlockPos p) => _glowstones.TryGetValue(p, out int c) ? c : null;
-
-    private bool UpdateOutcrops(Vector2 at)
-    {
-        bool changed = false;
-        foreach (var key in _outcrops.Keys.ToList())
-        {
-            if (Vector2.Distance(new Vector2((key.X + 0.5f) * OutcropCell, (key.Z + 0.5f) * OutcropCell), at) < OutcropForget) continue;
-            foreach (var p in _outcrops[key])
-                if (_natural.Remove(p) && Delete(p) is not null) MarkDirty(p);
-            foreach (var p in _outcrops[key]) _glowstones.Remove(p);
-            _outcrops.Remove(key);
-            changed = true;
-        }
-
-        int reach = (int)MathF.Ceiling(OutcropRadius / OutcropCell);
-        int cx = (int)MathF.Floor(at.X / OutcropCell), cz = (int)MathF.Floor(at.Y / OutcropCell);
-        ReadOnlySpan<(int X, int Z)> around = [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1)];
-        for (int dz = -reach; dz <= reach; dz++)
-        for (int dx = -reach; dx <= reach; dx++)
-        {
-            var key = (cx + dx, cz + dz);
-            if (_outcrops.ContainsKey(key)) continue;
-            var center = new Vector2((key.Item1 + 0.5f) * OutcropCell, (key.Item2 + 0.5f) * OutcropCell);
-            if (Vector2.Distance(center, at) > OutcropRadius) continue;
-            var laid = new List<BlockPos>();
-            _outcrops[key] = laid;
-            if (Hash(key.Item1, key.Item2, 1) > OutcropChance) continue;
-            int x0 = (int)MathF.Floor(key.Item1 * OutcropCell + 3 + Hash(key.Item1, key.Item2, 2) * (OutcropCell - 6));
-            int z0 = (int)MathF.Floor(key.Item2 * OutcropCell + 3 + Hash(key.Item1, key.Item2, 3) * (OutcropCell - 6));
-            if (TerrainField.WaterLevel - GroundAt(x0, z0) < OutcropMinDepth) continue;
-            int columns = 2 + (int)(Hash(key.Item1, key.Item2, 4) * 5); // 2 to 6
-            int color = (int)(Hash(key.Item1, key.Item2, 7) * GlowstoneColors.Length);
-            int tallest = 1 + (int)(Hash(key.Item1, key.Item2, 5) * 3);  // 1 to 3 blocks
-            for (int c = 0; c < columns; c++)
-            {
-                int x = x0 + around[c].X, z = z0 + around[c].Z;
-                float ground = GroundAt(x, z);
-                int bottom = (int)MathF.Floor(ground / Size);
-                // Blocks wholly under the water, with room above.
-                int room = (int)MathF.Floor((TerrainField.WaterLevel - OutcropClearance - bottom * Size) / Size);
-                int count = Math.Min(c == 0 ? tallest : Math.Max(1, tallest - 1 - (int)(Hash(x, z, 6) * 2)), room);
-                for (int k = 0; k < count; k++)
-                {
-                    var p = new BlockPos(x, (bottom + k) * Tall, z);
-                    if (_dug.Contains(p) || Overlaps(p)) continue;
-                    Insert(p, Resource.Stone);
-                    _natural.Add(p);
-                    _glowstones[p] = color;
-                    laid.Add(p);
-                }
-            }
-            foreach (var p in laid) MarkDirty(p);
-            if (laid.Count > 0) changed = true;
-        }
-        return changed;
-    }
-
-    private static float Hash(int x, int z, int seed)
-    {
-        unchecked
-        {
-            uint h = (uint)(x * 374761393 + z * 668265263 + seed * 1442695041);
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return ((h ^ (h >> 16)) & 0xFFFF) / 65536f;
-        }
-    }
-
-    // Veins: thin sheets winding through the rock where a 3D noise crosses zero, broken into patches
-    // by a second noise; crystal veins are thinner and rarer than glass ones, and win where they cross.
-    private const float VeinScale = 0.11f;                      // per metre: sheets a few metres apart
-    private const float GlassVeinWidth = 0.09f, CrystalVeinWidth = 0.02f;
-
-    private static Resource? Vein(BlockPos p)
-    {
-        float x = p.X + 0.5f, y = p.Bottom + Size / 2, z = p.Z + 0.5f;
-        bool Sheet(int seed, float width, float patches) =>
-            MathF.Abs(ValueNoise(x * VeinScale, y * VeinScale, z * VeinScale, seed)) < width
-            && ValueNoise(x * 0.05f, y * 0.05f, z * 0.05f, seed + 1) > patches;
-        if (Sheet(71, CrystalVeinWidth, 0.25f)) return Resource.Crystal;
-        if (Sheet(37, GlassVeinWidth, -0.2f)) return Resource.Glass;
-        return null;
-    }
-
-    // Smooth 3D value noise in [-1, 1].
-    private static float ValueNoise(float x, float y, float z, int seed)
-    {
-        int x0 = (int)MathF.Floor(x), y0 = (int)MathF.Floor(y), z0 = (int)MathF.Floor(z);
-        float fx = x - x0, fy = y - y0, fz = z - z0;
-        fx *= fx * (3 - 2 * fx);
-        fy *= fy * (3 - 2 * fy);
-        fz *= fz * (3 - 2 * fz);
-        float Corner(int i, int j, int k)
-        {
-            unchecked
-            {
-                uint h = (uint)((x0 + i) * 374761393 + (y0 + j) * 668265263 + (z0 + k) * 1274126177 + seed * 1442695041);
-                h = (h ^ (h >> 13)) * 1274126177u;
-                return ((h ^ (h >> 16)) & 0xFFFF) / 32767.5f - 1f;
-            }
-        }
-        float Lerp(float a, float b, float t) => a + (b - a) * t;
-        return Lerp(
-            Lerp(Lerp(Corner(0, 0, 0), Corner(1, 0, 0), fx), Lerp(Corner(0, 1, 0), Corner(1, 1, 0), fx), fy),
-            Lerp(Lerp(Corner(0, 0, 1), Corner(1, 0, 1), fx), Lerp(Corner(0, 1, 1), Corner(1, 1, 1), fx), fy), fz);
-    }
-
-    /// <summary>Whether the spire centred at <paramref name="key"/> is laid as blocks now.</summary>
-    public bool SpireLaid((float X, float Z) key) => _spires.ContainsKey(key);
-
-    /// <summary>The blocks dug out of a spire (a copy, for a worker thread).</summary>
-    public HashSet<BlockPos> DugIn(TerrainField.Spire spire) =>
-        _dug.Where(p => MathF.Abs(p.X + 0.5f - spire.X) <= spire.Reach + 1 && MathF.Abs(p.Z + 0.5f - spire.Z) <= spire.Reach + 1).ToHashSet();
-
-    /// <summary>
-    /// A spire's natural blocks as <see cref="UpdateSpires"/> lays them, without those in
-    /// <paramref name="dug"/>, each with its vein (for the far spires, <see cref="Rendering.BlockRenderer"/>).
-    /// A column two spires share goes to the taller there. Thread-safe: it reads the terrain itself,
-    /// not the <see cref="GroundAt"/> cache.
-    /// </summary>
-    public static List<(BlockPos Position, Resource? Vein)> SpireLayout(TerrainField terrain, TerrainField.Spire spire, HashSet<BlockPos> dug)
-    {
-        var blocks = new List<(BlockPos, Resource?)>();
-        for (int z = (int)MathF.Floor(spire.Z - spire.Reach); z <= (int)MathF.Ceiling(spire.Z + spire.Reach); z++)
-        for (int x = (int)MathF.Floor(spire.X - spire.Reach); x <= (int)MathF.Ceiling(spire.X + spire.Reach); x++)
-        {
-            float rise = terrain.SpireHeight(x + 0.5f, z + 0.5f);
-            if (rise < Size / 2 || terrain.SpireHeight(spire, x + 0.5f, z + 0.5f) < rise) continue;
-            float ground = terrain.Height(x + 0.5f, z + 0.5f);
-            int bottom = (int)MathF.Floor(ground / Size);
-            int count = (int)MathF.Round(ground + rise - bottom * Size);
-            for (int k = 0; k < count; k++)
-            {
-                var p = new BlockPos(x, (bottom + k) * Tall, z);
-                if (!dug.Contains(p)) blocks.Add((p, Vein(p)));
-            }
-        }
-        return blocks;
-    }
-
-    public List<DugSave> SaveDug() => _dug.Select(p => new DugSave(p.X, p.Y, p.Z)).ToList();
-
-    /// <summary>Digs a spire's block out without a blow (a room ready for trying things out): taken away if laid, never laid if not yet.</summary>
-    public void MarkDug(BlockPos p)
-    {
-        if (_natural.Contains(p)) Remove(p);
-        else _dug.Add(p);
-    }
-
-    /// <summary>Restores what was dug out of the spires (before they are laid).</summary>
-    public void LoadDug(IEnumerable<DugSave> dug)
-    {
-        _dug.Clear();
-        foreach (var d in dug) _dug.Add(new BlockPos(d.X, d.Y, d.Z));
     }
 
     private void Changed(BlockPos p)
@@ -661,8 +380,8 @@ public sealed class Blocks
         }
     }
 
-    /// <summary>The blocks the player placed (the spires' are generated).</summary>
-    public List<BlockSave> Save() => _blocks.Where(b => !_natural.Contains(b.Key))
+    /// <summary>The blocks the player placed.</summary>
+    public List<BlockSave> Save() => _blocks
         .Select(b => new BlockSave(b.Value, b.Key.X, b.Key.Y, b.Key.Z, FormAt(b.Key).Shape, FormAt(b.Key).Facing)).ToList();
 
     /// <summary>Replaces every block (before the world around is generated: no events).</summary>
@@ -694,7 +413,6 @@ public sealed class Blocks
     /// <summary>Growth and its rate, sampled together by grass workers for continuous GPU growth.</summary>
     public (float Growth, float Rate) GrassGrowthState(float x, float z)
     {
-        if (_terrain.SpireHeight(x, z) > 0f) return (0f, 0f);
         var column = ColumnOf(x, z);
         if (_cleared.Contains(column)) return (0f, 0f);
         if (_planted.TryGetValue(column, out long planted))
@@ -846,14 +564,14 @@ public sealed class Blocks
     }
 
     // A placed block near the ground clears its column and the ring around it, so no blade pokes
-    // through it (the spires keep their footprint bare by themselves: see GrassGrowth).
+    // through it.
     private HashSet<(int X, int Z)> ComputeCleared()
     {
         var cleared = new HashSet<(int X, int Z)>();
         foreach (var (x, z) in _placed.Keys)
         {
             float ground = GroundAt(x, z);
-            if (_columns[(x, z)].Where(y => !_natural.Contains(new BlockPos(x, y, z))).Min() * Step - ground > 1.5f) continue;
+            if (_columns[(x, z)].Min() * Step - ground > 1.5f) continue;
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
                 cleared.Add((x + dx, z + dz));
@@ -1136,12 +854,11 @@ public sealed class Blocks
 
     public static readonly Vector3 CrystalLight = new(0.66f, 0.46f, 1.0f);
 
-    /// <summary>Adds the nearest crystal and glowstone blocks, fading before the distance or light-budget cutoff.</summary>
+    /// <summary>Adds the nearest crystal blocks, fading before the distance or light-budget cutoff.</summary>
     public void Lights(Vector3 center, float radius, List<PointLight> into, int max = 6)
     {
         _lightScratch.Clear();
         foreach (var p in _crystals) Consider(p, CrystalLight * 1.5f);
-        foreach (var (p, color) in _glowstones) Consider(p, GlowstoneColors[color] * 1.3f);
         _lightScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         if (max <= 0 || radius <= 0f) return;
         // Follow the first omitted light so nearest-light swaps also happen at zero intensity.
@@ -1161,12 +878,10 @@ public sealed class Blocks
         }
     }
 
-    /// <summary>Adds where the crystal and glowstone blocks within <paramref name="radius"/> are (what the walkers of the night keep away from).</summary>
+    /// <summary>Adds where the crystal blocks within <paramref name="radius"/> are (what the walkers of the night keep away from).</summary>
     public void LightsNear(Vector3 center, float radius, List<Vector3> into)
     {
         foreach (var p in _crystals)
-            if (Vector3.DistanceSquared(p.Center, center) < radius * radius) into.Add(p.Center);
-        foreach (var p in _glowstones.Keys)
             if (Vector3.DistanceSquared(p.Center, center) < radius * radius) into.Add(p.Center);
     }
 

@@ -496,7 +496,6 @@ public sealed class Chickens
         float h = GroundAt(p, y);
         return h > TerrainField.WaterLevel + 0.3f && MathF.Abs(h - y) < 2f
             && _terrain.Normal(p.X, p.Y).Y > 0.8f
-            && _terrain.SpireHeight(p.X, p.Y) <= 0f
             && TrunkIn?.Invoke(p - new Vector2(0.4f), p + new Vector2(0.4f)) != true;
     }
 
@@ -508,7 +507,6 @@ public sealed class Chickens
             && GroundMaterials.ShortGrass(p.X, p.Y) > shortGrass
             && GroundMaterials.Snow(p.X, p.Y) < 0.3f
             && _terrain.Normal(p.X, p.Y).Y > 0.9f
-            && _terrain.SpireHeight(p.X, p.Y) <= 0f
             && GrassFor?.Invoke(p.X, p.Y) != false
             && GroundAt(p, h) - h < 0.05f;
     }

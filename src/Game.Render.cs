@@ -274,7 +274,6 @@ public sealed partial class Game
         _blockRenderer.Draw(inView);
         SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
         _objectShader.Set("uModel", Matrix4x4.Identity);
-        _blockRenderer.DrawFar(_blocks, inView);
 
         // Chips and cubes of material (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
@@ -669,7 +668,7 @@ public sealed partial class Game
         _indoor.SetUniforms(shader);
         shader.Set("uUnderwater", eye.Y < TerrainField.WaterLevel ? 1f : 0f);
         shader.Set("uWaterLevel", TerrainField.WaterLevel);
-        // The sea floor (for the terrain's light from the submerged rocks; the water and the lotus read it too).
+        // The sea floor (the water and the lotus read it).
         shader.Set("uSeaFloor", SeaFloorMap.Unit);
         shader.Set("uSeaFloorOrigin", float.IsNaN(_seaFloor.Origin.X) ? new Vector2(1e9f) : _seaFloor.Origin);
         shader.Set("uLightColor", atmosphere.LightColor * (1f - 0.45f * MathF.Max(_weather.Rain, 0.8f * _weather.Snow))); // rain and snow veil the sun

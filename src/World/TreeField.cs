@@ -436,7 +436,7 @@ public sealed class TreeField
         TreeModels.Decoration[] kinds = [TreeModels.Decoration.Irises, TreeModels.Decoration.Poppies, TreeModels.Decoration.Lilies];
         for (int i = 0; i < 45; i++)
         {
-            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.35f);
+            var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
             float garden = _forest.Fractal(x * 0.012f + 300f, z * 0.012f - 200f, 2);
             // Cosmic grass patches host light gardens even outside woods; natural woods retain a few.
             float woods = Math.Clamp((Forest(x, z) - WoodsThreshold(x, z)) / 0.15f, 0f, 1f);
@@ -471,7 +471,7 @@ public sealed class TreeField
         TreeModels.Decoration[] glowing = [TreeModels.Decoration.Lupins, TreeModels.Decoration.GlowBells, TreeModels.Decoration.Starflowers];
         for (int i = 0; i < FlowerSamples; i++)
         {
-            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.35f);
+            var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
             float roll = random.NextSingle();
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
 
@@ -518,7 +518,7 @@ public sealed class TreeField
         const float start = 0.05f, ramp = 0.2f;
         for (int i = 0; i < 30; i++)
         {
-            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.5f);
+            var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
             float grove = _forest.Fractal(x * 0.011f - 510f, z * 0.011f + 330f, 2);
             if (grove < start) continue;
             if (y < water + 0.8f) continue;
@@ -551,7 +551,7 @@ public sealed class TreeField
         for (float tz = cz * CellSize; tz < (cz + 1) * CellSize; tz += t)
         for (float tx = cx * CellSize; tx < (cx + 1) * CellSize; tx += t)
         {
-            var center = _terrain.TileCenter(tx, tz);
+            var center = new Vector3(tx + t / 2, _terrain.Height(tx + t / 2, tz + t / 2), tz + t / 2);
             if (center.Y < water - 1.2f || center.Y > water + 1.0f) continue;
             float bed = GroundMaterials.Reeds(center.X, center.Z);
             if (random.NextSingle() > bed * 0.3f) continue;
@@ -656,8 +656,7 @@ public sealed class TreeField
         for (int i = 0; i < count + undergrowth; i++)
         {
             bool under = i >= count;
-            // Well inside a terrain tile, so the trunk stands on its flat top.
-            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.6f);
+            var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
             // Gentle ground only, and not on the shore sand or the rock (see the terrain materials).
             if (y < TerrainField.WaterLevel + 5f || _terrain.Normal(x, z, 1f).Y < 0.86f) continue;
             // Tall grass meadows are open land.
@@ -682,8 +681,6 @@ public sealed class TreeField
         }
 
         AddDecorations(trees, cx, cz, random);
-        // Nothing grows in the rock of the spires.
-        trees.RemoveAll(t => _terrain.SpireHeight(t.Position.X, t.Position.Z) > 0f);
         // What the player broke is gone for good.
         if (!_gathered.IsEmpty) trees.RemoveAll(t => _gathered.ContainsKey(t.Position));
         // Nothing grows through the architecture of the world.
@@ -722,7 +719,7 @@ public sealed class TreeField
         bool snowy = GroundMaterials.Snow((cx + 0.5f) * CellSize, (cz + 0.5f) * CellSize) > 0.5f;
         for (int i = 0; i < 20; i++)
         {
-            var (x, z, y) = _terrain.InsideTile((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize, 0.4f);
+            var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
             float roll = random.NextSingle();
             float yaw = random.NextSingle() * MathF.Tau;
 

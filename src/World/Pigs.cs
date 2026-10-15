@@ -351,7 +351,6 @@ public sealed class Pigs
             && GroundMaterials.Snow(p.X, p.Y) < 0.3f
             && GroundMaterials.Desert(p.X, p.Y) < _kind.Desert
             && _terrain.Normal(p.X, p.Y).Y > 0.9f
-            && _terrain.SpireHeight(p.X, p.Y) <= 0f
             && GroundAt(p, h) - h < 0.05f
             && TrunkIn?.Invoke(p - new Vector2(0.5f), p + new Vector2(0.5f)) != true;
     }

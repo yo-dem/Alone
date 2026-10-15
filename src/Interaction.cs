@@ -187,7 +187,6 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
 
     // Through the eyes: how far the blow reaches along the view (from the eyes).
     public const float SightReach = 3f;
-    private const float PaveAbove = 0.3f; // (how far over the feet the bottom of a block dug ahead may be, to leave a slab)
 
     /// <summary>
     /// Through the eyes the blow goes exactly along the view, as in Minecraft (the user's wish,
@@ -210,15 +209,6 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         if (blocks.Raycast(hands.Eye, hands.Look, limit) is { } hit) limit = hit.Distance;
         return hands.Eye + hands.Look * limit;
     }
-
-    /// <summary>
-    /// Whether a blow from here digs ahead (two blocks at once, a slab left on the floor): from
-    /// behind, unless looking nearly straight down or up; through the eyes, when it lands on the
-    /// side of a block (not on a floor or a ceiling).
-    /// </summary>
-    private bool DiggingAhead(in Hands hands) => hands.Sighted
-        ? SightedBlock(hands) is { } hit && MathF.Abs(hit.Normal.Y) < 0.5f
-        : hands.Pitch >= DigDown && hands.Pitch <= DigUp;
 
     private Hands _hands;
     private GroundFruit? _eating;
@@ -310,10 +300,6 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         {
             var material = blocks.At(block!.Value.Block) ?? Resource.Wood;
             (chip, chip2) = ChipsOf(material);
-            // A vein is broken like the rock around it, but its chips glint with the mineral;
-            // glowstone's with its light.
-            if (blocks.VeinAt(block.Value.Block) is { } ore) chip2 = ChipsOf(ore).Item1;
-            if (blocks.GlowstoneAt(block.Value.Block) is { } glow) chip2 = Blocks.GlowstoneColors[glow];
             seconds = BreakSeconds(material);
             hit = block.Value.Point - look * 0.05f;
             _barAt = block.Value.Block.Center;
@@ -337,18 +323,12 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         }
         else
         {
-            // A block breaks into chips and gives itself back as a cube; glowstone (found only
-            // under the water) is no material: it shatters and is gone, and so does a paving slab.
-            // Dug ahead at the level the character stands on, it leaves a slab where it stood (not
-            // one over it: a slab would hang in the air once the block under it went too; nor in a shaft).
+            // A block breaks into chips and gives itself back as a cube (a paving slab gives nothing).
             var at = block!.Value.Block;
-            bool floor = DiggingAhead(hands) && at.Bottom <= hands.Feet.Y + PaveAbove;
-            bool nothing = blocks.GlowstoneAt(at) is not null || blocks.At(at) == Resource.Flagstone;
-            var form = blocks.FormAt(at);
+            bool nothing = blocks.At(at) == Resource.Flagstone;
             var material = blocks.Remove(at) ?? Resource.Wood;
             debris.Burst(at.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 40, chip, chip2);
             if (!nothing) debris.Spill(material, 1, at.Center - new Vector3(0, 0.5f, 0), 0.5f);
-            if (floor) blocks.Pave(at, form);
         }
         _struck = null;
         _changed = true;
