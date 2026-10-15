@@ -90,6 +90,11 @@ public static class GroundMaterials
         return b.Desert * 0.12f + b.Prairie * 1.15f + b.Hills * 0.85f + b.Islands * 0.9f + b.Snow * 0.3f;
     }
 
+    // How much the cosmic islands (violet, pink, turquoise, blue) colour the meadow: none for now,
+    // the user's choice of 16 October 2026 (only hay and green); their flowers stay. Keep in sync
+    // with TerrainShaders' AccentColour.
+    private const float AccentColour = 0f;
+
     public static Vector3 GrassColor(float x, float z)
     {
         float patch = GrassNoise(x * 0.012f, z * 0.012f, 11u) * 0.75f + GrassNoise(x * 0.04f, z * 0.04f, 12u) * 0.25f;
@@ -101,7 +106,7 @@ public static class GroundMaterials
             : pick < 0.6f ? new Vector3(0.56f, 0.20f, 0.46f)
             : pick < 0.8f ? new Vector3(0.14f, 0.34f, 0.38f)
             : new Vector3(0.16f, 0.32f, 0.58f);
-        c = Vector3.Lerp(c, accent, island);
+        c = Vector3.Lerp(c, accent, island * AccentColour);
         return c * (0.85f + 0.3f * shade);
     }
 

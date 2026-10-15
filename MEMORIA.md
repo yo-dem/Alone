@@ -438,6 +438,8 @@ non si ricava dal codice.
   Poi: **colore costante giallino, a volte verdino** come l'inizio del sentiero di prima, **non più preso dal
   terreno attorno**; **lungo tutto il bordo partono fili d'erba corti che allontanandosi diventano erba alta**.
   Fatto (fili al 12% dell'altezza sul bordo, prato pieno a circa 2,5 m: numeri miei). Da giudicare.
+- 16 ottobre 2026: **"per il momento" niente macchie di erba turchese, rosa, viola o blu**: solo fieno e verde
+  (`AccentColour` a 0, il codice resta). I fiori luminosi restano dove stavano le macchie (scelta mia, non chiesta).
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

@@ -109,6 +109,8 @@ public static class TerrainShaders
         }
 
         // Hay and green meadows, with isolated cosmic colour islands. Mirrored in C#.
+        // (The islands' colour is off for now, the user's choice: GroundMaterials.AccentColour.)
+        const float AccentColour = 0.0;
         vec3 grassColorFor(vec2 xz)
         {
             float hue = grassNoise(xz * 0.012, 11u) * 0.75 + grassNoise(xz * 0.04, 12u) * 0.25;
@@ -124,7 +126,7 @@ public static class TerrainShaders
                 : pick < 0.6 ? vec3(0.56, 0.20, 0.46)
                 : pick < 0.8 ? vec3(0.14, 0.34, 0.38)
                 : vec3(0.16, 0.32, 0.58);
-            c = mix(c, accent, island);
+            c = mix(c, accent, island * AccentColour);
             return c * (0.85 + 0.3 * shade);
         }
 
