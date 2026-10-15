@@ -542,9 +542,16 @@ public static class TerrainShaders
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
                 float worn = texture(uTrail, trailUv).r;
-                // Far away it dissolves into the land (a dark line there looked like a shadow).
-                float far = mix(1.0, 0.2, smoothstep(12.0, 70.0, dist));
-                if (worn > 0.0) albedo *= mix(vec3(1.0), TrailDark, smoothstep(0.0, 1.0, worn) * far);
+                // Far away it fades a little into the land, but stays in sight.
+                float far = mix(1.0, 0.55, smoothstep(30.0, 150.0, dist));
+                if (worn > 0.0)
+                {
+                    float onPath = smoothstep(0.0, 1.0, worn);
+                    albedo *= mix(vec3(1.0), TrailDark, onPath * far);
+                    // A stronger weave of trodden fibres on the path, kept farther than the land's.
+                    float weave = texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 255.0 / 128.0 - 1.0;
+                    albedo *= 1.0 + weave * 0.7 * onPath * (1.0 - smoothstep(40.0, 110.0, dist));
+                }
             }
             return albedo * (0.75 + 0.5 * fine);
         }

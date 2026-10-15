@@ -6,7 +6,7 @@ namespace Alone.World;
 /// Loose stones lying about the land (asked for on 15 October 2026 with the footpath: "qualche sasso",
 /// and they must not seem to exist only along it). Every <see cref="CellSize"/> cell holds a few
 /// little clusters, from the seed: mostly small stones, now and then a bigger one, tilted and half
-/// sunk; a few more frame the footpath, between its groups of tufts (Trail.StonePlaces). None in the water or
+/// sunk; more lie in the footpath's border, fewer and fewer outward (Trail.Border). None in the water or
 /// on the trodden middle of the path. Pure and thread-safe once made.
 /// </summary>
 public sealed class Stones
@@ -30,24 +30,38 @@ public sealed class Stones
         _seed = seed;
         _variants = variants;
         if (trail is null) return;
-        // The stones framing the path, between its groups of tufts: one to three, close together.
-        for (int p = 0; p < trail.StonePlaces.Count; p++)
+        // The stones in the path's border: candidates every BorderEvery metres along it on each
+        // side, anywhere across the border, kept as the border is thick (fewer and fewer outward).
+        var points = trail.Points;
+        for (int i = 1; i < points.Count; i++)
         {
-            int place = p;
-            float R(int k) => Hash(place, k, _seed + 41);
-            int count = 1 + (int)(R(0) * R(0) * 3f);
-            for (int s = 0; s < count; s++)
+            var a = points[i - 1];
+            var b = points[i];
+            float length = Vector2.Distance(a, b);
+            var way = (b - a) / MathF.Max(length, 1e-4f);
+            var across = new Vector2(-way.Y, way.X);
+            int steps = Math.Max(1, (int)(length / BorderEvery));
+            for (int k = 0; k < steps; k++)
+            for (int side = 0; side < 2; side++)
             {
-                float angle = R(10 + s * 8) * MathF.Tau, reach = s == 0 ? 0f : 0.2f + 0.25f * R(11 + s * 8);
-                var at = trail.StonePlaces[p] + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * reach;
-                float size = (s == 0 ? 0.25f : 0.14f) + 0.25f * R(12 + s * 8) * R(12 + s * 8);
-                if (Place(at, size, R(13 + s * 8), R(14 + s * 8), R(15 + s * 8), R(16 + s * 8)) is not { } stone || trail.Bare(at.X, at.Y) > 0.9f) continue;
+                int key = i * 64 + k * 2 + side;
+                float R(int n) => Hash(key, n, _seed + 41);
+                var at = Vector2.Lerp(a, b, (k + R(1)) / steps) + across * (side == 0 ? -1f : 1f) * (BorderNear + R(2) * BorderFar);
+                float border = trail.Border(at.X, at.Y);
+                if (R(0) > border * BorderStones) continue;
+                // Mostly small, now and then a bigger one.
+                float size = R(3) < 0.1f ? 0.45f + 0.25f * R(4) : 0.12f + 0.3f * R(4) * R(4);
+                if (Place(at, size, R(5), R(6), R(7), R(8)) is not { } stone || trail.Bare(at.X, at.Y) > 0.5f) continue;
                 var cell = (Cell(at.X), Cell(at.Y));
                 if (!_edges.TryGetValue(cell, out var list)) _edges[cell] = list = new List<Stone>();
                 list.Add(stone);
             }
         }
     }
+
+    // The border's stones: a candidate every BorderEvery metres of path on each side, BorderNear to
+    // BorderNear + BorderFar metres from its line, kept in BorderStones of the places at the edge.
+    private const float BorderEvery = 0.5f, BorderNear = 2.5f, BorderFar = 6f, BorderStones = 0.6f;
 
     public static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 

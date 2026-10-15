@@ -252,7 +252,7 @@ public sealed partial class Game : IDisposable
     private StoneRenderer _stones = null!; // (loose stones about the land)
     private const float TrailAhead = 4f;      // (metres before the start where the path begins)
     private const float TrailBare = 0.55f;    // (how worn the ground is where no grass is left)
-    private const float TrailTreeClear = 3.5f; // (how far from the path's line no tree or bush stands)
+    private const float TrailTreeClear = 8f; // (how far from the path's line no tree or bush stands)
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
 
@@ -600,15 +600,17 @@ public sealed partial class Game : IDisposable
         _chicks = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Chick) { TrunkIn = _treeField.TrunkIn };
         _walkers = new Walkers(_ground, _blocks);
 
-        // No grass on the path, and shorter, fewer tufts along its edges.
+        // No grass on the path, shorter tufts at its frayed edge, and the meadow thinned out in its
+        // border (more toward the path).
         _grass.GrowthState = (x, z) =>
         {
             var state = _blocks.GrassGrowthState(x, z);
+            if (_path.Thinned(x, z)) return (0f, 0f);
             float wear = _path.Bare(x, z);
             return wear <= 0f ? state : wear >= TrailBare ? (0f, 0f) : (state.Growth * (1f - wear / TrailBare * 0.75f), state.Rate);
         };
         _grass.Planted = _blocks.Planted;
-        _grass.Tufts = _path.Tufts;
+        _grass.Border = _path.Border;
         _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Bare(x, z) > 0.05f;
         _treeField.Cleared = (x, z) => _path.Distance(x, z) < TrailTreeClear;
         _creatures.Indoors = _blocks.Indoors;

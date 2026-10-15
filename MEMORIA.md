@@ -409,6 +409,11 @@ non si ricava dal codice.
   risposto: nella sfumatura **sfuma solo il colore del terreno, l'erba resta alta** fino al bordo; la cornice sono
   **gruppi di ciuffi ogni pochi metri, alternati ai sassi** (non una fascia continua). Fatto: un gruppo folto ogni 3,2 m
   circa (a volte con un ciuffo alto al centro) e fra un gruppo e l'altro da uno a tre sassi. Da giudicare.
+  Giudizio (con suo screenshot): **"il sentiero è minuscolo. Deve essere almeno grosso il triplo"**, deve sfumare
+  verso l'esterno e **nella sfumatura riempirsi di pietre e ciuffi più scuri** che diano l'idea del confine, che poi
+  sfumano anch'essi; "se ti viene complesso fare un sentiero scuro fallo chiaro, l'importante è che sia **visibile e
+  ben tramato**". Fatto: largo circa 7 m, bordo di 3 m per lato dove il prato si dirada (non si accorcia) e compaiono
+  sassi e ciuffi scuri sempre più radi, trama di fibre più marcata, in lontananza resta visibile. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
