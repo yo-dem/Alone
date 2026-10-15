@@ -553,6 +553,23 @@ static class Checks
         Require(jumps >= 4 && shortest >= (int)(Player.JumpRest * 60f) - 1,
             $"il salto tenuto non lascia i tre passi a terra: {jumps} salti, {shortest} fotogrammi a terra");
 
+        // Running at a whole block and jumping a little before it lands on top of it.
+        var block = new BlockPos(x0 + 4, deck, z0 + 2);
+        blocks.Add(block, Resource.Wood);
+        var leaper = new Player { Position = new Vector3(x0 + 0.5f, Metres(deck), z0 + 2.5f), Yaw = 0f };
+        bool leapt = false;
+        for (int i = 0; i < 240; i++)
+        {
+            bool press = !leapt && leaper.Position.X > x0 + 3.2f;
+            leapt |= press;
+            leaper.Update(ground, 1f / 60f, new Vector2(0, 1), up: press, down: false, sprint: true);
+            blocks.ResolveCollision(ref leaper.Position, ref leaper.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+            if (leapt && leaper.OnGround && leaper.Position.X > x0 + 4.2f) break;
+        }
+        Require(MathF.Abs(leaper.Position.Y - Metres(deck + Blocks.Tall)) < 0.01f && leaper.Position.X > x0 + 4f && leaper.Position.X < x0 + 5f,
+            $"col salto non si sale su un blocco: x {leaper.Position.X - x0}, y {leaper.Position.Y - Metres(deck)}");
+        blocks.Remove(block);
+
         // Leaving a half-metre slab snaps the collision feet to the deck, while the visible cat
         // and camera must descend over several frames without a one-frame drop or rebound.
         var descending = new Player { Position = new Vector3(cell.X + 0.5f, Metres(deck + 1), cell.Z + 0.5f), Yaw = MathF.PI, HopsSteps = true };

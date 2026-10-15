@@ -926,9 +926,12 @@ public sealed partial class Game : IDisposable
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
         _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
-        // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.)
+        // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.
+        // From behind the pickaxe and the axe keep the same pace, so digging goes as it does under cover: the user's wish,
+        // 15 October 2026. The sword's slashes and the gesture of putting away keep their own.)
         float usual = _carried.Held == Weapon.Sword ? PickaxeSeconds * SwordWorth : PickaxeSeconds;
-        _cat.StrikeSpeed = ThroughEyes ? usual / MineSwing : 1f;
+        bool quick = ThroughEyes || _carried.Held is Weapon.Pickaxe or Weapon.Axe && !changing && !Stowing;
+        _cat.StrikeSpeed = quick ? usual / MineSwing : 1f;
         if (striking) Strike();
         float strike = _cat.StrikeProgress;
         bool sword = _carried.Held == Weapon.Sword;
