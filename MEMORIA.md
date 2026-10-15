@@ -440,8 +440,9 @@ non si ricava dal codice.
   Fatto (fili al 12% dell'altezza sul bordo, prato pieno a circa 2,5 m: numeri miei). Da giudicare.
 - 16 ottobre 2026: **"per il momento" niente macchie di erba turchese, rosa, viola o blu**: solo fieno e verde
   (`AccentColour` a 0, il codice resta). I fiori luminosi restano dove stavano le macchie (scelta mia, non chiesta).
-  Poi: **il verde è il colore di base, circa 60% dei prati, contro 40% di fieno più secco** (sostituisce il "fieno
-  predominante" scritto più sotto). Fatto, da giudicare.
+  Poi verde al 60%, ma subito: "era meglio esattamente l'opposto": **fieno circa 60%, in varie sfumature (da tostato
+  a dorato), verde circa 40%**. Fatto, da giudicare. E **sott'acqua il corpo del nuotatore sta orizzontale** (in
+  superficie resta come approvato, testa fuori). Fatto, visto solo da dietro con la posa forzata, da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

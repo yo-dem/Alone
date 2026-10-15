@@ -115,7 +115,8 @@ public static class TerrainShaders
         {
             float hue = grassNoise(xz * 0.012, 11u) * 0.75 + grassNoise(xz * 0.04, 12u) * 0.25;
             float shade = grassNoise(xz * 0.09, 13u);
-            vec3 c = mix(vec3(0.46, 0.40, 0.32), vec3(0.29, 0.35, 0.23), smoothstep(0.40, 0.50, hue));
+            vec3 hay = mix(vec3(0.41, 0.34, 0.27), vec3(0.52, 0.45, 0.32), grassNoise(xz * 0.025, 14u));
+            vec3 c = mix(hay, vec3(0.29, 0.35, 0.23), smoothstep(0.50, 0.60, hue));
             ivec2 cell = ivec2(floor(xz / 160.0));
             float pick = grassCellRandom(cell, 51u);
             vec2 center = (vec2(cell) + 0.3 + 0.4 * vec2(grassCellRandom(cell, 52u), grassCellRandom(cell, 53u))) * 160.0;

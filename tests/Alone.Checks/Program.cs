@@ -15,7 +15,7 @@ var checks = new List<(string Name, Action Run)>
 {
     ("terreno: stesso seme, stesso mondo, pendii senza gradini", Checks.TerrainIsDeterministic),
     ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
-    ("prato: verde per circa il 60%, fieno il resto, nessuna macchia cosmica per ora", Checks.MeadowPalette),
+    ("prato: fieno per circa il 60%, verde il resto, nessuna macchia cosmica per ora", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
     ("camminatori: solo di notte, fermati dalla luce e dai muri, colpiscono senza ritirarsi", Checks.WalkersFearTheLight),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
@@ -118,7 +118,7 @@ static class Checks
             else if (c.Y >= c.X && c.Y >= c.Z) green++;
             else accent++;
         }
-        Require(green * 100 / total is >= 52 and <= 68 && accent == 0, $"proporzioni del prato: fieno {hay}, verde {green}, altro {accent} su {total}");
+        Require(hay * 100 / total is >= 52 and <= 68 && accent == 0, $"proporzioni del prato: fieno {hay}, verde {green}, altro {accent} su {total}");
     }
 
     public static void SunFollowsTheClock()

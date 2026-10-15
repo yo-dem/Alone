@@ -526,8 +526,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>How fast the character swims (metres a second), negative out of the water.</summary>
     public float SwimSpeed { get; set; } = -1f;
 
+    /// <summary>How far under the surface the swimmer is: 0 afloat, 1 wholly under (diving). Under, the body lies level.</summary>
+    public float Submerged { get; set; }
+
     /// <summary>How much lower the head is for leaning into the water (metres): the swimmer is drawn that much higher, so it stays out.</summary>
-    public float SwimRise => _profile.Height * 0.8f * (1f - MathF.Cos(_swimLean));
+    /// <remarks>(Only the lean of the surface counts: the deeper one of a dive keeps no head out.)</remarks>
+    public float SwimRise => _profile.Height * 0.8f * (1f - MathF.Cos(MathF.Min(_swimLean, SwimLeanMoving)));
 
     /// <summary>While set, a blow that ends is followed at once by the next (the button is held).</summary>
     public bool StrikeHeld { get; set; }
@@ -559,7 +563,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         bool swimming = SwimSpeed >= 0f && _upperArmRight >= 0 && _upperArmLeft >= 0;
         float pace = Math.Clamp(SwimSpeed / 4f, 0f, 1f);
         _swimBlend = float.Lerp(_swimBlend, swimming ? 1f : 0f, 1f - MathF.Exp(-8f * dt));
-        _swimLean = float.Lerp(_swimLean, swimming ? float.Lerp(SwimLeanStill, SwimLeanMoving, pace) : 0f, 1f - MathF.Exp(-5f * dt));
+        float lean = float.Lerp(float.Lerp(SwimLeanStill, SwimLeanMoving, pace), float.Lerp(DiveLeanStill, DiveLeanMoving, pace), Math.Clamp(Submerged, 0f, 1f));
+        _swimLean = float.Lerp(_swimLean, swimming ? lean : 0f, 1f - MathF.Exp(-5f * dt));
         if (swimming) _swimPhase = (_swimPhase + dt * float.Lerp(0.45f, 1.15f, pace)) % 1f; // (strokes a second: treading water, swimming)
         bool carrying = Carry is not null && _clips.ContainsKey(Carry);
         if (carrying) _carryClip = Carry;
@@ -621,6 +626,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private static readonly string[]? HeldPose = Environment.GetEnvironmentVariable("ALONE_POSE")?.Split(',');
 
     private const float SwimLeanStill = 0.3f, SwimLeanMoving = 0.95f; // how far the trunk leans forward in the water (radians)
+    // Under the surface the body lies (almost) level, the head turned up from it only DiveHeadUp to look ahead.
+    private const float DiveLeanStill = 1.15f, DiveLeanMoving = 1.5f, DiveHeadUp = 0.6f;
 
     /// <summary>
     /// Where the legs are so far through a stroke (radians): the thigh swung back (forward when
@@ -717,7 +724,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             else if (node == _hips)
                 pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _swimLean))) };
             else if (node == _head)
-                pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -_swimLean))) };
+                pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX,
+                    -float.Lerp(_swimLean, MathF.Min(_swimLean, DiveHeadUp), Math.Clamp(Submerged, 0f, 1f))))) };
         }
         if (_eatBlend > 0.001f)
         {

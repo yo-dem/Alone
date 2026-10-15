@@ -41,6 +41,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_RABBITS=1`, `ALONE_CHICKS=1` | a group of rabbits, a brood of chicks a few metres ahead at the start (like `ALONE_PIGS=1`) |
 | `ALONE_KRAFT=1` | the kraft rooster and his hens back in the game (they are out of it since the chicks) |
 | `ALONE_SWIM=2` | the swimming strokes at that speed (m/s) wherever the character stands, to see arms and legs out of the water |
+| `ALONE_DIVE=1` | with `ALONE_SWIM`: the swimmer drawn as if that far under the surface (0 to 1), lying level |
 | `ALONE_SWAP=10` | one notch of the wheel at 10 s (the gesture that puts away what is held and takes out the next) |
 | `ALONE_EAT=10` | one press of the key to interact (E) at 10 s (with `ALONE_HEALTH=50`, standing by a fruit, to film eating) |
 | `ALONE_EYES=1` | starts in the first person (as Ctrl + wheel past the nearest zoom does) |

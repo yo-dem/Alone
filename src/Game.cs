@@ -168,6 +168,9 @@ public sealed partial class Game : IDisposable
     // Debug (ALONE_SWIM=2): the swimming strokes at that speed wherever the character is, to see them out of the water.
     private static readonly float? TestSwim = float.TryParse(Environment.GetEnvironmentVariable("ALONE_SWIM"),
         System.Globalization.CultureInfo.InvariantCulture, out float testSwim) ? testSwim : null;
+    // Debug (ALONE_DIVE=1): the swimmer drawn as if that far under the surface (0 to 1), with ALONE_SWIM.
+    private static readonly float? TestDive = float.TryParse(Environment.GetEnvironmentVariable("ALONE_DIVE"),
+        System.Globalization.CultureInfo.InvariantCulture, out float testDive) ? testDive : null;
     private static readonly bool AutoWalk = Environment.GetEnvironmentVariable("ALONE_WALK") == "1";
     private static readonly double AutoDashAt = double.TryParse(Environment.GetEnvironmentVariable("ALONE_DASH"),
         System.Globalization.CultureInfo.InvariantCulture, out double dashAt) ? dashAt : double.PositiveInfinity;
@@ -855,7 +858,9 @@ public sealed partial class Game : IDisposable
             _cat.Strike(StowGesture, through: true);
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
-        _cat.SwimSpeed = TestSwim ?? (_player.Swimming ? new Vector2(_player.Velocity.X, _player.Velocity.Z).Length() : -1f);
+        // (Under the surface the pace counts the way down and up too: a dive is swum, not trodden.)
+        _cat.Submerged = TestDive ?? Math.Clamp((TerrainField.WaterLevel - Player.FloatDepth - _player.VisualPosition.Y) / SurfaceFade, 0f, 1f);
+        _cat.SwimSpeed = TestSwim ?? (_player.Swimming ? float.Lerp(new Vector2(_player.Velocity.X, _player.Velocity.Z).Length(), _player.Velocity.Length(), _cat.Submerged) : -1f);
         if (_player.OnGround && (_trail.Count == 0 || Vector3.DistanceSquared(_trail[^1].At, _player.Position) >= TrailStep * TrailStep))
             _trail.Add((_player.Position, _time));
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
