@@ -3,62 +3,94 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// A footpath of bare, trodden earth winding over the land (the first one, asked for on 15 October
-/// 2026 to try an idea out: it starts a few metres before the start and goes nowhere in particular).
-/// It is a line of points <see cref="Step"/> apart, laid from the seed: it wanders gently, steers
-/// round water and steep ground and stops where it can go no further or after <see cref="Length"/>.
-/// <see cref="Wear"/> says how bare the ground is at a point (1 in the middle of the path, fraying
-/// to 0 at its edges); the grass, the flowers and the trees keep off it, the terrain paints it.
-/// Pure and thread-safe once laid.
+/// A footpath winding over the land (the first one, asked for on 15 October 2026 to try an idea
+/// out: it starts a few metres before the start and goes nowhere in particular). It is a line of
+/// points <see cref="Step"/> apart, laid from the seed: it wanders gently, steers round water and
+/// steep ground and stops where it can go no further or after <see cref="Length"/>. Now and then it
+/// forks: a branch leaves it, bows out a few metres and joins it again. <see cref="Bare"/> says how
+/// much of the path is at a point (1 in its middle, fraying to 0 at its edges, its width changing
+/// along it), <see cref="Wear"/> how much of its earth colours the ground (fading a little farther
+/// out); on it the meadow grows shorter, flowers and trees keep off it. Pure and thread-safe once laid.
 /// </summary>
 public sealed class Trail
 {
     public const float Step = 1.5f;      // metres between the points of the line
     public const float Length = 260f;    // the most it runs
-    private const float HalfWidth = 1.8f, WidthWander = 0.4f; // (metres: half its width, and how much that changes along it)
-    private const float Fray = 0.35f;     // (how far the ragged edge strays in and out)
-    // Past the worn edge the path fades into the land over about FadeWidth metres (the border,
-    // wider and narrower by broad patches): the ground's colour from FadeStart of wear to none, the
-    // meadow coming back ragged (missing, then sparse and short, then whole), and small tufts and
-    // stones scattered on the earth (the user's reference: a dirt track in Far Cry 5).
-    private const float FadeWidth = 2.5f, FadeStart = 0.75f;
+    // Half its width, and how much that changes along it: slowly, and a little faster on top (the
+    // user: "irregolare, a volte più largo a volte più stretto").
+    private const float HalfWidth = 1f, WidthWander = 0.4f, WidthFlicker = 0.15f;
+    private const float Fray = 0.3f;     // (how far the ragged edge strays in and out)
+    // Past the edge the earth's colour fades into the land's over about FadeWidth metres (wider and
+    // narrower by broad patches), from FadeStart of it to none.
+    private const float FadeWidth = 1.2f, FadeStart = 0.6f;
+    // The forks: every BranchEvery metres or so, in BranchChance of the places, a branch BranchLength
+    // metres long (along the main path) that bows out BranchBow metres to one side and joins it again;
+    // a little narrower than the main path (BranchWidth of it).
+    private const float BranchEvery = 45f, BranchChance = 0.7f, BranchWidth = 0.75f;
+    private const float BranchLengthMin = 20f, BranchLengthMax = 38f, BranchBowMin = 4f, BranchBowMax = 8f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
     private const float CellSize = 8f;   // (the grid that finds the stretches near a point)
 
-    private readonly List<Vector2> _points;
-    private readonly float[] _along; // metres from the start to each point
+    private readonly List<Vector2> _points;    // the main path, then each branch
+    private readonly int _mainCount;           // how many of them are the main path's
+    private readonly float[] _along;           // metres along the main path to each point (a branch's: to the main path's point it stands by)
+    private readonly float[] _width;           // how wide at each point, against the main path
+    private readonly float _total;             // the main path's length
+    private readonly List<IReadOnlyList<Vector2>> _strands = new();
     private readonly Dictionary<(int X, int Z), List<int>> _cells = new(); // the segments (by their first point) crossing each cell
     private readonly int _seed;
 
-    public IReadOnlyList<Vector2> Points => _points;
+    /// <summary>The main path's line.</summary>
+    public IReadOnlyList<Vector2> Points { get; }
+    /// <summary>The main path's line, then each branch's (each starting and ending on the main path).</summary>
+    public IReadOnlyList<IReadOnlyList<Vector2>> Strands => _strands;
     /// <summary>The corners of a box round the whole path and its edges.</summary>
     public Vector2 Min { get; }
     public Vector2 Max { get; }
 
-    private Trail(List<Vector2> points, int seed)
+    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed)
     {
-        _points = points;
         _seed = seed;
-        _along = new float[points.Count];
-        for (int i = 1; i < points.Count; i++) _along[i] = _along[i - 1] + Vector2.Distance(points[i - 1], points[i]);
-        float reach = HalfWidth + WidthWander + Fray + FadeWidth + 1f;
+        Points = main;
+        _points = new List<Vector2>(main);
+        _mainCount = main.Count;
+        var along = new List<float> { 0f };
+        for (int i = 1; i < main.Count; i++) along.Add(along[^1] + Vector2.Distance(main[i - 1], main[i]));
+        _total = along[^1];
+        var width = Enumerable.Repeat(1f, main.Count).ToList();
+        var starts = new List<int>(); // the segments, by their first point
+        for (int i = 0; i + 1 < main.Count; i++) starts.Add(i);
+        _strands.Add(main);
+        foreach (var (points, alongs) in branches)
+        {
+            int first = _points.Count;
+            _points.AddRange(points);
+            along.AddRange(alongs);
+            // (Narrower, but as wide as the main path where it leaves and joins it.)
+            for (int k = 0; k < points.Count; k++)
+                width.Add(float.Lerp(1f, BranchWidth, Smooth(0f, 0.25f, MathF.Min(k, points.Count - 1 - k) / (float)(points.Count - 1))));
+            for (int k = 0; k + 1 < points.Count; k++) starts.Add(first + k);
+            _strands.Add(points);
+        }
+        _along = along.ToArray();
+        _width = width.ToArray();
+        float reach = HalfWidth + WidthWander + WidthFlicker + Fray + FadeWidth * 1.3f + 1f;
         var min = new Vector2(float.MaxValue);
         var max = new Vector2(float.MinValue);
-        for (int i = 0; i < points.Count; i++)
+        foreach (int i in starts)
         {
-            min = Vector2.Min(min, points[i]);
-            max = Vector2.Max(max, points[i]);
-            if (i == 0) continue;
-            var a = points[i - 1];
-            var b = points[i];
+            var a = _points[i];
+            var b = _points[i + 1];
+            min = Vector2.Min(min, Vector2.Min(a, b));
+            max = Vector2.Max(max, Vector2.Max(a, b));
             int x0 = Cell(MathF.Min(a.X, b.X) - reach), x1 = Cell(MathF.Max(a.X, b.X) + reach);
             int z0 = Cell(MathF.Min(a.Y, b.Y) - reach), z1 = Cell(MathF.Max(a.Y, b.Y) + reach);
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 if (!_cells.TryGetValue((x, z), out var list)) _cells[(x, z)] = list = new List<int>();
-                list.Add(i - 1);
+                list.Add(i);
             }
         }
         Min = min - new Vector2(reach);
@@ -106,84 +138,96 @@ public sealed class Trail
         for (int pass = 0; pass < 2; pass++)
             for (int i = 1; i < points.Count - 1; i++)
                 points[i] = points[i] * 0.5f + (points[i - 1] + points[i + 1]) * 0.25f;
-        return new Trail(points, seed);
+
+        // The forks: a branch leaves the main path at one point and joins it again at another,
+        // bowing out to one side between (a half sine, so it leaves and joins gently); dropped if any
+        // of it would cross water or steep ground.
+        var branches = new List<(List<Vector2>, List<float>)>();
+        int every = (int)(BranchEvery / Step);
+        for (int k = 1; ; k++)
+        {
+            float R(int n) => Hash(k, n, seed + 71);
+            int from = k * every + (int)((R(0) - 0.5f) * every * 0.5f);
+            int span = (int)(float.Lerp(BranchLengthMin, BranchLengthMax, R(1)) / Step);
+            if (from + span >= points.Count - 4) break;
+            if (R(2) > BranchChance) continue;
+            float bow = float.Lerp(BranchBowMin, BranchBowMax, R(3)) * (R(4) < 0.5f ? -1f : 1f);
+            var branch = new List<Vector2>();
+            var alongs = new List<float>();
+            bool open = true;
+            for (int j = 0; j <= span && open; j++)
+            {
+                int i = from + j;
+                var way = Vector2.Normalize(points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]);
+                float t = j / (float)span;
+                // (A little wobble of its own, so it is not a copy of the main path.)
+                float wobble = (ValueNoise(j * 0.15f, seed + 73 + k) - 0.5f) * 1.5f * MathF.Sin(MathF.PI * t);
+                var q = points[i] + new Vector2(-way.Y, way.X) * (bow * MathF.Sin(MathF.PI * t) + wobble);
+                open = Walkable(q);
+                branch.Add(q);
+                alongs.Add(i * Step);
+            }
+            if (open) branches.Add((branch, alongs));
+        }
+        return new Trail(points, branches, seed);
     }
 
-    // Where the path is, a given way along it, and the way across it (to its left).
-    private (Vector2 At, Vector2 Across) PointAt(float along)
-    {
-        along = Math.Clamp(along, 0f, _along[^1]);
-        int i = Math.Max(0, Array.BinarySearch(_along, along) is int found && found >= 0 ? found : ~found - 1);
-        i = Math.Min(i, _points.Count - 2);
-        float t = (along - _along[i]) / MathF.Max(_along[i + 1] - _along[i], 1e-4f);
-        var way = Vector2.Normalize(_points[i + 1] - _points[i]);
-        return (Vector2.Lerp(_points[i], _points[i + 1], t), new Vector2(-way.Y, way.X));
-    }
-
-    /// <summary>
-    /// How dark the ground is at (x, z) (the terrain's colour): 1 in the middle of the path, fading
-    /// from half at its frayed edge to 0 over <see cref="FadeWidth"/>. Only the colour fades out so far:
-    /// the grass grows by <see cref="Bare"/>.
-    /// </summary>
-    public float Wear(float x, float z) => Worn(x, z, true);
-
-    /// <summary>How bare the ground is at (x, z): 1 in the middle of the path, 0 past its frayed edge (no fade).</summary>
-    public float Bare(float x, float z) => Worn(x, z, false);
-
-    private float Worn(float x, float z, bool faded)
+    /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
+    public float Wear(float x, float z)
     {
         var (bare, border) = BareAndBorder(x, z);
-        return faded ? MathF.Max(bare, FadeStart * border) : bare;
+        return MathF.Max(bare, FadeStart * border);
     }
 
-    /// <summary>How far into the border (x, z) is: 1 at the bare path's edge, fading to 0 over <see cref="FadeWidth"/>, 0 on the bare path.</summary>
+    /// <summary>How much of the path is at (x, z): 1 in its middle, 0 past its frayed edge.</summary>
+    public float Bare(float x, float z) => BareAndBorder(x, z).Bare;
+
+    /// <summary>How far into the fade past its edge (x, z) is: 1 at the edge, 0 outward and on the path itself.</summary>
     public float Border(float x, float z)
     {
         var (bare, border) = BareAndBorder(x, z);
         return border * (1f - bare);
     }
 
-    /// <summary>Whether the meadow's tuft rooted at (x, z) is missing: more of them toward the path's edge.</summary>
-    public bool Thinned(float x, float z) =>
-        Hash((int)MathF.Floor(x * 4f), (int)MathF.Floor(z * 4f), _seed + 61) < MathF.Pow(Border(x, z), 0.6f);
-
     private (float Bare, float Border) BareAndBorder(float x, float z)
     {
-        var (distance, along) = Nearest(x, z);
+        var (distance, along, width) = Nearest(x, z);
         if (float.IsPositiveInfinity(distance)) return (0f, 0f);
-        float half = HalfAt(along);
-        float ragged = distance + Fray * (Noise2(x * 0.7f, z * 0.7f, _seed + 11) * 2f - 1f);
-        float edge = half + 0.2f;
-        // (The border shrinks with the tapering ends, so they leave no smudge.)
-        float width = FadeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 17));
-        float border = Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + width, edge, ragged);
-        return (Smooth(edge, half - 0.4f, ragged), border);
+        float half = HalfAt(along) * width;
+        float ragged = distance + Fray * (Noise2(x * 0.9f, z * 0.9f, _seed + 11) * 2f - 1f);
+        float edge = half + 0.15f;
+        // (The fade shrinks with the tapering ends, so they leave no smudge.)
+        float fade = FadeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 17));
+        float border = Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + fade, edge, ragged);
+        return (Smooth(edge, half - 0.3f, ragged), border);
     }
 
-    // Half the path's width a given way along it: it wanders, and the ends taper off into the
-    // grass over a few metres.
+    // Half the main path's width a given way along it: it wanders slowly and flickers a little,
+    // and the ends taper off into the grass over a few metres.
     private float HalfAt(float along)
     {
-        float half = HalfWidth + WidthWander * (ValueNoise(along * 0.05f, _seed + 7) * 2f - 1f);
-        return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_along[^1] - along) / 4f, 0f, 1f);
+        float half = HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
+                               + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f);
+        return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f);
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>
     public float Distance(float x, float z) => Nearest(x, z).Distance;
 
-    private (float Distance, float Along) Nearest(float x, float z)
+    // The nearest point of the path's lines (main or branch): how far, how far along, how wide there.
+    private (float Distance, float Along, float Width) Nearest(float x, float z)
     {
-        if (!_cells.TryGetValue((Cell(x), Cell(z)), out var segments)) return (float.PositiveInfinity, 0f);
+        if (!_cells.TryGetValue((Cell(x), Cell(z)), out var segments)) return (float.PositiveInfinity, 0f, 1f);
         var q = new Vector2(x, z);
-        float best = float.PositiveInfinity, along = 0f;
+        float best = float.PositiveInfinity, along = 0f, width = 1f;
         foreach (int i in segments)
         {
             Vector2 a = _points[i], b = _points[i + 1], ab = b - a;
             float t = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
             float d = Vector2.Distance(q, a + ab * t);
-            if (d < best) (best, along) = (d, float.Lerp(_along[i], _along[i + 1], t));
+            if (d < best) (best, along, width) = (d, float.Lerp(_along[i], _along[i + 1], t), float.Lerp(_width[i], _width[i + 1], t));
         }
-        return (best, along);
+        return (best, along, width);
     }
 
     private static float Smooth(float edge0, float edge1, float x)

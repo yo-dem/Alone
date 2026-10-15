@@ -6,7 +6,7 @@ namespace Alone.World;
 /// Loose stones lying about the land (asked for on 15 October 2026 with the footpath: "qualche sasso",
 /// and they must not seem to exist only along it). Every <see cref="CellSize"/> cell holds a few
 /// little clusters, from the seed: mostly small stones, now and then a bigger one, tilted and half
-/// sunk; more lie in the footpath's border, fewer and fewer outward (Trail.Border). None in the water or
+/// sunk; more lie past the footpath's edges, fewer and fewer outward (Trail.Border). None in the water or
 /// on the trodden middle of the path. Pure and thread-safe once made.
 /// </summary>
 public sealed class Stones
@@ -32,7 +32,9 @@ public sealed class Stones
         if (trail is null) return;
         // The stones in the path's border: candidates every BorderEvery metres along it on each
         // side, anywhere across the border, kept as the border is thick (fewer and fewer outward).
-        var points = trail.Points;
+        for (int strand = 0; strand < trail.Strands.Count; strand++)
+        {
+        var points = trail.Strands[strand];
         for (int i = 1; i < points.Count; i++)
         {
             var a = points[i - 1];
@@ -44,7 +46,7 @@ public sealed class Stones
             for (int k = 0; k < steps; k++)
             for (int side = 0; side < 2; side++)
             {
-                int key = i * 64 + k * 2 + side;
+                int key = (strand * 4096 + i) * 64 + k * 2 + side;
                 float R(int n) => Hash(key, n, _seed + 41);
                 var at = Vector2.Lerp(a, b, (k + R(1)) / steps) + across * (side == 0 ? -1f : 1f) * (BorderNear + R(2) * BorderFar);
                 float border = trail.Border(at.X, at.Y);
@@ -57,11 +59,12 @@ public sealed class Stones
                 list.Add(stone);
             }
         }
+        }
     }
 
     // The border's stones: a candidate every BorderEvery metres of path on each side, BorderNear to
     // BorderNear + BorderFar metres from its line, kept in BorderStones of the places at the edge.
-    private const float BorderEvery = 0.5f, BorderNear = 1.2f, BorderFar = 3.5f, BorderStones = 0.5f;
+    private const float BorderEvery = 0.5f, BorderNear = 0.6f, BorderFar = 2f, BorderStones = 0.5f;
 
     public static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 

@@ -32,13 +32,6 @@ public sealed unsafe class GrassRenderer : IDisposable
     private const float ClumpRadius = 0.3f;
     // Short, spreading tufts that carpet the ground between the taller ones.
     private const float CarpetMin = 0.25f, CarpetMax = 0.5f;
-    // The big tufts at the sides of the footpath (Border): candidate places a square metre, a
-    // clump's tufts and spread, their heights (at least to the character's neck: the user wanted
-    // them "enormi altissimi giganteschi"), how much darker than the meadow.
-    private const float BorderClumpsPerSquareMetre = 1.2f, BorderClumpRadius = 0.35f;
-    private const int BorderTuftsMin = 4, BorderTuftsMax = 8;
-    private const float BorderMin = 1.1f, BorderMax = 1.9f;
-    private static readonly Vector3 BorderDark = new(0.8f, 0.78f, 0.7f);
     private const int FloatsPerBlade = 15;
     private const int UploadsPerFrame = 4;
     // Immutable, shared noise makes complementary species gather in irregular patches.
@@ -83,8 +76,6 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     /// <summary>Whether grass was planted at (x, z): it grows there whatever the ground (sand, bare earth).</summary>
     public Func<float, float, bool>? Planted { get; set; }
-    /// <summary>How thick the darker tufts of the footpath's border are at (x, z), 0 to 1 (<see cref="Trail.Border"/>).</summary>
-    public Func<float, float, float>? Border { get; set; }
 
     // At most one job per tile. Changes during a job invalidate its result and schedule the latest
     // revision when it finishes. Tile identity also rejects results from evicted/recreated tiles.
@@ -464,54 +455,6 @@ public sealed unsafe class GrassRenderer : IDisposable
                 blades.Add(rosette ? 0.55f : 0.95f);
                 blades.Add(growthExtra.Growth - elapsedExtra * growthExtra.Rate);
                 blades.Add(growthExtra.Rate);
-            }
-        }
-        // The footpath's border (Border), on its own stream so the meadow's grass stays as it was:
-        // clumps of darker tufts, a few tall, kept as the border is thick (fewer and fewer outward),
-        // full grown whatever the path's wear.
-        if (Border is { } border)
-        {
-            var random = new ClumpRandom(seed ^ 0x27d4eb2fu);
-            int candidates = (int)(TileSize * TileSize * BorderClumpsPerSquareMetre);
-            for (int b = 0; b < candidates; b++)
-            {
-                float lx = random.NextSingle() * TileSize, lz = random.NextSingle() * TileSize;
-                float keep = random.NextSingle(), tallRoll = random.NextSingle(), crowd = random.NextSingle();
-                float thick = border(x0 + lx, z0 + lz);
-                // At the sides: where the meadow comes back, not on the open earth near the path.
-                if (keep >= SmoothStep(0.15f, 0.4f, thick) * SmoothStep(0.85f, 0.6f, thick) * 0.7f) continue;
-                int i = (int)(lx / t), j = (int)(lz / t);
-                float fx = (x0 + lx) / t - 0.5f - i0, fz = (z0 + lz) / t - 0.5f - j0;
-                int ci = (int)MathF.Floor(fx), cj = (int)MathF.Floor(fz);
-                float ux = fx - ci, uz = fz - cj;
-                float y = float.Lerp(float.Lerp(S(ci, cj), S(ci + 1, cj), ux), float.Lerp(S(ci, cj + 1), S(ci + 1, cj + 1), ux), uz);
-                float gx = (S(i + 1, j) - S(i - 1, j)) / (2 * t), gz = (S(i, j + 1) - S(i, j - 1)) / (2 * t);
-                float normalY = 1f / MathF.Sqrt(1 + gx * gx + gz * gz);
-                if (normalY < 0.6f || y < TerrainField.WaterLevel + 1f) continue;
-                var center = new Vector3(x0 + lx, y - 0.02f, z0 + lz);
-                var color = GroundMaterials.SurfaceColor(center + new Vector3(0, 0.02f, 0), normalY) * BorderDark;
-                int tufts = BorderTuftsMin + (int)(crowd * (BorderTuftsMax - BorderTuftsMin + 1));
-                for (int q = 0; q < tufts; q++)
-                {
-                    float a = random.NextSingle() * MathF.Tau, d = BorderClumpRadius * MathF.Sqrt(random.NextSingle());
-                    float ox = MathF.Cos(a) * d, oz = MathF.Sin(a) * d;
-                    var root = new Vector3(center.X + ox, center.Y + gx * ox + gz * oz, center.Z + oz);
-                    // Tallest in the middle of the clump.
-                    float tuftHeight = float.Lerp(BorderMin, BorderMax, random.NextSingle()) * (1f - 0.25f * d / BorderClumpRadius);
-                    int bladeCount = MaxTuft + 3;
-                    float variety = random.NextSingle(), flexibility = 0.55f + 0.45f * random.NextSingle();
-                    float thinning = random.NextSingle() * 0.4f, spin = random.NextSingle() * MathF.Tau;
-                    for (int k = 0; k < bladeCount; k++)
-                    {
-                        float facing = spin + (k + 0.4f * random.NextSingle()) * MathF.Tau / bladeCount;
-                        float outer = k / (float)(bladeCount - 1);
-                        var jitter = new Vector2(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 0.04f;
-                        float bend = 0.05f + 0.45f * outer + 0.15f * random.NextSingle();
-                        float height = tuftHeight * (1f - 0.35f * outer) * (0.85f + 0.3f * random.NextSingle());
-                        blades.AddRange([root.X + jitter.X, root.Y, root.Z + jitter.Y, bend, facing, height, thinning,
-                            random.NextSingle() * random.NextSingle(), color.X, color.Y, color.Z, variety, flexibility, 1f, 0f]);
-                    }
-                }
             }
         }
         // The columns the tufts stand in.

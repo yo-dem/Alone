@@ -423,6 +423,11 @@ non si ricava dal codice.
   Poi: **"i ciuffi bassi al centro non mi piacciono"** (via i ciuffetti sulla terra e l'erba accorciata) e **ai lati
   ciuffi "enormi altissimi giganteschi", almeno fino al collo del personaggio**. Fatto: ciuffi folti di 1,1-1,9 m dove
   il prato torna, ai lati della terra. Da giudicare.
+  Poi: **"elimina tutti i ciuffi di confine"**; **sentiero più stretto ma irregolare** (a volte più largo, a volte più
+  stretto); **biforcazioni che si riuniscono**; **sul sentiero la stessa erba del resto del terreno, solo un po' più
+  corta**. Fatto: larghezza fra circa 1,2 e 2,8 m, ogni 45 m circa un ramo che si stacca, si allontana 4-8 m e rientra
+  dopo 20-38 m, erba del prato alta la metà al centro del sentiero; restano la terra sabbia sotto e i sassolini ai lati.
+  Non visto in gioco (stava giocando). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

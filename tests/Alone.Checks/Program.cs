@@ -22,7 +22,7 @@ var checks = new List<(string Name, Action Run)>
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
-    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; largo, il bordo sfuma con sassi e ciuffi; sassi sparsi ovunque", Checks.FootpathIsLaid),
+    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -383,15 +383,37 @@ static class Checks
         var middle = trail.Points[trail.Points.Count / 2];
         var next = trail.Points[trail.Points.Count / 2 + 1];
         var across = Vector2.Normalize(new Vector2(-(next - middle).Y, (next - middle).X));
-        Require(trail.Wear(middle.X, middle.Y) > 0.9f, "il centro del sentiero non è consumato");
-        var aside = middle + across * 8f;
-        Require(trail.Wear(aside.X, aside.Y) == 0f && trail.Distance(aside.X, aside.Y) > 3f, "a otto metri dal sentiero il terreno è consumato");
+        Require(trail.Bare(middle.X, middle.Y) > 0.9f && trail.Wear(middle.X, middle.Y) > 0.9f, "il centro del sentiero non è sentiero");
         Require(trail.Wear(start.X + 500f, start.Y + 500f) == 0f, "lontano dal sentiero il terreno è consumato");
-        // Wide, and past its bare edge a border that fades out: coloured, not bare, thinner outward.
-        Require(trail.Bare(middle.X + across.X * 1f, middle.Y + across.Y * 1f) > 0.9f, "il sentiero è stretto");
-        var faded = middle + across * 2.8f;
-        Require(trail.Wear(faded.X, faded.Y) > 0f && trail.Bare(faded.X, faded.Y) == 0f && trail.Border(faded.X, faded.Y) > 0f, "il bordo del sentiero non sfuma");
-        Require(trail.Border(middle.X, middle.Y) == 0f && trail.Border(aside.X, aside.Y) == 0f, "bordo in mezzo al sentiero o lontano da esso");
+        // Its width changes along it; past its edge the earth's colour fades out (somewhere it is
+        // coloured but no longer path), and a few metres from any of its lines nothing is left.
+        var widths = new List<float>();
+        bool fades = false;
+        for (int i = 8; i < trail.Points.Count - 8; i += 6)
+        {
+            var p0 = trail.Points[i];
+            var way = Vector2.Normalize(trail.Points[i + 1] - p0);
+            var side = new Vector2(-way.Y, way.X);
+            float w = 0f;
+            while (trail.Bare(p0.X + side.X * w, p0.Y + side.Y * w) > 0.5f && w < 5f) w += 0.05f;
+            widths.Add(w);
+            for (float d = 0f; d < 4f; d += 0.1f)
+            {
+                var q = p0 + side * d;
+                if (trail.Wear(q.X, q.Y) > 0f && trail.Bare(q.X, q.Y) == 0f && trail.Border(q.X, q.Y) > 0f) fades = true;
+                if (trail.Distance(q.X, q.Y) > 4f) Require(trail.Wear(q.X, q.Y) == 0f, $"a quattro metri dal sentiero il terreno è consumato, a {q}");
+            }
+        }
+        Require(widths.Min() < 0.8f && widths.Max() > 1.2f && widths.Max() < 2f, $"metà larghezza fra {widths.Min()} e {widths.Max()} m: troppo regolare o troppo largo");
+        Require(fades, "il colore del sentiero non sfuma oltre il bordo");
+        // Forks that join again: branches start and end on the main path and bow out between.
+        Require(trail.Strands.Count >= 3, $"solo {trail.Strands.Count - 1} biforcazioni");
+        foreach (var branch in trail.Strands.Skip(1))
+        {
+            float main(Vector2 q) => trail.Points.Min(m => Vector2.Distance(m, q));
+            Require(main(branch[0]) < 0.5f && main(branch[^1]) < 0.5f, "una biforcazione non parte o non torna sul sentiero");
+            Require(main(branch[branch.Count / 2]) > 3f, "una biforcazione non si allontana dal sentiero");
+        }
         // Loose stones, from the seed, all over the land and not only along the path: none in the
         // water, none on its trodden middle, sitting on the ground; a few on its edges.
         var stones = new Stones(terrain, trail, 1337, 10);
@@ -406,7 +428,7 @@ static class Checks
             {
                 float d = trail.Distance(st.At.X, st.At.Z);
                 if (d > 20f) far++;
-                if (d > 1f && d < 6f) edge++;
+                if (d > 0.8f && d < 4f) edge++;
                 Require(st.Variant >= 0 && st.Variant < 10 && trail.Bare(st.At.X, st.At.Z) <= 0.5f, $"un sasso sul sentiero a {st.At}");
                 Require(terrain.Height(st.At.X, st.At.Z) > TerrainField.WaterLevel, $"un sasso in acqua a {st.At}");
                 Near(st.At.Y, terrain.Height(st.At.X, st.At.Z), st.Scale.Y, "un sasso non poggia sul terreno");
