@@ -99,8 +99,9 @@ public static class GroundMaterials
     {
         float patch = GrassNoise(x * 0.012f, z * 0.012f, 11u) * 0.75f + GrassNoise(x * 0.04f, z * 0.04f, 12u) * 0.25f;
         float shade = GrassNoise(x * 0.09f, z * 0.09f, 13u);
-        // Hay dominates, with green meadows as the second most common colour.
-        var c = Vector3.Lerp(new Vector3(0.46f, 0.40f, 0.32f), new Vector3(0.29f, 0.35f, 0.23f), SmoothStep(0.56f, 0.66f, patch));
+        // Green meadows about 60% of the land, drier hay the other 40% (the user's choice of 16
+        // October 2026; until then hay was most of it, green about 28%).
+        var c = Vector3.Lerp(new Vector3(0.46f, 0.40f, 0.32f), new Vector3(0.29f, 0.35f, 0.23f), SmoothStep(0.40f, 0.50f, patch));
         var (island, pick) = GrassAccent(x, z, patch);
         var accent = pick < 0.4f ? new Vector3(0.34f, 0.22f, 0.54f)
             : pick < 0.6f ? new Vector3(0.56f, 0.20f, 0.46f)
