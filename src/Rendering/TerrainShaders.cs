@@ -454,7 +454,7 @@ public static class TerrainShaders
         uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
         uniform vec2 uTrailOrigin;   // the map's corner (world xz)
         uniform vec2 uTrailSize;     // and how much it covers (metres)
-        const float TrailDark = 0.55; // (how dark the path's ground is, against the land's)
+        const vec3 TrailDark = vec3(0.74, 0.62, 0.50); // (the path's ground against the land's: darker and warmer, earth rather than shadow)
 
         out vec4 FragColor;
 
@@ -542,9 +542,9 @@ public static class TerrainShaders
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
                 float worn = texture(uTrail, trailUv).r;
-                // Far away it dissolves a little into the land, unevenly (by the mid noise's patches).
-                float far = mix(1.0, 0.25 + 0.45 * mid, smoothstep(35.0, 140.0, dist));
-                if (worn > 0.0) albedo *= mix(1.0, TrailDark, smoothstep(0.0, 0.8, worn) * far);
+                // Far away it dissolves into the land (a dark line there looked like a shadow).
+                float far = mix(1.0, 0.2, smoothstep(12.0, 70.0, dist));
+                if (worn > 0.0) albedo *= mix(vec3(1.0), TrailDark, smoothstep(0.0, 1.0, worn) * far);
             }
             return albedo * (0.75 + 0.5 * fine);
         }

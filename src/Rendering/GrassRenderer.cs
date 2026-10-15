@@ -35,7 +35,7 @@ public sealed unsafe class GrassRenderer : IDisposable
     // The verge's tufts (Verge): candidate places a square metre, a clump's spread, the short
     // tufts' and the tall ones' heights, and the share of tall clumps.
     private const float VergeClumpsPerSquareMetre = 1.6f, VergeClumpRadius = 0.22f;
-    private const float VergeShortMin = 0.18f, VergeShortMax = 0.45f, VergeTallMin = 1.1f, VergeTallMax = 1.7f, VergeTallChance = 0.15f;
+    private const float VergeShortMin = 0.25f, VergeShortMax = 0.55f, VergeTallMin = 1.0f, VergeTallMax = 1.5f, VergeTallChance = 0.2f;
     // The marker tufts (Markers): how many tufts crowd in one, over what spread, how tall.
     private const int MarkerTuftsMin = 5, MarkerTuftsMax = 8;
     private const float MarkerRadius = 0.35f, MarkerMin = 1.2f, MarkerMax = 1.8f;
@@ -507,8 +507,11 @@ public sealed unsafe class GrassRenderer : IDisposable
                     int bladeCount = tall ? MaxTuft : MinTuft + 2 + random.Next(MaxTuft - MinTuft - 1);
                     float variety = random.NextSingle(), flexibility = 0.55f + 0.45f * random.NextSingle();
                     float thinning = random.NextSingle(), spin = random.NextSingle() * MathF.Tau;
+                    // Full grown where any grass grows (the path's fade shortens the meadow round them,
+                    // so they stand out and frame it), none on the bare middle.
                     var state = GrowthState?.Invoke(root.X, root.Z) ?? (Growth: 1f, Rate: 0f);
                     bool gone = state.Growth <= 0f && state.Rate <= 0f;
+                    state = (1f, 0f);
                     float elapsed = (Environment.TickCount64 - builtAt) / 1000f;
                     for (int k = 0; k < bladeCount; k++)
                     {

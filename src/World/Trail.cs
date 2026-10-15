@@ -15,11 +15,11 @@ public sealed class Trail
 {
     public const float Step = 1.5f;      // metres between the points of the line
     public const float Length = 260f;    // the most it runs
-    private const float HalfWidth = 0.8f, WidthWander = 0.25f; // (metres: half its width, and how much that changes along it)
+    private const float HalfWidth = 1.2f, WidthWander = 0.25f; // (metres: half its width, and how much that changes along it)
     private const float Fray = 0.3f;     // (how far the ragged edge strays in and out)
     // Past the worn edge the path fades into the land over FadeWidth metres, from FadeStart of wear
     // to none (asked for on 15 October 2026: wider, but only fading from the old edge outward).
-    private const float FadeWidth = 1.8f, FadeStart = 0.5f;
+    private const float FadeWidth = 2.5f, FadeStart = 0.5f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
     private const float CellSize = 8f;   // (the grid that finds the stretches near a point)
@@ -72,14 +72,14 @@ public sealed class Trail
             if (Hash(k, 2, seed + 51) > MarkerChance) continue;
             var (at, across) = PointAt(along);
             float side = Hash(k, 3, seed + 51) < 0.5f ? -1f : 1f;
-            markers.Add(at + across * side * (HalfAt(along) + 0.45f + 0.4f * Hash(k, 4, seed + 51)));
+            markers.Add(at + across * side * (HalfAt(along) + 0.25f + 0.35f * Hash(k, 4, seed + 51)));
         }
         Markers = markers;
     }
 
     // Tall, thick tufts along the path now and then, to mark it out (asked for on 15 October 2026:
     // "qualche ciuffo evidente per segnarlo"), every MarkerEvery metres in MarkerChance of the places.
-    private const float MarkerEvery = 7f, MarkerChance = 0.7f;
+    private const float MarkerEvery = 6f, MarkerChance = 0.75f;
 
     /// <summary>Where the marker tufts stand (the middle of each).</summary>
     public IReadOnlyList<Vector2> Markers { get; }

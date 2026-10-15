@@ -399,6 +399,12 @@ non si ricava dal codice.
   Poi: **in lontananza il sentiero deve un po' dissolversi**, **sfumatura più larga** e **qualche ciuffo evidente per
   segnarlo**. Fatto: oltre i 35 m lo scuro cala a macchie fino a 140 m, sfumatura di 1,8 m, ogni 7 m circa (70% dei
   posti) un ciuffo alto e folto (1,2-1,8 m) su un lato o sull'altro; numeri miei. Da giudicare.
+  Giudizio: **"hai solo aggiunto regressioni"**: voleva il sentiero **più largo** (non solo la sfumatura), **meno
+  evidente in lontananza** e più sfumato all'esterno; "in lontananza somiglia ad un'ombra nera e questo non va bene";
+  "i ciuffi d'erba e i sassi a fare da cornice al sentiero sono inesistenti". Regola: **se una richiesta non è chiara,
+  fare domande**. Rifatto: larghezza 2,4 m (era 1,6), scuro caldo color terra invece che grigio, in lontananza quasi
+  sparisce (da 12 a 70 m), sfumatura di 2,5 m, ciuffi di cornice sempre a piena altezza sull'erba accorciata della
+  sfumatura, sassi più grandi e fitti proprio sul bordo. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

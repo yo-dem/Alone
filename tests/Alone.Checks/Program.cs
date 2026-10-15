@@ -384,8 +384,8 @@ static class Checks
         var next = trail.Points[trail.Points.Count / 2 + 1];
         var across = Vector2.Normalize(new Vector2(-(next - middle).Y, (next - middle).X));
         Require(trail.Wear(middle.X, middle.Y) > 0.9f, "il centro del sentiero non è consumato");
-        var aside = middle + across * 4f;
-        Require(trail.Wear(aside.X, aside.Y) == 0f && trail.Distance(aside.X, aside.Y) > 3f, "a quattro metri dal sentiero il terreno è consumato");
+        var aside = middle + across * 6f;
+        Require(trail.Wear(aside.X, aside.Y) == 0f && trail.Distance(aside.X, aside.Y) > 3f, "a sei metri dal sentiero il terreno è consumato");
         Require(trail.Wear(start.X + 500f, start.Y + 500f) == 0f, "lontano dal sentiero il terreno è consumato");
         // Tufts beside it: thick by the edge, none on its middle, none far away.
         float verge = 0f;
@@ -396,11 +396,11 @@ static class Checks
             Require(trail.Wear(p0.X, p0.Y) < 0.9f || trail.Verge(p0.X, p0.Y) == 0f, $"ciuffi in mezzo al sentiero a {p0}");
         }
         Require(verge > 0.3f, $"accanto al sentiero i ciuffi sono radi ({verge})");
-        Require(trail.Verge(aside.X + across.X * 2f, aside.Y + across.Y * 2f) == 0f, "ciuffi a sei metri dal sentiero");
+        Require(trail.Verge(aside.X + across.X * 2f, aside.Y + across.Y * 2f) == 0f, "ciuffi a otto metri dal sentiero");
         // Marker tufts now and then, just off its worn middle.
         Require(trail.Markers.Count > 15, $"solo {trail.Markers.Count} ciuffi a segnare il sentiero");
         foreach (var m in trail.Markers)
-            Require(trail.Wear(m.X, m.Y) < 0.6f && trail.Distance(m.X, m.Y) < 3f, $"un ciuffo segnavia fuori posto a {m}");
+            Require(trail.Wear(m.X, m.Y) < 0.6f && trail.Distance(m.X, m.Y) < 3.5f, $"un ciuffo segnavia fuori posto a {m}");
         // Loose stones, from the seed, all over the land and not only along the path: none in the
         // water, none on its trodden middle, sitting on the ground; a few on its edges.
         var stones = new Stones(terrain, trail, 1337, 10);
@@ -416,7 +416,7 @@ static class Checks
                 float d = trail.Distance(st.At.X, st.At.Z);
                 if (d > 20f) far++;
                 if (d < 2f) edge++;
-                Require(st.Variant >= 0 && st.Variant < 10 && trail.Wear(st.At.X, st.At.Z) < 0.65f, $"un sasso sul sentiero a {st.At}");
+                Require(st.Variant >= 0 && st.Variant < 10 && trail.Distance(st.At.X, st.At.Z) > 0.9f, $"un sasso sul sentiero a {st.At}");
                 Require(terrain.Height(st.At.X, st.At.Z) > TerrainField.WaterLevel, $"un sasso in acqua a {st.At}");
                 Near(st.At.Y, terrain.Height(st.At.X, st.At.Z), st.Scale.Y, "un sasso non poggia sul terreno");
             }

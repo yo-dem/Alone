@@ -14,7 +14,7 @@ public sealed class Stones
     public const float CellSize = 48f;
     private const float ClustersInCell = 2.2f;   // (on average)
     private const float BigChance = 0.12f;       // (of a cluster's first stone being a big one)
-    private const float EdgeEvery = 2.2f, EdgeChance = 0.25f; // (metres along the path; share of places with a stone on each side)
+    private const float EdgeEvery = 1.3f, EdgeChance = 0.45f; // (metres along the path; share of places with a stone on each side)
 
     /// <summary>A stone: which model, where (its middle, about on the ground: half of it is sunk), turned, tilted, how big each way (metres across), how light its colour.</summary>
     public readonly record struct Stone(int Variant, Vector3 At, float Yaw, float Tilt, Vector3 Scale, float Shade);
@@ -47,9 +47,9 @@ public sealed class Stones
                 float R(int k) => Hash(key, k, _seed + 41);
                 if (R(0) > EdgeChance) continue;
                 var at = Vector2.Lerp(a, b, (next - along) / MathF.Max(length, 1e-4f)) + way * (R(1) - 0.5f) * EdgeEvery
-                       + across * (side == 0 ? -1f : 1f) * (0.7f + R(2) * 0.7f);
-                float size = 0.1f + 0.2f * R(3) * R(3);
-                if (Place(at, size, R(4), R(5), R(6), R(7)) is not { } stone || trail.Wear(at.X, at.Y) > 0.6f) continue;
+                       + across * (side == 0 ? -1f : 1f) * (1.05f + R(2) * 0.75f);
+                float size = 0.18f + 0.3f * R(3) * R(3);
+                if (Place(at, size, R(4), R(5), R(6), R(7)) is not { } stone || trail.Wear(at.X, at.Y) > 0.9f) continue;
                 var cell = (Cell(at.X), Cell(at.Y));
                 if (!_edges.TryGetValue(cell, out var list)) _edges[cell] = list = new List<Stone>();
                 list.Add(stone);
