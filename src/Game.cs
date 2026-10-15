@@ -249,6 +249,7 @@ public sealed partial class Game : IDisposable
     private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
     private Trail _path = null!; // (the footpath; _trail is the player's footprints in the grass)
     private TrailMap _trailMap = null!;
+    private StoneRenderer _stones = null!; // (loose stones about the land)
     private const float TrailAhead = 4f;      // (metres before the start where the path begins)
     private const float TrailBare = 0.55f;    // (how worn the ground is where no grass is left)
     private const float TrailTreeClear = 2.5f; // (how far from the path's line no tree or bush stands)
@@ -579,6 +580,7 @@ public sealed partial class Game : IDisposable
         var start = _spawn ??= FindSpawn();
         _path = Trail.Lay(_terrainField, start + new Vector2(TrailAhead, 0f), 0f, _save.Seed);
         _trailMap = new TrailMap(_gl, _path);
+        _stones = new StoneRenderer(_gl, new Stones(_terrainField, _path, _save.Seed, StoneRenderer.VariantCount));
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, _save.Seed);
@@ -826,6 +828,7 @@ public sealed partial class Game : IDisposable
         _terrain.Update(_player.Eye);
         _trees.Update(_treeField, _player.Eye);
         _grass.Update(_player.Eye);
+        _stones.Update(_player.Eye);
         _creatures.Update(_player.Position, _dayCycle.Sample(), dt);
         _creatureRenderer.Update(_creatures);
         if (KraftOn) _chickens.Update(_player.Position, dt);
@@ -1242,6 +1245,7 @@ public sealed partial class Game : IDisposable
         _blockRenderer.Dispose();
         _cubes.Dispose();
         _trailMap.Dispose();
+        _stones.Dispose();
         _save.Seed = seed;
         _save.World = null;
         _vitals.Reset();
@@ -1338,6 +1342,7 @@ public sealed partial class Game : IDisposable
         _terrainShader?.Dispose();
         _groundHay?.Dispose();
         _trailMap?.Dispose();
+        _stones?.Dispose();
         _objectShader?.Dispose();
         _blockShader?.Dispose();
         _blockAtlas?.Dispose();

@@ -22,7 +22,7 @@ var checks = new List<(string Name, Action Run)>
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
-    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori", Checks.FootpathIsLaid),
+    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; sassi sparsi ovunque, qualcuno ai bordi", Checks.FootpathIsLaid),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -387,6 +387,27 @@ static class Checks
         var aside = middle + across * 4f;
         Require(trail.Wear(aside.X, aside.Y) == 0f && trail.Distance(aside.X, aside.Y) > 3f, "a quattro metri dal sentiero il terreno è consumato");
         Require(trail.Wear(start.X + 500f, start.Y + 500f) == 0f, "lontano dal sentiero il terreno è consumato");
+        // Loose stones, from the seed, all over the land and not only along the path: none in the
+        // water, none on its trodden middle, sitting on the ground; a few on its edges.
+        var stones = new Stones(terrain, trail, 1337, 10);
+        var stonesAgain = new Stones(new TerrainField(1337), again, 1337, 10);
+        int cx = Stones.Cell(start.X), cz = Stones.Cell(start.Y), far = 0, edge = 0;
+        for (int z = cz - 4; z <= cz + 4; z++)
+        for (int x = cx - 4; x <= cx + 4; x++)
+        {
+            var cell = stones.In(x, z);
+            Require(cell.SequenceEqual(stonesAgain.In(x, z)), "lo stesso seme non dà gli stessi sassi");
+            foreach (var st in cell)
+            {
+                float d = trail.Distance(st.At.X, st.At.Z);
+                if (d > 20f) far++;
+                if (d < 2f) edge++;
+                Require(st.Variant >= 0 && st.Variant < 10 && trail.Wear(st.At.X, st.At.Z) < 0.65f, $"un sasso sul sentiero a {st.At}");
+                Require(terrain.Height(st.At.X, st.At.Z) > TerrainField.WaterLevel, $"un sasso in acqua a {st.At}");
+                Near(st.At.Y, terrain.Height(st.At.X, st.At.Z), st.Scale.Y, "un sasso non poggia sul terreno");
+            }
+        }
+        Require(far > 60 && edge > 10, $"sassi lontano dal sentiero {far}, sui suoi bordi {edge}");
         // No winding back on itself: no two stretches far apart along it come close.
         for (int i = 0; i < trail.Points.Count; i += 4)
         for (int j = i + 40; j < trail.Points.Count; j += 4)

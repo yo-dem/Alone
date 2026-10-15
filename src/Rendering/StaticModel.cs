@@ -13,7 +13,6 @@ namespace Alone.Rendering;
 /// </summary>
 public sealed unsafe class StaticModel : IDisposable
 {
-    private const int Stride = 10;
     private readonly GL _gl;
     private readonly uint _vao, _vbo;
     private readonly int _count;
@@ -21,6 +20,25 @@ public sealed unsafe class StaticModel : IDisposable
     public StaticModel(GL gl, string file, string? glow = null)
     {
         _gl = gl;
+        var vertices = ReadVertices(file, glow);
+        _count = vertices.Count / Stride;
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        for (int i = 0; i < vertices.Count; i += Stride)
+        {
+            var at = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
+            (low, high) = (Vector3.Min(low, at), Vector3.Max(high, at));
+        }
+        Bounds = (low, high);
+        (_vao, _vbo) = Upload(gl, vertices);
+    }
+
+    /// <summary>
+    /// A model's triangles in the object layout (position, normal, colour, glow: <see cref="Stride"/>
+    /// floats a vertex), its colours read from the pack's picture, for whoever wants to place copies
+    /// of it in one mesh (<see cref="StoneRenderer"/>).
+    /// </summary>
+    public static List<float> ReadVertices(string file, string? glow = null)
+    {
         string directory = Path.GetDirectoryName(file)!;
         using var document = JsonDocument.Parse(File.ReadAllBytes(file));
         var root = document.RootElement;
@@ -69,18 +87,17 @@ public sealed unsafe class StaticModel : IDisposable
                 }
             }
         }
-        _count = vertices.Count / Stride;
-        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
-        for (int i = 0; i < vertices.Count; i += Stride)
-        {
-            var at = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
-            (low, high) = (Vector3.Min(low, at), Vector3.Max(high, at));
-        }
-        Bounds = (low, high);
-        _vao = gl.GenVertexArray();
-        _vbo = gl.GenBuffer();
-        gl.BindVertexArray(_vao);
-        gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        return vertices;
+    }
+
+    public const int Stride = 10;
+
+    /// <summary>Vertices in the object layout into a new vertex array (and its buffer).</summary>
+    public static (uint Vao, uint Vbo) Upload(GL gl, List<float> vertices)
+    {
+        uint vao = gl.GenVertexArray(), vbo = gl.GenBuffer();
+        gl.BindVertexArray(vao);
+        gl.BindBuffer(BufferTargetARB.ArrayBuffer, vbo);
         var data = vertices.ToArray();
         fixed (float* p = data) gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
         for (uint attribute = 0; attribute < 4; attribute++)
@@ -90,6 +107,7 @@ public sealed unsafe class StaticModel : IDisposable
             gl.EnableVertexAttribArray(attribute);
         }
         gl.BindVertexArray(0);
+        return (vao, vbo);
     }
 
     /// <summary>The model's box (its own units).</summary>

@@ -35,6 +35,11 @@ non si ricava dal codice.
   `ALONE_SAVE=none ALONE_CHECK=groundmap dotnet bin/Debug/net10.0/Alone.dll`.
 - Lanciare il gioco sempre con un limite di tempo, così un blocco non resta appeso:
   `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16 perl -e 'alarm 50; exec @ARGV' dotnet bin/Debug/net10.0/Alone.dll`
+- **Un solo avvio del gioco per ogni modifica** (regola del 15 ottobre 2026: "ho dovuto chiudere tutto a
+  causa dei tuoi continui avvii del gioco"). Per verificare una modifica si lancia il gioco una volta sola
+  (uno screenshot, o una misura che raccolga tutto in quel lancio); un secondo avvio va chiesto all'utente
+  prima, e comunque evitato. Per il resto bastano `dotnet build` e le verifiche headless. Questa regola
+  prevale sui confronti prima/dopo con più lanci descritti sotto.
 - **Le prestazioni sono il centro di ogni verifica** (ribadito il 6 ottobre 2026). Ogni modifica
   va confrontata prima/dopo in Release sulle stesse viste (partenza, bosco, lago, riva, menu), con
   il commit precedente compilato in un `git worktree` a parte, e i numeri riportati all'utente.
@@ -377,6 +382,15 @@ non si ricava dal codice.
   sentiero... vicino allo spawn point. Devo capire se mi piace un'idea che ho in mente": fatto un sentiero di terra
   battuta che parte 4 m davanti alla partenza e serpeggia per circa 260 m fino al bosco (larghezza, colore e
   sassolini scelti da me). Da giudicare: chiedergli qual è l'idea prima di estenderlo.
+  Giudizio: **"non mi piace il sentiero... i sassolini sono palesemente finti"** (via i sassolini dipinti, non
+  riproporli). Fra le sue due strade (texture realistica, oppure cespugli ai lati e sassi 3D da pacchetti liberi) ha
+  scelto, fra tre mie proposte, il **KayKit Forest Nature Pack** (CC0): cespugli tondi tinti d'oliva col colore del
+  prato e sassi tondi grigio-lilla ai lati; tolti i cespugli a cubi del pacchetto (scelta mia). Da giudicare.
+  Giudizio: **"fai un sentiero serio... senza erba nuova che non ho mai chiesto. Mi ero limitato a chiedere qualche
+  sasso e una texture realistica"**; i sassi "sembra esistano solo nel sentiero", **cespugli non richiesti** (via:
+  non aggiungere cose non chieste), la texture "sembra cioccolata". Rifatto: foto vera di un sentiero sassoso
+  (Poly Haven "Rocky Trail", CC0) e sassi sparsi a gruppetti in tutto il mondo, pochi anche ai bordi del sentiero.
+  Ho inteso "erba nuova" come i cespugli verdi. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

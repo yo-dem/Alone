@@ -162,6 +162,7 @@ public sealed partial class Game
             _cat.DrawShadow(_shadowMap.LightViewProjection, CatFeet, _catHeading);
             HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(CatFeet));
             if (LanternShown) _lantern.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), LanternPlaced(CatFeet));
+            _stones.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
             foreach (var (herds, model) in Herds)
             {
                 if (herds.All.Count == 0) continue;
@@ -205,6 +206,12 @@ public sealed partial class Game
                 _treeShader.Set("uSpring", v >= 0 && v != TreeModels.VariantOf(TreeModels.Decoration.Reeds) ? 1f : 0f);
             });
 
+        // The loose stones, before the grass and the terrain for the same reason as the trees.
+        SetWorldUniforms(_objectShader, view * projection, eye, atmosphere, time);
+        _objectShader.Set("uGlass", 0f);
+        _objectShader.Set("uSnowless", 0f);
+        if (On("stones")) _stones.Draw(_objectShader, eye, float.PositiveInfinity);
+
         // Grass blades are seen from both sides.
         _profiler.Section("erba");
         SetWorldUniforms(_grassShader, view * projection, eye, atmosphere, time);
@@ -221,6 +228,8 @@ public sealed partial class Game
         _terrainShader.Set("uTrail", TrailMap.Unit);
         _terrainShader.Set("uTrailOrigin", _trailMap.Origin);
         _terrainShader.Set("uTrailSize", _trailMap.Size);
+        _terrainShader.Set("uTrailGround", TrailMap.GroundUnit);
+        _terrainShader.Set("uTrailGroundMetres", TrailMap.GroundMetres);
         _trailMap.Bind();
         if (On("terrain")) _terrain.Draw(view * projection);
 
