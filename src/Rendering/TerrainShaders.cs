@@ -454,7 +454,7 @@ public static class TerrainShaders
         uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
         uniform vec2 uTrailOrigin;   // the map's corner (world xz)
         uniform vec2 uTrailSize;     // and how much it covers (metres)
-        const vec3 TrailDirt = vec3(0.80, 0.70, 0.56); // (the path's dusty earth, lighter than the land; a darkened ground looked like a shadow)
+        const vec3 TrailDirt = vec3(0.62, 0.52, 0.40); // (the path's dusty earth, lighter than the land; a darkened ground looked like a shadow)
 
         out vec4 FragColor;
 
