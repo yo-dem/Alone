@@ -15,12 +15,13 @@ public sealed class Trail
 {
     public const float Step = 1.5f;      // metres between the points of the line
     public const float Length = 260f;    // the most it runs
-    private const float HalfWidth = 3.5f, WidthWander = 0.6f; // (metres: half its width, and how much that changes along it)
-    private const float Fray = 0.5f;     // (how far the ragged edge strays in and out)
-    // Past the worn edge the path fades into the land over FadeWidth metres (the border): the
-    // ground's colour from FadeStart of wear to none, the meadow thinned out less and less, and
-    // stones and darker tufts scattered in it, fewer and fewer (asked for on 15 October 2026).
-    private const float FadeWidth = 3f, FadeStart = 0.5f;
+    private const float HalfWidth = 1.8f, WidthWander = 0.4f; // (metres: half its width, and how much that changes along it)
+    private const float Fray = 0.35f;     // (how far the ragged edge strays in and out)
+    // Past the worn edge the path fades into the land over about FadeWidth metres (the border,
+    // wider and narrower by broad patches): the ground's colour from FadeStart of wear to none, the
+    // meadow coming back ragged (missing, then sparse and short, then whole), and small tufts and
+    // stones scattered on the earth (the user's reference: a dirt track in Far Cry 5).
+    private const float FadeWidth = 2.5f, FadeStart = 0.75f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
     private const float CellSize = 8f;   // (the grid that finds the stretches near a point)
@@ -144,9 +145,7 @@ public sealed class Trail
 
     /// <summary>Whether the meadow's tuft rooted at (x, z) is missing: more of them toward the path's edge.</summary>
     public bool Thinned(float x, float z) =>
-        Hash((int)MathF.Floor(x * 4f), (int)MathF.Floor(z * 4f), _seed + 61) < Border(x, z) * MeadowThinned;
-
-    private const float MeadowThinned = 0.85f; // (the share of the meadow missing at the path's edge)
+        Hash((int)MathF.Floor(x * 4f), (int)MathF.Floor(z * 4f), _seed + 61) < MathF.Pow(Border(x, z), 0.6f);
 
     private (float Bare, float Border) BareAndBorder(float x, float z)
     {
@@ -156,7 +155,8 @@ public sealed class Trail
         float ragged = distance + Fray * (Noise2(x * 0.7f, z * 0.7f, _seed + 11) * 2f - 1f);
         float edge = half + 0.2f;
         // (The border shrinks with the tapering ends, so they leave no smudge.)
-        float border = Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + FadeWidth, edge, ragged);
+        float width = FadeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 17));
+        float border = Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + width, edge, ragged);
         return (Smooth(edge, half - 0.4f, ragged), border);
     }
 

@@ -454,7 +454,7 @@ public static class TerrainShaders
         uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
         uniform vec2 uTrailOrigin;   // the map's corner (world xz)
         uniform vec2 uTrailSize;     // and how much it covers (metres)
-        const vec3 TrailDark = vec3(0.74, 0.62, 0.50); // (the path's ground against the land's: darker and warmer, earth rather than shadow)
+        const vec3 TrailDirt = vec3(0.80, 0.70, 0.56); // (the path's dusty earth, lighter than the land; a darkened ground looked like a shadow)
 
         out vec4 FragColor;
 
@@ -547,7 +547,7 @@ public static class TerrainShaders
                 if (worn > 0.0)
                 {
                     float onPath = smoothstep(0.0, 1.0, worn);
-                    albedo *= mix(vec3(1.0), TrailDark, onPath * far);
+                    albedo = mix(albedo, TrailDirt * (0.9 + 0.2 * mid), onPath * far);
                     // A stronger weave of trodden fibres on the path, kept farther than the land's.
                     float weave = texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 255.0 / 128.0 - 1.0;
                     albedo *= 1.0 + weave * 0.7 * onPath * (1.0 - smoothstep(40.0, 110.0, dist));

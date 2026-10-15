@@ -414,6 +414,11 @@ non si ricava dal codice.
   sfumano anch'essi; "se ti viene complesso fare un sentiero scuro fallo chiaro, l'importante è che sia **visibile e
   ben tramato**". Fatto: largo circa 7 m, bordo di 3 m per lato dove il prato si dirada (non si accorcia) e compaiono
   sassi e ciuffi scuri sempre più radi, trama di fibre più marcata, in lontananza resta visibile. Da giudicare.
+  Giudizio: **"è sfumato per niente, finisce improvviso come tutti gli altri. È enorme e non ci sono i ciuffi che ho
+  chiesto"**; riferimento suo: **uno sterrato di Far Cry 5** (terra chiara polverosa larga 3-4 m, il prato che si
+  riprende i bordi in modo irregolare, ciuffetti sulla terra). Rifatto su quel modello: terra chiara larga circa 3,5 m,
+  bordo di circa 2,5 m (variabile a macchie) dove il prato torna a poco a poco (prima pochi ciuffi bassi, poi più fitti
+  e alti), con ciuffetti addensati e qualcuno alto e sassolini sulla terra. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

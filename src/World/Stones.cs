@@ -50,7 +50,7 @@ public sealed class Stones
                 float border = trail.Border(at.X, at.Y);
                 if (R(0) > border * BorderStones) continue;
                 // Mostly small, now and then a bigger one.
-                float size = R(3) < 0.1f ? 0.45f + 0.25f * R(4) : 0.12f + 0.3f * R(4) * R(4);
+                float size = R(3) < 0.1f ? 0.3f + 0.2f * R(4) : 0.08f + 0.22f * R(4) * R(4);
                 if (Place(at, size, R(5), R(6), R(7), R(8)) is not { } stone || trail.Bare(at.X, at.Y) > 0.5f) continue;
                 var cell = (Cell(at.X), Cell(at.Y));
                 if (!_edges.TryGetValue(cell, out var list)) _edges[cell] = list = new List<Stone>();
@@ -61,7 +61,7 @@ public sealed class Stones
 
     // The border's stones: a candidate every BorderEvery metres of path on each side, BorderNear to
     // BorderNear + BorderFar metres from its line, kept in BorderStones of the places at the edge.
-    private const float BorderEvery = 0.5f, BorderNear = 2.5f, BorderFar = 6f, BorderStones = 0.6f;
+    private const float BorderEvery = 0.5f, BorderNear = 1.2f, BorderFar = 3.5f, BorderStones = 0.5f;
 
     public static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 

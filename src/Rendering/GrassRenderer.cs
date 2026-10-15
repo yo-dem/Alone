@@ -35,10 +35,10 @@ public sealed unsafe class GrassRenderer : IDisposable
     // The tufts in the footpath's border (Border): candidate places a square metre, a clump's
     // tufts and spread, the short tufts' heights, the share and height of tall ones, how much
     // darker than the meadow.
-    private const float BorderClumpsPerSquareMetre = 1.2f, BorderClumpRadius = 0.3f;
-    private const int BorderTuftsMin = 2, BorderTuftsMax = 6;
-    private const float BorderMin = 0.3f, BorderMax = 0.75f, BorderTallChance = 0.2f, BorderTallMin = 0.9f, BorderTallMax = 1.4f;
-    private static readonly Vector3 BorderDark = new(0.62f, 0.6f, 0.52f);
+    private const float BorderClumpsPerSquareMetre = 2f, BorderClumpRadius = 0.18f;
+    private const int BorderTuftsMin = 3, BorderTuftsMax = 7;
+    private const float BorderMin = 0.15f, BorderMax = 0.4f, BorderTallChance = 0.15f, BorderTallMin = 0.8f, BorderTallMax = 1.3f;
+    private static readonly Vector3 BorderDark = new(0.8f, 0.78f, 0.7f);
     private const int FloatsPerBlade = 15;
     private const int UploadsPerFrame = 4;
     // Immutable, shared noise makes complementary species gather in irregular patches.
@@ -478,7 +478,8 @@ public sealed unsafe class GrassRenderer : IDisposable
                 float lx = random.NextSingle() * TileSize, lz = random.NextSingle() * TileSize;
                 float keep = random.NextSingle(), tallRoll = random.NextSingle(), crowd = random.NextSingle();
                 float thick = border(x0 + lx, z0 + lz);
-                if (keep >= thick * thick) continue;
+                // Most where the earth still shows between the returning meadow (the middle of the border).
+                if (keep >= 4f * thick * (1f - thick) * 0.8f) continue;
                 int i = (int)(lx / t), j = (int)(lz / t);
                 float fx = (x0 + lx) / t - 0.5f - i0, fz = (z0 + lz) / t - 0.5f - j0;
                 int ci = (int)MathF.Floor(fx), cj = (int)MathF.Floor(fz);
