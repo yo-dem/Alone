@@ -32,12 +32,12 @@ public sealed unsafe class GrassRenderer : IDisposable
     private const float ClumpRadius = 0.3f;
     // Short, spreading tufts that carpet the ground between the taller ones.
     private const float CarpetMin = 0.25f, CarpetMax = 0.5f;
-    // The tufts in the footpath's border (Border): candidate places a square metre, a clump's
-    // tufts and spread, the short tufts' heights, the share and height of tall ones, how much
-    // darker than the meadow.
-    private const float BorderClumpsPerSquareMetre = 2f, BorderClumpRadius = 0.18f;
-    private const int BorderTuftsMin = 3, BorderTuftsMax = 7;
-    private const float BorderMin = 0.15f, BorderMax = 0.4f, BorderTallChance = 0.15f, BorderTallMin = 0.8f, BorderTallMax = 1.3f;
+    // The big tufts at the sides of the footpath (Border): candidate places a square metre, a
+    // clump's tufts and spread, their heights (at least to the character's neck: the user wanted
+    // them "enormi altissimi giganteschi"), how much darker than the meadow.
+    private const float BorderClumpsPerSquareMetre = 1.2f, BorderClumpRadius = 0.35f;
+    private const int BorderTuftsMin = 4, BorderTuftsMax = 8;
+    private const float BorderMin = 1.1f, BorderMax = 1.9f;
     private static readonly Vector3 BorderDark = new(0.8f, 0.78f, 0.7f);
     private const int FloatsPerBlade = 15;
     private const int UploadsPerFrame = 4;
@@ -478,8 +478,8 @@ public sealed unsafe class GrassRenderer : IDisposable
                 float lx = random.NextSingle() * TileSize, lz = random.NextSingle() * TileSize;
                 float keep = random.NextSingle(), tallRoll = random.NextSingle(), crowd = random.NextSingle();
                 float thick = border(x0 + lx, z0 + lz);
-                // Most where the earth still shows between the returning meadow (the middle of the border).
-                if (keep >= 4f * thick * (1f - thick) * 0.8f) continue;
+                // At the sides: where the meadow comes back, not on the open earth near the path.
+                if (keep >= SmoothStep(0.15f, 0.4f, thick) * SmoothStep(0.85f, 0.6f, thick) * 0.7f) continue;
                 int i = (int)(lx / t), j = (int)(lz / t);
                 float fx = (x0 + lx) / t - 0.5f - i0, fz = (z0 + lz) / t - 0.5f - j0;
                 int ci = (int)MathF.Floor(fx), cj = (int)MathF.Floor(fz);
@@ -490,15 +490,15 @@ public sealed unsafe class GrassRenderer : IDisposable
                 if (normalY < 0.6f || y < TerrainField.WaterLevel + 1f) continue;
                 var center = new Vector3(x0 + lx, y - 0.02f, z0 + lz);
                 var color = GroundMaterials.SurfaceColor(center + new Vector3(0, 0.02f, 0), normalY) * BorderDark;
-                bool tall = tallRoll < BorderTallChance;
-                int tufts = tall ? 1 + random.Next(2) : BorderTuftsMin + (int)(crowd * (BorderTuftsMax - BorderTuftsMin + 1));
+                int tufts = BorderTuftsMin + (int)(crowd * (BorderTuftsMax - BorderTuftsMin + 1));
                 for (int q = 0; q < tufts; q++)
                 {
                     float a = random.NextSingle() * MathF.Tau, d = BorderClumpRadius * MathF.Sqrt(random.NextSingle());
                     float ox = MathF.Cos(a) * d, oz = MathF.Sin(a) * d;
                     var root = new Vector3(center.X + ox, center.Y + gx * ox + gz * oz, center.Z + oz);
-                    float tuftHeight = tall ? float.Lerp(BorderTallMin, BorderTallMax, random.NextSingle()) : float.Lerp(BorderMin, BorderMax, random.NextSingle());
-                    int bladeCount = MaxTuft;
+                    // Tallest in the middle of the clump.
+                    float tuftHeight = float.Lerp(BorderMin, BorderMax, random.NextSingle()) * (1f - 0.25f * d / BorderClumpRadius);
+                    int bladeCount = MaxTuft + 3;
                     float variety = random.NextSingle(), flexibility = 0.55f + 0.45f * random.NextSingle();
                     float thinning = random.NextSingle() * 0.4f, spin = random.NextSingle() * MathF.Tau;
                     for (int k = 0; k < bladeCount; k++)

@@ -420,6 +420,9 @@ non si ricava dal codice.
   bordo di circa 2,5 m (variabile a macchie) dove il prato torna a poco a poco (prima pochi ciuffi bassi, poi più fitti
   e alti), con ciuffetti addensati e qualcuno alto e sassolini sulla terra. Da giudicare.
   Il primo colore era "chiarissimo" (quasi bianco): scurito verso il sabbia della foto, con il suo via libera a un avvio di prova. Da giudicare.
+  Poi: **"i ciuffi bassi al centro non mi piacciono"** (via i ciuffetti sulla terra e l'erba accorciata) e **ai lati
+  ciuffi "enormi altissimi giganteschi", almeno fino al collo del personaggio**. Fatto: ciuffi folti di 1,1-1,9 m dove
+  il prato torna, ai lati della terra. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
