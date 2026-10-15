@@ -101,6 +101,8 @@ public sealed partial class Game : IDisposable
     private const int CavityWallsIn = 6, CavityWallsKeep = 5;
     private bool _lookingDown;
     private const float LookDownIn = -0.5f, LookDownOut = -0.35f; // (the player's pitch, radians)
+    private double _breakableBelowAt = double.NegativeInfinity;
+    private const float LookDownHold = 1f;
     private const float FirstViewOutSeconds = 1.4f; // (going back behind is a slower glide: in half a second it seemed a jump, the user said)
     private const float FirstViewEyes = 1.5f; // (over the feet: higher than the adventurers' eyes, 1.02, which made the view seem to shrink on going in, the user said)
     private const float FirstViewBodyGone = 0.9f; // (how far along the glide the body stops being drawn: the camera is about to enter it)
@@ -805,8 +807,12 @@ public sealed partial class Game : IDisposable
         if (_inCavity) _coveredAt = _time;
         // Looking down with something that breaks in the hand, the view goes to the eyes at once: from
         // behind, the blocks on the ground before the character were hard to strike (the user's wish,
-        // 15 October 2026). It goes back behind once the look is raised past LookDownOut.
-        _lookingDown = playing && afoot && Interaction.Breaks(_carried.Held) && _player.Pitch < (_lookingDown ? LookDownOut : LookDownIn);
+        // 15 October 2026). Only with a tool in the hand and something it can break within reach of
+        // the eyes (a block, a tree; kept LookDownHold after the last, so that breaking one does not
+        // send the view back at once); it goes back behind once the look is raised past LookDownOut.
+        bool downward = playing && afoot && _carried.Held is { } tool && Interaction.Breaks(tool) && _player.Pitch < (_lookingDown ? LookDownOut : LookDownIn);
+        if (downward && _hands.CanStrike(HandsNow(playing, eyes: true), _carried.Held!.Value)) _breakableBelowAt = _time;
+        _lookingDown = downward && _time - _breakableBelowAt < (_lookingDown ? LookDownHold : 0.001f) && _time >= _breakableBelowAt;
         bool covered = _time - _coveredAt < FirstViewHold && _time >= _coveredAt || _lookingDown || _eyesChosen && !_vitals.Dead;
         _firstView = Math.Clamp(_firstView + (covered ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
@@ -1018,8 +1024,8 @@ public sealed partial class Game : IDisposable
         return false;
     }
 
-    /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
-    private Hands HandsNow(bool playing)
+    /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/> (<paramref name="eyes"/>: as if seen through the eyes).</summary>
+    private Hands HandsNow(bool playing, bool eyes = false)
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
         Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
@@ -1028,7 +1034,7 @@ public sealed partial class Game : IDisposable
         // behind from the point the camera aims at (in the character: nothing between camera and
         // character counts), along the middle of the screen (the user's wish, 14 October 2026:
         // "anche da fuori in terza persona... devo vedere il + che si muove a seconda dello sguardo").
-        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
+        if (ThroughEyes || eyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
         // (From behind: along the middle of the screen, from the point of it abreast of the character.)
         Vector3 eye = ViewEye(), view = ViewLook(eye);
         return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
