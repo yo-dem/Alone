@@ -405,6 +405,10 @@ non si ricava dal codice.
   fare domande**. Rifatto: larghezza 2,4 m (era 1,6), scuro caldo color terra invece che grigio, in lontananza quasi
   sparisce (da 12 a 70 m), sfumatura di 2,5 m, ciuffi di cornice sempre a piena altezza sull'erba accorciata della
   sfumatura, sassi più grandi e fitti proprio sul bordo. Da giudicare.
+  Visto io dallo screenshot: l'erba accorciata su tutta la sfumatura sembrava un prato rasato. Alle mie domande ha
+  risposto: nella sfumatura **sfuma solo il colore del terreno, l'erba resta alta** fino al bordo; la cornice sono
+  **gruppi di ciuffi ogni pochi metri, alternati ai sassi** (non una fascia continua). Fatto: un gruppo folto ogni 3,2 m
+  circa (a volte con un ciuffo alto al centro) e fra un gruppo e l'altro da uno a tre sassi. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

@@ -6,7 +6,7 @@ namespace Alone.World;
 /// Loose stones lying about the land (asked for on 15 October 2026 with the footpath: "qualche sasso",
 /// and they must not seem to exist only along it). Every <see cref="CellSize"/> cell holds a few
 /// little clusters, from the seed: mostly small stones, now and then a bigger one, tilted and half
-/// sunk; a few more lie on the footpath's frayed edges, kicked aside by feet. None in the water or
+/// sunk; a few more frame the footpath, between its groups of tufts (Trail.StonePlaces). None in the water or
 /// on the trodden middle of the path. Pure and thread-safe once made.
 /// </summary>
 public sealed class Stones
@@ -14,7 +14,6 @@ public sealed class Stones
     public const float CellSize = 48f;
     private const float ClustersInCell = 2.2f;   // (on average)
     private const float BigChance = 0.12f;       // (of a cluster's first stone being a big one)
-    private const float EdgeEvery = 1.3f, EdgeChance = 0.45f; // (metres along the path; share of places with a stone on each side)
 
     /// <summary>A stone: which model, where (its middle, about on the ground: half of it is sunk), turned, tilted, how big each way (metres across), how light its colour.</summary>
     public readonly record struct Stone(int Variant, Vector3 At, float Yaw, float Tilt, Vector3 Scale, float Shade);
@@ -31,30 +30,22 @@ public sealed class Stones
         _seed = seed;
         _variants = variants;
         if (trail is null) return;
-        var points = trail.Points;
-        float along = 0f, next = 1f;
-        for (int i = 1; i < points.Count; i++)
+        // The stones framing the path, between its groups of tufts: one to three, close together.
+        for (int p = 0; p < trail.StonePlaces.Count; p++)
         {
-            var a = points[i - 1];
-            var b = points[i];
-            float length = Vector2.Distance(a, b);
-            var way = (b - a) / MathF.Max(length, 1e-4f);
-            var across = new Vector2(-way.Y, way.X);
-            for (; next <= along + length; next += EdgeEvery)
-            for (int side = 0; side < 2; side++)
+            int place = p;
+            float R(int k) => Hash(place, k, _seed + 41);
+            int count = 1 + (int)(R(0) * R(0) * 3f);
+            for (int s = 0; s < count; s++)
             {
-                int key = (int)(next * 10f) * 2 + side;
-                float R(int k) => Hash(key, k, _seed + 41);
-                if (R(0) > EdgeChance) continue;
-                var at = Vector2.Lerp(a, b, (next - along) / MathF.Max(length, 1e-4f)) + way * (R(1) - 0.5f) * EdgeEvery
-                       + across * (side == 0 ? -1f : 1f) * (1.05f + R(2) * 0.75f);
-                float size = 0.18f + 0.3f * R(3) * R(3);
-                if (Place(at, size, R(4), R(5), R(6), R(7)) is not { } stone || trail.Wear(at.X, at.Y) > 0.9f) continue;
+                float angle = R(10 + s * 8) * MathF.Tau, reach = s == 0 ? 0f : 0.2f + 0.25f * R(11 + s * 8);
+                var at = trail.StonePlaces[p] + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * reach;
+                float size = (s == 0 ? 0.25f : 0.14f) + 0.25f * R(12 + s * 8) * R(12 + s * 8);
+                if (Place(at, size, R(13 + s * 8), R(14 + s * 8), R(15 + s * 8), R(16 + s * 8)) is not { } stone || trail.Bare(at.X, at.Y) > 0.9f) continue;
                 var cell = (Cell(at.X), Cell(at.Y));
                 if (!_edges.TryGetValue(cell, out var list)) _edges[cell] = list = new List<Stone>();
                 list.Add(stone);
             }
-            along += length;
         }
     }
 
@@ -80,7 +71,7 @@ public sealed class Stones
                 var at = middle + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * reach;
                 // Mostly small, a few middling, and the first one of a cluster now and then big.
                 float size = s == 0 && R(k + 2) < BigChance ? 0.45f + R(k + 3) * 0.55f : 0.1f + 0.3f * R(k + 3) * R(k + 3);
-                if (_trail is not null && _trail.Wear(at.X, at.Y) > 0.1f) continue;
+                if (_trail is not null && _trail.Bare(at.X, at.Y) > 0.1f) continue;
                 if (Place(at, size, R(k + 4), R(k + 5), R(k + 6), R(k + 2)) is { } stone) stones.Add(stone);
             }
         }

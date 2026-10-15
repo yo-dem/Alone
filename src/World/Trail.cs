@@ -17,8 +17,8 @@ public sealed class Trail
     public const float Length = 260f;    // the most it runs
     private const float HalfWidth = 1.2f, WidthWander = 0.25f; // (metres: half its width, and how much that changes along it)
     private const float Fray = 0.3f;     // (how far the ragged edge strays in and out)
-    // Past the worn edge the path fades into the land over FadeWidth metres, from FadeStart of wear
-    // to none (asked for on 15 October 2026: wider, but only fading from the old edge outward).
+    // Past the worn edge the ground's colour fades into the land's over FadeWidth metres, from
+    // FadeStart of wear to none (asked for on 15 October 2026; only the colour: the grass stays tall).
     private const float FadeWidth = 2.5f, FadeStart = 0.5f;
     private const float GoalDrift = 0.9f;
     private const float Lookahead = 7f;  // (metres: how far ahead water and steep ground are felt)
@@ -61,28 +61,38 @@ public sealed class Trail
         }
         Min = min - new Vector2(reach);
         Max = max + new Vector2(reach);
-        // The marker tufts: every MarkerEvery metres or so, on one side or the other, just past the
-        // worn edge (a little into the fade, where the ground is still darker).
-        var markers = new List<Vector2>();
+        // The frame: every FrameEvery metres or so a group of tufts on one side or the other, right
+        // on the worn edge, and halfway between two groups a place for stones (Stones).
+        var tufts = new List<Vector2>();
+        var stones = new List<Vector2>();
         float total = _along[^1];
         for (int k = 0; ; k++)
         {
-            float along = 3f + (k + 0.6f * (Hash(k, 1, seed + 51) - 0.5f)) * MarkerEvery;
+            float along = 3f + (k + 0.5f * (Hash(k, 1, seed + 51) - 0.5f)) * FrameEvery;
             if (along > total - 3f) break;
-            if (Hash(k, 2, seed + 51) > MarkerChance) continue;
-            var (at, across) = PointAt(along);
-            float side = Hash(k, 3, seed + 51) < 0.5f ? -1f : 1f;
-            markers.Add(at + across * side * (HalfAt(along) + 0.25f + 0.35f * Hash(k, 4, seed + 51)));
+            if (Hash(k, 2, seed + 51) < TuftChance) tufts.Add(FramePlace(along, Hash(k, 3, seed + 51), Hash(k, 4, seed + 51)));
+            if (Hash(k, 5, seed + 51) < StoneChance) stones.Add(FramePlace(along + FrameEvery * 0.5f, Hash(k, 6, seed + 51), Hash(k, 7, seed + 51)));
         }
-        Markers = markers;
+        Tufts = tufts;
+        StonePlaces = stones;
     }
 
-    // Tall, thick tufts along the path now and then, to mark it out (asked for on 15 October 2026:
-    // "qualche ciuffo evidente per segnarlo"), every MarkerEvery metres in MarkerChance of the places.
-    private const float MarkerEvery = 6f, MarkerChance = 0.75f;
+    // The path's frame (asked for on 15 October 2026: groups of thick tufts every few metres,
+    // alternating with stones): every FrameEvery metres, a group of tufts in TuftChance of the
+    // places and stones between in StoneChance.
+    private const float FrameEvery = 3.2f, TuftChance = 0.8f, StoneChance = 0.7f;
 
-    /// <summary>Where the marker tufts stand (the middle of each).</summary>
-    public IReadOnlyList<Vector2> Markers { get; }
+    // A place on the path's edge, a given way along it, on the side `side` picks, a little out by `beyond`.
+    private Vector2 FramePlace(float along, float side, float beyond)
+    {
+        var (at, across) = PointAt(along);
+        return at + across * (side < 0.5f ? -1f : 1f) * (HalfAt(along) + 0.25f + 0.35f * beyond);
+    }
+
+    /// <summary>Where the groups of tufts framing the path stand (the middle of each).</summary>
+    public IReadOnlyList<Vector2> Tufts { get; }
+    /// <summary>Where stones frame the path, between the groups of tufts.</summary>
+    public IReadOnlyList<Vector2> StonePlaces { get; }
 
     private static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 
@@ -139,17 +149,28 @@ public sealed class Trail
         return (Vector2.Lerp(_points[i], _points[i + 1], t), new Vector2(-way.Y, way.X));
     }
 
-    /// <summary>How bare the ground is at (x, z): 1 in the middle of the path, fading from half worn at its frayed edge to 0 over <see cref="FadeWidth"/>.</summary>
-    public float Wear(float x, float z)
+    /// <summary>
+    /// How dark the ground is at (x, z) (the terrain's colour): 1 in the middle of the path, fading
+    /// from half at its frayed edge to 0 over <see cref="FadeWidth"/>. Only the colour fades out so far:
+    /// the grass grows by <see cref="Bare"/>.
+    /// </summary>
+    public float Wear(float x, float z) => Worn(x, z, true);
+
+    /// <summary>How bare the ground is at (x, z): 1 in the middle of the path, 0 past its frayed edge (no fade).</summary>
+    public float Bare(float x, float z) => Worn(x, z, false);
+
+    private float Worn(float x, float z, bool faded)
     {
         var (distance, along) = Nearest(x, z);
         if (float.IsPositiveInfinity(distance)) return 0f;
         float half = HalfAt(along);
         float ragged = distance + Fray * (Noise2(x * 1.1f, z * 1.1f, _seed + 11) * 2f - 1f);
         float edge = half + 0.2f;
+        float bare = Smooth(edge, half - 0.25f, ragged);
+        if (!faded) return bare;
         // (The fade shrinks with the tapering ends, so they leave no smudge.)
         float fade = FadeStart * Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + FadeWidth, edge, ragged);
-        return MathF.Max(Smooth(edge, half - 0.25f, ragged), fade);
+        return MathF.Max(bare, fade);
     }
 
     // Half the path's width a given way along it: it wanders, and the ends taper off into the
@@ -158,24 +179,6 @@ public sealed class Trail
     {
         float half = HalfWidth + WidthWander * (ValueNoise(along * 0.05f, _seed + 7) * 2f - 1f);
         return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_along[^1] - along) / 4f, 0f, 1f);
-    }
-
-    // The verge: dense tufts of grass beside the path (asked for on 15 October 2026: "piccoli ciuffi
-    // addensati e alcuni belli alti", not only on the edges, thicker in places). Thickest at the edge,
-    // thinning out over VergeNear to VergeNear + VergeFar metres, the farther and the thicker where
-    // broad patches say so.
-    private const float VergeNear = 0.6f, VergeFar = 2.4f;
-
-    /// <summary>How thick the tufts beside the path are at (x, z): 0 to 1, 0 on its trodden middle and away from it.</summary>
-    public float Verge(float x, float z)
-    {
-        var (distance, along) = Nearest(x, z);
-        if (float.IsPositiveInfinity(distance)) return 0f;
-        float beyond = distance - HalfAt(along);
-        if (beyond < -0.25f || beyond > VergeNear + VergeFar) return 0f;
-        float patch = Noise2(x * 0.15f, z * 0.15f, _seed + 13);
-        float reach = VergeNear + VergeFar * patch;
-        return Smooth(-0.25f, 0f, beyond) * Smooth(reach, reach * 0.3f, beyond) * (0.35f + 0.65f * patch);
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>
