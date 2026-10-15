@@ -35,11 +35,11 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar), chips | `src/Interaction.cs`, `World/Fruits.cs`, `World/Debris.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU; `ALONE_FOX=1` for the fox tried before) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
-| What is held: the tools (sword, pickaxe, axe: keys 1-3, a row at the bottom of the screen), gone through by the wheel; the lantern in the left hand (F); the left button strikes. Their models | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
+| What is held: the tools (sword, pickaxe, axe: keys 1-3, a column on the left with the lantern's box), gone through by the wheel; the lantern in the left hand (F); the left button strikes. Their models | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Material IDs, world blocks and shapes (`BlockShape`), chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Dormant architecture helpers: pieces, collision, drawing | `World/Structures.cs`, `Rendering/StructureRenderer.cs`, `StonePictures.cs` | `docs/engine/world.md`, `rendering.md` |
-| Terrain shape, biomes, ground colours | `World/TerrainField.cs`, `GroundMaterials.cs` | `docs/engine/world.md` |
+| Terrain shape, biomes, ground colours; the footpath | `World/TerrainField.cs`, `GroundMaterials.cs`, `World/Trail.cs`, `Rendering/TrailMap.cs` | `docs/engine/world.md` |
 | Blocks drawn: materials' pictures, the block shader | `Rendering/BlockRenderer.cs`, `BlockPatterns.cs`, `BlockAtlas.cs` | `rendering.md` |
 | Terrain, shaders, sky, clouds, shadows, post | `Rendering/TerrainRenderer.cs`, `TerrainShaders.cs`, `SkyRenderer.cs`, `ShadowMap.cs`, `PostProcess.cs` | `rendering.md` |
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |
@@ -60,7 +60,7 @@ Render (`Game.OnRender`): shadow map (terrain, trees, blocks, chickens, cat, pig
 ## Rules that are easy to break
 
 - **C# mirrors of GLSL must stay in sync**: `GroundMaterials` ↔ `Materials` in `TerrainShaders` (biomes, temperature, grass colour and its integer hashes, rock/sand, shore damp); the grass retention and LOD distances in `GrassRenderer` ↔ `GrassVertex`; the swell's height in `WaterSwell` ↔ `WaterRenderer.SwellHeight` (the swimmer rides it). After touching the first pair run `ALONE_CHECK=groundmap`.
-- **Texture units are shared between passes**: 0 shadow map, 2 cloud noise, 3 and 4 the water's colour and depth snapshot, 5 clouds, 6 sea floor, 7 indoor map, 8 ground map, 9 sky layers, 10 ripples, 11 ground hay, 12 block pictures, 13 stone pictures. A new texture takes a new unit (two on one unit has already caused bugs twice).
+- **Texture units are shared between passes**: 0 shadow map, 2 cloud noise, 3 and 4 the water's colour and depth snapshot, 5 clouds, 6 sea floor, 7 indoor map, 8 ground map, 9 sky layers, 10 ripples, 11 ground hay, 12 block pictures, 13 stone pictures, 14 the footpath's wear. A new texture takes a new unit (two on one unit has already caused bugs twice).
 - **Architecture helpers are dormant on Kenney**: the generated ruin was removed for the kitten prototype. `Structures` and `StructureRenderer` remain available for future authored locations; blocks are world geometry that the pickaxe breaks (trees too) into cubes for the inventory, but nothing can be placed. See MEMORIA.md.
 - **Simulation knows nothing of drawing or devices**: `Interaction`, `Menu`, `Vitals`, `Fruits`, and everything in `World/` take no GL, window, keyboard or mouse; world changes go through `Blocks`, `TreeField`, `Debris`, `Fruits` (what the save records, and one day the network's messages). No game state in renderers.
 - **Deterministic generation**: anything placed in the world comes from the seed and the position, with the project's own hashes and noises (never `HashCode` or an unseeded `Random`); only the player's changes are stored.

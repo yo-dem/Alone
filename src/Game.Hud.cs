@@ -60,6 +60,7 @@ public sealed partial class Game
     // Health: one apple in the top right corner, slowly turning, with the
     // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
     private const float HealthHopSeconds = 0.55f;
+    private const float IconSpin = 0.5f; // (radians a second: the tools turning in their boxes, a full turn in about 13 s)
     private float _healthShown = -1f;
     private double _healthHopAt = double.NegativeInfinity;
 
@@ -121,29 +122,34 @@ public sealed partial class Game
             }
         }
 
-        // The tools in a row at the bottom, in the middle (the user's wish, 15 October 2026: the
-        // column on the left, with the inventory's slots and the lantern, is gone), each with its
-        // key (1, 2, 3); what the right hand holds is framed in pink.
-        int tools = _carried.Tools.Count;
-        int slotSize = (int)(26 * s), gap = (int)MathF.Max(1, 4 * s);
-        float rowX = (width - (tools * slotSize + (tools - 1) * gap)) / 2f, rowY = height - slotSize - 10 * s;
-        float PlaceX(int t) => rowX + t * (slotSize + gap);
+        // The column on the left edge, as before (the user's wish, 15 October 2026, after a day
+        // with a row at the bottom): the tools, each with its key (1, 2, 3), and after a parting the
+        // lantern (F), lit when it is in the left hand; what is held is framed in pink. Each turns
+        // slowly in its box (IconSpin radians a second, each a little ahead of the one before).
+        int tools = _carried.Tools.Count, places = tools + 1, lanternPlace = tools;
+        int slotSize = (int)(26 * s), gap = (int)MathF.Max(1, 4 * s), part = (int)(8 * s);
+        float barX = 10 * s, barY = (height - (places * slotSize + (places - 1) * gap + part)) / 2f;
+        float PlaceY(int p) => barY + p * (slotSize + gap) + (p >= lanternPlace ? part : 0);
+        float Spin(int p) => (float)_time * IconSpin + p * 0.9f;
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
-        for (int t = 0; t < tools; t++)
+        for (int p = 0; p < places; p++)
         {
-            bool chosen = t == _carried.HeldIndex;
-            _hud.Rect(PlaceX(t), rowY, slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-            _hud.Frame(PlaceX(t), rowY, slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
+            bool chosen = p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit;
+            _hud.Rect(barX, PlaceY(p), slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+            _hud.Frame(barX, PlaceY(p), slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         }
         _hud.End();
         _icons.Begin(width, height);
         for (int t = 0; t < tools; t++)
             if (ToolModel(_carried.Tools[t]) is { } model)
-                _icons.Draw(model, PlaceX(t) + slotSize / 2f, rowY + slotSize / 2f, slotSize * 0.8f, 0.6f);
+                _icons.Draw(model, barX + slotSize / 2f, PlaceY(t) + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(t));
+        if (_carried.Owned.Contains(Weapon.Lantern))
+            _icons.Draw(_lantern, barX + slotSize / 2f, PlaceY(lanternPlace) + slotSize / 2f, slotSize * 0.72f, 0f, Spin(lanternPlace));
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", PlaceX(t) + 2 * s, rowY + 2 * s, s, soft);
+        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", barX + 2 * s, PlaceY(t) + 2 * s, s, soft);
+        _hud.Text("F", barX + 2 * s, PlaceY(lanternPlace) + 2 * s, s, _carried.LanternLit ? white : soft);
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);

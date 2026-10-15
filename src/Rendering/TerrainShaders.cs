@@ -451,6 +451,9 @@ public static class TerrainShaders
         uniform float uWaterLevel;
         uniform sampler2D uGroundHay;
         uniform float uGroundHayMetres;
+        uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
+        uniform vec2 uTrailOrigin;   // the map's corner (world xz)
+        uniform vec2 uTrailSize;     // and how much it covers (metres)
 
         out vec4 FragColor;
 
@@ -531,6 +534,23 @@ public static class TerrainShaders
                 // Texture the bare shore and dry sand too; rocks retain their own strata.
                 float strength = mix(1.0, 0.35, w.y) * mix(1.0, 0.45, damp) * (1.0 - w.x);
                 albedo *= 1.0 + detail * strength * (1.0 - smoothstep(15.0, 45.0, dist));
+            }
+            // The footpath: trodden earth, warm and a little mottled, with small pale stones near by.
+            vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
+            if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
+            {
+                float worn = texture(uTrail, trailUv).r;
+                if (worn > 0.0)
+                {
+                    vec3 earth = vec3(0.50, 0.39, 0.34) * (0.88 + 0.24 * mid);
+                    if (dist < 35.0)
+                    {
+                        vec2 cell = floor(xz * 5.0);
+                        float stone = step(0.86, hash13(vec3(cell, 77.0))) * smoothstep(0.34, 0.2, length(fract(xz * 5.0) - 0.5));
+                        earth = mix(earth, vec3(0.66, 0.60, 0.62), stone * smoothstep(35.0, 15.0, dist));
+                    }
+                    albedo = mix(albedo, earth, smoothstep(0.0, 0.8, worn));
+                }
             }
             return albedo * (0.75 + 0.5 * fine);
         }

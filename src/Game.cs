@@ -247,6 +247,11 @@ public sealed partial class Game : IDisposable
     private readonly Vitals _vitals = new();
     private Fruits _fruits = null!;
     private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
+    private Trail _path = null!; // (the footpath; _trail is the player's footprints in the grass)
+    private TrailMap _trailMap = null!;
+    private const float TrailAhead = 4f;      // (metres before the start where the path begins)
+    private const float TrailBare = 0.55f;    // (how worn the ground is where no grass is left)
+    private const float TrailTreeClear = 2.5f; // (how far from the path's line no tree or bush stands)
     private double _wokeAt = double.NegativeInfinity; // when the player last woke up after dying (the screen comes back from black)
     private const float WakeSeconds = 2.5f;
 
@@ -569,6 +574,11 @@ public sealed partial class Game : IDisposable
     {
         _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
+        // The first footpath (15 October 2026): from a few metres before the start, the way the
+        // character faces there, winding off over the land.
+        var start = _spawn ??= FindSpawn();
+        _path = Trail.Lay(_terrainField, start + new Vector2(TrailAhead, 0f), 0f, _save.Seed);
+        _trailMap = new TrailMap(_gl, _path);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
         _treeField = new TreeField(_terrainField, _save.Seed);
@@ -588,9 +598,16 @@ public sealed partial class Game : IDisposable
         _chicks = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Chick) { TrunkIn = _treeField.TrunkIn };
         _walkers = new Walkers(_ground, _blocks);
 
-        _grass.GrowthState = _blocks.GrassGrowthState;
+        // No grass on the path, and shorter, fewer tufts along its edges.
+        _grass.GrowthState = (x, z) =>
+        {
+            var state = _blocks.GrassGrowthState(x, z);
+            float wear = _path.Wear(x, z);
+            return wear <= 0f ? state : wear >= TrailBare ? (0f, 0f) : (state.Growth * (1f - wear / TrailBare * 0.75f), state.Rate);
+        };
         _grass.Planted = _blocks.Planted;
-        _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f;
+        _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Wear(x, z) > 0.05f;
+        _treeField.Cleared = (x, z) => _path.Distance(x, z) < TrailTreeClear;
         _creatures.Indoors = _blocks.Indoors;
         _creatures.NearBlock = _blocks.Near;
         _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals);
@@ -1224,6 +1241,7 @@ public sealed partial class Game : IDisposable
         _groundMap.Dispose();
         _blockRenderer.Dispose();
         _cubes.Dispose();
+        _trailMap.Dispose();
         _save.Seed = seed;
         _save.World = null;
         _vitals.Reset();
@@ -1319,6 +1337,7 @@ public sealed partial class Game : IDisposable
         _shadowMap?.Dispose();
         _terrainShader?.Dispose();
         _groundHay?.Dispose();
+        _trailMap?.Dispose();
         _objectShader?.Dispose();
         _blockShader?.Dispose();
         _blockAtlas?.Dispose();

@@ -22,6 +22,7 @@ var checks = new List<(string Name, Action Run)>
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
+    ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori", Checks.FootpathIsLaid),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
@@ -360,6 +361,36 @@ static class Checks
         Run(4f, true, false);
         Run(2f, false, false);
         Near(player.Position.Y, rest, 0.15f, "con Spazio non si torna a galla");
+    }
+
+    public static void FootpathIsLaid()
+    {
+        var terrain = new TerrainField(1337);
+        var (sx, sz) = DryPlace(terrain);
+        var start = new Vector2(sx, sz);
+        var trail = Trail.Lay(terrain, start, 0f, 1337);
+        var again = Trail.Lay(new TerrainField(1337), start, 0f, 1337);
+        Require(trail.Points.SequenceEqual(again.Points), "lo stesso seme non dà lo stesso sentiero");
+        Require(trail.Points.Count * Trail.Step > 100f, $"il sentiero è lungo solo {trail.Points.Count * Trail.Step} m");
+        Require(Vector2.Distance(trail.Points[0], start) < 1f, "il sentiero non parte da dove gli si chiede");
+        for (int i = 0; i < trail.Points.Count; i++)
+        {
+            var p = trail.Points[i];
+            Require(terrain.Height(p.X, p.Y) > TerrainField.WaterLevel, $"il sentiero passa nell'acqua a {p}");
+            if (i > 0) Require(Vector2.Distance(p, trail.Points[i - 1]) < Trail.Step * 1.2f, "il sentiero fa un salto");
+        }
+        // Well along it, bare in the middle; a few metres aside, untouched.
+        var middle = trail.Points[trail.Points.Count / 2];
+        var next = trail.Points[trail.Points.Count / 2 + 1];
+        var across = Vector2.Normalize(new Vector2(-(next - middle).Y, (next - middle).X));
+        Require(trail.Wear(middle.X, middle.Y) > 0.9f, "il centro del sentiero non è consumato");
+        var aside = middle + across * 4f;
+        Require(trail.Wear(aside.X, aside.Y) == 0f && trail.Distance(aside.X, aside.Y) > 3f, "a quattro metri dal sentiero il terreno è consumato");
+        Require(trail.Wear(start.X + 500f, start.Y + 500f) == 0f, "lontano dal sentiero il terreno è consumato");
+        // No winding back on itself: no two stretches far apart along it come close.
+        for (int i = 0; i < trail.Points.Count; i += 4)
+        for (int j = i + 40; j < trail.Points.Count; j += 4)
+            Require(Vector2.Distance(trail.Points[i], trail.Points[j]) > 8f, "il sentiero torna su sé stesso");
     }
 
     public static void CarriedWeapons()

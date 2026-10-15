@@ -372,6 +372,11 @@ non si ricava dal codice.
   (resta solo Ctrl + rotellina); **via tutto l'inventario dei blocchi** (conseguenza mia: gli alberi abbattuti non
   danno più nulla, niente cubetti) e **i tre riquadri degli attrezzi in basso al centro** (tolto anche il riquadro
   della lanterna: F la prende ancora). Da giudicare.
+  Subito dopo: **riquadri degli attrezzi di nuovo a sinistra, col riquadro della lanterna accanto**, e gli
+  attrezzi nei riquadri **tridimensionali che ruotano lentamente** (fatto). Poi: "crea un primo esempio di
+  sentiero... vicino allo spawn point. Devo capire se mi piace un'idea che ho in mente": fatto un sentiero di terra
+  battuta che parte 4 m davanti alla partenza e serpeggia per circa 260 m fino al bosco (larghezza, colore e
+  sassolini scelti da me). Da giudicare: chiedergli qual è l'idea prima di estenderlo.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

@@ -110,3 +110,7 @@ The sword, the fruit in the hand and the first person (10 October 2026, Windows)
 ## Smooth terrain, no spires (`TestPersona`, 15 October 2026, Windows laptop)
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layered terrain with spires, `2ec5103`) → after: start 119 → 129, lake 110 → 138, shore 109 → 135, 70 m over the start 119 → 142. Earlier runs the same hour swung between 130 and 330 for one view (the laptop's power state): only the alternating medians are comparable. `ALONE_CHECK=groundmap`: largest difference 0.0039.
+
+## The footpath and the spinning tool icons (`TestPersona`, 15 October 2026, Windows laptop)
+
+Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.

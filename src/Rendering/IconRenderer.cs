@@ -113,12 +113,13 @@ public sealed unsafe class IconRenderer : IDisposable
     }
 
     /// <summary>A model (a tool's) centred on (x, y), its longest side <paramref name="size"/> pixels, turned by <paramref name="angle"/> and leaning.</summary>
-    public void Draw(StaticModel model, float x, float y, float size, float angle)
+    /// <param name="spin">A turn round the screen's upright, after the tilt (a model turning slowly on a turntable).</param>
+    public void Draw(StaticModel model, float x, float y, float size, float angle, float spin = 0f)
     {
         var (low, high) = model.Bounds;
         Vector3 middle = (low + high) / 2, extent = high - low;
         float fit = 1f / MathF.Max(extent.X, MathF.Max(extent.Y, extent.Z));
-        var turn = Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateRotationZ(0.6f) * Matrix4x4.CreateRotationX(0.3f);
+        var turn = Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateRotationZ(0.6f) * Matrix4x4.CreateRotationX(0.3f) * Matrix4x4.CreateRotationY(spin);
         var transform = Matrix4x4.CreateTranslation(-middle) * Matrix4x4.CreateScale(fit) * turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen;
         _shader.Set("uTransform", transform);
         _shader.Set("uTurn", turn);
