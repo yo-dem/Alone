@@ -115,6 +115,31 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
 
+## Landscape editor tools (`Editor`, 16 October 2026, Apple M1)
+
+Debug/Release builds passed without warnings; all 24 headless checks passed, including four
+editor checks for sculpting/gesture undo/cancel, immutable terrain snapshots, path paint/erase,
+deterministic mixed quotas, ground anchoring, complete map persistence and authored herd ranges.
+One bounded Release launch at 1280×720, no vsync, fresh scratch map, completed the six-stage
+GPU workflow with exit code 0. Six PNGs at 24/34/44/54/64/74 s were inspected: sculpted hill and
+water-filled basin; painted path and mixed-flower preview library; pig/chick groups with markers;
+character playtest; restored landscape with all three group labels; original player restored.
+The workflow selected and dragged an authored tree through shared viewport input handlers,
+undid/redid the drag, saved/reloaded objects/terrain/paths, and discarded test-only gathering.
+It also preserved the original gathered state with world saving disabled. No player save changed.
+
+After discarding the first four half-second FPS samples in each phase: hill/basin overview median
+145 (139–146), library/tree view 163 (156–164), animal view 149 (147–150), playtest 166 (165–167),
+restored overview 144 (143–145), restored game 166 (163–167). These are observations across
+different views, not a before/after regression comparison; the single-launch rule precluded a
+second baseline launch. Files: `/tmp/alone-editor-landscape-000.png` through `-005.png`,
+`/tmp/alone-editor-landscape-20261016.json`, `/tmp/alone-editor-landscape.log`.
+Hardware mouse/keyboard interaction, every catalog entry, other window sizes/seeds and a live
+continuous brush stroke were not tried by hand. The automated checks exercise brush commands
+and shared drag handlers. A final selection-reference refresh after terrain changes was checked
+by compilation/headless checks after this launch. Water still uses its existing global level;
+no raised water or river flow is claimed.
+
 ## First map editor (`Editor`, 16 October 2026, Apple M1)
 
 Release, 2560×1440, no vsync, seed 1337, noon. A bounded automated run inserted a tree and rock

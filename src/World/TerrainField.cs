@@ -39,6 +39,20 @@ public sealed class TerrainField
     private readonly PerlinNoise _detail;
     private readonly PerlinNoise _lakes;
     private readonly int _seed;
+    private MapGrid _edits = new(2f);
+    public MapGrid Edits => Volatile.Read(ref _edits);
+    public void SetEdits(MapGrid edits) => Volatile.Write(ref _edits, edits);
+    /// <summary>A consistent view for a background build, independent of the next brush dab.</summary>
+    public TerrainField Capture() => new(this);
+    public TerrainField CaptureBase() => new(this) { _edits = new MapGrid(2f) };
+    private TerrainField(TerrainField source)
+    {
+        _seed = source._seed;
+        _continent = source._continent; _hills = source._hills; _warp = source._warp;
+        _dunes = source._dunes; _detail = source._detail; _lakes = source._lakes;
+        _lakeCells = source._lakeCells;
+        _edits = source.Edits;
+    }
     public TerrainField(int seed)
     {
         _seed = seed;
@@ -64,7 +78,9 @@ public sealed class TerrainField
     /// The islands: sea everywhere but islets (<see cref="IslandShape"/>). Lakes are scooped out of
     /// the result, mostly in the prairie and the hills.
     /// </summary>
-    public float SmoothHeight(float x, float z)
+    public float SmoothHeight(float x, float z) => BaseHeight(x, z) + Edits.Sample(x, z);
+
+    public float BaseHeight(float x, float z)
     {
         var b = GroundMaterials.Biomes(x, z);
         // Large, slow swells of the land.

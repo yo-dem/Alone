@@ -2,11 +2,12 @@
 
 ## Checks
 
-- The `editor` headless checks exercise map composition, history, disk round trips, asynchronous
+- The four `editor` headless checks exercise map composition, history/gestures, sculpting,
+  path paint/erase, mixed-patch quotas, animal groups, disk round trips, asynchronous
   tree generation, runtime isolation and picking math. `ALONE_EDITOR=1` opens authoring at startup;
   `ALONE_EDITOR_CHECK=1` runs the timed smoke workflow in [editor.md](editor.md). Use a fresh scratch
   `ALONE_MAP=path`, or `none` to disable map writes. Screenshot sequence intervals now accept
-  0.02–60 s, so one launch can capture editing, testing and restoration ten seconds apart.
+  0.02–60 s; the full workflow captures six frames at 24/34/44/54/64/74 s in one launch.
 
 - `dotnet run --project tests/Alone.Checks` runs the headless checks (no window, no GPU, ~6 s): deterministic terrain and trees, biomes, meadow palette, day cycle, falls and automatic stair hops and drops, menu, save round trip (old saves with a bag included), eating fruit off the ground, the pig herds. Block shape checks still cover world geometry. `-- word` runs only matching checks; exit code 1 means failure.
 - `ALONE_CHECK=groundmap` (in the game, needs the GPU): reads the ground map back and compares 21316 texels with its C# mirror (`GroundMap.CompareWithMirror`: `GroundMaterials.GrassColor`, desert minus snow), prints the largest difference and quits, exit code 1 over 0.025 (0.005 on the M1). Run it after touching `Materials` in `TerrainShaders` or `GroundMaterials`.

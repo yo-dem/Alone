@@ -1,30 +1,51 @@
 # Map editor (`Editor` branch, 16 October 2026)
 
-The first experiment authors a layer over the existing procedural landscape. The terrain and
-footpath are unchanged; sculpting and drawing paths are later work. `World/MapEditor.cs` owns
+The editor authors a persistent layer over the procedural world. Untouched areas continue
+procedurally; terrain sculpting, painted paths, plants and animal groups share this layer. `World/MapEditor.cs` owns
 the document, immutable indexed snapshots, commands, 128 undo states and redo; it knows nothing
 of input or GL. `EditorCamera.cs` owns free flight, screen rays, ray/box and ray/terrain tests.
-`Game.Editor.cs` connects these to the game and draws a clickable HUD, using existing assets.
+`Game.Editor.cs` connects these to the game, `.Input.cs` handles gestures and `.Hud.cs` draws
+the library with previews from existing meshes. `MapBrushes.cs`, `MapGrid.cs` and `MapPaths.cs`
+provide brush commands, sparse immutable grids and combined natural/authored path masks.
 
 ## Use
 
 Esc → **Editor mappa** (arrows/Tab, Enter). The pointer stays free; hold the right mouse button
 to look and fly with WASD, Q/E down/up, Shift faster, wheel to change speed (2–180 m/s, initially
-24). Release the button to select with a left click. Picking uses oriented model bounds (the
+24). Wheel over the library scrolls its entries. Release the button to select with a left click. Picking uses oriented model bounds (the
 tree's LOD-1 bounds, normalized stone bounds), within 180 m and before terrain; it is approximate
-around gaps in a canopy or an irregular rock. Trees with trunks, including palms and shrubs,
-and rocks can be selected; flowers are not editable in this first experiment.
+around gaps in a canopy or an irregular rock. Trees, flowers, reeds, rocks and authored animal groups can be selected. Animal labels also
+select and drag the group home; individual animal picking resolves back to its group.
 
-The left panel selects, moves (G then click dry ground), duplicates (Ctrl/Cmd+D, then click to
-place), deletes (Delete/Backspace), rotates (Q/E without right mouse, 15° per command), scales
-(panel buttons, ×1.1 or /1.1), and frames an object (F). The library chooses among the 16 tree
-styles and ten existing KayKit rocks: choose a model, then click dry terrain. Spawn placement
-also requires dry terrain. Undo is Ctrl/Cmd+Z, redo Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z. A pale green
-screen-space box marks the selected bounds. Framebuffer/window ratios are used for Retina
-pointer picking; the editor HUD scales independently of the game's HUD.
+Three tabs occupy the left sidebar:
+
+- **Terreno**: raise/lower, flatten and smooth. Radius (2–80 m), edge softness (0–100%) and
+  strength are adjustable. Flatten samples the first click or uses a fixed elevation; basin
+  and canal presets set it below the existing water. Keep left mouse down to brush continuously.
+  The projected outer ring shows the radius and inner ring the solid core.
+- **Oggetti**: all 16 tree styles, three palms, nine flowers including lotus, reeds, ten rocks
+  and three animal groups (pigs, chicks, rabbits). Plants can be single, uniform patches or
+  mixed patches. Controls set radius, count, softness and scale variation. Drag percentages or
+  use +/-; other species redistribute to keep 100%. Mixes can include trees and flowers across
+  categories. Largest remainders allocate exact species quotas where space/habitats permit;
+  status reports incomplete patches. Lotus requires shallow water, reeds a dry shore, other
+  plants dry ground. Animal groups have count and roaming-radius controls; selecting a group
+  edits its settings. The editor previews their animation without frightening them.
+- **Sentieri**: continuous paint/erase with width (2–30 m) and softness. Erasing overrides the
+  natural path too. Soil, grass and natural vegetation use the same combined mask; authored
+  instances remain deliberate placements.
+
+Choose **Seleziona / trascina**, click and drag an object along the ground. Alt+drag changes its
+height, Esc cancels the active gesture. One press-drag-release is one undo step, including
+continuous patches and group sliders. Plants/rocks follow sculpted ground retaining deliberate
+height offsets; lotus stays on the water. The sidebar also duplicates (Ctrl/Cmd+D), deletes
+(Delete), rotates (Q/E without right mouse, 15°), scales and frames (F). G retains click-to-move.
+It can set the player spawn on dry ground. Undo is Ctrl/Cmd+Z, redo Ctrl/Cmd+Y or
+Shift+Ctrl/Cmd+Z. A pale green box marks selection; Retina picking uses framebuffer/window
+ratios. Compact windows retain a scrollable library and essential selection controls.
 
 **Salva** or Ctrl/Cmd+S saves the map (the game's screenshot shortcut is intercepted only in the
-editor). Dirty maps autosave every 20 s, when entering a test, leaving the editor, and closing.
+editor). Dirty maps autosave every 20 s between gestures, when entering a test, leaving the editor, and closing.
 **Prova / F5** starts a disposable runtime from the authored spawn (otherwise the usual spawn).
 F5 or Esc → Editor mappa returns to editing at the retained camera position. **Torna al gioco**
 saves the map and restores the original player's runtime state. The player's save is captured
@@ -40,31 +61,55 @@ the editor restores it even when world saving was disabled.
 Each seed has a separate `ApplicationData/Alone/mappe/mappa-{seed}.json`. `ALONE_MAP=path` uses
 a scratch file, `ALONE_MAP=none` disables persistence, and `ALONE_SAVE=none` also disables map
 persistence unless an explicit `ALONE_MAP` path is supplied. `MapDocument` stores format 1,
-generator revision 1, seed, hidden procedural sources (kind, exact position, variant), authored
-instances with positive document-local IDs, and an optional spawn. JSON includes vector fields;
+generator revision 1, seed, hidden procedural sources (kind, XZ position, variant), authored
+instances with positive document-local IDs, optional spawn, terrain deltas on a 2 m grid and
+path overrides on a 1 m grid. Animal groups add count/roam settings. New arrays and group fields
+have defaults, so initial-editor documents still load. Explicit path zero erases natural wear. JSON includes vector fields;
 readonly conversion properties are excluded. Atomic temporary-file replacement retains the old
 file on a failed write. Unknown versions, wrong seeds, duplicate/invalid IDs, invalid models or
-nonfinite/invalid transforms are rejected; an unreadable map is reported and cannot be edited or
+nonfinite/invalid transforms, grids or group settings are rejected; an unreadable map is reported and cannot be edited or
 overwritten by the fallback world. The authored layer loads in normal play too, independently
 of the setting for saving player changes.
 
 A generated instance has ID zero only while being edited. Moving, rotating or scaling it hides
 its original source and inserts an authored instance. Deleting that replacement keeps the original
-source hidden. Undo/redo restores whole immutable snapshots; editing after undo clears redo.
+source hidden. Hidden identity ignores Y so sculpting does not resurrect deleted plants. Undo/redo restores whole immutable snapshots; editing after undo clears redo.
 Snapshots index additions in 32 m tree / 48 m rock cells, so generation does not scan all authored
 objects. `TreeField` retains natural arrays separately, composes affected loaded cells on changes,
 and composes worker results with the latest snapshot on arrival. Eviction removes only runtime
 arrays. `Stones.In` applies removals and additions before `StoneRenderer` bakes a cell; edits evict
 affected stone meshes and their immediate neighbours (natural clusters may cross a cell edge).
 
+## Terrain, paths and worker invalidation
+
+`MapGrid` uses immutable copy-on-write 16×16 blocks. Untouched samples fall back to zero height
+delta or natural path wear. `TerrainField.Capture` freezes edits for workers; `CaptureBase`
+preserves seeded placement. Sculpting samples one immutable previous grid throughout each dab.
+`ApplyMap` compares grids and invalidates affected terrain, grass, tree/stone cells and sea floor.
+Terrain/floor/tree workers reject obsolete revisions; terrain retains its previous mesh during
+rebuild. Disposed tree fields stop accepting batches. Natural trees are generated on base terrain
+and reanchored at composition, preserving their seeded XZ identity; authored plants are reanchored
+by brush commands. Existing shore stones follow the terrain delta since their initial bake.
+
+`TrailMap` is a camera-centered 1024² R8 texture over 512 m on existing unit 14, recentered in 64 m
+steps on a worker with revision checks. Painting uploads only the changed rectangle. Combined
+masks are shared with grass/vegetation; natural path width and ground shader palette are unchanged.
+
+Water retains the single `TerrainField.WaterLevel` (14.8 m). Lowering ground under it creates
+visible basins/channels with refreshed floor depth/refraction. Raised lakes, sloping rivers,
+local water levels and flow simulation are not implemented.
+
 ## Verification
 
-The headless checks cover composition across negative coordinates and cell borders, stable
-authored IDs, deletion after moving, immutable snapshots, undo/redo and saved-state tracking,
-JSON round trips and seed/transform rejection, async tree arrival and fresh playtest state,
-camera rays and terrain hits. `Game.Editor.Check.cs` adds an opt-in GPU smoke check:
-`ALONE_EDITOR=1 ALONE_EDITOR_CHECK=1 ALONE_SAVE=none ALONE_MAP=/tmp/<fresh-name>.json`,
-with four frames at 24/34/44/54 s (`ALONE_SHOT_AT=24 ALONE_SHOT_FRAMES=4 ALONE_SHOT_STEP=10`),
-and a timeout. It inserts and transforms objects, rereads the saved document, picks through the
-viewport, starts a test, gathers a tree only there, and verifies restoration of map and original
-player. It never runs without its environment flag. Use a fresh scratch map for each run.
+Headless checks cover composition, stable IDs, rays, async arrivals, history/gesture cancel,
+terrain falloff/flatten/smooth, immutable worker snapshots, deletion after sculpting, path
+paint/erase including natural paths, deterministic exact patch quotas, ground anchoring,
+all-layer JSON round trips/old defaults, herd counts/ranges and isolated runtime state.
+
+`Game.Editor.Check.cs` adds an opt-in single-launch GPU smoke check:
+`ALONE_EDITOR=1 ALONE_EDITOR_CHECK=1 ALONE_SAVE=none ALONE_MAP=/tmp/<fresh-name>.json`, six frames
+at 24/34/44/54/64/74 s (`ALONE_SHOT_AT=24 ALONE_SHOT_FRAMES=6 ALONE_SHOT_STEP=10`) and a timeout.
+It sculpts a hill/basin, paints a path and 30/40/30 flower patch, selects/drags through the shared
+viewport input handlers, checks undo/redo, places three animal groups, saves/reloads all layers,
+tests with the character and checks map/original-player restoration. It does not drive hardware
+mouse events and never runs without its environment flag. Use a fresh scratch map each run.

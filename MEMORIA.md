@@ -66,8 +66,14 @@ non si ricava dal codice.
   senza chiedere autorizzazioni. Direzione proposta: una zona progettata a mano sul procedurale,
   con paesaggio procedurale oltre i confini; primi strumenti per alberi e rocce, camera libera,
   annulla/ripristina, mappa salvata separatamente e prova col personaggio senza alterare la mappa.
-  Primo prototipo implementato, **ancora da giudicare dall'utente**; scultura del terreno e modifica
-  del sentiero sono passi successivi. Dettagli tecnici e comandi: `docs/engine/editor.md`.
+  Poi ha chiesto di **implementare tutto**: spiana/solleva/abbassa con raggio e sfumatura, libreria a
+  sinistra per tutte le piante, posa singola o a macchie uniformi/miste con percentuali, gruppi di
+  maialini/pulcini/conigli, sentieri a pennello e selezione/trascinamento visuale. Implementati,
+  più leviga, gomma e quota con Alt; **ancora da giudicare dall'utente**. I vecchi fiori luminosi
+  sono disponibili solo come scelta manuale nell'editor, non ripristinati nel procedurale.
+  Spiegato prima il limite: acqua unica alla quota del mondo; laghi sopraelevati, fiumi in pendenza
+  e correnti richiedono un sistema diverso, non fanno parte di questa implementazione.
+  Dettagli tecnici e comandi: `docs/engine/editor.md`.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per

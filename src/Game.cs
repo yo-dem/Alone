@@ -251,6 +251,7 @@ public sealed partial class Game : IDisposable
     private Fruits _fruits = null!;
     private Vector2? _spawn; // where this world's games start (FindSpawn, found once)
     private Trail _path = null!; // (the footpath; _trail is the player's footprints in the grass)
+    private MapPaths _mapPaths = null!;
     private TrailMap _trailMap = null!;
     private StoneRenderer _stones = null!; // (loose stones about the land)
     private const float TrailAhead = 4f;      // (metres before the start where the path begins)
@@ -586,8 +587,11 @@ public sealed partial class Game : IDisposable
         // character faces there, winding off over the land.
         var start = _spawn ??= FindSpawn();
         _path = Trail.Lay(_terrainField, start + new Vector2(TrailAhead, 0f), 0f, _save.Seed);
-        _trailMap = new TrailMap(_gl, _path);
+        _terrainField.SetEdits(_map.Snapshot.Terrain);
+        _mapPaths = new MapPaths(_path, _map.Snapshot.Paths);
+        _trailMap = new TrailMap(_gl, _path, _map.Snapshot.Paths);
         _stoneField = new Stones(_terrainField, _path, _save.Seed, StoneRenderer.VariantCount) { Map = _map.Snapshot };
+        _stoneField.Paths = _mapPaths;
         _stones = new StoneRenderer(_gl, _stoneField);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
@@ -602,6 +606,7 @@ public sealed partial class Game : IDisposable
     /// <summary>Runtime state can be discarded for a map test while retaining the landscape and model buffers.</summary>
     private void BuildWorldState()
     {
+        _treeField?.Dispose();
         _treeField = new TreeField(_terrainField, _save.Seed);
         _treeField.SetMap(_map.Snapshot);
         _blocks = new Blocks(_terrainField);
@@ -613,6 +618,7 @@ public sealed partial class Game : IDisposable
         _pigs = new Pigs(_terrainField, _ground, _save.Seed) { TrunkIn = _treeField.TrunkIn };
         _rabbits = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Rabbit) { TrunkIn = _treeField.TrunkIn };
         _chicks = new Pigs(_terrainField, _ground, _save.Seed, Pigs.Chick) { TrunkIn = _treeField.TrunkIn };
+        ApplyAnimalGroups();
         _walkers = new Walkers(_ground, _blocks);
 
         // No grass on the path.
@@ -620,13 +626,13 @@ public sealed partial class Game : IDisposable
         {
             var state = _blocks.GrassGrowthState(x, z);
             // Not a blade on the path (the user's choice).
-            return _path.Bare(x, z) > 0.02f ? (0f, 0f) : state;
+            return _mapPaths.Bare(x, z) > 0.02f ? (0f, 0f) : state;
         };
         // From its edge the meadow starts as short blades and rises to its full height a few metres out.
-        _grass.HeightScale = _path.Verge;
+        _grass.HeightScale = (x, z) => _mapPaths.Verge(x, z);
         _grass.Planted = _blocks.Planted;
-        _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _path.Bare(x, z) > 0.05f;
-        _treeField.Cleared = (x, z) => _path.Distance(x, z) < TrailTreeClear;
+        _treeField.Covered = (x, z) => _blocks.GrassGrowth(x, z) < 1f || _mapPaths.Bare(x, z) > 0.05f;
+        _treeField.Cleared = (x, z) => _mapPaths.ClearTree(x, z);
         _creatures.Indoors = _blocks.Indoors;
         _creatures.NearBlock = _blocks.Near;
         _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals);
@@ -1097,6 +1103,7 @@ public sealed partial class Game : IDisposable
         if (!IntroOver) return; // no keys during the opening (not even Esc)
         if (key == Key.Escape && !_menu.Open)
         {
+            if (_editing && (_map.InGesture || _activeEditorSlider is not null)) { FinishEditorGesture(cancel: true); return; }
             OpenMenu();
             return;
         }
@@ -1160,6 +1167,7 @@ public sealed partial class Game : IDisposable
 
     private void OnMouseMove(IMouse mouse, Vector2 position)
     {
+        _editorPointer = position;
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
         if (_lastMouse is { } last && IntroOver && !_menu.Open)
@@ -1199,6 +1207,12 @@ public sealed partial class Game : IDisposable
     {
         if (_editing && !_menu.Open && IntroOver && _windowFocused)
         {
+            var pixel = EditorPixel(mouse.Position);
+            if (!_mouseCaptured && Inside(pixel, _catalogBox))
+            {
+                _libraryScroll = Math.Clamp(_libraryScroll - Math.Sign(wheel.Y) * 2, 0, Math.Max(0, LibraryItems().Length - _catalogVisibleRows));
+                return;
+            }
             _editorCamera.Speed = Math.Clamp(_editorCamera.Speed * MathF.Exp(wheel.Y * 0.15f), 2f, 180f);
             return;
         }
@@ -1233,6 +1247,7 @@ public sealed partial class Game : IDisposable
 
     private void OpenMenu()
     {
+        if (_editing) FinishEditorGesture();
         _menu.Show();
         SetMouseCaptured(false);
     }
@@ -1318,6 +1333,7 @@ public sealed partial class Game : IDisposable
     {
         _windowFocused = focused;
         if (focused) return; // focus alone is insufficient: require a click to reactivate the menu
+        if (_editing) FinishEditorGesture();
         _menu.InputActive = false;
         if (_input is not null) SetMouseCaptured(false);
     }
@@ -1354,6 +1370,7 @@ public sealed partial class Game : IDisposable
     private void OnClosing()
     {
         SaveState();
+        _treeField?.Dispose();
         _blockRenderer?.Dispose();
         _hud?.Dispose();
         _indoor?.Dispose();

@@ -14,6 +14,7 @@ public struct Pig
     public float Scale;
     public float Walk, Run, Eat;
     public float Stride, EatClip;
+    public int GroupId; // zero for procedural herds, positive for an authored group
 }
 
 /// <summary>
@@ -80,6 +81,7 @@ public sealed class Pigs
         public required Random Random;
         public Pig[] Pigs = [];
         public Mind[] Minds = [];
+        public float Roam, Spread, Limit;
     }
 
     private readonly TerrainField _terrain;
@@ -90,6 +92,43 @@ public sealed class Pigs
     private readonly List<(int, int)> _gone = new();
     private readonly List<Pig> _shown = new();
     private float _time, _lookAt;
+    private readonly Dictionary<int, MapObject> _authored = new();
+    private readonly Dictionary<int, Herd> _awakeAuthored = new();
+
+    public void SetAuthored(IEnumerable<MapObject> groups)
+    {
+        var next = groups.ToDictionary(g => g.Id);
+        foreach (int id in _authored.Keys.Concat(next.Keys).Distinct().ToArray())
+            if (!_authored.TryGetValue(id, out var old) || !next.TryGetValue(id, out var current) || old != current) _awakeAuthored.Remove(id);
+        _authored.Clear();
+        foreach (var pair in next) _authored.Add(pair.Key, pair.Value);
+    }
+
+    private void WakeAuthored(Vector2 center)
+    {
+        foreach (var group in _authored.Values)
+        {
+            var home = new Vector2(group.Position.X, group.Position.Z);
+            if (Vector2.DistanceSquared(home, center) > 190f * 190f) { _awakeAuthored.Remove(group.Id); continue; }
+            if (_awakeAuthored.ContainsKey(group.Id)) continue;
+            var herd = Wake(home, group.Count, unchecked(_seed * 7919 + group.Id * 104729), group.Roam, group.Scale.X, group.Id, group.Yaw);
+            _awakeAuthored[group.Id] = herd;
+        }
+    }
+
+    /// <summary>Preview authored groups without generating natural herds or startling animals with the editor camera.</summary>
+    public void Preview(Vector3 camera, float dt)
+    {
+        _time += dt;
+        WakeAuthored(new(camera.X, camera.Z));
+        _shown.Clear();
+        foreach (var herd in _awakeAuthored.Values)
+        {
+            for (int i = 0; i < herd.Pigs.Length; i++) UpdatePig(herd, i, new Vector2(1e8f), MathF.Min(dt, 1f / 30f));
+            KeepApart(herd, dt);
+            _shown.AddRange(herd.Pigs);
+        }
+    }
 
     public Pigs(TerrainField terrain, Ground ground, int seed, Kind? kind = null)
     {
@@ -154,10 +193,11 @@ public sealed class Pigs
         {
             _lookAt = _time + 0.5f;
             LookAround(me);
+            WakeAuthored(me);
         }
 
         _shown.Clear();
-        foreach (var herd in _cells.Values)
+        foreach (var herd in _cells.Values.Concat(_awakeAuthored.Values))
         {
             if (herd is null) continue;
             if (_time >= herd.MoveAt)
@@ -166,7 +206,7 @@ public sealed class Pigs
                 for (int attempt = 0; attempt < 6; attempt++)
                 {
                     float a = herd.Random.NextSingle() * MathF.Tau;
-                    var to = herd.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * HerdRoam * MathF.Sqrt(herd.Random.NextSingle());
+                    var to = herd.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * herd.Roam * MathF.Sqrt(herd.Random.NextSingle());
                     if (!Pasture(to) || (_kind.Open && !Open(to))) continue;
                     herd.Center = to;
                     break;
@@ -203,24 +243,26 @@ public sealed class Pigs
         foreach (var key in _gone) _cells.Remove(key);
     }
 
-    private Herd Wake(Vector2 home, int count, int seed)
+    private Herd Wake(Vector2 home, int count, int seed, float? roam = null, float size = 1f, int groupId = 0, float yaw = 0f)
     {
         var random = new Random(seed);
-        var herd = new Herd { Home = home, Center = home, Random = random, MoveAt = _time + 6f + 10f * random.NextSingle() };
+        var herd = new Herd { Home = home, Center = home, Random = random, MoveAt = _time + 6f + 10f * random.NextSingle(),
+            Roam = roam ?? HerdRoam, Spread = roam is { } roamRadius ? MathF.Min(HerdSpread, roamRadius * 0.4f) : HerdSpread, Limit = roam ?? float.PositiveInfinity };
         var pigs = new List<Pig>(count);
         var minds = new List<Mind>(count);
         float homeY = _terrain.Height(home.X, home.Y);
-        for (int k = 0; k < count; k++)
+        for (int k = 0, attempts = 0; k < count && attempts < count * 30; attempts++)
         {
-            float a = random.NextSingle() * MathF.Tau, r = 0.8f + 2.2f * MathF.Sqrt(random.NextSingle());
+            float a = random.NextSingle() * MathF.Tau + yaw, r = MathF.Min(0.8f + 2.2f * MathF.Sqrt(random.NextSingle()), herd.Limit * 0.75f);
             var at = home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
             float y = GroundAt(at, homeY);
-            float heading = random.NextSingle() * MathF.Tau, stride = random.NextSingle(), wait = 3f * random.NextSingle();
+            float heading = random.NextSingle() * MathF.Tau + yaw, stride = random.NextSingle(), wait = 3f * random.NextSingle();
             // (The first are grown; the rest of a herd are young ones of various sizes.)
             float scale = k < _kind.Grown ? _kind.GrownSize + _kind.GrownVary * random.NextSingle() : _kind.YoungSize + _kind.YoungVary * random.NextSingle();
-            if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) continue;
-            pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride });
+            if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) { if (groupId == 0) k++; continue; }
+            pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale * size, Stride = stride, GroupId = groupId });
             minds.Add(new Mind { Doing = Doing.Idle, Until = _time + wait, GroundY = y });
+            k++;
         }
         herd.Pigs = pigs.ToArray();
         herd.Minds = minds.ToArray();
@@ -265,7 +307,7 @@ public sealed class Pigs
             var next = pos + facing * speed * dt;
             var probe = pos + facing * MathF.Max(0.25f, 0.75f * p.Scale);
             float ahead = GroundAt(probe, m.GroundY), rise = ahead - m.GroundY;
-            if (rise > MaxUp || rise < -MaxDown || !Standable(probe, ahead))
+            if (rise > MaxUp || rise < -MaxDown || !Standable(probe, ahead) || Vector2.DistanceSquared(next, herd.Home) > herd.Limit * herd.Limit)
             {
                 // Something in the way: stop and think of something else.
                 speed = 0f;
@@ -294,10 +336,13 @@ public sealed class Pigs
         var random = herd.Random;
         float roll = random.NextSingle();
         // (A pig left behind by its herd's centre goes after it rather than grazing on.)
-        if (roll < 0.35f || Vector2.DistanceSquared(pos, herd.Center) > (HerdSpread + 2f) * (HerdSpread + 2f))
+        if (roll < 0.35f || Vector2.DistanceSquared(pos, herd.Center) > (herd.Spread + 2f) * (herd.Spread + 2f))
         {
-            float a = random.NextSingle() * MathF.Tau, r = HerdSpread * MathF.Sqrt(random.NextSingle());
-            Begin(ref m, Doing.Walk, 14f, herd.Center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r);
+            float a = random.NextSingle() * MathF.Tau, r = herd.Spread * MathF.Sqrt(random.NextSingle());
+            var target = herd.Center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+            var offset = target - herd.Home;
+            if (offset.LengthSquared() > herd.Limit * herd.Limit) target = herd.Home + Vector2.Normalize(offset) * herd.Limit * 0.9f;
+            Begin(ref m, Doing.Walk, 14f, target);
         }
         else if (roll < 0.75f) Begin(ref m, Doing.Graze, 2.5f + 4f * random.NextSingle(), pos);
         else Begin(ref m, Doing.Idle, 1f + 2.5f * random.NextSingle(), pos);

@@ -26,6 +26,8 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
+    ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
+    ("editor: sentieri dipinti e cancellati, macchie miste e gruppi persistenti", Checks.EditorLandscape),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
@@ -464,6 +466,107 @@ static class Checks
         for (int i = 0; i < trail.Points.Count; i += 4)
         for (int j = i + 40; j < trail.Points.Count; j += 4)
             Require(Vector2.Distance(trail.Points[i], trail.Points[j]) > 8f, "il sentiero torna su sé stesso");
+    }
+
+    public static void EditorTerrainBrushes()
+    {
+        var terrain = new TerrainField(1337);
+        var editor = new MapEditor(new MapDocument());
+        var at = new Vector2(-660, -548);
+        float initial = terrain.Height(at.X, at.Y);
+        var brush = new MapBrush(16, 0.75f, 8f);
+        var frozen = terrain.Capture();
+        editor.BeginGesture();
+        for (int i = 0; i < 10; i++)
+        {
+            editor.Sculpt(terrain, at, brush, TerrainBrush.Raise, 0.1f, 0);
+            terrain.SetEdits(editor.Snapshot.Terrain);
+        }
+        editor.EndGesture();
+        Near(terrain.Height(at.X, at.Y), initial + 8f, 0.01f, "rialzo accumulato al centro");
+        Near(frozen.Height(at.X, at.Y), initial, 1e-5f, "un worker vede cambiare la sua superficie congelata");
+        Require(editor.Snapshot.Terrain.Sample(at.X + 14, at.Y) is > 0f and < 2f, "bordo morbido non sfuma");
+        Require(editor.Snapshot.Terrain.Sample(at.X + 20, at.Y) == 0f, "il pennello modifica fuori dal raggio");
+        var raised = editor.Snapshot;
+        Require(editor.Undo() && editor.Snapshot.Terrain.Empty && !editor.CanUndo, "una pennellata richiede piu' annullamenti");
+        Require(editor.Redo() && ReferenceEquals(raised, editor.Snapshot), "ripristina non restituisce la stessa collina");
+        editor.BeginGesture();
+        editor.Sculpt(terrain, at, brush, TerrainBrush.Lower, 0.5f, 0);
+        editor.CancelGesture();
+        Require(ReferenceEquals(raised, editor.Snapshot), "Esc non annulla il gesto corrente");
+        for (int i = 0; i < 10; i++) editor.Sculpt(terrain, at, new(16, 0.6f, 12f), TerrainBrush.Flatten, 0.1f, 10f);
+        terrain.SetEdits(editor.Snapshot.Terrain);
+        Near(terrain.Height(at.X, at.Y), 10f, 0.01f, "spianamento a quota numerica");
+        Require(terrain.Height(at.X, at.Y) < TerrainField.WaterLevel, "il bacino scavato non raggiunge l'acqua");
+        float peakBefore = terrain.Height(at.X, at.Y);
+        editor.Sculpt(terrain, at, new(2, 1f, 20f), TerrainBrush.Raise, 1f, 0);
+        terrain.SetEdits(editor.Snapshot.Terrain);
+        float peak = terrain.Height(at.X, at.Y);
+        editor.Sculpt(terrain, at, new(8, 0.5f, 10f), TerrainBrush.Smooth, 1f, 0);
+        terrain.SetEdits(editor.Snapshot.Terrain);
+        Require(terrain.Height(at.X, at.Y) < peak - 1f && terrain.Height(at.X, at.Y) >= peakBefore - 1f, "leviga non smussa il picco");
+        Require(float.IsFinite(terrain.Normal(at.X, at.Y).Y), "normale non finita dopo scultura");
+        // Sources stay hidden when sculpting changes their generated height.
+        var source = new TreeInstance(new(at.X, initial, at.Y), 0, 1, 0);
+        editor.Replace(MapObject.From(source), null);
+        var shifted = source with { Position = source.Position + Vector3.UnitY * 2f };
+        Require(editor.Snapshot.Trees(-21, -18, [shifted]).Length == 0, "un albero rimosso ricompare dopo un cambio di quota");
+    }
+
+    public static void EditorLandscape()
+    {
+        var terrain = new TerrainField(1337);
+        var center = new Vector2(-660, -548);
+        var path = Trail.Lay(terrain, center, 0, 1337);
+        var editor = new MapEditor(new MapDocument());
+        var brush = new MapBrush(4, 0.5f, 1f);
+        var segment = center + new Vector2(0, -25);
+        editor.BeginGesture();
+        for (int i = 0; i <= 20; i++) editor.PaintPath(segment + new Vector2(i, 0), brush, false, path.Wear);
+        editor.EndGesture();
+        var paths = new MapPaths(path, editor.Snapshot.Paths);
+        Require(paths.Wear(segment.X + 10, segment.Y) > 0.99f && paths.Bare(segment.X + 10, segment.Y) > 0.99f, "sentiero dipinto non continuo al centro");
+        Require(paths.Wear(segment.X + 10, segment.Y + 3) is > 0f and < 1f, "bordo del sentiero senza sfumatura");
+        Near(paths.Wear(segment.X + 10, segment.Y + 20), path.Wear(segment.X + 10, segment.Y + 20), 0f, "sentiero esterno cambiato");
+        editor.PaintPath(segment + new Vector2(10, 0), brush, true, path.Wear);
+        paths = new MapPaths(path, editor.Snapshot.Paths);
+        Require(paths.Wear(segment.X + 10, segment.Y) < 0.01f && paths.Bare(segment.X + 10, segment.Y) < 0.01f, "gomma non cancella il percorso");
+        var naturalMiddle = path.Points[path.Points.Count / 3];
+        editor.PaintPath(naturalMiddle, new(8, 0.3f, 1f), true, path.Wear);
+        paths = new MapPaths(path, editor.Snapshot.Paths);
+        Require(paths.Wear(naturalMiddle.X, naturalMiddle.Y) < 0.01f, "gomma non cancella il sentiero procedurale");
+
+        var palette = new[] { new MapPaletteEntry(TreeModels.VariantOf(TreeModels.Decoration.Daisies), 30), new MapPaletteEntry(TreeModels.VariantOf(TreeModels.Decoration.Tulips), 70) };
+        var a = new MapEditor(new MapDocument()); var b = new MapEditor(new MapDocument());
+        var patch = a.AddPatch(terrain, center, new(20, 0.4f, 1f), palette, 100);
+        var again = b.AddPatch(terrain, center, new(20, 0.4f, 1f), palette, 100);
+        Require(patch.Count == 100 && patch.Count(o => o.Variant == palette[0].Variant) == 30 && patch.Count(o => o.Variant == palette[1].Variant) == 70, "percentuali della macchia non rispettate");
+        Require(patch.SequenceEqual(again), "macchie non riproducibili");
+        Require(patch.All(o => Vector2.Distance(center, new(o.Position.X, o.Position.Z)) <= 20 && MathF.Abs(o.Position.Y - terrain.Height(o.Position.X, o.Position.Z)) < 0.04f), "piante fuori raggio o staccate da terra");
+        a.Add(new(0, MapObjectKind.AnimalGroup, 0, new(center.X, terrain.Height(center.X, center.Y), center.Y), Vector3.One, Count: 7, Roam: 8));
+        a.Sculpt(terrain, center, new(8, 0.7f, 2f), TerrainBrush.Raise, 0.3f, 0);
+        a.PaintPath(segment, brush, false, path.Wear);
+        string folder = Path.Combine(Path.GetTempPath(), "alone-landscape-" + Guid.NewGuid().ToString("N"));
+        string file = Path.Combine(folder, "map.json");
+        try
+        {
+            MapStorage.Write(a, file);
+            var loaded = MapStorage.Load(1337, file);
+            Require(loaded.Snapshot.Document(1337).Terrain.SequenceEqual(a.Snapshot.Document(1337).Terrain) && loaded.Snapshot.Document(1337).Paths.SequenceEqual(a.Snapshot.Document(1337).Paths), "terreno o percorsi persi dal file");
+            Require(loaded.Snapshot.AnimalGroups.Single().Count == 7 && loaded.Snapshot.AnimalGroups.Single().Roam == 8, "impostazioni del gruppo perse");
+            File.WriteAllText(file, "{\"Seed\":1337,\"Objects\":[],\"Hidden\":[]}");
+            var old = MapStorage.Load(1337, file);
+            Require(old.Snapshot.Terrain.Empty && old.Snapshot.Paths.Empty, "mappa precedente non carica i valori predefiniti");
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+
+        var groups = a.Snapshot.AnimalGroups.ToArray();
+        var pigs = new Pigs(terrain, new Ground(terrain, new Blocks(terrain)), 1337);
+        pigs.SetAuthored(groups);
+        pigs.Preview(new(center.X, terrain.Height(center.X, center.Y) + 10, center.Y), 0.02f);
+        Require(pigs.All.Count(p => p.GroupId == groups[0].Id) == 7, "numero di animali del gruppo non rispettato");
+        for (int i = 0; i < 600; i++) pigs.Preview(new(center.X, terrain.Height(center.X, center.Y) + 10, center.Y), 1f / 30f);
+        Require(pigs.All.All(p => Vector2.Distance(new(p.Position.X, p.Position.Z), center) < 9f), "gruppo fuori dall'area assegnata");
     }
 
     public static void CarriedWeapons()

@@ -84,6 +84,16 @@ public sealed unsafe class Hud : IDisposable
 
     public void Rect(float x, float y, float w, float h, Vector4 color) => Cell(Solid, x, y, w, h, 1, 1, color);
 
+    public void Line(Vector2 a, Vector2 b, float thickness, Vector4 color)
+    {
+        var delta = b - a;
+        if (delta.LengthSquared() < 0.01f) return;
+        var n = Vector2.Normalize(new Vector2(-delta.Y, delta.X)) * thickness * 0.5f;
+        const float uv = (15f * CellPixels + 3f) / AtlasSize;
+        void V(Vector2 p) => Vertex(p.X, p.Y, uv, uv, color);
+        V(a - n); V(a + n); V(b + n); V(a - n); V(b + n); V(b - n);
+    }
+
     /// <summary>A rectangle outline <paramref name="thickness"/> pixels wide.</summary>
     public void Frame(float x, float y, float w, float h, float thickness, Vector4 color)
     {

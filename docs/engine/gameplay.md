@@ -7,6 +7,10 @@ between editor and disposable playtest. `BuildWorldState` resets runtime state w
 landscape/model buffers, and `SaveState` writes only the map during an editor session, protecting
 the player's save captured on entry. An authored spawn applies to new games and respawns unless
 `ALONE_POS` overrides it. Commands, persistence and limitations: [editor.md](editor.md).
+The sidebar now separates terrain brushes, the object/animal library and path painting. Press-drag
+gestures group changes into one undo step; focus loss/menu opening ends them, Esc cancels, and
+autosave waits until release. Mouse coordinates include Retina scaling. The original runtime is
+captured independently of disk-saving settings; leaving restores it after any number of tests.
 
 ## The `TestPersona` branch (15 October 2026)
 

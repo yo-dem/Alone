@@ -20,9 +20,8 @@ public sealed partial class Game
     private float _gameTimeOfDay;
     private float _gameHeading;
     private MapObject? _selected;
-    private enum EditorTool { Select, Move, Tree, Stone, Spawn }
+    private enum EditorTool { Select, Move, Place, Spawn, Raise, Lower, Flatten, Smooth, Path, ErasePath }
     private EditorTool _editorTool;
-    private int _treeVariant, _stoneVariant;
     private string _editorStatus = "Scegli un oggetto o aggiungine uno dalla libreria.";
     private double _mapSaveTimer;
     private readonly List<(Vector4 Box, Action Run, bool Enabled)> _editorButtons = [];
@@ -43,6 +42,7 @@ public sealed partial class Game
 
     private bool SaveMap()
     {
+        if (_editing) FinishEditorGesture();
         if (_mapLoadError is not null) { _editorStatus = "Mappa illeggibile: file originale conservato."; return false; }
         if (!_map.Dirty) return true;
         try
@@ -161,10 +161,41 @@ public sealed partial class Game
     private void ApplyMap()
     {
         var previous = _stoneField.Map;
+        var terrainArea = previous?.Terrain.Difference(_map.Snapshot.Terrain) ?? MapArea.Empty;
+        var pathArea = previous?.Paths.Difference(_map.Snapshot.Paths) ?? MapArea.Empty;
+        _terrainField.SetEdits(_map.Snapshot.Terrain);
+        _mapPaths = new MapPaths(_path, _map.Snapshot.Paths);
         _treeField.SetMap(_map.Snapshot);
         _stoneField.Map = _map.Snapshot;
+        _stoneField.Paths = _mapPaths;
         _stones.MapChanged(previous, _map.Snapshot);
-        _editorStatus = "Modifica applicata.";
+        if (!terrainArea.IsEmpty)
+        {
+            _terrain.Invalidate(terrainArea);
+            _seaFloor.Invalidate();
+        }
+        var surfaceArea = terrainArea.Union(pathArea);
+        if (!surfaceArea.IsEmpty)
+        {
+            _grass.Invalidate(surfaceArea);
+            _treeField.Invalidate(surfaceArea);
+            _stones.Invalidate(surfaceArea);
+        }
+        if (!pathArea.IsEmpty) _trailMap.SetPaths(_mapPaths, pathArea.Expand(2f));
+        ApplyAnimalGroups();
+        if (_selected is { Id: > 0 } selected)
+            _selected = _map.Snapshot.Objects.FirstOrDefault(o => o.Id == selected.Id);
+        else if (_selected is { } natural && terrainArea.Contains(natural.Position.X, natural.Position.Z))
+            _selected = null;
+        if (!(_editorTool == EditorTool.Place && _patchMode)) _editorStatus = "Modifica applicata.";
+    }
+
+    private void ApplyAnimalGroups()
+    {
+        var groups = _map.Snapshot.AnimalGroups.ToArray();
+        _pigs.SetAuthored(groups.Where(g => g.Variant == 0));
+        _chicks.SetAuthored(groups.Where(g => g.Variant == 1));
+        _rabbits.SetAuthored(groups.Where(g => g.Variant == 2));
     }
 
     private void UpdateEditor(float dt, double elapsed)
@@ -177,75 +208,23 @@ public sealed partial class Game
                 _keyboard.IsKeyPressed(Key.ShiftLeft) || _keyboard.IsKeyPressed(Key.ShiftRight), _terrainField);
         }
         var eye = _editorCamera.Position;
+        UpdateEditorGesture(dt);
         _treeField.Update(eye);
         _trees.Update(_treeField, eye);
         _terrain.Update(eye); _grass.Update(eye); _stones.Update(eye); _seaFloor.Update(eye);
         _blockRenderer.Update(_blocks);
         _indoor.Update(_blocks, eye, _time);
+        _pigs.Preview(eye, dt); _chicks.Preview(eye, dt); _rabbits.Preview(eye, dt);
         if (double.IsNaN(_loadedAt) && ((_terrain.Ready && _grass.Ready && _treeField.Ready) || Opening > LoadingMaxSeconds)) _loadedAt = Opening;
         _mapSaveTimer += elapsed;
-        if (_map.Dirty && _mapSaveTimer > AutosaveSeconds) { SaveMap(); _mapSaveTimer = 0; }
+        if (!_map.InGesture && _map.Dirty && _mapSaveTimer > AutosaveSeconds) { SaveMap(); _mapSaveTimer = 0; }
         UpdateTitle(elapsed);
-    }
-
-    private void OnMouseUp(IMouse mouse, MouseButton button)
-    {
-        if (_editing && button == MouseButton.Right) SetMouseCaptured(false);
-    }
-
-    private Vector2 EditorPixel(Vector2 windowPixel)
-    {
-        var frame = _window.FramebufferSize; var window = _window.Size;
-        return windowPixel * new Vector2(frame.X / (float)Math.Max(1, window.X), frame.Y / (float)Math.Max(1, window.Y));
-    }
-
-    private void EditorClick(IMouse mouse, MouseButton button)
-    {
-        if (button == MouseButton.Right) { SetMouseCaptured(true); return; }
-        if (button != MouseButton.Left || _mouseCaptured) return;
-        Vector2 pixel = EditorPixel(mouse.Position);
-        // Copy the callback first: switching mode can rebuild or redraw the interface.
-        foreach (var b in _editorButtons)
-            if (pixel.X >= b.Box.X && pixel.X <= b.Box.X + b.Box.Z && pixel.Y >= b.Box.Y && pixel.Y <= b.Box.Y + b.Box.W)
-            { if (b.Enabled) b.Run(); return; }
-        int s = EditorScale(_window.FramebufferSize.Y);
-        if (pixel.X < 184 * s || pixel.Y < 43 * s || pixel.Y > _window.FramebufferSize.Y - 34 * s) return;
-        var screen = new Vector2(_window.FramebufferSize.X, _window.FramebufferSize.Y);
-        var ray = _editorCamera.Ray(pixel, screen, FieldOfView);
-        var ground = EditorCamera.GroundHit(_terrainField, _editorCamera.Position, ray);
-        if (_editorTool == EditorTool.Select)
-        {
-            _selected = PickEditorObject(ray, ground);
-            _editorStatus = _selected is null ? "Nessun oggetto selezionato." : "Oggetto selezionato.";
-            return;
-        }
-        if (ground is not { } at) { _editorStatus = "Punta un terreno piu' vicino."; return; }
-        bool dry = at.Y >= TerrainField.WaterLevel + 0.25f;
-        if (!dry) { _editorStatus = "Scegli un punto sulla terraferma."; return; }
-        if (_editorTool == EditorTool.Spawn)
-        {
-            var safe = at;
-            _treeField.ResolveCollision(ref safe, Player.BodyRadius);
-            safe.Y = _terrainField.Height(safe.X, safe.Z);
-            _map.SetSpawn(safe);
-        }
-        else if (_editorTool == EditorTool.Move && _selected is { } selected)
-        {
-            float offset = selected.Position.Y - _terrainField.Height(selected.Position.X, selected.Position.Z);
-            _selected = _map.Replace(selected, selected with { Position = at + Vector3.UnitY * offset });
-        }
-        else if (_editorTool == EditorTool.Tree)
-            _selected = _map.Add(new MapObject(0, MapObjectKind.Tree, _treeVariant, at - Vector3.UnitY * 0.05f, Vector3.One));
-        else if (_editorTool == EditorTool.Stone)
-            _selected = _map.Add(new MapObject(0, MapObjectKind.Stone, _stoneVariant, at + Vector3.UnitY * 0.1f, new Vector3(1.4f, 0.8f, 1.2f)));
-        else return;
-        ApplyMap();
-        _editorTool = EditorTool.Select;
     }
 
     private (Vector3 Low, Vector3 High) EditorBounds(MapObject o)
     {
         if (o.Kind == MapObjectKind.Stone) return (new(-0.5f), new(0.5f));
+        if (o.Kind == MapObjectKind.AnimalGroup) return (new(-3f, 0f, -3f), new(3f, 2f, 3f));
         if (_editorTreeBounds.TryGetValue(o.Variant, out var bounds)) return bounds;
         var vertices = TreeModels.Build(o.Variant, 1);
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
@@ -275,13 +254,25 @@ public sealed partial class Game
         var nearby = new List<TreeInstance>();
         _treeField.Near(eye, 200f, nearby);
         foreach (var tree in nearby)
-            if (TreeModels.TrunkRadius(tree.Variant) > 0f) Test(MapObject.From(tree));
+            Test(MapObject.From(tree));
         int cx = Stones.Cell(eye.X), cz = Stones.Cell(eye.Z), reach = 4;
         for (int z = cz - reach; z <= cz + reach; z++)
         for (int x = cx - reach; x <= cx + reach; x++)
         {
             if (!_stones.Loaded(x, z)) continue;
             foreach (var stone in _stoneField.In(x, z)) Test(MapObject.From(stone));
+        }
+        foreach (var (herds, _) in Herds)
+        foreach (var animal in herds.All)
+        {
+            if (animal.GroupId <= 0) continue;
+            var low = animal.Position - new Vector3(animal.Scale * 0.8f, 0f, animal.Scale * 0.8f);
+            var high = animal.Position + new Vector3(animal.Scale * 0.8f, animal.Scale * 2.5f, animal.Scale * 0.8f);
+            if (EditorCamera.BoxHit(eye, ray, low, high) is { } hit && hit < nearest)
+            {
+                nearest = hit;
+                best = _map.Snapshot.AnimalGroups.FirstOrDefault(g => g.Id == animal.GroupId);
+            }
         }
         return best;
     }
@@ -314,6 +305,7 @@ public sealed partial class Game
 
     private void EditorHistory(bool redo)
     {
+        FinishEditorGesture();
         if (!(redo ? _map.Redo() : _map.Undo())) return;
         _selected = null; _editorTool = EditorTool.Select; ApplyMap();
     }
@@ -355,80 +347,6 @@ public sealed partial class Game
 
     private static int EditorScale(int height) => Math.Max(1, (int)MathF.Round(height / 650f));
 
-    private void DrawEditor(int width, int height)
-    {
-        _hud.Begin(width, height);
-        int s = EditorScale(height);
-        var white = new Vector4(0.95f, 0.97f, 1f, 1f);
-        var soft = new Vector4(0.65f, 0.72f, 0.80f, 1f);
-        var accent = new Vector4(0.55f, 0.9f, 0.77f, 1f);
-        var panel = new Vector4(0.035f, 0.055f, 0.075f, 0.94f);
-        _editorButtons.Clear();
-        void Text(string label, float x, float y, Vector4? color = null) => _hud.Text(label, x * s, y * s, s, color ?? white);
-        void Button(string label, float x, float y, float w, Action run, bool enabled = true, bool chosen = false)
-        {
-            var box = new Vector4(x * s, y * s, w * s, 18 * s);
-            _editorButtons.Add((box, run, enabled));
-            _hud.Rect(box.X, box.Y, box.Z, box.W, chosen ? new(0.12f, 0.3f, 0.27f, 1f) : new(0.09f, 0.13f, 0.17f, 1f));
-            _hud.Frame(box.X, box.Y, box.Z, box.W, s, chosen ? accent : new(0.2f, 0.28f, 0.34f, 1f));
-            Text(label, x + 5, y + 6, enabled ? white : soft with { W = 0.35f });
-        }
-        _hud.Rect(0, 0, width, 40 * s, panel);
-        Text("ALONE / EDITOR MAPPA", 10, 9, accent);
-        Text($"Seme {_map.Seed} - {(_map.Dirty ? "da salvare" : "salvata")}", 10, 24, soft);
-        float bx = width / (float)s - 265;
-        Button("Salva", bx, 11, 50, () => SaveMap());
-        Button("Prova F5", bx + 56, 11, 66, TestMap);
-        Button("Torna al gioco", bx + 128, 11, 126, () => EndEditor());
-        _hud.Rect(6 * s, 46 * s, 174 * s, height - 84 * s, panel);
-        Text("STRUMENTI", 14, 56, accent);
-        Button("Seleziona", 14, 72, 154, () => _editorTool = EditorTool.Select, chosen: _editorTool == EditorTool.Select);
-        Button("Sposta G", 14, 94, 154, () => _editorTool = EditorTool.Move, _selected is not null, _editorTool == EditorTool.Move);
-        Button("Duplica", 14, 116, 73, EditorDuplicate, _selected is not null);
-        Button("Elimina", 93, 116, 75, EditorDelete, _selected is not null);
-        Button("Ruota -", 14, 138, 73, () => EditorTransformSelection(-MathF.PI / 12f, 1f), _selected is not null);
-        Button("Ruota +", 93, 138, 75, () => EditorTransformSelection(MathF.PI / 12f, 1f), _selected is not null);
-        Button("Scala -", 14, 160, 73, () => EditorTransformSelection(0f, 1f / 1.1f), _selected is not null);
-        Button("Scala +", 93, 160, 75, () => EditorTransformSelection(0f, 1.1f), _selected is not null);
-        Button("Inquadra F", 14, 182, 154, FrameSelection);
-        Text("LIBRERIA", 14, 213, accent);
-        Button("<", 14, 230, 20, () => _treeVariant = (_treeVariant + 15) % 16);
-        Button(TreeModels.NameOf(_treeVariant), 39, 230, 104, () => _editorTool = EditorTool.Tree, chosen: _editorTool == EditorTool.Tree);
-        Button(">", 148, 230, 20, () => _treeVariant = (_treeVariant + 1) % 16);
-        Button("<", 14, 252, 20, () => _stoneVariant = (_stoneVariant + 9) % 10);
-        Button("Roccia " + (_stoneVariant + 1), 39, 252, 104, () => _editorTool = EditorTool.Stone, chosen: _editorTool == EditorTool.Stone);
-        Button(">", 148, 252, 20, () => _stoneVariant = (_stoneVariant + 1) % 10);
-        Button("Punto di partenza", 14, 280, 154, () => _editorTool = EditorTool.Spawn, chosen: _editorTool == EditorTool.Spawn);
-        Button("Annulla", 14, 310, 73, () => EditorHistory(false), _map.CanUndo);
-        Button("Ripeti", 93, 310, 75, () => EditorHistory(true), _map.CanRedo);
-        if (_selected is { } selected)
-        {
-            Text(selected.Kind == MapObjectKind.Tree ? "ALBERO SELEZIONATO" : "ROCCIA SELEZIONATA", 14, 345, accent);
-            Text($"X {selected.Position.X:0.0} Z {selected.Position.Z:0.0}", 14, 360, soft);
-            Text($"Scala {selected.Scale.X:0.00}", 14, 375, soft);
-            DrawEditorSelection(selected, width, height, s, accent);
-        }
-        else Text("Nessuna selezione", 14, 345, soft);
-        Text($"{_map.Snapshot.ObjectCount} oggetti - {_map.Snapshot.HiddenCount} rimossi", 14, height / (float)s - 53, soft);
-        _hud.Rect(0, height - 32 * s, width, 32 * s, panel);
-        Text(_editorTool switch
-        {
-            EditorTool.Move => "Clicca sul terreno per spostare l'oggetto.",
-            EditorTool.Tree => "Clicca sul terreno per piantare l'albero.",
-            EditorTool.Stone => "Clicca sul terreno per posare la roccia.",
-            EditorTool.Spawn => "Clicca sulla terraferma per scegliere la partenza.",
-            _ => _editorStatus,
-        }, 10, height / (float)s - 27, accent);
-        Text("Destro + WASD: vola / Q-E: quota / Shift: rapido / Rotella: velocita'", 10, height / (float)s - 13, soft);
-        if (_map.Snapshot.Spawn is { } spawn)
-        {
-            var clip = Vector4.Transform(new Vector4(spawn + Vector3.UnitY, 1f), _viewProjection);
-            if (clip.W > 0.1f) _hud.TextCentered("+ PARTENZA", (clip.X / clip.W + 1f) * width / 2f, (1f - clip.Y / clip.W) * height / 2f, s, accent);
-        }
-        if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
-        _hud.End();
-    }
-
     private void DrawEditorSelection(MapObject selected, int width, int height, int s, Vector4 color)
     {
         var b = EditorBounds(selected);
@@ -442,7 +360,7 @@ public sealed partial class Game
             var pixel = new Vector2((clip.X / clip.W + 1f) * width / 2f, (1f - clip.Y / clip.W) * height / 2f);
             low = Vector2.Min(low, pixel); high = Vector2.Max(high, pixel);
         }
-        low = Vector2.Max(low, new Vector2(184 * s, 43 * s));
+        low = Vector2.Max(low, new Vector2(EditorPanelWidth * s, 43 * s));
         high = Vector2.Min(high, new Vector2(width, height - 34 * s));
         if (high.X > low.X && high.Y > low.Y) _hud.Frame(low.X, low.Y, high.X - low.X, high.Y - low.Y, Math.Max(1, s), color);
     }

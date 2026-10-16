@@ -4,9 +4,12 @@ On the `TestPersona` branch (15 October 2026, the user's choice: "i pinnacoli e 
 
 The procedural world and its C#/GLSL mirrors.
 
-On `Editor`, `MapSnapshot` composes hidden procedural sources and authored tree/stone instances
-over this base, with a versioned JSON document per seed, separate from player saves. `Stones.In`
-composes before meshing; the underlying terrain and path generation remain procedural. See
+On `Editor`, `MapSnapshot` composes hidden procedural sources, authored plants/rocks/animal groups,
+terrain deltas (2 m samples) and path overrides (1 m samples) over this base, in a versioned JSON
+document per seed separate from player saves. `TerrainField.Capture` freezes its immutable grid
+for mesh workers. `MapPaths` combines natural/painted/erased wear for soil, grass and vegetation;
+the natural path is laid on base terrain to retain its identity after sculpting. `Stones.In`
+composes before meshing and reanchors cached shore stones by their height delta. See
 [editor.md](editor.md) for identities, history, cell invalidation and playtest isolation.
 
 ## The world and its biomes (`GroundMaterials.Biomes`)

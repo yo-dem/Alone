@@ -6,15 +6,27 @@ Premi **Esc**, scegli **Editor mappa** con le frecce e premi Invio. Nell'editor 
 tieni il **tasto destro** per guardare e volare con **WASD**, **Q/E** per scendere/salire e **Shift**
 per andare più veloce. La rotellina cambia la velocità della telecamera.
 
-Un clic seleziona un albero o una roccia. Il pannello a sinistra permette di spostare, duplicare,
-eliminare, ruotare e ridimensionare gli oggetti, aggiungerne dalla libreria e scegliere il punto
-di partenza sulla terraferma. **Ctrl/Cmd+Z** annulla, **Ctrl/Cmd+Y** ripristina, **Ctrl/Cmd+S** salva.
+Il pannello a sinistra contiene tre schede:
+
+- **Terreno**: solleva, abbassa, spiana e leviga, con raggio, intensità e sfumatura dei bordi.
+  Spiana alla quota del primo clic o a una quota fissa; i preset Bacino e Canale scavano sotto l'acqua.
+- **Oggetti**: alberi, fiori, canne, rocce e gruppi di maialini, pulcini o conigli, con anteprime.
+  Piazza le piante singolarmente o dipingi macchie uniformi/miste, scegliendo quantità e percentuali.
+  Per gli animali regoli numero e raggio di movimento. La rotellina sulla libreria scorre l'elenco.
+- **Sentieri**: disegna tenendo premuto il sinistro, con larghezza e sfumatura; la gomma cancella
+  anche il sentiero procedurale.
+
+Con **Seleziona / trascina**, clicca un oggetto e trascinalo; **Alt + trascina** cambia la quota.
+**Esc** annulla il gesto in corso. Puoi anche duplicare, eliminare, ruotare, ridimensionare e scegliere
+la partenza. **Ctrl/Cmd+Z** annulla l'intera pennellata, **Ctrl/Cmd+Y** ripristina, **Ctrl/Cmd+S** salva.
 **Prova / F5** avvia una prova col personaggio; **F5** torna all'editor e scarta le azioni della prova.
 **Torna al gioco** riprende la partita precedente con la mappa modificata.
 
 Le mappe vengono salvate automaticamente nella cartella dati dell'applicazione,
-`Alone/mappe/mappa-<seme>.json`, separatamente dalla partita. Il terreno e i sentieri restano
-procedurali in questo primo prototipo. [Documentazione tecnica dell'editor](docs/engine/editor.md).
+`Alone/mappe/mappa-<seme>.json`, separatamente dalla partita. Oltre le zone modificate continua il mondo
+procedurale. L'acqua resta alla quota globale di 14,8 m: scavando sotto questa quota compaiono bacini
+e canali; non ci sono ancora laghi sopraelevati o corrente dei fiumi.
+[Documentazione tecnica dell'editor](docs/engine/editor.md).
 
 ---
 

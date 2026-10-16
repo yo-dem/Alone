@@ -34,6 +34,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
         public int VertexCount;
         public int WantedLod = -1; // detail level last requested
         public float MinY, MaxY;   // height range of the uploaded mesh (for culling)
+        public int Revision, BuiltRevision = -1;
     }
 
     private readonly GL _gl;
@@ -42,8 +43,8 @@ public sealed unsafe class TerrainRenderer : IDisposable
     private readonly HashSet<(int X, int Z)> _wanted = new();
     private readonly List<(int X, int Z)> _toRemove = new();
 
-    private readonly BlockingCollection<(int X, int Z, int Lod)> _requests = new();
-    private readonly ConcurrentQueue<(int X, int Z, int Lod, float[] Vertices)> _results = new();
+    private readonly BlockingCollection<(int X, int Z, int Lod, Tile Tile, int Revision, TerrainField Field)> _requests = new();
+    private readonly ConcurrentQueue<(int X, int Z, int Lod, Tile Tile, int Revision, float[] Vertices)> _results = new();
     private readonly CancellationTokenSource _cancel = new();
     private readonly Thread[] _workers;
 
@@ -60,7 +61,13 @@ public sealed unsafe class TerrainRenderer : IDisposable
     }
 
     /// <summary>Whether every tile in view has its mesh at the wanted detail (the world is loaded).</summary>
-    public bool Ready => _tiles.Count > 0 && _tiles.Values.All(t => t.Lod == t.WantedLod);
+    public bool Ready => _tiles.Count > 0 && _tiles.Values.All(t => t.Lod == t.WantedLod && t.BuiltRevision == t.Revision);
+
+    public void Invalidate(MapArea area)
+    {
+        foreach (var key in area.Expand(34f).Cells(TileSize))
+            if (_tiles.TryGetValue(key, out var tile)) { tile.Revision++; tile.WantedLod = -1; }
+    }
 
     /// <summary>Requests the tiles and detail levels needed around the camera and uploads finished meshes.</summary>
     public void Update(Vector3 camera)
@@ -88,8 +95,12 @@ public sealed unsafe class TerrainRenderer : IDisposable
             }
         }
         // Nearest first, so the ground around the player appears before the horizon.
+        var field = requests.Count > 0 ? _field.Capture() : null;
         foreach (var r in requests.OrderBy(r => r.Dist))
-            _requests.Add((r.X, r.Z, r.Lod));
+        {
+            var tile = _tiles[(r.X, r.Z)];
+            _requests.Add((r.X, r.Z, r.Lod, tile, tile.Revision, field!));
+        }
 
         _toRemove.Clear();
         foreach (var key in _tiles.Keys)
@@ -103,9 +114,10 @@ public sealed unsafe class TerrainRenderer : IDisposable
         for (int i = 0; i < UploadsPerFrame && _results.TryDequeue(out var result); i++)
         {
             // Results for tiles that left the view, or whose wanted detail changed meanwhile, are stale.
-            if (!_tiles.TryGetValue((result.X, result.Z), out var tile) || tile.WantedLod != result.Lod)
+            if (!_tiles.TryGetValue((result.X, result.Z), out var tile) || !ReferenceEquals(tile, result.Tile) || tile.WantedLod != result.Lod || tile.Revision != result.Revision)
                 continue;
             Upload(tile, result.Lod, result.Vertices);
+            tile.BuiltRevision = result.Revision;
         }
     }
 
@@ -150,8 +162,11 @@ public sealed unsafe class TerrainRenderer : IDisposable
     {
         try
         {
-            foreach (var (x, z, lod) in _requests.GetConsumingEnumerable(_cancel.Token))
-                _results.Enqueue((x, z, lod, BuildVertices(x, z, lod)));
+            foreach (var (x, z, lod, tile, revision, field) in _requests.GetConsumingEnumerable(_cancel.Token))
+            {
+                if (Volatile.Read(ref tile.Revision) != revision) continue;
+                _results.Enqueue((x, z, lod, tile, revision, BuildVertices(x, z, lod, field)));
+            }
         }
         catch (OperationCanceledException) { }
     }
@@ -162,7 +177,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
     /// to hide the cracks against chunks at another level of detail. (Heights and normals are
     /// sampled with one extra ring, for the normals at the border.)
     /// </summary>
-    private float[] BuildVertices(int tx, int tz, int lod)
+    private float[] BuildVertices(int tx, int tz, int lod, TerrainField field)
     {
         float size = TerrainField.TileSize * LodSteps[lod];
         int n = (int)(TileSize / size);
@@ -172,7 +187,7 @@ public sealed unsafe class TerrainRenderer : IDisposable
         var heights = new float[w * w];
         for (int j = -1; j <= n + 1; j++)
         for (int i = -1; i <= n + 1; i++)
-            heights[(j + 1) * w + (i + 1)] = _field.SmoothHeight(x0 + i * size, z0 + j * size);
+            heights[(j + 1) * w + (i + 1)] = field.SmoothHeight(x0 + i * size, z0 + j * size);
         float H(int i, int j) => heights[(j + 1) * w + (i + 1)];
         Vector3 P(int i, int j) => new(x0 + i * size, H(i, j), z0 + j * size);
         Vector3 N(int i, int j) => Vector3.Normalize(new Vector3(H(i - 1, j) - H(i + 1, j), 2 * size, H(i, j - 1) - H(i, j + 1)));

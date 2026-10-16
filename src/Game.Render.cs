@@ -120,6 +120,7 @@ public sealed partial class Game
         _profiler.BeginFrame();
         // The terrain's slow materials around the camera (redrawn only after moving far).
         _groundMap.Update(eye);
+        _trailMap.Update(eye);
         if (CheckGroundMap)
         {
             // Debug (ALONE_CHECK=groundmap): the GPU's ground map against its C# mirror, then quit

@@ -21,7 +21,9 @@ public sealed class Stones
     private readonly TerrainField _terrain;
     private readonly Trail? _trail;
     private readonly int _seed, _variants;
+    private readonly MapGrid _initialHeights;
     public MapSnapshot? Map { get; set; }
+    public MapPaths? Paths { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell
 
     public Stones(TerrainField terrain, Trail? trail, int seed, int variants)
@@ -30,6 +32,7 @@ public sealed class Stones
         _trail = trail;
         _seed = seed;
         _variants = variants;
+        _initialHeights = terrain.Edits;
         if (trail is null) return;
         // The stones in the path's border: candidates every BorderEvery metres along it on each
         // side, anywhere across the border, kept as the border is thick (fewer and fewer outward).
@@ -89,11 +92,13 @@ public sealed class Stones
                 var at = middle + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * reach;
                 // Mostly small, a few middling, and the first one of a cluster now and then big.
                 float size = s == 0 && R(k + 2) < BigChance ? 0.45f + R(k + 3) * 0.55f : 0.1f + 0.3f * R(k + 3) * R(k + 3);
-                if (_trail is not null && _trail.Bare(at.X, at.Y) > 0.1f) continue;
+                if ((Paths?.Bare(at.X, at.Y) ?? _trail?.Bare(at.X, at.Y) ?? 0f) > 0.1f) continue;
                 if (Place(at, size, R(k + 4), R(k + 5), R(k + 6), R(k + 2)) is { } stone) stones.Add(stone);
             }
         }
-        if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
+        if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge.Select(s => s with
+        { At = s.At + Vector3.UnitY * (_terrain.Edits.Sample(s.At.X, s.At.Z) - _initialHeights.Sample(s.At.X, s.At.Z)) }));
+        if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
         return Map?.StonesIn(x, z, stones) ?? stones;
     }
 

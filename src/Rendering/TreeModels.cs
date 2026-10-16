@@ -165,7 +165,10 @@ public static class TreeModels
     /// <summary>Human-readable name for the editor's tree library.</summary>
     public static string NameOf(int variant) => variant < Styles.Length ? Styles[variant].Name : (Decoration)(variant - Styles.Length) switch
     {
-        Decoration.Palm => "Palma", Decoration.TallPalm => "Palma alta", Decoration.ShortPalm => "Palma bassa", _ => "Pianta",
+        Decoration.Palm => "Palma", Decoration.TallPalm => "Palma alta", Decoration.ShortPalm => "Palma bassa",
+        Decoration.Lotus => "Loti", Decoration.GlowBells => "Campanelle", Decoration.Reeds => "Canne",
+        Decoration.Daisies => "Margherite", Decoration.Tulips => "Tulipani", Decoration.Starflowers => "Fiori stella",
+        Decoration.Lupins => "Lupini", Decoration.Irises => "Iris luminosi", Decoration.Poppies => "Papaveri luminosi", Decoration.Lilies => "Gigli luminosi", _ => "Pianta",
     };
 
     /// <summary>The variant index of a decoration.</summary>

@@ -129,6 +129,12 @@ public sealed unsafe class GrassRenderer : IDisposable
         }
     }
 
+    public void Invalidate(MapArea area)
+    {
+        foreach (var key in area.Expand(1f).Cells(TileSize))
+            if (_tiles.TryGetValue(key, out var tile)) { tile.Revision++; QueueBuild(key, tile); }
+    }
+
     /// <summary>Rebuilds every grass tile in the square <paramref name="cell"/> metres wide holding (x, z).</summary>
     public void InvalidateCell(float x, float z, float cell)
     {
