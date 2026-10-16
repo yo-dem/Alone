@@ -69,7 +69,8 @@ public sealed partial class Game
     private void UpdateSkeletons(float dt)
     {
         if (!SkeletonsOn) return;
-        bool here = IntroOver && !_vitals.Dead && !_player.Flying;
+        // (Debug, ALONE_SKELETON=still: they do not see the player, to be looked at.)
+        bool here = IntroOver && !_vitals.Dead && !_player.Flying && Environment.GetEnvironmentVariable("ALONE_SKELETON") != "still";
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
         if (damage > 0f)
         {

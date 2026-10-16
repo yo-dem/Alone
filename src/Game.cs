@@ -356,7 +356,7 @@ public sealed partial class Game : IDisposable
         if (Environment.GetEnvironmentVariable("ALONE_CHICKS") == "1")
             _scene.Chicks.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw + 0.6f), MathF.Sin(_player.Yaw + 0.6f)) * 6f);
         // Debug (ALONE_SKELETON=1): the four skeletons rise 7 m ahead, side by side, whatever the hour (by day they flee at once).
-        if (Environment.GetEnvironmentVariable("ALONE_SKELETON") == "1")
+        if (Environment.GetEnvironmentVariable("ALONE_SKELETON") is "1" or "still")
             for (int i = 0; i < 4; i++)
             {
                 float a = _player.Yaw + (i - 1.5f) * 0.3f;
