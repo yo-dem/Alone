@@ -15,7 +15,7 @@
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"Corner_Exterior_Wood"
+			"name":"Prop_WoodenFence_Extension1"
 		}
 	],
 	"materials":[
@@ -38,7 +38,7 @@
 	],
 	"meshes":[
 		{
-			"name":"Cube.023",
+			"name":"Cube.099",
 			"primitives":[
 				{
 					"attributes":{
@@ -87,61 +87,61 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":24,
+			"count":64,
 			"max":[
-				0.10508709400892258,
-				2.999999761581421,
-				0.11982007324695587
+				1.0326489210128784,
+				0.8098565340042114,
+				0.055178605020046234
 			],
 			"min":[
-				-0.10508733242750168,
-				-1.5052728485898115e-07,
-				-0.11982005089521408
+				-1.0123960971832275,
+				-0.02825251966714859,
+				-0.05517866089940071
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":24,
+			"count":64,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":24,
+			"count":64,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5123,
-			"count":36,
+			"count":96,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":288,
+			"byteLength":768,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":288,
-			"byteOffset":288,
+			"byteLength":768,
+			"byteOffset":768,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":512,
+			"byteOffset":1536,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":192,
-			"byteOffset":576,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":72,
-			"byteOffset":768,
+			"byteOffset":2048,
 			"target":34963
 		}
 	],
@@ -153,8 +153,8 @@
 	],
 	"buffers":[
 		{
-			"byteLength":840,
-			"uri":"Corner_Exterior_Wood.bin"
+			"byteLength":2240,
+			"uri":"Prop_WoodenFence_Extension1.bin"
 		}
 	]
 }

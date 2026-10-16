@@ -220,7 +220,6 @@ public sealed partial class WorldScene
         ObjectShader.Set("uGlass", 0f);
         ObjectShader.Set("uSnowless", 0f);
         if (On("stones")) Stones.Draw(ObjectShader, eye, float.PositiveInfinity);
-        if (On("village")) VillageRenderer?.Draw(ObjectShader);
 
         // Grass blades are seen from both sides.
         Profiler.Section("erba");
@@ -272,6 +271,14 @@ public sealed partial class WorldScene
         BlockAtlas.Bind();
         BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         BlockRenderer.Draw(inView);
+        // The village's buildings, with the block shader and the pack's pictures.
+        if (VillageRenderer is { } village && On("village"))
+        {
+            KitAtlas.Bind();
+            BlockShader.Set("uBlockAtlas", KitAtlas.Unit);
+            village.Draw(BlockShader);
+            BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+        }
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uModel", Matrix4x4.Identity);
 

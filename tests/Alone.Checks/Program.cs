@@ -664,25 +664,33 @@ static class Checks
         float away = Vector2.Distance(v.Center, start);
         Require(away is >= 13.9f and <= 60f && trail.Distance(v.Center.X, v.Center.Y) > 14f, $"villaggio a {away} m dalla partenza, {trail.Distance(v.Center.X, v.Center.Y)} m dal sentiero");
         terrain.SetSites([v.Site]);
-        float side = Village.HalfSide;
-        foreach (var (dx, dz) in new[] { (0f, 0f), (side, side), (-side, side), (side, -side), (-side, -side) })
-            Near(terrain.Height(v.Center.X + dx, v.Center.Y + dz), v.Site.Level, 0.001f, "il terreno sotto la casetta non è piano");
-        Require(v.Site.Level > TerrainField.WaterLevel + 1f, "la casetta è in acqua");
-        Require(v.Covers(v.Center.X, v.Center.Y, 0f) && !v.Covers(v.Center.X + side + 2f, v.Center.Y + side + 2f, 0.5f), "la pianta della casetta è sbagliata");
-        // Its pieces all read, the roof over the walls.
+        // The front faces the start; the house is HalfDepth deep each way along it, HalfWidth across.
+        var front = Vector2.Normalize(start - v.Center);
+        var aside = new Vector2(-front.Y, front.X);
+        float side = Village.HalfDepth;
+        foreach (var (f, s2) in new[] { (0f, 0f), (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
+        {
+            var corner = v.Center + front * (f * Village.HalfDepth) + aside * (s2 * Village.HalfWidth);
+            Near(terrain.Height(corner.X, corner.Y), v.Site.Level, 0.001f, "il terreno sotto la casa non è piano");
+            Require(v.Covers(corner.X - front.X * 0.01f * f, corner.Y - front.Y * 0.01f * f, 0.01f), "la pianta della casa è sbagliata");
+        }
+        Require(v.Site.Level > TerrainField.WaterLevel + 1f, "la casa è in acqua");
+        Require(!v.Covers(v.Center.X + front.X * (side + 1f), v.Center.Y + front.Y * (side + 1f), 0.5f), "la pianta della casa è troppo grande");
+        // Its pieces all read, with the pack's pictures, the roof over two storeys.
         float top = float.MinValue;
         foreach (var piece in v.Pieces)
         {
             var model = BuildingKit.Piece(piece.Name);
-            Require(model.Count > 0 && model.Count % StaticModel.Stride == 0, $"pezzo {piece.Name} vuoto");
-            for (int i = 0; i < model.Count; i += StaticModel.Stride)
+            Require(model.Count > 0 && model.Count % BuildingKit.Stride == 0, $"pezzo {piece.Name} vuoto");
+            for (int i = 0; i < model.Count; i += BuildingKit.Stride)
+            {
+                Require(model[i + 12] >= -1f && model[i + 12] < KitAtlas.Pictures.Length, $"pezzo {piece.Name}: figura {model[i + 12]} fuori dall'atlante");
                 top = MathF.Max(top, Vector3.Transform(new Vector3(model[i], model[i + 1], model[i + 2]), piece.Place).Y);
+            }
         }
-        Require(v.Pieces.Count > 30 && top - v.Site.Level is > 4.5f and < 8f, $"{v.Pieces.Count} pezzi, tetto a {top - v.Site.Level} m");
+        Require(v.Pieces.Count > 80 && top - v.Site.Level is > 9f and < 13f, $"{v.Pieces.Count} pezzi, tetto a {top - v.Site.Level} m");
         // The walls block the way, but not the doorway: walking at the door from outside leads in;
         // walking at a wall stops at it. (The front faces the start.)
-        var front = Vector2.Normalize(start - v.Center);
-        var aside = new Vector2(-front.Y, front.X);
         Vector3 Walk(Vector2 from, Vector2 to)
         {
             var p = new Vector3(from.X, v.Site.Level, from.Y);

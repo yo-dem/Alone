@@ -492,6 +492,10 @@ non si ricava dal codice.
   porta aperta, terreno spianato a 14 m dalla partenza. Da giudicare.
   Giudizio: **"il modello mi è sembrato privo di carattere. Un giocattolo"**; ha chiesto **le collisioni ai muri** (fatte: si
   entra solo dalla porta, larga 0,8 m) e se sia complesso un villaggio nello stile della foto del pacchetto.
+  Gli ho stimato circa una settimana (texture vere, case con carattere, villaggio, interni) e proposto prima una sola
+  casa ricalcata sulla foto: **"sì"**. Fatta: texture vere del pacchetto (array sull'unità 15), casa a due piani a scala
+  piena (pianterreno di pietra, piano a graticcio, ante aperte, balcone, tetto lungo con comignolo, cordolo). Da giudicare
+  prima di proseguire con le altre case e il villaggio.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

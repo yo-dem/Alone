@@ -5,17 +5,18 @@ namespace Alone.Rendering;
 
 /// <summary>
 /// The pieces of Quaternius' Medieval Village MegaKit (CC0, assets/quaternius/village: walls,
-/// floors, roofs, doors... textured in the original) read in the object layout (<see cref="StaticModel.Stride"/>
-/// floats a vertex): each triangle takes one colour, its material's picture where the triangle
-/// lies (the mean of its corners and middle), so the shapes and materials (plaster, beams, tiles)
-/// read as in the pack while the surface stays as plain as the rest of the world. See-through
-/// materials (window glass, leaves) are left out. Pieces and pictures are read once.
+/// floors, roofs, doors...) read in the block layout (<see cref="Stride"/> floats a vertex: the
+/// object layout, then u, v and the layer of its material's picture in <see cref="KitAtlas"/>), so
+/// the block shader draws them with their textures: the stonework, the plaster, the grain of the
+/// beams and the tiles, which gave the houses their character (with a single colour a triangle,
+/// tried first, "un giocattolo", the user said). See-through materials (window glass, leaves) are
+/// left out. Pieces are read once.
 /// </summary>
 public static class BuildingKit
 {
     public static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "assets", "quaternius", "village");
+    public const int Stride = StaticModel.Stride + 3;
     private static readonly Dictionary<string, List<float>> Pieces = new();
-    private static readonly Dictionary<string, (byte[] Pixels, int Width, int Height)> Pictures = new();
 
     /// <summary>The piece called <paramref name="name"/> (the pack's file name), in its own units: metres for a figure of about 1.8 m.</summary>
     public static List<float> Piece(string name)
@@ -55,12 +56,6 @@ public static class BuildingKit
             var pbr = material.GetProperty("pbrMetallicRoughness");
             var factor = Vector3.One;
             if (pbr.TryGetProperty("baseColorFactor", out var f)) factor = new(f[0].GetSingle(), f[1].GetSingle(), f[2].GetSingle());
-            (byte[] Pixels, int Width, int Height)? picture = null;
-            if (pbr.TryGetProperty("baseColorTexture", out var texture))
-            {
-                int source = root.GetProperty("textures")[texture.GetProperty("index").GetInt32()].GetProperty("source").GetInt32();
-                picture = Picture(root.GetProperty("images")[source].GetProperty("uri").GetString()!);
-            }
             var attributes = primitive.GetProperty("attributes");
             int position = attributes.GetProperty("POSITION").GetInt32(), normal = attributes.GetProperty("NORMAL").GetInt32();
             int? uv = attributes.TryGetProperty("TEXCOORD_0", out var t) ? t.GetInt32() : null;
@@ -73,45 +68,20 @@ public static class BuildingKit
                     indices.Add(type == 5123 ? BitConverter.ToUInt16(buffer, o + i * 2) : type == 5125 ? (int)BitConverter.ToUInt32(buffer, o + i * 4) : buffer[o + i]);
             }
             else indices.AddRange(Enumerable.Range(0, count));
-            for (int i = 0; i + 2 < indices.Count; i += 3)
+            int layer = -1;
+            if (pbr.TryGetProperty("baseColorTexture", out var texture))
             {
-                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
-                var colour = factor;
-                if (picture is { } p && uv is { } u)
-                {
-                    Vector2 ua = Vec2(u, a), ub = Vec2(u, b), uc = Vec2(u, c);
-                    colour *= (Sample(p, ua) + Sample(p, ub) + Sample(p, uc) + 2f * Sample(p, (ua + ub + uc) / 3f)) / 5f;
-                }
-                foreach (int v in (ReadOnlySpan<int>)[a, b, c])
-                {
-                    var at = Vec3(position, v);
-                    var n = Vec3(normal, v);
-                    vertices.AddRange([at.X, at.Y, at.Z, n.X, n.Y, n.Z, colour.X, colour.Y, colour.Z, 0f]);
-                }
+                int source = root.GetProperty("textures")[texture.GetProperty("index").GetInt32()].GetProperty("source").GetInt32();
+                layer = KitAtlas.Layer(root.GetProperty("images")[source].GetProperty("uri").GetString()!);
+            }
+            foreach (int v in indices)
+            {
+                var at = Vec3(position, v);
+                var n = Vec3(normal, v);
+                var picture = uv is { } u ? Vec2(u, v) : Vector2.Zero;
+                vertices.AddRange([at.X, at.Y, at.Z, n.X, n.Y, n.Z, factor.X, factor.Y, factor.Z, 0f, picture.X, picture.Y, layer]);
             }
         }
         return vertices;
-    }
-
-    private static (byte[] Pixels, int Width, int Height) Picture(string name)
-    {
-        lock (Pictures)
-        {
-            if (!Pictures.TryGetValue(name, out var picture))
-            {
-                var pixels = PngRgba.Read(Path.Combine(Folder, name), out int width, out int height);
-                Pictures[name] = picture = (pixels, width, height);
-            }
-            return picture;
-        }
-    }
-
-    // The picture's colour at uv (repeating, as the pack's textures do), its top row first as glTF has it.
-    private static Vector3 Sample((byte[] Pixels, int Width, int Height) p, Vector2 uv)
-    {
-        float u = uv.X - MathF.Floor(uv.X), v = uv.Y - MathF.Floor(uv.Y);
-        int x = Math.Clamp((int)(u * p.Width), 0, p.Width - 1), y = Math.Clamp((int)(v * p.Height), 0, p.Height - 1);
-        int i = (y * p.Width + x) * 4;
-        return new Vector3(p.Pixels[i], p.Pixels[i + 1], p.Pixels[i + 2]) / 255f;
     }
 }

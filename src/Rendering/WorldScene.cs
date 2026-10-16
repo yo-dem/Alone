@@ -37,6 +37,7 @@ public sealed partial class WorldScene : IDisposable
     public Shader ChickenShader { get; }
     public Shader WaterShader { get; }
     public BlockAtlas BlockAtlas { get; }
+    public KitAtlas KitAtlas { get; }
     public GroundHayTexture GroundHay { get; }
     public SkyRenderer Sky { get; }
     public RippleSim RippleSim { get; }
@@ -99,6 +100,7 @@ public sealed partial class WorldScene : IDisposable
         ObjectShader = new Shader(gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
         BlockShader = new Shader(gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
         BlockAtlas = new BlockAtlas(gl);
+        KitAtlas = new KitAtlas(gl);
         CubeShader = new Shader(gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         GrassShader = new Shader(gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
         TreeShader = new Shader(gl, TerrainShaders.TreeVertex, TerrainShaders.TreeFragment);
@@ -353,6 +355,7 @@ public sealed partial class WorldScene : IDisposable
         ObjectShader.Dispose();
         BlockShader.Dispose();
         BlockAtlas.Dispose();
+        KitAtlas.Dispose();
         GrassShader.Dispose();
         TreeShader.Dispose();
     }
