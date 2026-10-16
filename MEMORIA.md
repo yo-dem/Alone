@@ -504,6 +504,9 @@ non si ricava dal codice.
   appaiono 2 o 3; per ora solo il sole li fa ritirare, correndo al centro dei boschi dove spariscono; tutti e quattro,
   assortiti**. Fatto (numeri miei: vista 20 m, corsa 4,5 m/s, un colpo ogni 1,7 s, un gruppo alla volta, il "bosco" è un posto
   con almeno 5 alberi in 14 m). Da giudicare.
+  Poi: **"non vedo gli scheletri"** (di notte). Sorgevano a 60-90 m nel bosco più fitto e restavano lì al buio; alla mia domanda
+  ha scelto **"così, ma visibili"**: occhi luminosi e una luce spettrale verdognola attorno a ciascuno; e ora sorgono solo
+  quando gli alberi attorno sono costruiti. Lo screenshot di prova di notte non li mostrava: da verificare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

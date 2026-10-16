@@ -57,6 +57,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private int _groups;
 
     public IReadOnlyList<Skeleton> All => _all;
+    /// <summary>A group rose: the middle of its wood, and how many (for a log).</summary>
+    public Action<Vector2, int>? Risen { get; set; }
     /// <summary>Walls they cannot walk through (the village's), if any.</summary>
     public Village? Village { get; set; }
 
@@ -69,9 +71,11 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     {
         float damage = 0f;
         var to = new Vector2(player.X, player.Z);
-        if (night && _all.Count == 0 && (_wait -= dt) <= 0)
+        // (Not before the trees round the player are there: with half of them built, the wood found was another, or none.)
+        if (night && _all.Count == 0 && (_wait -= dt) <= 0 && trees.Ready)
         {
             _wait = Rise(to) ? NextWait : 5f; // (no wood near: look again soon)
+            if (_all.Count > 0) Risen?.Invoke(_all[0].Home, _all.Count);
         }
         if (!night && _all.Count == 0) _wait = FirstWait;
         foreach (var s in _all)

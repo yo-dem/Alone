@@ -32,6 +32,8 @@ public sealed partial class WorldScene
         public float[] PlantSwing = [];
         public int PlantCount;
         public PointLight? Light;
+        /// <summary>More lights of the host's (the skeletons' glow), after <see cref="Light"/> and before the world's own.</summary>
+        public List<PointLight> Lights = new();
         /// <summary>One wading or swimming: where its feet are and how it moves (it pushes the water).</summary>
         public (Vector2 Feet, Vector2 Velocity)? Wake;
         public Action<Matrix4x4>? ShadowCasters;
@@ -159,7 +161,7 @@ public sealed partial class WorldScene
         Profiler.Section("ombre");
         var atmosphere = DayCycle.Sample();
         float time = (float)frame.Time;
-        _lightCount = CollectLights(eye, frame.Light);
+        _lightCount = CollectLights(eye, frame.Light, frame.Lights);
         var shadowCenter = frame.ShadowCenter;
         if (On("shadow")) ShadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
         {
@@ -404,12 +406,13 @@ public sealed partial class WorldScene
     }
 
     /// <summary>The host's own light (the lantern in the hand) first, then the nearest point lights (of the flowers born of light, the crystal and glowstone blocks), into the uniform arrays.</summary>
-    private int CollectLights(Vector3 eye, PointLight? first)
+    private int CollectLights(Vector3 eye, PointLight? first, List<PointLight> more)
     {
         _lightCandidates.Clear();
         TreeField.FlowerLights(eye, _lightCandidates);
         Blocks.Lights(eye, 64f, _lightCandidates);
         _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
+        _lightCandidates.InsertRange(0, more);
         if (first is { } light) _lightCandidates.Insert(0, light);
         int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
         for (int i = 0; i < count; i++)

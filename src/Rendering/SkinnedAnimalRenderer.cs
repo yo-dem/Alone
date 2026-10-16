@@ -27,9 +27,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <param name="Arm">The end of the name of the mesh that is the right arm, drawn alone in the first person (or null).</param>
     /// <param name="Lifted">The bone the leap clip lifts by itself (the player's motion does that here), or null.</param>
     /// <param name="Shake">The axis of the head bone that turns the head from side to side (X nods).</param>
+    /// <param name="Glow">The end of the name of the meshes that shine with their own light (a skeleton's eyes), or null.</param>
     public sealed record Profile(string File, string[] Clips, string? Texture, float Height, string[] Attached, string Front, string Centre,
         string Idle, string Walk, string Run, string Eat, float EatFrom, string? Use, string? Arm, string Leap, float LeapLeaves, float LeapTop, float LeapLands, string? LeapStill,
-        string? Lifted, string Head, string? Neck, Vector3 Shake);
+        string? Lifted, string Head, string? Neck, Vector3 Shake, string? Glow = null);
 
     public static readonly Profile Fox = new("fox.glb", [], null, 0.9f, [], "Head", "Body",
         "Idle", "Walk", "Gallop", "Eating", 0.45f, null, null, "Gallop_Jump", 0.42f, 0.71f, 0.92f, null, "Body", "Head", "Neck2", Vector3.UnitZ);
@@ -53,7 +54,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public static Profile Skeleton(string model) => new(model + ".glb",
         ["../adventurers/Rig_Medium_General.glb", "../adventurers/Rig_Medium_MovementBasic.glb", "../adventurers/Rig_Medium_CombatMelee.glb"], "skeleton_texture.png", 1.35f, [], "toes.l", "hips",
-        "Idle_B", "Walking_C", "Running_B", "PickUp", 0f, null, "_ArmRight", "Running_B", 0.32f, 0.4f, 0.46f, null, null, "head", null, Vector3.UnitY);
+        "Idle_B", "Walking_C", "Running_B", "PickUp", 0f, null, "_ArmRight", "Running_B", 0.32f, 0.4f, 0.46f, null, null, "head", null, Vector3.UnitY, Glow: "_Eyes");
 
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
     public static readonly (string Key, string Label, Profile Profile)[] Heroes =
@@ -236,7 +237,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 ? new Vector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()) : Vector3.One).ToArray();
         int texWidth = 0, texHeight = 0;
         byte[]? texture = profile.Texture is null ? null : PngRgba.Read(Path.Combine(directory, profile.Texture), out texWidth, out texHeight);
-        List<float> positions = new(), normals = new(), weights = new(), colors = new();
+        List<float> positions = new(), normals = new(), weights = new(), colors = new(), glows = new();
         List<ushort> influences = new();
         List<uint> indices = new();
         var meshes = root.GetProperty("meshes").EnumerateArray().ToArray();
@@ -269,6 +270,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 indices.AddRange(Shorts(primitive.GetProperty("indices").GetInt32(), 1).Select(i => first + (uint)i));
                 if (armFirst >= 0 && armCount == 0) armCount = indices.Count - armFirst;
                 var color = materials[primitive.GetProperty("material").GetInt32()];
+                bool glowing = profile.Glow is not null && _names[node].EndsWith(profile.Glow);
+                for (int i = 0; i < count; i++) glows.Add(glowing ? 1f : 0f);
                 float[]? uv = texture is null ? null : Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
                 for (int i = 0; i < count; i++)
                 {
@@ -290,7 +293,11 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _influences = influences.ToArray();
         int total = _restPositions.Length / 3;
         _vertices = new float[total * Stride];
-        for (int i = 0; i < total; i++) colors.CopyTo(i * 3, _vertices, i * Stride + 6, 3);
+        for (int i = 0; i < total; i++)
+        {
+            colors.CopyTo(i * 3, _vertices, i * Stride + 6, 3);
+            _vertices[i * Stride + 9] = glows[i];
+        }
         _indexCount = indices.Count;
 
         // The clips: the model's own, and those of files that hold only a skeleton moving (the

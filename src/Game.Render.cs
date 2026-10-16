@@ -62,6 +62,7 @@ public sealed partial class Game
         f.PlantCount = PlantPath().Length;
         (f.PlantPath, f.PlantSwing) = (_plantPath, _plantSwing);
         f.Light = LanternLit();
+        SkeletonLights(f.Lights);
         f.Wake = _inWater ? (new Vector2(_player.Position.X, _player.Position.Z), new Vector2(_player.Velocity.X, _player.Velocity.Z)) : null;
         f.ShadowCasters = DrawCharacterShadow;
         f.Actors = shader => DrawCharacter(shader, view, size.X, size.Y);

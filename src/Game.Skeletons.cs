@@ -26,7 +26,21 @@ public sealed partial class Game
     // and the one each skeleton wears with what of it has been shown (its blows and hits, its death).
     private readonly Dictionary<Skeletons.Kind, Stack<SkinnedAnimalRenderer>> _skeletonSpare = new();
     private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Blows, int Hits, bool Dying)> _skeletonLooks = new();
-    private const float SkeletonDrawn = 90f; // (metres: farther ones are not drawn)
+    private const float SkeletonDrawn = 130f; // (metres: farther ones are not drawn; they rise up to 110 m away)
+    // Each gives a faint, ghostly light round itself (the user could not find them in the dark:
+    // "così, ma visibili"), and its eyes shine (SkinnedAnimalRenderer.Profile.Glow).
+    private static readonly Vector3 SkeletonLight = new(0.7f, 1.4f, 0.95f);
+    private const float SkeletonLightRadius = 9f, SkeletonLightHeight = 1.6f;
+
+    /// <summary>The lights of the skeletons still standing (the nearest first: those far off are lost among the lights' places).</summary>
+    private void SkeletonLights(List<PointLight> into)
+    {
+        into.Clear();
+        if (!SkeletonsOn) return;
+        foreach (var s in _skeletons.All.OrderBy(s => Vector3.DistanceSquared(s.Position, _player.Position)))
+            if (s.Alive && Vector3.Distance(s.Position, _player.Position) < SkeletonDrawn)
+                into.Add(new PointLight(SkeletonFeet(s) + new Vector3(0f, SkeletonLightHeight, 0f), SkeletonLight * (1f - s.Sink), SkeletonLightRadius));
+    }
     private const float SwordReach = 2.3f;   // (how far the sword reaches a skeleton from the character's feet)
 
     private void LoadSkeletons()
@@ -47,6 +61,8 @@ public sealed partial class Game
         foreach (var (skeleton, look) in _skeletonLooks) _skeletonSpare[skeleton.Kind].Push(look.Model);
         _skeletonLooks.Clear();
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Village = _scene.Village };
+        if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
+            $"Scheletri: {count} sorgono nel bosco a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
 
     /// <summary>A step of the night's skeletons: they move and strike (the player is hurt), and their models follow.</summary>
