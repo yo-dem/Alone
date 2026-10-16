@@ -25,7 +25,7 @@ public sealed partial class Game
     // The models not in use, by kind (one of each made at the start; more when a group needs them),
     // and the one each skeleton wears with what of it has been shown (its blows and hits, its death).
     private readonly Dictionary<Skeletons.Kind, Stack<SkinnedAnimalRenderer>> _skeletonSpare = new();
-    private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Blows, int Hits, bool Dying)> _skeletonLooks = new();
+    private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Blows, int Hits, int Dodges, bool Dying)> _skeletonLooks = new();
     private const float SkeletonDrawn = 130f; // (metres: farther ones are not drawn; they rise up to 110 m away)
     // Each gives a faint, ghostly light round itself (the user could not find them in the dark:
     // "così, ma visibili"), and its eyes shine (SkinnedAnimalRenderer.Profile.Glow).
@@ -92,12 +92,13 @@ public sealed partial class Game
                 var model = _skeletonSpare[s.Kind].Count > 0 ? _skeletonSpare[s.Kind].Pop()
                     : new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(SkeletonKinds[s.Kind].Model));
                 model.Play("Spawn_Ground");
-                look = (model, s.Blows, s.Hits, false);
+                look = (model, s.Blows, s.Hits, s.Dodges, false);
             }
             if (s.Blows != look.Blows) look.Model.Strike([new(SkeletonKinds[s.Kind].Blow, 0f, 1f, 0.9f)], through: true);
             if (s.Hits != look.Hits && s.Alive) look.Model.Play("Hit_A");
+            if (s.Dodges != look.Dodges && s.Alive) look.Model.Play("Melee_Block"); // (a dodge: a quick parry as it steps aside)
             if (!s.Alive && !look.Dying) look.Model.Play("Death_A", hold: true);
-            _skeletonLooks[s] = (look.Model, s.Blows, s.Hits, !s.Alive);
+            _skeletonLooks[s] = (look.Model, s.Blows, s.Hits, s.Dodges, !s.Alive);
             look.Model.Update(dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
         }
     }

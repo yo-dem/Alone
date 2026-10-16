@@ -511,6 +511,12 @@ non si ricava dal codice.
   l'erba alta e i tronchi anche con ossa luminose. Poi "altri 3" avvii: da vicino (ALONE_SKELETON=still) si vedono bene; ha
   scelto che **si aggirino ai margini dei boschi** (fatto: sorgono sul bordo verso di lui e ci camminano attorno). Dalla
   partenza il loro bosco è oltre il dosso che scende al lago: nascosto dal terreno, si vede solo avvicinandosi. Da giudicare.
+  Poi: **"li ho visti"**. Richieste: **non devono ammassarsi** (fatto: 1,6 m fra loro), **velocità diverse** (fatto: 0,8-1,2
+  ciascuno), **io devo colpirli più velocemente, con fendenti veloci di varia natura** (fatto: sei fendenti di 0,26-0,36 s,
+  erano quattro di 0,45-0,6), **loro danno un po' di colpi e poi si fermano a riposare, schivando un po'** (fatto: raffiche di
+  2-3 colpi, riposo 1,5-2,5 s di lato, schivano un terzo dei colpi mentre riposano), **altri devono sorgere nei boschi ogni
+  volta che mi avvicino** (fatto: ogni bosco entro 70 m ha il suo gruppo, al massimo 9 scheletri; un bosco si ripopola un
+  minuto dopo). Numeri miei. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

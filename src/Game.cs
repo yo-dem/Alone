@@ -936,14 +936,18 @@ public sealed partial class Game : IDisposable
     }
 
     // The sword's blows, one after the other while the button is held, each unlike the one before:
-    // across, a thrust, level, down. Only the stretch of each clip where the blade moves is played
-    // (their slow returns to rest are left out: the next blow starts from where this one got).
+    // across, level, a thrust, level back the other way, down, a wide two-handed sweep. Only the
+    // stretch of each clip where the blade moves is played (their slow returns to rest are left out:
+    // the next blow starts from where this one got). Quick (the user's wish, 16 October 2026, to
+    // fight the skeletons: "fendenti veloci di varia natura"; they were 0.45-0.6 s and four).
     private static readonly SkinnedAnimalRenderer.Blow[] SwordBlows =
     [
-        new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, 0.6f),
-        new("Melee_1H_Attack_Stab", 0f, 0.8f, 0.45f),
-        new("Melee_1H_Attack_Slice_Horizontal", 0f, 1f, 0.6f),
-        new("Melee_1H_Attack_Chop", 0f, 0.9f, 0.55f),
+        new("Melee_1H_Attack_Slice_Diagonal", 0f, 0.95f, 0.32f),
+        new("Melee_1H_Attack_Slice_Horizontal", 0.1f, 1.05f, 0.3f),
+        new("Melee_1H_Attack_Stab", 0.1f, 0.8f, 0.26f),
+        new("Melee_1H_Attack_Slice_Horizontal", 1.05f, 0.15f, 0.3f), // (backwards: the backhand)
+        new("Melee_1H_Attack_Chop", 0f, 0.9f, 0.3f),
+        new("Melee_2H_Attack_Slice", 0.05f, 1f, 0.36f),
     ];
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)
@@ -954,8 +958,9 @@ public sealed partial class Game : IDisposable
     private const float AxeLoop = 1.3333f;
     private const float ToolLandsAt = 0.9f; // how far through a blow the point (or the blade) comes down
     // The sword's blade is across half-way through each of its blows, which are quicker than the
-    // tools' (0.55 s on average against 0.7): each is worth that much less, so that times compare.
-    private const float SwordLandsAt = 0.5f, SwordWorth = 0.55f / PickaxeSeconds;
+    // tools' (0.31 s on average against 0.7): each is worth that much less on trees and blocks, so
+    // that times compare (a skeleton takes ten of them whatever their pace).
+    private const float SwordLandsAt = 0.5f, SwordWorth = 0.31f / PickaxeSeconds;
     private BlockHit? _aimedBlock; // the block the next blow would land on
     private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
     private bool _strikeReaches; // (whether a blow would land on something: the cross is faint when not)

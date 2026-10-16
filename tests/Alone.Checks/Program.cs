@@ -25,7 +25,7 @@ var checks = new List<(string Name, Action Run)>
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
     ("villaggio: case attorno a una strada su terreno spianato vicino alla partenza, fuori dal sentiero; dalla porta si entra, dai muri no", Checks.VillageTest),
-    ("scheletri: di notte ai margini dei boschi, inseguono, 5 colpi loro e 10 di spada, si perdono a 50 m, all'alba spariscono nel bosco", Checks.SkeletonsOfTheNight),
+    ("scheletri: di notte ai margini di ogni bosco vicino, separati, velocità diverse, raffiche e riposo, 5 colpi loro e 10 di spada, si perdono a 50 m, all'alba spariscono", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -744,45 +744,64 @@ static class Checks
             for (float t = 0; t < seconds; t += dt) hurt += skeletons.Update(player, here, night, dt);
             return hurt;
         }
-        // At night a group of two or three, assorted, rises in a wood near the player.
-        float firstDamage = Run(center + new Vector3(0f, 200f, 0f), night: true, 12f, here: false);
-        Require(skeletons.All.Count is 2 or 3, $"di notte non appare un gruppo di 2 o 3 scheletri ({skeletons.All.Count})");
-        Require(skeletons.All.Select(k => k.Kind).Distinct().Count() == skeletons.All.Count, "gli scheletri del gruppo non sono assortiti");
-        var home = skeletons.All[0].Home;
-        int woods = 0;
-        foreach (var tree in trees.All)
-            if (TreeModels.TrunkRadius(tree.Variant) > 0f && Vector2.Distance(new(tree.Position.X, tree.Position.Z), home) < 14f) woods++;
-        Require(woods >= 5 && Vector2.Distance(home, start) is > 30f and < 120f, $"il gruppo non sorge in un bosco ({woods} alberi, a {Vector2.Distance(home, start)} m)");
+        // At night the woods near the player each have a group of two or three, assorted, rise.
+        Run(center + new Vector3(0f, 200f, 0f), night: true, 12f, here: false);
+        var groups = skeletons.All.GroupBy(k => k.Home).ToList();
+        Require(groups.Count >= 1 && skeletons.All.Count <= 9, $"di notte {groups.Count} gruppi, {skeletons.All.Count} scheletri");
+        foreach (var g in groups)
+        {
+            Require(g.Count() is 2 or 3 && g.Select(k => k.Kind).Distinct().Count() == g.Count(), $"un gruppo di {g.Count()} non assortito");
+            int woods = 0;
+            foreach (var tree in trees.All)
+                if (TreeModels.TrunkRadius(tree.Variant) > 0f && Vector2.Distance(new(tree.Position.X, tree.Position.Z), g.Key) < 14f) woods++;
+            Require(woods >= 5 && Vector2.Distance(g.Key, start) < 90f, $"un gruppo non sorge in un bosco vicino ({woods} alberi, a {Vector2.Distance(g.Key, start)} m)");
+            foreach (var other in groups)
+                if (other.Key != g.Key) Require(Vector2.Distance(other.Key, g.Key) > 20f, "due gruppi nello stesso bosco");
+        }
         // Not seeing the player, they walk round the edge of their wood (where they can be seen), not in its middle.
         Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
         foreach (var k in skeletons.All)
         {
             float off = Vector2.Distance(new(k.Position.X, k.Position.Z), k.Home);
-            Require(k.Edge is >= 6f and <= 18f && off > k.Edge - 3.5f && off < k.Edge + 2.5f, $"uno scheletro non sta sul bordo del bosco: a {off} m dal centro, il bordo a {k.Edge}");
+            Require(k.Edge is >= 6f and <= 18f && off > k.Edge - 3.5f && off < k.Edge + 3f, $"uno scheletro non sta sul bordo del bosco: a {off} m dal centro, il bordo a {k.Edge}");
         }
         skeletons.Clear();
-        // One that sees the player follows; within reach it strikes: five blows take all the health.
+        skeletons.Rising = false; // (from here on only those summoned)
+        // Three that see the player keep apart round it (they used to crowd), each at its own pace.
         var at = new Vector3(start.X + 12f, terrain.Height(start.X + 12f, start.Y), start.Y);
+        var three = Enumerable.Range(0, 3).Select(i => skeletons.Summon((Skeletons.Kind)i, at + new Vector3(0f, 0f, i * 0.2f), new Vector2(at.X, at.Z))).ToList();
+        Run(center, night: true, 8f);
+        for (int i = 0; i < 3; i++)
+        for (int j = i + 1; j < 3; j++)
+            Require(Vector2.Distance(new(three[i].Position.X, three[i].Position.Z), new(three[j].Position.X, three[j].Position.Z)) > 1.3f, "gli scheletri si ammassano");
+        Require(three.Select(k => k.Pace).Distinct().Count() == 3, "gli scheletri hanno la stessa velocità");
+        skeletons.Clear();
+        // One that sees the player follows; within reach it strikes a few blows, then rests a moment: five blows take all the health.
         var s = skeletons.Summon(Skeletons.Kind.Warrior, at, new Vector2(at.X, at.Z));
         float hurt = Run(center, night: true, 2f);
         Require(s.State == Skeletons.State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), start) < 11f, $"lo scheletro non insegue ({s.State}, a {Vector2.Distance(new(s.Position.X, s.Position.Z), start)} m)");
-        hurt += Run(center, night: true, 12f);
-        Require(hurt >= Vitals.Max, $"in 14 s accanto non toglie tutta la salute ({hurt})");
-        // Ten blows of the sword fell it; it falls and is gone.
-        for (int i = 0; i < 9; i++)
+        bool rested = false;
+        for (float t = 0; t < 25f; t += dt)
         {
-            Require(skeletons.Strike(center, MathF.Atan2(s.Position.Z - center.Z, s.Position.X - center.X), 2.3f), $"il colpo {i + 1} di spada non lo raggiunge");
-            Run(center, night: true, 0.5f);
+            hurt += skeletons.Update(center, true, true, dt);
+            rested |= s.State == Skeletons.State.Resting;
         }
-        Require(s.Alive, "cade prima di dieci colpi");
-        skeletons.Strike(center, MathF.Atan2(s.Position.Z - center.Z, s.Position.X - center.X), 2.3f);
-        Require(!s.Alive, "non cade al decimo colpo");
+        Require(rested, "lo scheletro non si ferma mai a riposare");
+        Require(hurt >= Vitals.Max, $"in 27 s accanto non toglie tutta la salute ({hurt})");
+        // Ten blows of the sword fell it (resting, it dodges some: those do not count); it falls and is gone.
+        int landed = 0;
+        for (int i = 0; i < 60 && s.Alive; i++)
+        {
+            if (skeletons.Strike(center, MathF.Atan2(s.Position.Z - center.Z, s.Position.X - center.X), 2.3f)) landed++;
+            Run(center, night: true, 0.3f);
+        }
+        Require(!s.Alive && landed == 10, $"cade dopo {landed} colpi andati a segno (vivo: {s.Alive})");
         Run(center, night: true, 6f);
         Require(!skeletons.All.Contains(s), "lo scheletro abbattuto non sparisce");
         // Left behind by more than 50 m it goes back to its wood.
         s = skeletons.Summon(Skeletons.Kind.Minion, at, new Vector2(at.X, at.Z));
         Run(center, night: true, 2.5f); // (it rises from the ground first)
-        Require(s.State == Skeletons.State.Chasing, "il secondo non insegue");
+        Require(s.State is Skeletons.State.Chasing or Skeletons.State.Resting, "il secondo non insegue");
         var far = center + new Vector3(-60f, 0f, 0f);
         Run(far with { Y = terrain.Height(far.X, far.Z) }, night: true, 1f);
         Require(s.State is Skeletons.State.Returning or Skeletons.State.Idle, $"a 60 m non perde il giocatore ({s.State})"); // (back on its wood's edge already, or on its way)
