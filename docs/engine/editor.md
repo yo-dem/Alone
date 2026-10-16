@@ -7,6 +7,8 @@ of input or GL. `EditorCamera.cs` owns free flight, screen rays, ray/box and ray
 `Game.Editor.cs` connects these to the game, `.Input.cs` handles gestures and `.Hud.cs` draws
 the library with previews from existing meshes. `MapBrushes.cs`, `MapGrid.cs` and `MapPaths.cs`
 provide brush commands, sparse immutable grids and combined natural/authored path masks.
+`Game.Editor.Preview.cs` owns the transient placement template and modifier-wheel transforms;
+`EditorPreviewRenderer` draws its mesh without inserting it into the world.
 
 ## Use
 
@@ -42,6 +44,23 @@ Three tabs occupy the left sidebar:
 - **Sentieri**: continuous paint/erase with width (2–30 m) and softness. Erasing overrides the
   natural path too. Soil, grass and natural vegetation use the same combined mask; authored
   instances remain deliberate placements.
+
+Choosing a library entry attaches a mesh preview to the terrain hit under the pointer, visible
+only inside the game viewport, with a free pointer, focus and no menu. Leaving the viewport hides
+it. **Alt + wheel** scales by ×1.1 per notch (reverse shrinks), **Ctrl/Cmd + wheel** rotates 15° per
+notch; fractional wheel events work too. Alt wins if both modifiers are held. Placement scale is
+bounded to 0.1–5 times the default model size and resets with yaw when the object kind changes.
+Click commits exactly the preview transform. Hover/template transforms never change the document,
+dirty flag, undo or autosave. Choosing an asset clears the previous world selection. The same
+modifiers transform an existing selection in Select/Move mode through normal undoable commands.
+Modifier wheels in the object viewport take precedence over camera speed; the library still scrolls.
+
+Plant patches inherit the template scale, retaining random scale variation and orientations offset
+by its yaw. Mixed patches preview the selected species as a sample beside the brush radius ring;
+animal groups preview one adult. Rocks/plants use a transient static mesh with ordinary lighting
+and depth; animals use their existing renderer. Meshes rebuild only on model/scale/rotation changes,
+follow the pointer by translation, cast no shadow and are disposed on shutdown. Hover causes no
+map/terrain invalidation.
 
 Choose **Seleziona / trascina**, click and drag an object along the ground. Alt+drag changes its
 height, Esc cancels the active gesture. One press-drag-release is one undo step, including

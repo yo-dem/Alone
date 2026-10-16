@@ -31,8 +31,7 @@ public sealed partial class Game
     {
         _editorCategory = category; _libraryScroll = 0;
         var first = LibraryItems()[0];
-        _libraryKind = first.Kind; _libraryVariant = first.Variant;
-        _editorTool = EditorTool.Place;
+        ChooseEditorAsset(first.Kind, first.Variant);
     }
 
     private void ChangeGroup(int count, float roam)
@@ -177,7 +176,7 @@ public sealed partial class Game
             {
                 var item = items[_libraryScroll + row]; float y = listTop + row * 25;
                 bool mixed = vegetation && _patchMode && _mixedPatch;
-                Button("", 14, y, mixed ? 151 : 232, () => { _libraryKind = item.Kind; _libraryVariant = item.Variant; _editorTool = EditorTool.Place; },
+                Button("", 14, y, mixed ? 151 : 232, () => ChooseEditorAsset(item.Kind, item.Variant),
                     chosen: _libraryKind == item.Kind && _libraryVariant == item.Variant && _editorTool == EditorTool.Place, tall: 23);
                 Text(item.Name, 43, y + 8);
                 _catalogIcons.Add((item.Kind, item.Variant, 28 * s, (y + 12) * s, 21 * s));
@@ -227,14 +226,15 @@ public sealed partial class Game
         Button("Annulla", 14, h - 61, 112, () => EditorHistory(false), _map.CanUndo);
         Button("Ripristina", 132, h - 61, 114, () => EditorHistory(true), _map.CanRedo);
 
-        if (_selected is { } active) DrawEditorSelection(active, width, height, s, accent);
+        if (EditorPlacementPreview is { } preview) DrawEditorSelection(preview, width, height, s, accent);
+        else if (_selected is { } active) DrawEditorSelection(active, width, height, s, accent);
         DrawEditorBrush(width, height, s, accent);
         _hud.Rect(0, height - 32 * s, width, 32 * s, panel);
         string tool = _editorTool switch
         {
             EditorTool.Raise => "Solleva", EditorTool.Lower => "Abbassa", EditorTool.Flatten => $"Spiana a {_flattenLevel:0.0} m", EditorTool.Smooth => "Leviga",
-            EditorTool.Path => "Disegna sentiero", EditorTool.ErasePath => "Cancella sentiero", EditorTool.Place => _patchMode && _libraryKind == MapObjectKind.Tree ? "Dipingi macchie" : "Piazza un oggetto",
-            EditorTool.Move => "Sposta oggetto", EditorTool.Spawn => "Imposta la partenza", _ => "Seleziona e trascina / Alt: quota / Esc: annulla trascinamento",
+            EditorTool.Path => "Disegna sentiero", EditorTool.ErasePath => "Cancella sentiero", EditorTool.Place => (_patchMode && _libraryKind == MapObjectKind.Tree ? "Dipingi macchie" : "Clic: piazza") + $" / Alt + rotella: scala {_placementScale:0.00} / Ctrl + rotella: ruota {_placementYaw * 180f / MathF.PI:0} gradi",
+            EditorTool.Move => "Sposta oggetto", EditorTool.Spawn => "Imposta la partenza", _ => "Seleziona e trascina / Alt + rotella: scala / Ctrl + rotella: ruota / Esc: annulla",
         };
         Text(tool, 10, h - 27, accent);
         Text("WASD: vola / Destro: guarda / Destro + Q-E: quota / Shift: rapido / Rotella: scorri o velocita'", 10, h - 13, soft);

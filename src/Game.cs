@@ -1208,6 +1208,8 @@ public sealed partial class Game : IDisposable
         if (_editing && !_menu.Open && IntroOver && _windowFocused)
         {
             var pixel = EditorPixel(mouse.Position);
+            if (!_mouseCaptured && _editorTab == EditorTab.Objects && EditorViewport(pixel)
+                && EditorObjectScroll(wheel.Y, _keyboard.IsKeyPressed(Key.AltLeft) || _keyboard.IsKeyPressed(Key.AltRight), Ctrl)) return;
             if (!_mouseCaptured && Inside(pixel, _catalogBox))
             {
                 _libraryScroll = Math.Clamp(_libraryScroll - Math.Sign(wheel.Y) * 2, 0, Math.Max(0, LibraryItems().Length - _catalogVisibleRows));
@@ -1375,6 +1377,7 @@ public sealed partial class Game : IDisposable
         _hud?.Dispose();
         _indoor?.Dispose();
         _icons?.Dispose();
+        _editorPreviewRenderer?.Dispose();
         _cubes?.Dispose();
         _cubeShader?.Dispose();
         _terrain?.Dispose();

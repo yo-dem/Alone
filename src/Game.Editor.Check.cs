@@ -23,6 +23,7 @@ public sealed partial class Game
 
     private void RunEditorCheck()
     {
+        if (EditorPreviewCheck) { RunEditorPreviewCheck(); return; }
         if (!EditorCheck || !IntroOver) return;
         void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException("EDITOR CHECK: " + message); }
         if (_editorCheckStep == 0 && _shotClock >= 18)

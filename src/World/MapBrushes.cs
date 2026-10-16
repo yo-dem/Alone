@@ -83,9 +83,11 @@ public sealed partial class MapEditor
     }
 
     public IReadOnlyList<MapObject> AddPatch(TerrainField terrain, Vector2 center, MapBrush brush, IReadOnlyList<MapPaletteEntry> palette,
-        int count, float scaleVariation = 0.2f)
+        int count, float scaleVariation = 0.2f, float baseScale = 1f, float yaw = 0f)
     {
         brush.Validate();
+        if (!float.IsFinite(baseScale) || baseScale is < 0.02f or > 30f || !float.IsFinite(yaw))
+            throw new ArgumentOutOfRangeException(nameof(baseScale));
         var entries = palette.Where(e => e.Percent > 0 && e.Variant >= 0 && e.Variant < TreeModels.VariantCount).ToArray();
         if (entries.Length == 0 || count <= 0) return [];
         count = Math.Clamp(count, 1, 500);
@@ -97,7 +99,7 @@ public sealed partial class MapEditor
         uint random = unchecked((uint)(Seed * 7919 + _nextId * 104729 + 17));
         float R() { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return (random & 0xFFFFFF) / 16777216f; }
         var added = new List<MapObject>();
-        float maxSpacing = entries.Max(e => MapCatalog.PatchSpacing(e.Variant, 1f + Math.Clamp(scaleVariation, 0f, 0.8f)));
+        float maxSpacing = entries.Max(e => MapCatalog.PatchSpacing(e.Variant, baseScale * (1f + Math.Clamp(scaleVariation, 0f, 0.8f))));
         // Include previous stamps so repeated passes cannot pack new clumps between old roots.
         var occupied = Snapshot.Objects.Where(o => o.Kind == MapObjectKind.Tree)
             .Select(o => (At: new Vector2(o.Position.X, o.Position.Z), Spacing: MapCatalog.PatchSpacing(o.Variant, o.Scale.X)))
@@ -114,11 +116,11 @@ public sealed partial class MapEditor
                 if (R() > brush.Weight(radius)) continue;
                 float y = terrain.Height(at.X, at.Y);
                 if (!MapCatalog.CanPlace(terrain, variant, at)) continue;
-                float scale = 1f + (R() * 2f - 1f) * Math.Clamp(scaleVariation, 0f, 0.8f);
+                float scale = Math.Clamp(baseScale * (1f + (R() * 2f - 1f) * Math.Clamp(scaleVariation, 0f, 0.8f)), 0.02f, 30f);
                 float spacing = MapCatalog.PatchSpacing(variant, scale);
                 if (occupied.Any(o => { float apart = (spacing + o.Spacing) * 0.5f; return Vector2.DistanceSquared(o.At, at) < apart * apart; })) continue;
                 if (TreeModels.Floats(variant)) y = TerrainField.WaterLevel;
-                added.Add(new(_nextId++, MapObjectKind.Tree, variant, new(at.X, y - (TreeModels.Floats(variant) ? 0f : 0.03f), at.Y), new(scale), R() * MathF.Tau));
+                added.Add(new(_nextId++, MapObjectKind.Tree, variant, new(at.X, y - (TreeModels.Floats(variant) ? 0f : 0.03f), at.Y), new(scale), yaw + R() * MathF.Tau));
                 occupied.Add((at, spacing));
                 placed = true;
             }

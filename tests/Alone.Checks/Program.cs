@@ -27,6 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
     ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
+    ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
     ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
     ("editor: sentieri dipinti e cancellati, macchie miste e gruppi persistenti", Checks.EditorLandscape),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
@@ -812,6 +813,49 @@ static class Checks
         Near(Step(Key.W, Key.ShiftLeft).X, 7.2f, 0.001f, "Shift non accelera");
         Set("_opening", 0d);
         Near(Step(Key.W).Length(), 0f, 0.001f, "movimento durante l'intro");
+    }
+
+    public static void EditorPlacementPreview()
+    {
+        var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        void Set(string name, object? value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
+        object? Call(string name, params object[] args) => typeof(Game).GetMethod(name, flags)!.Invoke(game, args);
+        MapObject? Preview() => (MapObject?)typeof(Game).GetProperty("EditorPlacementPreview", flags)!.GetValue(game);
+        var map = new MapEditor(new MapDocument()); var menu = new Menu(open: false);
+        var before = map.Snapshot;
+        var point = new Vector3(-660, 25, -549);
+        Set("_map", map); Set("_menu", menu); Set("_editing", true); Set("_windowFocused", true);
+        Set("_editorTab", Enum.ToObject(typeof(Game).GetField("_editorTab", flags)!.FieldType, 1));
+        Set("_brushPoint", point); Set("_groupCount", 5); Set("_groupRoam", 10f);
+        Call("ChooseEditorAsset", MapObjectKind.Stone, 2);
+        var original = Preview()!;
+        Require(original is { Kind: MapObjectKind.Stone, Variant: 2, Id: 0 }, "roccia non compare entrando nel terreno");
+        Near(Vector3.Distance(original.Scale, new(1.4f, 0.8f, 1.2f)), 0f, 0.001f, "scala iniziale della roccia");
+        Call("EditorObjectScroll", 1f, true, false);
+        Call("EditorObjectScroll", 2f, false, true);
+        var transformed = Preview()!;
+        Near(transformed.Scale.X, original.Scale.X * 1.1f, 0.001f, "Alt+rotella non ingrandisce");
+        Near(transformed.Yaw, MathF.PI / 6f, 0.001f, "Ctrl+rotella non ruota");
+        Near(Vector3.Distance(transformed.Position, original.Position), 0f, 0.001f, "trasformare sposta l'anteprima");
+        Require(ReferenceEquals(before, map.Snapshot) && !map.Dirty && !map.CanUndo, "anteprima modifica mappa o cronologia");
+        Require((MapObject)Call("CreateEditorPlacement", point)! == transformed, "posa e anteprima hanno trasformazioni diverse");
+        Set("_brushPoint", point + Vector3.UnitX * 8f);
+        Near(Preview()!.Position.X, point.X + 8f, 0.001f, "anteprima non segue il mouse");
+        Set("_brushPoint", null); Require(Preview() is null, "anteprima fuori dal canvas");
+        Set("_brushPoint", point); menu.Show(); Require(Preview() is null, "anteprima nel menu"); menu.Close();
+        Set("_mouseCaptured", true); Require(Preview() is null, "anteprima mentre si guarda col destro"); Set("_mouseCaptured", false);
+        Set("_windowFocused", false); Require(Preview() is null, "anteprima senza focus"); Set("_windowFocused", true);
+        Call("EditorObjectScroll", -1f, true, false);
+        Near(Preview()!.Scale.X, original.Scale.X, 0.001f, "Alt+rotella non rimpicciolisce");
+        Call("ChooseEditorAsset", MapObjectKind.Tree, TreeModels.VariantOf(TreeModels.Decoration.Lotus));
+        Near(Preview()!.Position.Y, TerrainField.WaterLevel, 0.001f, "anteprima del loto non segue l'acqua");
+        Near(Preview()!.Scale.X, 1f, 0.001f, "cambio categoria non ripristina la scala");
+        var plants = new MapEditor(new MapDocument());
+        var terrain = new TerrainField(1337);
+        var patch = plants.AddPatch(terrain, new(-660, -549), new(20, 0.5f, 1f),
+            [new(TreeModels.VariantOf(TreeModels.Decoration.Daisies), 100)], 8, scaleVariation: 0, baseScale: 2f, yaw: 0.5f);
+        Require(patch.Count == 8 && patch.All(o => o.Scale == new Vector3(2f) && o.Yaw >= 0.5f), "macchie ignorano la scala/rotazione scelta");
     }
 
     public static void SaveRoundTrips()

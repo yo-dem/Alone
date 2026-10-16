@@ -2,14 +2,18 @@
 
 ## Checks
 
-- The five `editor` headless checks exercise map composition, history/gestures, sculpting,
+- The six `editor` headless checks exercise map composition, history/gestures, sculpting,
   path paint/erase, mixed-patch quotas, animal groups, disk round trips, asynchronous
   tree generation, runtime isolation, picking math and the actual game camera-key handler without
-  a window (WASD after mouse release, gestures, menu/focus changes, shortcut/Q-E conflicts).
+  a window (WASD after mouse release, gestures, menu/focus changes, shortcut/Q-E conflicts), plus
+  transient placement previews, Alt/Ctrl wheel transforms and matching placement templates.
   `ALONE_EDITOR=1` opens authoring at startup;
   `ALONE_EDITOR_CHECK=1` runs the timed smoke workflow in [editor.md](editor.md). Use a fresh scratch
   `ALONE_MAP=path`, or `none` to disable map writes. Screenshot sequence intervals now accept
   0.02–60 s; the full workflow captures six frames at 24/34/44/54/64/74 s in one launch.
+  `ALONE_EDITOR_PREVIEW_CHECK=1` instead checks rock hover, modifier-wheel changes, exact placement
+  and switching to a plant preview, with three frames at 24/34/44 s, a scratch/disabled map and
+  a bounded launch. It uses shared handlers and a fixed viewport ray, not hardware mouse events.
 
 - `dotnet run --project tests/Alone.Checks` runs the headless checks (no window, no GPU, ~6 s): deterministic terrain and trees, biomes, meadow palette, day cycle, falls and automatic stair hops and drops, menu, save round trip (old saves with a bag included), eating fruit off the ground, the pig herds. Block shape checks still cover world geometry. `-- word` runs only matching checks; exit code 1 means failure.
 - `ALONE_CHECK=groundmap` (in the game, needs the GPU): reads the ground map back and compares 21316 texels with its C# mirror (`GroundMap.CompareWithMirror`: `GroundMaterials.GrassColor`, desert minus snow), prints the largest difference and quits, exit code 1 over 0.025 (0.005 on the M1). Run it after touching `Materials` in `TerrainShaders` or `GroundMaterials`.

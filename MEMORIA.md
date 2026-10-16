@@ -80,6 +80,11 @@ non si ricava dal codice.
   Poi: **le macchie sono troppo fitte**. Ridotto il valore iniziale da 24 a 8 piante, aumentata la
   distanza per tipo e scala, rispettata anche fra macchie sovrapposte; pennellate meno ravvicinate.
   Le piante già salvate restano come sono. Nuova densità da giudicare.
+  Richiesta successiva: dopo la scelta dalla libreria, **vedere subito l'oggetto al mouse entrando
+  nel canvas**, **Alt + rotellina per ingrandire/rimpicciolire**, **Ctrl + rotellina per ruotare**.
+  Vale come richiesta esplicita di anteprima degli oggetti nell'editor (il vecchio no alle anteprime
+  dei blocchi in gioco resta distinto). Implementata posa provvisoria, confermata al clic, con le
+  stesse scorciatoie anche sulla selezione già presente. Da giudicare nell'uso dell'utente.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per

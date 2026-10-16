@@ -45,7 +45,8 @@ public sealed partial class Game
     private bool EditorViewport(Vector2 pixel)
     {
         int s = EditorScale(_window.FramebufferSize.Y);
-        return pixel.X >= EditorPanelWidth * s && pixel.Y >= 43 * s && pixel.Y < _window.FramebufferSize.Y - 34 * s;
+        return pixel.X >= EditorPanelWidth * s && pixel.X < _window.FramebufferSize.X
+            && pixel.Y >= 43 * s && pixel.Y < _window.FramebufferSize.Y - 34 * s;
     }
     private Vector2 EditorPixel(Vector2 windowPixel)
     {
@@ -202,7 +203,7 @@ public sealed partial class Game
             if (_patchStrokeCenters.Any(center => Vector2.DistanceSquared(center, at) < spacing * spacing)) return;
             _patchStrokeCenters.Add(at);
             var palette = _mixedPatch ? _mix.Select(p => new MapPaletteEntry(p.Key, p.Value)).ToArray() : [new MapPaletteEntry(_libraryVariant, 100)];
-            var placed = _map.AddPatch(_terrainField, at, new(_brushRadius, _brushSoftness, 1f), palette, _patchCount, _scaleVariation);
+            var placed = _map.AddPatch(_terrainField, at, new(_brushRadius, _brushSoftness, 1f), palette, _patchCount, _scaleVariation, _placementScale, _placementYaw);
             _selected = placed.LastOrDefault();
             _editorStatus = $"Macchia: {placed.Count}/{_patchCount} piante in posizioni adatte.";
         }
@@ -221,13 +222,9 @@ public sealed partial class Game
         {
             if (!MapCatalog.CanPlace(_terrainField, _libraryVariant, new(at.X, at.Z)))
             { _editorStatus = "Posizione inadatta: loti in acqua, canne sulla riva, altre piante all'asciutto."; return; }
-            if (TreeModels.Floats(_libraryVariant)) at.Y = TerrainField.WaterLevel;
-            else at.Y -= 0.03f;
         }
         else if (at.Y <= TerrainField.WaterLevel + 0.2f) { _editorStatus = "Scegli un punto sulla terraferma."; return; }
-        var scale = _libraryKind == MapObjectKind.Stone ? new Vector3(1.4f, 0.8f, 1.2f) : Vector3.One;
-        if (_libraryKind == MapObjectKind.Stone) at.Y += 0.1f;
-        _selected = _map.Add(new(0, _libraryKind, _libraryVariant, at, scale, Count: _groupCount, Roam: _groupRoam));
+        _selected = _map.Add(CreateEditorPlacement(at));
         ApplyMap();
         _editorStatus = MapCatalog.Name(_selected) + ": oggetto inserito.";
     }

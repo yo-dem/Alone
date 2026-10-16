@@ -210,6 +210,7 @@ public sealed partial class Game
     private void UpdateEditor(float dt, double elapsed)
     {
         UpdateEditorGesture(dt);
+        if (EditorPreviewCheck && _editorPreviewCheckPixel is { } pixel) _brushPoint = EditorGround(pixel);
         MoveEditorCamera(dt);
         var eye = _editorCamera.Position;
         _treeField.Update(eye);

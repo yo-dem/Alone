@@ -14,6 +14,9 @@ captured independently of disk-saving settings; leaving restores it after any nu
 Editor WASD movement does not require mouse capture; right mouse only enables looking and Q/E
 vertical travel. Gestures and Ctrl/Cmd shortcuts suppress movement until released, with no travel
 while unfocused or in menus/intro. Slider polling also completes a missed release event.
+The object viewport handles Alt+wheel scale and Ctrl/Cmd+wheel yaw before camera-speed scrolling.
+These edit a transient placement template in Place mode and the authored selection in Select/Move
+mode; only a placement click inserts the template. See [editor.md](editor.md) for visibility/lifetime.
 
 ## The `TestPersona` branch (15 October 2026)
 

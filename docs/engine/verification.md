@@ -115,6 +115,26 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
 
+## Object placement previews and modifier wheels (16 October 2026)
+
+Builds passed without warnings and all 26 headless checks passed, including the actual private
+placement-template/scroll handlers on a headless game. Checks cover preview visibility on terrain,
+following the cursor position, hiding with no terrain hit/menu/focus loss/look capture, Alt scale
+up/down, Ctrl yaw, unchanged document/history during hover, exact template/placement equality,
+lotus water height, reset on object-kind changes and patch scale inheritance.
+
+One bounded Release GPU launch, 1280×720, no vsync, saves disabled, produced an inspected frame
+at 24 s (`/tmp/alone-editor-preview-000.png`): the selected catalog rock is visible at its terrain
+hit with its preview frame, before the scripted placement. Median 140 FPS (133–141, 16 samples
+after dropping four warm-up samples); this is an observation, not a baseline comparison.
+The timed workflow stopped at 28 s with an assertion: it compared the snapshot taken ten seconds
+earlier, while normal editing input was still enabled. The frame shows an authored rock and
+dirty document already present alongside the separate preview. The assertion now compares
+immediately before/after the wheel handler so intervening clicks do not affect it. This final
+debug-check change was built/headless-checked, without another game launch. The enlarged/rotated
+and plant-preview frames were not acquired; native modifier-wheel input was not tested by hand.
+Log: `/tmp/alone-editor-preview.log`. No player save or authored map file was written.
+
 ## Sparser editor patches (16 October 2026)
 
 The user found patches too dense. Default count is 8 instead of 24; continuous stamps use actual

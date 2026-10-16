@@ -282,6 +282,7 @@ public sealed partial class Game
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
             model.DrawAt(_objectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
+        DrawEditorPlacementPreview();
 
         // What the player built (and the rock spires): crystal blocks glow steadily.
         // (The blocks with their materials' pictures; the far spires, plain, with the object shader.)

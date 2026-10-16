@@ -14,6 +14,14 @@ existing tree/rock meshes and applies animal node transforms through `uModel` fo
 revisions and uploading just changed rectangles while painting. It retains texture unit 14;
 palette/material shaders are unchanged. Grass/sea-floor invalidation follows the same edit area.
 
+Placement preview (user request, 16 October 2026): `EditorPreviewRenderer` draws one transient
+plant/rock with the ordinary object shader before water. It reuses the catalog's normalized rock
+vertices or the plant's LOD-1 mesh, baking scale/yaw/tilt and inverse-transpose normals only when
+the template changes, translating it each frame without touching world buffers. Rock tint matches
+`StoneRenderer`. Its one VAO/VBO pair is replaced on template changes and disposed at shutdown;
+no shader/texture unit or shadow caster is added. Animal previews use the existing pet renderer.
+See [editor.md](editor.md) for viewport visibility, wheel controls and persistence boundaries.
+
 ## Kenney kitten
 
 `KenneyPetRenderer` (one per model: the playable cat, and `animal-pig.glb` for the herds, drawn pose by pose with `DrawAt` and, in the shadow map, with the shader from `BeginShadow`; every animal of the pack shares the clips and the node names, so any of the 24 loads the same way) loads `assets/kenney/cube-pets/animal-cat.glb` and its CC0 colour atlas. The GLB has seven rigid mesh parts with node-transform clips (idle, walk, run and five others), rather than a skinned skeleton. The renderer samples the atlas into vertex colours at load time, blends idle/walk/run on the CPU, and draws the model through the existing lit-object and shadow shaders. Scale is 0.53 world units per model unit. The blocky, rounded silhouette is a prototype stand-in for a more natural cat rig.
