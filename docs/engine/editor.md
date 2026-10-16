@@ -4,7 +4,11 @@
 program of its own (`editor/`), its "Prova" a separate game process, maps in `Alone/maps/`, and the
 editor inside the game is removed. Step 1 done: the engine (`src/World`, `src/Rendering`,
 `Player`, `Interaction`, `GpuPreference`) is a library, `engine/Alone.Engine.csproj`, shared by the
-game, the checks and (next) the editor. What follows describes the editor as it still is in the game.
+game, the checks and (next) the editor. Step 2 done: the world and its passes are `WorldScene`
+(engine, see `rendering.md`), the game is a host round it, and the editor is out of the game (its
+menu entry, keys and runtime swap are gone); its files wait in `editor/` for its own program
+(step 3), `EditorCamera` and `EditorPreviewRenderer` are in the engine, and its four checks that
+drove `Game` by reflection are parked until then. What follows describes the editor as it was in the game.
 
 The editor authors a persistent layer over the procedural world. Untouched areas continue
 procedurally; terrain sculpting, painted paths, plants and animal groups share this layer. `World/MapEditor.cs` owns

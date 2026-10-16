@@ -32,8 +32,9 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 
 | Area | Code | Read first |
 |---|---|---|
-| Window, world building, update order, input, saving | `src/Game.cs` | `docs/engine/gameplay.md` |
-| The frame's passes, glass, lights, uniforms | `src/Game.Render.cs` | `docs/engine/rendering.md` |
+| Window, update order, input, saving (the game round the world) | `src/Game.cs` | `docs/engine/gameplay.md` |
+| The world built from seed and map, and the frame's passes, glass, lights, uniforms (shared by game and editor) | `Rendering/WorldScene.cs`, `WorldScene.Render.cs` | `docs/engine/rendering.md` |
+| The game's camera and what it adds to a frame (character, held tools) | `src/Game.Render.cs` | `rendering.md` |
 | Opening title and HUD | `src/Game.Hud.cs`, `Rendering/TitleCard.cs`, `Rendering/Hud.cs` | `gameplay.md` |
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
 | Map editor, sculpt/patch/path brushes, object library, gestures, isolated playtest | `src/Game.Editor*.cs`, `EditorCamera.cs`, `World/MapEditor.cs`, `MapBrushes.cs`, `MapGrid.cs`, `MapPaths.cs` | `docs/engine/editor.md` |
@@ -60,7 +61,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 
 Update (`Game.OnUpdate`, skipped while the menu is open): `Player.Update` → `UpdateVitals` → `DayCycle`, `Weather` → `TreeField.Update` and collisions → terrain, tree and grass renderers' `Update` → creatures, chickens, pigs, walkers → the blows of the left button (`Interaction.Blow` when a blow of the pickaxe lands) → `Interaction.Update` (eating fruit where it lies) → `Debris.Update` (chips) → blocks.
 
-Render (`Game.OnRender`): shadow map (terrain, trees, blocks, chickens, cat, pigs) → `PostProcess.BeginScene` (HDR) → trees → grass → terrain (last of the three, so what covers it saves its shading) → creatures, chickens, cat, pigs, blocks, cubes, ground fruit and walkers → snapshot for the water → clouds (half resolution) → sky → water → glass → motes, rain, snow → opening title → `PostProcess.Finish` (bloom, tone map) → HUD. All scene shaders output linear HDR; tone mapping lives only in the composite pass.
+Render (`Game.OnRender` asks `WorldScene.Render` with a `WorldScene.Frame`: camera, and the host's own casters, actors and light): shadow map (terrain, trees, blocks, chickens, the host's casters, stones, pigs) → `PostProcess.BeginScene` (HDR) → trees → grass → terrain (last of the three, so what covers it saves its shading) → creatures, chickens, pigs, the host's actors (cat, tools), blocks, cubes, ground fruit and walkers → snapshot for the water → clouds (half resolution) → sky → water → glass → motes, rain, snow → opening title → `PostProcess.Finish` (bloom, tone map) → HUD. All scene shaders output linear HDR; tone mapping lives only in the composite pass.
 
 ## Rules that are easy to break
 

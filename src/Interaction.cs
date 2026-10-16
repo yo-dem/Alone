@@ -333,7 +333,10 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     }
 
     /// <summary>Grass remains habitat for butterflies and chickens, without being harvestable.</summary>
-    public bool GrassAt(Vector3 p)
+    public bool GrassAt(Vector3 p) => GrassAt(terrain, blocks, p);
+
+    /// <summary>Whether grass stands at <paramref name="p"/> in that land with those blocks (what the creatures look for too).</summary>
+    public static bool GrassAt(TerrainField terrain, Blocks blocks, Vector3 p)
     {
         float growth = blocks.GrassGrowth(p.X, p.Z);
         if (blocks.Planted(p.X, p.Z)) return growth > 0f;

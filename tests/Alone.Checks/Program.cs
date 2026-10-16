@@ -26,10 +26,10 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
-    ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
-    ("editor: velocita' costante dopo editing e fotogrammi lenti", Checks.EditorTravelSpeed),
-    ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
-    ("editor: cursore a mano libera e gomma per categoria, annulla e salvataggio", Checks.EditorCategoryErasers),
+    // (Moving to the editor's own program, step 3:) ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
+    // (Moving to the editor's own program, step 3:) ("editor: velocita' costante dopo editing e fotogrammi lenti", Checks.EditorTravelSpeed),
+    // (Moving to the editor's own program, step 3:) ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
+    // (Moving to the editor's own program, step 3:) ("editor: cursore a mano libera e gomma per categoria, annulla e salvataggio", Checks.EditorCategoryErasers),
     ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
     ("editor: sentieri dipinti e cancellati, macchie miste e gruppi persistenti", Checks.EditorLandscape),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
@@ -635,11 +635,11 @@ static class Checks
         Require(!menu.Open, "il menu parte aperto");
         menu.Show();
         Require(menu.Open && menu.Current == Menu.Page.Main && menu.Index == 0, "il menu non si apre sulla prima voce");
-        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 5, "la freccia su non gira");
+        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 4, "la freccia su non gira");
         Require(menu.Press(Key.Enter, false) == MenuAction.Quit, "Esci non esce");
         menu.Press(Key.Tab, false);
         menu.Press(Key.Tab, true);
-        Require(menu.Index == 5, "Tab e Maiusc+Tab non si annullano");
+        Require(menu.Index == 4, "Tab e Maiusc+Tab non si annullano");
 
         // Graphics and settings toggles, and back.
         menu.Show();
@@ -675,9 +675,6 @@ static class Checks
 
         menu.Show();
         Require(menu.Press(Key.Escape, false) == MenuAction.Close && !menu.Open, "Esc non chiude il menu");
-        menu.Show();
-        for (int i = 0; i < 4; i++) menu.Press(Key.Down, false);
-        Require(menu.Press(Key.Enter, false) == MenuAction.OpenEditor && !menu.Open, "Editor mappa non si apre");
     }
 
     public static void EditorMaps()

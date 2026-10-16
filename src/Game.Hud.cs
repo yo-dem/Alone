@@ -82,7 +82,6 @@ public sealed partial class Game
     /// <summary>The interface: the health apple, messages and the menu (the kitten carries nothing, so there is no inventory).</summary>
     private void DrawHud(int width, int height)
     {
-        if (_editing) { DrawEditor(width, height); return; }
         _hud.Begin(width, height);
         int s = _hud.Scale;
         var white = new Vector4(1f, 0.97f, 1f, 0.95f);
@@ -162,7 +161,6 @@ public sealed partial class Game
             _hud.TextCentered(message, width / 2f, height / 2f - (14 + 9 * (_toasts.Count - 1 - i)) * s, s, color with { W = color.W * fade });
         }
 
-        if (_editorSession) _hud.TextCentered("Prova della mappa - F5 torna all'editor", width / 2f, 10 * s, s, white);
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
 
         _hud.End();
