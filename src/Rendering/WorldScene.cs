@@ -84,6 +84,10 @@ public sealed partial class WorldScene : IDisposable
     public Pigs Rabbits { get; private set; } = null!;
     public Pigs Chicks { get; private set; } = null!;
     public Walkers Walkers { get; private set; } = null!;
+    /// <summary>The village test near the start (none with ALONE_VILLAGE=0, or where no site is found).</summary>
+    public Village? Village { get; private set; }
+    public VillageRenderer? VillageRenderer { get; private set; }
+    private static readonly bool VillageOn = Environment.GetEnvironmentVariable("ALONE_VILLAGE") != "0";
     /// <summary>The herds (pigs, rabbits, chicks), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)];
 
@@ -123,7 +127,7 @@ public sealed partial class WorldScene : IDisposable
     private Vector2? _spawn; // (FindSpawn, found once a world)
 
     /// <summary>Where this world's games start unless its map says otherwise: <see cref="FindSpawn"/>, found once.</summary>
-    public Vector2 Spawn => _spawn ??= FindSpawn();
+    public Vector2 Spawn => _spawn ??= FindSpawn(TerrainField);
 
     /// <summary>
     /// Builds everything that depends on the shape of the world of <paramref name="seed"/> with its
@@ -140,10 +144,14 @@ public sealed partial class WorldScene : IDisposable
         // The first footpath (15 October 2026): from a few metres before the start, the way the
         // character faces there, winding off over the land.
         Path = Trail.Lay(TerrainField, Spawn + new Vector2(TrailAhead, 0f), 0f, seed);
+        // The village test (16 October 2026): a cottage on levelled ground near the start, off the path.
+        Village = VillageOn ? Village.Near(TerrainField, Spawn, Path.Distance) : null;
+        TerrainField.SetSites(Village is { } village ? [village.Site] : []);
         TerrainField.SetEdits(map.Snapshot.Terrain);
         MapPaths = new MapPaths(Path, map.Snapshot.Paths);
         TrailMap = new TrailMap(_gl, Path, map.Snapshot.Paths);
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Map = map.Snapshot, Paths = MapPaths };
+        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Map = map.Snapshot, Paths = MapPaths, Excluded = Covered };
+        VillageRenderer = Village is { } built ? new VillageRenderer(_gl, built) : null;
         Stones = new StoneRenderer(_gl, StoneField);
         Terrain = new TerrainRenderer(_gl, TerrainField);
         Grass = new GrassRenderer(_gl, TerrainField);
@@ -175,11 +183,11 @@ public sealed partial class WorldScene : IDisposable
 
         // Not a blade of grass on the path (the user's choice); from its edge the meadow starts as
         // short blades and rises to its full height a few metres out.
-        Grass.GrowthState = (x, z) => MapPaths.Bare(x, z) > 0.02f ? (0f, 0f) : Blocks.GrassGrowthState(x, z);
+        Grass.GrowthState = (x, z) => MapPaths.Bare(x, z) > 0.02f || Covered(x, z) ? (0f, 0f) : Blocks.GrassGrowthState(x, z);
         Grass.HeightScale = (x, z) => MapPaths.Verge(x, z);
         Grass.Planted = Blocks.Planted;
-        TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || MapPaths.Bare(x, z) > 0.05f;
-        TreeField.Cleared = (x, z) => MapPaths.ClearTree(x, z);
+        TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || MapPaths.Bare(x, z) > 0.05f || Covered(x, z);
+        TreeField.Cleared = (x, z) => MapPaths.ClearTree(x, z) || Village is { } v && v.Covers(x, z, ClearedRound);
         Creatures.Indoors = Blocks.Indoors;
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
@@ -190,6 +198,11 @@ public sealed partial class WorldScene : IDisposable
         Blocks.GrassChanged += Grass.Invalidate;
         _ripplersAt = double.NegativeInfinity;
     }
+
+    // Under the village's buildings and just round their walls nothing grows and no stone lies;
+    // trees keep farther off (ClearedRound metres), their crowns would cross the roofs.
+    private const float CoveredRound = 0.6f, ClearedRound = 5f;
+    private bool Covered(float x, float z) => Village is { } village && village.Covers(x, z, CoveredRound);
 
     /// <summary>The map's animal groups, given to the herds of their kind.</summary>
     public void ApplyAnimalGroups()
@@ -240,7 +253,7 @@ public sealed partial class WorldScene : IDisposable
     /// A place to start: the dry, gentle ground nearest the origin in the heart of a prairie (or
     /// failing that, any dry gentle ground).
     /// </summary>
-    private Vector2 FindSpawn()
+    public static Vector2 FindSpawn(TerrainField terrain)
     {
         Vector2? fallback = null;
         for (float r = 0; r < 4000f; r += 24f)
@@ -250,7 +263,7 @@ public sealed partial class WorldScene : IDisposable
             {
                 float a = k * MathF.Tau / steps;
                 float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
-                if (TerrainField.Height(x, z) < TerrainField.WaterLevel + 2f || TerrainField.Normal(x, z).Y < 0.9f) continue;
+                if (terrain.Height(x, z) < TerrainField.WaterLevel + 2f || terrain.Normal(x, z).Y < 0.9f) continue;
                 if (GroundMaterials.Biomes(x, z).Prairie > 0.8f) return new Vector2(x, z);
                 fallback ??= new Vector2(x, z);
             }
@@ -308,6 +321,7 @@ public sealed partial class WorldScene : IDisposable
         Cubes?.Dispose();
         TrailMap?.Dispose();
         Stones?.Dispose();
+        VillageRenderer?.Dispose();
     }
 
     // GL resources: the host disposes the scene while the context is still current.

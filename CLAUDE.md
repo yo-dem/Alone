@@ -47,6 +47,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Material IDs, world blocks and shapes (`BlockShape`), chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Dormant architecture helpers: pieces, collision, drawing | `World/Structures.cs`, `Rendering/StructureRenderer.cs`, `StonePictures.cs` | `docs/engine/world.md`, `rendering.md` |
 | Terrain shape, biomes, ground colours; the footpath; loose stones | `World/TerrainField.cs`, `GroundMaterials.cs`, `World/Trail.cs`, `Stones.cs`, `Rendering/TrailMap.cs`, `StoneRenderer.cs` | `docs/engine/world.md` |
+| The village test: a cottage of Quaternius' MegaKit on levelled ground near the start | `World/Village.cs`, `Rendering/BuildingKit.cs`, `VillageRenderer.cs` | `docs/engine/world.md` |
 | Blocks drawn: materials' pictures, the block shader | `Rendering/BlockRenderer.cs`, `BlockPatterns.cs`, `BlockAtlas.cs` | `rendering.md` |
 | Terrain, shaders, sky, clouds, shadows, post | `Rendering/TerrainRenderer.cs`, `TerrainShaders.cs`, `SkyRenderer.cs`, `ShadowMap.cs`, `PostProcess.cs` | `rendering.md` |
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |

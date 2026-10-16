@@ -485,6 +485,11 @@ non si ricava dal codice.
   Poi, nell'editor: **Spazio per salire** con la visuale (anche col puntatore libero). Il mouse invertito a destra e
   sinistra l'ha fatto rimettere subito com'era ("ripristina destra sinistra"). Lo Shift che accelera nell'editor gli va
   bene così ("avevi già realizzato un ottimo sistema per aumentare la velocità"): non toccarlo.
+- 16 ottobre 2026: ha chiesto modelli di casette Creative Commons per un villaggio nello stile del mondo. Fra le mie tre
+  proposte (Quaternius Medieval Village MegaKit, KayKit Medieval Hexagon, Kenney Fantasy Town Kit) ha scelto
+  **Quaternius** e una prova su una zona spianata vicino alla partenza. Fatto: una casetta 3×3 moduli in scala 0,75 (porta
+  1,75 m per il personaggio di 1,25), colori pieni per triangolo presi dalle texture (scelta mia, per lo stile del mondo),
+  porta aperta, terreno spianato a 14 m dalla partenza. Niente collisioni ancora (si attraversano i muri). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

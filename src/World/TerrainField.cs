@@ -42,6 +42,16 @@ public sealed class TerrainField
     private MapGrid _edits = new(2f);
     public MapGrid Edits => Volatile.Read(ref _edits);
     public void SetEdits(MapGrid edits) => Volatile.Write(ref _edits, edits);
+    /// <summary>
+    /// A place levelled for something built on it (a village, 16 October 2026): flat at
+    /// <paramref name="Level"/> within <paramref name="Inner"/> metres of (X, Z), meeting the land
+    /// smoothly by <paramref name="Outer"/>.
+    /// </summary>
+    public readonly record struct FlatSite(float X, float Z, float Inner, float Outer, float Level);
+    private FlatSite[] _sites = [];
+    public IReadOnlyList<FlatSite> Sites => Volatile.Read(ref _sites);
+    public void SetSites(IEnumerable<FlatSite> sites) => Volatile.Write(ref _sites, sites.ToArray());
+
     /// <summary>A consistent view for a background build, independent of the next brush dab.</summary>
     public TerrainField Capture() => new(this);
     public TerrainField CaptureBase() => new(this) { _edits = new MapGrid(2f) };
@@ -52,6 +62,7 @@ public sealed class TerrainField
         _dunes = source._dunes; _detail = source._detail; _lakes = source._lakes;
         _lakeCells = source._lakeCells;
         _edits = source.Edits;
+        _sites = source._sites;
     }
     public TerrainField(int seed)
     {
@@ -78,7 +89,18 @@ public sealed class TerrainField
     /// The islands: sea everywhere but islets (<see cref="IslandShape"/>). Lakes are scooped out of
     /// the result, mostly in the prairie and the hills.
     /// </summary>
-    public float SmoothHeight(float x, float z) => BaseHeight(x, z) + Edits.Sample(x, z);
+    public float SmoothHeight(float x, float z)
+    {
+        float h = BaseHeight(x, z) + Edits.Sample(x, z);
+        foreach (var site in Volatile.Read(ref _sites))
+        {
+            float dx = x - site.X, dz = z - site.Z, d2 = dx * dx + dz * dz;
+            if (d2 >= site.Outer * site.Outer) continue;
+            float t = Math.Clamp((MathF.Sqrt(d2) - site.Inner) / (site.Outer - site.Inner), 0f, 1f);
+            h = float.Lerp(site.Level, h, t * t * (3f - 2f * t));
+        }
+        return h;
+    }
 
     public float BaseHeight(float x, float z)
     {

@@ -172,6 +172,7 @@ public sealed partial class WorldScene
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
             Stones.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
+            VillageRenderer?.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection));
             foreach (var (herds, model) in Herds)
             {
                 if (herds.All.Count == 0) continue;
@@ -219,6 +220,7 @@ public sealed partial class WorldScene
         ObjectShader.Set("uGlass", 0f);
         ObjectShader.Set("uSnowless", 0f);
         if (On("stones")) Stones.Draw(ObjectShader, eye, float.PositiveInfinity);
+        if (On("village")) VillageRenderer?.Draw(ObjectShader);
 
         // Grass blades are seen from both sides.
         Profiler.Section("erba");

@@ -24,6 +24,8 @@ public sealed class Stones
     private readonly MapGrid _initialHeights;
     public MapSnapshot? Map { get; set; }
     public MapPaths? Paths { get; set; }
+    /// <summary>Where no natural stone lies (under a building: Village.Covers).</summary>
+    public Func<float, float, bool>? Excluded { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell
 
     public Stones(TerrainField terrain, Trail? trail, int seed, int variants)
@@ -99,6 +101,7 @@ public sealed class Stones
         if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge.Select(s => s with
         { At = s.At + Vector3.UnitY * (_terrain.Edits.Sample(s.At.X, s.At.Z) - _initialHeights.Sample(s.At.X, s.At.Z)) }));
         if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
+        if (Excluded is { } excluded) stones.RemoveAll(s => excluded(s.At.X, s.At.Z));
         return Map?.StonesIn(x, z, stones) ?? stones;
     }
 

@@ -24,6 +24,7 @@ var checks = new List<(string Name, Action Run)>
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
+    ("villaggio: una casetta su terreno spianato vicino alla partenza, fuori dal sentiero, coi pezzi del pacchetto", Checks.VillageTest),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -650,6 +651,34 @@ static class Checks
             Require(loaded.Seed == 777 && loaded.Snapshot.Spawn == new Vector3(10, 20, 30), "la mappa letta dal file perde il seme o la partenza");
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+    }
+
+    public static void VillageTest()
+    {
+        var terrain = new TerrainField(1337);
+        var start = WorldScene.FindSpawn(terrain);
+        var trail = Trail.Lay(terrain, start + new Vector2(4f, 0f), 0f, 1337);
+        var village = Village.Near(terrain, start, trail.Distance);
+        Require(village is not null, "nessun posto per il villaggio vicino alla partenza");
+        var v = village!;
+        float away = Vector2.Distance(v.Center, start);
+        Require(away is >= 13.9f and <= 60f && trail.Distance(v.Center.X, v.Center.Y) > 14f, $"villaggio a {away} m dalla partenza, {trail.Distance(v.Center.X, v.Center.Y)} m dal sentiero");
+        terrain.SetSites([v.Site]);
+        float side = Village.HalfSide;
+        foreach (var (dx, dz) in new[] { (0f, 0f), (side, side), (-side, side), (side, -side), (-side, -side) })
+            Near(terrain.Height(v.Center.X + dx, v.Center.Y + dz), v.Site.Level, 0.001f, "il terreno sotto la casetta non è piano");
+        Require(v.Site.Level > TerrainField.WaterLevel + 1f, "la casetta è in acqua");
+        Require(v.Covers(v.Center.X, v.Center.Y, 0f) && !v.Covers(v.Center.X + side + 2f, v.Center.Y + side + 2f, 0.5f), "la pianta della casetta è sbagliata");
+        // Its pieces all read, the roof over the walls.
+        float top = float.MinValue;
+        foreach (var piece in v.Pieces)
+        {
+            var model = BuildingKit.Piece(piece.Name);
+            Require(model.Count > 0 && model.Count % StaticModel.Stride == 0, $"pezzo {piece.Name} vuoto");
+            for (int i = 0; i < model.Count; i += StaticModel.Stride)
+                top = MathF.Max(top, Vector3.Transform(new Vector3(model[i], model[i + 1], model[i + 2]), piece.Place).Y);
+        }
+        Require(v.Pieces.Count > 30 && top - v.Site.Level is > 4.5f and < 8f, $"{v.Pieces.Count} pezzi, tetto a {top - v.Site.Level} m");
     }
 
     public static void MenuNavigates()
