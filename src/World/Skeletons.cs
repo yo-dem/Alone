@@ -36,6 +36,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     {
         public required Kind Kind;
         public required Vector2 Home;
+        /// <summary>How far from <see cref="Home"/> its wood's edge is, where it walks at night (metres).</summary>
+        public float Edge = 6f;
         public Vector3 Position;
         public float Heading;
         public State State = State.Rising;
@@ -47,6 +49,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         internal float BlowTime = -1f, Rest;
         internal bool Landed;
         internal Vector2 Wander;
+        internal float Patrol;       // (where along its wood's edge it walks to: an angle round the middle)
+        internal int Way = 1;        // (and which way round)
         internal int Group;
         public bool Alive => State is not (State.Dying or State.Gone);
     }
@@ -94,19 +98,25 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     if (s.StateTime >= RiseSeconds) Enter(s, sees ? State.Chasing : State.Idle);
                     break;
                 case State.Idle:
+                    // At night they walk round the edge of their wood, where the grass is lower and
+                    // they can be seen from afar (the user's choice: in the middle of the wood, behind
+                    // the meadow and the trunks, they could not be found).
                     if (sees) { Alert(s); break; }
-                    if (s.StateTime > 5f || Vector2.Distance(at, s.Wander) < 0.5f)
+                    if (s.StateTime > 12f || Vector2.Distance(at, s.Wander) < 0.8f)
                     {
                         s.StateTime = 0f;
-                        float a = Hash(s.Group, (int)(at.X * 7f + at.Y * 13f)) * MathF.Tau;
-                        s.Wander = s.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 5f;
+                        s.Wander = EdgePoint(s, s.Patrol += s.Way * PatrolStep);
                     }
-                    Steer(s, s.Wander, WalkSpeed * 0.6f, dt);
+                    Steer(s, s.Wander, PatrolSpeed, dt);
                     break;
                 case State.Returning:
+                    // (Back to the nearest point of its wood's edge, and round it again from there.)
                     if (sees) { Alert(s); break; }
-                    if (Vector2.Distance(at, s.Home) < 2f) Enter(s, State.Idle);
-                    else Steer(s, s.Home, WalkSpeed, dt);
+                    var away = at - s.Home;
+                    s.Patrol = MathF.Atan2(away.Y, away.X);
+                    s.Wander = EdgePoint(s, s.Patrol);
+                    if (Vector2.Distance(at, s.Wander) < 1.5f) Enter(s, State.Idle);
+                    else Steer(s, s.Wander, WalkSpeed, dt);
                     break;
                 case State.Chasing:
                     if (!playerHere || distance > LoseRange) { Enter(s, State.Returning); break; }
@@ -145,6 +155,20 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         }
         _all.RemoveAll(s => s.State == State.Gone);
         return damage;
+    }
+
+    private const float PatrolStep = 0.45f, PatrolSpeed = 1f; // (radians round the wood from one place on its edge to the next; metres a second)
+
+    // The place on the wood's edge `angle` round its middle; over water, the edge nearer in.
+    private Vector2 EdgePoint(Skeleton s, float angle)
+    {
+        var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        for (float r = s.Edge; r > 1f; r -= 1.5f)
+        {
+            var at = s.Home + way * r;
+            if (terrain.Height(at.X, at.Y) > TerrainField.WaterLevel + 0.3f) return at;
+        }
+        return s.Home;
     }
 
     private static void Enter(Skeleton s, State state)
@@ -301,18 +325,32 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             }
             if (count > most) (most, best) = (count, sum / count);
         }
+        // The wood's edge: a little past the mean distance of its trunks from its middle.
+        float edge = 6f;
+        if (best is { } middle)
+        {
+            _scratch.Clear();
+            trees.Near(new Vector3(middle.X, terrain.Height(middle.X, middle.Y), middle.Y), WoodRadius * 2f, _scratch);
+            var far = _scratch.Where(t => TreeModels.TrunkRadius(t.Variant) > 0f)
+                .Select(t => Vector2.Distance(new(t.Position.X, t.Position.Z), middle)).Where(d => d <= WoodRadius).ToList();
+            if (far.Count > 0) edge = Math.Clamp(far.Average() * 1.3f + 2f, 6f, 18f);
+        }
         if (best is not { } home || terrain.Height(home.X, home.Y) < TerrainField.WaterLevel + 0.3f) return false;
         int many = 2 + (Hash(_groups, 200) < 0.5f ? 1 : 0);
+        // (They rise together on the wood's edge, on the side toward the player, and walk round it.)
+        var toward = player - home;
+        float side = MathF.Atan2(toward.Y, toward.X);
         for (int i = 0; i < many; i++)
         {
-            float a = i * MathF.Tau / many + Hash(_groups, 300 + i);
-            var at = home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 1.6f;
+            float a = side + (i - (many - 1) / 2f) * 0.25f;
+            var probe = new Skeleton { Kind = Kind.Minion, Home = home, Edge = edge };
+            var at = EdgePoint(probe, a);
             var p = new Vector3(at.X, 0f, at.Y);
             trees.ResolveCollision(ref p, Body);
             p.Y = ground.Height(p.X, p.Z, terrain.Height(p.X, p.Z) + 2f);
             // (Assorted: the kinds in turn from one picked at random, so a group never has two of one kind before all four.)
             var kind = (Kind)(((int)(Hash(_groups, 400) * 4f) + i) % 4);
-            _all.Add(new Skeleton { Kind = kind, Home = home, Position = p, Heading = a + MathF.PI, Group = _groups, Wander = home });
+            _all.Add(new Skeleton { Kind = kind, Home = home, Edge = edge, Position = p, Heading = a, Group = _groups, Patrol = a, Wander = at, Way = Hash(_groups, 500) < 0.5f ? 1 : -1 });
         }
         return true;
     }

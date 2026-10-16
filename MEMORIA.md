@@ -508,7 +508,9 @@ non si ricava dal codice.
   ha scelto **"così, ma visibili"**: occhi luminosi e una luce spettrale verdognola attorno a ciascuno; e ora sorgono solo
   quando gli alberi attorno sono costruiti. Poi mi ha dato **3 avvii di prova senza chiedere** ("da ora ne hai a disposizione 3"):
   usati tutti e tre; il gruppo sorge dove dice il registro (55-72 m, in un bosco più in basso) ma resta invisibile dietro
-  l'erba alta e i tronchi anche con ossa luminose. Da decidere con lui come renderli trovabili.
+  l'erba alta e i tronchi anche con ossa luminose. Poi "altri 3" avvii: da vicino (ALONE_SKELETON=still) si vedono bene; ha
+  scelto che **si aggirino ai margini dei boschi** (fatto: sorgono sul bordo verso di lui e ci camminano attorno). Dalla
+  partenza il loro bosco è oltre il dosso che scende al lago: nascosto dal terreno, si vede solo avvicinandosi. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

@@ -25,7 +25,7 @@ var checks = new List<(string Name, Action Run)>
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
     ("villaggio: case attorno a una strada su terreno spianato vicino alla partenza, fuori dal sentiero; dalla porta si entra, dai muri no", Checks.VillageTest),
-    ("scheletri: di notte nei boschi, inseguono, 5 colpi loro e 10 di spada, si perdono a 50 m, all'alba spariscono nel bosco", Checks.SkeletonsOfTheNight),
+    ("scheletri: di notte ai margini dei boschi, inseguono, 5 colpi loro e 10 di spada, si perdono a 50 m, all'alba spariscono nel bosco", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -753,6 +753,13 @@ static class Checks
         foreach (var tree in trees.All)
             if (TreeModels.TrunkRadius(tree.Variant) > 0f && Vector2.Distance(new(tree.Position.X, tree.Position.Z), home) < 14f) woods++;
         Require(woods >= 5 && Vector2.Distance(home, start) is > 30f and < 120f, $"il gruppo non sorge in un bosco ({woods} alberi, a {Vector2.Distance(home, start)} m)");
+        // Not seeing the player, they walk round the edge of their wood (where they can be seen), not in its middle.
+        Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
+        foreach (var k in skeletons.All)
+        {
+            float off = Vector2.Distance(new(k.Position.X, k.Position.Z), k.Home);
+            Require(k.Edge is >= 6f and <= 18f && off > k.Edge - 3.5f && off < k.Edge + 2.5f, $"uno scheletro non sta sul bordo del bosco: a {off} m dal centro, il bordo a {k.Edge}");
+        }
         skeletons.Clear();
         // One that sees the player follows; within reach it strikes: five blows take all the health.
         var at = new Vector3(start.X + 12f, terrain.Height(start.X + 12f, start.Y), start.Y);
@@ -778,7 +785,7 @@ static class Checks
         Require(s.State == Skeletons.State.Chasing, "il secondo non insegue");
         var far = center + new Vector3(-60f, 0f, 0f);
         Run(far with { Y = terrain.Height(far.X, far.Z) }, night: true, 1f);
-        Require(s.State == Skeletons.State.Returning, $"a 60 m non perde il giocatore ({s.State})");
+        Require(s.State is Skeletons.State.Returning or Skeletons.State.Idle, $"a 60 m non perde il giocatore ({s.State})"); // (back on its wood's edge already, or on its way)
         // At dawn it runs to the middle of its wood and sinks there.
         Run(far, night: false, 20f);
         Require(skeletons.All.Count == 0, "all'alba non spariscono");
