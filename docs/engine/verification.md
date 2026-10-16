@@ -114,3 +114,21 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 ## The footpath and the spinning tool icons (`TestPersona`, 15 October 2026, Windows laptop)
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
+
+## First map editor (`Editor`, 16 October 2026, Apple M1)
+
+Release, 2560×1440, no vsync, seed 1337, noon. A bounded automated run inserted a tree and rock
+near the actual prairie spawn, transformed the tree, saved/reloaded the map, selected the tree
+through the viewport, started a disposable playtest, gathered the tree there, returned to editing
+and verified the tree was restored, then restored the original player and world (also with world
+saving disabled). Exit code 0, four captures at 24/34/44/54 s inspected. Map and log stayed in
+`/tmp/alone-editor-cycle-map.json` and `/tmp/alone-editor-cycle.log`; no player's save was touched.
+After discarding the first four half-second samples of each phase: editor median 64 FPS (60–66),
+playtest 69 (62–69), restored editor 64 (63–65), restored game 69 (62–70). These are observations,
+not a comparison with the previous commit: no matching baseline was run. Physical mouse clicks
+and held-key navigation were not driven; menu/input logic and picking math have headless coverage,
+and the GPU smoke check calls the editor commands directly.
+
+The first graphical acquisition verified only the editor: `Screenshot.Step` still capped intervals
+at 1 s, so it closed at 28 s before the playtest. Increased the explicit debug interval limit to
+60 s and completed the workflow in the second run. No further game launches were made.

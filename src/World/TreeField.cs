@@ -57,6 +57,24 @@ public sealed class TreeField
     private readonly PerlinNoise _forest;
     private readonly int _seed;
     private readonly Dictionary<(int X, int Z), TreeInstance[]> _cells = new();
+    private readonly Dictionary<(int X, int Z), TreeInstance[]> _naturalCells = new();
+    private MapSnapshot? _map;
+
+    /// <summary>Recomposes affected loaded cells; pending workers are composed on arrival with the latest map.</summary>
+    public void SetMap(MapSnapshot map)
+    {
+        var touched = map.TouchedCells(MapObjectKind.Tree).Concat(_map?.TouchedCells(MapObjectKind.Tree) ?? []).Distinct();
+        _map = map;
+        foreach (var key in touched)
+            if (_naturalCells.TryGetValue(key, out var natural)) _cells[key] = Compose(key, natural);
+        Version++;
+    }
+
+    private TreeInstance[] Compose((int X, int Z) key, TreeInstance[] natural)
+    {
+        var trees = _map?.Trees(key.X, key.Z, natural) ?? natural;
+        return _gathered.IsEmpty ? trees : trees.Where(t => !_gathered.ContainsKey(t.Position)).ToArray();
+    }
     private readonly HashSet<(int X, int Z)> _pending = new();
     private readonly ConcurrentQueue<((int X, int Z) Key, TreeInstance[] Trees)> _done = new();
     private readonly List<(int X, int Z)> _batch = new();
@@ -180,15 +198,19 @@ public sealed class TreeField
         while (_done.TryDequeue(out var result))
         {
             _pending.Remove(result.Key);
-            _cells[result.Key] = result.Trees;
-            if (result.Trees.Length > 0) Version++;
+            _naturalCells[result.Key] = result.Trees;
+            _cells[result.Key] = Compose(result.Key, result.Trees);
+            if (_cells[result.Key].Length > 0) Version++;
         }
 
         _toDrop.Clear();
         foreach (var key in _cells.Keys)
             if (CellDistance(player, key.X, key.Z) > Radius + 2 * CellSize) _toDrop.Add(key);
         foreach (var key in _toDrop)
+        {
+            _naturalCells.Remove(key);
             if (_cells.Remove(key, out var trees) && trees.Length > 0) Version++;
+        }
     }
 
     /// <summary>Regenerates the cell around (x, z) at once, if it is loaded (after a change there).</summary>
@@ -196,7 +218,8 @@ public sealed class TreeField
     {
         var key = ((int)MathF.Floor(x / CellSize), (int)MathF.Floor(z / CellSize));
         if (!_cells.ContainsKey(key)) return;
-        _cells[key] = Generate(key.Item1, key.Item2);
+        _naturalCells[key] = Generate(key.Item1, key.Item2);
+        _cells[key] = Compose(key, _naturalCells[key]);
         Version++;
     }
 

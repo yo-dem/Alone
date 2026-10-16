@@ -21,6 +21,7 @@ public sealed class Stones
     private readonly TerrainField _terrain;
     private readonly Trail? _trail;
     private readonly int _seed, _variants;
+    public MapSnapshot? Map { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell
 
     public Stones(TerrainField terrain, Trail? trail, int seed, int variants)
@@ -93,7 +94,7 @@ public sealed class Stones
             }
         }
         if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
-        return stones;
+        return Map?.StonesIn(x, z, stones) ?? stones;
     }
 
     // A stone about `size` metres across at `at`, flattened and tilted a little, sunk more on a slope.

@@ -47,6 +47,9 @@ public sealed unsafe class TreeRenderer : IDisposable
     private Vector3 _sortedAt = new(float.MaxValue);
     private Task? _sorting;
 
+    /// <summary>A replacement world field must be sorted even if its version matches the previous field.</summary>
+    public void Invalidate() => _version = -1;
+
     public TreeRenderer(GL gl)
     {
         _gl = gl;

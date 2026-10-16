@@ -6,7 +6,7 @@ using Silk.NET.Input;
 namespace Alone;
 
 /// <summary>What the game must do after a key in the menu (the menu itself touches nothing of the game).</summary>
-public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, ToggleSaveWorld, NewGame }
+public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, ToggleSaveWorld, NewGame, OpenEditor }
 
 /// <summary>
 /// The menu (Esc): the game's state (what the window title shows) over pages of entries, chosen
@@ -17,8 +17,8 @@ public sealed class Menu
 {
     public enum Page { Main, NewGame, Graphics, Settings }
 
-    private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Grafica", "Settings", "Esci dal gioco"];
-    private const int NewGameEntry = 0, LoadEntry = 1, GraphicsEntry = 2, SettingsEntry = 3, QuitEntry = 4;
+    private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Grafica", "Settings", "Editor mappa", "Esci dal gioco"];
+    private const int NewGameEntry = 0, LoadEntry = 1, GraphicsEntry = 2, SettingsEntry = 3, QuitEntry = 5;
     private static readonly string[] GraphicsEntries = ["Sincronizzazione verticale", "Schermo intero"];
     private static readonly string[] SettingsEntries = ["Salvataggio del mondo"];
     private const int SeedDigits = 9; // (any nine digits fit an int)
@@ -107,6 +107,9 @@ public sealed class Menu
                         break;
                     case QuitEntry:
                         return MenuAction.Quit;
+                    case 4:
+                        Open = false;
+                        return MenuAction.OpenEditor;
                 }
                 return MenuAction.None;
             case Page.Graphics:

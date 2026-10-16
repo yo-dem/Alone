@@ -24,6 +24,8 @@ var checks = new List<(string Name, Action Run)>
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
+    ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
+    ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
@@ -516,11 +518,11 @@ static class Checks
         Require(!menu.Open, "il menu parte aperto");
         menu.Show();
         Require(menu.Open && menu.Current == Menu.Page.Main && menu.Index == 0, "il menu non si apre sulla prima voce");
-        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 4, "la freccia su non gira");
+        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 5, "la freccia su non gira");
         Require(menu.Press(Key.Enter, false) == MenuAction.Quit, "Esci non esce");
         menu.Press(Key.Tab, false);
         menu.Press(Key.Tab, true);
-        Require(menu.Index == 4, "Tab e Maiusc+Tab non si annullano");
+        Require(menu.Index == 5, "Tab e Maiusc+Tab non si annullano");
 
         // Graphics and settings toggles, and back.
         menu.Show();
@@ -556,6 +558,94 @@ static class Checks
 
         menu.Show();
         Require(menu.Press(Key.Escape, false) == MenuAction.Close && !menu.Open, "Esc non chiude il menu");
+        menu.Show();
+        for (int i = 0; i < 4; i++) menu.Press(Key.Down, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.OpenEditor && !menu.Open, "Editor mappa non si apre");
+    }
+
+    public static void EditorMaps()
+    {
+        var editor = new MapEditor(new MapDocument { Seed = 1337 });
+        var original = new TreeInstance(new Vector3(-12, 30, -8), 0.4f, 1.2f, 0);
+        var target = MapObject.From(original);
+        var untouched = original with { Position = original.Position + Vector3.UnitX * 4f };
+        var moved = editor.Replace(target, target with { Position = new Vector3(96, 30, -8), Yaw = 1.5f })!;
+        Require(editor.Dirty && moved.Id > 0, "spostamento non registrato");
+        var cell = editor.Snapshot.Trees(-1, -1, [original, untouched]);
+        Require(cell.SequenceEqual([untouched]), "l'albero originale ricompare o il vicino cambia");
+        Require(editor.Snapshot.Trees(3, -1, []).Single() == moved.Tree, "l'albero non passa nella nuova cella");
+        Require(editor.Snapshot.Identify(MapObject.From(moved.Tree)).Id == moved.Id, "persa identita' dell'albero spostato");
+        var oldSnapshot = editor.Snapshot;
+        editor.Replace(moved, null);
+        Require(editor.Snapshot.Trees(3, -1, []).Length == 0 && editor.Snapshot.Trees(-1, -1, [original]).Length == 0,
+            "eliminando l'albero spostato torna l'originale");
+        Require(oldSnapshot.Trees(3, -1, []).Length == 1, "un comando modifica una snapshot gia' letta dai worker");
+        Require(editor.Undo() && ReferenceEquals(editor.Snapshot, oldSnapshot), "annulla non ripristina lo spostamento");
+        Require(editor.Undo() && !editor.Dirty && editor.Snapshot.Trees(-1, -1, [original]).Single() == original,
+            "annulla non torna al procedurale originale");
+        Require(editor.Redo() && editor.Redo(), "ripristina non rifà i comandi");
+        editor.Undo();
+        var copy = editor.Add(moved with { Position = moved.Position + Vector3.UnitZ * 5f });
+        Require(copy.Id != moved.Id && !editor.CanRedo, "copia senza identita' nuova o ramo redo non cancellato");
+        editor.SetSpawn(new Vector3(-10, 30, -12));
+        var rock = new Stones.Stone(2, new Vector3(-0.2f, 25, -0.3f), 1, 0.1f, new(1.5f, 0.8f, 1f), 0.9f);
+        editor.Replace(MapObject.From(rock), null);
+        Require(editor.Snapshot.StonesIn(0, 0, [rock]).Count == 0, "roccia oltre il bordo della cella non rimossa");
+        var placedRock = editor.Add(MapObject.From(rock) with { Position = new Vector3(49, 25, 49) });
+        Require(editor.Snapshot.StonesIn(1, 1, []).Single() == placedRock.Stone, "roccia aggiunta non composta");
+        string folder = Path.Combine(Path.GetTempPath(), "alone-editor-" + Guid.NewGuid().ToString("N"));
+        string file = Path.Combine(folder, "map.json");
+        try
+        {
+            Require(MapStorage.Write(editor, file) && !editor.Dirty, "salvataggio non riuscito");
+            var loaded = MapStorage.Load(1337, file);
+            Require(loaded.Snapshot.Document(1337).Objects.SequenceEqual(editor.Snapshot.Document(1337).Objects)
+                && loaded.Snapshot.Document(1337).Hidden.SequenceEqual(editor.Snapshot.Document(1337).Hidden)
+                && loaded.Snapshot.Spawn == editor.Snapshot.Spawn, "mappa ricaricata diversa (posizioni, rotazioni, scala, rimozioni o partenza)");
+            bool rejected = false;
+            try { MapStorage.Load(42, file); } catch (InvalidDataException) { rejected = true; }
+            Require(rejected, "mappa applicata a un altro seme");
+            Require(editor.Undo() && editor.Dirty && editor.Redo() && !editor.Dirty, "stato salvato errato dopo annulla e ripristina");
+            var invalid = loaded.Snapshot.Document(1337);
+            invalid.Objects.Add(placedRock with { Id = 987, Scale = new Vector3(float.NaN) });
+            rejected = false;
+            try { _ = new MapEditor(invalid); } catch (InvalidDataException) { rejected = true; }
+            Require(rejected, "scala non finita accettata");
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+
+        // A pending generation result must be composed with the CURRENT map, and cell eviction
+        // must not forget authored additions. These paths share TreeField's composition on arrival.
+        var field = new TreeField(new TerrainField(1337), 1337);
+        var center = copy.Position;
+        field.Update(center);
+        field.SetMap(editor.Snapshot); // commands can arrive while the natural cells are being built
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (!field.Loaded(center, 1f) && watch.Elapsed.TotalSeconds < 15) { Thread.Sleep(10); field.Update(center); }
+        Require(field.All.Contains(copy.Tree), "oggetto perso quando arriva la generazione in background");
+        field.Gather(copy.Tree);
+        Require(!field.All.Contains(copy.Tree) && editor.Snapshot.Trees(3, -1, []).Contains(copy.Tree), "la prova altera la mappa originale");
+        var restored = new TreeField(new TerrainField(1337), 1337);
+        restored.SetMap(editor.Snapshot); restored.Update(center);
+        watch.Restart();
+        while (!restored.Loaded(center, 1f) && watch.Elapsed.TotalSeconds < 15) { Thread.Sleep(10); restored.Update(center); }
+        Require(restored.All.Contains(copy.Tree), "albero abbattuto nella prova perso al ripristino della mappa");
+    }
+
+    public static void EditorRays()
+    {
+        var camera = new EditorCamera { Position = new Vector3(-660, 100, -549), Yaw = 0.7f, Pitch = -0.6f };
+        Near(Vector3.Distance(camera.Ray(new Vector2(640, 360), new Vector2(1280, 720), 1.2f), camera.Look), 0f, 1e-5f, "raggio centrale");
+        Require(Vector3.Dot(camera.Ray(new Vector2(1000, 360), new Vector2(1280, 720), 1.2f), camera.Right) > 0f, "mouse a destra punta a sinistra");
+        Require(camera.Ray(new Vector2(640, 100), new Vector2(1280, 720), 1.2f).Y > camera.Look.Y, "mouse in alto punta in basso");
+        var terrain = new TerrainField(1337);
+        var origin = new Vector3(-660, terrain.Height(-660, -549) + 50, -549);
+        var hit = EditorCamera.GroundHit(terrain, origin, -Vector3.UnitY);
+        Require(hit is not null, "il raggio non trova il terreno");
+        Near(hit!.Value.Y, terrain.Height(-660, -549), 0.002f, "punto sul terreno");
+        Require(EditorCamera.GroundHit(terrain, origin, Vector3.UnitY) is null, "raggio verso il cielo trova terreno");
+        Near(EditorCamera.BoxHit(new Vector3(0, 2, 0), -Vector3.UnitY, new(-1), new(1)) ?? -1, 1f, 1e-5f, "raggio parallelo a due facce");
+        Require(EditorCamera.BoxHit(new Vector3(2, 2, 0), -Vector3.UnitY, new(-1), new(1)) is null, "raggio esterno seleziona oggetto");
     }
 
     public static void SaveRoundTrips()

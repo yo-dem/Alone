@@ -162,6 +162,12 @@ public static class TreeModels
 
     public static int VariantCount => Styles.Length + Enum.GetValues<Decoration>().Length;
 
+    /// <summary>Human-readable name for the editor's tree library.</summary>
+    public static string NameOf(int variant) => variant < Styles.Length ? Styles[variant].Name : (Decoration)(variant - Styles.Length) switch
+    {
+        Decoration.Palm => "Palma", Decoration.TallPalm => "Palma alta", Decoration.ShortPalm => "Palma bassa", _ => "Pianta",
+    };
+
     /// <summary>The variant index of a decoration.</summary>
     public static int VariantOf(Decoration decoration) => Styles.Length + (int)decoration;
 

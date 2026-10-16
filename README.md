@@ -1,5 +1,23 @@
 # Alone
 
+## Editor di mappa (branch Editor)
+
+Premi **Esc**, scegli **Editor mappa** con le frecce e premi Invio. Nell'editor il mouse è libero:
+tieni il **tasto destro** per guardare e volare con **WASD**, **Q/E** per scendere/salire e **Shift**
+per andare più veloce. La rotellina cambia la velocità della telecamera.
+
+Un clic seleziona un albero o una roccia. Il pannello a sinistra permette di spostare, duplicare,
+eliminare, ruotare e ridimensionare gli oggetti, aggiungerne dalla libreria e scegliere il punto
+di partenza sulla terraferma. **Ctrl/Cmd+Z** annulla, **Ctrl/Cmd+Y** ripristina, **Ctrl/Cmd+S** salva.
+**Prova / F5** avvia una prova col personaggio; **F5** torna all'editor e scarta le azioni della prova.
+**Torna al gioco** riprende la partita precedente con la mappa modificata.
+
+Le mappe vengono salvate automaticamente nella cartella dati dell'applicazione,
+`Alone/mappe/mappa-<seme>.json`, separatamente dalla partita. Il terreno e i sentieri restano
+procedurali in questo primo prototipo. [Documentazione tecnica dell'editor](docs/engine/editor.md).
+
+---
+
 Un gioco di esplorazione in paesaggi morbidi e sognanti, in C# / .NET 10 con
 [Silk.NET](https://github.com/dotnet/Silk.NET) (OpenGL 3.3 core). Gira su Windows, Linux e macOS.
 Tutto è generato dal codice: niente file di risorse.

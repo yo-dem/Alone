@@ -149,7 +149,7 @@ public sealed partial class Game
         var atmosphere = _dayCycle.Sample();
         float time = (float)_time;
         _lightCount = CollectLights(eye);
-        var shadowCenter = _player.Position;
+        var shadowCenter = _editing ? _editorCamera.Position : _player.Position;
         if (On("shadow")) _shadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
         {
             _terrain.DrawNear(shadowCenter, ShadowMap.Radius * 1.5f);
@@ -159,9 +159,12 @@ public sealed partial class Game
             _shadowMap.SetCasterModel(Matrix4x4.Identity);
             _blockRenderer.Draw(new Frustum(_shadowMap.LightViewProjection));
             _chickenRenderer.DrawShadow(_shadowMap.LightViewProjection, time); // remaining casters bind their own shaders
-            _cat.DrawShadow(_shadowMap.LightViewProjection, CatFeet, _catHeading);
-            HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(CatFeet));
-            if (LanternShown) _lantern.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), LanternPlaced(CatFeet));
+            if (!_editing)
+            {
+                _cat.DrawShadow(_shadowMap.LightViewProjection, CatFeet, _catHeading);
+                HeldModel?.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), HeldPlaced(CatFeet));
+                if (LanternShown) _lantern.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), LanternPlaced(CatFeet));
+            }
             _stones.Draw(_cat.BeginShadow(_shadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
             foreach (var (herds, model) in Herds)
             {
@@ -193,7 +196,8 @@ public sealed partial class Game
         _treeShader.Set("uSeaFloorOrigin", float.IsNaN(_seaFloor.Origin.X) ? new Vector2(1e9f) : _seaFloor.Origin);
         _treeShader.Set("uSeaFloorExtent", SeaFloorMap.Extent);
         _treeShader.Set("uWaterLevel", TerrainField.WaterLevel);
-        _treeShader.Set("uWalker", _player.Position);
+        var walker = _editing ? new Vector3(1e8f) : _player.Position;
+        _treeShader.Set("uWalker", walker);
         var plantPath = PlantPath();
         _treeShader.Set("uPathCount", plantPath.Length);
         _treeShader.Set("uPath", plantPath);
@@ -217,7 +221,7 @@ public sealed partial class Game
         SetWorldUniforms(_grassShader, view * projection, eye, atmosphere, time);
         _grassShader.Set("uGrassRadius", GrassRenderer.Radius);
         _gl.Disable(EnableCap.CullFace);
-        if (On("grass")) _grass.Draw(eye, view * projection, _grassShader, _player.Position, GrassTrail(), _chickens.All);
+        if (On("grass")) _grass.Draw(eye, view * projection, _grassShader, walker, GrassTrail(), _chickens.All);
         _gl.Enable(EnableCap.CullFace);
 
         _profiler.Section("terreno");
@@ -247,13 +251,13 @@ public sealed partial class Game
         _objectShader.Set("uSnowless", 0f);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
         var handView = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
-        if (!ThroughEyes)
+        if (!_editing && !ThroughEyes)
         {
             _cat.Draw(_objectShader, feet, _catHeading);
             HeldModel?.Draw(_objectShader, HeldPlaced(feet));
             if (LanternShown) _lantern.Draw(_objectShader, LanternPlaced(feet));
         }
-        else
+        else if (!_editing)
         {
             // (Over everything, as Minecraft draws the hand: in a narrow passage it would be in the wall.
             // And with a view of its own, as Minecraft's: the world's wider angle through the eyes
@@ -322,7 +326,7 @@ public sealed partial class Game
         if (On("water"))
         {
             _sky.DrawLayers(atmosphere, time, (float)_dayCycle.Elapsed);
-            if (On("ripples") && !Paused)
+            if (On("ripples") && !Paused && !_editing)
             {
                 int sources = RippleSources();
                 _rippleSim.Step(eye, (float)deltaTime, _rippleSources.AsSpan(0, sources), _rippleFoam.AsSpan(0, sources));
@@ -402,7 +406,7 @@ public sealed partial class Game
     }
 
     /// <summary>Where the world is seen from: behind the character, or (under cover) on the way to its eyes and at them.</summary>
-    private Vector3 ViewEye() => _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
+    private Vector3 ViewEye() => _editing ? _editorCamera.Position : _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
 
     // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
@@ -492,6 +496,7 @@ public sealed partial class Game
     /// </summary>
     private Vector3 ViewLook(Vector3 eye)
     {
+        if (_editing) return _editorCamera.Look;
         var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
         if (_aiming > 0f)
         {
@@ -632,7 +637,7 @@ public sealed partial class Game
         _treeField.FlowerLights(eye, _lightCandidates);
         _blocks.Lights(eye, 64f, _lightCandidates);
         _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
-        if (LanternLit() is { } lantern) _lightCandidates.Insert(0, lantern);
+        if (!_editing && LanternLit() is { } lantern) _lightCandidates.Insert(0, lantern);
         int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
         for (int i = 0; i < count; i++)
             (_pointPos[i], _pointColor[i], _pointRadius[i]) = (_lightCandidates[i].Position, _lightCandidates[i].Color, _lightCandidates[i].Radius);

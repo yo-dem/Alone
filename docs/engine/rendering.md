@@ -1,5 +1,11 @@
 # Rendering: terrain, shaders, sky, light, shadows, post
 
+On `Editor`, free-camera eye/look and a 70° field of view drive the existing passes, with shadows
+centred on the editor camera, no player body/held items/lantern light or grass contact, and no
+ripple stepping. The editor HUD replaces the gameplay HUD. Tree model buffers and terrain maps
+survive mode switches; affected rock cells (plus neighbours) are evicted on map changes. See
+[editor.md](editor.md) for selection bounds and the authoring layer.
+
 ## Kenney kitten
 
 `KenneyPetRenderer` (one per model: the playable cat, and `animal-pig.glb` for the herds, drawn pose by pose with `DrawAt` and, in the shadow map, with the shader from `BeginShadow`; every animal of the pack shares the clips and the node names, so any of the 24 loads the same way) loads `assets/kenney/cube-pets/animal-cat.glb` and its CC0 colour atlas. The GLB has seven rigid mesh parts with node-transform clips (idle, walk, run and five others), rather than a skinned skeleton. The renderer samples the atlas into vertex colours at load time, blends idle/walk/run on the CPU, and draws the model through the existing lit-object and shadow shaders. Scale is 0.53 world units per model unit. The blocky, rounded silhouette is a prototype stand-in for a more natural cat rig.

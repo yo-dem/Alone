@@ -61,6 +61,14 @@ non si ricava dal codice.
 
 ## Decisioni e gusti dell'utente
 
+- 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
+  derivato da `TestPersona`. L'utente ha dato **carta bianca su questo branch** per implementare
+  senza chiedere autorizzazioni. Direzione proposta: una zona progettata a mano sul procedurale,
+  con paesaggio procedurale oltre i confini; primi strumenti per alberi e rocce, camera libera,
+  annulla/ripristina, mappa salvata separatamente e prova col personaggio senza alterare la mappa.
+  Primo prototipo implementato, **ancora da giudicare dall'utente**; scultura del terreno e modifica
+  del sentiero sono passi successivi. Dettagli tecnici e comandi: `docs/engine/editor.md`.
+
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per
   strutture restano disponibili ma inattive. Il primo prototipo usa `animal-cat.glb` del pacchetto

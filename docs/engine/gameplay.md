@@ -2,6 +2,12 @@
 
 How the game is driven and what the player can do. Paragraphs are dense on purpose: search for the name you need.
 
+On `Editor` (16 October 2026), Esc → Editor mappa opens the first authoring mode; F5 switches
+between editor and disposable playtest. `BuildWorldState` resets runtime state while retaining
+landscape/model buffers, and `SaveState` writes only the map during an editor session, protecting
+the player's save captured on entry. An authored spawn applies to new games and respawns unless
+`ALONE_POS` overrides it. Commands, persistence and limitations: [editor.md](editor.md).
+
 ## The `TestPersona` branch (15 October 2026)
 
 What the paragraphs below say of rock spires, digging, paving slabs, glowstone, veins, the test spire and its room, cover and cavities no longer holds on this branch (it holds on `KayKit`): the world has no blocks of its own and the land is soft slopes (world.md). The pickaxe is still owned: it breaks trees (twice as slowly as the axe), and with it in the hand the view is at the eyes (`atEyes` in `Game.OnUpdate`). `Blocks` and the block side of `Interaction` (`FacingBlock`, `SightedBlock`, breaking a placed block into a cube) stay, dormant, for blocks placed by code or a save. Movement on slopes (`Player.Move`, `Ground.Land`): what the land's own slope accounts for is no step, neither for the camera's easing (`_stepOffset`, which going downhill had kept the body up to 0.2 m over the ground) nor for the lift seen before a step (`StepRamp`); in the air the player climbs `StepHeight` as on the ground (a wall of 0.05 m stopped the run dead on landing on an upward slope). The check "pendii" runs up and down a hillside, with and without jumping.

@@ -17,7 +17,7 @@ public sealed partial class Game : IDisposable
     private const float FieldOfView = 70f * MathF.PI / 180f;
     private const float EyesFieldOfView = 85f * MathF.PI / 180f; // (through the eyes a wider view: the user's wish, 14 October 2026)
     /// <summary>The vertical angle of the view now: wider through the eyes.</summary>
-    private float ViewAngle => float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased);
+    private float ViewAngle => _editing ? FieldOfView : float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased);
     private const float NearPlane = 0.1f, FarPlane = 4000f;
 
     private readonly IWindow _window;
@@ -233,7 +233,7 @@ public sealed partial class Game : IDisposable
     private Debris _debris = null!;
     private CubeRenderer _cubes = null!;
     private readonly List<DebrisCube> _cubeList = new();
-    private readonly Player _player = new();
+    private Player _player = new();
     private readonly DayCycle _dayCycle = new();
     // The point lights sent this frame (CollectLights), as the shaders' uniform arrays.
     private readonly List<PointLight> _lightCandidates = new();
@@ -314,6 +314,7 @@ public sealed partial class Game : IDisposable
         {
             mouse.MouseMove += OnMouseMove;
             mouse.MouseDown += OnMouseDown;
+            mouse.MouseUp += OnMouseUp;
             mouse.Scroll += OnScroll;
         }
         SetMouseCaptured(!_menu.Open && _windowFocused);
@@ -383,6 +384,7 @@ public sealed partial class Game : IDisposable
         if (_save.Options.VSync is { } vsync && Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1") _window.VSync = vsync;
 
         Respawn();
+        if (Environment.GetEnvironmentVariable("ALONE_EDITOR") == "1") BeginEditor();
         if (Environment.GetEnvironmentVariable("ALONE_DEMO") == "1") BuildDemoHouse();
         if (Environment.GetEnvironmentVariable("ALONE_RAIN") == "1") _weather.Toggle();
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
@@ -498,6 +500,8 @@ public sealed partial class Game : IDisposable
     {
         var spawn = SpawnAt ?? (_spawn ??= FindSpawn());
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
+        if (SpawnAt is null && _map.Snapshot.Spawn is { } authoredSpawn)
+            _player.Position = authoredSpawn with { Y = _terrainField.Height(authoredSpawn.X, authoredSpawn.Z) };
         _player.Velocity = Vector3.Zero;
         _catHeading = _player.Yaw;
         _player.Flying = SpawnHeight > 0f && !afterDeath;
@@ -577,23 +581,32 @@ public sealed partial class Game : IDisposable
     {
         _spawn = null;
         _terrainField = new TerrainField(_save.Seed);
+        LoadMap();
         // The first footpath (15 October 2026): from a few metres before the start, the way the
         // character faces there, winding off over the land.
         var start = _spawn ??= FindSpawn();
         _path = Trail.Lay(_terrainField, start + new Vector2(TrailAhead, 0f), 0f, _save.Seed);
         _trailMap = new TrailMap(_gl, _path);
-        _stones = new StoneRenderer(_gl, new Stones(_terrainField, _path, _save.Seed, StoneRenderer.VariantCount));
+        _stoneField = new Stones(_terrainField, _path, _save.Seed, StoneRenderer.VariantCount) { Map = _map.Snapshot };
+        _stones = new StoneRenderer(_gl, _stoneField);
         _terrain = new TerrainRenderer(_gl, _terrainField);
         _grass = new GrassRenderer(_gl, _terrainField);
-        _treeField = new TreeField(_terrainField, _save.Seed);
         _trees = new TreeRenderer(_gl);
         _seaFloor = new SeaFloorMap(_gl, _terrainField);
         _groundMap = new GroundMap(_gl, TerrainShaders.GroundMapFragment);
-        _blocks = new Blocks(_terrainField);
         _blockRenderer = new BlockRenderer(_gl);
+        _cubes = new CubeRenderer(_gl);
+        BuildWorldState();
+    }
+
+    /// <summary>Runtime state can be discarded for a map test while retaining the landscape and model buffers.</summary>
+    private void BuildWorldState()
+    {
+        _treeField = new TreeField(_terrainField, _save.Seed);
+        _treeField.SetMap(_map.Snapshot);
+        _blocks = new Blocks(_terrainField);
         _debris = new Debris();
         _fruits = new Fruits();
-        _cubes = new CubeRenderer(_gl);
         _ground = new Ground(_terrainField, _blocks);
         _creatures = new Creatures(_terrainField);
         _chickens = new Chickens(_terrainField, _ground);
@@ -623,13 +636,18 @@ public sealed partial class Game : IDisposable
         _chickens.TrunkIn = _treeField.TrunkIn;
         _blocks.GroundChanged += _treeField.Refresh;
         _blocks.GrassChanged += _grass.Invalidate;
-        LoadWorldState();
+        if (!_editorSession) LoadWorldState();
     }
 
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>
     private void LoadWorldState()
     {
         if (!_save.Options.SaveWorld || _save.World is not { } world) return;
+        RestoreWorldState(world);
+    }
+
+    private void RestoreWorldState(WorldSave world)
+    {
         _blocks.Load(world.Blocks);
         _blocks.LoadGrass(world.TornGrass, world.PlantedGrass);
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
@@ -691,10 +709,17 @@ public sealed partial class Game : IDisposable
     /// <summary>Writes the health and the world's changes to the save file.</summary>
     private void SaveState()
     {
+        if (_editorSession) { SaveMap(); return; }
         _save.Vitals = _vitals.Save();
         _save.Carried = _carried.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
-        _save.World = !_save.Options.SaveWorld ? null : new WorldSave
+        _save.World = !_save.Options.SaveWorld ? null : CaptureWorld();
+        SaveGame.Write(_save);
+        _dirty = false;
+        _sinceSave = 0;
+    }
+
+    private WorldSave CaptureWorld() => new()
         {
             Blocks = _blocks.Save(),
             TornGrass = _blocks.SaveTorn(),
@@ -703,10 +728,6 @@ public sealed partial class Game : IDisposable
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             PickedFruit = _fruits.Save(),
         };
-        SaveGame.Write(_save);
-        _dirty = false;
-        _sinceSave = 0;
-    }
 
     private void OnUpdate(double deltaTime)
     {
@@ -718,6 +739,12 @@ public sealed partial class Game : IDisposable
         _time += deltaTime;
         _opening += Math.Min(deltaTime, MaxOpeningStep);
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
+        RunEditorCheck();
+        if (_editing)
+        {
+            UpdateEditor(dt, deltaTime);
+            return;
+        }
 
         var move = Vector2.Zero;
         bool playing = _mouseCaptured && IntroOver && !_menu.Open; // nothing answers the player during the opening or in the menu
@@ -1080,6 +1107,8 @@ public sealed partial class Game : IDisposable
             MenuDo(_menu.Press(key, keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight)));
             return;
         }
+        if (key == Key.F5 && _editorSession) { if (_editing) TestMap(); else ReturnToEditor(); return; }
+        if (_editing && key is not (Key.F10 or Key.F11) && !altEnter) { EditorKey(key); return; }
         switch (key)
         {
             case Key.W when _mouseCaptured:
@@ -1136,7 +1165,8 @@ public sealed partial class Game : IDisposable
         if (_lastMouse is { } last && IntroOver && !_menu.Open)
         {
             var delta = position - last;
-            if (FreeLook)
+            if (_editing) _editorCamera.Turn(new Vector2(delta.X, -delta.Y) * MouseSensitivity);
+            else if (FreeLook)
             {
                 _orbitYaw += delta.X * MouseSensitivity;
                 _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);
@@ -1154,6 +1184,7 @@ public sealed partial class Game : IDisposable
             _menu.InputActive = true; // an explicit click reactivates navigation after leaving the app
             return; // keep the cursor free while the menu is open
         }
+        if (_editing) { EditorClick(mouse, button); return; }
         if (!_mouseCaptured)
         {
             SetMouseCaptured(true);
@@ -1166,6 +1197,11 @@ public sealed partial class Game : IDisposable
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
+        if (_editing && !_menu.Open && IntroOver && _windowFocused)
+        {
+            _editorCamera.Speed = Math.Clamp(_editorCamera.Speed * MathF.Exp(wheel.Y * 0.15f), 2f, 180f);
+            return;
+        }
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
         if (Ctrl)
@@ -1207,7 +1243,7 @@ public sealed partial class Game : IDisposable
         switch (action)
         {
             case MenuAction.Close:
-                SetMouseCaptured(true);
+                SetMouseCaptured(!_editing);
                 break;
             case MenuAction.Quit:
                 _window.Close(); // the game is saved on closing
@@ -1226,7 +1262,11 @@ public sealed partial class Game : IDisposable
                 SaveState();
                 break;
             case MenuAction.NewGame:
+                if (_editorSession && !EndEditor()) break;
                 StartNewGame(_menu.Seed);
+                break;
+            case MenuAction.OpenEditor:
+                BeginEditor();
                 break;
         }
     }
