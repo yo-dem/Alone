@@ -24,7 +24,7 @@ var checks = new List<(string Name, Action Run)>
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
-    ("villaggio: una casetta su terreno spianato vicino alla partenza, fuori dal sentiero, coi pezzi del pacchetto", Checks.VillageTest),
+    ("villaggio: case attorno a una strada su terreno spianato vicino alla partenza, fuori dal sentiero; dalla porta si entra, dai muri no", Checks.VillageTest),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -662,21 +662,26 @@ static class Checks
         Require(village is not null, "nessun posto per il villaggio vicino alla partenza");
         var v = village!;
         float away = Vector2.Distance(v.Center, start);
-        Require(away is >= 13.9f and <= 60f && trail.Distance(v.Center.X, v.Center.Y) > 14f, $"villaggio a {away} m dalla partenza, {trail.Distance(v.Center.X, v.Center.Y)} m dal sentiero");
+        Require(away is >= 29.9f and <= 150f && trail.Distance(v.Center.X, v.Center.Y) > 20f, $"villaggio a {away} m dalla partenza, {trail.Distance(v.Center.X, v.Center.Y)} m dal sentiero");
         terrain.SetSites([v.Site]);
-        // The front faces the start; the house is HalfDepth deep each way along it, HalfWidth across.
-        var front = Vector2.Normalize(start - v.Center);
-        var aside = new Vector2(-front.Y, front.X);
-        float side = Village.HalfDepth;
-        foreach (var (f, s2) in new[] { (0f, 0f), (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
+        Require(v.Site.Level > TerrainField.WaterLevel + 1f, "il villaggio è in acqua");
+        Require(v.Houses.Count >= 4, $"solo {v.Houses.Count} case");
+        // Every house on level ground, under its own footprint, apart from the others and off the street.
+        foreach (var house in v.Houses)
         {
-            var corner = v.Center + front * (f * Village.HalfDepth) + aside * (s2 * Village.HalfWidth);
-            Near(terrain.Height(corner.X, corner.Y), v.Site.Level, 0.001f, "il terreno sotto la casa non è piano");
-            Require(v.Covers(corner.X - front.X * 0.01f * f, corner.Y - front.Y * 0.01f * f, 0.01f), "la pianta della casa è sbagliata");
+            var front = new Vector2(MathF.Cos(house.Facing), MathF.Sin(house.Facing));
+            var aside = new Vector2(-front.Y, front.X);
+            foreach (var (f, a2) in new[] { (0f, 0f), (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
+            {
+                var corner = house.Center + front * (f * house.HalfDepth) + aside * (a2 * house.HalfWidth);
+                Near(terrain.Height(corner.X, corner.Y), v.Site.Level, 0.001f, "il terreno sotto una casa non è piano");
+            }
+            Require(Vector2.Distance(house.Center, v.Center) > 3f + house.HalfDepth, "una casa sulla strada");
+            foreach (var other in v.Houses)
+                if (other != house)
+                    Require(Vector2.Distance(other.Center, house.Center) > MathF.Max(house.HalfWidth, other.HalfWidth) * 2f, "due case si sovrappongono");
         }
-        Require(v.Site.Level > TerrainField.WaterLevel + 1f, "la casa è in acqua");
-        Require(!v.Covers(v.Center.X + front.X * (side + 1f), v.Center.Y + front.Y * (side + 1f), 0.5f), "la pianta della casa è troppo grande");
-        // Its pieces all read, with the pack's pictures, the roof over two storeys.
+        // Its pieces all read, with the pack's pictures, the roofs over one or two storeys.
         float top = float.MinValue;
         foreach (var piece in v.Pieces)
         {
@@ -688,29 +693,35 @@ static class Checks
                 top = MathF.Max(top, Vector3.Transform(new Vector3(model[i], model[i + 1], model[i + 2]), piece.Place).Y);
             }
         }
-        Require(v.Pieces.Count > 80 && top - v.Site.Level is > 9f and < 13f, $"{v.Pieces.Count} pezzi, tetto a {top - v.Site.Level} m");
-        // The walls block the way, but not the doorway: walking at the door from outside leads in;
-        // walking at a wall stops at it. (The front faces the start.)
+        Require(v.Pieces.Count > 300 && top - v.Site.Level is > 9f and < 14f, $"{v.Pieces.Count} pezzi, tetti fino a {top - v.Site.Level} m");
+        // The walls block the way, but not the doorway (the first house's door is in the middle of
+        // its front): walking at the door from outside leads in; walking at a wall stops at it.
+        var first = v.Houses[0];
+        var ahead = new Vector2(MathF.Cos(first.Facing), MathF.Sin(first.Facing));
+        var across = new Vector2(-ahead.Y, ahead.X);
         Vector3 Walk(Vector2 from, Vector2 to)
         {
             var p = new Vector3(from.X, v.Site.Level, from.Y);
             for (int i = 1; i <= 200; i++)
             {
-                var goal = Vector2.Lerp(from, to, i / 200f);
-                p = new Vector3(goal.X, v.Site.Level, goal.Y) + (p - new Vector3(Vector2.Lerp(from, to, (i - 1) / 200f).X, v.Site.Level, Vector2.Lerp(from, to, (i - 1) / 200f).Y));
+                var step = (to - from) / 200f;
+                p += new Vector3(step.X, 0f, step.Y);
                 v.ResolveCollision(ref p, Player.BodyRadius);
             }
             return p;
         }
-        var throughDoor = Walk(v.Center + front * 5f + aside * 0.1f, v.Center + aside * 0.1f);
-        Require(Vector2.Distance(new Vector2(throughDoor.X, throughDoor.Z), v.Center + aside * 0.1f) < 0.3f, "dalla porta non si entra");
-        var atWall = Walk(v.Center + front * 5f + aside * 1.5f, v.Center + aside * 1.5f);
-        float stopped = Vector2.Dot(new Vector2(atWall.X, atWall.Z) - v.Center, front);
-        Require(stopped > side, $"si attraversa il muro: fermi a {stopped} m dal centro (il muro a {side})");
-        var flying = new Vector3(v.Center.X + aside.X * 1.5f, v.Site.Level + 10f, v.Center.Y + aside.Y * 1.5f);
+        var inside = first.Center + across * 0.1f;
+        var throughDoor = Walk(first.Center + ahead * (first.HalfDepth + 2f) + across * 0.1f, inside);
+        Require(Vector2.Distance(new Vector2(throughDoor.X, throughDoor.Z), inside) < 0.3f, "dalla porta non si entra");
+        var atWall = Walk(first.Center + ahead * (first.HalfDepth + 2f) + across * 1.5f, first.Center + across * 1.5f);
+        float stopped = Vector2.Dot(new Vector2(atWall.X, atWall.Z) - first.Center, ahead);
+        Require(stopped > first.HalfDepth, $"si attraversa il muro: fermi a {stopped} m dal centro (il muro a {first.HalfDepth})");
+        var flying = new Vector3(first.Center.X, v.Site.Level + 20f, first.Center.Y);
         var before = flying;
         v.ResolveCollision(ref flying, Player.BodyRadius);
-        Require(flying == before, "in volo sopra la casa i muri fermano");
+        Require(flying == before, "in volo sopra le case i muri fermano");
+        // Nothing grows on the street nor in the houses.
+        Require(v.Covers(v.Center.X, v.Center.Y, 0f) && v.Covers(first.Center.X, first.Center.Y, 0f), "erba sulla strada o in casa");
     }
 
     public static void MenuNavigates()

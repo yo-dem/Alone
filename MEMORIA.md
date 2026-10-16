@@ -496,6 +496,8 @@ non si ricava dal codice.
   casa ricalcata sulla foto: **"sì"**. Fatta: texture vere del pacchetto (array sull'unità 15), casa a due piani a scala
   piena (pianterreno di pietra, piano a graticcio, ante aperte, balcone, tetto lungo con comignolo, cordolo). Da giudicare
   prima di proseguire con le altre case e il villaggio.
+  Poi **"prova il villaggio"**: fatto, cinque case diverse (1-2 piani, pietra o intonaco, balconi) ai lati di una strada
+  lastricata di 34 m, carri, casse, steccati, a 30 m dalla partenza. Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
