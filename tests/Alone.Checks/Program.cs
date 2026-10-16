@@ -838,6 +838,7 @@ static class Checks
         Near(Step(Key.ControlLeft, Key.S).Length(), 0f, 0.001f, "Ctrl+S muove la camera");
         Near(Step(Key.SuperLeft, Key.D).Length(), 0f, 0.001f, "Cmd+D muove la camera");
         Near(Step(Key.E).Length(), 0f, 0.001f, "E per ruotare modifica la quota");
+        Near(Step(Key.Space).Y, 2.4f, 0.001f, "Spazio non sale col puntatore libero");
         Set("_mouseCaptured", true);
         Near(Step(Key.E).Y, 2.4f, 0.001f, "destro+E non sale");
         Near(Step(Key.Q).Y, -2.4f, 0.001f, "destro+Q non scende");

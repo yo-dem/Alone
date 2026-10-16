@@ -482,6 +482,8 @@ non si ricava dal codice.
   una cartella apposita `Alone/maps/`** (fatta nei dati dell'applicazione, accanto al salvataggio: scelta mia).
   Fatti tutti e quattro i passi (libreria del motore, `WorldScene`, programma `editor/`, **Carica mappa** nel menu
   del gioco). Non ancora provati dall'utente.
+  Poi, nell'editor: **mouse invertito a destra e sinistra** rispetto a prima e **Spazio per salire** con la visuale
+  (anche col puntatore libero). Fatto, da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

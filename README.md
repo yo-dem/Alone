@@ -3,7 +3,7 @@
 ## Editor di mappa (branch Editor)
 
 L'editor è un programma a parte: `dotnet run --project editor` (oppure `-- --seed N` per il mondo di
-un altro seme, `-- --map file.json` per una mappa precisa). Voli con **WASD** anche col mouse libero. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
+un altro seme, `-- --map file.json` per una mappa precisa). Voli con **WASD** anche col mouse libero e sali con **Spazio**. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
 **Shift** per andare più veloce. **Destro + rotellina** cambia la velocità della telecamera,
 indicata in basso; la rotellina usata durante l'editing non la modifica.
 

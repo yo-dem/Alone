@@ -292,7 +292,8 @@ public sealed partial class EditorApp : IDisposable
         if (_lastMouse is { } last)
         {
             var delta = position - last;
-            _editorCamera.Turn(new Vector2(delta.X, -delta.Y) * MouseSensitivity);
+            // (Left and right the other way round from the game: the user's wish, 16 October 2026.)
+            _editorCamera.Turn(new Vector2(-delta.X, -delta.Y) * MouseSensitivity);
         }
         _lastMouse = position;
     }

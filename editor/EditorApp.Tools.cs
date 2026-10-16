@@ -14,7 +14,9 @@ public sealed partial class EditorApp
         // Keyboard travel must survive releasing look capture to use a brush or the sidebar.
         if (!_windowFocused || Ctrl || _leftGesture || _activeEditorSlider is not null) return;
         float axis(Key positive, Key negative) => (_keyboard.IsKeyPressed(positive) ? 1f : 0f) - (_keyboard.IsKeyPressed(negative) ? 1f : 0f);
-        _editorCamera.Move(new Vector3(axis(Key.D, Key.A), _mouseCaptured ? axis(Key.E, Key.Q) : 0f, axis(Key.W, Key.S)), dt,
+        // Space rises, with the pointer free too (the user's wish); with the right button held E and Q still rise and sink.
+        float vertical = Math.Clamp((_mouseCaptured ? axis(Key.E, Key.Q) : 0f) + (_keyboard.IsKeyPressed(Key.Space) ? 1f : 0f), -1f, 1f);
+        _editorCamera.Move(new Vector3(axis(Key.D, Key.A), vertical, axis(Key.W, Key.S)), dt,
             _keyboard.IsKeyPressed(Key.ShiftLeft) || _keyboard.IsKeyPressed(Key.ShiftRight), _terrainField);
     }
 
