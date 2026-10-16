@@ -31,7 +31,7 @@ provide brush commands, sparse immutable grids and combined natural/authored pat
 ## Use
 
 WASD flies even with the pointer free, Space rises; hold the right
-mouse button to look (left and right the other way round from the game, the user's wish), with Q/E down/up while holding it. Shift flies faster; right mouse + wheel changes speed
+mouse button to look (left and right were inverted for a moment on 16 October 2026 and put back, the user's wish), with Q/E down/up while holding it. Shift flies faster; right mouse + wheel changes speed
 (2–180 m/s, initially 24). Wheel over the library scrolls its entries. Release the button to select with a left click. Picking uses oriented model bounds (the
 tree's LOD-1 bounds, normalized stone bounds), within 180 m and before terrain; it is approximate
 around gaps in a canopy or an irregular rock. Trees, flowers, reeds, rocks and authored animal groups can be selected. Animal labels also
