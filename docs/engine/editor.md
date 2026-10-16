@@ -12,7 +12,10 @@ and writes nothing of the player's save (`Game.MapTest`); one test at a time, th
 open. How it was done, in steps: 1) the engine library; 2) `WorldScene` out of `Game`, the editor
 out of the game; 3) this program (`EditorApp`, the former `Game.Editor*` files as its partials,
 the same field names so the headless checks drive it by reflection as before); 4) loading maps
-in the game.
+in the game: the menu's **Carica mappa** lists `Alone/maps` (`MapStorage.All`, by file name) and
+starts a new game in the world of the map chosen (its seed, spawn and edits); the save keeps
+which (`SaveData.MapFile`), so the next start finds it again (if the file is gone or of another
+seed, the seed's own map applies). A new game from a seed plays that seed's map, if any.
 
 The editor authors a persistent layer over the procedural world. Untouched areas continue
 procedurally; terrain sculpting, painted paths, plants and animal groups share this layer. `World/MapEditor.cs` owns

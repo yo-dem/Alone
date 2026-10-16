@@ -658,21 +658,21 @@ static class Checks
         Require(!menu.Open, "il menu parte aperto");
         menu.Show();
         Require(menu.Open && menu.Current == Menu.Page.Main && menu.Index == 0, "il menu non si apre sulla prima voce");
-        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 4, "la freccia su non gira");
+        Require(menu.Press(Key.Up, false) == MenuAction.None && menu.Index == 5, "la freccia su non gira");
         Require(menu.Press(Key.Enter, false) == MenuAction.Quit, "Esci non esce");
         menu.Press(Key.Tab, false);
         menu.Press(Key.Tab, true);
-        Require(menu.Index == 4, "Tab e Maiusc+Tab non si annullano");
+        Require(menu.Index == 5, "Tab e Maiusc+Tab non si annullano");
 
         // Graphics and settings toggles, and back.
         menu.Show();
-        menu.Press(Key.Down, false); menu.Press(Key.Down, false);
+        menu.Press(Key.Down, false); menu.Press(Key.Down, false); menu.Press(Key.Down, false);
         menu.Press(Key.Enter, false);
         Require(menu.Current == Menu.Page.Graphics, "Grafica non si apre");
         Require(menu.Press(Key.Enter, false) == MenuAction.ToggleVSync, "la prima voce di Grafica non è il vsync");
         menu.Press(Key.Down, false);
         Require(menu.Press(Key.Enter, false) == MenuAction.ToggleFullscreen, "la seconda voce di Grafica non è lo schermo intero");
-        Require(menu.Press(Key.Escape, false) == MenuAction.None && menu.Current == Menu.Page.Main && menu.Index == 2, "Esc non torna sulla voce Grafica");
+        Require(menu.Press(Key.Escape, false) == MenuAction.None && menu.Current == Menu.Page.Main && menu.Index == 3, "Esc non torna sulla voce Grafica");
         menu.Press(Key.Down, false); menu.Press(Key.Enter, false);
         Require(menu.Press(Key.Enter, false) == MenuAction.ToggleSaveWorld, "Settings non cambia il salvataggio del mondo");
         Require(menu.Press(Key.Left, false) == MenuAction.None && menu.Press(Key.Down, false) == MenuAction.None
@@ -698,6 +698,20 @@ static class Checks
 
         menu.Show();
         Require(menu.Press(Key.Escape, false) == MenuAction.Close && !menu.Open, "Esc non chiude il menu");
+
+        // Carica mappa: the maps the game lists; Enter on one loads it, with none nothing happens.
+        menu.Show();
+        menu.Press(Key.Down, false); menu.Press(Key.Down, false);
+        menu.Press(Key.Enter, false);
+        Require(menu.Current == Menu.Page.Maps, "Carica mappa non si apre");
+        Require(menu.Press(Key.Enter, false) == MenuAction.None && menu.Open, "senza mappe Carica mappa fa qualcosa");
+        Require(menu.Press(Key.Escape, false) == MenuAction.None && menu.Current == Menu.Page.Main && menu.Index == 2, "Esc non torna sulla voce Carica mappa");
+        menu.Maps = ["isola", "valle", "deserto"];
+        menu.Press(Key.Enter, false);
+        menu.Press(Key.Down, false); menu.Press(Key.Down, false); menu.Press(Key.Down, false);
+        Require(menu.MapIndex == 0, "l'elenco delle mappe non gira");
+        menu.Press(Key.Down, false);
+        Require(menu.Press(Key.Enter, false) == MenuAction.LoadMap && menu.MapIndex == 1 && !menu.Open, "Invio non carica la mappa scelta");
     }
 
     public static void EditorMaps()
@@ -1008,6 +1022,7 @@ static class Checks
         var data = new SaveData
         {
             Seed = 99,
+            MapFile = "isola.json",
             Vitals = new VitalsSave(61f),
             World = new WorldSave
             {
@@ -1018,7 +1033,7 @@ static class Checks
         data.Options.SaveWorld = false;
         data.Options.CameraZoom = 1.75f;
         var back = JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(data))!;
-        Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld && back.Options.CameraZoom == 1.75f, "seme, salute o opzioni persi");
+        Require(back.Seed == 99 && back.MapFile == "isola.json" && back.Vitals == data.Vitals && !back.Options.SaveWorld && back.Options.CameraZoom == 1.75f, "seme, salute o opzioni persi");
         var previous = JsonSerializer.Deserialize<SaveData>("""{"Vitals":{"Health":61,"Hunger":27}}""")!;
         Require(previous.Vitals?.Health == 61f, "la salute di un salvataggio con fame non si legge");
         // (A save from when there was a bag and cubes on the ground: both are simply ignored.)
@@ -1027,7 +1042,7 @@ static class Checks
         Require(back.World!.Blocks.SequenceEqual(data.World.Blocks) && back.World.PickedFruit[0] == data.World.PickedFruit[0], "mondo perso");
         // An old save (before health and fruit) still loads, with the defaults.
         var old = JsonSerializer.Deserialize<SaveData>("""{"Seed":5,"World":{"Blocks":[]}}""")!;
-        Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld && old.Options.CameraZoom == 1f, "un salvataggio vecchio non si legge");
+        Require(old.Vitals is null && old.MapFile is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld && old.Options.CameraZoom == 1f, "un salvataggio vecchio non si legge");
         // A block saved before the shapes is a whole cube.
         var cube = JsonSerializer.Deserialize<BlockSave>("""{"Resource":4,"X":1,"Y":2,"Z":3}""");
         Require(cube == new BlockSave(Resource.Glass, 1, 2, 3) && cube.Shape == BlockShape.Cube, "un blocco senza forma non è un cubo");

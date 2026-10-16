@@ -30,7 +30,8 @@ la partenza. **Ctrl/Cmd+Z** annulla l'intera pennellata, **Ctrl/Cmd+Y** ripristi
 partenza; la prova non tocca il salvataggio della partita. L'editor resta aperto.
 
 Le mappe vengono salvate automaticamente nella cartella dati dell'applicazione,
-`Alone/maps/mappa-<seme>.json`, separatamente dalla partita. Oltre le zone modificate continua il mondo
+`Alone/maps/mappa-<seme>.json`, separatamente dalla partita. Nel gioco, **Esc → Carica mappa** elenca
+le mappe di quella cartella e avvia una partita nel mondo di quella scelta. Oltre le zone modificate continua il mondo
 procedurale. L'acqua resta alla quota globale di 14,8 m: scavando sotto questa quota compaiono bacini
 e canali; non ci sono ancora laghi sopraelevati o corrente dei fiumi.
 [Documentazione tecnica dell'editor](docs/engine/editor.md).

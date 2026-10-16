@@ -512,7 +512,13 @@ public sealed partial class Game : IDisposable
     /// </summary>
     private MapEditor LoadMap(int seed)
     {
-        try { return _mapFile is not null ? MapStorage.LoadFile(_mapFile) : MapStorage.Load(seed, MapStorage.PathFor(seed)); }
+        try
+        {
+            if (_mapFile is not null) return MapStorage.LoadFile(_mapFile);
+            // The map chosen with Carica mappa (if it is still there and of this world), or the seed's own.
+            if (_save.MapFile is { } chosen && File.Exists(chosen) && MapStorage.LoadFile(chosen) is { } map && map.Seed == seed) return map;
+            return MapStorage.Load(seed, MapStorage.PathFor(seed));
+        }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
         {
             Console.Error.WriteLine($"Mappa non caricata: {e.Message}");
@@ -1085,9 +1091,13 @@ public sealed partial class Game : IDisposable
 
     private void OpenMenu()
     {
+        _mapFiles = MapStorage.All();
+        _menu.Maps = _mapFiles.Select(Path.GetFileNameWithoutExtension).Select(name => name ?? "").ToList();
         _menu.Show();
         SetMouseCaptured(false);
     }
+
+    private IReadOnlyList<string> _mapFiles = []; // (the maps listed in the menu, Carica mappa)
 
     /// <summary>What a choice in the menu does to the game.</summary>
     private void MenuDo(MenuAction action)
@@ -1116,6 +1126,16 @@ public sealed partial class Game : IDisposable
             case MenuAction.NewGame:
                 StartNewGame(_menu.Seed);
                 break;
+            case MenuAction.LoadMap:
+                // A new game in the world of the map chosen, from its seed and spawn.
+                string file = _mapFiles[_menu.MapIndex];
+                try { StartNewGame(MapStorage.LoadFile(file).Seed, file); }
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+                {
+                    Toast("Mappa illeggibile: " + Path.GetFileName(file), new Vector4(1f, 0.5f, 0.5f, 1f));
+                    SetMouseCaptured(true);
+                }
+                break;
         }
     }
 
@@ -1129,9 +1149,10 @@ public sealed partial class Game : IDisposable
     /// anew with nothing of the old world's changes (the health is reset), the player starts
     /// over in a prairie, and the opening plays again over the building.
     /// </summary>
-    private void StartNewGame(int seed)
+    private void StartNewGame(int seed, string? mapFile = null)
     {
         _save.Seed = seed;
+        _save.MapFile = mapFile;
         _save.World = null;
         _vitals.Reset();
         _carried.Load(null);

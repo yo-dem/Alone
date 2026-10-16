@@ -6,7 +6,7 @@ using Silk.NET.Input;
 namespace Alone;
 
 /// <summary>What the game must do after a key in the menu (the menu itself touches nothing of the game).</summary>
-public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, ToggleSaveWorld, NewGame }
+public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, ToggleSaveWorld, NewGame, LoadMap }
 
 /// <summary>
 /// The menu (Esc): the game's state (what the window title shows) over pages of entries, chosen
@@ -15,10 +15,10 @@ public enum MenuAction { None, Close, Quit, ToggleVSync, ToggleFullscreen, Toggl
 /// </summary>
 public sealed class Menu
 {
-    public enum Page { Main, NewGame, Graphics, Settings }
+    public enum Page { Main, NewGame, Graphics, Settings, Maps }
 
-    private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Grafica", "Settings", "Esci dal gioco"];
-    private const int NewGameEntry = 0, LoadEntry = 1, GraphicsEntry = 2, SettingsEntry = 3, QuitEntry = 4;
+    private static readonly string[] MainEntries = ["Nuova partita", "Carica partita", "Carica mappa", "Grafica", "Settings", "Esci dal gioco"];
+    private const int NewGameEntry = 0, LoadEntry = 1, MapsEntry = 2, GraphicsEntry = 3, SettingsEntry = 4, QuitEntry = 5;
     private static readonly string[] GraphicsEntries = ["Sincronizzazione verticale", "Schermo intero"];
     private static readonly string[] SettingsEntries = ["Salvataggio del mondo"];
     private const int SeedDigits = 9; // (any nine digits fit an int)
@@ -32,6 +32,11 @@ public sealed class Menu
     public string SeedText { get; private set; } = "";
     /// <summary>The seed typed (an empty or unreadable one is the standard seed).</summary>
     public int Seed => int.TryParse(SeedText, out int seed) ? seed : SaveData.DefaultSeed;
+
+    /// <summary>The maps that can be loaded (Carica mappa: made with the map editor, in Alone/maps), by name; the game gives them.</summary>
+    public IReadOnlyList<string> Maps { get; set; } = [];
+    /// <summary>The map chosen on Carica mappa (an index into <see cref="Maps"/>).</summary>
+    public int MapIndex => Index;
 
     public Menu(bool open = false) => Open = open;
 
@@ -50,6 +55,7 @@ public sealed class Menu
         Page.Main => MainEntries.Length,
         Page.Graphics => GraphicsEntries.Length,
         Page.Settings => SettingsEntries.Length,
+        Page.Maps => Math.Max(1, Maps.Count),
         _ => 2, // the seed and Vai
     };
 
@@ -64,7 +70,7 @@ public sealed class Menu
                 return MenuAction.Close;
             case Key.Escape:
                 // Back to the first page, on the entry that led here.
-                Index = Current switch { Page.NewGame => NewGameEntry, Page.Graphics => GraphicsEntry, _ => SettingsEntry };
+                Index = Current switch { Page.NewGame => NewGameEntry, Page.Graphics => GraphicsEntry, Page.Maps => MapsEntry, _ => SettingsEntry };
                 Current = Page.Main;
                 break;
             case Key.Up:
@@ -99,6 +105,9 @@ public sealed class Menu
                         break;
                     case LoadEntry:
                         break; // (not yet)
+                    case MapsEntry:
+                        (Current, Index) = (Page.Maps, 0);
+                        break;
                     case GraphicsEntry:
                         (Current, Index) = (Page.Graphics, 0);
                         break;
@@ -113,6 +122,10 @@ public sealed class Menu
                 return Index == 0 ? MenuAction.ToggleVSync : MenuAction.ToggleFullscreen;
             case Page.Settings:
                 return MenuAction.ToggleSaveWorld;
+            case Page.Maps:
+                if (Maps.Count == 0) return MenuAction.None;
+                Open = false;
+                return MenuAction.LoadMap;
             default:
                 // Enter on the seed or on Vai starts the game.
                 Open = false;
@@ -186,6 +199,15 @@ public sealed class Menu
                 hud.Text("Settings", x, y, s, pink);
                 Entry(SettingsEntries[0], 0, y + row, saveWorld ? "SI" : "NO", saveWorld);
                 break;
+            case Page.Maps:
+            {
+                hud.Text("Carica mappa", x, y, s, pink);
+                if (Maps.Count == 0) { hud.Text("Nessuna mappa in Alone/maps", x, y + row, s, soft); break; }
+                // As many as the page holds, scrolling with the one chosen.
+                int shown = MainEntries.Length - 1, first = Math.Clamp(Index - shown / 2, 0, Math.Max(0, Maps.Count - shown));
+                for (int i = first; i < Math.Min(Maps.Count, first + shown); i++) Entry(Maps[i], i, y + (i - first + 1) * row);
+                break;
+            }
             case Page.NewGame:
             {
                 hud.Text("Nuova partita", x, y, s, pink);

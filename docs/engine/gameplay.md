@@ -6,7 +6,9 @@ On `Editor` (16 October 2026) the map editor is a program of its own (`editor/`,
 [editor.md](editor.md)); the game loads the map of its seed from `Alone/maps` as it builds the
 world, and an authored spawn applies to new games and respawns unless `ALONE_POS` overrides it.
 `Alone --map file.json` (the editor's "Prova") plays that map's world from its seed, and writes
-nothing of the player's save (`MapTest`).
+nothing of the player's save (`MapTest`). The menu's **Carica mappa** (Menu `Page.Maps`, the game
+gives it the names of `MapStorage.All`) starts a new game in a map's world; `SaveData.MapFile`
+remembers it.
 
 ## The `TestPersona` branch (15 October 2026)
 
