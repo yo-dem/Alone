@@ -31,7 +31,61 @@ public sealed class Village
         Center = center;
         Facing = facing;
         Site = new TerrainField.FlatSite(center.X, center.Y, FlatInner, FlatOuter, level);
-        Pieces = Cottage(new Vector3(center.X, level, center.Y), facing);
+        var at = new Vector3(center.X, level, center.Y);
+        Pieces = Cottage(at, facing);
+        Walls = CottageWalls(at, facing);
+    }
+
+    // The walls block the way (the user's request, 16 October 2026): each a segment along the
+    // middle of its thickness (the pack's walls run from 0.31 behind their outer face to 0.09 in
+    // front of it), WallHalf metres thick each side once scaled, as high as the house; the front's
+    // has the doorway (DoorHalf of the pack's units each side of its middle), and the open door's
+    // leaf blocks the way too. Flying over the house, they do not.
+    private const float WallMiddle = 0.11f, DoorHalf = 0.53f, DoorLeaf = 1.1f;
+    private const float WallHalf = 0.16f, LeafHalf = 0.05f, WallsHeight = 3.2f * KitScale;
+
+    /// <summary>The walls (and the open door), as segments over the ground: their ends (x, z) and half their thickness.</summary>
+    public IReadOnlyList<(Vector2 A, Vector2 B, float Half)> Walls { get; }
+    private float Level => Site.Level;
+
+    private static List<(Vector2, Vector2, float)> CottageWalls(Vector3 at, float facing)
+    {
+        var house = Matrix4x4.CreateRotationY(MathF.PI / 2f - facing) * Matrix4x4.CreateScale(KitScale) * Matrix4x4.CreateTranslation(at);
+        Vector2 W(float x, float z) { var p = Vector3.Transform(new Vector3(x, 0f, z), house); return new(p.X, p.Z); }
+        float half = Side * Module / 2f, line = half - WallMiddle;
+        // (Either side of the doorway the wall stops its own thickness short of it, so the opening
+        // is as wide as it looks: 0.8 m, for the 0.54 m of the character.)
+        float jamb = DoorHalf + WallHalf / KitScale;
+        return
+        [
+            (W(-half, line), W(-jamb, line), WallHalf), (W(jamb, line), W(half, line), WallHalf), // the front, either side of the doorway
+            (W(-half, -line), W(half, -line), WallHalf),                                         // the back
+            (W(line, -half), W(line, half), WallHalf), (W(-line, -half), W(-line, half), WallHalf), // the sides
+            (W(-DoorHalf - LeafHalf / KitScale, half - 0.12f), W(-DoorHalf - LeafHalf / KitScale, half - 0.12f - DoorLeaf), LeafHalf), // the open door, against the jamb
+        ];
+    }
+
+    /// <summary>Keeps a body of <paramref name="radius"/> at <paramref name="position"/> out of the walls.</summary>
+    public void ResolveCollision(ref Vector3 position, float radius)
+    {
+        if (position.Y > Level + WallsHeight || position.Y < Level - 2f) return;
+        if (Vector2.DistanceSquared(new Vector2(position.X, position.Z), Center) > (HalfSide + 2f) * (HalfSide + 2f)) return;
+        foreach (var (a, b, thick) in Walls)
+        {
+            float reach = thick + radius;
+            var p = new Vector2(position.X, position.Z);
+            var ab = b - a;
+            float t = Math.Clamp(Vector2.Dot(p - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
+            var nearest = a + ab * t;
+            var away = p - nearest;
+            float distance = away.Length();
+            if (distance >= reach) continue;
+            // (Right on the line: pushed out the way the wall faces, round from its middle.)
+            if (distance < 1e-4f) away = new Vector2(-ab.Y, ab.X);
+            var pushed = nearest + Vector2.Normalize(away) * reach;
+            position.X = pushed.X;
+            position.Z = pushed.Y;
+        }
     }
 
     /// <summary>Half the cottage's side, in metres (the walls' outer faces).</summary>

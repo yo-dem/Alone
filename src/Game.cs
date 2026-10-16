@@ -690,6 +690,7 @@ public sealed partial class Game : IDisposable
         _seaFloor.Update(_player.Eye);
         _treeField.Update(_player.Position);
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
+        _scene.Village?.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
         // Striking, the tree the blow will land on (the aim is helped to one near

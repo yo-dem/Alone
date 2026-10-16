@@ -489,7 +489,9 @@ non si ricava dal codice.
   proposte (Quaternius Medieval Village MegaKit, KayKit Medieval Hexagon, Kenney Fantasy Town Kit) ha scelto
   **Quaternius** e una prova su una zona spianata vicino alla partenza. Fatto: una casetta 3×3 moduli in scala 0,75 (porta
   1,75 m per il personaggio di 1,25), colori pieni per triangolo presi dalle texture (scelta mia, per lo stile del mondo),
-  porta aperta, terreno spianato a 14 m dalla partenza. Niente collisioni ancora (si attraversano i muri). Da giudicare.
+  porta aperta, terreno spianato a 14 m dalla partenza. Da giudicare.
+  Giudizio: **"il modello mi è sembrato privo di carattere. Un giocattolo"**; ha chiesto **le collisioni ai muri** (fatte: si
+  entra solo dalla porta, larga 0,8 m) e se sia complesso un villaggio nello stile della foto del pacchetto.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

@@ -679,6 +679,30 @@ static class Checks
                 top = MathF.Max(top, Vector3.Transform(new Vector3(model[i], model[i + 1], model[i + 2]), piece.Place).Y);
         }
         Require(v.Pieces.Count > 30 && top - v.Site.Level is > 4.5f and < 8f, $"{v.Pieces.Count} pezzi, tetto a {top - v.Site.Level} m");
+        // The walls block the way, but not the doorway: walking at the door from outside leads in;
+        // walking at a wall stops at it. (The front faces the start.)
+        var front = Vector2.Normalize(start - v.Center);
+        var aside = new Vector2(-front.Y, front.X);
+        Vector3 Walk(Vector2 from, Vector2 to)
+        {
+            var p = new Vector3(from.X, v.Site.Level, from.Y);
+            for (int i = 1; i <= 200; i++)
+            {
+                var goal = Vector2.Lerp(from, to, i / 200f);
+                p = new Vector3(goal.X, v.Site.Level, goal.Y) + (p - new Vector3(Vector2.Lerp(from, to, (i - 1) / 200f).X, v.Site.Level, Vector2.Lerp(from, to, (i - 1) / 200f).Y));
+                v.ResolveCollision(ref p, Player.BodyRadius);
+            }
+            return p;
+        }
+        var throughDoor = Walk(v.Center + front * 5f + aside * 0.1f, v.Center + aside * 0.1f);
+        Require(Vector2.Distance(new Vector2(throughDoor.X, throughDoor.Z), v.Center + aside * 0.1f) < 0.3f, "dalla porta non si entra");
+        var atWall = Walk(v.Center + front * 5f + aside * 1.5f, v.Center + aside * 1.5f);
+        float stopped = Vector2.Dot(new Vector2(atWall.X, atWall.Z) - v.Center, front);
+        Require(stopped > side, $"si attraversa il muro: fermi a {stopped} m dal centro (il muro a {side})");
+        var flying = new Vector3(v.Center.X + aside.X * 1.5f, v.Site.Level + 10f, v.Center.Y + aside.Y * 1.5f);
+        var before = flying;
+        v.ResolveCollision(ref flying, Player.BodyRadius);
+        Require(flying == before, "in volo sopra la casa i muri fermano");
     }
 
     public static void MenuNavigates()
