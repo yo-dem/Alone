@@ -74,6 +74,9 @@ non si ricava dal codice.
   Spiegato prima il limite: acqua unica alla quota del mondo; laghi sopraelevati, fiumi in pendenza
   e correnti richiedono un sistema diverso, non fanno parte di questa implementazione.
   Dettagli tecnici e comandi: `docs/engine/editor.md`.
+  Segnalazione successiva: dopo un po' di editing WASD smette di funzionare. Il movimento era
+  subordinato alla cattura del mouse; ora WASD funziona anche col puntatore libero, il destro
+  serve per guardare (e Q/E per la quota). Da confermare nell'uso dell'utente.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per

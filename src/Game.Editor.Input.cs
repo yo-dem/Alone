@@ -144,7 +144,7 @@ public sealed partial class Game
         if (_activeEditorSlider is { } slider)
         {
             if (mouse.IsButtonPressed(MouseButton.Left)) slider.Change(Math.Clamp((pixel.X - slider.Box.X) / slider.Box.Z, 0f, 1f));
-            else _activeEditorSlider = null;
+            else FinishEditorGesture();
             return;
         }
         _brushPoint = !_mouseCaptured && EditorViewport(pixel) ? EditorGround(pixel) : null;

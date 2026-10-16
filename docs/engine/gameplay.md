@@ -11,6 +11,9 @@ The sidebar now separates terrain brushes, the object/animal library and path pa
 gestures group changes into one undo step; focus loss/menu opening ends them, Esc cancels, and
 autosave waits until release. Mouse coordinates include Retina scaling. The original runtime is
 captured independently of disk-saving settings; leaving restores it after any number of tests.
+Editor WASD movement does not require mouse capture; right mouse only enables looking and Q/E
+vertical travel. Gestures and Ctrl/Cmd shortcuts suppress movement until released, with no travel
+while unfocused or in menus/intro. Slider polling also completes a missed release event.
 
 ## The `TestPersona` branch (15 October 2026)
 

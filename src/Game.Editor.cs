@@ -198,17 +198,20 @@ public sealed partial class Game
         _rabbits.SetAuthored(groups.Where(g => g.Variant == 2));
     }
 
+    private void MoveEditorCamera(float dt)
+    {
+        // Keyboard travel must survive releasing look capture to use a brush or the sidebar.
+        if (!_windowFocused || !IntroOver || _menu.Open || Ctrl || _leftGesture || _activeEditorSlider is not null) return;
+        float axis(Key positive, Key negative) => (_keyboard.IsKeyPressed(positive) ? 1f : 0f) - (_keyboard.IsKeyPressed(negative) ? 1f : 0f);
+        _editorCamera.Move(new Vector3(axis(Key.D, Key.A), _mouseCaptured ? axis(Key.E, Key.Q) : 0f, axis(Key.W, Key.S)), dt,
+            _keyboard.IsKeyPressed(Key.ShiftLeft) || _keyboard.IsKeyPressed(Key.ShiftRight), _terrainField);
+    }
+
     private void UpdateEditor(float dt, double elapsed)
     {
-        bool navigate = _windowFocused && IntroOver && !_menu.Open && _mouseCaptured;
-        if (navigate)
-        {
-            float axis(Key positive, Key negative) => (_keyboard.IsKeyPressed(positive) ? 1f : 0f) - (_keyboard.IsKeyPressed(negative) ? 1f : 0f);
-            _editorCamera.Move(new Vector3(axis(Key.D, Key.A), axis(Key.E, Key.Q), axis(Key.W, Key.S)), dt,
-                _keyboard.IsKeyPressed(Key.ShiftLeft) || _keyboard.IsKeyPressed(Key.ShiftRight), _terrainField);
-        }
-        var eye = _editorCamera.Position;
         UpdateEditorGesture(dt);
+        MoveEditorCamera(dt);
+        var eye = _editorCamera.Position;
         _treeField.Update(eye);
         _trees.Update(_treeField, eye);
         _terrain.Update(eye); _grass.Update(eye); _stones.Update(eye); _seaFloor.Update(eye);

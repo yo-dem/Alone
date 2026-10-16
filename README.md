@@ -2,9 +2,9 @@
 
 ## Editor di mappa (branch Editor)
 
-Premi **Esc**, scegli **Editor mappa** con le frecce e premi Invio. Nell'editor il mouse è libero:
-tieni il **tasto destro** per guardare e volare con **WASD**, **Q/E** per scendere/salire e **Shift**
-per andare più veloce. La rotellina cambia la velocità della telecamera.
+Premi **Esc**, scegli **Editor mappa** con le frecce e premi Invio. Nell'editor voli con **WASD**
+anche col mouse libero. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
+**Shift** per andare più veloce. La rotellina cambia la velocità della telecamera.
 
 Il pannello a sinistra contiene tre schede:
 

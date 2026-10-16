@@ -2,9 +2,11 @@
 
 ## Checks
 
-- The four `editor` headless checks exercise map composition, history/gestures, sculpting,
+- The five `editor` headless checks exercise map composition, history/gestures, sculpting,
   path paint/erase, mixed-patch quotas, animal groups, disk round trips, asynchronous
-  tree generation, runtime isolation and picking math. `ALONE_EDITOR=1` opens authoring at startup;
+  tree generation, runtime isolation, picking math and the actual game camera-key handler without
+  a window (WASD after mouse release, gestures, menu/focus changes, shortcut/Q-E conflicts).
+  `ALONE_EDITOR=1` opens authoring at startup;
   `ALONE_EDITOR_CHECK=1` runs the timed smoke workflow in [editor.md](editor.md). Use a fresh scratch
   `ALONE_MAP=path`, or `none` to disable map writes. Screenshot sequence intervals now accept
   0.02–60 s; the full workflow captures six frames at 24/34/44/54/64/74 s in one launch.

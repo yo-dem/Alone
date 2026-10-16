@@ -115,6 +115,18 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
 
+## Editor keyboard travel fix (16 October 2026)
+
+The user reported WASD disappearing after editing. Travel was gated by mouse capture, which
+right-button release/menu/focus changes deliberately disable. WASD now travels with a free
+pointer too; right mouse retains looking and Q/E elevation. Slider polling also closes a gesture
+if its release event was missed. `dotnet build` passed without warnings and all 25 checks passed.
+The new regression check invokes the actual `Game.MoveEditorCamera` handler on a headless game
+with a controlled keyboard: twelve gesture/release cycles keep each WASD direction moving 2.4 m
+per 0.1 s; menu/focus restoration resumes movement, Ctrl/Cmd shortcuts stay still, Q/E elevation
+requires look capture, Shift gives 7.2 m per 0.1 s, and intro/active drags suppress travel.
+No GPU launch, FPS comparison or hardware keyboard interaction was performed for this input fix.
+
 ## Landscape editor tools (`Editor`, 16 October 2026, Apple M1)
 
 Debug/Release builds passed without warnings; all 24 headless checks passed, including four

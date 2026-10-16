@@ -26,6 +26,7 @@ var checks = new List<(string Name, Action Run)>
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
+    ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
     ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
     ("editor: sentieri dipinti e cancellati, macchie miste e gruppi persistenti", Checks.EditorLandscape),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
@@ -751,6 +752,58 @@ static class Checks
         Require(EditorCamera.BoxHit(new Vector3(2, 2, 0), -Vector3.UnitY, new(-1), new(1)) is null, "raggio esterno seleziona oggetto");
     }
 
+    public static void EditorKeyboardTravel()
+    {
+        // Exercise the actual game input handler without constructing a window or GL resources.
+        var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        void Set(string name, object value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
+        var keyboard = System.Reflection.DispatchProxy.Create<IKeyboard, EditorCheckKeyboard>();
+        var keys = ((EditorCheckKeyboard)keyboard).Held;
+        var menu = new Menu(open: false);
+        var terrain = new TerrainField(1337);
+        var camera = new EditorCamera { Position = new(-660, 500, -549), Pitch = 0f };
+        Set("_keyboard", keyboard); Set("_menu", menu); Set("_terrainField", terrain); Set("_editorCamera", camera);
+        Set("_windowFocused", true); Set("_opening", 100d); Set("_loadedAt", 0d);
+        var move = typeof(Game).GetMethod("MoveEditorCamera", flags)!;
+        Vector3 Step(params Key[] held)
+        {
+            keys.Clear(); keys.UnionWith(held);
+            var before = camera.Position;
+            move.Invoke(game, [0.1f]);
+            return camera.Position - before;
+        }
+        Set("_mouseCaptured", true);
+        Near(Step(Key.W).X, 2.4f, 0.001f, "W con destro");
+        for (int edit = 0; edit < 12; edit++)
+        {
+            Set("_leftGesture", true);
+            Near(Step(Key.W).Length(), 0f, 0.001f, "la camera si muove durante un trascinamento");
+            Set("_leftGesture", false); Set("_mouseCaptured", false);
+            Near(Step(Key.W).X, 2.4f, 0.001f, "W dopo editing col puntatore libero");
+            Near(Step(Key.S).X, -2.4f, 0.001f, "S col puntatore libero");
+            Near(Step(Key.A).Z, -2.4f, 0.001f, "A col puntatore libero");
+            Near(Step(Key.D).Z, 2.4f, 0.001f, "D col puntatore libero");
+        }
+        menu.Show();
+        Near(Step(Key.W).Length(), 0f, 0.001f, "movimento nel menu");
+        menu.Close();
+        Near(Step(Key.W).X, 2.4f, 0.001f, "W dopo chiusura menu");
+        Set("_windowFocused", false);
+        Near(Step(Key.W).Length(), 0f, 0.001f, "movimento senza focus");
+        Set("_windowFocused", true);
+        Near(Step(Key.W).X, 2.4f, 0.001f, "W dopo ritorno del focus");
+        Near(Step(Key.ControlLeft, Key.S).Length(), 0f, 0.001f, "Ctrl+S muove la camera");
+        Near(Step(Key.SuperLeft, Key.D).Length(), 0f, 0.001f, "Cmd+D muove la camera");
+        Near(Step(Key.E).Length(), 0f, 0.001f, "E per ruotare modifica la quota");
+        Set("_mouseCaptured", true);
+        Near(Step(Key.E).Y, 2.4f, 0.001f, "destro+E non sale");
+        Near(Step(Key.Q).Y, -2.4f, 0.001f, "destro+Q non scende");
+        Near(Step(Key.W, Key.ShiftLeft).X, 7.2f, 0.001f, "Shift non accelera");
+        Set("_opening", 0d);
+        Near(Step(Key.W).Length(), 0f, 0.001f, "movimento durante l'intro");
+    }
+
     public static void SaveRoundTrips()
     {
         var data = new SaveData
@@ -1373,4 +1426,11 @@ static class Checks
         }
         throw new Exception("nessun prato");
     }
+}
+
+public class EditorCheckKeyboard : System.Reflection.DispatchProxy
+{
+    public readonly HashSet<Key> Held = [];
+    protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) =>
+        method?.Name == nameof(IKeyboard.IsKeyPressed) ? Held.Contains((Key)args![0]!) : throw new NotSupportedException(method?.Name);
 }

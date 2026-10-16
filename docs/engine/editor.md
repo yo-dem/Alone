@@ -10,9 +10,9 @@ provide brush commands, sparse immutable grids and combined natural/authored pat
 
 ## Use
 
-Esc → **Editor mappa** (arrows/Tab, Enter). The pointer stays free; hold the right mouse button
-to look and fly with WASD, Q/E down/up, Shift faster, wheel to change speed (2–180 m/s, initially
-24). Wheel over the library scrolls its entries. Release the button to select with a left click. Picking uses oriented model bounds (the
+Esc → **Editor mappa** (arrows/Tab, Enter). WASD flies even with the pointer free; hold the right
+mouse button to look, with Q/E down/up while holding it. Shift flies faster; wheel changes speed
+(2–180 m/s, initially 24). Wheel over the library scrolls its entries. Release the button to select with a left click. Picking uses oriented model bounds (the
 tree's LOD-1 bounds, normalized stone bounds), within 180 m and before terrain; it is approximate
 around gaps in a canopy or an irregular rock. Trees, flowers, reeds, rocks and authored animal groups can be selected. Animal labels also
 select and drag the group home; individual animal picking resolves back to its group.
@@ -43,6 +43,12 @@ height offsets; lotus stays on the water. The sidebar also duplicates (Ctrl/Cmd+
 It can set the player spawn on dry ground. Undo is Ctrl/Cmd+Z, redo Ctrl/Cmd+Y or
 Shift+Ctrl/Cmd+Z. A pale green box marks selection; Retina picking uses framebuffer/window
 ratios. Compact windows retain a scrollable library and essential selection controls.
+
+Keyboard travel is independent of mouse capture: releasing right mouse, using the sidebar or
+returning from a menu/focus change cannot disable WASD. Travel pauses during left-button gestures,
+sliders, Ctrl/Cmd shortcuts, menus, intro and focus loss; it resumes after release. Gesture polling
+ends a slider's command if the release event was missed. Q/E with a free pointer still rotate
+selection rather than moving the camera vertically.
 
 **Salva** or Ctrl/Cmd+S saves the map (the game's screenshot shortcut is intercepted only in the
 editor). Dirty maps autosave every 20 s between gestures, when entering a test, leaving the editor, and closing.
