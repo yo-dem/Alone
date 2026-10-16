@@ -506,7 +506,9 @@ non si ricava dal codice.
   con almeno 5 alberi in 14 m). Da giudicare.
   Poi: **"non vedo gli scheletri"** (di notte). Sorgevano a 60-90 m nel bosco più fitto e restavano lì al buio; alla mia domanda
   ha scelto **"così, ma visibili"**: occhi luminosi e una luce spettrale verdognola attorno a ciascuno; e ora sorgono solo
-  quando gli alberi attorno sono costruiti. Lo screenshot di prova di notte non li mostrava: da verificare.
+  quando gli alberi attorno sono costruiti. Poi mi ha dato **3 avvii di prova senza chiedere** ("da ora ne hai a disposizione 3"):
+  usati tutti e tre; il gruppo sorge dove dice il registro (55-72 m, in un bosco più in basso) ma resta invisibile dietro
+  l'erba alta e i tronchi anche con ossa luminose. Da decidere con lui come renderli trovabili.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono

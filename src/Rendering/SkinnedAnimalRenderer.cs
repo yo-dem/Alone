@@ -28,9 +28,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <param name="Lifted">The bone the leap clip lifts by itself (the player's motion does that here), or null.</param>
     /// <param name="Shake">The axis of the head bone that turns the head from side to side (X nods).</param>
     /// <param name="Glow">The end of the name of the meshes that shine with their own light (a skeleton's eyes), or null.</param>
+    /// <param name="Pale">How much the rest shines too (a skeleton's bones, faintly: pale figures in the dark).</param>
     public sealed record Profile(string File, string[] Clips, string? Texture, float Height, string[] Attached, string Front, string Centre,
         string Idle, string Walk, string Run, string Eat, float EatFrom, string? Use, string? Arm, string Leap, float LeapLeaves, float LeapTop, float LeapLands, string? LeapStill,
-        string? Lifted, string Head, string? Neck, Vector3 Shake, string? Glow = null);
+        string? Lifted, string Head, string? Neck, Vector3 Shake, string? Glow = null, float Pale = 0f);
 
     public static readonly Profile Fox = new("fox.glb", [], null, 0.9f, [], "Head", "Body",
         "Idle", "Walk", "Gallop", "Eating", 0.45f, null, null, "Gallop_Jump", 0.42f, 0.71f, 0.92f, null, "Body", "Head", "Neck2", Vector3.UnitZ);
@@ -54,7 +55,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public static Profile Skeleton(string model) => new(model + ".glb",
         ["../adventurers/Rig_Medium_General.glb", "../adventurers/Rig_Medium_MovementBasic.glb", "../adventurers/Rig_Medium_CombatMelee.glb"], "skeleton_texture.png", 1.35f, [], "toes.l", "hips",
-        "Idle_B", "Walking_C", "Running_B", "PickUp", 0f, null, "_ArmRight", "Running_B", 0.32f, 0.4f, 0.46f, null, null, "head", null, Vector3.UnitY, Glow: "_Eyes");
+        "Idle_B", "Walking_C", "Running_B", "PickUp", 0f, null, "_ArmRight", "Running_B", 0.32f, 0.4f, 0.46f, null, null, "head", null, Vector3.UnitY, Glow: "_Eyes", Pale: 0.3f);
 
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
     public static readonly (string Key, string Label, Profile Profile)[] Heroes =
@@ -271,7 +272,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 if (armFirst >= 0 && armCount == 0) armCount = indices.Count - armFirst;
                 var color = materials[primitive.GetProperty("material").GetInt32()];
                 bool glowing = profile.Glow is not null && _names[node].EndsWith(profile.Glow);
-                for (int i = 0; i < count; i++) glows.Add(glowing ? 1f : 0f);
+                for (int i = 0; i < count; i++) glows.Add(glowing ? 1f : profile.Pale);
                 float[]? uv = texture is null ? null : Floats(attributes.GetProperty("TEXCOORD_0").GetInt32(), 2);
                 for (int i = 0; i < count; i++)
                 {
