@@ -1,5 +1,11 @@
 # Map editor (`Editor` branch, 16 October 2026)
 
+**Being moved out of the game (16 October 2026, the user's decision):** the editor becomes a
+program of its own (`editor/`), its "Prova" a separate game process, maps in `Alone/maps/`, and the
+editor inside the game is removed. Step 1 done: the engine (`src/World`, `src/Rendering`,
+`Player`, `Interaction`, `GpuPreference`) is a library, `engine/Alone.Engine.csproj`, shared by the
+game, the checks and (next) the editor. What follows describes the editor as it still is in the game.
+
 The editor authors a persistent layer over the procedural world. Untouched areas continue
 procedurally; terrain sculpting, painted paths, plants and animal groups share this layer. `World/MapEditor.cs` owns
 the document, immutable indexed snapshots, commands, 128 undo states and redo; it knows nothing

@@ -12,6 +12,10 @@ Alone: an exploration and survival game with smooth, dreamlike, cosmic landscape
 
 Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) is in `docs/DESIGN.md` (Italian). Stage 1 exists in a minimal form (health, fruit eaten off the ground, death; the kitten carries nothing) and stage 2 was tried and set aside (block walkers at night: out of the game since 8 October 2026, code kept, `ALONE_WALKERS=1` brings them back). The earlier history is in the repository yo-dem/Mine.
 
+## Projects
+
+`engine/Alone.Engine.csproj` is the shared library: it compiles `src/World/`, `src/Rendering/`, `Player.cs`, `Interaction.cs` and `GpuPreference.cs` in place and carries the assets. `Alone.csproj` (root) is the game, the host round it (`Game*.cs`, `Menu.cs`, `Program.cs`). The map editor is becoming its own program in `editor/` (see `docs/engine/editor.md`); `tests/Alone.Checks` references the game. A new engine file goes under `src/World` or `src/Rendering`; a host-only file elsewhere in `src/`.
+
 ## Commands
 
 ```
