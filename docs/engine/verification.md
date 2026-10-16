@@ -115,6 +115,22 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
 
+## Category cursors and erasers (16 October 2026)
+
+`dotnet build` passed without warnings; all 27 checks passed. The new category-erasure check
+invokes the actual game erase handler with a controlled loaded field and authored layer, covering
+trees/palms, flowers/lotus, reeds, rocks and authored animal groups at overlapping positions. Each
+eraser removes its category only, preserves a flower 12 m outside the 4 m brush and leaves the
+other types unchanged. Raised/floating procedural plants are tested by XZ roots. Repeated dabs
+before recomposition do not mistake stale authored instances for procedural sources. One stroke
+undo/redo, Esc cancellation, no-op source removal and JSON reload after a height change pass.
+The preview check also covers clearing the held object via Cursore and retaining an empty hand
+across all five category switches. The category check took 16 ms in this run (CPU fixture timing,
+not a frame-time comparison). A Release build also passed without warnings. No game was launched
+for visual/FPS verification: the user closed Alone for the checks, then reopened it before the
+planned capture, so no second instance was started. Native input and the new HUD layout remain
+to be judged in use.
+
 ## Object placement previews and modifier wheels (16 October 2026)
 
 Builds passed without warnings and all 26 headless checks passed, including the actual private

@@ -55,7 +55,7 @@ public sealed partial class Game
     }
     private Vector3 EditorRay(Vector2 pixel) => _editorCamera.Ray(pixel, new(_window.FramebufferSize.X, _window.FramebufferSize.Y), FieldOfView);
     private Vector3? EditorGround(Vector2 pixel) => EditorCamera.GroundHit(_terrainField, _editorCamera.Position, EditorRay(pixel));
-    private bool BrushTool => _editorTool is EditorTool.Raise or EditorTool.Lower or EditorTool.Flatten or EditorTool.Smooth or EditorTool.Path or EditorTool.ErasePath;
+    private bool BrushTool => _editorTool is EditorTool.Raise or EditorTool.Lower or EditorTool.Flatten or EditorTool.Smooth or EditorTool.Path or EditorTool.ErasePath or EditorTool.EraseObjects;
     private bool PathTool => _editorTool is EditorTool.Path or EditorTool.ErasePath;
 
     private void FinishEditorGesture(bool cancel = false)
@@ -117,6 +117,7 @@ public sealed partial class Game
         {
             _map.BeginGesture(); _leftGesture = true; _lastDab = null; _dabClock = 0;
             _patchStrokeCenters.Clear();
+            _erasedInGesture = 0;
             if (_editorTool == EditorTool.Flatten && _flattenFromClick) _flattenLevel = point.Y;
             DabEditor(new(point.X, point.Z), 0.1f);
         }
@@ -160,7 +161,7 @@ public sealed partial class Game
         _dabClock += dt;
         if (_dabClock < 0.1f || _brushPoint is not { } at) return;
         var center = new Vector2(at.X, at.Z);
-        float radius = PathTool ? _pathWidth * 0.5f : _brushRadius;
+        float radius = EditorBrushRadius;
         int steps = _lastDab is { } previous ? Math.Clamp((int)MathF.Ceiling(Vector2.Distance(previous, center) / MathF.Max(0.5f, radius * 0.25f)), 1, 128) : 1;
         var start = _lastDab ?? center;
         float seconds = _dabClock / steps; _dabClock = 0;
@@ -195,7 +196,12 @@ public sealed partial class Game
     private void DabEditor(Vector2 at, float seconds, bool apply = true)
     {
         var before = _map.Snapshot;
-        if (PathTool)
+        if (_editorTool == EditorTool.EraseObjects)
+        {
+            _erasedInGesture += EraseEditorObjects(at);
+            _editorStatus = $"Gomma {EditorCategoryName}: {_erasedInGesture} rimossi. Ctrl+Z per annullare.";
+        }
+        else if (PathTool)
             _map.PaintPath(at, new(MathF.Max(1f, _pathWidth * 0.5f), _pathSoftness, 1f), _editorTool == EditorTool.ErasePath, _path.Wear);
         else if (_editorTool == EditorTool.Place)
         {

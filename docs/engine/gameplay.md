@@ -17,6 +17,9 @@ while unfocused or in menus/intro. Slider polling also completes a missed releas
 The object viewport handles Alt+wheel scale and Ctrl/Cmd+wheel yaw before camera-speed scrolling.
 These edit a transient placement template in Place mode and the authored selection in Select/Move
 mode; only a placement click inserts the template. See [editor.md](editor.md) for visibility/lifetime.
+Each object category now offers a cursor to clear the placement preview and a category-only erase
+brush with its own radius; sweeping is a single undoable gesture. Cursor/eraser mode survives
+category switches. Erasing objects does not affect terrain/path tools or the player's gathered state.
 
 ## The `TestPersona` branch (15 October 2026)
 

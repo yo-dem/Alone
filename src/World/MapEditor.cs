@@ -78,6 +78,8 @@ public sealed class MapSnapshot
     public IEnumerable<(int X, int Z)> TouchedCells(MapObjectKind kind) => Hidden.Where(h => h.Kind == kind)
         .Select(h => Cell(kind, h.Position)).Concat(_cells.Keys.Where(k => k.Kind == kind)).Select(k => (k.Item2, k.Item3)).Distinct();
 
+    public bool IsHidden(MapSource source) => _hidden.Contains(source);
+
     public MapObject Identify(MapObject instance) => _cells.TryGetValue(Cell(instance.Kind, instance.Position), out var objects)
         ? objects.FirstOrDefault(o => o.Source == instance.Source) ?? instance : instance;
 
@@ -193,6 +195,19 @@ public sealed partial class MapEditor
     public void SetSpawn(Vector3 spawn)
     {
         if (Snapshot.Spawn != spawn) Commit(new(Snapshot.Hidden, Snapshot.Objects, spawn, Snapshot.Terrain, Snapshot.Paths));
+    }
+
+    /// <summary>One erase command for authored instances and persistent procedural-source removals.</summary>
+    public int RemoveAll(IEnumerable<MapObject> instances)
+    {
+        var targets = instances.Select(Snapshot.Identify).ToArray();
+        var existingIds = Snapshot.Objects.Select(o => o.Id).ToHashSet();
+        var ids = targets.Where(o => o.Id > 0 && existingIds.Contains(o.Id)).Select(o => o.Id).ToHashSet();
+        var sources = targets.Where(o => o.Id == 0 && !Snapshot.IsHidden(o.Source)).Select(o => o.Source)
+            .DistinctBy(s => (s.Kind, s.Position.X, s.Position.Z, s.Variant)).ToArray();
+        if (ids.Count + sources.Length == 0) return 0;
+        Commit(Snapshot.Copy(hidden: Snapshot.Hidden.Concat(sources), objects: Snapshot.Objects.Where(o => !ids.Contains(o.Id))));
+        return ids.Count + sources.Length;
     }
 
     public bool Undo()

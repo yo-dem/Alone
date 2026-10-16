@@ -9,6 +9,7 @@ the library with previews from existing meshes. `MapBrushes.cs`, `MapGrid.cs` an
 provide brush commands, sparse immutable grids and combined natural/authored path masks.
 `Game.Editor.Preview.cs` owns the transient placement template and modifier-wheel transforms;
 `EditorPreviewRenderer` draws its mesh without inserting it into the world.
+`Game.Editor.Erase.cs` owns category-filtered erase strokes and cursor tool switching.
 
 ## Use
 
@@ -54,6 +55,23 @@ Click commits exactly the preview transform. Hover/template transforms never cha
 dirty flag, undo or autosave. Choosing an asset clears the previous world selection. The same
 modifiers transform an existing selection in Select/Move mode through normal undoable commands.
 Modifier wheels in the object viewport take precedence over camera speed; the library still scrolls.
+
+Every object category has permanent **Cursore** and **Gomma** buttons with small drawn icons above
+its library. Cursore clears the held preview and selection and enters Select mode, without a map
+command. Cursor/eraser mode survives category switches; choosing a library asset equips it again.
+Gomma shows a red ground ring and a separate radius slider (1–30 m, initially 4). Hold left mouse
+and sweep to remove only the current category: Trees includes palms/shrubs, Flowers includes lotus
+but excludes reeds, Reeds and Rocks are separate, Animals removes authored groups. Animal group
+labels also erase their group; brushing any visible authored member erases its group even when
+the home lies outside the radius. Procedural animal herds are not authored map objects.
+
+Erase tests horizontal roots, so raised plants and floating lotus are included. It removes authored
+objects plus loaded procedural plants and nearby generated rocks, preserving unrelated categories,
+ground and paths. `MapEditor.RemoveAll` batches each dab into one immutable command; all dabs in a
+gesture form one undo step, and Esc cancels it. Hidden procedural sources persist in the map and
+retain XZ identity after terrain changes. Repeated dabs over already removed sources are no-ops;
+stale loaded arrays retain their authored IDs from the applied snapshot to avoid recording them
+as procedural removals before the frame's single recomposition.
 
 Plant patches inherit the template scale, retaining random scale variation and orientations offset
 by its yaw. Mixed patches preview the selected species as a sample beside the brush radius ring;

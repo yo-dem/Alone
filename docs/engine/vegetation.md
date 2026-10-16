@@ -11,6 +11,9 @@ carry cell revisions, reject obsolete arrivals and stop accepting batches after 
 `TreeModels.NameOf` covers every plant for the editor's mesh-preview library and mixed patches;
 manual placement does not restore removed luminous flowers to procedural generation.
 See [editor.md](editor.md) for brushes, percentages and persistence.
+`TreeField.InArea` queries loaded instances by horizontal roots for category erasers, including
+floating lotus and deliberately raised plants. It leaves the existing 3D `Near` query unchanged.
+Erased procedural plants are hidden in the authored layer rather than gathered in player state.
 
 ## Grass (`GrassRenderer`)
 

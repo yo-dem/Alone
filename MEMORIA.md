@@ -85,6 +85,10 @@ non si ricava dal codice.
   Vale come richiesta esplicita di anteprima degli oggetti nell'editor (il vecchio no alle anteprime
   dei blocchi in gioco resta distinto). Implementata posa provvisoria, confermata al clic, con le
   stesse scorciatoie anche sulla selezione già presente. Da giudicare nell'uso dell'utente.
+  Poi ha richiesto **un cursore in ogni categoria per liberare la mano** e **una gomma per tipo**
+  (fiori cancellano solo fiori, alberi solo alberi ecc.). Aggiunti cursore e gomma sempre visibili,
+  raggio separato e cancellazione a pennello con annulla per passata; categorie preservate.
+  Cursor/gomma restano attivi cambiando categoria. Da giudicare nell'uso dell'utente.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per

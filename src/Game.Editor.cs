@@ -20,7 +20,7 @@ public sealed partial class Game
     private float _gameTimeOfDay;
     private float _gameHeading;
     private MapObject? _selected;
-    private enum EditorTool { Select, Move, Place, Spawn, Raise, Lower, Flatten, Smooth, Path, ErasePath }
+    private enum EditorTool { Select, Move, Place, Spawn, Raise, Lower, Flatten, Smooth, Path, ErasePath, EraseObjects }
     private EditorTool _editorTool;
     private string _editorStatus = "Scegli un oggetto o aggiungine uno dalla libreria.";
     private double _mapSaveTimer;
@@ -187,7 +187,7 @@ public sealed partial class Game
             _selected = _map.Snapshot.Objects.FirstOrDefault(o => o.Id == selected.Id);
         else if (_selected is { } natural && terrainArea.Contains(natural.Position.X, natural.Position.Z))
             _selected = null;
-        if (!(_editorTool == EditorTool.Place && _patchMode)) _editorStatus = "Modifica applicata.";
+        if (_editorTool != EditorTool.EraseObjects && !(_editorTool == EditorTool.Place && _patchMode)) _editorStatus = "Modifica applicata.";
     }
 
     private void ApplyAnimalGroups()

@@ -28,6 +28,7 @@ var checks = new List<(string Name, Action Run)>
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
     ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
     ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
+    ("editor: cursore a mano libera e gomma per categoria, annulla e salvataggio", Checks.EditorCategoryErasers),
     ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
     ("editor: sentieri dipinti e cancellati, macchie miste e gruppi persistenti", Checks.EditorLandscape),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
@@ -856,6 +857,86 @@ static class Checks
         var patch = plants.AddPatch(terrain, new(-660, -549), new(20, 0.5f, 1f),
             [new(TreeModels.VariantOf(TreeModels.Decoration.Daisies), 100)], 8, scaleVariation: 0, baseScale: 2f, yaw: 0.5f);
         Require(patch.Count == 8 && patch.All(o => o.Scale == new Vector3(2f) && o.Yaw >= 0.5f), "macchie ignorano la scala/rotazione scelta");
+        Set("_patchStrokeCenters", new List<Vector2>());
+        Call("ChooseEditorObjectTool", false);
+        Require(Preview() is null && ReferenceEquals(before, map.Snapshot), "cursore mantiene l'oggetto in mano o modifica la mappa");
+        var categoryType = typeof(Game).GetField("_editorCategory", flags)!.FieldType;
+        for (int category = 0; category < 5; category++)
+        {
+            Call("EditorCategoryChoose", Enum.ToObject(categoryType, category));
+            Require(Preview() is null, "cambiare categoria rimette un oggetto in mano al cursore");
+        }
+        Call("ChooseEditorObjectTool", true);
+        Require(Preview() is null, "gomma mantiene un oggetto in mano");
+    }
+
+    public static void EditorCategoryErasers()
+    {
+        var terrain = new TerrainField(1337); var center = new Vector2(-660, -549);
+        float y = terrain.Height(center.X, center.Y);
+        var source = new MapEditor(new MapDocument());
+        MapObject Plant(int variant, float dx = 0) => source.Add(new(0, MapObjectKind.Tree, variant, new(center.X + dx, y, center.Y), Vector3.One));
+        var tree = Plant(0); var palm = Plant(TreeModels.VariantOf(TreeModels.Decoration.Palm));
+        var flower = Plant(TreeModels.VariantOf(TreeModels.Decoration.Daisies)); var lotus = Plant(TreeModels.VariantOf(TreeModels.Decoration.Lotus));
+        var reeds = Plant(TreeModels.VariantOf(TreeModels.Decoration.Reeds)); var outside = Plant(flower.Variant, 12);
+        var rock = source.Add(new(0, MapObjectKind.Stone, 0, new(center.X, y, center.Y), Vector3.One));
+        var group = source.Add(new(0, MapObjectKind.AnimalGroup, 0, new(center.X, y, center.Y), Vector3.One));
+        int[][] expected = [[tree.Id, palm.Id], [flower.Id, lotus.Id], [reeds.Id], [rock.Id], [group.Id]];
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        for (int category = 0; category < 5; category++)
+        {
+            var editor = new MapEditor(source.Snapshot.Document(1337));
+            using var trees = new TreeField(terrain, 1337); trees.SetMap(editor.Snapshot);
+            TreeInstance[] naturalPlants = [new(new(center.X + 0.2f, y + 12f, center.Y), 0f, 1f, tree.Variant),
+                new(new(center.X + 0.3f, y + 12f, center.Y), 0f, 1f, flower.Variant),
+                new(new(center.X + 0.4f, TerrainField.WaterLevel, center.Y), 0f, 1f, lotus.Variant),
+                new(new(center.X + 0.5f, y, center.Y), 0f, 1f, reeds.Variant)];
+            var cells = (Dictionary<(int X, int Z), TreeInstance[]>)typeof(TreeField).GetField("_cells", flags)!.GetValue(trees)!;
+            var cell = ((int)MathF.Floor(center.X / TreeField.CellSize), (int)MathF.Floor(center.Y / TreeField.CellSize));
+            cells[cell] = editor.Snapshot.Trees(cell.Item1, cell.Item2, naturalPlants);
+            var stones = new Stones(terrain, null, 1337, 10) { Map = editor.Snapshot };
+            var ground = new Ground(terrain, new Blocks(terrain));
+            var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+            void Set(string name, object value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
+            Set("_map", editor); Set("_terrainField", terrain); Set("_treeField", trees); Set("_stoneField", stones);
+            Set("_pigs", new Pigs(terrain, ground, 1337)); Set("_rabbits", new Pigs(terrain, ground, 1337, Pigs.Rabbit)); Set("_chicks", new Pigs(terrain, ground, 1337, Pigs.Chick));
+            Set("_objectEraseRadius", 4f);
+            Set("_editorCategory", Enum.ToObject(typeof(Game).GetField("_editorCategory", flags)!.FieldType, category));
+            var before = editor.Snapshot;
+            editor.BeginGesture();
+            typeof(Game).GetMethod("EraseEditorObjects", flags)!.Invoke(game, [center]);
+            var remaining = editor.Snapshot.Document(1337).Objects;
+            Require(expected[category].All(id => remaining.All(o => o.Id != id)), $"gomma categoria {category} non cancella i propri oggetti");
+            Require(source.Snapshot.Document(1337).Objects.Where(o => !expected[category].Contains(o.Id)).All(remaining.Contains), $"gomma categoria {category} tocca un altro tipo o esce dal raggio");
+            if (category < 3)
+            {
+                int[] variants = category == 0 ? [tree.Variant] : category == 1 ? [flower.Variant, lotus.Variant] : [reeds.Variant];
+                Require(naturalPlants.All(p => editor.Snapshot.IsHidden(MapObject.From(p).Source) == variants.Contains(p.Variant)), "gomma non rispetta il tipo dei procedurali o ignora le piante alte/galleggianti");
+            }
+            int hiddenCount = editor.Snapshot.HiddenCount;
+            typeof(Game).GetMethod("EraseEditorObjects", flags)!.Invoke(game, [center]);
+            Require(editor.Snapshot.HiddenCount == hiddenCount, "un secondo dab scambia un oggetto piazzato per una sorgente procedurale");
+            editor.EndGesture();
+            Require(editor.Undo() && ReferenceEquals(editor.Snapshot, before), "una passata della gomma non si annulla in un colpo");
+            Require(editor.Redo(), "gomma non ripristinabile");
+        }
+        var map = new MapEditor(new MapDocument()); var initial = map.Snapshot;
+        var natural = new MapObject(0, MapObjectKind.Tree, flower.Variant, new(center.X, y, center.Y), Vector3.One);
+        map.BeginGesture();
+        Require(map.RemoveAll([natural, natural with { Position = natural.Position + Vector3.UnitY }]) == 1, "gomma duplica la rimozione di una sorgente");
+        var erased = map.Snapshot;
+        Require(map.RemoveAll([natural]) == 0 && ReferenceEquals(map.Snapshot, erased), "ripassare crea modifiche vuote");
+        map.CancelGesture(); Require(ReferenceEquals(map.Snapshot, initial), "Esc non annulla la gomma");
+        map.RemoveAll([natural]);
+        string folder = Path.Combine(Path.GetTempPath(), "alone-eraser-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string file = Path.Combine(folder, "map.json"); MapStorage.Write(map, file);
+            var loaded = MapStorage.Load(1337, file);
+            Require(loaded.Snapshot.Trees((int)MathF.Floor(center.X / 32f), (int)MathF.Floor(center.Y / 32f), [natural.Tree with { Position = natural.Position + Vector3.UnitY * 2f }]).Length == 0,
+                "fiore cancellato ricompare al caricamento o cambiando quota");
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
     }
 
     public static void SaveRoundTrips()

@@ -29,9 +29,11 @@ public sealed partial class Game
 
     private void EditorCategoryChoose(EditorCategory category)
     {
+        var tool = _editorTool;
         _editorCategory = category; _libraryScroll = 0;
         var first = LibraryItems()[0];
         ChooseEditorAsset(first.Kind, first.Variant);
+        if (tool is EditorTool.Select or EditorTool.EraseObjects) ChooseEditorObjectTool(tool == EditorTool.EraseObjects);
     }
 
     private void ChangeGroup(int count, float roam)
@@ -141,30 +143,42 @@ public sealed partial class Game
             Button("Canne", 172, 84, 74, () => EditorCategoryChoose(EditorCategory.Reeds), chosen: _editorCategory == EditorCategory.Reeds);
             Button("Rocce", 14, 106, 112, () => EditorCategoryChoose(EditorCategory.Rocks), chosen: _editorCategory == EditorCategory.Rocks);
             Button("Animali", 132, 106, 114, () => EditorCategoryChoose(EditorCategory.Animals), chosen: _editorCategory == EditorCategory.Animals);
+            Button("   Cursore", 14, 133, 112, () => ChooseEditorObjectTool(false), chosen: _editorTool == EditorTool.Select);
+            Button("   Gomma", 132, 133, 114, () => ChooseEditorObjectTool(true), chosen: _editorTool == EditorTool.EraseObjects);
+            void IconLine(float x0, float y0, float x1, float y1) => _hud.Line(new(x0 * s, y0 * s), new(x1 * s, y1 * s), s, accent);
+            IconLine(21, 137, 21, 146); IconLine(21, 137, 29, 143); IconLine(21, 146, 24, 143); IconLine(24, 143, 29, 143);
+            IconLine(141, 145, 147, 137); IconLine(147, 137, 153, 141); IconLine(153, 141, 148, 147); IconLine(148, 147, 141, 145);
             bool vegetation = _editorCategory is EditorCategory.Trees or EditorCategory.Flowers or EditorCategory.Reeds;
             float listTop;
-            if (vegetation)
+            if (_editorTool == EditorTool.EraseObjects)
             {
-                Button("Singolo", 14, 135, 73, () => { _patchMode = false; _mixedPatch = false; _editorTool = EditorTool.Place; }, chosen: !_patchMode);
-                Button("Macchia", 93, 135, 73, () => { _patchMode = true; _mixedPatch = false; _editorTool = EditorTool.Place; }, chosen: _patchMode && !_mixedPatch);
-                Button("Mista", 172, 135, 74, EnableMixedPatch, chosen: _patchMode && _mixedPatch);
+                Slider("Raggio gomma (m)", 164, _objectEraseRadius, 1f, 30f, n => _objectEraseRadius = MathF.Round(n * 2f) / 2f);
+                Text($"Cancella solo {EditorCategoryName}.", 14, 197, accent);
+                Text("Tieni premuto e passa sopra.", 14, 213, soft);
+                listTop = 236;
+            }
+            else if (vegetation)
+            {
+                Button("Singolo", 14, 157, 73, () => { _patchMode = false; _mixedPatch = false; _editorTool = EditorTool.Place; }, chosen: !_patchMode && _editorTool == EditorTool.Place);
+                Button("Macchia", 93, 157, 73, () => { _patchMode = true; _mixedPatch = false; _editorTool = EditorTool.Place; }, chosen: _patchMode && !_mixedPatch && _editorTool == EditorTool.Place);
+                Button("Mista", 172, 157, 74, EnableMixedPatch, chosen: _patchMode && _mixedPatch && _editorTool == EditorTool.Place);
                 if (_patchMode)
                 {
-                    Radius(162);
-                    Slider("Piante per macchia", 193, _patchCount, 1, 120, n => _patchCount = (int)MathF.Round(n), "0");
-                    Slider("Bordo morbido (%)", 224, _brushSoftness * 100f, 0f, 100f, n => _brushSoftness = MathF.Round(n) / 100f, "0");
-                    Slider("Variazione scala (%)", 255, _scaleVariation * 100f, 0f, 60f, n => _scaleVariation = MathF.Round(n) / 100f, "0");
-                    listTop = 288;
+                    Radius(184);
+                    Slider("Piante per macchia", 215, _patchCount, 1, 120, n => _patchCount = (int)MathF.Round(n), "0");
+                    Slider("Bordo morbido (%)", 246, _brushSoftness * 100f, 0f, 100f, n => _brushSoftness = MathF.Round(n) / 100f, "0");
+                    Slider("Variazione scala (%)", 277, _scaleVariation * 100f, 0f, 60f, n => _scaleVariation = MathF.Round(n) / 100f, "0");
+                    listTop = 310;
                 }
-                else listTop = 162;
+                else listTop = 184;
             }
             else if (_editorCategory == EditorCategory.Animals)
             {
-                Slider("Animali nel gruppo", 140, _groupCount, 1, 30, n => ChangeGroup((int)MathF.Round(n), _groupRoam), "0");
-                Slider("Raggio di movimento (m)", 173, _groupRoam, 2f, 60f, n => ChangeGroup(_groupCount, MathF.Round(n)));
-                listTop = 210;
+                Slider("Animali nel gruppo", 162, _groupCount, 1, 30, n => ChangeGroup((int)MathF.Round(n), _groupRoam), "0");
+                Slider("Raggio di movimento (m)", 195, _groupRoam, 2f, 60f, n => ChangeGroup(_groupCount, MathF.Round(n)));
+                listTop = 232;
             }
-            else listTop = 140;
+            else listTop = 162;
 
             var items = LibraryItems();
             // At small window sizes, compact the selection footer rather than hiding the library.
@@ -175,7 +189,7 @@ public sealed partial class Game
             for (int row = 0; row < _catalogVisibleRows && _libraryScroll + row < items.Length; row++)
             {
                 var item = items[_libraryScroll + row]; float y = listTop + row * 25;
-                bool mixed = vegetation && _patchMode && _mixedPatch;
+                bool mixed = vegetation && _patchMode && _mixedPatch && _editorTool != EditorTool.EraseObjects;
                 Button("", 14, y, mixed ? 151 : 232, () => ChooseEditorAsset(item.Kind, item.Variant),
                     chosen: _libraryKind == item.Kind && _libraryVariant == item.Variant && _editorTool == EditorTool.Place, tall: 23);
                 Text(item.Name, 43, y + 8);
@@ -208,7 +222,7 @@ public sealed partial class Game
         Text(_selected is { } selected ? MapCatalog.Name(selected) : "SELEZIONE", 14, selectionY, accent);
         if (_selected is { } o && !compact) Text($"X {o.Position.X:0.0} Y {o.Position.Y:0.0} Z {o.Position.Z:0.0}", 14, selectionY + 14, soft);
         float sy = selectionY + (compact ? 16 : 30);
-        Button("Seleziona / trascina", 14, sy, 232, () => _editorTool = EditorTool.Select, chosen: _editorTool == EditorTool.Select);
+        Button("Seleziona / trascina", 14, sy, 232, () => ChooseEditorObjectTool(false), chosen: _editorTool == EditorTool.Select);
         Button("Duplica", 14, sy + 23, 112, EditorDuplicate, _selected is not null);
         Button("Elimina", 132, sy + 23, 114, EditorDelete, _selected is not null);
         if (!compact)
@@ -233,6 +247,7 @@ public sealed partial class Game
         string tool = _editorTool switch
         {
             EditorTool.Raise => "Solleva", EditorTool.Lower => "Abbassa", EditorTool.Flatten => $"Spiana a {_flattenLevel:0.0} m", EditorTool.Smooth => "Leviga",
+            EditorTool.EraseObjects => $"Gomma: solo {EditorCategoryName} / Clic e trascina / Ctrl+Z: annulla",
             EditorTool.Path => "Disegna sentiero", EditorTool.ErasePath => "Cancella sentiero", EditorTool.Place => (_patchMode && _libraryKind == MapObjectKind.Tree ? "Dipingi macchie" : "Clic: piazza") + $" / Alt + rotella: scala {_placementScale:0.00} / Ctrl + rotella: ruota {_placementYaw * 180f / MathF.PI:0} gradi",
             EditorTool.Move => "Sposta oggetto", EditorTool.Spawn => "Imposta la partenza", _ => "Seleziona e trascina / Alt + rotella: scala / Ctrl + rotella: ruota / Esc: annulla",
         };
@@ -268,8 +283,16 @@ public sealed partial class Game
             var box = new Vector4(pixel.X - w / 2f - 2 * s, pixel.Y - 2 * s, w + 4 * s, 12 * s);
             _hud.Rect(box.X, box.Y, box.Z, box.W, panel);
             _hud.TextCentered(label, pixel.X, pixel.Y, s, accent);
-            _editorButtons.Add((box, () =>
+            if (_editorTool != EditorTool.EraseObjects || _editorCategory == EditorCategory.Animals) _editorButtons.Add((box, () =>
             {
+                if (_editorTool == EditorTool.EraseObjects)
+                {
+                    if (_editorCategory != EditorCategory.Animals) return;
+                    _map.BeginGesture(); _leftGesture = true; _lastDab = null;
+                    _erasedInGesture = _map.RemoveAll([group]);
+                    _editorStatus = $"Gomma gruppi animali: {_erasedInGesture} rimossi.";
+                    ApplyMap(); return;
+                }
                 _groupCount = group.Count; _groupRoam = group.Roam;
                 var mouse = EditorPixel(_editorPointer);
                 StartEditorDrag(group, mouse, EditorGround(mouse));
@@ -289,8 +312,9 @@ public sealed partial class Game
     {
         bool patch = _editorTool == EditorTool.Place && _patchMode && _libraryKind == MapObjectKind.Tree;
         if (_brushPoint is not { } at || !BrushTool && !patch || _mouseCaptured) return;
-        float radius = PathTool ? _pathWidth * 0.5f : _brushRadius;
-        float soft = PathTool ? _pathSoftness : _brushSoftness;
+        float radius = EditorBrushRadius;
+        float soft = _editorTool == EditorTool.EraseObjects ? 0f : PathTool ? _pathSoftness : _brushSoftness;
+        if (_editorTool == EditorTool.EraseObjects) color = new(1f, 0.48f, 0.42f, 1f);
         void Ring(float r, Vector4 tint)
         {
             Vector2? previous = null;

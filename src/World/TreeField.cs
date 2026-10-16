@@ -434,6 +434,17 @@ public sealed class TreeField : IDisposable
     /// the radius of what stands there and a phase of its own (negative for reed clumps).
     /// </summary>
     /// <summary>The trees and plants within <paramref name="radius"/> of a point (by the cells generated so far).</summary>
+    /// <summary>Loaded instances by their horizontal roots, including floating/raised plants.</summary>
+    public IEnumerable<TreeInstance> InArea(MapArea area)
+    {
+        foreach (var key in area.Cells(CellSize))
+        {
+            if (!_cells.TryGetValue(key, out var trees)) continue;
+            foreach (var tree in trees)
+                if (area.Contains(tree.Position.X, tree.Position.Z)) yield return tree;
+        }
+    }
+
     public void Near(Vector3 center, float radius, List<TreeInstance> into)
     {
         int reach = (int)MathF.Ceiling(radius / CellSize);

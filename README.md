@@ -21,6 +21,8 @@ Con **Seleziona / trascina**, clicca un oggetto e trascinalo; **Alt + trascina**
 Scegliendo un oggetto dalla libreria lo vedi già sotto il mouse nel terreno, prima di piazzarlo:
 **Alt + rotellina** ingrandisce/rimpicciolisce, **Ctrl + rotellina** ruota, **clic** conferma.
 Le stesse combinazioni con la rotellina modificano anche un oggetto già selezionato nella mappa.
+In ogni categoria trovi **Cursore**, per liberare la mano e selezionare, e **Gomma**, per cancellare
+solo quel tipo di oggetti. Regola il raggio e trascina sul terreno; **Ctrl/Cmd+Z** annulla la passata.
 **Esc** annulla il gesto in corso. Puoi anche duplicare, eliminare, ruotare, ridimensionare e scegliere
 la partenza. **Ctrl/Cmd+Z** annulla l'intera pennellata, **Ctrl/Cmd+Y** ripristina, **Ctrl/Cmd+S** salva.
 **Prova / F5** avvia una prova col personaggio; **F5** torna all'editor e scarta le azioni della prova.
