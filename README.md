@@ -12,6 +12,7 @@ Il pannello a sinistra contiene tre schede:
   Spiana alla quota del primo clic o a una quota fissa; i preset Bacino e Canale scavano sotto l'acqua.
 - **Oggetti**: alberi, fiori, canne, rocce e gruppi di maialini, pulcini o conigli, con anteprime.
   Piazza le piante singolarmente o dipingi macchie uniformi/miste, scegliendo quantità e percentuali.
+  Le macchie partono da 8 piante e mantengono spazio anche fra passaggi vicini del pennello.
   Per gli animali regoli numero e raggio di movimento. La rotellina sulla libreria scorre l'elenco.
 - **Sentieri**: disegna tenendo premuto il sinistro, con larghezza e sfumatura; la gomma cancella
   anche il sentiero procedurale.

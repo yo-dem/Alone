@@ -544,6 +544,16 @@ static class Checks
         Require(patch.Count == 100 && patch.Count(o => o.Variant == palette[0].Variant) == 30 && patch.Count(o => o.Variant == palette[1].Variant) == 70, "percentuali della macchia non rispettate");
         Require(patch.SequenceEqual(again), "macchie non riproducibili");
         Require(patch.All(o => Vector2.Distance(center, new(o.Position.X, o.Position.Z)) <= 20 && MathF.Abs(o.Position.Y - terrain.Height(o.Position.X, o.Position.Z)) < 0.04f), "piante fuori raggio o staccate da terra");
+        static float Closest(IReadOnlyList<MapObject> plants) => plants.SelectMany((p, i) => plants.Skip(i + 1)
+            .Select(q => Vector2.Distance(new(p.Position.X, p.Position.Z), new(q.Position.X, q.Position.Z)))).DefaultIfEmpty(float.PositiveInfinity).Min();
+        Require(Closest(patch) >= 1.2f, "ciuffi di fiori ancora sovrapposti");
+        var overlapping = b.AddPatch(terrain, center + new Vector2(4, 0), new(20, 0.4f, 1f), palette, 100);
+        Require(overlapping.Count > 0 && Closest(again.Concat(overlapping).ToArray()) >= 1.2f, "passaggi vicini accumulano fiori senza distanza");
+        var grove = new MapEditor(new MapDocument());
+        var trees = grove.AddPatch(terrain, center, new(20, 0.4f, 1f), [new(0, 100)], 8, scaleVariation: 0);
+        Require(trees.Count == 8 && Closest(trees) >= 6.48f - 0.001f, "chiome della macchia di alberi troppo fitte");
+        var moreTrees = grove.AddPatch(terrain, center, new(20, 0.4f, 1f), [new(0, 100)], 120, scaleVariation: 0);
+        Require(moreTrees.Count < 120 && Closest(trees.Concat(moreTrees).ToArray()) >= 6.48f - 0.001f, "ripassare sul boschetto annulla la spaziatura");
         a.Add(new(0, MapObjectKind.AnimalGroup, 0, new(center.X, terrain.Height(center.X, center.Y), center.Y), Vector3.One, Count: 7, Roam: 8));
         a.Sculpt(terrain, center, new(8, 0.7f, 2f), TerrainBrush.Raise, 0.3f, 0);
         a.PaintPath(segment, brush, false, path.Wear);

@@ -77,6 +77,9 @@ non si ricava dal codice.
   Segnalazione successiva: dopo un po' di editing WASD smette di funzionare. Il movimento era
   subordinato alla cattura del mouse; ora WASD funziona anche col puntatore libero, il destro
   serve per guardare (e Q/E per la quota). Da confermare nell'uso dell'utente.
+  Poi: **le macchie sono troppo fitte**. Ridotto il valore iniziale da 24 a 8 piante, aumentata la
+  distanza per tipo e scala, rispettata anche fra macchie sovrapposte; pennellate meno ravvicinate.
+  Le piante già salvate restano come sono. Nuova densità da giudicare.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per

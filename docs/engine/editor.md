@@ -31,6 +31,14 @@ Three tabs occupy the left sidebar:
   status reports incomplete patches. Lotus requires shallow water, reeds a dry shore, other
   plants dry ground. Animal groups have count and roaming-radius controls; selecting a group
   edits its settings. The editor previews their animation without frightening them.
+
+  Patch count starts at 8 (previously 24). Root separation scales with instance size: 1.5 m for
+  flower clumps, 2.5 m for reeds, 2.5–9 m for trees/shrubs from trunk size (6.48 m for Indaco at
+  unit scale). A pair uses the mean of its two separations. Placement checks authored neighbours
+  from earlier stamps too; already placed maps are not thinned. Continuous stamps must be at
+  least 1.1 brush radii apart, measured from all previous stamp centres in the gesture; the old
+  0.65-radius grid could stamp again after barely crossing a cell border. Requested count remains
+  adjustable and limited by available space/habitat, so repeated passes cannot defeat spacing.
 - **Sentieri**: continuous paint/erase with width (2–30 m) and softness. Erasing overrides the
   natural path too. Soil, grass and natural vegetation use the same combined mask; authored
   instances remain deliberate placements.

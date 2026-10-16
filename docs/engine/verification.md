@@ -115,6 +115,18 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
 
+## Sparser editor patches (16 October 2026)
+
+The user found patches too dense. Default count is 8 instead of 24; continuous stamps use actual
+centre distances of at least 1.1 radii rather than 0.65-radius grid cells. Plant separation now
+depends on type/scale and includes neighbouring authored plants from previous commands.
+`dotnet build` passed without warnings; all 25 checks passed. Extended landscape checks measure
+at least 1.2 m between variable-scale flower clumps, including overlapping 100-plant patches,
+and 6.48 m between unit-scale Indaco trees, including a subsequent 120-tree request on the same
+area that correctly places fewer than requested. Deterministic 30/70 quotas still yield 100
+flowers in the original 20 m test radius. Existing saved plants are unchanged. These are CPU
+placement measurements; no graphical launch, manual visual judgement or FPS comparison was made.
+
 ## Editor keyboard travel fix (16 October 2026)
 
 The user reported WASD disappearing after editing. Travel was gated by mouse capture, which

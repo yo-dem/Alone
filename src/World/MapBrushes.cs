@@ -97,6 +97,11 @@ public sealed partial class MapEditor
         uint random = unchecked((uint)(Seed * 7919 + _nextId * 104729 + 17));
         float R() { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return (random & 0xFFFFFF) / 16777216f; }
         var added = new List<MapObject>();
+        float maxSpacing = entries.Max(e => MapCatalog.PatchSpacing(e.Variant, 1f + Math.Clamp(scaleVariation, 0f, 0.8f)));
+        // Include previous stamps so repeated passes cannot pack new clumps between old roots.
+        var occupied = Snapshot.Objects.Where(o => o.Kind == MapObjectKind.Tree)
+            .Select(o => (At: new Vector2(o.Position.X, o.Position.Z), Spacing: MapCatalog.PatchSpacing(o.Variant, o.Scale.X)))
+            .Where(o => Vector2.Distance(center, o.At) <= brush.Radius + (maxSpacing + o.Spacing) * 0.5f).ToList();
         for (int species = 0; species < entries.Length; species++)
         for (int n = 0; n < counts[species]; n++)
         {
@@ -110,10 +115,11 @@ public sealed partial class MapEditor
                 float y = terrain.Height(at.X, at.Y);
                 if (!MapCatalog.CanPlace(terrain, variant, at)) continue;
                 float scale = 1f + (R() * 2f - 1f) * Math.Clamp(scaleVariation, 0f, 0.8f);
-                float spacing = TreeModels.TrunkRadius(variant) > 0f ? 1.2f : 0.35f;
-                if (added.Any(o => Vector2.DistanceSquared(new(o.Position.X, o.Position.Z), at) < spacing * spacing)) continue;
+                float spacing = MapCatalog.PatchSpacing(variant, scale);
+                if (occupied.Any(o => { float apart = (spacing + o.Spacing) * 0.5f; return Vector2.DistanceSquared(o.At, at) < apart * apart; })) continue;
                 if (TreeModels.Floats(variant)) y = TerrainField.WaterLevel;
                 added.Add(new(_nextId++, MapObjectKind.Tree, variant, new(at.X, y - (TreeModels.Floats(variant) ? 0f : 0.03f), at.Y), new(scale), R() * MathF.Tau));
+                occupied.Add((at, spacing));
                 placed = true;
             }
         }
@@ -124,6 +130,14 @@ public sealed partial class MapEditor
 
 public static class MapCatalog
 {
+    public static float PatchSpacing(int variant, float scale)
+    {
+        float trunk = TreeModels.TrunkRadius(variant);
+        float spacing = trunk > 0f ? Math.Clamp(trunk * 18f, 2.5f, 9f)
+            : variant == TreeModels.VariantOf(TreeModels.Decoration.Reeds) ? 2.5f : 1.5f;
+        return spacing * scale;
+    }
+
     public static bool CanPlace(TerrainField terrain, int variant, Vector2 at)
     {
         float y = terrain.Height(at.X, at.Y);

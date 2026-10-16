@@ -16,7 +16,7 @@ public sealed partial class Game
     private int _libraryVariant;
     private int _libraryScroll;
     private bool _patchMode, _mixedPatch;
-    private int _patchCount = 24, _groupCount = 5;
+    private int _patchCount = 8, _groupCount = 5;
     private float _brushRadius = 12f, _brushSoftness = 0.65f, _brushStrength = 4f;
     private float _pathWidth = 5f, _pathSoftness = 0.5f, _groupRoam = 10f, _scaleVariation = 0.2f;
     private float _flattenLevel;
@@ -40,7 +40,7 @@ public sealed partial class Game
     private Vector2 _dragGrab;
     private float _dragHeight;
     private float _dabClock;
-    private readonly HashSet<(int X, int Z)> _patchStrokeCells = [];
+    private readonly List<Vector2> _patchStrokeCenters = [];
 
     private bool EditorViewport(Vector2 pixel)
     {
@@ -61,7 +61,7 @@ public sealed partial class Game
     {
         _activeEditorSlider = null;
         _leftGesture = _dragStarted = false;
-        _dragOriginal = null; _lastDab = null; _patchStrokeCells.Clear();
+        _dragOriginal = null; _lastDab = null; _patchStrokeCenters.Clear();
         if (_map is null || !_map.InGesture) return;
         if (cancel) { _map.CancelGesture(); _selected = null; ApplyMap(); }
         else _map.EndGesture();
@@ -115,7 +115,7 @@ public sealed partial class Game
         if (BrushTool || _editorTool == EditorTool.Place && _patchMode && _libraryKind == MapObjectKind.Tree)
         {
             _map.BeginGesture(); _leftGesture = true; _lastDab = null; _dabClock = 0;
-            _patchStrokeCells.Clear();
+            _patchStrokeCenters.Clear();
             if (_editorTool == EditorTool.Flatten && _flattenFromClick) _flattenLevel = point.Y;
             DabEditor(new(point.X, point.Z), 0.1f);
         }
@@ -198,9 +198,9 @@ public sealed partial class Game
             _map.PaintPath(at, new(MathF.Max(1f, _pathWidth * 0.5f), _pathSoftness, 1f), _editorTool == EditorTool.ErasePath, _path.Wear);
         else if (_editorTool == EditorTool.Place)
         {
-            float spacing = MathF.Max(1f, _brushRadius * 0.65f);
-            var key = ((int)MathF.Floor(at.X / spacing), (int)MathF.Floor(at.Y / spacing));
-            if (!_patchStrokeCells.Add(key)) return;
+            float spacing = MathF.Max(1f, _brushRadius * 1.1f);
+            if (_patchStrokeCenters.Any(center => Vector2.DistanceSquared(center, at) < spacing * spacing)) return;
+            _patchStrokeCenters.Add(at);
             var palette = _mixedPatch ? _mix.Select(p => new MapPaletteEntry(p.Key, p.Value)).ToArray() : [new MapPaletteEntry(_libraryVariant, 100)];
             var placed = _map.AddPatch(_terrainField, at, new(_brushRadius, _brushSoftness, 1f), palette, _patchCount, _scaleVariation);
             _selected = placed.LastOrDefault();
