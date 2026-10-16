@@ -1,0 +1,326 @@
+using System.Numerics;
+using Alone.Rendering;
+
+namespace Alone.World;
+
+/// <summary>
+/// The skeletons of the night (16 October 2026, the user's rules): at night a group of two or
+/// three, of assorted kinds, rises in the middle of a wood near the player. One that sees the
+/// player (within <see cref="SightRange"/>) follows and strikes until one of the two dies (five of
+/// its blows take all the health: <see cref="BlowDamage"/>; ten of the sword's fell it:
+/// <see cref="Health"/>); left behind by more than <see cref="LoseRange"/> it loses the player and
+/// walks back to its wood. For now only the sun makes them retreat: at dawn they run to the middle
+/// of their wood and sink into the ground there. One group at a time. Pure: the game draws them
+/// (SkinnedAnimalRenderer, a model of the KayKit Skeletons pack each).
+/// </summary>
+public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
+{
+    public enum Kind { Minion, Warrior, Rogue, Mage }
+    public enum State { Rising, Idle, Chasing, Returning, Staggered, Fleeing, Vanishing, Dying, Gone }
+
+    public const float Health = 10f;                     // (blows of the sword)
+    public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
+    public const float SightRange = 20f, LoseRange = 50f;
+    private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5.5 with a tool, 7.5 empty-handed)
+    private const float Reach = 1.5f;                    // (how near it strikes from)
+    private const float BlowSeconds = 0.9f, BlowLands = 0.45f, BlowRest = 0.8f; // (a blow, when in it it lands, the pause after it)
+    private const float RiseSeconds = 1.6f, StaggerSeconds = 0.45f, DeathSeconds = 4.5f, SinkSeconds = 1.3f;
+    private const float Body = 0.35f;                    // (its radius, against trees, walls and the others)
+    private const float WoodRadius = 14f;                // (metres: what counts as a wood round a place)
+    private const int WoodTrees = 5;                     // (trees with a trunk in it, at least: the world's trees are big and far apart, 8 at most near the start)
+    private const float SpawnNear = 35f, SpawnFar = 110f; // (how far from the player the wood is)
+    private const float FirstWait = 8f, NextWait = 75f;  // (seconds after nightfall, and after a group is gone, before the next)
+
+    /// <summary>One skeleton: what it does, where it is, its wood; and counts of what happened to it, for whoever draws it.</summary>
+    public sealed class Skeleton
+    {
+        public required Kind Kind;
+        public required Vector2 Home;
+        public Vector3 Position;
+        public float Heading;
+        public State State = State.Rising;
+        public float Health = Skeletons.Health;
+        public float Speed;          // (how fast it moved this step: the legs follow it)
+        public float Sink;           // (how far into the ground it has gone: 0 to 1)
+        public float StateTime;
+        public int Blows, Hits;      // (how many it has struck and taken: each a gesture to play)
+        internal float BlowTime = -1f, Rest;
+        internal bool Landed;
+        internal Vector2 Wander;
+        internal int Group;
+        public bool Alive => State is not (State.Dying or State.Gone);
+    }
+
+    private readonly List<Skeleton> _all = new();
+    private readonly List<TreeInstance> _scratch = new();
+    private double _wait = FirstWait;
+    private int _groups;
+
+    public IReadOnlyList<Skeleton> All => _all;
+    /// <summary>Walls they cannot walk through (the village's), if any.</summary>
+    public Village? Village { get; set; }
+
+    /// <summary>
+    /// A step: groups rise at night, see, follow, strike, go back, flee the sun. Returns the damage
+    /// they deal the player this step. <paramref name="playerHere"/>: whether the player can be seen
+    /// and struck at all (not dead, not flying, the game under way).
+    /// </summary>
+    public float Update(Vector3 player, bool playerHere, bool night, float dt)
+    {
+        float damage = 0f;
+        var to = new Vector2(player.X, player.Z);
+        if (night && _all.Count == 0 && (_wait -= dt) <= 0)
+        {
+            _wait = Rise(to) ? NextWait : 5f; // (no wood near: look again soon)
+        }
+        if (!night && _all.Count == 0) _wait = FirstWait;
+        foreach (var s in _all)
+        {
+            s.StateTime += dt;
+            s.Speed = 0f;
+            var at = new Vector2(s.Position.X, s.Position.Z);
+            float distance = Vector2.Distance(at, to);
+            bool sees = playerHere && distance < SightRange;
+            // The sun: back to the middle of the wood, running, to sink there.
+            if (!night && s.State is State.Idle or State.Chasing or State.Returning or State.Staggered or State.Rising)
+                Enter(s, State.Fleeing);
+            switch (s.State)
+            {
+                case State.Rising:
+                    if (s.StateTime >= RiseSeconds) Enter(s, sees ? State.Chasing : State.Idle);
+                    break;
+                case State.Idle:
+                    if (sees) { Alert(s); break; }
+                    if (s.StateTime > 5f || Vector2.Distance(at, s.Wander) < 0.5f)
+                    {
+                        s.StateTime = 0f;
+                        float a = Hash(s.Group, (int)(at.X * 7f + at.Y * 13f)) * MathF.Tau;
+                        s.Wander = s.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 5f;
+                    }
+                    Steer(s, s.Wander, WalkSpeed * 0.6f, dt);
+                    break;
+                case State.Returning:
+                    if (sees) { Alert(s); break; }
+                    if (Vector2.Distance(at, s.Home) < 2f) Enter(s, State.Idle);
+                    else Steer(s, s.Home, WalkSpeed, dt);
+                    break;
+                case State.Chasing:
+                    if (!playerHere || distance > LoseRange) { Enter(s, State.Returning); break; }
+                    Face(s, to, dt);
+                    if (s.BlowTime >= 0f)
+                    {
+                        // A blow under way: it lands once, if the player is still within reach.
+                        s.BlowTime += dt;
+                        if (!s.Landed && s.BlowTime >= BlowLands)
+                        {
+                            s.Landed = true;
+                            if (distance < Reach + 0.5f) damage += BlowDamage;
+                        }
+                        if (s.BlowTime >= BlowSeconds) (s.BlowTime, s.Rest) = (-1f, BlowRest);
+                    }
+                    else if (distance <= Reach && (s.Rest -= dt) <= 0f)
+                        (s.BlowTime, s.Landed, s.Blows) = (0f, false, s.Blows + 1);
+                    else if (distance > Reach * 0.8f) Steer(s, to, ChaseSpeed, dt, keepAway: Reach * 0.8f);
+                    break;
+                case State.Staggered:
+                    if (s.StateTime >= StaggerSeconds) Enter(s, State.Chasing);
+                    break;
+                case State.Fleeing:
+                    if (Vector2.Distance(at, s.Home) < 1.5f) Enter(s, State.Vanishing);
+                    else Steer(s, s.Home, FleeSpeed, dt);
+                    break;
+                case State.Vanishing:
+                    s.Sink = MathF.Min(1f, s.StateTime / SinkSeconds);
+                    if (s.Sink >= 1f) Enter(s, State.Gone);
+                    break;
+                case State.Dying:
+                    s.Sink = Math.Clamp((s.StateTime - DeathSeconds + SinkSeconds) / SinkSeconds, 0f, 1f);
+                    if (s.StateTime >= DeathSeconds) Enter(s, State.Gone);
+                    break;
+            }
+        }
+        _all.RemoveAll(s => s.State == State.Gone);
+        return damage;
+    }
+
+    private static void Enter(Skeleton s, State state)
+    {
+        s.State = state;
+        s.StateTime = 0f;
+        s.BlowTime = -1f;
+    }
+
+    // One that sees the player calls the others of its group near it.
+    private void Alert(Skeleton seen)
+    {
+        foreach (var s in _all)
+            if (s.Group == seen.Group && s.State is State.Idle or State.Returning
+                && Vector2.Distance(new(s.Position.X, s.Position.Z), new(seen.Position.X, seen.Position.Z)) < SightRange)
+                Enter(s, State.Chasing);
+        if (seen.State != State.Chasing) Enter(seen, State.Chasing);
+    }
+
+    private static void Face(Skeleton s, Vector2 target, float dt)
+    {
+        var d = target - new Vector2(s.Position.X, s.Position.Z);
+        if (d.LengthSquared() < 1e-4f) return;
+        s.Heading += MathF.IEEERemainder(MathF.Atan2(d.Y, d.X) - s.Heading, MathF.Tau) * (1f - MathF.Exp(-10f * dt));
+    }
+
+    // A step toward `target` (stopping `keepAway` short of it), round the trees and walls, never
+    // into the water, kept apart from the others; its feet on the ground.
+    private void Steer(Skeleton s, Vector2 target, float speed, float dt, float keepAway = 0f)
+    {
+        var at = new Vector2(s.Position.X, s.Position.Z);
+        var d = target - at;
+        float distance = d.Length();
+        if (distance <= keepAway + 0.05f) return;
+        Face(s, target, dt);
+        var next = at + d / distance * MathF.Min(speed * dt, distance - keepAway);
+        if (terrain.Height(next.X, next.Y) < TerrainField.WaterLevel - 0.3f) return; // (they do not swim)
+        var p = new Vector3(next.X, s.Position.Y, next.Y);
+        trees.ResolveCollision(ref p, Body);
+        Village?.ResolveCollision(ref p, Body);
+        foreach (var other in _all)
+        {
+            if (other == s || !other.Alive) continue;
+            var apart = new Vector2(p.X - other.Position.X, p.Z - other.Position.Z);
+            float gap = apart.Length();
+            if (gap < 2f * Body && gap > 1e-4f)
+            {
+                var pushed = new Vector2(other.Position.X, other.Position.Z) + apart / gap * 2f * Body;
+                (p.X, p.Z) = (pushed.X, pushed.Y);
+            }
+        }
+        s.Speed = Vector2.Distance(new(p.X, p.Z), at) / MathF.Max(dt, 1e-4f);
+        p.Y = ground.Height(p.X, p.Z, s.Position.Y + 0.6f);
+        s.Position = p;
+    }
+
+    /// <summary>
+    /// A blow of the sword lands, from <paramref name="from"/> the way <paramref name="facing"/>
+    /// says (a yaw): the nearest skeleton within <paramref name="reach"/> before it is struck (a tenth
+    /// of its life), staggers back and turns on the player. Whether one was struck.
+    /// </summary>
+    public bool Strike(Vector3 from, float facing, float reach)
+    {
+        var ahead = new Vector2(MathF.Cos(facing), MathF.Sin(facing));
+        Skeleton? struck = null;
+        float best = reach;
+        foreach (var s in _all)
+        {
+            if (!s.Alive || s.State is State.Vanishing) continue;
+            var d = new Vector2(s.Position.X - from.X, s.Position.Z - from.Z);
+            float distance = d.Length();
+            if (distance > best || distance > 1e-4f && Vector2.Dot(d / distance, ahead) < 0.35f) continue;
+            (struck, best) = (s, distance);
+        }
+        if (struck is null) return false;
+        struck.Health -= 1f;
+        struck.Hits++;
+        if (struck.Health <= 0f) { Enter(struck, State.Dying); return true; }
+        var back = new Vector2(struck.Position.X - from.X, struck.Position.Z - from.Z);
+        if (back.LengthSquared() > 1e-4f)
+        {
+            back = Vector2.Normalize(back) * 0.3f;
+            var p = struck.Position + new Vector3(back.X, 0f, back.Y);
+            trees.ResolveCollision(ref p, Body);
+            Village?.ResolveCollision(ref p, Body);
+            struck.Position = p with { Y = ground.Height(p.X, p.Z, struck.Position.Y + 0.6f) };
+        }
+        if (struck.State != State.Fleeing) Enter(struck, State.Staggered);
+        return true;
+    }
+
+    /// <summary>The nearest skeleton that can be struck within <paramref name="reach"/> of <paramref name="at"/> (the sword turns to it), or none.</summary>
+    public Skeleton? Nearest(Vector3 at, float reach)
+    {
+        Skeleton? nearest = null;
+        float best = reach * reach;
+        foreach (var s in _all)
+        {
+            if (!s.Alive || s.State is State.Vanishing) continue;
+            float d = Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), new(at.X, at.Z));
+            if (d < best) (nearest, best) = (s, d);
+        }
+        return nearest;
+    }
+
+    /// <summary>Keeps the player (a body of <paramref name="radius"/>) out of the skeletons.</summary>
+    public void ResolveCollision(ref Vector3 position, float radius)
+    {
+        foreach (var s in _all)
+        {
+            if (!s.Alive) continue;
+            var apart = new Vector2(position.X - s.Position.X, position.Z - s.Position.Z);
+            float gap = apart.Length(), least = radius + Body;
+            if (gap >= least || gap < 1e-4f) continue;
+            var pushed = new Vector2(s.Position.X, s.Position.Z) + apart / gap * least;
+            (position.X, position.Z) = (pushed.X, pushed.Y);
+        }
+    }
+
+    /// <summary>One skeleton of <paramref name="kind"/> rises at <paramref name="at"/>, its wood round <paramref name="home"/> (debug and checks).</summary>
+    public Skeleton Summon(Kind kind, Vector3 at, Vector2 home)
+    {
+        var s = new Skeleton { Kind = kind, Home = home, Position = at, Group = ++_groups, Wander = home };
+        _all.Add(s);
+        return s;
+    }
+
+    /// <summary>All of them gone at once (a new game, the player waking up far away).</summary>
+    public void Clear() => _all.Clear();
+
+    // A group rises in the middle of a wood: the place round the player (SpawnNear to SpawnFar
+    // metres) with the most trees within WoodRadius, if it has WoodTrees or more; the wood's middle
+    // is the mean of their trunks. Two or three, of assorted kinds. Whether one rose.
+    private bool Rise(Vector2 player)
+    {
+        _groups++;
+        Vector2? best = null;
+        int most = WoodTrees - 1;
+        for (int k = 0; k < 48; k++)
+        {
+            float a = (k + Hash(_groups, k)) * MathF.Tau / 48f, r = float.Lerp(SpawnNear, SpawnFar, Hash(_groups, k + 100));
+            var at = player + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+            _scratch.Clear();
+            // (TreeField.Near measures in three dimensions: asked wide round the ground there, the trees are then taken by their distance over the ground.)
+            trees.Near(new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y), WoodRadius * 2f, _scratch);
+            int count = 0;
+            var sum = Vector2.Zero;
+            foreach (var tree in _scratch)
+            {
+                if (TreeModels.TrunkRadius(tree.Variant) <= 0f) continue; // (flowers and reeds are not a wood)
+                if (Vector2.Distance(new(tree.Position.X, tree.Position.Z), at) > WoodRadius) continue;
+                count++;
+                sum += new Vector2(tree.Position.X, tree.Position.Z);
+            }
+            if (count > most) (most, best) = (count, sum / count);
+        }
+        if (best is not { } home || terrain.Height(home.X, home.Y) < TerrainField.WaterLevel + 0.3f) return false;
+        int many = 2 + (Hash(_groups, 200) < 0.5f ? 1 : 0);
+        for (int i = 0; i < many; i++)
+        {
+            float a = i * MathF.Tau / many + Hash(_groups, 300 + i);
+            var at = home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 1.6f;
+            var p = new Vector3(at.X, 0f, at.Y);
+            trees.ResolveCollision(ref p, Body);
+            p.Y = ground.Height(p.X, p.Z, terrain.Height(p.X, p.Z) + 2f);
+            // (Assorted: the kinds in turn from one picked at random, so a group never has two of one kind before all four.)
+            var kind = (Kind)(((int)(Hash(_groups, 400) * 4f) + i) % 4);
+            _all.Add(new Skeleton { Kind = kind, Home = home, Position = p, Heading = a + MathF.PI, Group = _groups, Wander = home });
+        }
+        return true;
+    }
+
+    // The project's own hash (seeded: what rises where comes from the world's seed and the count of groups).
+    private float Hash(int a, int b)
+    {
+        unchecked
+        {
+            uint h = (uint)(a * 374761393 + b * 668265263 + seed * 1442695041);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+        }
+    }
+}

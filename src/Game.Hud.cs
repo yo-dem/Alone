@@ -108,6 +108,8 @@ public sealed partial class Game
             _hud.Rect(cx - thick / 2f, cy - arm, thick, 2 * arm, cross);
         }
 
+        DrawSkeletonBars(width, height, s);
+
         // The tree or the block being broken: a small bar floating by the trunk, or on the block (a little
         // under its middle), emptying blow by blow.
         if (_hands.Breaking is { } felling)

@@ -87,6 +87,7 @@ public sealed partial class Game
     private void DrawCharacterShadow(Matrix4x4 lightViewProjection)
     {
         _cat.DrawShadow(lightViewProjection, CatFeet, _catHeading);
+        DrawSkeletons(_cat.BeginShadow(lightViewProjection), _player.Position, ShadowMap.Radius);
         HeldModel?.Draw(_cat.BeginShadow(lightViewProjection), HeldPlaced(CatFeet));
         if (LanternShown) _lantern.Draw(_cat.BeginShadow(lightViewProjection), LanternPlaced(CatFeet));
     }
@@ -97,6 +98,8 @@ public sealed partial class Game
     /// </summary>
     private void DrawCharacter(Shader objectShader, Matrix4x4 view, int width, int height)
     {
+        DrawSkeletons(objectShader, _player.Position, SkeletonDrawn);
+        objectShader.Set("uModel", Matrix4x4.Identity);
         var feet = CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f);
         if (!ThroughEyes)
         {

@@ -47,6 +47,14 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // (In the air of a jump on the run: the widest stride of the run, one leg ahead and one behind.
     // The pack's own jump clips keep the feet together: that is the jump from standing.)
 
+    /// <summary>
+    /// One of the KayKit skeletons (the night's enemies, assets/kaykit/skeletons): the same rig as
+    /// the adventurers, its clips read from theirs (assets/kaykit/adventurers); a little taller.
+    /// </summary>
+    public static Profile Skeleton(string model) => new(model + ".glb",
+        ["../adventurers/Rig_Medium_General.glb", "../adventurers/Rig_Medium_MovementBasic.glb", "../adventurers/Rig_Medium_CombatMelee.glb"], "skeleton_texture.png", 1.35f, [], "toes.l", "hips",
+        "Idle_B", "Walking_C", "Running_B", "PickUp", 0f, null, "_ArmRight", "Running_B", 0.32f, 0.4f, 0.46f, null, null, "head", null, Vector3.UnitY);
+
     /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
     public static readonly (string Key, string Label, Profile Profile)[] Heroes =
     [
@@ -480,6 +488,27 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _gestureTime = 0f;
     }
 
+    // A clip of the whole body over everything else (Play: rising from the ground, a hit taken, a
+    // death), brought in over WholeIn seconds; held at its end or let go when it is over.
+    private string? _wholeClip;
+    private float _wholeTime, _wholeBlend;
+    private bool _wholeHold;
+    private const float WholeIn = 0.08f;
+
+    /// <summary>
+    /// Plays <paramref name="clip"/> with the whole body, over whatever else it does; with
+    /// <paramref name="hold"/> its last pose stays (a death) until another is played. Nothing for a
+    /// clip the character does not have.
+    /// </summary>
+    public void Play(string clip, bool hold = false)
+    {
+        if (!_clips.ContainsKey(clip)) return;
+        (_wholeClip, _wholeTime, _wholeHold) = (clip, 0f, hold);
+    }
+
+    /// <summary>Whether a clip of the whole body (<see cref="Play"/>) is under way (or held).</summary>
+    public bool Playing => _wholeClip is not null && (_wholeHold || _wholeTime < Length(_wholeClip));
+
     /// <summary>
     /// A blow with what the hand holds: the stretch of <paramref name="Clip"/> between two moments,
     /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
@@ -549,6 +578,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public void Update(float dt, float horizontalSpeed, bool grounded, bool airborne, float verticalSpeed, float jumpSpeed, float stepHopPhase, float stepDropPhase, float eatProgress)
     {
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
+        if (_wholeClip is not null)
+        {
+            _wholeTime = MathF.Min(_wholeTime + dt, Length(_wholeClip));
+            bool on = _wholeHold || _wholeTime < Length(_wholeClip);
+            _wholeBlend = on ? MathF.Min(1f, _wholeBlend + dt / WholeIn) : MathF.Max(0f, _wholeBlend - dt / 0.2f);
+            if (!on && _wholeBlend <= 0f) _wholeClip = null;
+        }
         if (_striking && (_strikeTime += dt * StrikeSpeed) >= _strikeSeconds)
         {
             if (_strikeThrough ? _blow + 1 < _blows.Length : StrikeHeld)
@@ -761,6 +797,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 pose = Pose.Blend(pose, blow, fade);
             }
         }
+        if (_wholeClip is not null && _wholeBlend > 0.001f)
+            pose = Pose.Blend(pose, Sample(_wholeClip, node, _wholeTime), _wholeBlend);
         if (_gestureTime >= 0f && (node == _head || node == _neck))
         {
             float fade = Math.Clamp(_gestureTime / 0.1f, 0f, 1f) * Math.Clamp((GestureSeconds - _gestureTime) / 0.15f, 0f, 1f);

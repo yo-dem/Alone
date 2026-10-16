@@ -324,6 +324,7 @@ public sealed partial class Game : IDisposable
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
         _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
+        LoadSkeletons();
         if (_save.Options.VSync is { } vsync && Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1") _window.VSync = vsync;
 
         Respawn();
@@ -354,6 +355,14 @@ public sealed partial class Game : IDisposable
             _scene.Rabbits.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw - 0.6f), MathF.Sin(_player.Yaw - 0.6f)) * 6f);
         if (Environment.GetEnvironmentVariable("ALONE_CHICKS") == "1")
             _scene.Chicks.PlaceHerd(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw + 0.6f), MathF.Sin(_player.Yaw + 0.6f)) * 6f);
+        // Debug (ALONE_SKELETON=1): the four skeletons rise 7 m ahead, side by side, whatever the hour (by day they flee at once).
+        if (Environment.GetEnvironmentVariable("ALONE_SKELETON") == "1")
+            for (int i = 0; i < 4; i++)
+            {
+                float a = _player.Yaw + (i - 1.5f) * 0.3f;
+                var at = new Vector2(_player.Position.X + MathF.Cos(a) * 7f, _player.Position.Z + MathF.Sin(a) * 7f);
+                _skeletons.Summon((Skeletons.Kind)i, new Vector3(at.X, _terrainField.Height(at.X, at.Y), at.Y), at).Heading = _player.Yaw + MathF.PI;
+            }
         if (Environment.GetEnvironmentVariable("ALONE_CHICKENS") == "1")
             _chickens.PlaceFlock(new Vector2(_player.Position.X, _player.Position.Z) + new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw)) * 5f);
 
@@ -503,6 +512,7 @@ public sealed partial class Game : IDisposable
     {
         _scene.Build(_save.Seed, LoadMap(_save.Seed));
         _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals);
+        BuildSkeletons();
         LoadWorldState();
     }
 
@@ -698,7 +708,8 @@ public sealed partial class Game : IDisposable
         // against the trunk, which used to leave the character askew to it.
         bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
         // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
-        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing))
+        // (With the sword, a skeleton near comes first.)
+        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? SwordFoe() ?? _hands.AimedTree(HandsNow(playing))
             ?? (_aimedBlock is { } ahead && new Vector2(ahead.Point.X - _player.Position.X, ahead.Point.Z - _player.Position.Z).Length() > 0.4f ? ahead.Block.Center : null) : null;
         if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
@@ -734,6 +745,7 @@ public sealed partial class Game : IDisposable
         _scene.UpdateRenderers(_player.Eye);
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
+        UpdateSkeletons(dt);
         _scene.UpdateRipples(_player.Position, _time);
         // (A swimmer pushes the surface; one diving deep, the head well under, leaves it be.)
         _inWater = _player.Position.Y < TerrainField.WaterLevel - 0.1f && _player.Position.Y > TerrainField.WaterLevel - WakeDeepest;
@@ -779,7 +791,7 @@ public sealed partial class Game : IDisposable
         float strike = _cat.StrikeProgress;
         bool sword = _carried.Held == Weapon.Sword;
         float lands = ThroughEyes ? MineLandsAt : sword ? SwordLandsAt : ToolLandsAt;
-        if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
+        if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f && !(sword && SwordLands()))
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
@@ -1223,6 +1235,7 @@ public sealed partial class Game : IDisposable
         _pickaxe?.Dispose();
         _axe?.Dispose();
         _lantern?.Dispose();
+        DisposeSkeletons();
         _input?.Dispose();
     }
 

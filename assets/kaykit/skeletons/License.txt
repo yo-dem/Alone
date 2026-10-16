@@ -1,0 +1,12 @@
+KayKit : Skeletons Character Pack (1.1, Free)
+
+Created/distributed by Kay Lousberg (www.kaylousberg.com)
+Downloaded from https://kaylousberg.itch.io/kaykit-skeletons on 16 October 2026.
+
+License: (Creative Commons Zero, CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+The pack ships no licence file; its page states: "Creative Commons Zero v1.0 Universal (CC0).
+Free for personal and commercial use, no attribution required."
+Used here: the four characters (glTF), their texture, and five of their weapons. The animations
+are those of KayKit Character Animations already in assets/kaykit/adventurers (Rig_Medium).

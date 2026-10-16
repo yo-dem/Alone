@@ -498,6 +498,12 @@ non si ricava dal codice.
   prima di proseguire con le altre case e il villaggio.
   Poi **"prova il villaggio"**: fatto, cinque case diverse (1-2 piani, pietra o intonaco, balconi) ai lati di una strada
   lastricata di 34 m, carri, casse, steccati, a 30 m dalla partenza. Da giudicare.
+- 16 ottobre 2026: **nemici della notte, gli scheletri KayKit** (scelta sua; il vecchio no ai nemici dei camminatori non
+  vale più per questi). Sue regole: **la spada li colpisce, servono 10 colpi; loro con 5 colpi mi azzerano; appaiono di notte
+  vicino ai boschi; se mi vedono mi seguono finché uno dei due muore; a 50 m mi perdono e tornano al bosco d'origine; ne
+  appaiono 2 o 3; per ora solo il sole li fa ritirare, correndo al centro dei boschi dove spariscono; tutti e quattro,
+  assortiti**. Fatto (numeri miei: vista 20 m, corsa 4,5 m/s, un colpo ogni 1,7 s, un gruppo alla volta, il "bosco" è un posto
+  con almeno 5 alberi in 14 m). Da giudicare.
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
