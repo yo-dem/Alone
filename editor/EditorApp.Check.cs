@@ -4,10 +4,10 @@ using Alone.World;
 
 namespace Alone;
 
-public sealed partial class Game
+public sealed partial class EditorApp
 {
-    // Optional single-launch GPU check; six captures at 24/34/44/54/64/74 seconds.
-    // Use fresh scratch files, ALONE_EDITOR=1, ALONE_EDITOR_CHECK=1 and a bounded runtime.
+    // Optional single-launch GPU check; captures at 24/34/44/54 seconds.
+    // Use a fresh scratch map (ALONE_MAP), ALONE_EDITOR_CHECK=1 and a bounded runtime.
     private static readonly bool EditorCheck = Environment.GetEnvironmentVariable("ALONE_EDITOR_CHECK") == "1";
     private int _editorCheckStep;
     private MapObject? _editorCheckTree;
@@ -16,7 +16,7 @@ public sealed partial class Game
 
     private void EditorCheckOverview()
     {
-        var spawn = _spawn ??= FindSpawn();
+        var spawn = _scene.Spawn;
         _editorCamera.Yaw = 0f; _editorCamera.Pitch = -0.6f;
         _editorCamera.Position = new Vector3(spawn.X - 32f, _terrainField.Height(spawn.X, spawn.Y) + 47f, spawn.Y);
     }
@@ -24,15 +24,12 @@ public sealed partial class Game
     private void RunEditorCheck()
     {
         if (EditorPreviewCheck) { RunEditorPreviewCheck(); return; }
-        if (!EditorCheck || !IntroOver) return;
+        if (!EditorCheck) return;
         void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException("EDITOR CHECK: " + message); }
-        if (_editorCheckStep == 0 && _shotClock >= 18)
+        if (_editorCheckStep == 0 && _shots.Clock >= 18)
         {
             Check(_editing, "editor chiuso");
-            _gameTimeOfDay = _dayCycle.TimeOfDay;
-            _save.Options.SaveWorld = false;
-            _gameWorld!.Gathered.Add(new GatheredSave(424242f, 0f, 424242f));
-            var spawn = _spawn ??= FindSpawn();
+            var spawn = _scene.Spawn;
             _editorCheckHill = spawn + new Vector2(18, -20);
             _editorCheckBasin = spawn + new Vector2(40, 5);
             float before = _terrainField.Height(_editorCheckHill.X, _editorCheckHill.Y);
@@ -48,9 +45,9 @@ public sealed partial class Game
             Console.WriteLine("EDITOR CHECK: collina e bacino scavati, geometria/fondale invalidati localmente.");
             _editorCheckStep++;
         }
-        else if (_editorCheckStep == 1 && _shotClock >= 28)
+        else if (_editorCheckStep == 1 && _shots.Clock >= 28)
         {
-            var spawn = _spawn!.Value;
+            var spawn = _scene.Spawn;
             _map.BeginGesture();
             for (int i = 0; i < 54; i++) _map.PaintPath(spawn + new Vector2(i + 2, 18), new(2.5f, 0.6f, 1), false, _path.Wear);
             _map.EndGesture();
@@ -72,7 +69,7 @@ public sealed partial class Game
             Console.WriteLine("EDITOR CHECK: sentiero dipinto e macchia 30/40/30 inserita; libreria con anteprime.");
             _editorCheckStep++;
         }
-        else if (_editorCheckStep == 2 && _shotClock >= 38)
+        else if (_editorCheckStep == 2 && _shots.Clock >= 38)
         {
             Check(_treeField.All.Contains(_editorCheckTree!.Tree), "albero non caricato");
             var bounds = EditorBounds(_editorCheckTree);
@@ -89,7 +86,7 @@ public sealed partial class Game
             Check(_map.Undo(), "undo del trascinamento fallito"); ApplyMap();
             Check(_map.Redo(), "redo del trascinamento fallito"); ApplyMap();
             _editorCheckTree = moved;
-            var spawn = _spawn!.Value;
+            var spawn = _scene.Spawn;
             for (int kind = 0; kind < 3; kind++)
             {
                 var at = spawn + new Vector2(-5, (kind - 1) * 9);
@@ -102,37 +99,19 @@ public sealed partial class Game
             _patchMode = false; _libraryKind = MapObjectKind.AnimalGroup; _libraryVariant = 0;
             _selected = _map.Snapshot.AnimalGroups.First(); FrameSelection();
             Check(SaveMap(), "salvataggio fallito");
-            var loaded = MapStorage.Load(_map.Seed, MapStorage.PathFor(_map.Seed));
+            var loaded = MapStorage.LoadFile(MapPath!);
             var expected = _map.Snapshot.Document(_map.Seed); var actual = loaded.Snapshot.Document(_map.Seed);
             Check(expected.Objects.SequenceEqual(actual.Objects) && expected.Terrain.SequenceEqual(actual.Terrain) && expected.Paths.SequenceEqual(actual.Paths), "mappa ricaricata diversa");
             Console.WriteLine("EDITOR CHECK: selezione/trascinamento/undo/redo, tre gruppi e salvataggio completo riusciti.");
             _editorCheckStep++;
         }
-        else if (_editorCheckStep == 3 && _shotClock >= 48)
+        else if (_editorCheckStep == 3 && _shots.Clock >= 48)
         {
             Check(_pigs.All.Any(p => p.GroupId > 0) && _chicks.All.Any(p => p.GroupId > 0) && _rabbits.All.Any(p => p.GroupId > 0), "gruppo animale assente");
-            TestMap();
-            Check(!_editing && _editorSession, "prova non avviata");
-            Console.WriteLine("EDITOR CHECK: prova col personaggio avviata, animali presenti.");
-            _editorCheckStep++;
-        }
-        else if (_editorCheckStep == 4 && _shotClock >= 58)
-        {
-            Check(_treeField.All.Contains(_editorCheckTree!.Tree), "albero perso nella prova");
-            _treeField.Gather(_editorCheckTree.Tree);
-            ReturnToEditor();
             _editorTab = EditorTab.Terrain; _editorTool = EditorTool.Flatten;
             EditorCheckOverview();
-            Check(ReferenceEquals(_map.Snapshot, _editorCheckMap), "la prova ha alterato la mappa");
-            Console.WriteLine("EDITOR CHECK: prova scartata, collina/bacino/sentiero/gruppi conservati.");
-            _editorCheckStep++;
-        }
-        else if (_editorCheckStep == 5 && _shotClock >= 68)
-        {
-            Check(_treeField.All.Contains(_editorCheckTree!.Tree), "albero non ripristinato nell'editor");
-            Check(EndEditor() && !_editorSession && ReferenceEquals(_player, _gamePlayer), "partita originale non ripristinata");
-            Check(_treeField.SaveGathered().Contains(new Vector3(424242f, 0f, 424242f)), "modifiche del giocatore perse");
-            Console.WriteLine("EDITOR CHECK: partita originale ripristinata, tutti gli strumenti verificati.");
+            Check(ReferenceEquals(_map.Snapshot, _editorCheckMap), "la mappa e' cambiata da sola");
+            Console.WriteLine("EDITOR CHECK: gruppi animali presenti, mappa conservata; tutti gli strumenti verificati.");
             _editorCheckStep++;
         }
     }

@@ -4,7 +4,8 @@ using Alone.World;
 
 namespace Alone;
 
-public sealed partial class Game
+// The eraser of each category of objects.
+public sealed partial class EditorApp
 {
     private float _objectEraseRadius = 4f;
     private int _erasedInGesture;

@@ -2,27 +2,11 @@
 
 How the game is driven and what the player can do. Paragraphs are dense on purpose: search for the name you need.
 
-On `Editor` (16 October 2026), Esc → Editor mappa opens the first authoring mode; F5 switches
-between editor and disposable playtest. `BuildWorldState` resets runtime state while retaining
-landscape/model buffers, and `SaveState` writes only the map during an editor session, protecting
-the player's save captured on entry. An authored spawn applies to new games and respawns unless
-`ALONE_POS` overrides it. Commands, persistence and limitations: [editor.md](editor.md).
-The sidebar now separates terrain brushes, the object/animal library and path painting. Press-drag
-gestures group changes into one undo step; focus loss/menu opening ends them, Esc cancels, and
-autosave waits until release. Mouse coordinates include Retina scaling. The original runtime is
-captured independently of disk-saving settings; leaving restores it after any number of tests.
-Editor WASD movement does not require mouse capture; right mouse only enables looking and Q/E
-vertical travel. Gestures and Ctrl/Cmd shortcuts suppress movement until released, with no travel
-while unfocused or in menus/intro. Slider polling also completes a missed release event.
-The object viewport handles Alt+wheel scale and Ctrl/Cmd+wheel yaw before camera-speed scrolling.
-These edit a transient placement template in Place mode and the authored selection in Select/Move
-mode; only a placement click inserts the template. See [editor.md](editor.md) for visibility/lifetime.
-Each object category now offers a cursor to clear the placement preview and a category-only erase
-brush with its own radius; sweeping is a single undoable gesture. Cursor/eraser mode survives
-category switches. Erasing objects does not affect terrain/path tools or the player's gathered state.
-Editor navigation polls gestures with the capped step but moves the free camera with real elapsed
-time; slow edit/render frames no longer discard movement time. Right mouse + plain wheel alone
-changes camera speed; free-pointer and modifier scrolls retain it. The footer displays the value.
+On `Editor` (16 October 2026) the map editor is a program of its own (`editor/`, see
+[editor.md](editor.md)); the game loads the map of its seed from `Alone/maps` as it builds the
+world, and an authored spawn applies to new games and respawns unless `ALONE_POS` overrides it.
+`Alone --map file.json` (the editor's "Prova") plays that map's world from its seed, and writes
+nothing of the player's save (`MapTest`).
 
 ## The `TestPersona` branch (15 October 2026)
 

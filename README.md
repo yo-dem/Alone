@@ -2,8 +2,8 @@
 
 ## Editor di mappa (branch Editor)
 
-Premi **Esc**, scegli **Editor mappa** con le frecce e premi Invio. Nell'editor voli con **WASD**
-anche col mouse libero. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
+L'editor è un programma a parte: `dotnet run --project editor` (oppure `-- --seed N` per il mondo di
+un altro seme, `-- --map file.json` per una mappa precisa). Voli con **WASD** anche col mouse libero. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
 **Shift** per andare più veloce. **Destro + rotellina** cambia la velocità della telecamera,
 indicata in basso; la rotellina usata durante l'editing non la modifica.
 
@@ -26,11 +26,11 @@ In ogni categoria trovi **Cursore**, per liberare la mano e selezionare, e **Gom
 solo quel tipo di oggetti. Regola il raggio e trascina sul terreno; **Ctrl/Cmd+Z** annulla la passata.
 **Esc** annulla il gesto in corso. Puoi anche duplicare, eliminare, ruotare, ridimensionare e scegliere
 la partenza. **Ctrl/Cmd+Z** annulla l'intera pennellata, **Ctrl/Cmd+Y** ripristina, **Ctrl/Cmd+S** salva.
-**Prova / F5** avvia una prova col personaggio; **F5** torna all'editor e scarta le azioni della prova.
-**Torna al gioco** riprende la partita precedente con la mappa modificata.
+**Prova / F5** salva la mappa e avvia il gioco in una finestra a parte, nel mondo della mappa e dalla sua
+partenza; la prova non tocca il salvataggio della partita. L'editor resta aperto.
 
 Le mappe vengono salvate automaticamente nella cartella dati dell'applicazione,
-`Alone/mappe/mappa-<seme>.json`, separatamente dalla partita. Oltre le zone modificate continua il mondo
+`Alone/maps/mappa-<seme>.json`, separatamente dalla partita. Oltre le zone modificate continua il mondo
 procedurale. L'acqua resta alla quota globale di 14,8 m: scavando sotto questa quota compaiono bacini
 e canali; non ci sono ancora laghi sopraelevati o corrente dei fiumi.
 [Documentazione tecnica dell'editor](docs/engine/editor.md).

@@ -5,7 +5,8 @@ using Silk.NET.Windowing;
 
 namespace Alone;
 
-public sealed partial class Game
+// The editor's interface: the bar on top, the sidebar with its tabs and library, the footer, labels and the brush's rings.
+public sealed partial class EditorApp
 {
     private Vector4 _catalogBox;
     private int _catalogVisibleRows;
@@ -85,11 +86,11 @@ public sealed partial class Game
 
         _hud.Rect(0, 0, width, 40 * s, panel);
         Text("ALONE / EDITOR MAPPA", 10, 9, accent);
-        Text($"Seme {_map.Seed} - {(_map.Dirty ? "da salvare" : "salvata")}", 10, 24, soft);
-        float bx = width / (float)s - 265;
+        string file = MapPath is { } path ? Path.GetFileName(path) : "mappa temporanea";
+        Text($"{file} - seme {_map.Seed} - {(_map.Dirty ? "da salvare" : "salvata")}", 10, 24, soft);
+        float bx = width / (float)s - 133;
         Button("Salva", bx, 11, 50, () => SaveMap());
         Button("Prova F5", bx + 56, 11, 66, TestMap);
-        Button("Torna al gioco", bx + 128, 11, 126, () => EndEditor());
         _hud.Rect(6 * s, 46 * s, (EditorPanelWidth - 12) * s, height - 84 * s, panel);
         Button("Terreno", 14, 54, 74, () => { FinishEditorGesture(); _editorTab = EditorTab.Terrain; _editorTool = EditorTool.Raise; }, chosen: _editorTab == EditorTab.Terrain);
         Button("Oggetti", 92, 54, 74, () => { FinishEditorGesture(); _editorTab = EditorTab.Objects; _editorTool = EditorTool.Select; }, chosen: _editorTab == EditorTab.Objects);
@@ -298,7 +299,6 @@ public sealed partial class Game
                 StartEditorDrag(group, mouse, EditorGround(mouse));
             }, true));
         }
-        if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
         _hud.End();
     }
 

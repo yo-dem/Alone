@@ -233,11 +233,45 @@ public static class MapStorage
 {
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true, WriteIndented = true, IgnoreReadOnlyProperties = true };
 
+    /// <summary>Where maps are kept: the user's application data, in Alone/maps (the user's choice, 16 October 2026).</summary>
+    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Alone", "maps");
+
+    /// <summary>
+    /// The map of the world of <paramref name="seed"/>: ALONE_MAP if set (none: no file, maps are
+    /// not written; also with ALONE_SAVE=none), else mappa-{seed}.json in <see cref="Folder"/>. A map
+    /// saved where they used to be (Alone/mappe) is copied there the first time.
+    /// </summary>
     public static string? PathFor(int seed)
     {
         string? custom = Environment.GetEnvironmentVariable("ALONE_MAP");
         if (custom == "none" || custom is null && Environment.GetEnvironmentVariable("ALONE_SAVE") == "none") return null;
-        return custom ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Alone", "mappe", $"mappa-{seed}.json");
+        if (custom is not null) return custom;
+        string file = Path.Combine(Folder, $"mappa-{seed}.json");
+        string old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Alone", "mappe", $"mappa-{seed}.json");
+        try
+        {
+            if (!File.Exists(file) && File.Exists(old))
+            {
+                Directory.CreateDirectory(Folder);
+                File.Copy(old, file);
+            }
+        }
+        catch (IOException) { } // (a map that cannot be copied is simply not there yet)
+        return file;
+    }
+
+    /// <summary>The map in <paramref name="path"/>, whatever its seed (read from it).</summary>
+    public static MapEditor LoadFile(string path)
+    {
+        var document = JsonSerializer.Deserialize<MapDocument>(File.ReadAllText(path), Json) ?? throw new InvalidDataException("Mappa vuota.");
+        return new MapEditor(document);
+    }
+
+    /// <summary>The maps in <see cref="Folder"/>, newest first.</summary>
+    public static IReadOnlyList<string> All()
+    {
+        if (!Directory.Exists(Folder)) return [];
+        return Directory.GetFiles(Folder, "*.json").OrderByDescending(File.GetLastWriteTimeUtc).ToList();
     }
 
     public static MapEditor Load(int seed, string? path)

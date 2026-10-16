@@ -21,7 +21,7 @@ public sealed partial class Game
     private void OnRender(double deltaTime)
     {
         _frames++;
-        _shotClock += deltaTime;
+        _shots.Clock += deltaTime;
         var size = _window.FramebufferSize;
         if (size.X == 0 || size.Y == 0) return; // minimised
 
@@ -280,55 +280,14 @@ public sealed partial class Game
     }
 
     // Ctrl+S: the frame being drawn is saved as a PNG once finished (everything seen, the interface
-    // too), compressed and written on the thread pool so the game does not stop.
-    private bool _shotWanted;
-    private int _shotFrame;
-    private Task _shotWriting = Task.CompletedTask;
-    private double _shotClock; // runs in the menu too (the game's clock stops there), so ALONE_SHOT can show it
+    // too); and the debug screenshots (ALONE_SHOT), after which the game closes.
+    private readonly FrameShots _shots = new("Alone");
 
     private void SaveScreenshot(int width, int height)
     {
-        if (_shotWanted)
-        {
-            _shotWanted = false;
-            var pixels = Screenshot.Capture(_gl, width, height);
-            string folder = Screenshot.Folder, file = Path.Combine(folder, $"Alone {DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
-            Task.Run(() =>
-            {
-                try
-                {
-                    Directory.CreateDirectory(folder);
-                    Screenshot.Write(pixels, width, height, file);
-                }
-                catch (Exception e) { Console.Error.WriteLine($"Screenshot non salvato: {e.Message}"); }
-            });
-            Toast("Screenshot salvato", new Vector4(0.8f, 1f, 0.9f, 1f));
-            if (LogHud) Console.WriteLine($"Screenshot: {file}");
-        }
-        if (Screenshot.Path is { } shot && _shotClock > Screenshot.At + _shotFrame * Screenshot.Step)
-        {
-            // A sequence has at most one PNG encoder in flight, so verification does not stall
-            // movement or build up an unbounded queue of full-resolution frame buffers.
-            if (!_shotWriting.IsCompleted) return;
-            _shotWriting.GetAwaiter().GetResult();
-            if (_shotFrame >= Screenshot.Frames) { _window.Close(); return; }
-            string file = Screenshot.Frames == 1 ? shot : Path.Combine(Path.GetDirectoryName(shot) ?? "",
-                $"{Path.GetFileNameWithoutExtension(shot)}-{_shotFrame:000}{Path.GetExtension(shot)}");
-            if (Screenshot.Frames == 1)
-            {
-                Screenshot.Save(_gl, width, height, file);
-                _window.Close();
-            }
-            else
-            {
-                var pixels = Screenshot.Capture(_gl, width, height);
-                _shotWriting = Task.Run(() => Screenshot.Write(pixels, width, height, file));
-                if (LogHud) Console.WriteLine($"Fotogramma {_shotFrame:000} t={_time.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}");
-                _shotFrame++;
-            }
-        }
+        var (close, saved) = _shots.AfterFrame(_gl, width, height, _time, LogHud);
+        if (saved is not null) Toast("Screenshot salvato", new Vector4(0.8f, 1f, 0.9f, 1f));
+        if (close) _window.Close();
     }
-
-
 
 }

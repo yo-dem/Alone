@@ -3,7 +3,7 @@ using Alone.World;
 
 namespace Alone;
 
-public sealed partial class Game
+public sealed partial class EditorApp
 {
     // One bounded launch with frames at 24/34/44 s. Shared handlers, no hardware input injection.
     private static readonly bool EditorPreviewCheck = Environment.GetEnvironmentVariable("ALONE_EDITOR_PREVIEW_CHECK") == "1";
@@ -11,12 +11,11 @@ public sealed partial class Game
 
     private void RunEditorPreviewCheck()
     {
-        if (!IntroOver) return;
         void Check(bool ok, string what) { if (!ok) throw new InvalidOperationException("EDITOR PREVIEW CHECK: " + what); }
-        if (_editorCheckStep == 0 && _shotClock >= 18)
+        if (_editorCheckStep == 0 && _shots.Clock >= 18)
         {
             Check(_editing, "editor non aperto");
-            var spawn = _spawn ??= FindSpawn();
+            var spawn = _scene.Spawn;
             var target = new Vector3(spawn.X + 8, _terrainField.Height(spawn.X + 8, spawn.Y), spawn.Y);
             _editorCamera.Yaw = 0f; _editorCamera.Pitch = -0.45f;
             _editorCamera.Position = target - _editorCamera.Look * 12f;
@@ -27,7 +26,7 @@ public sealed partial class Game
             Console.WriteLine("EDITOR PREVIEW CHECK: roccia provvisoria nel viewport, nessuna posa.");
             _editorCheckStep++;
         }
-        else if (_editorCheckStep == 1 && _shotClock >= 28)
+        else if (_editorCheckStep == 1 && _shots.Clock >= 28)
         {
             Check(EditorPlacementPreview is { Kind: MapObjectKind.Stone }, "anteprima roccia assente");
             var before = _map.Snapshot;
@@ -38,7 +37,7 @@ public sealed partial class Game
             Console.WriteLine("EDITOR PREVIEW CHECK: roccia ingrandita e ruotata di 45 gradi senza modificare la mappa.");
             _editorCheckStep++;
         }
-        else if (_editorCheckStep == 2 && _shotClock >= 38)
+        else if (_editorCheckStep == 2 && _shots.Clock >= 38)
         {
             var preview = EditorPlacementPreview!;
             Check(_brushPoint is not null, "puntatore non sul terreno");

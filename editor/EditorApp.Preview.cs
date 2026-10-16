@@ -4,11 +4,12 @@ using Alone.World;
 
 namespace Alone;
 
-public sealed partial class Game
+// What the pointer carries before it is placed: its mesh at the pointer, scaled and turned by the wheel.
+public sealed partial class EditorApp
 {
     private float _placementScale = 1f, _placementYaw;
     private EditorPreviewRenderer? _editorPreviewRenderer;
-    private MapObject? EditorPlacementPreview => _editing && _windowFocused && !_menu.Open && !_mouseCaptured
+    private MapObject? EditorPlacementPreview => _editing && _windowFocused && !_mouseCaptured
         && _editorTab == EditorTab.Objects && _editorTool == EditorTool.Place && _brushPoint is { } point
             ? CreateEditorPlacement(point) : null;
 
@@ -52,10 +53,10 @@ public sealed partial class Game
         {
             var model = preview.Variant switch { 0 => _pigModel, 1 => _chickModel, _ => _rabbitModel };
             var kind = preview.Variant switch { 0 => Pigs.Pig, 1 => Pigs.Chick, _ => Pigs.Rabbit };
-            model.DrawAt(_objectShader, preview.Position, preview.Yaw, kind.GrownSize * preview.Scale.X, 0f, 0f, 0f, 0f, 0f);
+            model.DrawAt(_scene.ObjectShader, preview.Position, preview.Yaw, kind.GrownSize * preview.Scale.X, 0f, 0f, 0f, 0f, 0f);
             return;
         }
         _editorPreviewRenderer ??= new EditorPreviewRenderer(_gl);
-        _editorPreviewRenderer.Draw(_objectShader, preview, preview.Kind == MapObjectKind.Stone ? _stones.IconVertices(preview.Variant) : null);
+        _editorPreviewRenderer.Draw(_scene.ObjectShader, preview, preview.Kind == MapObjectKind.Stone ? _stones.IconVertices(preview.Variant) : null);
     }
 }

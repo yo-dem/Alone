@@ -14,13 +14,14 @@ Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) 
 
 ## Projects
 
-`engine/Alone.Engine.csproj` is the shared library: it compiles `src/World/`, `src/Rendering/`, `Player.cs`, `Interaction.cs` and `GpuPreference.cs` in place and carries the assets. `Alone.csproj` (root) is the game, the host round it (`Game*.cs`, `Menu.cs`, `Program.cs`). The map editor is becoming its own program in `editor/` (see `docs/engine/editor.md`); `tests/Alone.Checks` references the game. A new engine file goes under `src/World` or `src/Rendering`; a host-only file elsewhere in `src/`.
+`engine/Alone.Engine.csproj` is the shared library: it compiles `src/World/`, `src/Rendering/`, `Player.cs`, `Interaction.cs` and `GpuPreference.cs` in place and carries the assets. `Alone.csproj` (root) is the game, the host round it (`Game*.cs`, `Menu.cs`, `Program.cs`). `editor/Alone.Editor.csproj` is the map editor, its own program round the same engine (see `docs/engine/editor.md`); `tests/Alone.Checks` references the game and the editor. A new engine file goes under `src/World` or `src/Rendering`; a host-only file elsewhere in `src/`.
 
 ## Commands
 
 ```
 dotnet build                               # debug build
 dotnet run -c Release                      # play
+dotnet run --project editor                # the map editor (-- --seed N | --map file.json)
 dotnet run --project tests/Alone.Checks    # headless checks (~6 s); run them before committing
 ALONE_SAVE=none ALONE_CHECK=groundmap dotnet bin/Debug/net10.0/Alone.dll   # GPU ground map vs its C# mirror
 dotnet publish -c Release -r <win-x64|linux-x64|osx-arm64> --self-contained -p:PublishSingleFile=true

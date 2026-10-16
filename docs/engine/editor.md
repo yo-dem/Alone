@@ -1,29 +1,33 @@
 # Map editor (`Editor` branch, 16 October 2026)
 
-**Being moved out of the game (16 October 2026, the user's decision):** the editor becomes a
-program of its own (`editor/`), its "Prova" a separate game process, maps in `Alone/maps/`, and the
-editor inside the game is removed. Step 1 done: the engine (`src/World`, `src/Rendering`,
-`Player`, `Interaction`, `GpuPreference`) is a library, `engine/Alone.Engine.csproj`, shared by the
-game, the checks and (next) the editor. Step 2 done: the world and its passes are `WorldScene`
-(engine, see `rendering.md`), the game is a host round it, and the editor is out of the game (its
-menu entry, keys and runtime swap are gone); its files wait in `editor/` for its own program
-(step 3), `EditorCamera` and `EditorPreviewRenderer` are in the engine, and its four checks that
-drove `Game` by reflection are parked until then. What follows describes the editor as it was in the game.
+**A program of its own (16 October 2026, the user's decision):** `editor/Alone.Editor.csproj`
+(`dotnet run --project editor -- [--seed N | --map file.json]`), round the shared engine
+(`engine/Alone.Engine.csproj`) and its `WorldScene` (see `rendering.md`); the editor inside the
+game is gone (its menu entry, keys, in-process test and "Torna al gioco"). It opens the map given,
+or that of the seed (standard 1337) in `Alone/maps`; its window has no menu (Esc cancels a gesture
+or frees the pointer, F11 full screen). **Prova / F5** saves the map and starts the game as a
+separate process with `--map <file>` (the game is copied next to the editor through a project
+reference, used for nothing else): the game then plays that map's world from its seed and spawn
+and writes nothing of the player's save (`Game.MapTest`); one test at a time, the editor stays
+open. How it was done, in steps: 1) the engine library; 2) `WorldScene` out of `Game`, the editor
+out of the game; 3) this program (`EditorApp`, the former `Game.Editor*` files as its partials,
+the same field names so the headless checks drive it by reflection as before); 4) loading maps
+in the game.
 
 The editor authors a persistent layer over the procedural world. Untouched areas continue
 procedurally; terrain sculpting, painted paths, plants and animal groups share this layer. `World/MapEditor.cs` owns
 the document, immutable indexed snapshots, commands, 128 undo states and redo; it knows nothing
 of input or GL. `EditorCamera.cs` owns free flight, screen rays, ray/box and ray/terrain tests.
-`Game.Editor.cs` connects these to the game, `.Input.cs` handles gestures and `.Hud.cs` draws
-the library with previews from existing meshes. `MapBrushes.cs`, `MapGrid.cs` and `MapPaths.cs`
+`EditorApp.cs` is the program (window, map, frame, "Prova"), `.Tools.cs` the camera's flight,
+picking and history, `.Input.cs` handles gestures and `.Hud.cs` draws the library with previews from existing meshes. `MapBrushes.cs`, `MapGrid.cs` and `MapPaths.cs`
 provide brush commands, sparse immutable grids and combined natural/authored path masks.
-`Game.Editor.Preview.cs` owns the transient placement template and modifier-wheel transforms;
+`EditorApp.Preview.cs` owns the transient placement template and modifier-wheel transforms;
 `EditorPreviewRenderer` draws its mesh without inserting it into the world.
-`Game.Editor.Erase.cs` owns category-filtered erase strokes and cursor tool switching.
+`EditorApp.Erase.cs` owns category-filtered erase strokes and cursor tool switching.
 
 ## Use
 
-Esc → **Editor mappa** (arrows/Tab, Enter). WASD flies even with the pointer free; hold the right
+WASD flies even with the pointer free; hold the right
 mouse button to look, with Q/E down/up while holding it. Shift flies faster; right mouse + wheel changes speed
 (2–180 m/s, initially 24). Wheel over the library scrolls its entries. Release the button to select with a left click. Picking uses oriented model bounds (the
 tree's LOD-1 bounds, normalized stone bounds), within 180 m and before terrain; it is approximate
@@ -112,21 +116,14 @@ cannot alter flight speed even during capture. The footer shows the current metr
 animal/physics stepping retain the 50 ms cap. Previously, the shared capped delta reduced 24 m/s
 to 12 m/s at 10 updates/second and 6 m/s at five, so heavier edits appeared to slow navigation.
 
-**Salva** or Ctrl/Cmd+S saves the map (the game's screenshot shortcut is intercepted only in the
-editor). Dirty maps autosave every 20 s between gestures, when entering a test, leaving the editor, and closing.
-**Prova / F5** starts a disposable runtime from the authored spawn (otherwise the usual spawn).
-F5 or Esc → Editor mappa returns to editing at the retained camera position. **Torna al gioco**
-saves the map and restores the original player's runtime state. The player's save is captured
-before entering the editor; tests do not write their damage, picked fruit, gathered trees,
-health or equipment to it. Runtime trees, grass, blocks, fruit and creatures are reset between
-modes; terrain chunks, rock models, tree meshes and the terrain maps stay allocated. A replacement
-tree field invalidates the instance sorter even if the field's version happens to match.
-The original runtime world is also captured independently of the disk-saving setting, so leaving
-the editor restores it even when world saving was disabled.
+**Salva** or Ctrl/Cmd+S saves the map. Dirty maps autosave every 20 s between gestures, before a
+test and on closing. **Prova / F5**: see the top of this page. (Until 16 October 2026 the test ran
+inside the game, swapping the player's runtime out and back, with **Torna al gioco**: gone with
+the editor's move out.)
 
 ## Persistence and composition
 
-Each seed has a separate `ApplicationData/Alone/mappe/mappa-{seed}.json`. `ALONE_MAP=path` uses
+Each seed has a separate `ApplicationData/Alone/maps/mappa-{seed}.json` (`MapStorage.Folder`; a map left in the old `Alone/mappe` is copied there the first time; `MapStorage.LoadFile` reads any map file with its own seed, `All` lists the folder). `ALONE_MAP=path` uses
 a scratch file, `ALONE_MAP=none` disables persistence, and `ALONE_SAVE=none` also disables map
 persistence unless an explicit `ALONE_MAP` path is supplied. `MapDocument` stores format 1,
 generator revision 1, seed, hidden procedural sources (kind, XZ position, variant), authored
@@ -174,10 +171,10 @@ terrain falloff/flatten/smooth, immutable worker snapshots, deletion after sculp
 paint/erase including natural paths, deterministic exact patch quotas, ground anchoring,
 all-layer JSON round trips/old defaults, herd counts/ranges and isolated runtime state.
 
-`Game.Editor.Check.cs` adds an opt-in single-launch GPU smoke check:
-`ALONE_EDITOR=1 ALONE_EDITOR_CHECK=1 ALONE_SAVE=none ALONE_MAP=/tmp/<fresh-name>.json`, six frames
-at 24/34/44/54/64/74 s (`ALONE_SHOT_AT=24 ALONE_SHOT_FRAMES=6 ALONE_SHOT_STEP=10`) and a timeout.
+`EditorApp.Check.cs` adds an opt-in single-launch GPU smoke check:
+`ALONE_EDITOR_CHECK=1 ALONE_MAP=<fresh scratch file>.json dotnet editor/bin/Debug/net10.0/Alone.Editor.dll`,
+four frames at 24/34/44/54 s (`ALONE_SHOT_AT=24 ALONE_SHOT_FRAMES=4 ALONE_SHOT_STEP=10`) and a timeout.
 It sculpts a hill/basin, paints a path and 30/40/30 flower patch, selects/drags through the shared
-viewport input handlers, checks undo/redo, places three animal groups, saves/reloads all layers,
-tests with the character and checks map/original-player restoration. It does not drive hardware
+viewport input handlers, checks undo/redo, places three animal groups, saves/reloads all layers
+and checks the animal groups and that the map is kept. It does not drive hardware
 mouse events and never runs without its environment flag. Use a fresh scratch map each run.

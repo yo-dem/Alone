@@ -101,3 +101,58 @@ public static unsafe class Screenshot
         return ~crc;
     }
 }
+
+/// <summary>
+/// A program's screenshots, frame after frame: the one asked for (Ctrl+S: <see cref="Wanted"/>),
+/// written on the thread pool so the program does not stop, and the debug ones (ALONE_SHOT,
+/// ALONE_SHOT_AT and the optional sequence of ALONE_SHOT_FRAMES), after which the program closes.
+/// </summary>
+public sealed class FrameShots(string name)
+{
+    /// <summary>Set to save the frame being drawn, once finished.</summary>
+    public bool Wanted;
+    /// <summary>Seconds since the program started, on its own clock (it runs in menus too, so ALONE_SHOT can show them).</summary>
+    public double Clock;
+    private int _frame;
+    private Task _writing = Task.CompletedTask;
+
+    /// <summary>After a frame is finished: what was asked is saved. Returns whether the program should close now, and the file saved for <see cref="Wanted"/> if any.</summary>
+    public (bool Close, string? Saved) AfterFrame(GL gl, int width, int height, double time, bool log)
+    {
+        string? saved = null;
+        if (Wanted)
+        {
+            Wanted = false;
+            var pixels = Screenshot.Capture(gl, width, height);
+            string folder = Screenshot.Folder, file = Path.Combine(folder, $"{name} {DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
+            Task.Run(() =>
+            {
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    Screenshot.Write(pixels, width, height, file);
+                }
+                catch (Exception e) { Console.Error.WriteLine($"Screenshot non salvato: {e.Message}"); }
+            });
+            saved = file;
+            if (log) Console.WriteLine($"Screenshot: {file}");
+        }
+        if (Screenshot.Path is not { } shot || Clock <= Screenshot.At + _frame * Screenshot.Step) return (false, saved);
+        // A sequence has at most one PNG encoder in flight, so verification does not stall
+        // movement or build up an unbounded queue of full-resolution frame buffers.
+        if (!_writing.IsCompleted) return (false, saved);
+        _writing.GetAwaiter().GetResult();
+        if (_frame >= Screenshot.Frames) return (true, saved);
+        if (Screenshot.Frames == 1)
+        {
+            Screenshot.Save(gl, width, height, shot);
+            return (true, saved);
+        }
+        string next = Path.Combine(Path.GetDirectoryName(shot) ?? "", $"{Path.GetFileNameWithoutExtension(shot)}-{_frame:000}{Path.GetExtension(shot)}");
+        var frame = Screenshot.Capture(gl, width, height);
+        _writing = Task.Run(() => Screenshot.Write(frame, width, height, next));
+        if (log) Console.WriteLine($"Fotogramma {_frame:000} t={time.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}");
+        _frame++;
+        return (false, saved);
+    }
+}

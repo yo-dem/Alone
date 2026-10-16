@@ -23,13 +23,14 @@ var checks = new List<(string Name, Action Run)>
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
+    ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
-    // (Moving to the editor's own program, step 3:) ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
-    // (Moving to the editor's own program, step 3:) ("editor: velocita' costante dopo editing e fotogrammi lenti", Checks.EditorTravelSpeed),
-    // (Moving to the editor's own program, step 3:) ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
-    // (Moving to the editor's own program, step 3:) ("editor: cursore a mano libera e gomma per categoria, annulla e salvataggio", Checks.EditorCategoryErasers),
+    ("editor: WASD dopo rilascio mouse, editing e perdita del focus", Checks.EditorKeyboardTravel),
+    ("editor: velocita' costante dopo editing e fotogrammi lenti", Checks.EditorTravelSpeed),
+    ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
+    ("editor: cursore a mano libera e gomma per categoria, annulla e salvataggio", Checks.EditorCategoryErasers),
     ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
     ("editor: sentieri dipinti e cancellati, macchie miste e gruppi persistenti", Checks.EditorLandscape),
     ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
@@ -629,6 +630,28 @@ static class Checks
         Require(again.Held == Weapon.Sword, "un salvataggio vecchio non riparte dalla spada");
     }
 
+    public static void MapFiles()
+    {
+        // (Unless ALONE_MAP or ALONE_SAVE=none say otherwise, which this check leaves alone.)
+        if (Environment.GetEnvironmentVariable("ALONE_MAP") is null && Environment.GetEnvironmentVariable("ALONE_SAVE") != "none")
+        {
+            string path = MapStorage.PathFor(4242)!;
+            Require(Path.GetDirectoryName(path) == MapStorage.Folder && Path.GetFileName(path) == "mappa-4242.json", $"mappa del seme 4242 in {path}");
+            Require(MapStorage.Folder.EndsWith(Path.Combine("Alone", "maps")), $"cartella delle mappe: {MapStorage.Folder}");
+        }
+        string folder = Path.Combine(Path.GetTempPath(), "alone-mapfile-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var map = new MapEditor(new MapDocument { Seed = 777 });
+            map.SetSpawn(new Vector3(10, 20, 30));
+            string file = Path.Combine(folder, "isola.json");
+            Require(MapStorage.Write(map, file), "mappa non scritta");
+            var loaded = MapStorage.LoadFile(file);
+            Require(loaded.Seed == 777 && loaded.Snapshot.Spawn == new Vector3(10, 20, 30), "la mappa letta dal file perde il seme o la partenza");
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+    }
+
     public static void MenuNavigates()
     {
         var menu = new Menu();
@@ -764,18 +787,17 @@ static class Checks
 
     public static void EditorKeyboardTravel()
     {
-        // Exercise the actual game input handler without constructing a window or GL resources.
-        var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        // Exercise the editor's actual input handler without constructing a window or GL resources.
+        var game = (EditorApp)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EditorApp));
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        void Set(string name, object value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
+        void Set(string name, object value) => typeof(EditorApp).GetField(name, flags)!.SetValue(game, value);
         var keyboard = System.Reflection.DispatchProxy.Create<IKeyboard, EditorCheckKeyboard>();
         var keys = ((EditorCheckKeyboard)keyboard).Held;
-        var menu = new Menu(open: false);
         var terrain = new TerrainField(1337);
         var camera = new EditorCamera { Position = new(-660, 500, -549), Pitch = 0f };
-        Set("_keyboard", keyboard); Set("_menu", menu); Set("_terrainField", terrain); Set("_editorCamera", camera);
-        Set("_windowFocused", true); Set("_opening", 100d); Set("_loadedAt", 0d);
-        var move = typeof(Game).GetMethod("MoveEditorCamera", flags)!;
+        Set("_keyboard", keyboard); Set("_terrainField", terrain); Set("_editorCamera", camera);
+        Set("_windowFocused", true);
+        var move = typeof(EditorApp).GetMethod("MoveEditorCamera", flags)!;
         Vector3 Step(params Key[] held)
         {
             keys.Clear(); keys.UnionWith(held);
@@ -795,10 +817,6 @@ static class Checks
             Near(Step(Key.A).Z, -2.4f, 0.001f, "A col puntatore libero");
             Near(Step(Key.D).Z, 2.4f, 0.001f, "D col puntatore libero");
         }
-        menu.Show();
-        Near(Step(Key.W).Length(), 0f, 0.001f, "movimento nel menu");
-        menu.Close();
-        Near(Step(Key.W).X, 2.4f, 0.001f, "W dopo chiusura menu");
         Set("_windowFocused", false);
         Near(Step(Key.W).Length(), 0f, 0.001f, "movimento senza focus");
         Set("_windowFocused", true);
@@ -810,25 +828,22 @@ static class Checks
         Near(Step(Key.E).Y, 2.4f, 0.001f, "destro+E non sale");
         Near(Step(Key.Q).Y, -2.4f, 0.001f, "destro+Q non scende");
         Near(Step(Key.W, Key.ShiftLeft).X, 7.2f, 0.001f, "Shift non accelera");
-        Set("_opening", 0d);
-        Near(Step(Key.W).Length(), 0f, 0.001f, "movimento durante l'intro");
     }
 
     public static void EditorTravelSpeed()
     {
-        var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        var game = (EditorApp)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EditorApp));
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        void Set(string name, object value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
-        void Call(string name, params object[] args) => typeof(Game).GetMethod(name, flags)!.Invoke(game, args);
+        void Set(string name, object value) => typeof(EditorApp).GetField(name, flags)!.SetValue(game, value);
+        void Call(string name, params object[] args) => typeof(EditorApp).GetMethod(name, flags)!.Invoke(game, args);
         var keyboard = System.Reflection.DispatchProxy.Create<IKeyboard, EditorCheckKeyboard>();
         var held = ((EditorCheckKeyboard)keyboard).Held;
         var camera = new EditorCamera { Position = new(0, 500, 0), Pitch = 0f };
-        var menu = new Menu(open: false);
-        Set("_keyboard", keyboard); Set("_editorCamera", camera); Set("_menu", menu);
+        Set("_keyboard", keyboard); Set("_editorCamera", camera);
         Set("_input", System.Reflection.DispatchProxy.Create<IInputContext, EditorCheckInput>());
-        Set("_terrainField", new TerrainField(1337)); Set("_windowFocused", true); Set("_opening", 100d); Set("_loadedAt", 0d);
-        var tabType = typeof(Game).GetField("_editorTab", flags)!.FieldType;
-        var categoryType = typeof(Game).GetField("_editorCategory", flags)!.FieldType;
+        Set("_terrainField", new TerrainField(1337)); Set("_windowFocused", true);
+        var tabType = typeof(EditorApp).GetField("_editorTab", flags)!.FieldType;
+        var categoryType = typeof(EditorApp).GetField("_editorCategory", flags)!.FieldType;
         Call("ChooseEditorAsset", MapObjectKind.Stone, 0);
         Set("_catalogVisibleRows", 3);
         for (int edit = 0; edit < 200; edit++)
@@ -861,23 +876,22 @@ static class Checks
         Near(Travel(Enumerable.Repeat(0.2d, 5), Key.A), -24f, 0.002f, "spostamento laterale rallentato a 5 FPS");
         Near(Travel([0.01d, 0.09d, 0.2d, 0.03d, 0.17d, 0.5d], Key.D), 24f, 0.002f, "fotogrammi irregolari perdono distanza");
         Near(Travel(Enumerable.Repeat(0.1d, 10), Key.D, Key.ShiftLeft), 72f, 0.002f, "Shift rallenta con fotogrammi lunghi");
-        menu.Show(); Near(Travel([0.5d], Key.D), 0f, 0.002f, "tempo reale muove la camera nel menu"); menu.Close();
         Set("_windowFocused", false);
         Near(Travel([0.5d], Key.D), 0f, 0.002f, "tempo reale muove la camera senza focus");
     }
 
     public static void EditorPlacementPreview()
     {
-        var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        var game = (EditorApp)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EditorApp));
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        void Set(string name, object? value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
-        object? Call(string name, params object[] args) => typeof(Game).GetMethod(name, flags)!.Invoke(game, args);
-        MapObject? Preview() => (MapObject?)typeof(Game).GetProperty("EditorPlacementPreview", flags)!.GetValue(game);
-        var map = new MapEditor(new MapDocument()); var menu = new Menu(open: false);
+        void Set(string name, object? value) => typeof(EditorApp).GetField(name, flags)!.SetValue(game, value);
+        object? Call(string name, params object[] args) => typeof(EditorApp).GetMethod(name, flags)!.Invoke(game, args);
+        MapObject? Preview() => (MapObject?)typeof(EditorApp).GetProperty("EditorPlacementPreview", flags)!.GetValue(game);
+        var map = new MapEditor(new MapDocument());
         var before = map.Snapshot;
         var point = new Vector3(-660, 25, -549);
-        Set("_map", map); Set("_menu", menu); Set("_editing", true); Set("_windowFocused", true);
-        Set("_editorTab", Enum.ToObject(typeof(Game).GetField("_editorTab", flags)!.FieldType, 1));
+        Set("_map", map); Set("_editing", true); Set("_windowFocused", true);
+        Set("_editorTab", Enum.ToObject(typeof(EditorApp).GetField("_editorTab", flags)!.FieldType, 1));
         Set("_brushPoint", point); Set("_groupCount", 5); Set("_groupRoam", 10f);
         Call("ChooseEditorAsset", MapObjectKind.Stone, 2);
         var original = Preview()!;
@@ -894,7 +908,7 @@ static class Checks
         Set("_brushPoint", point + Vector3.UnitX * 8f);
         Near(Preview()!.Position.X, point.X + 8f, 0.001f, "anteprima non segue il mouse");
         Set("_brushPoint", null); Require(Preview() is null, "anteprima fuori dal canvas");
-        Set("_brushPoint", point); menu.Show(); Require(Preview() is null, "anteprima nel menu"); menu.Close();
+        Set("_brushPoint", point);
         Set("_mouseCaptured", true); Require(Preview() is null, "anteprima mentre si guarda col destro"); Set("_mouseCaptured", false);
         Set("_windowFocused", false); Require(Preview() is null, "anteprima senza focus"); Set("_windowFocused", true);
         Call("EditorObjectScroll", -1f, true, false);
@@ -910,7 +924,7 @@ static class Checks
         Set("_patchStrokeCenters", new List<Vector2>());
         Call("ChooseEditorObjectTool", false);
         Require(Preview() is null && ReferenceEquals(before, map.Snapshot), "cursore mantiene l'oggetto in mano o modifica la mappa");
-        var categoryType = typeof(Game).GetField("_editorCategory", flags)!.FieldType;
+        var categoryType = typeof(EditorApp).GetField("_editorCategory", flags)!.FieldType;
         for (int category = 0; category < 5; category++)
         {
             Call("EditorCategoryChoose", Enum.ToObject(categoryType, category));
@@ -946,15 +960,15 @@ static class Checks
             cells[cell] = editor.Snapshot.Trees(cell.Item1, cell.Item2, naturalPlants);
             var stones = new Stones(terrain, null, 1337, 10) { Map = editor.Snapshot };
             var ground = new Ground(terrain, new Blocks(terrain));
-            var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
-            void Set(string name, object value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
+            var game = (EditorApp)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EditorApp));
+            void Set(string name, object value) => typeof(EditorApp).GetField(name, flags)!.SetValue(game, value);
             Set("_map", editor); Set("_terrainField", terrain); Set("_treeField", trees); Set("_stoneField", stones);
             Set("_pigs", new Pigs(terrain, ground, 1337)); Set("_rabbits", new Pigs(terrain, ground, 1337, Pigs.Rabbit)); Set("_chicks", new Pigs(terrain, ground, 1337, Pigs.Chick));
             Set("_objectEraseRadius", 4f);
-            Set("_editorCategory", Enum.ToObject(typeof(Game).GetField("_editorCategory", flags)!.FieldType, category));
+            Set("_editorCategory", Enum.ToObject(typeof(EditorApp).GetField("_editorCategory", flags)!.FieldType, category));
             var before = editor.Snapshot;
             editor.BeginGesture();
-            typeof(Game).GetMethod("EraseEditorObjects", flags)!.Invoke(game, [center]);
+            typeof(EditorApp).GetMethod("EraseEditorObjects", flags)!.Invoke(game, [center]);
             var remaining = editor.Snapshot.Document(1337).Objects;
             Require(expected[category].All(id => remaining.All(o => o.Id != id)), $"gomma categoria {category} non cancella i propri oggetti");
             Require(source.Snapshot.Document(1337).Objects.Where(o => !expected[category].Contains(o.Id)).All(remaining.Contains), $"gomma categoria {category} tocca un altro tipo o esce dal raggio");
@@ -964,7 +978,7 @@ static class Checks
                 Require(naturalPlants.All(p => editor.Snapshot.IsHidden(MapObject.From(p).Source) == variants.Contains(p.Variant)), "gomma non rispetta il tipo dei procedurali o ignora le piante alte/galleggianti");
             }
             int hiddenCount = editor.Snapshot.HiddenCount;
-            typeof(Game).GetMethod("EraseEditorObjects", flags)!.Invoke(game, [center]);
+            typeof(EditorApp).GetMethod("EraseEditorObjects", flags)!.Invoke(game, [center]);
             Require(editor.Snapshot.HiddenCount == hiddenCount, "un secondo dab scambia un oggetto piazzato per una sorgente procedurale");
             editor.EndGesture();
             Require(editor.Undo() && ReferenceEquals(editor.Snapshot, before), "una passata della gomma non si annulla in un colpo");

@@ -5,7 +5,8 @@ using Silk.NET.Input;
 
 namespace Alone;
 
-public sealed partial class Game
+// The sidebar's settings, the mouse's gestures over the world and the brushes.
+public sealed partial class EditorApp
 {
     private const float EditorPanelWidth = 260f;
     private enum EditorTab { Terrain, Objects, Paths }

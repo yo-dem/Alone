@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Alone.csproj" />
+    <ProjectReference Include="../../editor/Alone.Editor.csproj" />
   </ItemGroup>
 
 </Project>

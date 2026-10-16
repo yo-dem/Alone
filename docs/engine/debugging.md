@@ -11,10 +11,10 @@
   no-op repeated dabs (including stale authored arrays), stroke undo/cancel and JSON persistence.
   Navigation-speed checks run the actual gesture/navigation entry point at simulated 60/10/5 Hz
   and irregular frame times, and route 600 editing/sidebar scrolls without changing flight speed.
-  `ALONE_EDITOR=1` opens authoring at startup;
+  The map editor is its own program (`dotnet run --project editor`, see [editor.md](editor.md));
   `ALONE_EDITOR_CHECK=1` runs the timed smoke workflow in [editor.md](editor.md). Use a fresh scratch
   `ALONE_MAP=path`, or `none` to disable map writes. Screenshot sequence intervals now accept
-  0.02–60 s; the full workflow captures six frames at 24/34/44/54/64/74 s in one launch.
+  0.02–60 s; the full workflow captures four frames at 24/34/44/54 s in one launch.
   `ALONE_EDITOR_PREVIEW_CHECK=1` instead checks rock hover, modifier-wheel changes, exact placement
   and switching to a plant preview, with three frames at 24/34/44 s, a scratch/disabled map and
   a bounded launch. It uses shared handlers and a fixed viewport ray, not hardware mouse events.

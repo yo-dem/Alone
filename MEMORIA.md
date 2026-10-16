@@ -476,6 +476,12 @@ non si ricava dal codice.
   Poi verde al 60%, ma subito: "era meglio esattamente l'opposto": **fieno circa 60%, in varie sfumature (da tostato
   a dorato), verde circa 40%**. Fatto, da giudicare. E **sott'acqua il corpo del nuotatore sta orizzontale** (in
   superficie resta come approvato, testa fuori). Fatto, visto solo da dietro con la posa forzata, da giudicare.
+- 16 ottobre 2026, ramo `Editor`: un altro operatore ha fatto un editor di mappa dentro il gioco. L'utente vuole
+  **l'editor come applicativo a parte** e **le mappe caricabili nel gioco**; ha approvato il piano a passi e dato
+  **carta bianca**: **la prova è un processo separato**, **l'editor interno si toglie subito**, **le mappe stanno in
+  una cartella apposita `Alone/maps/`** (fatta nei dati dell'applicazione, accanto al salvataggio: scelta mia).
+  Fatti i passi 1-3 (libreria del motore, `WorldScene`, programma `editor/`); resta il 4 (caricare le mappe dal menu
+  del gioco).
 - **Approvati e da non toccare**: le campanelle luminose e i lupini.
 - Margherite, tulipani e fiori stella stanno sotto il ginocchio (circa mezzo metro al massimo).
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
