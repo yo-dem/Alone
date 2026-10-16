@@ -58,6 +58,21 @@ public sealed partial class Game
     private bool BrushTool => _editorTool is EditorTool.Raise or EditorTool.Lower or EditorTool.Flatten or EditorTool.Smooth or EditorTool.Path or EditorTool.ErasePath or EditorTool.EraseObjects;
     private bool PathTool => _editorTool is EditorTool.Path or EditorTool.ErasePath;
 
+    private void ScrollEditor(float delta, bool overViewport, bool overLibrary)
+    {
+        if (!float.IsFinite(delta) || delta == 0f) return;
+        bool alt = _keyboard.IsKeyPressed(Key.AltLeft) || _keyboard.IsKeyPressed(Key.AltRight);
+        if (!_mouseCaptured)
+        {
+            if (_editorTab == EditorTab.Objects && overViewport && EditorObjectScroll(delta, alt, Ctrl)) return;
+            if (overLibrary)
+                _libraryScroll = Math.Clamp(_libraryScroll - Math.Sign(delta) * 2, 0, Math.Max(0, LibraryItems().Length - _catalogVisibleRows));
+            return;
+        }
+        // Only an explicit look+wheel gesture changes flight speed, never editing/sidebar scrolls.
+        if (!alt && !Ctrl) _editorCamera.Speed = Math.Clamp(_editorCamera.Speed * MathF.Exp(delta * 0.15f), 2f, 180f);
+    }
+
     private void FinishEditorGesture(bool cancel = false)
     {
         _activeEditorSlider = null;

@@ -89,6 +89,10 @@ non si ricava dal codice.
   (fiori cancellano solo fiori, alberi solo alberi ecc.). Aggiunti cursore e gomma sempre visibili,
   raggio separato e cancellazione a pennello con annulla per passata; categorie preservate.
   Cursor/gomma restano attivi cambiando categoria. Da giudicare nell'uso dell'utente.
+  Segnalato un rallentamento progressivo degli spostamenti laterali durante l'editing. Corrette due
+  cause nel codice: la rotella col puntatore libero cambiava anche la velocità di volo, e la camera
+  perdeva tempo di movimento nei frame sopra 50 ms. Ora velocità regolabile solo con destro+rotella,
+  valore visibile in basso e spostamento basato sul tempo reale. Da confermare nell'uso dell'utente.
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per

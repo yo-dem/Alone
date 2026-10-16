@@ -252,7 +252,7 @@ public sealed partial class Game
             EditorTool.Move => "Sposta oggetto", EditorTool.Spawn => "Imposta la partenza", _ => "Seleziona e trascina / Alt + rotella: scala / Ctrl + rotella: ruota / Esc: annulla",
         };
         Text(tool, 10, h - 27, accent);
-        Text("WASD: vola / Destro: guarda / Destro + Q-E: quota / Shift: rapido / Rotella: scorri o velocita'", 10, h - 13, soft);
+        Text($"WASD: vola / Destro: guarda / Destro + Q-E: quota / Shift: rapido / Destro + rotella: {_editorCamera.Speed:0.#} m/s", 10, h - 13, soft);
         if (_brushPoint is { } hit && BrushTool)
         {
             string level = $"Terreno {hit.Y:0.0} m / Acqua {TerrainField.WaterLevel:0.0} m";

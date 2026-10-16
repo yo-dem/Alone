@@ -27,6 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
     ("editor: WASD dopo rilascio mouse, editing e ritorno dal menu", Checks.EditorKeyboardTravel),
+    ("editor: velocita' costante dopo editing e fotogrammi lenti", Checks.EditorTravelSpeed),
     ("editor: anteprima provvisoria, scala Alt e rotazione Ctrl prima della posa", Checks.EditorPlacementPreview),
     ("editor: cursore a mano libera e gomma per categoria, annulla e salvataggio", Checks.EditorCategoryErasers),
     ("editor: pennelli terreno, bordi, snapshot e annulla per pennellata", Checks.EditorTerrainBrushes),
@@ -816,6 +817,58 @@ static class Checks
         Near(Step(Key.W).Length(), 0f, 0.001f, "movimento durante l'intro");
     }
 
+    public static void EditorTravelSpeed()
+    {
+        var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        void Set(string name, object value) => typeof(Game).GetField(name, flags)!.SetValue(game, value);
+        void Call(string name, params object[] args) => typeof(Game).GetMethod(name, flags)!.Invoke(game, args);
+        var keyboard = System.Reflection.DispatchProxy.Create<IKeyboard, EditorCheckKeyboard>();
+        var held = ((EditorCheckKeyboard)keyboard).Held;
+        var camera = new EditorCamera { Position = new(0, 500, 0), Pitch = 0f };
+        var menu = new Menu(open: false);
+        Set("_keyboard", keyboard); Set("_editorCamera", camera); Set("_menu", menu);
+        Set("_input", System.Reflection.DispatchProxy.Create<IInputContext, EditorCheckInput>());
+        Set("_terrainField", new TerrainField(1337)); Set("_windowFocused", true); Set("_opening", 100d); Set("_loadedAt", 0d);
+        var tabType = typeof(Game).GetField("_editorTab", flags)!.FieldType;
+        var categoryType = typeof(Game).GetField("_editorCategory", flags)!.FieldType;
+        Call("ChooseEditorAsset", MapObjectKind.Stone, 0);
+        Set("_catalogVisibleRows", 3);
+        for (int edit = 0; edit < 200; edit++)
+        {
+            Set("_editorTab", Enum.ToObject(tabType, edit % 3));
+            Set("_editorCategory", Enum.ToObject(categoryType, edit % 5));
+            held.Clear();
+            if (edit % 3 == 1) held.Add(Key.AltLeft);
+            if (edit % 3 == 2) held.Add(Key.ControlLeft);
+            Call("ScrollEditor", -1f, true, false);   // terrain or object viewport
+            Call("ScrollEditor", -1f, false, true);   // catalog
+            Call("ScrollEditor", -1f, false, false);  // sidebar settings and margins
+        }
+        Near(camera.Speed, 24f, 0.001f, "la rotella durante l'editing rallenta la camera");
+        held.Clear(); Set("_mouseCaptured", true);
+        Call("ScrollEditor", -1f, true, false);
+        Near(camera.Speed, 24f * MathF.Exp(-0.15f), 0.001f, "destro+rotella non regola piu' la velocita'");
+        float chosen = camera.Speed; held.Add(Key.AltLeft);
+        Call("ScrollEditor", -1f, true, false);
+        Near(camera.Speed, chosen, 0.001f, "Alt+rotella durante la cattura modifica la velocita'");
+        Set("_mouseCaptured", false); camera.Speed = 24f;
+        float Travel(IEnumerable<double> frames, params Key[] keys)
+        {
+            camera.Position = new(0, 500, 0); held.Clear(); held.UnionWith(keys);
+            foreach (double elapsed in frames) Call("UpdateEditorNavigation", elapsed);
+            return camera.Position.Z;
+        }
+        Near(Travel(Enumerable.Repeat(1d / 60d, 60), Key.D), 24f, 0.002f, "spostamento laterale a 60 FPS");
+        Near(Travel(Enumerable.Repeat(0.1d, 10), Key.D), 24f, 0.002f, "spostamento laterale rallentato a 10 FPS");
+        Near(Travel(Enumerable.Repeat(0.2d, 5), Key.A), -24f, 0.002f, "spostamento laterale rallentato a 5 FPS");
+        Near(Travel([0.01d, 0.09d, 0.2d, 0.03d, 0.17d, 0.5d], Key.D), 24f, 0.002f, "fotogrammi irregolari perdono distanza");
+        Near(Travel(Enumerable.Repeat(0.1d, 10), Key.D, Key.ShiftLeft), 72f, 0.002f, "Shift rallenta con fotogrammi lunghi");
+        menu.Show(); Near(Travel([0.5d], Key.D), 0f, 0.002f, "tempo reale muove la camera nel menu"); menu.Close();
+        Set("_windowFocused", false);
+        Near(Travel([0.5d], Key.D), 0f, 0.002f, "tempo reale muove la camera senza focus");
+    }
+
     public static void EditorPlacementPreview()
     {
         var game = (Game)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Game));
@@ -1568,4 +1621,10 @@ public class EditorCheckKeyboard : System.Reflection.DispatchProxy
     public readonly HashSet<Key> Held = [];
     protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) =>
         method?.Name == nameof(IKeyboard.IsKeyPressed) ? Held.Contains((Key)args![0]!) : throw new NotSupportedException(method?.Name);
+}
+
+public class EditorCheckInput : System.Reflection.DispatchProxy
+{
+    protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) =>
+        method?.Name == "get_Mice" ? Array.Empty<IMouse>() : throw new NotSupportedException(method?.Name);
 }

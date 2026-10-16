@@ -1208,14 +1208,7 @@ public sealed partial class Game : IDisposable
         if (_editing && !_menu.Open && IntroOver && _windowFocused)
         {
             var pixel = EditorPixel(mouse.Position);
-            if (!_mouseCaptured && _editorTab == EditorTab.Objects && EditorViewport(pixel)
-                && EditorObjectScroll(wheel.Y, _keyboard.IsKeyPressed(Key.AltLeft) || _keyboard.IsKeyPressed(Key.AltRight), Ctrl)) return;
-            if (!_mouseCaptured && Inside(pixel, _catalogBox))
-            {
-                _libraryScroll = Math.Clamp(_libraryScroll - Math.Sign(wheel.Y) * 2, 0, Math.Max(0, LibraryItems().Length - _catalogVisibleRows));
-                return;
-            }
-            _editorCamera.Speed = Math.Clamp(_editorCamera.Speed * MathF.Exp(wheel.Y * 0.15f), 2f, 180f);
+            ScrollEditor(wheel.Y, EditorViewport(pixel), Inside(pixel, _catalogBox));
             return;
         }
         if (LogScroll) Console.WriteLine($"SCROLL t={System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency:0.000} x={wheel.X:0.###} y={wheel.Y:0.###}");

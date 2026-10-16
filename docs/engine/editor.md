@@ -14,7 +14,7 @@ provide brush commands, sparse immutable grids and combined natural/authored pat
 ## Use
 
 Esc → **Editor mappa** (arrows/Tab, Enter). WASD flies even with the pointer free; hold the right
-mouse button to look, with Q/E down/up while holding it. Shift flies faster; wheel changes speed
+mouse button to look, with Q/E down/up while holding it. Shift flies faster; right mouse + wheel changes speed
 (2–180 m/s, initially 24). Wheel over the library scrolls its entries. Release the button to select with a left click. Picking uses oriented model bounds (the
 tree's LOD-1 bounds, normalized stone bounds), within 180 m and before terrain; it is approximate
 around gaps in a canopy or an irregular rock. Trees, flowers, reeds, rocks and authored animal groups can be selected. Animal labels also
@@ -94,6 +94,13 @@ returning from a menu/focus change cannot disable WASD. Travel pauses during lef
 sliders, Ctrl/Cmd shortcuts, menus, intro and focus loss; it resumes after release. Gesture polling
 ends a slider's command if the release event was missed. Q/E with a free pointer still rotate
 selection rather than moving the camera vertically.
+
+Flight speed changes only with look capture and an unmodified wheel (right mouse + wheel), never
+from free-pointer scrolling over terrain, library, sliders or panel margins. Alt/Ctrl wheel input
+cannot alter flight speed even during capture. The footer shows the current metres/second value.
+`UpdateEditorNavigation` uses full real elapsed time for free-camera travel, while gestures and
+animal/physics stepping retain the 50 ms cap. Previously, the shared capped delta reduced 24 m/s
+to 12 m/s at 10 updates/second and 6 m/s at five, so heavier edits appeared to slow navigation.
 
 **Salva** or Ctrl/Cmd+S saves the map (the game's screenshot shortcut is intercepted only in the
 editor). Dirty maps autosave every 20 s between gestures, when entering a test, leaving the editor, and closing.

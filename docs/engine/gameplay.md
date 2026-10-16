@@ -20,6 +20,9 @@ mode; only a placement click inserts the template. See [editor.md](editor.md) fo
 Each object category now offers a cursor to clear the placement preview and a category-only erase
 brush with its own radius; sweeping is a single undoable gesture. Cursor/eraser mode survives
 category switches. Erasing objects does not affect terrain/path tools or the player's gathered state.
+Editor navigation polls gestures with the capped step but moves the free camera with real elapsed
+time; slow edit/render frames no longer discard movement time. Right mouse + plain wheel alone
+changes camera speed; free-pointer and modifier scrolls retain it. The footer displays the value.
 
 ## The `TestPersona` branch (15 October 2026)
 

@@ -207,11 +207,17 @@ public sealed partial class Game
             _keyboard.IsKeyPressed(Key.ShiftLeft) || _keyboard.IsKeyPressed(Key.ShiftRight), _terrainField);
     }
 
+    private void UpdateEditorNavigation(double elapsed)
+    {
+        UpdateEditorGesture((float)Math.Min(elapsed, 0.05));
+        if (EditorPreviewCheck && _editorPreviewCheckPixel is { } pixel) _brushPoint = EditorGround(pixel);
+        // Free flight has no physics integration: use real elapsed time so a slow frame loses no travel.
+        MoveEditorCamera((float)elapsed);
+    }
+
     private void UpdateEditor(float dt, double elapsed)
     {
-        UpdateEditorGesture(dt);
-        if (EditorPreviewCheck && _editorPreviewCheckPixel is { } pixel) _brushPoint = EditorGround(pixel);
-        MoveEditorCamera(dt);
+        UpdateEditorNavigation(elapsed);
         var eye = _editorCamera.Position;
         _treeField.Update(eye);
         _trees.Update(_treeField, eye);

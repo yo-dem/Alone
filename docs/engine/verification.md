@@ -115,6 +115,18 @@ Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (layer
 
 Release, `ALONE_NO_VSYNC=1`, median of three alternating runs, FPS before (`65d20e3`) → after: start 250 → 249 (runs 309/250/129 against 282/249/129: the laptop's power state), 45 m over the start looking down on the path 136 → 135. No cost to measure.
 
+## Editor travel speed during editing (16 October 2026)
+
+`dotnet build` passed with no warnings or errors; all 28 checks passed. The new headless
+regression invokes the actual editor navigation and scroll handlers: 600 wheel events across
+editor tabs, categories, viewport and sidebar preserve the default 24 m/s. Only captured look
+with an unmodified wheel adjusts speed; Alt during capture leaves it unchanged.
+Simulated update rates of 60, 10 and 5 Hz, and irregular frames totalling one second, all move
+24 m laterally (tolerance 0.002 m); Shift moves 72 m. Menu and focus-loss guards prevent travel.
+Previously, the 50 ms movement cap implied only 12 m/s at 10 Hz and 6 m/s at 5 Hz.
+These are CPU navigation checks, not measured rendering rates. No game was launched and no
+long editing session was reproduced manually; this change does not establish an FPS improvement.
+
 ## Category cursors and erasers (16 October 2026)
 
 `dotnet build` passed without warnings; all 27 checks passed. The new category-erasure check

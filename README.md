@@ -4,7 +4,8 @@
 
 Premi **Esc**, scegli **Editor mappa** con le frecce e premi Invio. Nell'editor voli con **WASD**
 anche col mouse libero. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
-**Shift** per andare più veloce. La rotellina cambia la velocità della telecamera.
+**Shift** per andare più veloce. **Destro + rotellina** cambia la velocità della telecamera,
+indicata in basso; la rotellina usata durante l'editing non la modifica.
 
 Il pannello a sinistra contiene tre schede:
 
