@@ -5,10 +5,19 @@
 - `rovine` checks deterministic temple destinations and their editor integration.
   `spada` checks one complete stroke per click/hold, rapid repeated taps, no hidden queue,
   one impact at several frame rates, resets and long frames. `combattimento` checks immediate
-  contact damage versus distant/vertical targets, cooldown, guaranteed forward sword hits,
+  contact-triggered sword animation, damage at its crossing versus distant/vertical targets,
+  cooldown, guaranteed forward sword hits,
   recoil, ten-hit death, waiting enemies and the next enemy after a kill, with 15 s of actual
   SwordSwing-driven pressure. `scheletri` retains woodland generation, patrol, separation,
   health, loss-range and dawn coverage.
+  `aggancio` checks stable targets from any direction, distance/height/death release, 2.4 m recoil
+  at 144/60/10 Hz and long frames, landing, fatal-blow wall collision and interrupted/missed attacks.
+
+`ALONE_COMBAT_START=1` is the interactive night/three-skeleton practice start (no scripted clicks).
+It logs locks, player/enemy strokes and damage; combine with `ALONE_HAND=sword`, disabled
+saves/maps and FPS logging. `ALONE_SHOT_KEEP_OPEN=1` finishes the bounded screenshot capture
+without closing the window, so graphical inspection and manual play share one launch. The PNG
+counter advances even for a single capture, so this flag never writes the same frame repeatedly.
 
 `ALONE_COMBAT_CHECK=1` starts at the first temple and summons one skeleton after the opening.
 After 2 s for the rise, it drives the normal sword handler with 3 s of rapid 70 ms taps, a 2.5 s hold starting at 4 s,

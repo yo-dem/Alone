@@ -94,7 +94,10 @@ on unit 15 are no longer instantiated. Generic village classes/assets remain for
 that system. `Game.SwordBlow` plays one full diagonal KayKit clip (0–1 s) over 0.85 s,
 without a chained/blended next clip, including through the eyes. `ReleasePose` fades any earlier
 reaction before the new slash; touch damage never overlays the hero's attack. Skeleton hits
-play `Hit_A` and recoil. `ALONE_COMBAT_CHECK` captures actual blade/character poses and logs
+play `Hit_A` and recoil. Enemy `Attacks` events play the same full diagonal slash (0.85 s),
+aligned with simulation state time; being hit cancels that strike. `SkeletonFeet` adds the
+knockback hop to both model and hand attachments, and the locked target has gold health-bar
+brackets. `ALONE_COMBAT_CHECK` captures actual blade/character poses and logs
 renderer progress alongside the impact clock, in both views. No new shaders or render passes.
 The horizontal clip was discarded after the capture: its crossing is near 20% and most of its
 remaining motion holds the blade to the side. The diagonal crosses near 40%, matching the

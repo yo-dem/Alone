@@ -333,6 +333,7 @@ public sealed partial class Game : IDisposable
         if (Environment.GetEnvironmentVariable("ALONE_SNOW") == "1") _weather.StartSnowed();
         if (Environment.GetEnvironmentVariable("ALONE_STORM") == "1") _weather.StartStorm();
         if (Environment.GetEnvironmentVariable("ALONE_BLIZZARD") == "1") _weather.StartSnowed(blizzard: true);
+        if (CombatStart) _dayCycle.TimeOfDay = 0.9f;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_TIME"), System.Globalization.CultureInfo.InvariantCulture, out float timeOfDay))
             _dayCycle.TimeOfDay = timeOfDay;
         if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_PITCH"), System.Globalization.CultureInfo.InvariantCulture, out float pitch))
@@ -449,9 +450,11 @@ public sealed partial class Game : IDisposable
 
     private void Respawn(bool afterDeath = false)
     {
+        _swordTarget = null; _swordSwing.Reset(held: true); _swordPressed = false;
+        if (_cat is not null) _cat.CancelStrike();
         var spawn = SpawnAt ?? _scene.Spawn;
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
-        if (CombatCheck && _scene.Antiquities.First is { } temple)
+        if (CombatStart && _scene.Antiquities.First is { } temple)
         {
             _player.Position = new Vector3(temple.Center.X, _terrainField.Height(temple.Center.X, temple.Center.Y - 13f), temple.Center.Y - 13f);
             _player.Yaw = MathF.PI / 2f; _player.Pitch = -0.12f;
@@ -644,6 +647,7 @@ public sealed partial class Game : IDisposable
 
         var move = Vector2.Zero;
         bool playing = _mouseCaptured && IntroOver && !_menu.Open; // nothing answers the player during the opening or in the menu
+        UpdateSwordLock(dt, playing);
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -720,7 +724,7 @@ public sealed partial class Game : IDisposable
         {
             _catHeading += MathF.IEEERemainder(_swordHeading - _catHeading, MathF.Tau) * (1f - MathF.Exp(-20f * dt));
         }
-        else if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
+        else if ((_swordTarget?.Position ?? trunk) is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-18f * dt));
@@ -1185,6 +1189,7 @@ public sealed partial class Game : IDisposable
         if (!captured)
         {
             _swordSwing.Reset(held: true); _swordPressed = false;
+            _swordTarget = null;
             if (_cat is not null) _cat.CancelStrike();
         }
         _mouseCaptured = captured;

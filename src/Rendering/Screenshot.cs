@@ -12,6 +12,8 @@ namespace Alone.Rendering;
 public static unsafe class Screenshot
 {
     public static readonly string? Path = Environment.GetEnvironmentVariable("ALONE_SHOT");
+    // Capture a bounded sequence while leaving the same instance available for manual play.
+    public static readonly bool KeepOpen = Environment.GetEnvironmentVariable("ALONE_SHOT_KEEP_OPEN") == "1";
 
     /// <summary>Where Ctrl+S saves: the user's Pictures folder, in Alone.</summary>
     public static string Folder => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Alone");
@@ -142,11 +144,12 @@ public sealed class FrameShots(string name)
         // movement or build up an unbounded queue of full-resolution frame buffers.
         if (!_writing.IsCompleted) return (false, saved);
         _writing.GetAwaiter().GetResult();
-        if (_frame >= Screenshot.Frames) return (true, saved);
+        if (_frame >= Screenshot.Frames) return (!Screenshot.KeepOpen, saved);
         if (Screenshot.Frames == 1)
         {
             Screenshot.Save(gl, width, height, shot);
-            return (true, saved);
+            _frame++;
+            return (!Screenshot.KeepOpen, saved);
         }
         string next = Path.Combine(Path.GetDirectoryName(shot) ?? "", $"{Path.GetFileNameWithoutExtension(shot)}-{_frame:000}{Path.GetExtension(shot)}");
         var frame = Screenshot.Capture(gl, width, height);

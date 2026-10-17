@@ -137,7 +137,10 @@ static partial class Checks
         var s = Summon(1.8f);
         Near(skeletons.Update(player, true, true, 0f), 0f, 0.001f, "danno prima del contatto");
         s.Position = player + new Vector3(0.7f, 0f, 0f);
-        Near(skeletons.Update(player, true, true, 0.01f), Skeletons.BlowDamage, 0.001f, "il contatto non fa male subito");
+        Near(skeletons.Update(player, true, true, 0.01f), 0f, 0.001f, "danno prima che passi la lama");
+        Require(s.State == Skeletons.State.Attacking && s.Attacks == 1, "manca il fendente nemico al contatto");
+        Near(skeletons.Update(player, true, true, SwordSwing.ImpactAt - 0.01f), 0f, 0.001f, "danno anticipato rispetto all'animazione");
+        Near(skeletons.Update(player, true, true, 0.02f), Skeletons.BlowDamage, 0.001f, "il fendente non fa male al passaggio della lama");
         float hurt = 0f;
         for (int i = 0; i < 100; i++) hurt += skeletons.Update(player, true, true, 0.01f);
         Near(hurt, 0f, 0.001f, "danno applicato a ogni fotogramma di contatto");
@@ -150,7 +153,8 @@ static partial class Checks
         Require(!skeletons.Strike(player, MathF.PI, 2.3f) && s.Health == hp, "la spada colpisce dietro");
         var before = s.Position;
         Require(skeletons.Strike(player, 0f, 2.3f) && s.Health == hp - 1f && s.State == Skeletons.State.Staggered, "il fendente viene parato o ignorato");
-        Require(s.Position.X > before.X + 0.4f && s.Hits == 1, "manca una reazione visibile al colpo");
+        skeletons.Update(player, true, true, 0.25f);
+        Require(s.Position.X > before.X + 1.5f && s.Lift > 0.6f && s.Hits == 1, "manca il forte contraccolpo in volo");
         for (int hit = 1; hit < 10; hit++)
         {
             s.Position = player + Vector3.UnitX;
@@ -187,5 +191,67 @@ static partial class Checks
         Require(enemies.Count(e => e.Touches > 0) >= 2 || enemies.Count(e => e.Hits > 0) >= 2, "dopo il primo non arriva il prossimo");
         Console.WriteLine($"        15 s di clic separati: {landed} impatti, {contacts} contatti dannosi; uno scheletro abbattuto");
         skeletons.Clear(); Require(skeletons.ActiveFighter is null, "Clear lascia uno scheletro attivo");
+    }
+
+    public static void SkeletonLockAndRecoil()
+    {
+        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
+        var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
+        using var trees = new TreeField(terrain, 1337);
+        var architecture = new Structures();
+        var skeletons = new Skeletons(terrain, new Ground(terrain, new Blocks(terrain), architecture), trees, 1337)
+            { Rising = false, Architecture = architecture };
+        Skeletons.Skeleton At(float x, float z = 0f)
+        {
+            var s = skeletons.Summon(Skeletons.Kind.Warrior, player + new Vector3(x, 0f, z), spawn);
+            s.State = Skeletons.State.Chasing; return s;
+        }
+        var behind = At(-2f);
+        Require(skeletons.LockTarget(player, null) == behind, "nemico alle spalle non agganciato");
+        var closer = At(1f);
+        Require(skeletons.LockTarget(player, behind) == behind, "aggancio cambia continuamente nemico");
+        behind.Position = player - Vector3.UnitX * 5f;
+        Require(skeletons.LockTarget(player, behind) == behind, "contraccolpo libera l'aggancio");
+        behind.Position = player - Vector3.UnitX * 6f;
+        Require(skeletons.LockTarget(player, behind) == closer, "aggancio non passa al prossimo quando ci si allontana");
+        closer.Health = 0f; closer.State = Skeletons.State.Dying;
+        Require(skeletons.LockTarget(player, closer) is null, "agganciato uno scheletro morto o troppo lontano");
+        behind.Position = player + Vector3.UnitY * 10f;
+        Require(skeletons.LockTarget(player, null) is null, "aggancio fra piani diversi");
+        skeletons.Clear();
+        foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.1f, 0.3f, 1f })
+        {
+            var s = At(1.2f); var start = s.Position;
+            Require(skeletons.Strike(player, 0f, 2.3f), "manca colpo di prova");
+            Require(s.Position == start, "contraccolpo teletrasporta anziche' animare il volo");
+            for (float t = 0; t < Skeletons.RecoilSeconds;)
+            {
+                float step = MathF.Min(dt, Skeletons.RecoilSeconds - t);
+                skeletons.Update(player, true, true, step); t += step;
+            }
+            Near(s.Position.X - start.X, Skeletons.RecoilDistance, 0.02f, $"contraccolpo dipendente dagli FPS ({dt})");
+            Near(s.Position.Z, start.Z, 0.02f, "contraccolpo nella direzione sbagliata");
+            Near(s.Lift, 0f, 0.001f, "lo scheletro resta sospeso");
+            skeletons.Clear();
+        }
+        // A large frame cannot throw a body through a wall; fatal hits recoil as well.
+        var wall = new Piece(PieceKind.Box, player + new Vector3(2f, -2f, -2f), player + new Vector3(2.2f, 4f, 2f),
+            0f, 0f, 0, new(Stone.Ashlar), new(Stone.Ashlar));
+        architecture.Add([wall]);
+        var blocked = At(1.2f);
+        skeletons.Strike(player, 0f, 2.3f, Skeletons.Health);
+        skeletons.Update(player, true, true, 0.5f);
+        Require(!blocked.Alive && blocked.Position.X < player.X + 1.7f, "colpo mortale attraversa il muro");
+        skeletons.Clear();
+        var attack = At(0.7f);
+        skeletons.Update(player, true, true, 0.01f);
+        Require(attack.Attacks == 1, "nessuna animazione di spada nemica");
+        float damage = skeletons.Update(player + Vector3.UnitZ * 3f, true, true, 0.4f);
+        Near(damage, 0f, 0.001f, "spada nemica colpisce dopo essersi allontanati");
+        skeletons.Clear(); attack = At(0.7f);
+        skeletons.Update(player, true, true, 0.01f);
+        skeletons.Strike(player, 0f, 2.3f);
+        Near(skeletons.Update(player, true, true, 0.4f), 0f, 0.001f, "attacco interrotto infligge danno invisibile");
+        Console.WriteLine("        aggancio a 360 gradi stabile fino a 5.5 m; volo 2.4 m in 0.5 s a 144/60/10 Hz e fotogrammi lunghi; muro e interruzione verificati");
     }
 }

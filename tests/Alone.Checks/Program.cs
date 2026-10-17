@@ -27,7 +27,8 @@ var checks = new List<(string Name, Action Run)>
     ("supporto case inattivo: moduli, texture e collisioni conservati", Checks.VillageTest),
     ("rovine: sentieri con destinazioni, radure asciutte dal seme, collisioni e regioni lontane", Checks.AncientDestinations),
     ("spada: un clic un fendente completo, niente frenesia, code o impatti doppi", Checks.SwordSwingRules),
-    ("combattimento: danno al contatto, uno alla volta, fendenti e reazione visibile", Checks.ContactCombatRules),
+    ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta", Checks.ContactCombatRules),
+    ("aggancio e contraccolpo: bersaglio stabile, volo, collisioni e interruzione attacco", Checks.SkeletonLockAndRecoil),
     ("scheletri: boschi notturni, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
@@ -779,7 +780,7 @@ static partial class Checks
             Require(Vector2.Distance(new(three[i].Position.X, three[i].Position.Z), new(three[j].Position.X, three[j].Position.Z)) > 1.3f, "gli scheletri si ammassano");
         Require(three.Select(k => k.Pace).Distinct().Count() == 3, "gli scheletri hanno la stessa velocità");
         skeletons.Clear();
-        // One that sees the player follows; within reach it strikes a few blows, then rests a moment: five blows take all the health.
+        // One that sees the player follows; at contact it swings: five blows take all the health.
         var s = skeletons.Summon(Skeletons.Kind.Warrior, at, new Vector2(at.X, at.Z));
         float hurt = Run(center, night: true, 2f);
         Require(s.State == Skeletons.State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), start) < 11f, $"lo scheletro non insegue ({s.State}, a {Vector2.Distance(new(s.Position.X, s.Position.Z), start)} m)");
@@ -803,7 +804,7 @@ static partial class Checks
         // Left behind by more than 50 m it goes back to its wood.
         s = skeletons.Summon(Skeletons.Kind.Minion, at, new Vector2(at.X, at.Z));
         Run(center, night: true, 2.5f); // (it rises from the ground first)
-        Require(s.State == Skeletons.State.Chasing, "il secondo non insegue");
+        Require(s.State is Skeletons.State.Chasing or Skeletons.State.Attacking, "il secondo non insegue");
         var far = center + new Vector3(-60f, 0f, 0f);
         Run(far with { Y = terrain.Height(far.X, far.Z) }, night: true, 1f);
         Require(s.State is Skeletons.State.Returning or Skeletons.State.Idle, $"a 60 m non perde il giocatore ({s.State})"); // (back on its wood's edge already, or on its way)

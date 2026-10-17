@@ -6,9 +6,11 @@ Le casette di prova sono state rimosse. Nel mondo procedurale trovi sentieri irr
 conducono a radure con antichi templi in rovina: colonne spezzate, altari e resti di mura.
 La disposizione dipende dal seme e continua anche lontano dalla partenza.
 
-Uno scheletro alla volta si avvicina e **fa male quando ti tocca**, con una pausa fra un danno
-e il successivo. **Un clic sinistro dà un fendente completo di spada**: lo scheletro colpito
-indietreggia e reagisce, e la sua salute diminuisce. I clic durante un fendente non lo riavviano
+Uno scheletro alla volta si avvicina e **attacca con la spada al contatto**: il danno arriva al
+passaggio della lama, con una pausa fra gli attacchi. **Un clic sinistro dà un fendente completo**:
+lo scheletro colpito viene scagliato indietro con un breve volo, e la sua salute diminuisce.
+Con la spada agganci automaticamente il nemico vicino, indicato da parentesi dorate sopra la testa;
+personaggio e visuale lo seguono finché resti vicino. I clic durante un fendente non lo riavviano
 e non accodano altri colpi; tenere premuto non produce una raffica.
 
 Non ci sono parate, schivate o combo. **Spazio** salta e il **destro** muove la visuale libera,

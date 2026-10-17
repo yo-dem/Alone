@@ -14,9 +14,27 @@ public sealed partial class Game
     private readonly SwordSwing _swordSwing = new();
     private bool _swordPressed;
     private float _swordHeading;
+    private Skeletons.Skeleton? _swordTarget;
     private static readonly bool CombatCheck = Environment.GetEnvironmentVariable("ALONE_COMBAT_CHECK") == "1";
+    private static readonly bool CombatStart = CombatCheck || Environment.GetEnvironmentVariable("ALONE_COMBAT_START") == "1";
+    private bool _combatPlaced;
     private double _combatCheckStart = -1d;
     private int _combatCheckPulse = -1;
+
+    private void UpdateSwordLock(float dt, bool playing)
+    {
+        var previous = _swordTarget;
+        _swordTarget = SkeletonsOn && playing && !_vitals.Dead && !_player.Flying && !_player.Swimming
+            && _carried.Held == Weapon.Sword ? _skeletons.LockTarget(_player.Position, _swordTarget) : null;
+        if (CombatStart && previous != _swordTarget)
+            Console.WriteLine($"COMBAT t={_time:0.000} lock={(_swordTarget is null ? "none" : _swordTarget.Kind.ToString())}");
+        if (_swordTarget is null) return;
+        var d = _swordTarget.Position - _player.Position;
+        float heading = MathF.Atan2(d.Z, d.X);
+        if (!FreeLook)
+            _player.Yaw += MathF.IEEERemainder(heading - _player.Yaw, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
+        if (_swordSwing.Active) _swordHeading = heading;
+    }
 
     private void UpdateSword(float dt, bool playing)
     {
@@ -54,12 +72,12 @@ public sealed partial class Game
             _cat.ReleasePose();
             _cat.StrikeSpeed = 1f;
             _cat.Strike(SwordBlow, through: true);
-            if (CombatCheck) Console.WriteLine($"COMBAT t={_time:0.000} start seconds={SwordSwing.Seconds:0.00} eyes={ThroughEyes}");
+            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} start seconds={SwordSwing.Seconds:0.00} eyes={ThroughEyes}");
         }
         if (!_swordSwing.Landed) return;
         bool hit = SkeletonsOn && _skeletons.Strike(_player.Position, _swordHeading, SwordReach);
         if (!hit) _hands.Blow(HandsNow(playing), Weapon.Sword, SwordWorth);
-        if (CombatCheck) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
+        if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
     }
     private static readonly string SkeletonFolder = Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "skeletons");
     private static readonly bool SkeletonsOn = Environment.GetEnvironmentVariable("ALONE_SKELETONS") != "0";
@@ -76,7 +94,7 @@ public sealed partial class Game
     // The models not in use, by kind (one of each made at the start; more when a group needs them),
     // and the one each skeleton wears with what has been shown (its hits and death).
     private readonly Dictionary<Skeletons.Kind, Stack<SkinnedAnimalRenderer>> _skeletonSpare = new();
-    private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Hits, bool Dying)> _skeletonLooks = new();
+    private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Hits, int Attacks, bool Dying)> _skeletonLooks = new();
     private const float SkeletonDrawn = 130f; // (metres: farther ones are not drawn; they rise up to 110 m away)
     // Each gives a faint, ghostly light round itself (the user could not find them in the dark:
     // "così, ma visibili"), and its eyes shine (SkinnedAnimalRenderer.Profile.Glow).
@@ -111,7 +129,7 @@ public sealed partial class Game
     {
         foreach (var (skeleton, look) in _skeletonLooks) _skeletonSpare[skeleton.Kind].Push(look.Model);
         _skeletonLooks.Clear();
-        _swordSwing.Reset(); _swordPressed = false;
+        _swordSwing.Reset(); _swordPressed = false; _swordTarget = null; _combatPlaced = false;
         _combatCheckStart = -1d; _combatCheckPulse = -1;
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
@@ -122,13 +140,24 @@ public sealed partial class Game
     private void UpdateSkeletons(float dt)
     {
         if (!SkeletonsOn) return;
+        if (CombatStart && !CombatCheck && !_combatPlaced && IntroOver)
+        {
+            _combatPlaced = true;
+            for (int i = 0; i < 3; i++)
+            {
+                float a = _player.Yaw + (i - 1) * 0.7f, distance = i == 1 ? 3f : 6f;
+                var at = new Vector2(_player.Position.X + MathF.Cos(a) * distance, _player.Position.Z + MathF.Sin(a) * distance);
+                _skeletons.Summon(i == 0 ? Skeletons.Kind.Rogue : Skeletons.Kind.Warrior,
+                    new(at.X, _ground.Height(at.X, at.Y, _player.Position.Y + 0.6f), at.Y), at).Heading = _player.Yaw + MathF.PI;
+            }
+        }
         // (Debug, ALONE_SKELETON=still: they do not see the player, to be looked at.)
         bool here = IntroOver && !_vitals.Dead && !_player.Flying && Environment.GetEnvironmentVariable("ALONE_SKELETON") != "still";
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
         if (damage > 0f)
         {
             _vitals.Damage(damage);
-            if (CombatCheck) Console.WriteLine($"COMBAT t={_time:0.000} touch damage={damage:0} health={_vitals.Health:0}");
+            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} touch damage={damage:0} health={_vitals.Health:0}");
             _dirty = true;
             if (_vitals.Dead) Die();
         }
@@ -146,28 +175,34 @@ public sealed partial class Game
                 var model = _skeletonSpare[s.Kind].Count > 0 ? _skeletonSpare[s.Kind].Pop()
                     : new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(SkeletonKinds[s.Kind].Model));
                 model.Play("Spawn_Ground");
-                look = (model, s.Hits, false);
+                model.CancelStrike();
+                look = (model, 0, 0, false);
             }
-            if (s.Hits != look.Hits && s.Alive) look.Model.Play("Hit_A");
+            bool attack = s.Attacks != look.Attacks && s.State == Skeletons.State.Attacking;
+            if (attack)
+            {
+                look.Model.CancelStrike(); look.Model.ReleasePose();
+                look.Model.StrikeSpeed = 1f;
+                look.Model.Strike(SwordBlow, through: true);
+                if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} enemy-swing seconds={SwordSwing.Seconds:0.00}");
+            }
+            if (s.Hits != look.Hits && s.Alive) { look.Model.CancelStrike(); look.Model.Play("Hit_A"); }
+            if (s.State != Skeletons.State.Attacking) look.Model.CancelStrike();
             if (!s.Alive && !look.Dying) { look.Model.CancelStrike(); look.Model.Play("Death_A", hold: true); }
-            _skeletonLooks[s] = (look.Model, s.Hits, !s.Alive);
-            look.Model.Update(dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
+            _skeletonLooks[s] = (look.Model, s.Hits, s.Attacks, !s.Alive);
+            look.Model.Update(attack ? 0f : dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
         }
     }
 
-    /// <summary>The skeleton the sword turns to while it swings (the nearest, within a little more than its reach), if any.</summary>
+    /// <summary>The automatically locked skeleton, from any direction, including during knockback.</summary>
     private Vector3? SwordFoe()
     {
         if (!SkeletonsOn || _carried.Held != Weapon.Sword) return null;
-        var foe = _skeletons.ActiveFighter is { Alive: true } active && Vector3.Distance(active.Position, _player.Position) < 4f
-            ? active : _skeletons.Nearest(_player.Position, SwordReach + 0.7f);
-        if (foe is null) return null;
-        var d = new Vector2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z);
-        return d.LengthSquared() < 1e-4f || Vector2.Dot(Vector2.Normalize(d), new(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw))) > 0.3f ? foe.Position : null;
+        return _swordTarget is { Alive: true } foe ? foe.Position : null;
     }
 
     // Where a skeleton is drawn: its feet, sunk into the ground as it vanishes.
-    private static Vector3 SkeletonFeet(Skeletons.Skeleton s) => s.Position - new Vector3(0f, 1.6f * s.Sink, 0f);
+    private static Vector3 SkeletonFeet(Skeletons.Skeleton s) => s.Position + new Vector3(0f, s.Lift - 1.6f * s.Sink, 0f);
 
     private Matrix4x4 SkeletonGearPlaced(Skeletons.Skeleton s, SkinnedAnimalRenderer model, bool left) =>
         (!left && SkeletonKinds[s.Kind].Turned ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * model.Bone(left ? "handslot.l" : "handslot.r", SkeletonFeet(s), s.Heading);
@@ -190,14 +225,20 @@ public sealed partial class Game
     {
         foreach (var skeleton in _skeletons.All)
         {
-            if (!skeleton.Alive || skeleton.Health >= Skeletons.Health) continue;
-            var clip = Vector4.Transform(new Vector4(skeleton.Position + new Vector3(0f, 1.75f, 0f), 1f), _viewProjection);
+            bool locked = skeleton == _swordTarget;
+            if (!skeleton.Alive || skeleton.Health >= Skeletons.Health && !locked) continue;
+            var clip = Vector4.Transform(new Vector4(SkeletonFeet(skeleton) + new Vector3(0f, 1.75f, 0f), 1f), _viewProjection);
             if (clip.W < 0.1f || clip.W > 40f) continue;
             float barW = 30 * s, barH = 3 * s;
             float x = (clip.X / clip.W * 0.5f + 0.5f) * width - barW / 2f, y = (0.5f - clip.Y / clip.W * 0.5f) * height;
             _hud.Rect(x - s, y - s, barW + 2 * s, barH + 2 * s, new Vector4(0.08f, 0.05f, 0.14f, 0.7f));
             _hud.Rect(x, y, barW * skeleton.Health / Skeletons.Health, barH, new Vector4(0.95f, 0.85f, 0.7f, 0.95f));
-
+            if (locked)
+            {
+                var gold = new Vector4(1f, 0.8f, 0.3f, 1f);
+                _hud.Rect(x - 4 * s, y - 2 * s, 2 * s, barH + 4 * s, gold);
+                _hud.Rect(x + barW + 2 * s, y - 2 * s, 2 * s, barH + 4 * s, gold);
+            }
         }
     }
 

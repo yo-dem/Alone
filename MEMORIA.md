@@ -78,6 +78,10 @@ non si ricava dal codice.
   tenendo premuto e con lo stesso ritmo nelle due visuali; ogni impatto valido ferisce e fa
   indietreggiare lo scheletro. Danno al contatto distanziato di 1,25 s; uno si avvicina, altri aspettano.
   Nuova versione da giudicare giocando: **non riproporre il sistema di duello rifiutato**.
+  Richiesta successiva: **avviare di notte vicino agli scheletri**, animazione della loro spada,
+  contraccolpo molto più forte e **aggancio automatico** del nemico vicino. Implementati fendente
+  nemico al contatto con danno al passaggio della lama, volo di 2,4 m, bersaglio stabile da ogni
+  direzione e avvio di pratica interattivo. Resta il comando semplice: un clic, un fendente.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

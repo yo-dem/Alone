@@ -14,12 +14,21 @@ presses during a running slash are discarded. Menu, focus loss, eating and weapo
 this state without manufacturing a new press from an already held button.
 
 The animation and impact clock advance in the same update order, so reaching a skeleton applies
-one hit while the blade crosses, then its `Hit_A` and 0.55 m recoil show contact. Taking touch
+one hit while the blade crosses, then its `Hit_A` and 2.4 m airborne recoil show contact. Taking touch
 damage only uses the ordinary health flash; it never replaces/cancels the player's visible slash.
-Aim assistance turns toward a nearby opponent before the stroke and holds that direction through
-it. Movement is ordinary WASD, Space always jumps and right mouse always free-looks. The rejected
+With the sword in hand, a nearby opponent is automatically locked from any direction (3.5 m
+acquisition, 5.5 m release). The body faces it and camera yaw smoothly follows unless right mouse
+free-look is held; sword direction tracks it through the stroke. Gold brackets around its health
+bar show the lock, including at full health. Moving away, changing weapon, swimming/flying,
+death, focus loss and menus release it. Movement is ordinary WASD, Space always jumps and
+right mouse always free-looks. The rejected
 SwordDuel, guard/dodge poses and combat displacement/speed modifiers were removed. Mining/eating
 retain their existing input; a sword stroke on a tree retains damage per elapsed swing duration.
+
+`ALONE_COMBAT_START=1` is an interactive practice start: night (21:36), the first temple clearing,
+and three sword-wielding skeletons 3–6 m ahead after the opening. It does not automate player
+input. Normal starts retain their saved/world settings. Use `ALONE_SAVE=none ALONE_MAP=none`
+to practice without writing player data; `ALONE_HAND=sword` selects the sword for that run.
 
 
 ## The `TestPersona` branch (15 October 2026)

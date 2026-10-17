@@ -288,3 +288,31 @@ near 20% and the diagonal clip's near 40%. The final change uses the complete 1 
 over 0.85 s, with impact at 0.34 s, and passed the builds/checks above. This last clip substitution
 was not recaptured in game, respecting the one-launch rule. Hardware mouse interaction, final
 subjective feel, other heroes/platforms and low-FPS graphical animation were not manually tried.
+
+## Animated skeleton strikes, recoil and automatic lock (`Editor`, 17 October 2026)
+
+Debug/Release builds passed with no warnings/errors; all 35 headless checks passed. Contact now
+starts an enemy sword stroke, with one damage event at 0.34 s. Checks cover interruption by a
+player hit, walking out of range, height separation, cooldown and a single active attacker.
+The 15 s integrated pressure check landed 12 player blows, killed one skeleton and engaged the
+next without taking damage. Knockback travelled 2.4 m in 0.5 s at 144/60/10 Hz and with 0.3/1 s
+frames, with a 0.65 m hop, no initial teleport and no residual lift. A fatal hit with a long frame
+was stopped by a wall. Lock checks cover acquisition behind the player, persistence through
+recoil, nearer competing enemies, release at distance/height/death, and target replacement.
+
+One interactive Release launch on Apple M1 used `ALONE_COMBAT_START=1`, night, sword in hand,
+saves/maps disabled, no vsync and a one-hour process bound. The same window was left available
+for play after capture and later closed normally (exit 0) before the final response; no second
+instance or subsequent build was started. `ALONE_SHOT_KEEP_OPEN=1` completed exactly
+40 captures, `/tmp/alone-lock-combat-000.png` through `-039.png`, at game times 9.014–20.558 s,
+then stopped writing while the same game continued. Frames 001/004/008 were inspected: night
+temple clearing, three nearby skeletons, gold target brackets, sword follow-through and damage
+flash. Nine enemy impacts followed their logged animation starts by 0.347–0.366 s. The stationary
+player naturally died/revived during this idle capture; no debug invulnerability was added.
+Capture-phase FPS: 23 samples, median 51, range 47–56. There is no matched baseline, so these
+numbers do not establish a regression. Log: `/tmp/alone-lock-combat.log`.
+
+The graphical run did not automate player attacks or movement: player recoil and target
+switching were checked headlessly, not claimed as hardware-input verification. CUA could not
+attach to this .NET window by either `Alone` or `dotnet`; framebuffer captures were used.
+Other platforms, seeds and subjective play feel remain unverified.

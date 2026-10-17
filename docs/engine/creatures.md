@@ -47,17 +47,22 @@ Cows and giraffes (12 October 2026, the giraffes as a trial): herds of the same 
 ## Skeletons of the night and contact damage (17 October 2026)
 
 The parry/dodge/combo duel was rejected by the user: too complex, frantic sword motion and unclear
-hits. Skeletons now approach and hurt on body contact; they have no guard, attack telegraph,
+hits. Skeletons now approach and begin one sword slash on body contact; they have no guard, attack telegraph,
 heavy attack, random dodge, counter window or sword flurry. `Skeletons.Update` has no defense
-callback. At 0.8 m horizontally and under 1.2 m vertically, contact immediately takes 20 health,
-then at most once per 1.25 s (global cooldown prevents stacked contacts). One active skeleton
-approaches to the body collision distance, 0.65 m; the others wait on a 4.3–5.3 m ring and stay
+callback. At 0.8 m horizontally and under 1.2 m vertically, contact starts `Attacking` and increments
+`Attacks`, playing the full diagonal sword clip over 0.85 s. Damage (20 health) lands once at
+0.34 s if the player is still within 1.25 m, with at least 1.25 s between attack starts (global
+cooldown prevents stacked attacks). A sword hit interrupts the enemy's stroke. One active skeleton
+approaches to the body collision distance, 0.62 m; the others wait on a 4.3–5.3 m ring and stay
 apart. The active one remains until killed or lost, then the next approaches.
 
 Every valid sword impact in the forward arc (reach 2.3 m, vertical limit 1.7 m) takes one of its
-ten health, plays `Hit_A`, pushes it 0.55 m back and staggers it for 0.45 s; contact damage from
+ten health, plays `Hit_A`, throws it 2.4 m back over 0.5 s with a 0.65 m visual hop and staggers it
+for 0.65 s. The decelerating displacement is integrated exactly and collision-tested in steps of
+at most 0.12 m, including fatal blows. It cannot tunnel through temple walls or enter deep water;
+the collision position follows the ground while `Lift` offsets rendering. Contact damage from
 that skeleton is delayed for 0.95 s after being hit. No hit is silently consumed by a guard and
-no damage bonus depends on a combo. The player sword uses one complete 0.85 s horizontal slash
+no damage bonus depends on a combo. The player sword uses one complete 0.85 s diagonal slash
 per press, including in first person (gameplay.md). Health bars remain; colored timing bars and
 PARATA/GUARDIA SPEZZATA feedback were removed. Incoming touch damage cannot hide the player's
 sword animation behind a reaction clip.
@@ -70,6 +75,10 @@ trunks within 14 m, 25–70 m away. Groups rise on the wood's edge in 1.6 s and 
 Death takes 4.5 s, sinking during its final 1.3 s. Models/gear are pooled and attached to hand
 slots as before; glowing eyes, pale bones and the green-white 9 m light remain unchanged.
 
-Tests cover contact versus proximity/vertical separation, cooldown, unguarded hits/recoil/death,
+`LockTarget` automatically acquires the nearest foe in any direction within 3.5 m and retains it
+until death, a vertical gap over 1.7 m or distance over 5.5 m, avoiding switches during knockback.
+Tests cover contact-triggered animation and damage timing, proximity/vertical separation,
+cooldown, interrupted/missed enemy strokes, unguarded hits/recoil/death, frame-rate-independent
+flight, wall blocking, stable all-direction targeting,
 waiting opponents, the next opponent after a kill, and a continuous pressure simulation with the
 same SwordSwing used by the game. See debugging.md for the single-launch animation workflow.
