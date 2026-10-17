@@ -1070,7 +1070,7 @@ public sealed partial class Game : IDisposable
             _swordSwing.Reset(held: true);
             return;
         }
-        if (button == MouseButton.Left && _carried.Held == Weapon.Sword && !_swordSwing.Active && !Stowing
+        if (button == MouseButton.Left && _carried.Held == Weapon.Sword && _swordSwing.AcceptsPress && !Stowing
             && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
     }
 

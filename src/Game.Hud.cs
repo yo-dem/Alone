@@ -117,7 +117,6 @@ public sealed partial class Game
             _hud.Rect(x, y, w, h, new Vector4(0.06f, 0.04f, 0.1f, 0.85f));
             _hud.Rect(x + s, y + s, (w - 2 * s) * charge, h - 2 * s, color);
             _hud.Frame(x, y, w, h, s, white);
-            _hud.Text($"FORZA {(int)MathF.Round(charge * 100f)}%", x, y - 10 * s, s, white);
         }
 
         // The tree or the block being broken: a small bar floating by the trunk, or on the block (a little

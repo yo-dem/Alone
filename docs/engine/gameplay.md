@@ -6,14 +6,20 @@ How the game is driven and what the player can do. Paragraphs are dense on purpo
 
 The user rejected persistent lock-on: proximity must not capture the body or camera. Sword
 input goes through `SwordSwing`/`Game.UpdateSword`: hold left mouse to charge (1.1 s to 100%),
-release for one complete stroke. A short tap released between frames still strikes. The FORZA
-bar appears only during charging, fills proportionally and caps at 100%. Damage rises continuously
+release for one complete stroke. A short tap released between frames still strikes. The charge
+bar has no label or percentage, appears only during charging, fills proportionally and caps at 100%. Damage rises continuously
 from 1 to 3; at 65% charge a blow knocks down. Holding at full charge does not auto-fire; presses
-during a stroke are discarded, without a queue or restarts. Menus, focus loss, eating, respawn
+before a confirmed hit are discarded, without restarts. After a real skeleton hit, one press in
+the last 0.35 s of recovery can be retained for the next stroke; holding can start charging there
+without interrupting the current gesture. Menus, focus loss, eating, respawn
 and weapon changes cancel charging/attacking and suppress an already held mouse button.
 
-Light strokes cycle diagonal (0.85 s, impact 0.34 s), horizontal (1 s, impact 0.2 s) and overhead
-(1.05 s, impact 0.58 s), including preparation and return. Charged heavy strokes use overhead.
+Light strokes cycle full diagonal, horizontal and overhead clips. Base player rate is 1.2x:
+durations 0.708/0.833/0.875 s and impacts 0.283/0.167/0.483 s. A confirmed skeleton hit grants
+the next stroke 1.6x rate if released within 1.25 s (25% shorter than its usual duration).
+It is consumed on release and cannot stack; a miss, delay or reset returns to base rate.
+Timings are fixed at stroke start, so a successful hit never skips poses or changes the current
+gesture's clock. Enemy attack timings stay unchanged. Charged heavy strokes use overhead.
 Renderer and impact clocks share update order; first person remaps its gesture to each impact
 and varies its sideways/downward movement. Mining/eating keep their controls; sword strokes on
 world objects retain duration-based mining worth.

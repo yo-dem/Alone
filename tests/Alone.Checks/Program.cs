@@ -27,6 +27,7 @@ var checks = new List<(string Name, Action Run)>
     ("supporto case inattivo: moduli, texture e collisioni conservati", Checks.VillageTest),
     ("radure: sentieri dal seme, nessuna rovina o piattaforma residua, regioni lontane", Checks.AncientDestinations),
     ("spada: carica e rilascio, tre fendenti vari, niente frenesia o impatti doppi", Checks.SwordSwingRules),
+    ("ritmo spada: secondo colpo piu' rapido dopo un impatto, buffer singolo e limite", Checks.SwordHitRhythm),
     ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta", Checks.ContactCombatRules),
     ("aiuto e contraccolpo: nessun aggancio persistente, colpi forti, caduta e rialzata", Checks.SkeletonLockAndRecoil),
     ("carica nel combattimento: pressione, impatto potente, caduta, rialzata e inseguimento", Checks.ChargedCombatSequence),

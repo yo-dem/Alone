@@ -5,6 +5,9 @@
 - `radure` checks deterministic trail destinations, empty architecture, no invisible platforms and
   editor integration. `spada` checks charge saturation/proportionality, release, short taps,
   three styles, discarded input during swings, resets and exactly one impact at 144/60/20/10 Hz.
+  `ritmo spada` checks hit-confirmed acceleration, expiry/misses, one retained recovery click,
+  charging through recovery, reset cancellation and bounded speed across 12 consecutive hits at
+  144/60/20/10 Hz. Native stroke logs include the rate and copied renderer duration.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers
   nearest-target-only assistance, recoil/walls, fall/get-up and interrupted/missed attacks.
   `carica` runs a held/released stroke through actual damage, flight, knockdown, recovery and chase.

@@ -88,6 +88,10 @@ non si ricava dal codice.
   che abbattono lo scheletro **a faccia in su**, poi rialzata e inseguimento. **Tenere premuto
   carica la forza con una barra, rilasciare sferra il colpo.** Avvio richiesto ancora di notte
   vicino agli scheletri. Non reintrodurre il blocco automatico continuo della telecamera.
+  Poi "ci siamo quasi": mantenere questa direzione, migliorare la reattività e accelerare il
+  secondo colpo aumentando il ritmo **dopo un colpo a segno**. Togliere la parola **FORZA**:
+  **lasciare solo la barra**, senza etichetta né percentuale. Bonus temporaneo e limitato,
+  senza tornare ai fendenti frenetici o all'aggancio continuo rifiutati.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

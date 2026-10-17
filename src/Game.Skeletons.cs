@@ -64,11 +64,13 @@ public sealed partial class Game
             _swordHeading = foe is { } target ? MathF.Atan2(target.Z - _player.Position.Z, target.X - _player.Position.X) : _player.Yaw;
             _cat.ReleasePose();
             _cat.StrikeSpeed = 1f;
-            _cat.Strike(SwordBlows[(int)_swordSwing.Cut], through: true);
-            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} start cut={_swordSwing.Cut} power={_swordSwing.Power:0.00} seconds={_swordSwing.Duration:0.00} eyes={ThroughEyes} yaw={_player.Yaw:0.00}");
+            var blow = SwordBlows[(int)_swordSwing.Cut][0];
+            _cat.Strike([blow with { Seconds = _swordSwing.Duration }], through: true);
+            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} start cut={_swordSwing.Cut} power={_swordSwing.Power:0.00} rate={_swordSwing.Rate:0.00} seconds={_swordSwing.Duration:0.00} eyes={ThroughEyes} yaw={_player.Yaw:0.00}");
         }
         if (!_swordSwing.Landed) return;
         bool hit = SkeletonsOn && _skeletons.Strike(_player.Position, _swordHeading, SwordReach, _swordSwing.Damage, _swordSwing.Power);
+        if (hit) _swordSwing.ConfirmHit();
         if (!hit) _hands.Blow(HandsNow(playing), Weapon.Sword, _swordSwing.Duration / PickaxeSeconds);
         if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
     }

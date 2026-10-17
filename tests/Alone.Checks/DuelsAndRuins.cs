@@ -122,7 +122,7 @@ static partial class Checks
         for (int i = 0; i < 9; i++)
         {
             variety.Update(0.01f, false, true, true); cuts.Add(variety.Cut);
-            Require(variety.Duration >= 0.85f && variety.ImpactSeconds < variety.Duration, "ritmo frenetico o impatto dopo la fine");
+            Require(variety.Duration is >= 0.65f and <= 0.9f && variety.ImpactSeconds < variety.Duration, "ritmo frenetico o impatto dopo la fine");
             variety.Update(2f, false, false, true); Require(variety.Landed, "variante senza impatto");
         }
         Require(cuts.SetEquals(Enum.GetValues<SwordCut>()), "mancano fendenti laterali, diagonali o verticali");
@@ -135,6 +135,91 @@ static partial class Checks
         Require(times.Count is >= 3 and <= 4, $"60 clic/3 s producono {times.Count} colpi");
         for (int i = 1; i < times.Count; i++) Require(times[i].At - times[i - 1].At >= times[i - 1].Duration - 0.001f, "colpi sovrapposti");
         Console.WriteLine($"        carica 0-100%, rilascio e 3 varianti; 60 clic/3 s: {times.Count} gesti completi; 144/60/20/10 Hz");
+    }
+
+    public static void SwordHitRhythm()
+    {
+        var swing = new SwordSwing();
+        swing.Update(0f, false, true, true);
+        float firstDuration = swing.Duration;
+        Near(firstDuration, 0.85f / 1.2f, 0.001f, "primo colpo ancora lento");
+        swing.Update(swing.ImpactSeconds, false, false, true);
+        Require(swing.Landed, "manca il primo impatto");
+        swing.ConfirmHit(); swing.ConfirmHit();
+        Near(swing.Duration, firstDuration, 0.001f, "il bonus riavvia o taglia l'animazione corrente");
+        swing.Update(firstDuration - swing.ImpactSeconds - 0.1f, false, false, true);
+        Require(swing.AcceptsPress, "clic di recupero non accettato dopo un colpo riuscito");
+        for (int i = 0; i < 5; i++) swing.Update(0.01f, false, true, true);
+        Require(!swing.Started, "il clic interrompe il fendente corrente");
+        swing.Update(0.06f, false, false, true);
+        Require(!swing.Active && !swing.Started, "fendenti sovrapposti");
+        swing.Update(0.01f, false, false, true);
+        Require(swing.Started && swing.Cut == SwordCut.Horizontal, "clic leggermente anticipato perso");
+        Near(swing.Rate, SwordSwing.HitRate, 0.001f, "colpo riuscito non accelera il secondo");
+        Near(swing.Duration, 0.625f, 0.001f, "secondo fendente non abbastanza rapido");
+        // A miss consumes the bonus; queued spam cannot create a third stroke.
+        swing.Update(2f, false, false, true);
+        swing.Update(0.01f, false, false, true);
+        Require(!swing.Started && !swing.Active, "una raffica genera altri colpi in coda");
+        swing.Update(0f, false, true, true);
+        Near(swing.Rate, SwordSwing.BaseRate, 0.001f, "colpo a vuoto conserva il bonus");
+
+        var expired = new SwordSwing();
+        expired.Update(0f, false, true, true);
+        expired.Update(expired.ImpactSeconds, false, false, true); expired.ConfirmHit();
+        expired.Update(SwordSwing.FollowUpSeconds + 0.1f, false, false, true);
+        expired.Update(0f, false, true, true);
+        Near(expired.Rate, SwordSwing.BaseRate, 0.001f, "bonus permanente dopo lunga attesa");
+
+        var held = new SwordSwing();
+        held.Update(0f, false, true, true);
+        held.Update(held.ImpactSeconds, false, false, true); held.ConfirmHit();
+        held.Update(held.Duration - held.ImpactSeconds - 0.1f, false, false, true);
+        held.Update(0f, true, true, true);
+        Require(held.Active && held.Charging && !held.Started, "caricare in recupero interrompe il primo colpo");
+        held.Update(0.15f, true, false, true);
+        held.Update(0.6f, true, false, true);
+        held.Update(0f, false, false, true);
+        Require(held.Started && held.Heavy && held.Rate == SwordSwing.HitRate, "carica durante il recupero persa o automatica");
+
+        var cancel = new SwordSwing();
+        cancel.Update(0f, false, true, true);
+        cancel.Update(cancel.ImpactSeconds, false, false, true); cancel.ConfirmHit();
+        cancel.Update(cancel.Duration - cancel.ImpactSeconds - 0.05f, false, true, true);
+        cancel.Update(0f, true, false, false);
+        cancel.Update(1f, true, false, true);
+        Require(!cancel.Started && !cancel.Active && !cancel.Charging, "menu/focus conserva il clic in attesa");
+
+        foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.05f, 0.1f })
+        {
+            var edge = new SwordSwing();
+            edge.Update(0f, false, true, true);
+            edge.Update(edge.ImpactSeconds, false, false, true); edge.ConfirmHit();
+            edge.Update(edge.Duration - edge.ImpactSeconds - SwordSwing.InputBufferSeconds + 0.001f, false, true, true);
+            while (edge.Active) edge.Update(dt, false, false, true);
+            edge.Update(dt, false, false, true);
+            Require(edge.Started && edge.Rate == SwordSwing.HitRate, $"clic al bordo del recupero perso a dt={dt}");
+            var chain = new SwordSwing(); int hits = 0;
+            for (int stroke = 0; stroke < 12; stroke++)
+            {
+                chain.Update(0f, false, true, true);
+                Require(chain.Started, "pressione fra due colpi persa");
+                Require(chain.Duration >= 0.5f && chain.Rate <= SwordSwing.HitRate, "accelerazione senza limite");
+                int landed = 0;
+                while (chain.Active)
+                {
+                    chain.Update(dt, false, false, true);
+                    if (chain.Landed) { landed++; chain.ConfirmHit(); }
+                }
+                Require(landed == 1, "bonus duplica o perde impatti"); hits += landed;
+                if (stroke > 0) Near(chain.Rate, SwordSwing.HitRate, 0.001f, "colpi riusciti non mantengono il ritmo");
+            }
+            Require(hits == 12, "catena incompleta");
+            chain.Update(0.01f, true, false, false);
+            chain.Update(0.01f, true, false, true);
+            Require(!chain.Charging && !chain.Started && chain.Rate == SwordSwing.BaseRate, "reset conserva ritmo o mouse premuto");
+        }
+        Console.WriteLine("        primo diagonale 0.708 s; secondo laterale riuscito 0.625 s (-25%); buffer singolo, scadenza e limite a 144/60/20/10 Hz");
     }
 
     public static void ContactCombatRules()
@@ -189,7 +274,7 @@ static partial class Checks
             if (slash.Landed && skeletons.ActiveFighter is { } target)
             {
                 float heading = MathF.Atan2(target.Position.Z - player.Z, target.Position.X - player.X);
-                if (skeletons.Strike(player, heading, 2.3f)) landed++;
+                if (skeletons.Strike(player, heading, 2.3f)) { landed++; slash.ConfirmHit(); }
             }
             float damage = skeletons.Update(player, true, true, 0.01f);
             Require(damage <= Skeletons.BlowDamage, "piu' scheletri fanno male contemporaneamente");
@@ -223,7 +308,7 @@ static partial class Checks
             sword.Update(0.01f, i < 120, i == 0, true);
             if (sword.Started && skeletons.AssistTarget(player) is { } foe)
                 heading = MathF.Atan2(foe.Position.Z - player.Z, foe.Position.X - player.X);
-            if (sword.Landed && skeletons.Strike(player, heading, 2.3f, sword.Damage, sword.Power)) impacts++;
+            if (sword.Landed && skeletons.Strike(player, heading, 2.3f, sword.Damage, sword.Power)) { impacts++; sword.ConfirmHit(); }
             health -= skeletons.Update(player, true, true, 0.01f);
             down |= enemy.State == Skeletons.State.KnockedDown;
             up |= enemy.State == Skeletons.State.GettingUp;

@@ -5,9 +5,11 @@
 I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine sono state rimosse.
 
 **Clic sinistro breve e rilascio**: un fendente, alternando tagli diagonali, laterali e dall'alto.
-**Tieni premuto**: la barra FORZA mostra la carica; **rilascia** per sferrare il colpo. I colpi
+**Tieni premuto**: la barra mostra la carica; **rilascia** per sferrare il colpo. I colpi
 forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
 I colpi leggeri lo fanno indietreggiare con reazioni diverse. Tenere premuto non produce raffiche.
+Un colpo a segno rende più rapido il successivo, se lo sferri subito; un clic leggermente
+anticipato durante il recupero viene conservato per un solo fendente.
 
 Il personaggio si gira verso uno scheletro abbastanza vicino solo quando sferri il fendente:
 nessun aggancio continuo, la telecamera e il movimento restano liberi. Gli scheletri attaccano

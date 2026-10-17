@@ -346,3 +346,29 @@ rule), so no performance delta is claimed. No new shader/render pass was added; 
 atlas allocation and its visible/shadow passes were removed. No build or second game instance
 was started after the interactive launch. Full hardware control, every first-person variant,
 other platforms and subjective play feel were not exhaustively verified.
+
+## Responsive hit-confirmed sword rhythm (`Editor`, 17 October 2026)
+
+Debug/Release builds passed without warnings/errors; all 37 headless checks passed. Base player
+rate 1.2x gives the first diagonal 0.708 s. A confirmed hit grants a nonstacking 1.6x next-stroke
+rate for 1.25 s: the following horizontal takes 0.625 s instead of its base 0.833 s (25% shorter).
+Checks cover misses/expiry/reset, a single recovery click, charging through recovery, input at
+the buffer boundary at 144/60/20/10 Hz, 12 consecutive bounded strokes with one impact each,
+and no current-gesture restart when hit confirmation arrives. The 15 s integrated normal-click
+scenario landed 14 hits, killed one enemy, engaged the next and took one incoming hit. Charged
+knockdown/get-up and all existing world/editor checks still pass.
+
+One Apple M1 Release launch used the finite night practice preview, disabled saves/maps, no
+vsync, a one-hour process bound and keep-open screenshots. Exactly 56 frames at 9.016–26.938 s
+were written to `/tmp/alone-rhythm-combat-000.png` through `-055.png`; log
+`/tmp/alone-rhythm-combat.log`. Frames 003/013 were inspected; charging shows only the bar,
+without FORZA or percentage. Native log: first diagonal rate 1.2/duration 0.71 s at 8.758,
+confirmed hit 9.073, next horizontal rate 1.6/duration 0.63 s at 9.497; subsequent successful
+strokes stayed capped at 1.6. The charged strike after waiting returned to 1.2. Every logged
+player impact had identical renderer/logic progress to three decimals. Knockdown/get-up and
+manual-control handoff completed; the same instance was left open, with no subsequent build
+or second game launch. No new render pass was added and charge-label text drawing was removed.
+
+Capture FPS: 35 samples, median 55, range 43–59. No matching baseline, so no performance delta
+is claimed. Scripted input and sampled frames do not certify subjective hardware-input feel;
+other platforms and every first-person style were not exhaustively verified.
