@@ -2,34 +2,25 @@
 
 How the game is driven and what the player can do. Paragraphs are dense on purpose: search for the name you need.
 
-## Sword duels (17 October 2026)
+## Simple contact combat (17 October 2026, after rejecting duels)
 
-With a sword and a visible-height opponent within 8 m, `Game.PrepareDuel` routes left clicks,
-right guard and Space dodge into device-free `SwordDuel` before movement. Each distinct click
-starts or buffers one blow (0.2 s input buffer); three blows form a 0.34/0.34/0.42 s sequence,
-landing once at 0.15 s, the third worth two ordinary hits. Holding left no longer auto-attacks
-inside a duel. Right guards the front; pressing it within 0.18 s of a normal impact parries,
-exposing the opponent for a double-damage counter. Heavy blows break guard. Space + movement
-dodges 2.16 m in 0.3 s (invulnerability 0.04–0.23 s, cooldown 0.7 s); without direction it steps
-back. Outside a duel, jump and right-button free look keep their existing behaviour.
+The user rejected parry/dodge/combo combat as too complex and the sword as frantic. All sword
+input now goes through `SwordSwing`/`Game.UpdateSword`, regardless of nearby enemies or view:
+one distinct press starts one full diagonal slice (0.85 s), landing once at 0.34 s. The complete
+1 s KayKit clip is played, including preparation and return. No cancellation/restart on a
+second click, queued combo, held-button loop, first-person speed multiplier or automatic lunge.
+MouseDown retains taps released between update frames, polling also detects a fresh press;
+presses during a running slash are discarded. Menu, focus loss, eating and weapon changes reset
+this state without manufacturing a new press from an already held button.
 
-Ground speed scales to 55% during a blow and 45% in guard; a short 0.32 m approach helps reach
-the opponent. `Player.CombatMove` subdivides these displacements into 0.12 m steps using ordinary
-ground/wall rules, followed by tree, architecture and creature collision. Target assistance
-prefers the active opponent in front of the view, without locking/turning the camera. Preparation,
-committed directional swing and recovery are simulated in `Skeletons`; only one global attack
-turn is active. See creatures.md for timing and turn fairness. Menu/focus loss cancel buffered
-actions and guard; changing weapons, flying, swimming or losing nearby enemies resets the duel.
-Existing mining/foraging flows retain their controls. Character poses and the first-person sword
-show guard; HUD feedback distinguishes normal/heavy preparation and a parry opening.
+The animation and impact clock advance in the same update order, so reaching a skeleton applies
+one hit while the blade crosses, then its `Hit_A` and 0.55 m recoil show contact. Taking touch
+damage only uses the ordinary health flash; it never replaces/cancels the player's visible slash.
+Aim assistance turns toward a nearby opponent before the stroke and holds that direction through
+it. Movement is ordinary WASD, Space always jumps and right mouse always free-looks. The rejected
+SwordDuel, guard/dodge poses and combat displacement/speed modifiers were removed. Mining/eating
+retain their existing input; a sword stroke on a tree retains damage per elapsed swing duration.
 
-On `Editor` (16 October 2026) the map editor is a program of its own (`editor/`, see
-[editor.md](editor.md)); the game loads the map of its seed from `Alone/maps` as it builds the
-world, and an authored spawn applies to new games and respawns unless `ALONE_POS` overrides it.
-`Alone --map file.json` (the editor's "Prova") plays that map's world from its seed, and writes
-nothing of the player's save (`MapTest`). The menu's **Carica mappa** (Menu `Page.Maps`, the game
-gives it the names of `MapStorage.All`) starts a new game in a map's world; `SaveData.MapFile`
-remembers it.
 
 ## The `TestPersona` branch (15 October 2026)
 

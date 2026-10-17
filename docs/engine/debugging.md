@@ -2,20 +2,20 @@
 
 ## Checks
 
-- `rovine` checks three seeds, introductory and regional destinations, dry routes, deterministic
-  geometry, clearing/vegetation masks, platform/column collision, concurrent cache readers and
-  sculpt/flatten over the procedural foundation. `duello` checks bounded attack input, buffered
-  combinations, directional guard/parry/heavy/dodge rules, collision-respecting displacement,
-  a 60 s three-opponent simulation with at most one attack and fair turns, committed heading,
-  parry exposure/counter damage, vertical reach and turn reset. `scheletri` retains the night,
-  woodland, separation, ordinary-hit health, loss-range and dawn checks.
+- `rovine` checks deterministic temple destinations and their editor integration.
+  `spada` checks one complete stroke per click/hold, rapid repeated taps, no hidden queue,
+  one impact at several frame rates, resets and long frames. `combattimento` checks immediate
+  contact damage versus distant/vertical targets, cooldown, guaranteed forward sword hits,
+  recoil, ten-hit death, waiting enemies and the next enemy after a kill, with 15 s of actual
+  SwordSwing-driven pressure. `scheletri` retains woodland generation, patrol, separation,
+  health, loss-range and dawn coverage.
 
-`ALONE_DUEL_CHECK=1` starts beside the first temple, summons three enemies after the opening
-and drives timed guard/counter/dodge through the normal game handlers (use `ALONE_HAND=sword`,
-`ALONE_TIME=0.8`, saves/maps disabled and a bounded screenshot sequence). Each resolved enemy
-impact logs defense, health and active attack count. This is scripted integration, not a test
-of physical mouse/keyboard input or subjective combat feel. `ALONE_SKIP=ruins` omits both temple
-passes for profiling; it does not remove their collision or procedural terrain/clearings.
+`ALONE_COMBAT_CHECK=1` starts at the first temple and summons one skeleton after the opening.
+After 2 s for the rise, it drives the normal sword handler with 3 s of rapid 70 ms taps, a 2.5 s hold starting at 4 s,
+then distinct clicks every 1.1 s in first person from 7 s. Use `ALONE_HAND=sword`, night,
+disabled saves/maps, a bounded screenshot sequence and `ALONE_FPS_LOG=1`. COMBAT logs each
+accepted start, impact (renderer progress and clock) and touch. This is scripted host/animation
+verification, not hardware mouse input. The rejected `ALONE_DUEL_CHECK` workflow is removed.
 
 - The eight `editor` headless checks exercise map composition, history/gestures, sculpting,
   path paint/erase, mixed-patch quotas, animal groups, disk round trips, asynchronous

@@ -261,3 +261,30 @@ and the GPU smoke check calls the editor commands directly.
 The first graphical acquisition verified only the editor: `Screenshot.Step` still capped intervals
 at 1 s, so it closed at 28 s before the playtest. Increased the explicit debug interval limit to
 60 s and completed the workflow in the second run. No further game launches were made.
+
+## Simple contact combat (`Editor`, 17 October 2026, Apple M1)
+
+Replaced the rejected guard/dodge/combo system with contact damage and one complete sword
+stroke per click. Final Debug/Release builds passed with no warnings/errors; all 34 headless
+checks passed. Sword input was exercised at 144/60/20/10 Hz, with short taps, hold, spam,
+disabled/reset input and long frames: 60 clicks over 3 s produced four complete 0.85 s strokes,
+one impact per stroke at 0.34 s. The integrated 15 s three-enemy scenario produced 17 valid
+sword impacts, one damaging touch, one death and engagement of the next enemy. Other checks
+cover immediate contact, 1.25 s damage spacing, height separation, guaranteed forward hits,
+recoil and ten-hit death. Temple generation and editor checks remain passing.
+
+One bounded Release GPU launch (`ALONE_COMBAT_CHECK=1`, saves/maps disabled, no vsync)
+completed with exit 0 and 96 frames at `/tmp/alone-simple-combat-000.png` through `-095.png`;
+log `/tmp/alone-simple-combat.log`. Scripted rapid taps, one long hold and separate first-person
+clicks exercised the normal host path. Minimum accepted start spacing was 0.876 s, the hold
+produced one stroke, and renderer/timer progress agreed at every logged impact (three decimal
+places). Ten hits killed the enemy; idle time during the hold also allowed it to kill the player,
+with the usual fade/revival, rather than hiding incoming damage in the test. Capture-phase FPS
+median 57 (49–62): no matched baseline, so no performance delta is claimed.
+
+The captured horizontal clip revealed a poor visual match: it crossed early and then held the
+blade to the side. Offline sampling of the actual GLB hand-slot transforms located its crossing
+near 20% and the diagonal clip's near 40%. The final change uses the complete 1 s diagonal clip
+over 0.85 s, with impact at 0.34 s, and passed the builds/checks above. This last clip substitution
+was not recaptured in game, respecting the one-launch rule. Hardware mouse interaction, final
+subjective feel, other heroes/platforms and low-FPS graphical animation were not manually tried.

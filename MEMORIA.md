@@ -71,6 +71,14 @@ non si ricava dal codice.
   destro per guardia/parata, Spazio+direzione per schivare quando un nemico è vicino. Colpi pesanti
   segnalati e da schivare, contrattacco premiato, nessuna schivata casuale di un colpo già arrivato.
   Scelte e bilanciamento **ancora da giudicare nell'uso dell'utente**, non approvati.
+  **Rifiutato:** "non mi piace per niente", "troppo complesso", fendenti "frenetici" e poco chiari.
+  Nuova richiesta esplicita: **lo scheletro arriva e al contatto fa male; il clic deve mostrare
+  nettamente un fendente**; fare test. Tolti parata, schivata, combo, affondi automatici e indicatori
+  di tempi. Unificata la spada in un solo gesto completo di 0,85 s per clic, senza coda né ripetizione
+  tenendo premuto e con lo stesso ritmo nelle due visuali; ogni impatto valido ferisce e fa
+  indietreggiare lo scheletro. Danno al contatto distanziato di 1,25 s; uno si avvicina, altri aspettano.
+  Nuova versione da giudicare giocando: **non riproporre il sistema di duello rifiutato**.
+
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
   derivato da `TestPersona`. L'utente ha dato **carta bianca su questo branch** per implementare

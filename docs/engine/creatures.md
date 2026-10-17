@@ -44,47 +44,32 @@ Drawn with no renderer of their own: `Walkers.Collect` adds 21 cubes each to the
 
 Cows and giraffes (12 October 2026, the giraffes as a trial): herds of the same making as the pigs', `Pigs` with a `Pigs.Kind` (its `Salt` gives each kind its own squares and homes). `Pigs.Cow`: a herd in 45% of the 64 m squares (229 of 625 round the origin), 3 to 5 head, three grown (model scale 1.25 to 1.45, against the pigs' 0.56 to 0.62) and the rest calves (0.8 to 0.95), roaming 14 m from home and 5 m round the centre, in the tall grass too. `Pigs.Giraffe`: 12% of the squares (74 of 625), two or three together (1.7 to 1.95, young 1.2 to 1.4), also toward the desert (up to 0.75 of it). Models `animal-cow.glb` and `animal-giraffe.glb` of Kenney Cube Pets, drawn like the pigs (`Game.Herds`; the giraffe of that pack is a spotted cube like the rest, with no long neck). `ALONE_COWS=1` and `ALONE_GIRAFFES=1` put a herd of each a few metres ahead; `ALONE_HERDS_LOG=1` on the checks prints how many there are and where the nearest to the start live. The same day the user had cows and giraffes taken out again (the kinds, their models and debug variables are gone; commit `e5c8aef` has them) and asked for rabbits, and for chicks in place of the kraft rooster and his hens. `Pigs.Rabbit`: 60% of the squares (207 of 625), 2 to 5 together, two grown (scale 0.34 to 0.4) and the rest young (0.22 to 0.28), on open ground like the pigs, bolting when the player is within 3 m. `Pigs.Chick`: 70% of the squares (276), broods of 4 to 8 tiny ones (0.2 to 0.28) keeping within 2 m of one another. Models `animal-bunny.glb` and `animal-chick.glb`; `ALONE_RABBITS=1`, `ALONE_CHICKS=1` put a group of each beside the player. The chickens (`Chickens`, `ChickenRenderer`) are still built but no longer updated, so none is about: `ALONE_KRAFT=1` brings the flocks back ("we may put it back").
 
-## Skeletons of the night and duels (17 October 2026)
+## Skeletons of the night and contact damage (17 October 2026)
 
-`World/Skeletons` retains the seeded woodland groups: two or three assorted KayKit minions,
-warriors, rogues and mages, at most nine alive. After 8 s of night, every 2 s it looks for a wood
-with at least five trunks within 14 m, 25–70 m from the player; trees must be ready. Groups rise
-on the edge toward the player in 1.6 s and patrol it. A wood stays empty for 60 s after its group
-is gone. Sight is 20 m, loss 50 m; at dawn they run home and sink. Individual pace is 0.8–1.2,
-chase 4.5 m/s, patrol 1 m/s, dawn flight 5 m/s. Ten ordinary unguarded hits fell one; five enemy
-hits kill a full-health player. Counters and the player's third combo blow have damage bonuses.
+The parry/dodge/combo duel was rejected by the user: too complex, frantic sword motion and unclear
+hits. Skeletons now approach and hurt on body contact; they have no guard, attack telegraph,
+heavy attack, random dodge, counter window or sword flurry. `Skeletons.Update` has no defense
+callback. At 0.8 m horizontally and under 1.2 m vertically, contact immediately takes 20 health,
+then at most once per 1.25 s (global cooldown prevents stacked contacts). One active skeleton
+approaches to the body collision distance, 0.65 m; the others wait on a 4.3–5.3 m ring and stay
+apart. The active one remains until killed or lost, then the next approaches.
 
-A single `_attacker` owns the attack turn globally, across groups. Eligible opponents are ordered
-by oldest last turn, then distance; death, retreat, a parry, an interrupted recovery or a finished attack releases it,
-with a 0.55 s handover gap. Waiting skeletons follow a 4.3–5.3 m ring in stable angular slots,
-walking around it rather than cutting a chord through the duel. Collision cannot push a waiter
-farther inward inside 3.1 m. They keep 1.6 m apart and retain individual speeds. An attacker
-approaches to 1.8 m, prepares for 0.62 s (every third blow heavy: 0.9 s), commits to a 0.2 s
-lunge and recovers for 0.48 s. Heading stops tracking 0.22 s before commitment. Impact is once,
-halfway through the swing, within 2.15 m, a 60-degree half arc and 1.7 m vertical distance. The
-lunge stops short of the player instead of crossing through. It then retreats sideways toward
-4.3 m, rests at least 1.1–1.7 s and must clear 3.1 m before rejoining the waiting ring.
+Every valid sword impact in the forward arc (reach 2.3 m, vertical limit 1.7 m) takes one of its
+ten health, plays `Hit_A`, pushes it 0.55 m back and staggers it for 0.45 s; contact damage from
+that skeleton is delayed for 0.95 s after being hit. No hit is silently consumed by a guard and
+no damage bonus depends on a combo. The player sword uses one complete 0.85 s horizontal slash
+per press, including in first person (gameplay.md). Health bars remain; colored timing bars and
+PARATA/GUARDIA SPEZZATA feedback were removed. Incoming touch damage cannot hide the player's
+sword animation behind a reaction clip.
 
-Front-ready guard consumes ordinary sword impacts without damage. Hits during preparation or
-the committed swing can damage but cannot interrupt it indefinitely; recovery, flanks and rest
-are openings. The previous random resting dodge is removed. A successful timed player parry
-cancels the turn, staggers the enemy for 1.1 s and exposes it for 1.3 s: the next hit does double
-damage and consumes exposure. `Skeletons.Update` accepts a pure defense callback; the game applies
-returned damage through Vitals. `SwordDuel` owns player timing (gameplay.md). Skeleton movement
-and knockback resolve tree and temple `Structures` collision, keep off water and stand on Ground.
+Woodland behaviour is preserved: assorted groups of 2–3 KayKit minions/warriors/rogues/mages,
+maximum nine; from 8 s after nightfall, a search every 2 s once trees are ready, woods of five
+trunks within 14 m, 25–70 m away. Groups rise on the wood's edge in 1.6 s and patrol it. Sight
+20 m, loss 50 m; at dawn run home at 5 m/s and sink. An emptied wood rests 60 s. Individual pace
+0.8–1.2, chase 4.5 m/s, patrol 1 m/s; tree/temple collision, dry ground and separation remain.
+Death takes 4.5 s, sinking during its final 1.3 s. Models/gear are pooled and attached to hand
+slots as before; glowing eyes, pale bones and the green-white 9 m light remain unchanged.
 
-`Game.Skeletons` pools one `SkinnedAnimalRenderer` per enemy, initially one per kind, returning
-it when gone. Weapons attach to the hand slots. Rising, block/hit/death use the existing KayKit
-clips; attack clip segments follow preparation/swing/recovery timing, and committed attacks do
-not show a false interruption animation. `CombatGuard` keeps the upper body in the guard pose.
-The player's target assistance favours the active fighter within the front view, without camera
-lock. A bar shows health; amber preparation fills toward impact, heavy preparation is red with
-a cross, and a green opening indicates exposure. PARATA/GUARDIA SPEZZATA are feedback, not control
-prompts. Eyes glow, bones retain Pale 0.3, each has a green-white light of radius 9 m at 1.6 m;
-drawn within 130 m and into shadows. Death sinks during the last 1.3 s of 4.5 s.
-
-Design references: the official [Ghost of Tsushima beginner guide](https://www.playstation.com/en-us/editorial/ghost-of-tsushima-beginners-guide/)
-explains readable cues, timed parry and counter openings; the official [God of War Ragnarök combat guide](https://www.playstation.com/en-ca/games/god-of-war-ragnarok/god-of-war-combat-refresher-course/)
-distinguishes guarded, parried and unblockable attacks and positional dodging. These informed
-this smaller prototype; no claim of reproducing either game's full system. Native control feel,
-animation polish and balance still need the user's play judgement. Debug/checks: debugging.md.
+Tests cover contact versus proximity/vertical separation, cooldown, unguarded hits/recoil/death,
+waiting opponents, the next opponent after a kill, and a continuous pressure simulation with the
+same SwordSwing used by the game. See debugging.md for the single-launch animation workflow.

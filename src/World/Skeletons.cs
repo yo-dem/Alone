@@ -6,10 +6,10 @@ namespace Alone.World;
 /// <summary>
 /// The skeletons of the night (16 October 2026, the user's rules): at night, each time the player
 /// comes near a wood, a group of two or three, of assorted kinds, rises on its edge and walks round
-/// it. One that sees the player (within <see cref="SightRange"/>) follows and strikes until one of
+/// it. One that sees the player (within <see cref="SightRange"/>) follows and hurts on contact until one of
 /// the two dies (five of its blows take all the health: <see cref="BlowDamage"/>; ten of the
 /// sword's ordinary hits fell it: <see cref="Health"/>). One global turn grants an attacker;
-/// the others circle outside. Telegraph, committed lunge and recovery create defensive openings.
+/// the others wait outside. Sword hits always hurt and visibly knock it back.
 /// Each moves at its own pace and keeps apart. Left behind
 /// by more than <see cref="LoseRange"/> it loses the player and walks back to its wood. For now
 /// only the sun makes them retreat: at dawn they run to the middle of their wood and sink into
@@ -19,16 +19,14 @@ namespace Alone.World;
 public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
 {
     public enum Kind { Minion, Warrior, Rogue, Mage }
-    public enum State { Rising, Idle, Chasing, Resting, Returning, Staggered, Fleeing, Vanishing, Dying, Gone }
+    public enum State { Rising, Idle, Chasing, Returning, Staggered, Fleeing, Vanishing, Dying, Gone }
 
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
     public const float SightRange = 20f, LoseRange = 50f;
     private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5.5 with a tool, 7.5 empty-handed)
-    private const float Reach = 1.8f;
-    public const float Windup = 0.62f, HeavyWindup = 0.9f, Swing = 0.2f, Recovery = 0.48f;
-    // Retreat between turns; deterministic defensive openings replace random impact-time dodges.
-    private const float RestLeast = 1.1f, RestMost = 1.7f, RestAway = 4.3f;
+    public const float TouchRange = 0.8f, TouchInterval = 1.25f;
+    private const float HitPause = 0.95f;
     private const float Apart = 1.6f;                    // (metres they keep between them: they used to crowd)
     private const float PaceLeast = 0.8f, PaceMost = 1.2f; // (each its own pace, against the speeds above)
     private const float RiseSeconds = 1.6f, StaggerSeconds = 0.45f, DeathSeconds = 4.5f, SinkSeconds = 1.3f;
@@ -54,17 +52,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         public float Speed;          // (how fast it moved this step: the legs follow it)
         public float Sink;           // (how far into the ground it has gone: 0 to 1)
         public float StateTime;
-        public int Blows, Hits, Dodges; // (how many it has struck, taken and dodged: each a gesture to play)
-        public bool Heavy { get; internal set; }
-        public float AttackTime => BlowTime;
-        public float Preparation => Heavy ? HeavyWindup : Windup;
-        public bool Preparing => BlowTime >= 0f && BlowTime < Preparation;
-        public bool Recovering => BlowTime >= Preparation + Swing;
-        public float Exposed { get; internal set; }
-        internal float AttackHeading, LastTurn = -100f, StaggerFor = StaggerSeconds;
-        internal float BlowTime = -1f, Rest, RestFor, Pace = 1f;
-        internal float Side = 1f;    // (which way it steps aside to rest)
-        internal bool Landed;
+        public int Touches, Hits;
+        internal float Pace = 1f, ContactRest;
         internal Vector2 Wander;
         internal float Patrol;       // (where along its wood's edge it walks to: an angle round the middle)
         internal int Way = 1;        // (and which way round)
@@ -78,7 +67,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private float _dark, _look, _clock;
     private int _groups;
     private Skeleton? _attacker;
-    private float _turnGap;
+    private float _touchRest;
     public Skeleton? ActiveFighter => _attacker;
 
     public IReadOnlyList<Skeleton> All => _all;
@@ -94,19 +83,19 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     /// they deal the player this step. <paramref name="playerHere"/>: whether the player can be seen
     /// and struck at all (not dead, not flying, the game under way).
     /// </summary>
-    public float Update(Vector3 player, bool playerHere, bool night, float dt, Func<Skeleton, SwordDuel.Defense>? defend = null)
+    public float Update(Vector3 player, bool playerHere, bool night, float dt)
     {
         float damage = 0f;
         var to = new Vector2(player.X, player.Z);
         _clock += dt;
         _dark = night ? _dark + dt : 0f;
-        _turnGap = MathF.Max(0f, _turnGap - dt);
+        _touchRest = MathF.Max(0f, _touchRest - dt);
         if (!night || !playerHere || _attacker is { } current && (!current.Alive
             || current.State is not (State.Chasing or State.Staggered)
             || Vector2.Distance(new(current.Position.X, current.Position.Z), to) > LoseRange)) ReleaseTurn();
-        if (_attacker is null && night && playerHere && _turnGap <= 0f)
+        if (_attacker is null && night && playerHere)
             _attacker = _all.Where(s => s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
-                .OrderBy(s => s.LastTurn).ThenBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
+                .OrderBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
         // Each wood the player comes near rises its group (not before the trees round the player
         // are there: with half of them built, the wood found was another, or none).
         if (Rising && night && _dark >= FirstWait && (_look -= dt) <= 0f && trees.Ready)
@@ -119,12 +108,12 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         {
             s.StateTime += dt;
             s.Speed = 0f;
-            s.Exposed = MathF.Max(0f, s.Exposed - dt);
+            s.ContactRest = MathF.Max(0f, s.ContactRest - dt);
             var at = new Vector2(s.Position.X, s.Position.Z);
             float distance = Vector2.Distance(at, to);
             bool sees = playerHere && distance < SightRange;
             // The sun: back to the middle of the wood, running, to sink there.
-            if (!night && s.State is State.Idle or State.Chasing or State.Resting or State.Returning or State.Staggered or State.Rising)
+            if (!night && s.State is State.Idle or State.Chasing or State.Returning or State.Staggered or State.Rising)
                 Enter(s, State.Fleeing);
             switch (s.State)
             {
@@ -155,74 +144,19 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                 case State.Chasing:
                     if (!playerHere || distance > LoseRange) { Enter(s, State.Returning); break; }
                     if (s != _attacker) { Circle(s, to, distance, dt); break; }
-                    if (s.BlowTime >= 0f)
-                    {
-                        // Tracking stops before the committed lunge: a sidestep can beat its arc.
-                        if (s.BlowTime < s.Preparation - 0.22f)
-                        {
-                            Face(s, to, dt); s.AttackHeading = s.Heading;
-                        }
-                        else s.Heading = s.AttackHeading;
-                        float previous = s.BlowTime;
-                        s.BlowTime += dt;
-                        if (s.BlowTime >= s.Preparation && previous < s.Preparation + Swing)
-                        {
-                            var way = new Vector2(MathF.Cos(s.AttackHeading), MathF.Sin(s.AttackHeading));
-                            float lunge = MathF.Max(0f, MathF.Min(s.BlowTime, s.Preparation + Swing) - MathF.Max(previous, s.Preparation));
-                            float advance = Math.Clamp(Vector2.Dot(to - at, way) - 0.85f, 0f, 2f);
-                            Steer(s, at + way * advance, 3.5f, lunge);
-                            s.Heading = s.AttackHeading;
-                        }
-                        if (!s.Landed && s.BlowTime >= s.Preparation + Swing * 0.5f)
-                        {
-                            s.Landed = true;
-                            var offset = to - new Vector2(s.Position.X, s.Position.Z);
-                            float gap = offset.Length();
-                            var way = new Vector2(MathF.Cos(s.AttackHeading), MathF.Sin(s.AttackHeading));
-                            if (gap < Reach + 0.35f && MathF.Abs(player.Y - s.Position.Y) < 1.7f
-                                && (gap < 1e-4f || Vector2.Dot(offset / gap, way) > 0.5f))
-                            {
-                                var defense = defend?.Invoke(s) ?? SwordDuel.Defense.Hit;
-                                if (defense is SwordDuel.Defense.Hit or SwordDuel.Defense.GuardBroken) damage += BlowDamage;
-                                if (defense == SwordDuel.Defense.Parried)
-                                {
-                                    s.Exposed = 1.3f; s.StaggerFor = 1.1f; s.Dodges++;
-                                    Enter(s, State.Staggered); ReleaseTurn(); break;
-                                }
-                                if (defense == SwordDuel.Defense.Blocked) s.Rest = 0.15f;
-                            }
-                        }
-                        if (s.BlowTime < s.Preparation + Swing + Recovery) break;
-                        Enter(s, State.Resting);
-                        s.RestFor = float.Lerp(RestLeast, RestMost, Hash(s.Group * 31 + s.Blows, 600));
-                        s.Side = s.Group % 2 == 0 ? -1f : 1f;
-                        s.LastTurn = _clock;
-                        ReleaseTurn();
-                    }
-                    else if (distance <= Reach && (s.Rest -= dt) <= 0f)
-                    {
-                        Face(s, to, dt);
-                        s.Heavy = s.Blows % 3 == 2;
-                        s.AttackHeading = s.Heading;
-                        (s.BlowTime, s.Landed, s.Blows) = (0f, false, s.Blows + 1);
-                    }
-                    else if (distance > Reach * 0.8f) Steer(s, to, ChaseSpeed * s.Pace, dt, keepAway: Reach * 0.8f);
-                    break;
-                case State.Resting:
-                {
-                    if (!playerHere || distance > LoseRange) { Enter(s, State.Returning); break; }
-                    // Back and to one side of the player, facing it, until it has rested.
-                    var from = distance > 1e-3f ? (at - to) / distance : Vector2.UnitX;
-                    float turn = 0.25f * s.Side;
-                    var aside = new Vector2(from.X * MathF.Cos(turn) - from.Y * MathF.Sin(turn), from.X * MathF.Sin(turn) + from.Y * MathF.Cos(turn));
-                    Steer(s, to + aside * RestAway, WalkSpeed * 1.3f * s.Pace, dt);
+                    Steer(s, to, ChaseSpeed * s.Pace, dt, keepAway: Player.BodyRadius + Body);
                     Face(s, to, dt);
-                    if (s.StateTime >= s.RestFor && distance >= 3.1f) Enter(s, State.Chasing);
+                    if (Vector2.Distance(new(s.Position.X, s.Position.Z), to) <= TouchRange
+                        && MathF.Abs(player.Y - s.Position.Y) < 1.2f && _touchRest <= 0f && s.ContactRest <= 0f)
+                    {
+                        damage += BlowDamage;
+                        s.Touches++;
+                        _touchRest = TouchInterval;
+                    }
                     break;
-                }
                 case State.Staggered:
                     Face(s, to, dt);
-                    if (s.StateTime >= s.StaggerFor) Enter(s, State.Chasing);
+                    if (s.StateTime >= StaggerSeconds) Enter(s, State.Chasing);
                     break;
                 case State.Fleeing:
                     if (Vector2.Distance(at, s.Home) < 1.5f) Enter(s, State.Vanishing);
@@ -252,7 +186,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private void ReleaseTurn()
     {
         if (_attacker is null) return;
-        _attacker.LastTurn = _clock; _attacker = null; _turnGap = 0.55f;
+        _attacker = null;
     }
 
     private void Circle(Skeleton s, Vector2 player, float distance, float dt)
@@ -285,7 +219,6 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     {
         s.State = state;
         s.StateTime = 0f;
-        s.BlowTime = -1f;
     }
 
     // One that sees the player calls the others of its group near it.
@@ -339,10 +272,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     /// <summary>
-    /// A blow of the sword lands, from <paramref name="from"/> the way <paramref name="facing"/>
-    /// says (a yaw): the nearest skeleton within <paramref name="reach"/> before it is struck (a tenth
-    /// of its life for an ordinary hit). Ready frontal guard consumes the impact; openings permit
-    /// stagger and counters. Returns whether a skeleton consumed the blow, including its guard.
+    /// One sword impact: the nearest living skeleton in the forward arc takes one hit and recoils.
+    /// No guards, random evasion, bonuses or timing-dependent immunity.
     /// </summary>
     public bool Strike(Vector3 from, float facing, float reach, float damage = 1f)
     {
@@ -358,37 +289,21 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             (struck, best) = (s, distance);
         }
         if (struck is null) return false;
-        // A ready opponent covers its front. Recovery, flanks and a parry create real openings,
-        // replacing the old random chance to evade a sword that had already landed.
-        var toward = new Vector2(from.X - struck.Position.X, from.Z - struck.Position.Z);
-        bool frontal = toward.LengthSquared() < 1e-4f || Vector2.Dot(Vector2.Normalize(toward), new(MathF.Cos(struck.Heading), MathF.Sin(struck.Heading))) > 0.3f;
-        if (struck.State == State.Chasing && struck.BlowTime < 0f && struck.Exposed <= 0f && frontal)
-        {
-            struck.Dodges++;
-            return true; // consumed by the guard, never passed on to a tree behind it
-        }
-        bool counter = struck.Exposed > 0f;
-        struck.Health -= damage * (counter ? 2f : 1f);
-        struck.Exposed = 0f;
+        struck.Health -= damage;
         struck.Hits++;
         if (struck.Health <= 0f) { Enter(struck, State.Dying); return true; }
         var back = new Vector2(struck.Position.X - from.X, struck.Position.Z - from.Z);
         if (back.LengthSquared() > 1e-4f)
         {
-            back = Vector2.Normalize(back) * (counter ? 0.55f : 0.12f);
+            back = Vector2.Normalize(back) * 0.55f;
             var p = struck.Position + new Vector3(back.X, 0f, back.Y);
             trees.ResolveCollision(ref p, Body);
             var velocity = Vector3.Zero;
             Architecture?.ResolveCollision(ref p, ref velocity, Body, 1.35f, 0.55f);
             struck.Position = p with { Y = ground.Height(p.X, p.Z, struck.Position.Y + 0.6f) };
         }
-        // Committed attacks cannot be stun-locked by holding the sword button.
-        if (struck.State != State.Fleeing && (counter || struck.Recovering || struck.State == State.Resting))
-        {
-            struck.StaggerFor = counter ? 0.8f : 0.3f;
-            Enter(struck, State.Staggered);
-            if (struck == _attacker) ReleaseTurn();
-        }
+        if (struck.State != State.Fleeing) Enter(struck, State.Staggered);
+        struck.ContactRest = HitPause;
         return true;
     }
 
@@ -411,7 +326,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     {
         foreach (var s in _all)
         {
-            if (!s.Alive) continue;
+            if (!s.Alive || MathF.Abs(position.Y - s.Position.Y) > 1.7f) continue;
             var apart = new Vector2(position.X - s.Position.X, position.Z - s.Position.Z);
             float gap = apart.Length(), least = radius + Body;
             if (gap >= least || gap < 1e-4f) continue;
@@ -430,7 +345,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     /// <summary>All of them gone at once (a new game, the player waking up far away).</summary>
-    public void Clear() { _all.Clear(); _attacker = null; _turnGap = 0f; }
+    public void Clear() { _all.Clear(); _attacker = null; _touchRest = 0f; }
 
     // A group rises on the edge of a wood the player has come near: the nearest place round the
     // player (WoodNear to WoodFar metres) with WoodTrees or more trees within WoodRadius, whose

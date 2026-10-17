@@ -26,9 +26,9 @@ var checks = new List<(string Name, Action Run)>
     ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
     ("supporto case inattivo: moduli, texture e collisioni conservati", Checks.VillageTest),
     ("rovine: sentieri con destinazioni, radure asciutte dal seme, collisioni e regioni lontane", Checks.AncientDestinations),
-    ("duello: parata a tempo, schivata, input e aperture per il contrattacco", Checks.SwordDuelRules),
-    ("duello: un attaccante alla volta, turni, affondi direzionali e guardia", Checks.SkeletonDuelRules),
-    ("scheletri: boschi notturni, separazione, velocità diverse, turni e riposo, 5 danni loro e 10 colpi normali di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
+    ("spada: un clic un fendente completo, niente frenesia, code o impatti doppi", Checks.SwordSwingRules),
+    ("combattimento: danno al contatto, uno alla volta, fendenti e reazione visibile", Checks.ContactCombatRules),
+    ("scheletri: boschi notturni, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -783,19 +783,16 @@ static partial class Checks
         var s = skeletons.Summon(Skeletons.Kind.Warrior, at, new Vector2(at.X, at.Z));
         float hurt = Run(center, night: true, 2f);
         Require(s.State == Skeletons.State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), start) < 11f, $"lo scheletro non insegue ({s.State}, a {Vector2.Distance(new(s.Position.X, s.Position.Z), start)} m)");
-        bool rested = false;
         for (float t = 0; t < 25f; t += dt)
         {
             hurt += skeletons.Update(center, true, true, dt);
-            rested |= s.State == Skeletons.State.Resting;
         }
-        Require(rested, "lo scheletro non si ferma mai a riposare");
         Require(hurt >= Vitals.Max, $"in 27 s accanto non toglie tutta la salute ({hurt})");
-        // Ten ordinary unguarded sword hits still fell it; counters/finishers have their own bonus.
+        // Every valid sword hit hurts; ten hits fell it.
         int landed = 0;
         for (int i = 0; i < 60 && s.Alive; i++)
         {
-            s.State = Skeletons.State.Resting;
+            s.State = Skeletons.State.Chasing;
             s.Position = center + new Vector3(1.2f, 0f, 0f);
             if (skeletons.Strike(center, MathF.Atan2(s.Position.Z - center.Z, s.Position.X - center.X), 2.3f)) landed++;
             Run(center, night: true, 0.3f);
@@ -806,7 +803,7 @@ static partial class Checks
         // Left behind by more than 50 m it goes back to its wood.
         s = skeletons.Summon(Skeletons.Kind.Minion, at, new Vector2(at.X, at.Z));
         Run(center, night: true, 2.5f); // (it rises from the ground first)
-        Require(s.State is Skeletons.State.Chasing or Skeletons.State.Resting, "il secondo non insegue");
+        Require(s.State == Skeletons.State.Chasing, "il secondo non insegue");
         var far = center + new Vector3(-60f, 0f, 0f);
         Run(far with { Y = terrain.Height(far.X, far.Z) }, night: true, 1f);
         Require(s.State is Skeletons.State.Returning or Skeletons.State.Idle, $"a 60 m non perde il giocatore ({s.State})"); // (back on its wood's edge already, or on its way)

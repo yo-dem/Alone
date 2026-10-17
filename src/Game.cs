@@ -94,7 +94,7 @@ public sealed partial class Game : IDisposable
             return new(-MathF.Sin(yaw), 0f, MathF.Cos(yaw));
         }
     }
-    private bool FreeLook => _mouseCaptured && !_menu.Open && !DuelNear && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    private bool FreeLook => _mouseCaptured && !_menu.Open && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
     {
@@ -451,7 +451,7 @@ public sealed partial class Game : IDisposable
     {
         var spawn = SpawnAt ?? _scene.Spawn;
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
-        if (DuelCheck && _scene.Antiquities.First is { } temple)
+        if (CombatCheck && _scene.Antiquities.First is { } temple)
         {
             _player.Position = new Vector3(temple.Center.X, _terrainField.Height(temple.Center.X, temple.Center.Y - 13f), temple.Center.Y - 13f);
             _player.Yaw = MathF.PI / 2f; _player.Pitch = -0.12f;
@@ -687,13 +687,11 @@ public sealed partial class Game : IDisposable
         // (the lantern too).
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
         _player.EmptyHanded = _carried.HeldIndex < 0;
-        PrepareDuel(dt, playing, move);
         _player.Update(_ground, dt, move,
-            up: playing && (!_dueling && _keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
+            up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
             // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
             sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
-        if (_duelStep != Vector2.Zero) _player.CombatMove(_ground, _duelStep);
 
         UpdateVitals(dt);
 
@@ -710,16 +708,19 @@ public sealed partial class Game : IDisposable
         _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
-        if (_duel.Dodging) catMotion += _duelStep / MathF.Max(dt, 0.001f);
         // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
-        bool swinging = (_cat.StrikeProgress >= 0f || _duel.Guarding || _duel.Dodging) && !Stowing;
+        bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
         // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
         // (With the sword, a skeleton near comes first.)
         Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? SwordFoe() ?? _hands.AimedTree(HandsNow(playing))
             ?? (_aimedBlock is { } ahead && new Vector2(ahead.Point.X - _player.Position.X, ahead.Point.Z - _player.Position.Z).Length() > 0.4f ? ahead.Block.Center : null) : null;
-        if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
+        if (_swordSwing.Active)
+        {
+            _catHeading += MathF.IEEERemainder(_swordHeading - _catHeading, MathF.Tau) * (1f - MathF.Exp(-20f * dt));
+        }
+        else if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-18f * dt));
@@ -753,13 +754,13 @@ public sealed partial class Game : IDisposable
         _scene.UpdateRenderers(_player.Eye);
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
-        DuelLands(playing);
+        UpdateSword(dt, playing);
         UpdateSkeletons(dt);
         _scene.UpdateRipples(_player.Position, _time);
         // (A swimmer pushes the surface; one diving deep, the head well under, leaves it be.)
         _inWater = _player.Position.Y < TerrainField.WaterLevel - 0.1f && _player.Position.Y > TerrainField.WaterLevel - WakeDeepest;
         // The left button held keeps the blows coming; each blow lands at ToolLandsAt of its way
-        // (the sword's at SwordLandsAt), on what stands before the character.
+        // on what stands before the character. Sword presses are handled once in UpdateSword.
         if (!_autoSwapped && _time > AutoSwapAt)
         {
             _autoSwapped = true;
@@ -789,19 +790,18 @@ public sealed partial class Game : IDisposable
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
-        _cat.StrikeHeld = !_dueling && striking && _carried.Held is not null && _hands.EatProgress is null;
+        _cat.StrikeHeld = striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && _hands.EatProgress is null;
         // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.
         // From behind the pickaxe and the axe keep the same pace, so digging goes as it does under cover: the user's wish,
         // 15 October 2026. The sword's slashes and the gesture of putting away keep their own.)
-        float usual = _carried.Held == Weapon.Sword ? PickaxeSeconds * SwordWorth : PickaxeSeconds;
+        float usual = PickaxeSeconds;
         bool quick = ThroughEyes || _carried.Held is Weapon.Pickaxe or Weapon.Axe && !changing && !Stowing;
-        _cat.StrikeSpeed = _dueling ? 1f : quick ? usual / MineSwing : 1f;
-        if (striking && !_dueling) Strike();
+        _cat.StrikeSpeed = _carried.Held == Weapon.Sword ? 1f : quick ? usual / MineSwing : 1f;
+        if (striking && _carried.Held != Weapon.Sword) Strike();
         float strike = _cat.StrikeProgress;
-        bool sword = _carried.Held == Weapon.Sword;
-        float lands = ThroughEyes ? MineLandsAt : sword ? SwordLandsAt : ToolLandsAt;
-        if (!_dueling && Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f && !(sword && SwordLands()))
-            _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
+        float lands = ThroughEyes ? MineLandsAt : ToolLandsAt;
+        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
+            _hands.Blow(HandsNow(playing), _carried.Held!.Value, 1f / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
         _strikeReaches = _aimedBlock is not null || _hands.AimedTree(HandsNow(playing)) is not null;
@@ -932,32 +932,19 @@ public sealed partial class Game : IDisposable
 
 
     /// <summary>
-    /// The left button: a slash of the sword (swung also at nothing) or a blow of the pickaxe (the
-    /// tool for blocks) or of the axe (the tool for trees); all three break both, the wrong one slowly (<see cref="Interaction.Blow"/>),
-    /// unless the hand is empty, holds the lantern or is busy with food. Held, the blows follow one another.
+    /// Repeated axe/pickaxe blows while held, unless busy with food. Sword clicks use UpdateSword.
     /// </summary>
     private void Strike()
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
-        if (_carried.Held == Weapon.Sword) _cat.Strike(SwordBlows);
-        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
+        if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
         else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
     }
 
-    // The sword's blows, one after the other while the button is held, each unlike the one before:
-    // across, level, a thrust, level back the other way, down, a wide two-handed sweep. Only the
-    // stretch of each clip where the blade moves is played (their slow returns to rest are left out:
-    // the next blow starts from where this one got). Quick (the user's wish, 16 October 2026, to
-    // fight the skeletons: "fendenti veloci di varia natura"; they were 0.45-0.6 s and four).
-    private static readonly SkinnedAnimalRenderer.Blow[] SwordBlows =
-    [
-        new("Melee_1H_Attack_Slice_Diagonal", 0f, 0.95f, 0.32f),
-        new("Melee_1H_Attack_Slice_Horizontal", 0.1f, 1.05f, 0.3f),
-        new("Melee_1H_Attack_Stab", 0.1f, 0.8f, 0.26f),
-        new("Melee_1H_Attack_Slice_Horizontal", 1.05f, 0.15f, 0.3f), // (backwards: the backhand)
-        new("Melee_1H_Attack_Chop", 0f, 0.9f, 0.3f),
-        new("Melee_2H_Attack_Slice", 0.05f, 1f, 0.36f),
-    ];
+    // One full forward slash, including preparation and return. Same duration through the eyes.
+    // This clip crosses the target at 40%: line up damage with the blade, after a visible wind-up.
+    private static readonly SkinnedAnimalRenderer.Blow[] SwordBlow =
+        [new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, SwordSwing.Seconds)];
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)
     private const float PickaxeSeconds = 0.7f; // (a blow of the pickaxe or the axe)
@@ -966,10 +953,7 @@ public sealed partial class Game : IDisposable
     private static readonly SkinnedAnimalRenderer.Blow[] AxeBlow = [new("Chopping", 0.75f, 0.42f, PickaxeSeconds, AxeLoop)];
     private const float AxeLoop = 1.3333f;
     private const float ToolLandsAt = 0.9f; // how far through a blow the point (or the blade) comes down
-    // The sword's blade is across half-way through each of its blows, which are quicker than the
-    // tools' (0.31 s on average against 0.7): each is worth that much less on trees and blocks, so
-    // that times compare (a skeleton takes ten of them whatever their pace).
-    private const float SwordLandsAt = 0.5f, SwordWorth = 0.31f / PickaxeSeconds;
+    private const float SwordWorth = SwordSwing.Seconds / PickaxeSeconds;
     private BlockHit? _aimedBlock; // the block the next blow would land on
     private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
     private bool _strikeReaches; // (whether a blow would land on something: the cross is faint when not)
@@ -1078,8 +1062,11 @@ public sealed partial class Game : IDisposable
         if (!_mouseCaptured)
         {
             SetMouseCaptured(true);
+            _swordSwing.Reset(held: true);
             return;
         }
+        if (button == MouseButton.Left && _carried.Held == Weapon.Sword && !_swordSwing.Active && !Stowing
+            && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
     }
 
     // Debug (ALONE_SCROLL_LOG=1): every scroll event to the console (time, x, y), to see what a wheel or trackpad sends.
@@ -1197,9 +1184,8 @@ public sealed partial class Game : IDisposable
     {
         if (!captured)
         {
-            _duel.Reset(); _dueling = false; _wasGuarding = false;
-            _player.MovementScale = 1f;
-            if (_cat is not null) { _cat.CancelStrike(); _cat.CombatGuard = false; _cat.CombatPose = Matrix4x4.Identity; }
+            _swordSwing.Reset(held: true); _swordPressed = false;
+            if (_cat is not null) _cat.CancelStrike();
         }
         _mouseCaptured = captured;
         _lastMouse = null;

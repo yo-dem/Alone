@@ -90,13 +90,15 @@ that set changes (checked every 64 m); no per-frame building or GL work in proce
 `ALONE_SKIP=ruins` skips both visible and shadow geometry. The village renderer and its atlas
 on unit 15 are no longer instantiated. Generic village classes/assets remain for future use.
 
-`SkinnedAnimalRenderer.CombatGuard` blends the existing `Melee_Blocking` pose into the upper
-body while legs remain animated; `CombatPose` supplies the short dodge lean/duck identically to
-the character mesh and attached hand items. `CancelStrike` cancels an interrupted swing. Enemy
-blows play three clip stretches matching simulation preparation, swing and recovery, instead
-of one unrelated 0.9 s clip. The player sword also rises into guard through the eyes.
-`ReleasePose` lets a parry/hit reaction fade when a new strike begins; a parried skeleton cancels
-its swing and plays `Hit_B`, rather than continuing its attack underneath a block gesture.
+`SkinnedAnimalRenderer` no longer carries guard poses or a combat transform: the user rejected
+that system. `Game.SwordBlow` plays one full diagonal KayKit clip (0–1 s) over 0.85 s,
+without a chained/blended next clip, including through the eyes. `ReleasePose` fades any earlier
+reaction before the new slash; touch damage never overlays the hero's attack. Skeleton hits
+play `Hit_A` and recoil. `ALONE_COMBAT_CHECK` captures actual blade/character poses and logs
+renderer progress alongside the impact clock, in both views. No new shaders or render passes.
+The horizontal clip was discarded after the capture: its crossing is near 20% and most of its
+remaining motion holds the blade to the side. The diagonal crosses near 40%, matching the
+0.34 s impact in the 0.85 s stroke (checked by sampling the asset's hand-slot transforms).
 
 ## Blocks with pictures (`BlockPatterns`, `BlockAtlas`, the block shader)
 

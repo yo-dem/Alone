@@ -86,8 +86,6 @@ public sealed class Player
     public bool EmptyHanded;
     /// <summary>Sprinting: on foot the run is <see cref="DashFactor"/> times faster.</summary>
     public bool Dash;
-    /// <summary>Temporary ground-speed multiplier for sword attacks and guard; normal travel uses one.</summary>
-    public float MovementScale { get; set; } = 1f;
     public bool OnGround { get; private set; }
     public bool Sneaking { get; private set; }
     public bool Swimming { get; private set; }
@@ -222,7 +220,6 @@ public sealed class Player
         else
         {
             float speed = Sneaking ? SneakSpeed : sprint ? (EmptyHanded ? EmptyHandedSprintSpeed : SprintSpeed) * (Dash ? DashFactor : 1f) : WalkSpeed;
-            speed *= MovementScale;
             var target = wish * speed;
             // A hop once begun is carried through: letting go of the keys must not drop the cat at the foot of the step.
             if (_autoHopping && wish == Vector3.Zero) target = _hopDirection * StepHopCarrySpeed;
@@ -394,14 +391,6 @@ public sealed class Player
             Velocity.Y = 0;
             OnGround = true;
         }
-    }
-
-    /// <summary>A short combat step, using the same wall/step/ground rules in small increments.</summary>
-    public void CombatMove(Ground ground, Vector2 travel)
-    {
-        int steps = Math.Max(1, (int)MathF.Ceiling(travel.Length() / 0.12f));
-        var delta = new Vector3(travel.X, 0f, travel.Y) / steps;
-        for (int i = 0; i < steps; i++) Move(ground, delta, 0f);
     }
 
     /// <summary>Call once per frame after moving: tracks how long ago the player last touched the ground.</summary>

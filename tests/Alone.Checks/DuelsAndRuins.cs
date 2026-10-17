@@ -76,112 +76,116 @@ static partial class Checks
         }
     }
 
-    public static void SwordDuelRules()
+    public static void SwordSwingRules()
     {
-        var duel = new SwordDuel();
-        void Step(float dt, bool attack = false, bool guard = false, bool dodge = false) => duel.Update(dt, attack, guard, dodge, Vector2.UnitY, true);
-        Step(0.01f, guard: true);
-        Require(duel.Defend(false, true) == SwordDuel.Defense.Parried, "parata tempestiva non riconosciuta");
-        Step(0.3f, guard: true);
-        Require(duel.Defend(false, true) == SwordDuel.Defense.Blocked, "tenere la guardia ripete la parata perfetta");
-        Require(duel.Defend(true, true) == SwordDuel.Defense.GuardBroken, "il colpo pesante non rompe la guardia");
-        duel.Reset(); Step(0.01f, guard: true);
-        Require(duel.Defend(false, false) == SwordDuel.Defense.Hit, "guardia efficace alle spalle");
-        duel.Reset(); Step(0.01f, dodge: true); Step(0.08f);
-        Require(duel.Invulnerable && duel.Travel.Y > 0f && duel.Defend(true, false) == SwordDuel.Defense.Evaded, "schivata non evita il colpo");
-        Step(0.25f); Require(!duel.Invulnerable, "invulnerabilita' permanente dopo la schivata");
-        Step(0.01f, dodge: true); Require(!duel.StartedDodge, "schivate senza recupero");
-        duel.Reset(); int attacks = 0, hits = 0;
-        for (int i = 0; i < 100; i++)
+        foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.05f, 0.1f })
         {
-            Step(0.02f, attack: true);
-            if (duel.StartedAttack) attacks++;
-            if (duel.Landed) hits++;
+            var swing = new SwordSwing(); int starts = 0, hits = 0;
+            float impact = -1f, finished = -1f;
+            for (float t = 0; t < 2f; t += dt)
+            {
+                bool was = swing.Active;
+                swing.Update(dt, held: true, pressed: false, enabled: true);
+                if (swing.Started) starts++;
+                if (swing.Landed) { hits++; impact = t; }
+                if (was && !swing.Active) finished = t;
+            }
+            Require(starts == 1 && hits == 1, $"mouse tenuto: {starts} fendenti e {hits} impatti a dt={dt}");
+            Require(impact >= SwordSwing.ImpactAt - 0.001f && impact <= SwordSwing.ImpactAt + dt + 0.001f, "impatto anticipato o ritardato");
+            Require(finished >= SwordSwing.Seconds - 0.001f && finished <= SwordSwing.Seconds + dt + 0.001f, "fendente tagliato o accelerato");
         }
-        Require(attacks == 1 && hits == 1, $"tenere premuto produce {attacks} attacchi e {hits} impatti");
-        duel.Reset(); Step(0.01f, attack: true); Require(duel.Combo == 1, "primo fendente errato");
-        Step(0.22f); Step(0.01f, attack: true); // queued near the end, not lost
-        Step(0.12f); Require(duel.StartedAttack && duel.Combo == 2, "clic accodato perso");
-        Step(0.22f); Step(0.01f, attack: true); Step(0.12f);
-        Require(duel.Combo == 3 && duel.Damage == 2f, "manca il finale della concatenazione");
-        duel.Update(0.02f, false, false, false, Vector2.Zero, false);
-        Require(!duel.Attacking && !duel.Guarding && !duel.Dodging, "menu o cambio arma lasciano azioni attive");
+        var slash = new SwordSwing();
+        slash.Update(0.01f, false, true, true); // a click released between updates
+        Require(slash.Started, "clic breve perso fra due fotogrammi");
+        for (int i = 0; i < 70; i++) slash.Update(0.01f, false, true, true);
+        Require(slash.Active && !slash.Started, "i clic rapidi riavviano il fendente");
+        slash.Update(0.3f, false, true, true);
+        Require(!slash.Active && !slash.Started && !slash.Landed, "clic accodato nel fotogramma finale o impatto duplicato");
+        slash.Update(0.1f, false, false, true);
+        Require(!slash.Active && !slash.Landed, "fendente nascosto in coda dopo il rilascio");
+        slash.Update(0.01f, false, true, true); Require(slash.Started, "nuovo clic dopo il recupero ignorato");
+        slash.Update(0.1f, true, false, false);
+        slash.Update(0.1f, true, false, true);
+        Require(!slash.Active, "ritorno da menu/cambio arma attacca con mouse gia' premuto");
+        slash.Update(0.01f, false, false, true);
+        slash.Update(0.01f, true, false, true); Require(slash.Started, "rilasciare e premere non permette un nuovo colpo");
+        slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "fotogramma lungo perde l'unico impatto");
+        slash.Update(2f, false, false, true); Require(!slash.Landed, "impatto duplicato dopo il recupero");
 
-        // Combat travel uses ordinary collision, rather than teleporting past a thin wall.
-        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
-        float y = terrain.Height(spawn.X, spawn.Y);
-        var walls = new Structures();
-        walls.Add([new(PieceKind.Box, new(spawn.X + 1f, y - 1f, spawn.Y - 3f), new(spawn.X + 1.2f, y + 3f, spawn.Y + 3f), 0, 0, 1, new(Stone.Ashlar), new(Stone.Ashlar))]);
-        var ground = new Ground(terrain, new Blocks(terrain), walls);
-        var player = new Player { Position = new(spawn.X, y, spawn.Y) };
-        player.CombatMove(ground, new Vector2(3f, 0));
-        Require(player.Position.X < spawn.X + 1f, "la schivata attraversa un muro");
+        var spam = new SwordSwing(); var times = new List<float>();
+        for (int i = 0; i < 300; i++)
+        {
+            spam.Update(0.01f, false, i % 5 == 0, true);
+            if (spam.Started) times.Add(i * 0.01f);
+        }
+        Require(times.Count is >= 3 and <= 4, $"spam di 60 clic in 3 s genera {times.Count} fendenti");
+        for (int i = 1; i < times.Count; i++) Require(times[i] - times[i - 1] >= SwordSwing.Seconds - 0.001f, "fendenti sovrapposti");
+        Console.WriteLine($"        60 clic/3 s: {times.Count} fendenti completi; durata {SwordSwing.Seconds:0.00} s, impatto {SwordSwing.ImpactAt:0.00} s");
     }
 
-    public static void SkeletonDuelRules()
+    public static void ContactCombatRules()
     {
         var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
         var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
         using var trees = new TreeField(terrain, 1337);
         var skeletons = new Skeletons(terrain, new Ground(terrain, new Blocks(terrain)), trees, 1337) { Rising = false };
-        for (int i = 0; i < 3; i++)
+        Skeletons.Skeleton Summon(float distance)
         {
-            float angle = i * MathF.Tau / 3f;
-            var s = skeletons.Summon((Skeletons.Kind)i, player + new Vector3(MathF.Cos(angle) * 3f, 0, MathF.Sin(angle) * 3f), spawn);
-            s.State = Skeletons.State.Chasing; s.Heading = angle + MathF.PI;
+            var enemy = skeletons.Summon(Skeletons.Kind.Warrior, player + new Vector3(distance, 0, 0), spawn);
+            enemy.State = Skeletons.State.Chasing; enemy.Heading = MathF.PI; return enemy;
         }
-        int maxConcurrent = 0; float damage = 0f;
-        for (int i = 0; i < 3000; i++)
+        var s = Summon(1.8f);
+        Near(skeletons.Update(player, true, true, 0f), 0f, 0.001f, "danno prima del contatto");
+        s.Position = player + new Vector3(0.7f, 0f, 0f);
+        Near(skeletons.Update(player, true, true, 0.01f), Skeletons.BlowDamage, 0.001f, "il contatto non fa male subito");
+        float hurt = 0f;
+        for (int i = 0; i < 100; i++) hurt += skeletons.Update(player, true, true, 0.01f);
+        Near(hurt, 0f, 0.001f, "danno applicato a ogni fotogramma di contatto");
+        for (int i = 0; i < 30; i++) hurt += skeletons.Update(player, true, true, 0.01f);
+        Near(hurt, Skeletons.BlowDamage, 0.001f, "nessun danno dopo il tempo di contatto");
+        hurt = 0f;
+        for (int i = 0; i < 200; i++) hurt += skeletons.Update(player + new Vector3(0, 100f, 0), true, true, 0.01f);
+        Near(hurt, 0f, 0.001f, "contatto fra piani diversi");
+        float hp = s.Health;
+        Require(!skeletons.Strike(player, MathF.PI, 2.3f) && s.Health == hp, "la spada colpisce dietro");
+        var before = s.Position;
+        Require(skeletons.Strike(player, 0f, 2.3f) && s.Health == hp - 1f && s.State == Skeletons.State.Staggered, "il fendente viene parato o ignorato");
+        Require(s.Position.X > before.X + 0.4f && s.Hits == 1, "manca una reazione visibile al colpo");
+        for (int hit = 1; hit < 10; hit++)
         {
-            damage += skeletons.Update(player, true, true, 0.02f);
-            maxConcurrent = Math.Max(maxConcurrent, skeletons.All.Count(s => s.AttackTime >= 0f));
-            Require(maxConcurrent <= 1, "due scheletri attaccano contemporaneamente");
-            if (i > 200)
-                foreach (var s in skeletons.All.Where(s => s != skeletons.ActiveFighter && s.State == Skeletons.State.Chasing))
-                    Require(Vector2.Distance(new(s.Position.X, s.Position.Z), spawn) > 2.4f, $"uno spettatore invade il duello: {s.Kind}, t={i * 0.02f:0.00}, distanza={Vector2.Distance(new(s.Position.X, s.Position.Z), spawn):0.00}");
+            s.Position = player + Vector3.UnitX;
+            Require(skeletons.Strike(player, 0f, 2.3f), "colpo valido perso");
         }
-        Require(maxConcurrent == 1 && damage > 0f && skeletons.All.All(s => s.Blows >= 2), "turni bloccati o uno scheletro monopolizza il duello");
-        Console.WriteLine($"        60 s, massimo {maxConcurrent} attaccante; turni: {string.Join(",", skeletons.All.Select(s => s.Blows))}");
-        Skeletons.Skeleton? interrupted = null;
-        for (int i = 0; i < 500 && interrupted is null; i++)
-        {
-            skeletons.Update(player, true, true, 0.02f);
-            if (skeletons.ActiveFighter is { Recovering: true } recovering) interrupted = recovering;
-        }
-        Require(interrupted is not null, "nessuna finestra di recupero");
-        int otherBlows = skeletons.All.Where(s => s != interrupted).Sum(s => s.Blows);
-        skeletons.Strike(player, MathF.Atan2(interrupted!.Position.Z - player.Z, interrupted.Position.X - player.X), 2.3f);
-        Require(skeletons.ActiveFighter is null, "colpire durante il recupero monopolizza il turno");
-        for (int i = 0; i < 200; i++) skeletons.Update(player, true, true, 0.02f);
-        Require(skeletons.All.Where(s => s != interrupted).Sum(s => s.Blows) > otherBlows, "nessun altro prende il turno dopo il colpo nel recupero");
+        Require(!s.Alive && s.Hits == 10, "non bastano dieci fendenti, o ci sono bonus nascosti");
         skeletons.Clear();
-        var enemy = skeletons.Summon(Skeletons.Kind.Warrior, player + new Vector3(1.7f, 0, 0), spawn);
-        enemy.State = Skeletons.State.Chasing; enemy.Heading = MathF.PI;
-        float hp = enemy.Health;
-        Require(skeletons.Strike(player, 0f, 2.3f) && enemy.Health == hp, "la guardia pronta non ferma lo spam frontale");
-        skeletons.Update(player, true, true, 0.02f);
-        Require(enemy.Preparing, "nessuna preparazione leggibile");
-        skeletons.Strike(player, 0f, 2.3f);
-        Require(enemy.Preparing && enemy.Health == hp - 1f, "un colpo blocca per sempre l'attacco preparato");
-        while (enemy.AttackTime < enemy.Preparation - 0.15f) skeletons.Update(player, true, true, 0.02f);
-        float locked = enemy.Heading; float hurt = 0f;
-        for (int i = 0; i < 14; i++) hurt += skeletons.Update(player + new Vector3(0f, 0f, 2.7f), true, true, 0.02f);
-        Near(hurt, 0f, 0.001f, "un affondo ruota e colpisce dopo la schivata laterale");
-        Near(enemy.Heading, locked, 0.001f, "rotazione durante l'affondo impegnato");
-
-        skeletons.Clear();
-        enemy = skeletons.Summon(Skeletons.Kind.Minion, player + new Vector3(1.7f, 0, 0), spawn);
-        enemy.State = Skeletons.State.Chasing; enemy.Heading = MathF.PI;
-        int parries = 0;
-        for (int i = 0; i < 60 && parries == 0; i++)
-            Near(skeletons.Update(player, true, true, 0.02f, _ => { parries++; return SwordDuel.Defense.Parried; }), 0f, 0.001f, "la parata infligge danno");
-        Require(parries == 1 && enemy.State == Skeletons.State.Staggered && enemy.Exposed > 1f, "parata senza apertura");
-        skeletons.Strike(player, MathF.Atan2(enemy.Position.Z - player.Z, enemy.Position.X - player.X), 2.3f);
-        Near(enemy.Health, Skeletons.Health - 2f, 0.001f, "contrattacco senza premio");
-        skeletons.Update(player + new Vector3(0, 100, 0), true, true, 0.02f);
-        float farDamage = 0f;
-        for (int i = 0; i < 150; i++) farDamage += skeletons.Update(player + new Vector3(0, 100, 0), true, true, 0.02f);
-        Near(farDamage, 0f, 0.001f, "scheletro colpisce cento metri sopra");
-        skeletons.Clear(); Require(skeletons.ActiveFighter is null, "Clear mantiene un turno fantasma");
+        var enemies = Enumerable.Range(0, 3).Select(i =>
+        {
+            var enemy = skeletons.Summon((Skeletons.Kind)i, player + new Vector3(2f + i, 0f, (i - 1) * 2f), spawn);
+            enemy.State = Skeletons.State.Chasing; return enemy;
+        }).ToArray();
+        var slash = new SwordSwing(); int landed = 0; int contacts = 0; float lastContact = -10f;
+        for (int i = 0; i < 1500; i++)
+        {
+            float t = i * 0.01f;
+            slash.Update(0.01f, false, i % 90 == 0, true);
+            if (slash.Landed && skeletons.ActiveFighter is { } target)
+            {
+                float heading = MathF.Atan2(target.Position.Z - player.Z, target.Position.X - player.X);
+                if (skeletons.Strike(player, heading, 2.3f)) landed++;
+            }
+            float damage = skeletons.Update(player, true, true, 0.01f);
+            Require(damage <= Skeletons.BlowDamage, "piu' scheletri fanno male contemporaneamente");
+            if (damage > 0f)
+            {
+                Require(t - lastContact >= Skeletons.TouchInterval - 0.02f, "contatti troppo ravvicinati");
+                lastContact = t; contacts++;
+            }
+            foreach (var waiting in skeletons.All.Where(k => k.Alive && k != skeletons.ActiveFighter))
+                if (t > 2f) Require(Vector2.Distance(new(waiting.Position.X, waiting.Position.Z), spawn) > 2.4f, "gli altri invadono lo scontro");
+        }
+        Require(enemies.Any(e => !e.Alive) && landed >= 10, "clic normali non abbattono uno scheletro che si avvicina");
+        Require(enemies.Count(e => e.Touches > 0) >= 2 || enemies.Count(e => e.Hits > 0) >= 2, "dopo il primo non arriva il prossimo");
+        Console.WriteLine($"        15 s di clic separati: {landed} impatti, {contacts} contatti dannosi; uno scheletro abbattuto");
+        skeletons.Clear(); Require(skeletons.ActiveFighter is null, "Clear lascia uno scheletro attivo");
     }
 }

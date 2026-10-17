@@ -6,18 +6,13 @@ Le casette di prova sono state rimosse. Nel mondo procedurale trovi sentieri irr
 conducono a radure con antichi templi in rovina: colonne spezzate, altari e resti di mura.
 La disposizione dipende dal seme e continua anche lontano dalla partenza.
 
-Gli scheletri combattono **uno alla volta**; gli altri mantengono le distanze e si muovono attorno.
-Con la spada e un nemico vicino:
+Uno scheletro alla volta si avvicina e **fa male quando ti tocca**, con una pausa fra un danno
+e il successivo. **Un clic sinistro dà un fendente completo di spada**: lo scheletro colpito
+indietreggia e reagisce, e la sua salute diminuisce. I clic durante un fendente non lo riavviano
+e non accodano altri colpi; tenere premuto non produce una raffica.
 
-- **Clic sinistro**: un fendente; clic successivi concatenano fino a tre colpi, l'ultimo più forte.
-- **Destro tenuto**: guardia frontale. Premilo poco prima dell'impatto per una **parata** che
-  sbilancia il nemico e apre un contrattacco più potente.
-- **Spazio + WASD**: schivata nella direzione scelta; senza direzione arretri. Fuori dal duello,
-  Spazio salta e il destro mantiene la visuale libera.
-
-La preparazione del colpo ha un indicatore sopra il nemico. **Rosso con una croce** indica un
-colpo pesante: va schivato, perché spezza la guardia. Un affondo già partito mantiene la sua
-direzione; approfitta del recupero per colpire. Attaccare la guardia frontale non infligge danno.
+Non ci sono parate, schivate o combo. **Spazio** salta e il **destro** muove la visuale libera,
+anche vicino ai nemici. Il fendente ha lo stesso ritmo in prima e in terza persona.
 
 ## Editor di mappa (branch Editor)
 
