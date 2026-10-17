@@ -82,6 +82,12 @@ non si ricava dal codice.
   contraccolpo molto più forte e **aggancio automatico** del nemico vicino. Implementati fendente
   nemico al contatto con danno al passaggio della lama, volo di 2,4 m, bersaglio stabile da ogni
   direzione e avvio di pratica interattivo. Resta il comando semplice: un clic, un fendente.
+  **Rifiutato l'aggancio persistente:** "troppo forte", "non mi ci devo bloccare". Nuova richiesta:
+  aiuto a girarsi **solo quando si sferra il fendente** se il nemico è vicino, visuale libera;
+  **eliminare le rovine a fine sentiero**; tagli laterali e dall'alto, reazioni varie, colpi forti
+  che abbattono lo scheletro **a faccia in su**, poi rialzata e inseguimento. **Tenere premuto
+  carica la forza con una barra, rilasciare sferra il colpo.** Avvio richiesto ancora di notte
+  vicino agli scheletri. Non reintrodurre il blocco automatico continuo della telecamera.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

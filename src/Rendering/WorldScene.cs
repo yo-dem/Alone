@@ -85,9 +85,6 @@ public sealed partial class WorldScene : IDisposable
     public Walkers Walkers { get; private set; } = null!;
     public AncientWorld Antiquities { get; private set; } = null!;
     public Structures Architecture { get; } = new();
-    public StructureRenderer Ruins { get; private set; } = null!;
-    private AncientWorld.Site[] _nearRuins = [];
-    private Vector2 _ruinsAt = new(float.PositiveInfinity);
     /// <summary>The herds (pigs, rabbits, chicks), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)];
 
@@ -148,10 +145,7 @@ public sealed partial class WorldScene : IDisposable
         MapPaths = new MapPaths(Path, map.Snapshot.Paths, Antiquities);
         TrailMap = new TrailMap(_gl, Path, map.Snapshot.Paths, Antiquities);
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Map = map.Snapshot, Paths = MapPaths, Excluded = Covered };
-        Ruins = new StructureRenderer(_gl);
-        _nearRuins = []; _ruinsAt = new(float.PositiveInfinity);
         Architecture.Clear();
-        UpdateRuins(new Vector3(Spawn.X, 0f, Spawn.Y));
         Stones = new StoneRenderer(_gl, StoneField);
         Terrain = new TerrainRenderer(_gl, TerrainField);
         Grass = new GrassRenderer(_gl, TerrainField);
@@ -200,19 +194,6 @@ public sealed partial class WorldScene : IDisposable
     }
 
     private bool Covered(float x, float z) => Antiquities.Covers(x, z);
-
-    private void UpdateRuins(Vector3 eye)
-    {
-        var at = new Vector2(eye.X, eye.Z);
-        if (Vector2.DistanceSquared(at, _ruinsAt) < 64f * 64f) return;
-        _ruinsAt = at;
-        var sites = Antiquities.Near(at, 550f).ToArray();
-        if (_nearRuins.SequenceEqual(sites)) return;
-        _nearRuins = sites;
-        var pieces = sites.SelectMany(s => s.Pieces).ToArray();
-        Ruins.Build(pieces);
-        Architecture.Clear(); Architecture.Add(pieces);
-    }
 
     /// <summary>The map's animal groups, given to the herds of their kind.</summary>
     public void ApplyAnimalGroups()
@@ -301,7 +282,6 @@ public sealed partial class WorldScene : IDisposable
     /// <summary>The renderers that stream the world around <paramref name="eye"/> (terrain, trees, grass, stones) take in what is built and ask for what is missing.</summary>
     public void UpdateRenderers(Vector3 eye)
     {
-        UpdateRuins(eye);
         Terrain.Update(eye);
         Trees.Update(TreeField, eye);
         Grass.Update(eye);
@@ -332,7 +312,6 @@ public sealed partial class WorldScene : IDisposable
         Cubes?.Dispose();
         TrailMap?.Dispose();
         Stones?.Dispose();
-        Ruins?.Dispose();
     }
 
     // GL resources: the host disposes the scene while the context is still current.

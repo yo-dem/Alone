@@ -80,28 +80,26 @@ The sky is drawn after the opaque geometry, at the far plane with `DepthFunc(Leq
 
 Namespace gotcha: `Silk.NET.OpenGL` also defines `Shader`. Files outside `Alone.Rendering` that import it need `using Shader = Alone.Rendering.Shader;`.
 
-## Architecture renderer
+## Removed architecture and varied sword gestures
 
-Since 17 October 2026, `WorldScene.Ruins` meshes nearby `AncientWorld` temples with
-`StructureRenderer`, using `StonePictures` on texture unit 13. The block shader switches its
-atlas for this pass and restores unit 12 afterwards; architecture also casts shadows using the
-existing shadow vertex layout. A single mesh holds the sites within 550 m, replaced only when
-that set changes (checked every 64 m); no per-frame building or GL work in procedural workers.
-`ALONE_SKIP=ruins` skips both visible and shadow geometry. The village renderer and its atlas
-on unit 15 are no longer instantiated. Generic village classes/assets remain for future use.
+The user removed the procedural temple ruins: WorldScene no longer instantiates StructureRenderer,
+its stone atlas on unit 13, meshes or geometry refresh. The visible and shadow passes are gone;
+Architecture stays empty. StructureRenderer/StonePictures/Structures remain reusable helpers.
 
-`SkinnedAnimalRenderer` no longer carries guard poses or a combat transform: the user rejected
-that system. `Game.SwordBlow` plays one full diagonal KayKit clip (0–1 s) over 0.85 s,
-without a chained/blended next clip, including through the eyes. `ReleasePose` fades any earlier
-reaction before the new slash; touch damage never overlays the hero's attack. Skeleton hits
-play `Hit_A` and recoil. Enemy `Attacks` events play the same full diagonal slash (0.85 s),
-aligned with simulation state time; being hit cancels that strike. `SkeletonFeet` adds the
-knockback hop to both model and hand attachments, and the locked target has gold health-bar
-brackets. `ALONE_COMBAT_CHECK` captures actual blade/character poses and logs
-renderer progress alongside the impact clock, in both views. No new shaders or render passes.
-The horizontal clip was discarded after the capture: its crossing is near 20% and most of its
-remaining motion holds the blade to the side. The diagonal crosses near 40%, matching the
-0.34 s impact in the 0.85 s stroke (checked by sampling the asset's hand-slot transforms).
+`Game.SwordBlows` uses full KayKit diagonal (0–1 s over 0.85 s), horizontal (0–1.3667 s over 1 s)
+and overhead (0–1.0667 s over 1.05 s) clips. Impacts at 0.34/0.2/0.58 s follow the blade crossing
+measured from actual hand-slot transforms. One release plays one full gesture; no chained clips.
+First-person offsets/rotations distinguish side cuts from overhead chops and remap the impact
+phase for each. The charge bar is HUD rectangles and text, no new shaders or render passes.
+
+Enemy attacks use the diagonal clip. Light hit reactions alternate Hit_A/Hit_B; heavy knockdown
+uses `PoseAt("Death_A", simulationTime)`: fall forward through the clip, hold its last pose, then
+sample backwards to stand up. Offline sampling confirmed that Death_A ends face up (head forward
+axis has +0.81 Y), while Death_B is face down. PoseAt freezes clip time but keeps skinning;
+ReleasePose fades from the current pose rather than jumping to the clip's end, preventing a
+second fall when get-up completes. Play resets fixed/released state for pooled actors.
+SkeletonFeet offsets model and hand attachments by recoil lift; persistent lock brackets were
+removed. The preview workflow captures charge, variants, fall and recovery in one bounded launch.
 
 ## Blocks with pictures (`BlockPatterns`, `BlockAtlas`, the block shader)
 

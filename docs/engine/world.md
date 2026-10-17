@@ -22,33 +22,26 @@ There is one world, procedural, made of five biomes that always blend into each 
 
 Until 15 October 2026 (and still on `KayKit`) the land was layered: square tiles of 2 m, each flat at a multiple of 0.5 m with vertical walls between, finer (1 m, 0.5 m) along the shores so the waterline was less square (`TileAt`, `Layer`, `InsideTile`, mirrored by the shader's `fineTile`), and levelled under the rock spires (`Levelled`).
 
-## Procedural temple destinations (17 October 2026)
+## Procedural trail clearings (17 October 2026)
 
-The village test has been removed from `WorldScene`: no houses, street, village flattening,
-village renderer or Quaternius texture atlas is created. The generic village helpers/assets remain
-inactive. `AncientWorld` instead lays seeded trails with temple destinations throughout the world.
-Its introductory trail starts 4 m ahead of spawn; further regions are independent 768 m cells,
-80% eligible, with up to four dry starts tried in their central 16%. Each uses `Trail.Lay` and
-retains a destination after at least 55 points (82 m), trimming only the unused tail and forks
-that would rejoin beyond it (`Trail.EndAt`). Routes and clearings stay inside their region, and
-regional routes avoid the introductory route's bounding box. Unusable regions stay empty.
+The user had the temple ruins removed. `AncientWorld` retains seeded trails and empty clearings;
+its sites contain no architecture pieces. `WorldScene` no longer creates a StructureRenderer,
+stone atlas, ruins mesh, shadow/draw pass or nearby-geometry refresh. Architecture is cleared
+and stays empty: no invisible platforms or walls remain. Generic architecture helpers/assets
+are retained inactive, as are the village helpers (the village test is still removed).
 
-A destination needs dry land over its 28 m clearing (water +1.5 m, rise at most 6 m). The temple
-stands on a 15 m flat core blending back by 28 m, computed from the raw land before authored
-terrain deltas (`NaturalHeight`); sculpting still changes it, without moving its seeded identity.
-`Capture`/`CaptureBase` retain the same immutable procedural world. A raw terrain snapshot owned
-by `AncientWorld` prevents recursive generation. Regions use a concurrent cache of `Lazy` results;
-each is computed once regardless of worker order, never from edited terrain or a random stream.
+The introductory trail starts 4 m ahead of spawn; regional trails use independent 768 m cells,
+80% eligible, up to four dry starts in their central 16%. A destination follows at least 55 points
+(82 m), trimming unused tails/forks with `Trail.EndAt`. Routes and clearings stay inside their
+region and regional routes avoid the introductory route's bounds. Unusable regions stay empty.
 
-Temples are roofless ruins assembled from generic `Piece`s: a stepped stone platform, ten varied
-fluted columns, a surviving entrance lintel, broken sanctuary walls, a bronze-topped altar and
-fallen column drums. Two orientations and seeded column heights vary the remains. `MapPaths`
-composes regional/introductory wear, bare soil and verge with authored paths; tree clearance
-extends to 33 m, grass/flowers/stones are excluded within 13.5 m and the surrounding clearing's
-grass fades from 18% height at 16 m to full height at 28 m. Authored objects remain deliberate.
-`WorldScene` refreshes nearby temple geometry/collision only after 64 m of travel and only if
-the set within 550 m changed. `Structures` handles walls, columns and walkable platforms for the
-player, debris and skeletons; meshes and collision outside this range are released. See rendering.md.
+Destinations require dry land across the 28 m clearing (water +1.5 m, rise at most 6 m). The
+15 m flat core blends back by 28 m, computed from unmodified land before authored terrain deltas.
+Sculpting still changes it without moving its seeded identity. `Capture`/`CaptureBase` retain
+the immutable procedural world; an owned raw snapshot prevents recursive generation. A concurrent
+cache of Lazy results builds each region once regardless of worker order. `MapPaths` composes
+introductory/regional wear and verges with authored paths. Tree clearance extends to 33 m; the
+central 13.5 m stays free of tall vegetation/stones and the verge returns to full height at 28 m.
 
 ## Colour families (`GroundMaterials.Biome`)
 

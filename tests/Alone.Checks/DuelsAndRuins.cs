@@ -14,7 +14,7 @@ static partial class Checks
             var world = new AncientWorld(terrain, spawn, seed);
             var copy = new AncientWorld(terrain, spawn, seed);
             terrain.Antiquities = world;
-            Require(world.First is not null, $"seme {seed}: il sentiero iniziale non arriva a un tempio");
+            Require(world.First is not null, $"seme {seed}: il sentiero iniziale non arriva a una radura");
             Require(world.First!.Center == copy.First!.Center, "destinazione iniziale non deterministica");
             var sites = new List<AncientWorld.Site> { world.First };
             for (int z = -2; z <= 2; z++)
@@ -46,15 +46,11 @@ static partial class Checks
                 Require(paths.ClearTree(site.Center.X + 22f, site.Center.Y) && world.Covers(site.Center.X, site.Center.Y), "alberi o erba dentro il tempio");
                 Require(paths.Verge(site.Center.X + 17f, site.Center.Y) < 0.3f, "erba alta nella radura");
                 Near(terrain.Height(site.Center.X, site.Center.Y), site.Ground.Level, 0.001f, "basamento su terreno non piano");
-                Require(site.Pieces.Count >= 30 && site.Pieces.Any(p => p.Kind == PieceKind.Drum && p.Axis == 1)
-                    && site.Pieces.Any(p => p.Kind == PieceKind.Drum && p.Axis != 1), "mancano colonne erette o spezzate");
+                Require(site.Pieces.Count == 0, "le rovine rimosse sono ancora generate");
                 var architecture = new Structures(); architecture.Add(site.Pieces);
                 var ground = new Ground(terrain, new Blocks(terrain), architecture);
-                Near(ground.Height(site.Center.X, site.Center.Y, site.Ground.Level + 0.6f), site.Ground.Level + 0.5f, 0.001f, "non si cammina sul basamento");
-                var column = site.Pieces.First(p => p.Kind == PieceKind.Drum && p.Axis == 1);
-                var p3 = column.A + new Vector3(0.1f, 0f, 0f); var velocity = Vector3.Zero;
-                architecture.ResolveCollision(ref p3, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
-                Require(Vector2.Distance(new(p3.X, p3.Z), new(column.A.X, column.A.Z)) > 0.5f, "si attraversa una colonna");
+                Near(ground.Height(site.Center.X, site.Center.Y, site.Ground.Level + 0.6f), site.Ground.Level, 0.001f,
+                    "piattaforma invisibile rimasta nella radura");
                 Require(world.Near(site.Center, 10f).Contains(site), "il tempio non viene caricato quando ci si avvicina");
             }
             // Concurrent readers share completed immutable regions; editing does not change identity.
@@ -72,7 +68,7 @@ static partial class Checks
             flatten.Sculpt(terrain, chosen.Center, new(8f, 0f, 20f), TerrainBrush.Flatten, 1f, chosen.Ground.Level + 2f);
             terrain.SetEdits(flatten.Snapshot.Terrain);
             Near(terrain.Height(chosen.Center.X, chosen.Center.Y), chosen.Ground.Level + 2f, 0.005f, "Spiana ignora la quota visibile della radura");
-            Console.WriteLine($"        seme {seed}: {sites.Count} templi verificati; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}, quota {world.First.Ground.Level:0.0}");
+            Console.WriteLine($"        seme {seed}: {sites.Count} radure senza rovine verificate; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}, quota {world.First.Ground.Level:0.0}");
         }
     }
 
@@ -80,47 +76,65 @@ static partial class Checks
     {
         foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.05f, 0.1f })
         {
-            var swing = new SwordSwing(); int starts = 0, hits = 0;
-            float impact = -1f, finished = -1f;
+            var swing = new SwordSwing();
             for (float t = 0; t < 2f; t += dt)
             {
+                swing.Update(dt, true, false, true);
+                Require(!swing.Started && !swing.Landed && !swing.Active, "tenere premuto sferra colpi anziche' caricare");
+            }
+            Require(swing.Charging && swing.Charge == 1f, "carica non limitata al 100%");
+            swing.Update(dt, false, false, true);
+            Require(swing.Started && swing.Heavy && swing.Cut == SwordCut.Overhead && !swing.Charging, "rilascio non sferra il colpo forte");
+            Near(swing.Damage, 3f, 0.001f, "forza massima senza danno maggiore");
+            int impacts = 0; float impact = -1f, finished = -1f;
+            for (float t = dt; t < 2f; t += dt)
+            {
                 bool was = swing.Active;
-                swing.Update(dt, held: true, pressed: false, enabled: true);
-                if (swing.Started) starts++;
-                if (swing.Landed) { hits++; impact = t; }
+                swing.Update(dt, false, false, true);
+                if (swing.Landed) { impacts++; impact = t; }
                 if (was && !swing.Active) finished = t;
             }
-            Require(starts == 1 && hits == 1, $"mouse tenuto: {starts} fendenti e {hits} impatti a dt={dt}");
-            Require(impact >= SwordSwing.ImpactAt - 0.001f && impact <= SwordSwing.ImpactAt + dt + 0.001f, "impatto anticipato o ritardato");
-            Require(finished >= SwordSwing.Seconds - 0.001f && finished <= SwordSwing.Seconds + dt + 0.001f, "fendente tagliato o accelerato");
+            Require(impacts == 1, "colpo caricato perso o duplicato");
+            Require(impact >= swing.ImpactSeconds - 0.001f && impact <= swing.ImpactSeconds + dt + 0.001f, "impatto fuori dal fendente");
+            Require(finished >= swing.Duration - 0.001f && finished <= swing.Duration + dt + 0.001f, "fendente tagliato o accelerato");
         }
         var slash = new SwordSwing();
-        slash.Update(0.01f, false, true, true); // a click released between updates
-        Require(slash.Started, "clic breve perso fra due fotogrammi");
+        slash.Update(0.01f, false, true, true);
+        Require(slash.Started && slash.Power == 0f, "clic breve perso fra fotogrammi");
         for (int i = 0; i < 70; i++) slash.Update(0.01f, false, true, true);
-        Require(slash.Active && !slash.Started, "i clic rapidi riavviano il fendente");
+        Require(slash.Active && !slash.Started, "clic rapidi riavviano il colpo");
         slash.Update(0.3f, false, true, true);
-        Require(!slash.Active && !slash.Started && !slash.Landed, "clic accodato nel fotogramma finale o impatto duplicato");
-        slash.Update(0.1f, false, false, true);
-        Require(!slash.Active && !slash.Landed, "fendente nascosto in coda dopo il rilascio");
-        slash.Update(0.01f, false, true, true); Require(slash.Started, "nuovo clic dopo il recupero ignorato");
+        Require(!slash.Active && !slash.Started && !slash.Landed && !slash.Charging, "clic accodato nel fotogramma finale");
         slash.Update(0.1f, true, false, false);
         slash.Update(0.1f, true, false, true);
-        Require(!slash.Active, "ritorno da menu/cambio arma attacca con mouse gia' premuto");
+        Require(!slash.Active && !slash.Charging, "menu/cambio arma crea una carica dal mouse gia' premuto");
         slash.Update(0.01f, false, false, true);
-        slash.Update(0.01f, true, false, true); Require(slash.Started, "rilasciare e premere non permette un nuovo colpo");
-        slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "fotogramma lungo perde l'unico impatto");
-        slash.Update(2f, false, false, true); Require(!slash.Landed, "impatto duplicato dopo il recupero");
-
-        var spam = new SwordSwing(); var times = new List<float>();
+        slash.Update(0.01f, true, false, true);
+        Require(slash.Charging && !slash.Started, "nuova pressione non avvia carica");
+        slash.Update(0.55f, true, false, true);
+        Near(slash.Charge, 0.5f, 0.001f, "barra non proporzionale alla pressione");
+        slash.Update(0f, false, false, true);
+        Near(slash.Damage, 2f, 0.001f, "carica parziale non proporzionale");
+        Require(!slash.Heavy, "mezza carica diventa un colpo massimo");
+        slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "fotogramma lungo perde impatto");
+        slash.Update(2f, false, false, true); Require(!slash.Landed, "impatto ripetuto");
+        var variety = new SwordSwing(); var cuts = new HashSet<SwordCut>();
+        for (int i = 0; i < 9; i++)
+        {
+            variety.Update(0.01f, false, true, true); cuts.Add(variety.Cut);
+            Require(variety.Duration >= 0.85f && variety.ImpactSeconds < variety.Duration, "ritmo frenetico o impatto dopo la fine");
+            variety.Update(2f, false, false, true); Require(variety.Landed, "variante senza impatto");
+        }
+        Require(cuts.SetEquals(Enum.GetValues<SwordCut>()), "mancano fendenti laterali, diagonali o verticali");
+        var spam = new SwordSwing(); var times = new List<(float At, float Duration)>();
         for (int i = 0; i < 300; i++)
         {
             spam.Update(0.01f, false, i % 5 == 0, true);
-            if (spam.Started) times.Add(i * 0.01f);
+            if (spam.Started) times.Add((i * 0.01f, spam.Duration));
         }
-        Require(times.Count is >= 3 and <= 4, $"spam di 60 clic in 3 s genera {times.Count} fendenti");
-        for (int i = 1; i < times.Count; i++) Require(times[i] - times[i - 1] >= SwordSwing.Seconds - 0.001f, "fendenti sovrapposti");
-        Console.WriteLine($"        60 clic/3 s: {times.Count} fendenti completi; durata {SwordSwing.Seconds:0.00} s, impatto {SwordSwing.ImpactAt:0.00} s");
+        Require(times.Count is >= 3 and <= 4, $"60 clic/3 s producono {times.Count} colpi");
+        for (int i = 1; i < times.Count; i++) Require(times[i].At - times[i - 1].At >= times[i - 1].Duration - 0.001f, "colpi sovrapposti");
+        Console.WriteLine($"        carica 0-100%, rilascio e 3 varianti; 60 clic/3 s: {times.Count} gesti completi; 144/60/20/10 Hz");
     }
 
     public static void ContactCombatRules()
@@ -154,7 +168,7 @@ static partial class Checks
         var before = s.Position;
         Require(skeletons.Strike(player, 0f, 2.3f) && s.Health == hp - 1f && s.State == Skeletons.State.Staggered, "il fendente viene parato o ignorato");
         skeletons.Update(player, true, true, 0.25f);
-        Require(s.Position.X > before.X + 1.5f && s.Lift > 0.6f && s.Hits == 1, "manca il forte contraccolpo in volo");
+        Require(s.Position.X > before.X + 0.4f && s.Lift == 0f && s.Hits == 1, "il colpo leggero non arretra a terra");
         for (int hit = 1; hit < 10; hit++)
         {
             s.Position = player + Vector3.UnitX;
@@ -171,7 +185,7 @@ static partial class Checks
         for (int i = 0; i < 1500; i++)
         {
             float t = i * 0.01f;
-            slash.Update(0.01f, false, i % 90 == 0, true);
+            slash.Update(0.01f, false, i % 110 == 0, true);
             if (slash.Landed && skeletons.ActiveFighter is { } target)
             {
                 float heading = MathF.Atan2(target.Position.Z - player.Z, target.Position.X - player.X);
@@ -188,9 +202,38 @@ static partial class Checks
                 if (t > 2f) Require(Vector2.Distance(new(waiting.Position.X, waiting.Position.Z), spawn) > 2.4f, "gli altri invadono lo scontro");
         }
         Require(enemies.Any(e => !e.Alive) && landed >= 10, "clic normali non abbattono uno scheletro che si avvicina");
+        Require(contacts * Skeletons.BlowDamage < Vitals.Max, "clic separati a ritmo normale uccidono il giocatore prima del nemico");
         Require(enemies.Count(e => e.Touches > 0) >= 2 || enemies.Count(e => e.Hits > 0) >= 2, "dopo il primo non arriva il prossimo");
         Console.WriteLine($"        15 s di clic separati: {landed} impatti, {contacts} contatti dannosi; uno scheletro abbattuto");
         skeletons.Clear(); Require(skeletons.ActiveFighter is null, "Clear lascia uno scheletro attivo");
+    }
+
+    public static void ChargedCombatSequence()
+    {
+        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
+        var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
+        using var trees = new TreeField(terrain, 1337);
+        var skeletons = new Skeletons(terrain, new Ground(terrain, new Blocks(terrain)), trees, 1337) { Rising = false };
+        var enemy = skeletons.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX, spawn);
+        enemy.State = Skeletons.State.Chasing;
+        var sword = new SwordSwing(); int impacts = 0; bool down = false, up = false, resumed = false;
+        float heading = 0f, health = Vitals.Max, peak = 0f;
+        for (int i = 0; i < 500; i++)
+        {
+            sword.Update(0.01f, i < 120, i == 0, true);
+            if (sword.Started && skeletons.AssistTarget(player) is { } foe)
+                heading = MathF.Atan2(foe.Position.Z - player.Z, foe.Position.X - player.X);
+            if (sword.Landed && skeletons.Strike(player, heading, 2.3f, sword.Damage, sword.Power)) impacts++;
+            health -= skeletons.Update(player, true, true, 0.01f);
+            down |= enemy.State == Skeletons.State.KnockedDown;
+            up |= enemy.State == Skeletons.State.GettingUp;
+            resumed |= up && enemy.State is Skeletons.State.Chasing or Skeletons.State.Attacking;
+            peak = MathF.Max(peak, enemy.Lift);
+        }
+        Require(impacts == 1 && enemy.Health == 7f && enemy.Alive, "pressione lunga non infligge un unico colpo potente");
+        Require(down && up && resumed && peak > 0.6f, "carica reale non produce volo, caduta e rialzata");
+        Require(health > 0f, "caricare un fendente e' impossibile prima di morire");
+        Console.WriteLine($"        pressione 1.2 s: un impatto da 3 danni, caduta e rialzata; salute giocatore {health:0}");
     }
 
     public static void SkeletonLockAndRecoil()
@@ -207,22 +250,19 @@ static partial class Checks
             s.State = Skeletons.State.Chasing; return s;
         }
         var behind = At(-2f);
-        Require(skeletons.LockTarget(player, null) == behind, "nemico alle spalle non agganciato");
+        Require(skeletons.AssistTarget(player) == behind, "aiuto al fendente non trova il nemico vicino alle spalle");
         var closer = At(1f);
-        Require(skeletons.LockTarget(player, behind) == behind, "aggancio cambia continuamente nemico");
+        Require(skeletons.AssistTarget(player) == closer, "aiuto conserva un vecchio aggancio");
         behind.Position = player - Vector3.UnitX * 5f;
-        Require(skeletons.LockTarget(player, behind) == behind, "contraccolpo libera l'aggancio");
-        behind.Position = player - Vector3.UnitX * 6f;
-        Require(skeletons.LockTarget(player, behind) == closer, "aggancio non passa al prossimo quando ci si allontana");
-        closer.Health = 0f; closer.State = Skeletons.State.Dying;
-        Require(skeletons.LockTarget(player, closer) is null, "agganciato uno scheletro morto o troppo lontano");
+        closer.State = Skeletons.State.Dying;
+        Require(skeletons.AssistTarget(player) is null, "aiuto trattiene un nemico lontano o morto");
         behind.Position = player + Vector3.UnitY * 10f;
-        Require(skeletons.LockTarget(player, null) is null, "aggancio fra piani diversi");
+        Require(skeletons.AssistTarget(player) is null, "aiuto fra piani diversi");
         skeletons.Clear();
         foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.1f, 0.3f, 1f })
         {
             var s = At(1.2f); var start = s.Position;
-            Require(skeletons.Strike(player, 0f, 2.3f), "manca colpo di prova");
+            Require(skeletons.Strike(player, 0f, 2.3f, power: 1f), "manca colpo di prova");
             Require(s.Position == start, "contraccolpo teletrasporta anziche' animare il volo");
             for (float t = 0; t < Skeletons.RecoilSeconds;)
             {
@@ -239,9 +279,24 @@ static partial class Checks
             0f, 0f, 0, new(Stone.Ashlar), new(Stone.Ashlar));
         architecture.Add([wall]);
         var blocked = At(1.2f);
-        skeletons.Strike(player, 0f, 2.3f, Skeletons.Health);
+        skeletons.Strike(player, 0f, 2.3f, Skeletons.Health, 1f);
         skeletons.Update(player, true, true, 0.5f);
         Require(!blocked.Alive && blocked.Position.X < player.X + 1.7f, "colpo mortale attraversa il muro");
+        skeletons.Clear(); architecture.Clear();
+        var fallen = At(1f);
+        skeletons.Strike(player, 0f, 2.3f, 3f, 1f);
+        Require(fallen.State == Skeletons.State.KnockedDown && fallen.Health == 7f, "colpo forte non abbatte lo scheletro vivo");
+        bool lay = false, rose = false, chased = false;
+        for (int i = 0; i < 260; i++)
+        {
+            var state = fallen.State;
+            float hurtWhileDown = skeletons.Update(player, true, true, 0.01f);
+            if (state is Skeletons.State.KnockedDown or Skeletons.State.GettingUp) Near(hurtWhileDown, 0f, 0.001f, "scheletro a terra attacca");
+            lay |= fallen.State == Skeletons.State.KnockedDown && fallen.FallPose >= Skeletons.FallSeconds - 0.001f;
+            rose |= fallen.State == Skeletons.State.GettingUp && fallen.FallPose < 0.4f;
+            chased |= rose && fallen.State == Skeletons.State.Chasing;
+        }
+        Require(lay && rose && chased && fallen.Alive, "manca caduta supina, rialzata o ripresa inseguimento");
         skeletons.Clear();
         var attack = At(0.7f);
         skeletons.Update(player, true, true, 0.01f);
@@ -252,6 +307,6 @@ static partial class Checks
         skeletons.Update(player, true, true, 0.01f);
         skeletons.Strike(player, 0f, 2.3f);
         Near(skeletons.Update(player, true, true, 0.4f), 0f, 0.001f, "attacco interrotto infligge danno invisibile");
-        Console.WriteLine("        aggancio a 360 gradi stabile fino a 5.5 m; volo 2.4 m in 0.5 s a 144/60/10 Hz e fotogrammi lunghi; muro e interruzione verificati");
+        Console.WriteLine("        aiuto al solo fendente entro 2.7 m; leggero arretra, forte cade e si rialza; volo 2.4 m, muro e interruzione verificati");
     }
 }

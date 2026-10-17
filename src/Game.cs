@@ -450,7 +450,7 @@ public sealed partial class Game : IDisposable
 
     private void Respawn(bool afterDeath = false)
     {
-        _swordTarget = null; _swordSwing.Reset(held: true); _swordPressed = false;
+        _swordSwing.Reset(held: true); _swordPressed = false;
         if (_cat is not null) _cat.CancelStrike();
         var spawn = SpawnAt ?? _scene.Spawn;
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
@@ -647,7 +647,6 @@ public sealed partial class Game : IDisposable
 
         var move = Vector2.Zero;
         bool playing = _mouseCaptured && IntroOver && !_menu.Open; // nothing answers the player during the opening or in the menu
-        UpdateSwordLock(dt, playing);
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -718,13 +717,13 @@ public sealed partial class Game : IDisposable
         bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
         // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
         // (With the sword, a skeleton near comes first.)
-        Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? SwordFoe() ?? _hands.AimedTree(HandsNow(playing))
+        Vector3? trunk = swinging && _carried.Held != Weapon.Sword && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing))
             ?? (_aimedBlock is { } ahead && new Vector2(ahead.Point.X - _player.Position.X, ahead.Point.Z - _player.Position.Z).Length() > 0.4f ? ahead.Block.Center : null) : null;
-        if (_swordSwing.Active)
+        if (_swordSwing.Active && !_swordSwing.Impacted)
         {
             _catHeading += MathF.IEEERemainder(_swordHeading - _catHeading, MathF.Tau) * (1f - MathF.Exp(-20f * dt));
         }
-        else if ((_swordTarget?.Position ?? trunk) is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
+        else if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-18f * dt));
@@ -734,7 +733,7 @@ public sealed partial class Game : IDisposable
             float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
         }
-        else if (swinging)
+        else if (swinging && _carried.Held != Weapon.Sword)
         {
             // Standing to strike at nothing in particular, it turns to where the player looks.
             float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
@@ -945,10 +944,13 @@ public sealed partial class Game : IDisposable
         else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
     }
 
-    // One full forward slash, including preparation and return. Same duration through the eyes.
-    // This clip crosses the target at 40%: line up damage with the blade, after a visible wind-up.
-    private static readonly SkinnedAnimalRenderer.Blow[] SwordBlow =
-        [new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, SwordSwing.Seconds)];
+    // Full gestures, including preparation and return, with impact clocks in SwordSwing.
+    private static readonly SkinnedAnimalRenderer.Blow[][] SwordBlows =
+    [
+        [new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, SwordSwing.Seconds)],
+        [new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3666667f, 1f)],
+        [new("Melee_1H_Attack_Chop", 0f, 1.0666667f, 1.05f)],
+    ];
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)
     private const float PickaxeSeconds = 0.7f; // (a blow of the pickaxe or the axe)
@@ -957,7 +959,6 @@ public sealed partial class Game : IDisposable
     private static readonly SkinnedAnimalRenderer.Blow[] AxeBlow = [new("Chopping", 0.75f, 0.42f, PickaxeSeconds, AxeLoop)];
     private const float AxeLoop = 1.3333f;
     private const float ToolLandsAt = 0.9f; // how far through a blow the point (or the blade) comes down
-    private const float SwordWorth = SwordSwing.Seconds / PickaxeSeconds;
     private BlockHit? _aimedBlock; // the block the next blow would land on
     private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
     private bool _strikeReaches; // (whether a blow would land on something: the cross is faint when not)
@@ -1189,7 +1190,6 @@ public sealed partial class Game : IDisposable
         if (!captured)
         {
             _swordSwing.Reset(held: true); _swordPressed = false;
-            _swordTarget = null;
             if (_cat is not null) _cat.CancelStrike();
         }
         _mouseCaptured = captured;

@@ -316,3 +316,33 @@ The graphical run did not automate player attacks or movement: player recoil and
 switching were checked headlessly, not claimed as hardware-input verification. CUA could not
 attach to this .NET window by either `Alone` or `dotnet`; framebuffer captures were used.
 Other platforms, seeds and subjective play feel remain unverified.
+
+## Charged varied strokes, soft aim and empty clearings (`Editor`, 17 October 2026)
+
+Debug/Release builds passed with no warnings/errors; all 36 headless checks passed. Sword tests
+cover hold/release, 0–100% saturation and proportional damage, three styles, cancelled/disabled
+input, short taps and one impact at 144/60/20/10 Hz. Sixty taps over 3 s gave three complete
+gestures without restarts or queued attacks. A 1.2 s hold through the real combat rules dealt
+one three-damage impact, produced flight, face-up knockdown, get-up and renewed chase, with the
+player still alive. Normal taps every 1.1 s over 15 s landed 14 hits, killed one foe and engaged
+the next, with four incoming hits (20 health remaining). Assistance reselects the nearest foe
+within 2.7 m on release only, with no retained target. Recoil/wall/long-frame and interrupted
+attack checks remain passing. Three seeds retained 19/18/17 trail clearings with zero pieces
+or invisible platforms; editor/terrain checks also pass.
+
+One Release Apple M1 launch used night, disabled saves/maps, sword in hand, no vsync,
+`ALONE_COMBAT_CHECK=preview`, `ALONE_SHOT_KEEP_OPEN=1`, and a one-hour process bound. It captured
+56 frames at 9.010–24.863 s in `/tmp/alone-charged-combat-000.png` through `-055.png`;
+log `/tmp/alone-charged-combat.log`. Frames 014/017/020/023 were inspected: empty clearing,
+FORZA 80% bar, heavy impact, skeleton lying on its back, and getting upright with weapon/shield.
+Native log: full-power overhead start 14.054 s, hit/KnockedDown 14.640, GettingUp 16.085,
+renewed enemy attack 17.501. Diagonal/horizontal/overhead player impacts matched renderer and
+logic progress at all logged landings. The idle/rapid-tap portion allowed normal death/revival;
+the finite preview then restored full health, three fresh foes and manual control in the same
+window. Further real input after the handoff was not automated or judged as a controlled test.
+
+During capture, 31 FPS samples had median 54, range 39–58. No matched baseline (single-launch
+rule), so no performance delta is claimed. No new shader/render pass was added; temple mesh,
+atlas allocation and its visible/shadow passes were removed. No build or second game instance
+was started after the interactive launch. Full hardware control, every first-person variant,
+other platforms and subjective play feel were not exhaustively verified.

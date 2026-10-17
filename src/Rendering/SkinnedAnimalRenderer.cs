@@ -501,6 +501,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private string? _wholeClip;
     private float _wholeTime, _wholeBlend;
     private bool _wholeHold;
+    private bool _wholeFixed, _wholeReleased;
     private const float WholeIn = 0.08f;
 
     /// <summary>
@@ -511,17 +512,27 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public void Play(string clip, bool hold = false)
     {
         if (!_clips.ContainsKey(clip)) return;
+        _wholeFixed = _wholeReleased = false;
         (_wholeClip, _wholeTime, _wholeHold) = (clip, 0f, hold);
     }
 
+    /// <summary>A whole-body pose at a simulation-owned clip time (fall, wait on back, get up).</summary>
+    public void PoseAt(string clip, float seconds)
+    {
+        if (!_clips.ContainsKey(clip)) return;
+        _wholeClip = clip; _wholeTime = Math.Clamp(seconds, 0f, Length(clip));
+        _wholeHold = _wholeFixed = true;
+        _wholeReleased = false;
+    }
+
     /// <summary>Whether a clip of the whole body (<see cref="Play"/>) is under way (or held).</summary>
-    public bool Playing => _wholeClip is not null && (_wholeHold || _wholeTime < Length(_wholeClip));
+    public bool Playing => _wholeClip is not null && !_wholeReleased && (_wholeHold || _wholeTime < Length(_wholeClip));
 
     /// <summary>Lets a reaction pose fade out when a new deliberate action takes over.</summary>
     public void ReleasePose()
     {
         if (_wholeClip is null) return;
-        _wholeHold = false; _wholeTime = Length(_wholeClip);
+        _wholeHold = false; _wholeFixed = _wholeReleased = true;
     }
 
     /// <summary>
@@ -596,8 +607,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (_gestureTime >= 0f && (_gestureTime += dt) >= GestureSeconds) _gestureTime = -1f;
         if (_wholeClip is not null)
         {
-            _wholeTime = MathF.Min(_wholeTime + dt, Length(_wholeClip));
-            bool on = _wholeHold || _wholeTime < Length(_wholeClip);
+            if (!_wholeFixed) _wholeTime = MathF.Min(_wholeTime + dt, Length(_wholeClip));
+            bool on = !_wholeReleased && (_wholeHold || _wholeTime < Length(_wholeClip));
             _wholeBlend = on ? MathF.Min(1f, _wholeBlend + dt / WholeIn) : MathF.Max(0f, _wholeBlend - dt / 0.2f);
             if (!on && _wholeBlend <= 0f) _wholeClip = null;
         }

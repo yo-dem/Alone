@@ -155,15 +155,32 @@ public sealed partial class Game
         // (Through the eyes a change does not shrink what is held nor swing it: it goes down out of sight, see HeldSway.)
         float size = _cat.UnitScale * FirstViewSize;
         float p = Stowing ? 0f : Math.Clamp(_cat.StrikeProgress, 0f, 1f);
+        if (held == _sword)
+        {
+            float hit = _swordSwing.ImpactSeconds / _swordSwing.Duration;
+            p = p < hit ? p / hit * 0.4f : 0.4f + (p - hit) / (1f - hit) * 0.6f;
+        }
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
         float low = held == _axe ? FirstViewLowAxe : held == _sword ? FirstViewLowSword : FirstViewLow;
         if (held == _sword) size *= FirstViewSword;
         var lean = held == _sword ? Matrix4x4.CreateRotationX(-SwordLeanAhead) * Matrix4x4.CreateRotationZ(-SwordLeanOut)
             : held == _axe ? Matrix4x4.CreateRotationZ(-AxeLeanOut) * Matrix4x4.CreateRotationX(-AxeLeanDown) : Matrix4x4.Identity;
         var offset = new Vector3((held == _sword ? FirstViewSwordAside : 0.56f) - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
+        float down = 80f, across = 20f, yaw = 0f;
+        if (held == _sword && _swordSwing.Cut == SwordCut.Horizontal)
+        {
+            down = 25f; across = 65f; yaw = -45f * f1;
+            offset.X -= 0.25f * f1;
+        }
+        else if (held == _sword && _swordSwing.Cut == SwordCut.Overhead)
+        {
+            down = 110f; across = 5f;
+            offset.X += 0.2f * f1;
+            offset.Y += 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau);
+        }
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
-            * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
+            * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-down * deg * f1) * Matrix4x4.CreateRotationZ(-across * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f + yaw) * deg)
             * lean * Matrix4x4.CreateTranslation(offset + HeldSway) * _viewWorld;
     }
 

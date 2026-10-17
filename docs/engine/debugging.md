@@ -2,29 +2,25 @@
 
 ## Checks
 
-- `rovine` checks deterministic temple destinations and their editor integration.
-  `spada` checks one complete stroke per click/hold, rapid repeated taps, no hidden queue,
-  one impact at several frame rates, resets and long frames. `combattimento` checks immediate
-  contact-triggered sword animation, damage at its crossing versus distant/vertical targets,
-  cooldown, guaranteed forward sword hits,
-  recoil, ten-hit death, waiting enemies and the next enemy after a kill, with 15 s of actual
-  SwordSwing-driven pressure. `scheletri` retains woodland generation, patrol, separation,
-  health, loss-range and dawn coverage.
-  `aggancio` checks stable targets from any direction, distance/height/death release, 2.4 m recoil
-  at 144/60/10 Hz and long frames, landing, fatal-blow wall collision and interrupted/missed attacks.
+- `radure` checks deterministic trail destinations, empty architecture, no invisible platforms and
+  editor integration. `spada` checks charge saturation/proportionality, release, short taps,
+  three styles, discarded input during swings, resets and exactly one impact at 144/60/20/10 Hz.
+  `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers
+  nearest-target-only assistance, recoil/walls, fall/get-up and interrupted/missed attacks.
+  `carica` runs a held/released stroke through actual damage, flight, knockdown, recovery and chase.
+  `scheletri` retains woodland generation, separation, loss-range and dawn checks.
 
-`ALONE_COMBAT_START=1` is the interactive night/three-skeleton practice start (no scripted clicks).
-It logs locks, player/enemy strokes and damage; combine with `ALONE_HAND=sword`, disabled
-saves/maps and FPS logging. `ALONE_SHOT_KEEP_OPEN=1` finishes the bounded screenshot capture
-without closing the window, so graphical inspection and manual play share one launch. The PNG
-counter advances even for a single capture, so this flag never writes the same frame repeatedly.
+`ALONE_COMBAT_START=1` is an interactive night/three-skeleton start at the first empty clearing.
+Use `ALONE_HAND=sword`, saves/maps disabled and FPS logging. `ALONE_SHOT_KEEP_OPEN=1` captures
+a bounded frame sequence and then stops writing without closing that same game window.
 
-`ALONE_COMBAT_CHECK=1` starts at the first temple and summons one skeleton after the opening.
-After 2 s for the rise, it drives the normal sword handler with 3 s of rapid 70 ms taps, a 2.5 s hold starting at 4 s,
-then distinct clicks every 1.1 s in first person from 7 s. Use `ALONE_HAND=sword`, night,
-disabled saves/maps, a bounded screenshot sequence and `ALONE_FPS_LOG=1`. COMBAT logs each
-accepted start, impact (renderer progress and clock) and touch. This is scripted host/animation
-verification, not hardware mouse input. The rejected `ALONE_DUEL_CHECK` workflow is removed.
+`ALONE_COMBAT_CHECK=1` summons one skeleton after the opening, waits 2 s for its rise, then drives
+the normal handler: rapid taps for 3 s, a hold from 4–5.25 s, distinct taps every 2.5 s from 9 s,
+first person from 10–12 s. `ALONE_COMBAT_CHECK=preview` does the same but hands off at 14 s:
+input automation ends, health and position reset, three fresh skeletons appear and normal play
+continues. Enemy generation is restored. Logs include stroke style/power, renderer/impact clocks,
+unchanged camera yaw, down/get-up transitions, enemy attacks and damage. This is scripted host
+verification, not hardware mouse input. The discarded ALONE_DUEL_CHECK remains removed.
 
 - The eight `editor` headless checks exercise map composition, history/gestures, sculpting,
   path paint/erase, mixed-patch quotas, animal groups, disk round trips, asynchronous

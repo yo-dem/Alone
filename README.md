@@ -1,20 +1,17 @@
 # Alone
 
-## Sentieri, rovine e duelli
+## Sentieri e combattimento
 
-Le casette di prova sono state rimosse. Nel mondo procedurale trovi sentieri irregolari che
-conducono a radure con antichi templi in rovina: colonne spezzate, altari e resti di mura.
-La disposizione dipende dal seme e continua anche lontano dalla partenza.
+I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine sono state rimosse.
 
-Uno scheletro alla volta si avvicina e **attacca con la spada al contatto**: il danno arriva al
-passaggio della lama, con una pausa fra gli attacchi. **Un clic sinistro dà un fendente completo**:
-lo scheletro colpito viene scagliato indietro con un breve volo, e la sua salute diminuisce.
-Con la spada agganci automaticamente il nemico vicino, indicato da parentesi dorate sopra la testa;
-personaggio e visuale lo seguono finché resti vicino. I clic durante un fendente non lo riavviano
-e non accodano altri colpi; tenere premuto non produce una raffica.
+**Clic sinistro breve e rilascio**: un fendente, alternando tagli diagonali, laterali e dall'alto.
+**Tieni premuto**: la barra FORZA mostra la carica; **rilascia** per sferrare il colpo. I colpi
+forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
+I colpi leggeri lo fanno indietreggiare con reazioni diverse. Tenere premuto non produce raffiche.
 
-Non ci sono parate, schivate o combo. **Spazio** salta e il **destro** muove la visuale libera,
-anche vicino ai nemici. Il fendente ha lo stesso ritmo in prima e in terza persona.
+Il personaggio si gira verso uno scheletro abbastanza vicino solo quando sferri il fendente:
+nessun aggancio continuo, la telecamera e il movimento restano liberi. Gli scheletri attaccano
+uno alla volta con la spada. **Spazio** salta e il **destro** muove la visuale libera.
 
 ## Editor di mappa (branch Editor)
 

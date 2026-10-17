@@ -171,7 +171,6 @@ public sealed partial class WorldScene
             ShadowMap.SetInstanced(false);
             ShadowMap.SetCasterModel(Matrix4x4.Identity);
             BlockRenderer.Draw(new Frustum(ShadowMap.LightViewProjection));
-            if (On("ruins")) Ruins.Draw(new Frustum(ShadowMap.LightViewProjection));
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
             Stones.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
@@ -273,13 +272,6 @@ public sealed partial class WorldScene
         BlockAtlas.Bind();
         BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         BlockRenderer.Draw(inView);
-        if (On("ruins"))
-        {
-            Ruins.Bind();
-            BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
-            Ruins.Draw(inView);
-            BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
-        }
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uModel", Matrix4x4.Identity);
 

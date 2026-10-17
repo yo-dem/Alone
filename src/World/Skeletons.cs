@@ -19,7 +19,7 @@ namespace Alone.World;
 public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
 {
     public enum Kind { Minion, Warrior, Rogue, Mage }
-    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, Fleeing, Vanishing, Dying, Gone }
+    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Fleeing, Vanishing, Dying, Gone }
 
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
@@ -27,7 +27,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5.5 with a tool, 7.5 empty-handed)
     public const float TouchRange = 0.8f, TouchInterval = 1.25f;
     public const float RecoilDistance = 2.4f, RecoilSeconds = 0.5f, RecoilHeight = 0.65f;
-    public const float LockRange = 3.5f, LockReleaseRange = 5.5f;
+    public const float AssistRange = 2.7f;
+    public const float FallSeconds = 0.8f, DownSeconds = 0.65f, GetUpSeconds = 0.9f;
     private const float HitPause = 0.95f;
     private const float Apart = 1.6f;                    // (metres they keep between them: they used to crowd)
     private const float PaceLeast = 0.8f, PaceMost = 1.2f; // (each its own pace, against the speeds above)
@@ -56,9 +57,11 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         public float StateTime;
         public int Touches, Hits, Attacks;
         /// <summary>Visual hop during knockback; Position stays on the collision-tested ground.</summary>
-        public float Lift => RecoilLeft > 0f ? RecoilHeight * MathF.Sin(MathF.PI * RecoilLeft / RecoilSeconds) : 0f;
+        public float Lift => RecoilLeft > 0f ? RecoilLift * MathF.Sin(MathF.PI * RecoilLeft / RecoilSeconds) : 0f;
+        public float FallPose => State == State.GettingUp ? FallSeconds * (1f - Math.Clamp(StateTime / GetUpSeconds, 0f, 1f))
+            : MathF.Min(FallSeconds, FallFrom + StateTime);
         internal float Pace = 1f, ContactRest;
-        internal float RecoilLeft;
+        internal float RecoilLeft, RecoilTravel, RecoilLift, FallFrom;
         internal Vector2 RecoilDirection;
         internal bool SwingHit;
         internal Vector2 Wander;
@@ -98,7 +101,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         _dark = night ? _dark + dt : 0f;
         _touchRest = MathF.Max(0f, _touchRest - dt);
         if (!night || !playerHere || _attacker is { } current && (!current.Alive
-            || current.State is not (State.Chasing or State.Attacking or State.Staggered)
+            || current.State is not (State.Chasing or State.Attacking or State.Staggered or State.KnockedDown or State.GettingUp)
             || Vector2.Distance(new(current.Position.X, current.Position.Z), to) > LoseRange)) ReleaseTurn();
         if (_attacker is null && night && playerHere)
             _attacker = _all.Where(s => s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
@@ -181,6 +184,12 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     Face(s, to, dt);
                     if (s.StateTime >= StaggerSeconds) Enter(s, State.Chasing);
                     break;
+                case State.KnockedDown:
+                    if (s.StateTime >= FallSeconds - s.FallFrom + DownSeconds) Enter(s, State.GettingUp);
+                    break;
+                case State.GettingUp:
+                    if (s.StateTime >= GetUpSeconds) Enter(s, night ? State.Chasing : State.Fleeing);
+                    break;
                 case State.Fleeing:
                     if (s.RecoilLeft > 0f) break;
                     if (Vector2.Distance(at, s.Home) < 1.5f) Enter(s, State.Vanishing);
@@ -251,7 +260,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float before = s.RecoilLeft / RecoilSeconds;
         s.RecoilLeft = MathF.Max(0f, s.RecoilLeft - dt);
         float after = s.RecoilLeft / RecoilSeconds;
-        var travel = s.RecoilDirection * (RecoilDistance * (before * before - after * after));
+        var travel = s.RecoilDirection * (s.RecoilTravel * (before * before - after * after));
         int steps = Math.Max(1, (int)MathF.Ceiling(travel.Length() / 0.12f));
         for (int i = 0; i < steps; i++)
         {
@@ -319,7 +328,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     /// One sword impact: the nearest living skeleton in the forward arc takes one hit and recoils.
     /// No guards, random evasion, bonuses or timing-dependent immunity.
     /// </summary>
-    public bool Strike(Vector3 from, float facing, float reach, float damage = 1f)
+    public bool Strike(Vector3 from, float facing, float reach, float damage = 1f, float power = 0f)
     {
         var ahead = new Vector2(MathF.Cos(facing), MathF.Sin(facing));
         Skeleton? struck = null;
@@ -335,26 +344,30 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         if (struck is null) return false;
         struck.Health -= damage;
         struck.Hits++;
+        power = Math.Clamp(power, 0f, 1f);
+        bool heavy = power >= SwordSwing.HeavyAt;
+        float fallFrom = struck.State is State.KnockedDown or State.GettingUp ? struck.FallPose : 0f;
         var back = new Vector2(struck.Position.X - from.X, struck.Position.Z - from.Z);
-        struck.RecoilDirection = back.LengthSquared() > 1e-4f ? Vector2.Normalize(back) : ahead;
+        var away = back.LengthSquared() > 1e-4f ? Vector2.Normalize(back) : ahead;
+        // Small alternating sideways recoils, with charged blows thrown straight back.
+        float aside = heavy ? 0f : struck.Hits % 2 == 0 ? 0.12f : -0.12f;
+        struck.RecoilDirection = Vector2.Normalize(away + new Vector2(-away.Y, away.X) * aside);
         struck.RecoilLeft = RecoilSeconds;
-        if (struck.Health <= 0f) Enter(struck, State.Dying);
-        else if (struck.State != State.Fleeing) Enter(struck, State.Staggered);
+        struck.RecoilTravel = float.Lerp(0.6f, RecoilDistance, power);
+        struck.RecoilLift = heavy ? RecoilHeight : 0f;
+        if (struck.Health <= 0f) { struck.FallFrom = fallFrom; Enter(struck, State.Dying); }
+        else if (heavy)
+        {
+            struck.FallFrom = fallFrom;
+            Enter(struck, State.KnockedDown);
+        }
+        else if (struck.State is not (State.Fleeing or State.KnockedDown or State.GettingUp)) Enter(struck, State.Staggered);
         struck.ContactRest = HitPause;
         return true;
     }
 
-    /// <summary>Automatically acquire a nearby foe from any direction; keep it through knockback.</summary>
-    public Skeleton? LockTarget(Vector3 at, Skeleton? current)
-    {
-        bool Valid(Skeleton s, float range) => _all.Contains(s) && s.Alive
-            && s.State is State.Idle or State.Chasing or State.Attacking or State.Staggered
-            && MathF.Abs(s.Position.Y - at.Y) < 1.7f
-            && Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), new(at.X, at.Z)) <= range * range;
-        if (current is not null && Valid(current, LockReleaseRange)) return current;
-        return _all.Where(s => Valid(s, LockRange))
-            .MinBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), new(at.X, at.Z)));
-    }
+    /// <summary>One-shot direction assistance, queried only when the player releases a stroke.</summary>
+    public Skeleton? AssistTarget(Vector3 at) => Nearest(at, AssistRange);
 
     /// <summary>The nearest skeleton that can be struck within <paramref name="reach"/> of <paramref name="at"/> (the sword turns to it), or none.</summary>
     public Skeleton? Nearest(Vector3 at, float reach)

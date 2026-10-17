@@ -2,33 +2,35 @@
 
 How the game is driven and what the player can do. Paragraphs are dense on purpose: search for the name you need.
 
-## Simple contact combat (17 October 2026, after rejecting duels)
+## Charged sword strokes (17 October 2026)
 
-The user rejected parry/dodge/combo combat as too complex and the sword as frantic. All sword
-input now goes through `SwordSwing`/`Game.UpdateSword`, regardless of nearby enemies or view:
-one distinct press starts one full diagonal slice (0.85 s), landing once at 0.34 s. The complete
-1 s KayKit clip is played, including preparation and return. No cancellation/restart on a
-second click, queued combo, held-button loop, first-person speed multiplier or automatic lunge.
-MouseDown retains taps released between update frames, polling also detects a fresh press;
-presses during a running slash are discarded. Menu, focus loss, eating and weapon changes reset
-this state without manufacturing a new press from an already held button.
+The user rejected persistent lock-on: proximity must not capture the body or camera. Sword
+input goes through `SwordSwing`/`Game.UpdateSword`: hold left mouse to charge (1.1 s to 100%),
+release for one complete stroke. A short tap released between frames still strikes. The FORZA
+bar appears only during charging, fills proportionally and caps at 100%. Damage rises continuously
+from 1 to 3; at 65% charge a blow knocks down. Holding at full charge does not auto-fire; presses
+during a stroke are discarded, without a queue or restarts. Menus, focus loss, eating, respawn
+and weapon changes cancel charging/attacking and suppress an already held mouse button.
 
-The animation and impact clock advance in the same update order, so reaching a skeleton applies
-one hit while the blade crosses, then its `Hit_A` and 2.4 m airborne recoil show contact. Taking touch
-damage only uses the ordinary health flash; it never replaces/cancels the player's visible slash.
-With the sword in hand, a nearby opponent is automatically locked from any direction (3.5 m
-acquisition, 5.5 m release). The body faces it and camera yaw smoothly follows unless right mouse
-free-look is held; sword direction tracks it through the stroke. Gold brackets around its health
-bar show the lock, including at full health. Moving away, changing weapon, swimming/flying,
-death, focus loss and menus release it. Movement is ordinary WASD, Space always jumps and
-right mouse always free-looks. The rejected
-SwordDuel, guard/dodge poses and combat displacement/speed modifiers were removed. Mining/eating
-retain their existing input; a sword stroke on a tree retains damage per elapsed swing duration.
+Light strokes cycle diagonal (0.85 s, impact 0.34 s), horizontal (1 s, impact 0.2 s) and overhead
+(1.05 s, impact 0.58 s), including preparation and return. Charged heavy strokes use overhead.
+Renderer and impact clocks share update order; first person remaps its gesture to each impact
+and varies its sideways/downward movement. Mining/eating keep their controls; sword strokes on
+world objects retain duration-based mining worth.
 
-`ALONE_COMBAT_START=1` is an interactive practice start: night (21:36), the first temple clearing,
-and three sword-wielding skeletons 3–6 m ahead after the opening. It does not automate player
-input. Normal starts retain their saved/world settings. Use `ALONE_SAVE=none ALONE_MAP=none`
-to practice without writing player data; `ALONE_HAND=sword` selects the sword for that run.
+Only when a stroke is released does `Skeletons.AssistTarget` choose a foe within 2.7 m, in any
+direction, and set the stroke heading. The body turns during preparation, then movement takes
+priority again. No persistent target, camera yaw change, ongoing target tracking or lock brackets
+remain. WASD and mouse look stay free, Space jumps and right mouse free-looks. Light hits alternate
+Hit_A/Hit_B and small sideways/backward recoils on the ground. Heavy hits throw the skeleton back,
+lay it face up, wait, then reverse the fall pose to get up before chasing again (creatures.md).
+Incoming damage never replaces the player's slash. Parry/dodge/combo combat remains removed.
+
+`ALONE_COMBAT_START=1` starts practice at night (21:36), in the first empty trail clearing with
+three skeletons 3–6 m ahead after the opening. Normal starts retain saved/world settings.
+Use `ALONE_SAVE=none ALONE_MAP=none ALONE_HAND=sword` for a disposable practice run. The finite
+`ALONE_COMBAT_CHECK=preview` smoke sequence then hands the same window back to manual play,
+with full health and three fresh skeletons. No user input is automated after the handoff.
 
 
 ## The `TestPersona` branch (15 October 2026)

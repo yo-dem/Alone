@@ -44,41 +44,35 @@ Drawn with no renderer of their own: `Walkers.Collect` adds 21 cubes each to the
 
 Cows and giraffes (12 October 2026, the giraffes as a trial): herds of the same making as the pigs', `Pigs` with a `Pigs.Kind` (its `Salt` gives each kind its own squares and homes). `Pigs.Cow`: a herd in 45% of the 64 m squares (229 of 625 round the origin), 3 to 5 head, three grown (model scale 1.25 to 1.45, against the pigs' 0.56 to 0.62) and the rest calves (0.8 to 0.95), roaming 14 m from home and 5 m round the centre, in the tall grass too. `Pigs.Giraffe`: 12% of the squares (74 of 625), two or three together (1.7 to 1.95, young 1.2 to 1.4), also toward the desert (up to 0.75 of it). Models `animal-cow.glb` and `animal-giraffe.glb` of Kenney Cube Pets, drawn like the pigs (`Game.Herds`; the giraffe of that pack is a spotted cube like the rest, with no long neck). `ALONE_COWS=1` and `ALONE_GIRAFFES=1` put a herd of each a few metres ahead; `ALONE_HERDS_LOG=1` on the checks prints how many there are and where the nearest to the start live. The same day the user had cows and giraffes taken out again (the kinds, their models and debug variables are gone; commit `e5c8aef` has them) and asked for rabbits, and for chicks in place of the kraft rooster and his hens. `Pigs.Rabbit`: 60% of the squares (207 of 625), 2 to 5 together, two grown (scale 0.34 to 0.4) and the rest young (0.22 to 0.28), on open ground like the pigs, bolting when the player is within 3 m. `Pigs.Chick`: 70% of the squares (276), broods of 4 to 8 tiny ones (0.2 to 0.28) keeping within 2 m of one another. Models `animal-bunny.glb` and `animal-chick.glb`; `ALONE_RABBITS=1`, `ALONE_CHICKS=1` put a group of each beside the player. The chickens (`Chickens`, `ChickenRenderer`) are still built but no longer updated, so none is about: `ALONE_KRAFT=1` brings the flocks back ("we may put it back").
 
-## Skeletons of the night and contact damage (17 October 2026)
+## Skeletons and charged-blow reactions (17 October 2026)
 
-The parry/dodge/combo duel was rejected by the user: too complex, frantic sword motion and unclear
-hits. Skeletons now approach and begin one sword slash on body contact; they have no guard, attack telegraph,
-heavy attack, random dodge, counter window or sword flurry. `Skeletons.Update` has no defense
-callback. At 0.8 m horizontally and under 1.2 m vertically, contact starts `Attacking` and increments
-`Attacks`, playing the full diagonal sword clip over 0.85 s. Damage (20 health) lands once at
-0.34 s if the player is still within 1.25 m, with at least 1.25 s between attack starts (global
-cooldown prevents stacked attacks). A sword hit interrupts the enemy's stroke. One active skeleton
-approaches to the body collision distance, 0.62 m; the others wait on a 4.3–5.3 m ring and stay
-apart. The active one remains until killed or lost, then the next approaches.
+At night one active skeleton approaches to body contact (0.62 m); others circle 4.3–5.3 m away.
+At 0.8 m horizontally/1.2 m vertically it starts one diagonal sword animation (0.85 s); at 0.34 s
+it deals 20 health if still within 1.25 m. Global attack-start cooldown 1.25 s prevents stacked
+attacks. A player hit interrupts the enemy's stroke; moving away also avoids its damage. No guard,
+random evasion, heavy-enemy indicators, timing parry or dodge mechanic is reintroduced.
 
-Every valid sword impact in the forward arc (reach 2.3 m, vertical limit 1.7 m) takes one of its
-ten health, plays `Hit_A`, throws it 2.4 m back over 0.5 s with a 0.65 m visual hop and staggers it
-for 0.65 s. The decelerating displacement is integrated exactly and collision-tested in steps of
-at most 0.12 m, including fatal blows. It cannot tunnel through temple walls or enter deep water;
-the collision position follows the ground while `Lift` offsets rendering. Contact damage from
-that skeleton is delayed for 0.95 s after being hit. No hit is silently consumed by a guard and
-no damage bonus depends on a combo. The player sword uses one complete 0.85 s diagonal slash
-per press, including in first person (gameplay.md). Health bars remain; colored timing bars and
-PARATA/GUARDIA SPEZZATA feedback were removed. Incoming touch damage cannot hide the player's
-sword animation behind a reaction clip.
+Each sword hit costs 1–3 of its ten health according to charge. Light hits alternate Hit_A/Hit_B,
+with a small alternating sideways recoil, no lift, and 0.65 s stagger. Recoil distance interpolates
+0.6–2.4 m with charge, decelerating over 0.5 s. At 65% charge, `KnockedDown` adds a 0.65 m hop and
+plays Death_A from the current fall pose to its face-up endpoint in 0.8 s, waits 0.65 s, then
+`GettingUp` reverses that pose over 0.9 s. Only then does it chase again. These states neither walk
+nor deal damage, and retain the active-attacker slot so others wait. At dawn they finish getting
+up before fleeing. Repeated hits while down cannot snap it upright; fatal hits preserve its fall
+pose and use the ordinary death/sink lifetime.
 
-Woodland behaviour is preserved: assorted groups of 2–3 KayKit minions/warriors/rogues/mages,
-maximum nine; from 8 s after nightfall, a search every 2 s once trees are ready, woods of five
-trunks within 14 m, 25–70 m away. Groups rise on the wood's edge in 1.6 s and patrol it. Sight
-20 m, loss 50 m; at dawn run home at 5 m/s and sink. An emptied wood rests 60 s. Individual pace
-0.8–1.2, chase 4.5 m/s, patrol 1 m/s; tree/temple collision, dry ground and separation remain.
-Death takes 4.5 s, sinking during its final 1.3 s. Models/gear are pooled and attached to hand
-slots as before; glowing eyes, pale bones and the green-white 9 m light remain unchanged.
+Recoil is collision-tested in steps up to 0.12 m, including fatal hits, so long frames cannot throw
+it through walls or into deep water. Position follows ground, Lift offsets drawing/attachments.
+`AssistTarget` replaces the rejected persistent lock: it only returns the nearest eligible foe
+within 2.7 m, queried when the player releases a stroke. No target history or camera control.
 
-`LockTarget` automatically acquires the nearest foe in any direction within 3.5 m and retains it
-until death, a vertical gap over 1.7 m or distance over 5.5 m, avoiding switches during knockback.
-Tests cover contact-triggered animation and damage timing, proximity/vertical separation,
-cooldown, interrupted/missed enemy strokes, unguarded hits/recoil/death, frame-rate-independent
-flight, wall blocking, stable all-direction targeting,
-waiting opponents, the next opponent after a kill, and a continuous pressure simulation with the
-same SwordSwing used by the game. See debugging.md for the single-launch animation workflow.
+Woodland behaviour stays: assorted groups of 2–3 minions/warriors/rogues/mages, maximum nine;
+a search every 2 s from 8 s after nightfall once trees are ready, woods of five trunks within
+14 m, 25–70 m away. Rise 1.6 s, sight 20 m, loss 50 m, dawn return 5 m/s then sink. Empty woods
+rest 60 s. Pace 0.8–1.2, chase 4.5 m/s, patrol 1 m/s; dry ground, tree/architecture collision and
+separation remain. Death lasts 4.5 s, sinking over the final 1.3 s. Pooled models, hand attachments,
+glowing eyes, pale bones and the 9 m green-white light are retained.
+
+Checks cover charge/release through damage and knockdown/get-up/chasing, normal hits with survival,
+contact/height/range/cooldown, no damage while down, interruption, ten light hits to kill, waiting
+opponents, recoil at varied frame rates, wall blocking, and nonpersistent direction assistance.

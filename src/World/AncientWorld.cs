@@ -62,7 +62,7 @@ public sealed class AncientWorld
             }
             if (low < TerrainField.WaterLevel + 1.5f || high - low > 6f) continue;
             var flat = new TerrainField.FlatSite(center.X, center.Y, 15f, ClearingRadius, sum / count);
-            return new Site(x, z, trail.EndAt(i), flat, Temple(flat, salt));
+            return new Site(x, z, trail.EndAt(i), flat, Array.Empty<Piece>());
         }
         return null;
     }
@@ -97,43 +97,6 @@ public sealed class AncientWorld
             if (In(x, z) is { } site && Near(site, eye.X, eye.Y, radius)) yield return site;
     }
 
-    // Broken colonnades, partial lintels, a sanctuary wall, an altar and scattered fallen drums.
-    // A low platform has two walkable steps; there is no intact house or roof.
-    private static IReadOnlyList<Piece> Temple(TerrainField.FlatSite site, int seed)
-    {
-        var pieces = new List<Piece>();
-        Surface stone = new(Stone.Mossy, 0.92f), carved = new(Stone.Carved), top = new(Stone.Paving);
-        float y = site.Level;
-        bool turn = (seed & 1) == 0;
-        Vector3 P(float x, float h, float z) => new(site.X + (turn ? z : x), y + h, site.Z + (turn ? x : z));
-        void Box(float x, float h, float z, float w, float tall, float deep, Surface surface)
-        {
-            var a = P(x - w / 2f, h, z - deep / 2f); var b = P(x + w / 2f, h + tall, z + deep / 2f);
-            pieces.Add(new(PieceKind.Box, Vector3.Min(a, b), Vector3.Max(a, b), 0f, 0f, 1, surface, top));
-        }
-        Box(0, -0.15f, 0, 17f, 0.4f, 21f, stone);
-        Box(0, 0.25f, 0, 15f, 0.25f, 19f, stone);
-        for (int side = -1; side <= 1; side += 2)
-        for (int row = 0; row < 5; row++)
-        {
-            float x = side * 5.8f, z = -7.5f + row * 3.7f;
-            float h = row == 0 || (row + (seed & 3) + side) % 3 == 0 ? 4.8f : 0.9f + row * 0.43f;
-            Box(x, 0.5f, z, 1.5f, 0.3f, 1.5f, carved);
-            pieces.Add(new(PieceKind.Drum, P(x, 0.8f, z), new(h, 0, 0), 0.52f, 0.43f, 1, new(Stone.Fluted), top));
-            if (h > 4f) Box(x, h + 0.8f, z, 1.6f, 0.4f, 1.6f, carved);
-        }
-        Box(0, 5.6f, -7.5f, 13.2f, 0.65f, 1.5f, carved);
-        Box(-4.8f, 0.5f, 8, 3.4f, 2.6f, 0.9f, stone);
-        Box(4.5f, 0.5f, 8, 4f, 1.8f, 0.9f, stone);
-        Box(0, 0.5f, 4.5f, 3.2f, 1.1f, 2f, carved);
-        Box(0, 1.6f, 4.5f, 3.6f, 0.25f, 2.4f, new(Stone.Bronze, 0.8f));
-        for (int i = 0; i < 7; i++)
-        {
-            float x = (i % 2 == 0 ? -1f : 1f) * (8.5f + (i % 3) * 0.6f), z = -8f + i * 2.5f;
-            pieces.Add(new(PieceKind.Drum, P(x, 0.05f, z), new(1.3f + (i % 3) * 0.5f, 0, 0), 0.48f, 0.43f, turn ? 0 : 2, stone, top));
-        }
-        return pieces;
-    }
     private float R(int x, int z, int salt)
     {
         unchecked
