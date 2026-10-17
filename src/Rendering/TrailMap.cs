@@ -18,9 +18,9 @@ public sealed unsafe class TrailMap : IDisposable
     public Vector2 Origin { get; private set; } = new(1e9f);
     public Vector2 Size => new(Extent);
 
-    public TrailMap(GL gl, Trail natural, MapGrid? painted = null)
+    public TrailMap(GL gl, Trail natural, MapGrid? painted = null, AncientWorld? ancient = null)
     {
-        _gl = gl; _paths = new(natural, painted ?? new MapGrid(1f));
+        _gl = gl; _paths = new(natural, painted ?? new MapGrid(1f), ancient);
         _texture = gl.GenTexture();
         Bind();
         gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.R8, Resolution, Resolution, 0, PixelFormat.Red, PixelType.UnsignedByte, (void*)0);

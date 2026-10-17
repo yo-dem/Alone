@@ -49,7 +49,7 @@ public sealed partial class EditorApp
         {
             var spawn = _scene.Spawn;
             _map.BeginGesture();
-            for (int i = 0; i < 54; i++) _map.PaintPath(spawn + new Vector2(i + 2, 18), new(2.5f, 0.6f, 1), false, _path.Wear);
+            for (int i = 0; i < 54; i++) _map.PaintPath(spawn + new Vector2(i + 2, 18), new(2.5f, 0.6f, 1), false, _scene.MapPaths.NaturalWear);
             _map.EndGesture();
             var patchCenter = spawn + new Vector2(10, -30);
             var flowers = new[] { new MapPaletteEntry(TreeModels.VariantOf(TreeModels.Decoration.Daisies), 30), new MapPaletteEntry(TreeModels.VariantOf(TreeModels.Decoration.Tulips), 40), new MapPaletteEntry(TreeModels.VariantOf(TreeModels.Decoration.Lupins), 30) };

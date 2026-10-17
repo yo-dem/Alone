@@ -171,10 +171,10 @@ public sealed partial class WorldScene
             ShadowMap.SetInstanced(false);
             ShadowMap.SetCasterModel(Matrix4x4.Identity);
             BlockRenderer.Draw(new Frustum(ShadowMap.LightViewProjection));
+            if (On("ruins")) Ruins.Draw(new Frustum(ShadowMap.LightViewProjection));
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
             Stones.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
-            VillageRenderer?.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection));
             foreach (var (herds, model) in Herds)
             {
                 if (herds.All.Count == 0) continue;
@@ -273,12 +273,11 @@ public sealed partial class WorldScene
         BlockAtlas.Bind();
         BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         BlockRenderer.Draw(inView);
-        // The village's buildings, with the block shader and the pack's pictures.
-        if (VillageRenderer is { } village && On("village"))
+        if (On("ruins"))
         {
-            KitAtlas.Bind();
-            BlockShader.Set("uBlockAtlas", KitAtlas.Unit);
-            village.Draw(BlockShader);
+            Ruins.Bind();
+            BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
+            Ruins.Draw(inView);
             BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         }
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);

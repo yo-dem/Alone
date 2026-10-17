@@ -218,7 +218,7 @@ public sealed partial class EditorApp
             _editorStatus = $"Gomma {EditorCategoryName}: {_erasedInGesture} rimossi. Ctrl+Z per annullare.";
         }
         else if (PathTool)
-            _map.PaintPath(at, new(MathF.Max(1f, _pathWidth * 0.5f), _pathSoftness, 1f), _editorTool == EditorTool.ErasePath, _path.Wear);
+            _map.PaintPath(at, new(MathF.Max(1f, _pathWidth * 0.5f), _pathSoftness, 1f), _editorTool == EditorTool.ErasePath, _scene.MapPaths.NaturalWear);
         else if (_editorTool == EditorTool.Place)
         {
             float spacing = MathF.Max(1f, _brushRadius * 1.1f);

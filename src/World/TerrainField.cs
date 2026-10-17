@@ -41,6 +41,7 @@ public sealed class TerrainField
     private readonly int _seed;
     private MapGrid _edits = new(2f);
     public MapGrid Edits => Volatile.Read(ref _edits);
+    public AncientWorld? Antiquities { get; set; }
     public void SetEdits(MapGrid edits) => Volatile.Write(ref _edits, edits);
     /// <summary>
     /// A place levelled for something built on it (a village, 16 October 2026): flat at
@@ -63,6 +64,7 @@ public sealed class TerrainField
         _lakeCells = source._lakeCells;
         _edits = source.Edits;
         _sites = source._sites;
+        Antiquities = source.Antiquities;
     }
     public TerrainField(int seed)
     {
@@ -91,13 +93,25 @@ public sealed class TerrainField
     /// </summary>
     public float SmoothHeight(float x, float z)
     {
-        float h = BaseHeight(x, z) + Edits.Sample(x, z);
+        float h = NaturalHeight(x, z) + Edits.Sample(x, z);
         foreach (var site in Volatile.Read(ref _sites))
         {
             float dx = x - site.X, dz = z - site.Z, d2 = dx * dx + dz * dz;
             if (d2 >= site.Outer * site.Outer) continue;
             float t = Math.Clamp((MathF.Sqrt(d2) - site.Inner) / (site.Outer - site.Inner), 0f, 1f);
             h = float.Lerp(site.Level, h, t * t * (3f - 2f * t));
+        }
+        return h;
+    }
+
+    /// <summary>The procedural surface including temple clearings, before the authored deltas.</summary>
+    public float NaturalHeight(float x, float z)
+    {
+        float h = BaseHeight(x, z);
+        if (Antiquities?.GroundAt(x, z) is { } ancient)
+        {
+            float distance = Vector2.Distance(new(x, z), new(ancient.X, ancient.Z));
+            h = float.Lerp(ancient.Level, h, Smooth(ancient.Inner, ancient.Outer, distance));
         }
         return h;
     }

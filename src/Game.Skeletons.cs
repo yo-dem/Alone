@@ -1,6 +1,7 @@
 using System.Numerics;
 using Alone.Rendering;
 using Alone.World;
+using Silk.NET.Input;
 using Shader = Alone.Rendering.Shader;
 
 namespace Alone;
@@ -10,6 +11,90 @@ namespace Alone;
 public sealed partial class Game
 {
     private Skeletons _skeletons = null!;
+    private readonly SwordDuel _duel = new();
+    private bool _dueling, _wasGuarding;
+    private Vector2 _duelStep;
+    private float _duelFlash;
+    private SwordDuel.Defense _lastDefense;
+    private static readonly bool DuelCheck = Environment.GetEnvironmentVariable("ALONE_DUEL_CHECK") == "1";
+    private bool _duelCheckSpawned;
+    private bool DuelNear => SkeletonsOn && _skeletons is not null && _carried.Held == Weapon.Sword
+        && !_player.Swimming && !_player.Flying && !_vitals.Dead && _skeletons.Nearest(_player.Position, 8f) is not null;
+
+    private void PrepareDuel(float dt, bool playing, Vector2 move)
+    {
+        if (DuelCheck && IntroOver && !_duelCheckSpawned)
+        {
+            _duelCheckSpawned = true; _skeletons.Clear(); _skeletons.Rising = false;
+            var summonWay = new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw));
+            for (int i = 0; i < 3; i++)
+            {
+                var at = new Vector2(_player.Position.X, _player.Position.Z) + summonWay * (4f + i) + new Vector2(-summonWay.Y, summonWay.X) * (i - 1) * 3f;
+                _skeletons.Summon((Skeletons.Kind)i, new(at.X, _terrainField.Height(at.X, at.Y), at.Y), at).Heading = _player.Yaw + MathF.PI;
+            }
+        }
+        _dueling = DuelNear && playing && !Stowing && _shown == Chosen && _hands.EatProgress is null;
+        bool attack = playing && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoStrikeAt);
+        bool guard = playing && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+        bool dodge = playing && _keyboard.IsKeyPressed(Key.Space);
+        var ahead = new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw));
+        var direction = ahead * move.Y + new Vector2(-ahead.Y, ahead.X) * move.X;
+        if (direction.LengthSquared() < 1e-4f) direction = -ahead;
+        if (DuelCheck && IntroOver)
+        {
+            playing = true; _dueling = DuelNear;
+            var enemy = _skeletons.ActiveFighter;
+            guard = enemy is { Heavy: false, AttackTime: >= 0f } && enemy.AttackTime >= enemy.Preparation - 0.02f;
+            dodge = enemy is { Heavy: true, AttackTime: >= 0f } && enemy.AttackTime >= enemy.Preparation - 0.02f;
+            attack = _skeletons.Nearest(_player.Position, SwordReach) is { Exposed: > 0f };
+            if (dodge) direction = new(-ahead.Y, ahead.X);
+        }
+        _duel.Update(dt, attack, guard, dodge, direction, _dueling);
+        _duelStep = _duel.Travel;
+        _duelFlash = MathF.Max(0f, _duelFlash - dt);
+        _player.MovementScale = _dueling ? _duel.MovementScale : 1f;
+        _cat.CombatGuard = _duel.Guarding;
+        float duck = MathF.Sin(_duel.DodgePhase * MathF.PI);
+        _cat.CombatPose = Matrix4x4.CreateRotationX(duck * 0.3f) * Matrix4x4.CreateTranslation(0f, -duck * 0.22f, 0f);
+        if (_duel.StartedDodge || _duel.Guarding && !_wasGuarding) _cat.CancelStrike();
+        _wasGuarding = _duel.Guarding;
+        if (_duel.StartedAttack)
+        {
+            _cat.CancelStrike();
+            _cat.ReleasePose();
+            var blow = SwordBlows[(_duel.Combo - 1) % SwordBlows.Length] with { Seconds = _duel.AttackSeconds };
+            _cat.Strike([blow], through: true);
+            // A small approach, never teleporting through a body or pulling the camera to a target.
+            if (SwordFoe() is { } foe)
+            {
+                var offset = new Vector2(foe.X - _player.Position.X, foe.Z - _player.Position.Z);
+                if (offset.Length() > 1.6f) _duelStep += Vector2.Normalize(offset) * MathF.Min(0.32f, offset.Length() - 1.6f);
+            }
+        }
+    }
+
+    private void DuelLands(bool playing)
+    {
+        if (!_dueling || !_duel.Landed) return;
+        if (!_skeletons.Strike(_player.Position, _catHeading, SwordReach, _duel.Damage))
+            _hands.Blow(HandsNow(playing), Weapon.Sword, SwordWorth);
+    }
+
+    private SwordDuel.Defense DefendSword(Skeletons.Skeleton enemy)
+    {
+        var to = new Vector2(enemy.Position.X - _player.Position.X, enemy.Position.Z - _player.Position.Z);
+        bool front = to.LengthSquared() < 1e-4f || Vector2.Dot(Vector2.Normalize(to), new(MathF.Cos(_catHeading), MathF.Sin(_catHeading))) > 0.25f;
+        var result = _dueling ? _duel.Defend(enemy.Heavy, front) : SwordDuel.Defense.Hit;
+        if (DuelCheck) Console.WriteLine($"DUEL t={_time:0.00} {enemy.Kind} heavy={enemy.Heavy} defense={result} hp={enemy.Health:0} active={_skeletons.All.Count(s => s.AttackTime >= 0f)}");
+        _lastDefense = result; _duelFlash = 0.4f;
+        if (result is SwordDuel.Defense.Hit or SwordDuel.Defense.GuardBroken)
+        {
+            _cat.CancelStrike(); _cat.Play("Hit_A");
+        }
+        else if (result is SwordDuel.Defense.Blocked or SwordDuel.Defense.Parried)
+            _cat.Play("Melee_Block_Hit");
+        return result;
+    }
     private static readonly string SkeletonFolder = Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "skeletons");
     private static readonly bool SkeletonsOn = Environment.GetEnvironmentVariable("ALONE_SKELETONS") != "0";
     // Each kind: its model, what it holds in the right hand and in the left (the axe turned round,
@@ -60,7 +145,9 @@ public sealed partial class Game
     {
         foreach (var (skeleton, look) in _skeletonLooks) _skeletonSpare[skeleton.Kind].Push(look.Model);
         _skeletonLooks.Clear();
-        _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Village = _scene.Village };
+        _duel.Reset();
+        _duelCheckSpawned = false;
+        _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
             $"Scheletri: {count} sorgono nel bosco a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
@@ -71,7 +158,7 @@ public sealed partial class Game
         if (!SkeletonsOn) return;
         // (Debug, ALONE_SKELETON=still: they do not see the player, to be looked at.)
         bool here = IntroOver && !_vitals.Dead && !_player.Flying && Environment.GetEnvironmentVariable("ALONE_SKELETON") != "still";
-        float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
+        float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt, DefendSword);
         if (damage > 0f)
         {
             _vitals.Damage(damage);
@@ -94,10 +181,24 @@ public sealed partial class Game
                 model.Play("Spawn_Ground");
                 look = (model, s.Blows, s.Hits, s.Dodges, false);
             }
-            if (s.Blows != look.Blows) look.Model.Strike([new(SkeletonKinds[s.Kind].Blow, 0f, 1f, 0.9f)], through: true);
-            if (s.Hits != look.Hits && s.Alive) look.Model.Play("Hit_A");
-            if (s.Dodges != look.Dodges && s.Alive) look.Model.Play("Melee_Block"); // (a dodge: a quick parry as it steps aside)
-            if (!s.Alive && !look.Dying) look.Model.Play("Death_A", hold: true);
+            if (s.Blows != look.Blows)
+            {
+                look.Model.CancelStrike();
+                look.Model.ReleasePose();
+                look.Model.Strike([
+                    new(SkeletonKinds[s.Kind].Blow, 0f, 0.42f, s.Preparation),
+                    new(SkeletonKinds[s.Kind].Blow, 0.42f, 0.9f, Skeletons.Swing),
+                    new(SkeletonKinds[s.Kind].Blow, 0.9f, 1.15f, Skeletons.Recovery)], through: true);
+            }
+            if (s.Hits != look.Hits && s.Alive && s.State == Skeletons.State.Staggered)
+            { look.Model.CancelStrike(); look.Model.Play("Hit_A"); }
+            if (s.Dodges != look.Dodges && s.Alive)
+            {
+                if (s.Exposed > 0f) { look.Model.CancelStrike(); look.Model.Play("Hit_B"); }
+                else look.Model.Play("Melee_Block");
+            }
+            if (!s.Alive && !look.Dying) { look.Model.CancelStrike(); look.Model.Play("Death_A", hold: true); }
+            look.Model.CombatGuard = s.State == Skeletons.State.Chasing && s.AttackTime < 0f;
             _skeletonLooks[s] = (look.Model, s.Blows, s.Hits, s.Dodges, !s.Alive);
             look.Model.Update(dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
         }
@@ -107,7 +208,15 @@ public sealed partial class Game
     private bool SwordLands() => SkeletonsOn && _skeletons.Strike(_player.Position, _catHeading, SwordReach);
 
     /// <summary>The skeleton the sword turns to while it swings (the nearest, within a little more than its reach), if any.</summary>
-    private Vector3? SwordFoe() => SkeletonsOn && _carried.Held == Weapon.Sword ? _skeletons.Nearest(_player.Position, SwordReach + 0.7f)?.Position : null;
+    private Vector3? SwordFoe()
+    {
+        if (!SkeletonsOn || _carried.Held != Weapon.Sword) return null;
+        var foe = _skeletons.ActiveFighter is { Alive: true } active && Vector3.Distance(active.Position, _player.Position) < 4f
+            ? active : _skeletons.Nearest(_player.Position, SwordReach + 0.7f);
+        if (foe is null) return null;
+        var d = new Vector2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z);
+        return d.LengthSquared() < 1e-4f || Vector2.Dot(Vector2.Normalize(d), new(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw))) > -0.25f ? foe.Position : null;
+    }
 
     // Where a skeleton is drawn: its feet, sunk into the ground as it vanishes.
     private static Vector3 SkeletonFeet(Skeletons.Skeleton s) => s.Position - new Vector3(0f, 1.6f * s.Sink, 0f);
@@ -131,15 +240,31 @@ public sealed partial class Game
     /// <summary>Over the skeletons struck: a small bar of what is left of them.</summary>
     private void DrawSkeletonBars(int width, int height, int s)
     {
+        if (_duelFlash > 0f && _lastDefense is SwordDuel.Defense.Parried or SwordDuel.Defense.GuardBroken)
+            _hud.TextCentered(_lastDefense == SwordDuel.Defense.Parried ? "PARATA" : "GUARDIA SPEZZATA", width / 2f, height * 0.65f, s,
+                _lastDefense == SwordDuel.Defense.Parried ? new(0.6f, 1f, 0.9f, _duelFlash / 0.4f) : new(1f, 0.4f, 0.3f, _duelFlash / 0.4f));
         foreach (var skeleton in _skeletons.All)
         {
-            if (!skeleton.Alive || skeleton.Health >= Skeletons.Health) continue;
+            if (!skeleton.Alive || skeleton.Health >= Skeletons.Health && !skeleton.Preparing && skeleton.Exposed <= 0f) continue;
             var clip = Vector4.Transform(new Vector4(skeleton.Position + new Vector3(0f, 1.75f, 0f), 1f), _viewProjection);
             if (clip.W < 0.1f || clip.W > 40f) continue;
             float barW = 30 * s, barH = 3 * s;
             float x = (clip.X / clip.W * 0.5f + 0.5f) * width - barW / 2f, y = (0.5f - clip.Y / clip.W * 0.5f) * height;
             _hud.Rect(x - s, y - s, barW + 2 * s, barH + 2 * s, new Vector4(0.08f, 0.05f, 0.14f, 0.7f));
             _hud.Rect(x, y, barW * skeleton.Health / Skeletons.Health, barH, new Vector4(0.95f, 0.85f, 0.7f, 0.95f));
+            if (skeleton.Preparing)
+            {
+                var cue = skeleton.Heavy ? new Vector4(1f, 0.25f, 0.2f, 1f) : new Vector4(1f, 0.78f, 0.25f, 1f);
+                _hud.Rect(x, y - 5 * s, barW * Math.Clamp(skeleton.AttackTime / skeleton.Preparation, 0f, 1f), 2 * s, cue);
+                // A red cross distinguishes the heavy attack even without colour perception.
+                if (skeleton.Heavy)
+                {
+                    _hud.Rect(x + barW / 2f - s, y - 14 * s, 2 * s, 7 * s, cue);
+                    _hud.Rect(x + barW / 2f - 3 * s, y - 12 * s, 6 * s, 2 * s, cue);
+                }
+            }
+            else if (skeleton.Exposed > 0f)
+                _hud.Rect(x, y - 5 * s, barW * MathF.Min(1f, skeleton.Exposed / 1.3f), 2 * s, new(0.5f, 1f, 0.85f, 1f));
         }
     }
 

@@ -24,8 +24,11 @@ var checks = new List<(string Name, Action Run)>
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
     ("mappe: nella cartella Alone/maps, lette da file col loro seme", Checks.MapFiles),
-    ("villaggio: case attorno a una strada su terreno spianato vicino alla partenza, fuori dal sentiero; dalla porta si entra, dai muri no", Checks.VillageTest),
-    ("scheletri: di notte ai margini di ogni bosco vicino, separati, velocità diverse, raffiche e riposo, 5 colpi loro e 10 di spada, si perdono a 50 m, all'alba spariscono", Checks.SkeletonsOfTheNight),
+    ("supporto case inattivo: moduli, texture e collisioni conservati", Checks.VillageTest),
+    ("rovine: sentieri con destinazioni, radure asciutte dal seme, collisioni e regioni lontane", Checks.AncientDestinations),
+    ("duello: parata a tempo, schivata, input e aperture per il contrattacco", Checks.SwordDuelRules),
+    ("duello: un attaccante alla volta, turni, affondi direzionali e guardia", Checks.SkeletonDuelRules),
+    ("scheletri: boschi notturni, separazione, velocità diverse, turni e riposo, 5 danni loro e 10 colpi normali di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -65,7 +68,7 @@ foreach (var (name, run) in checks)
 Console.WriteLine(failed == 0 ? "Tutte le verifiche passano." : $"{failed} verifiche fallite.");
 return failed == 0 ? 0 : 1;
 
-static class Checks
+static partial class Checks
 {
     private static void Require(bool condition, string what)
     {
@@ -788,10 +791,12 @@ static class Checks
         }
         Require(rested, "lo scheletro non si ferma mai a riposare");
         Require(hurt >= Vitals.Max, $"in 27 s accanto non toglie tutta la salute ({hurt})");
-        // Ten blows of the sword fell it (resting, it dodges some: those do not count); it falls and is gone.
+        // Ten ordinary unguarded sword hits still fell it; counters/finishers have their own bonus.
         int landed = 0;
         for (int i = 0; i < 60 && s.Alive; i++)
         {
+            s.State = Skeletons.State.Resting;
+            s.Position = center + new Vector3(1.2f, 0f, 0f);
             if (skeletons.Strike(center, MathF.Atan2(s.Position.Z - center.Z, s.Position.X - center.X), 2.3f)) landed++;
             Run(center, night: true, 0.3f);
         }

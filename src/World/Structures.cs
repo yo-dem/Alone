@@ -105,6 +105,7 @@ public sealed class Structures
     private readonly List<Box> _scratch = new();
 
     public int Count => _boxes.Count;
+    public void Clear() { _boxes.Clear(); _grid.Clear(); _scratch.Clear(); }
 
     /// <summary>Adds what a building is made of.</summary>
     public void Add(IEnumerable<Piece> pieces)

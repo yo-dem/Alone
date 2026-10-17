@@ -61,6 +61,17 @@ non si ricava dal codice.
 
 ## Decisioni e gusti dell'utente
 
+- 17 ottobre 2026: **rimuovere le casette di prova**, generare sentieri casuali verso **radure con
+  antiche rovine di templi**, scheletri che **attaccano uno alla volta** e duelli meno impacciati.
+  Richiesta esplicita di cercare come fanno altri videogiochi. Riferimenti consultati: guide
+  ufficiali di Ghost of Tsushima e God of War Ragnarök (segnali, parata a tempo, schivata e
+  contrattacco). Implementati templi e sentieri dal seme anche lontano dalla partenza; tolti
+  villaggio e sua spianatura. Duello con turni globali, avversari sull'anello esterno, preparazione
+  leggibile, affondo che blocca la direzione e recupero; clic per concatenare tre fendenti,
+  destro per guardia/parata, Spazio+direzione per schivare quando un nemico è vicino. Colpi pesanti
+  segnalati e da schivare, contrattacco premiato, nessuna schivata casuale di un colpo già arrivato.
+  Scelte e bilanciamento **ancora da giudicare nell'uso dell'utente**, non approvati.
+
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
   derivato da `TestPersona`. L'utente ha dato **carta bianca su questo branch** per implementare
   senza chiedere autorizzazioni. Direzione proposta: una zona progettata a mano sul procedurale,

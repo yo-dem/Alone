@@ -2,6 +2,27 @@
 
 How the game is driven and what the player can do. Paragraphs are dense on purpose: search for the name you need.
 
+## Sword duels (17 October 2026)
+
+With a sword and a visible-height opponent within 8 m, `Game.PrepareDuel` routes left clicks,
+right guard and Space dodge into device-free `SwordDuel` before movement. Each distinct click
+starts or buffers one blow (0.2 s input buffer); three blows form a 0.34/0.34/0.42 s sequence,
+landing once at 0.15 s, the third worth two ordinary hits. Holding left no longer auto-attacks
+inside a duel. Right guards the front; pressing it within 0.18 s of a normal impact parries,
+exposing the opponent for a double-damage counter. Heavy blows break guard. Space + movement
+dodges 2.16 m in 0.3 s (invulnerability 0.04–0.23 s, cooldown 0.7 s); without direction it steps
+back. Outside a duel, jump and right-button free look keep their existing behaviour.
+
+Ground speed scales to 55% during a blow and 45% in guard; a short 0.32 m approach helps reach
+the opponent. `Player.CombatMove` subdivides these displacements into 0.12 m steps using ordinary
+ground/wall rules, followed by tree, architecture and creature collision. Target assistance
+prefers the active opponent in front of the view, without locking/turning the camera. Preparation,
+committed directional swing and recovery are simulated in `Skeletons`; only one global attack
+turn is active. See creatures.md for timing and turn fairness. Menu/focus loss cancel buffered
+actions and guard; changing weapons, flying, swimming or losing nearby enemies resets the duel.
+Existing mining/foraging flows retain their controls. Character poses and the first-person sword
+show guard; HUD feedback distinguishes normal/heavy preparation and a parry opening.
+
 On `Editor` (16 October 2026) the map editor is a program of its own (`editor/`, see
 [editor.md](editor.md)); the game loads the map of its seed from `Alone/maps` as it builds the
 world, and an authored spawn applies to new games and respawns unless `ALONE_POS` overrides it.

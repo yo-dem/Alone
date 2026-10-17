@@ -80,9 +80,23 @@ The sky is drawn after the opaque geometry, at the far plane with `DepthFunc(Leq
 
 Namespace gotcha: `Silk.NET.OpenGL` also defines `Shader`. Files outside `Alone.Rendering` that import it need `using Shader = Alone.Rendering.Shader;`.
 
-## Architecture renderer (inactive in Kenney)
+## Architecture renderer
 
-`StructureRenderer` can mesh generic `Piece` geometry using `StonePictures` on texture unit 13, but the Kenney prototype does not create the renderer or draw architecture in the scene or shadow map. No ruin geometry or stone texture is uploaded at startup.
+Since 17 October 2026, `WorldScene.Ruins` meshes nearby `AncientWorld` temples with
+`StructureRenderer`, using `StonePictures` on texture unit 13. The block shader switches its
+atlas for this pass and restores unit 12 afterwards; architecture also casts shadows using the
+existing shadow vertex layout. A single mesh holds the sites within 550 m, replaced only when
+that set changes (checked every 64 m); no per-frame building or GL work in procedural workers.
+`ALONE_SKIP=ruins` skips both visible and shadow geometry. The village renderer and its atlas
+on unit 15 are no longer instantiated. Generic village classes/assets remain for future use.
+
+`SkinnedAnimalRenderer.CombatGuard` blends the existing `Melee_Blocking` pose into the upper
+body while legs remain animated; `CombatPose` supplies the short dodge lean/duck identically to
+the character mesh and attached hand items. `CancelStrike` cancels an interrupted swing. Enemy
+blows play three clip stretches matching simulation preparation, swing and recovery, instead
+of one unrelated 0.9 s clip. The player sword also rises into guard through the eyes.
+`ReleasePose` lets a parry/hit reaction fade when a new strike begins; a parried skeleton cancels
+its swing and plays `Hit_B`, rather than continuing its attack underneath a block gesture.
 
 ## Blocks with pictures (`BlockPatterns`, `BlockAtlas`, the block shader)
 

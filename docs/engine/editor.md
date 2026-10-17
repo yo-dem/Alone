@@ -24,6 +24,13 @@ of input or GL. `EditorCamera.cs` owns free flight, screen rays, ray/box and ray
 `EditorApp.cs` is the program (window, map, frame, "Prova"), `.Tools.cs` the camera's flight,
 picking and history, `.Input.cs` handles gestures and `.Hud.cs` draws the library with previews from existing meshes. `MapBrushes.cs`, `MapGrid.cs` and `MapPaths.cs`
 provide brush commands, sparse immutable grids and combined natural/authored path masks.
+The shared world now includes procedural temple destinations (world.md). Sculpt brushes use
+`TerrainField.NaturalHeight`, including the clearing's flattening, before the authored deltas;
+flatten/smooth therefore operate on the visible procedural surface. Temples are world geometry,
+not library objects; sculpting under one can bury/expose its fixed seeded pieces. Erasing a
+procedural path overrides its wear as before; it does not remove the temple or its tree clearing.
+Path brush dabs receive `MapPaths.NaturalWear`, so erasing works on regional paths as well as
+the introductory path, including before a cell has any authored path samples.
 `EditorApp.Preview.cs` owns the transient placement template and modifier-wheel transforms;
 `EditorPreviewRenderer` draws its mesh without inserting it into the world.
 `EditorApp.Erase.cs` owns category-filtered erase strokes and cursor tool switching.

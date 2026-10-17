@@ -161,6 +161,11 @@ public sealed partial class Game
         var lean = held == _sword ? Matrix4x4.CreateRotationX(-SwordLeanAhead) * Matrix4x4.CreateRotationZ(-SwordLeanOut)
             : held == _axe ? Matrix4x4.CreateRotationZ(-AxeLeanOut) * Matrix4x4.CreateRotationX(-AxeLeanDown) : Matrix4x4.Identity;
         var offset = new Vector3((held == _sword ? FirstViewSwordAside : 0.56f) - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
+        if (held == _sword && _duel.Guarding)
+        {
+            lean *= Matrix4x4.CreateRotationZ(0.8f);
+            offset += new Vector3(-0.3f, 0.35f, 0.05f);
+        }
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
             * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-80f * deg * f1) * Matrix4x4.CreateRotationZ(-20f * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)

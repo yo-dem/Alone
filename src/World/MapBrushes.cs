@@ -32,7 +32,7 @@ public sealed partial class MapEditor
         var samples = new List<MapGridPoint>();
         float spacing = before.Spacing;
         var area = MapArea.Around(at, brush.Radius);
-        float H(float x, float z) => field.BaseHeight(x, z) + before.Sample(x, z);
+        float H(float x, float z) => field.NaturalHeight(x, z) + before.Sample(x, z);
         foreach (var (x, z) in area.Cells(spacing))
         {
             var p = new Vector2(x * spacing, z * spacing);
@@ -48,7 +48,7 @@ public sealed partial class MapEditor
                 float average = (H(p.X - spacing, p.Y) + H(p.X + spacing, p.Y) + H(p.X, p.Y - spacing) + H(p.X, p.Y + spacing)) / 4f;
                 next = float.Lerp(h, average, 1f - MathF.Exp(-amount));
             }
-            float delta = Math.Clamp(next - field.BaseHeight(p.X, p.Y), -1500f, 1500f);
+            float delta = Math.Clamp(next - field.NaturalHeight(p.X, p.Y), -1500f, 1500f);
             if (MathF.Abs(delta - (before.At(x, z) ?? 0f)) > 1e-5f) samples.Add(new(x, z, delta));
         }
         var after = before.With(samples);

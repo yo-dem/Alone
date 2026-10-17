@@ -14,7 +14,6 @@ namespace Alone.Rendering;
 public sealed partial class WorldScene : IDisposable
 {
     public const float NearPlane = 0.1f, FarPlane = 4000f;
-    private const float TrailAhead = 4f; // (metres before the start where the footpath begins)
 
     // Debug environment variables are listed in docs/engine/debugging.md.
     private static readonly string Skip = Environment.GetEnvironmentVariable("ALONE_SKIP") ?? "";
@@ -37,7 +36,6 @@ public sealed partial class WorldScene : IDisposable
     public Shader ChickenShader { get; }
     public Shader WaterShader { get; }
     public BlockAtlas BlockAtlas { get; }
-    public KitAtlas KitAtlas { get; }
     public GroundHayTexture GroundHay { get; }
     public SkyRenderer Sky { get; }
     public RippleSim RippleSim { get; }
@@ -85,10 +83,11 @@ public sealed partial class WorldScene : IDisposable
     public Pigs Rabbits { get; private set; } = null!;
     public Pigs Chicks { get; private set; } = null!;
     public Walkers Walkers { get; private set; } = null!;
-    /// <summary>The village test near the start (none with ALONE_VILLAGE=0, or where no site is found).</summary>
-    public Village? Village { get; private set; }
-    public VillageRenderer? VillageRenderer { get; private set; }
-    private static readonly bool VillageOn = Environment.GetEnvironmentVariable("ALONE_VILLAGE") != "0";
+    public AncientWorld Antiquities { get; private set; } = null!;
+    public Structures Architecture { get; } = new();
+    public StructureRenderer Ruins { get; private set; } = null!;
+    private AncientWorld.Site[] _nearRuins = [];
+    private Vector2 _ruinsAt = new(float.PositiveInfinity);
     /// <summary>The herds (pigs, rabbits, chicks), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)];
 
@@ -100,7 +99,6 @@ public sealed partial class WorldScene : IDisposable
         ObjectShader = new Shader(gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
         BlockShader = new Shader(gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
         BlockAtlas = new BlockAtlas(gl);
-        KitAtlas = new KitAtlas(gl);
         CubeShader = new Shader(gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
         GrassShader = new Shader(gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
         TreeShader = new Shader(gl, TerrainShaders.TreeVertex, TerrainShaders.TreeFragment);
@@ -143,17 +141,17 @@ public sealed partial class WorldScene : IDisposable
         Map = map;
         _spawn = null;
         TerrainField = new TerrainField(seed);
-        // The first footpath (15 October 2026): from a few metres before the start, the way the
-        // character faces there, winding off over the land.
-        Path = Trail.Lay(TerrainField, Spawn + new Vector2(TrailAhead, 0f), 0f, seed);
-        // The village test (16 October 2026): a cottage on levelled ground near the start, off the path.
-        Village = VillageOn ? Village.Near(TerrainField, Spawn, Path.Distance) : null;
-        TerrainField.SetSites(Village is { } village ? [village.Site] : []);
+        Antiquities = new AncientWorld(TerrainField, Spawn, seed);
+        Path = Antiquities.FirstTrail;
+        TerrainField.Antiquities = Antiquities;
         TerrainField.SetEdits(map.Snapshot.Terrain);
-        MapPaths = new MapPaths(Path, map.Snapshot.Paths);
-        TrailMap = new TrailMap(_gl, Path, map.Snapshot.Paths);
+        MapPaths = new MapPaths(Path, map.Snapshot.Paths, Antiquities);
+        TrailMap = new TrailMap(_gl, Path, map.Snapshot.Paths, Antiquities);
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Map = map.Snapshot, Paths = MapPaths, Excluded = Covered };
-        VillageRenderer = Village is { } built ? new VillageRenderer(_gl, built) : null;
+        Ruins = new StructureRenderer(_gl);
+        _nearRuins = []; _ruinsAt = new(float.PositiveInfinity);
+        Architecture.Clear();
+        UpdateRuins(new Vector3(Spawn.X, 0f, Spawn.Y));
         Stones = new StoneRenderer(_gl, StoneField);
         Terrain = new TerrainRenderer(_gl, TerrainField);
         Grass = new GrassRenderer(_gl, TerrainField);
@@ -174,7 +172,7 @@ public sealed partial class WorldScene : IDisposable
         Blocks = new Blocks(TerrainField);
         Debris = new Debris();
         Fruits = new Fruits();
-        Ground = new Ground(TerrainField, Blocks);
+        Ground = new Ground(TerrainField, Blocks, Architecture);
         Creatures = new Creatures(TerrainField);
         Chickens = new Chickens(TerrainField, Ground);
         Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn };
@@ -189,7 +187,7 @@ public sealed partial class WorldScene : IDisposable
         Grass.HeightScale = (x, z) => MapPaths.Verge(x, z);
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || MapPaths.Bare(x, z) > 0.05f || Covered(x, z);
-        TreeField.Cleared = (x, z) => MapPaths.ClearTree(x, z) || Village is { } v && v.Covers(x, z, ClearedRound);
+        TreeField.Cleared = (x, z) => MapPaths.ClearTree(x, z);
         Creatures.Indoors = Blocks.Indoors;
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
@@ -201,10 +199,20 @@ public sealed partial class WorldScene : IDisposable
         _ripplersAt = double.NegativeInfinity;
     }
 
-    // Under the village's buildings and just round their walls nothing grows and no stone lies;
-    // trees keep farther off (ClearedRound metres), their crowns would cross the roofs.
-    private const float CoveredRound = 0.6f, ClearedRound = 5f;
-    private bool Covered(float x, float z) => Village is { } village && village.Covers(x, z, CoveredRound);
+    private bool Covered(float x, float z) => Antiquities.Covers(x, z);
+
+    private void UpdateRuins(Vector3 eye)
+    {
+        var at = new Vector2(eye.X, eye.Z);
+        if (Vector2.DistanceSquared(at, _ruinsAt) < 64f * 64f) return;
+        _ruinsAt = at;
+        var sites = Antiquities.Near(at, 550f).ToArray();
+        if (_nearRuins.SequenceEqual(sites)) return;
+        _nearRuins = sites;
+        var pieces = sites.SelectMany(s => s.Pieces).ToArray();
+        Ruins.Build(pieces);
+        Architecture.Clear(); Architecture.Add(pieces);
+    }
 
     /// <summary>The map's animal groups, given to the herds of their kind.</summary>
     public void ApplyAnimalGroups()
@@ -226,7 +234,7 @@ public sealed partial class WorldScene : IDisposable
         var terrainArea = previous?.Terrain.Difference(Map.Snapshot.Terrain) ?? MapArea.Empty;
         var pathArea = previous?.Paths.Difference(Map.Snapshot.Paths) ?? MapArea.Empty;
         TerrainField.SetEdits(Map.Snapshot.Terrain);
-        MapPaths = new MapPaths(Path, Map.Snapshot.Paths);
+        MapPaths = new MapPaths(Path, Map.Snapshot.Paths, Antiquities);
         TreeField.SetMap(Map.Snapshot);
         StoneField.Map = Map.Snapshot;
         StoneField.Paths = MapPaths;
@@ -293,6 +301,7 @@ public sealed partial class WorldScene : IDisposable
     /// <summary>The renderers that stream the world around <paramref name="eye"/> (terrain, trees, grass, stones) take in what is built and ask for what is missing.</summary>
     public void UpdateRenderers(Vector3 eye)
     {
+        UpdateRuins(eye);
         Terrain.Update(eye);
         Trees.Update(TreeField, eye);
         Grass.Update(eye);
@@ -323,7 +332,7 @@ public sealed partial class WorldScene : IDisposable
         Cubes?.Dispose();
         TrailMap?.Dispose();
         Stones?.Dispose();
-        VillageRenderer?.Dispose();
+        Ruins?.Dispose();
     }
 
     // GL resources: the host disposes the scene while the context is still current.
@@ -355,7 +364,6 @@ public sealed partial class WorldScene : IDisposable
         ObjectShader.Dispose();
         BlockShader.Dispose();
         BlockAtlas.Dispose();
-        KitAtlas.Dispose();
         GrassShader.Dispose();
         TreeShader.Dispose();
     }

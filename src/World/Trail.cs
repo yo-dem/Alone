@@ -102,6 +102,20 @@ public sealed class Trail
 
     private static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 
+    /// <summary>Ends at a destination, retaining only forks that rejoin before it.</summary>
+    internal Trail EndAt(int index)
+    {
+        var branches = new List<(List<Vector2>, List<float>)>();
+        int offset = _mainCount;
+        foreach (var strand in _strands.Skip(1))
+        {
+            if (_along[offset + strand.Count - 1] <= _along[index])
+                branches.Add((strand.ToList(), _along.Skip(offset).Take(strand.Count).ToList()));
+            offset += strand.Count;
+        }
+        return new Trail(_points.Take(index + 1).ToList(), branches, _seed);
+    }
+
     /// <summary>
     /// Lays the path from <paramref name="start"/>, setting off along <paramref name="heading"/>
     /// (radians, as the player's yaw), or the nearest way to it that is dry and gentle.

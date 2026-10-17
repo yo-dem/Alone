@@ -94,7 +94,7 @@ public sealed partial class Game : IDisposable
             return new(-MathF.Sin(yaw), 0f, MathF.Cos(yaw));
         }
     }
-    private bool FreeLook => _mouseCaptured && !_menu.Open && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    private bool FreeLook => _mouseCaptured && !_menu.Open && !DuelNear && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
     {
@@ -451,6 +451,11 @@ public sealed partial class Game : IDisposable
     {
         var spawn = SpawnAt ?? _scene.Spawn;
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
+        if (DuelCheck && _scene.Antiquities.First is { } temple)
+        {
+            _player.Position = new Vector3(temple.Center.X, _terrainField.Height(temple.Center.X, temple.Center.Y - 13f), temple.Center.Y - 13f);
+            _player.Yaw = MathF.PI / 2f; _player.Pitch = -0.12f;
+        }
         if (SpawnAt is null && _map.Snapshot.Spawn is { } authoredSpawn)
             _player.Position = authoredSpawn with { Y = _terrainField.Height(authoredSpawn.X, authoredSpawn.Z) };
         _player.Velocity = Vector3.Zero;
@@ -682,11 +687,13 @@ public sealed partial class Game : IDisposable
         // (the lantern too).
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
         _player.EmptyHanded = _carried.HeldIndex < 0;
+        PrepareDuel(dt, playing, move);
         _player.Update(_ground, dt, move,
-            up: playing && (_keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
+            up: playing && (!_dueling && _keyboard.IsKeyPressed(Key.Space) || _time >= AutoJumpAt && _time < AutoJumpAt + 0.1),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
             // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
             sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
+        if (_duelStep != Vector2.Zero) _player.CombatMove(_ground, _duelStep);
 
         UpdateVitals(dt);
 
@@ -700,13 +707,14 @@ public sealed partial class Game : IDisposable
         _seaFloor.Update(_player.Eye);
         _treeField.Update(_player.Position);
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
-        _scene.Village?.ResolveCollision(ref _player.Position, Player.BodyRadius);
+        _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
+        if (_duel.Dodging) catMotion += _duelStep / MathF.Max(dt, 0.001f);
         // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
-        bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
+        bool swinging = (_cat.StrikeProgress >= 0f || _duel.Guarding || _duel.Dodging) && !Stowing;
         // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
         // (With the sword, a skeleton near comes first.)
         Vector3? trunk = swinging && Interaction.Breaks(_carried.Held) ? SwordFoe() ?? _hands.AimedTree(HandsNow(playing))
@@ -745,6 +753,7 @@ public sealed partial class Game : IDisposable
         _scene.UpdateRenderers(_player.Eye);
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
+        DuelLands(playing);
         UpdateSkeletons(dt);
         _scene.UpdateRipples(_player.Position, _time);
         // (A swimmer pushes the surface; one diving deep, the head well under, leaves it be.)
@@ -780,18 +789,18 @@ public sealed partial class Game : IDisposable
         bool striking = playing && !changing && !Stowing && (_time > AutoStrikeAt || _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
-        _cat.StrikeHeld = striking && _carried.Held is not null && _hands.EatProgress is null;
+        _cat.StrikeHeld = !_dueling && striking && _carried.Held is not null && _hands.EatProgress is null;
         // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.
         // From behind the pickaxe and the axe keep the same pace, so digging goes as it does under cover: the user's wish,
         // 15 October 2026. The sword's slashes and the gesture of putting away keep their own.)
         float usual = _carried.Held == Weapon.Sword ? PickaxeSeconds * SwordWorth : PickaxeSeconds;
         bool quick = ThroughEyes || _carried.Held is Weapon.Pickaxe or Weapon.Axe && !changing && !Stowing;
-        _cat.StrikeSpeed = quick ? usual / MineSwing : 1f;
-        if (striking) Strike();
+        _cat.StrikeSpeed = _dueling ? 1f : quick ? usual / MineSwing : 1f;
+        if (striking && !_dueling) Strike();
         float strike = _cat.StrikeProgress;
         bool sword = _carried.Held == Weapon.Sword;
         float lands = ThroughEyes ? MineLandsAt : sword ? SwordLandsAt : ToolLandsAt;
-        if (Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f && !(sword && SwordLands()))
+        if (!_dueling && Interaction.Breaks(_carried.Held) && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f && !(sword && SwordLands()))
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, (sword ? SwordWorth : 1f) / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
@@ -1186,6 +1195,12 @@ public sealed partial class Game : IDisposable
 
     private void SetMouseCaptured(bool captured)
     {
+        if (!captured)
+        {
+            _duel.Reset(); _dueling = false; _wasGuarding = false;
+            _player.MovementScale = 1f;
+            if (_cat is not null) { _cat.CancelStrike(); _cat.CombatGuard = false; _cat.CombatPose = Matrix4x4.Identity; }
+        }
         _mouseCaptured = captured;
         _lastMouse = null;
         foreach (var mouse in _input.Mice)

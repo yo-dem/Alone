@@ -2,6 +2,38 @@
 
 What was measured and how, for changes whose numbers may matter again. Whole-frame observations on a MacBook Air M1 unless said otherwise; add an entry only when a later decision could depend on it.
 
+## Temple destinations and sword duels (17 October 2026, Apple M1)
+
+Debug and Release builds passed with zero warnings/errors. All 34 headless checks passed.
+The new destination check verified 54 temples across seeds 1337/42/2026 (19/18/17), including
+dry connecting trails, independent deterministic regional geometry, flat foundations, tree/grass
+clearance, platform/column collision, concurrent readers and authored raise/flatten/path erase.
+A 60 s three-enemy simulation kept at most one attack active, with 8/8/7 turns; it also caught
+and fixed waiting enemies crossing the ring and premature return from retreat. Defense checks
+cover distinct/buffered clicks, combo finisher, held guard versus timed parry, heavy guard break,
+dodge invulnerability/cooldown, walls, committed headings, counter bonus and vertical range.
+
+One bounded Release GPU launch only, `ALONE_SAVE=none ALONE_MAP=none ALONE_DUEL_CHECK=1
+ALONE_HAND=sword ALONE_TIME=0.8 ALONE_NO_VSYNC=1`, captured 40 frames at 0.5 s intervals from
+18 to 37.5 s. Inspected frames show the roofless colonnade, broken shafts, altar, surrounding
+clearing, guard/counter poses, green parry exposure/feedback and the red heavy cue with its cross.
+The scripted integration logged 8 parries, 3 evades and 2 damaging hits; every resolved impact
+reported one active attack. The two hits happened after dodging shifted the player and an enemy
+approached from outside the fixed view: directional guard still matters. Observed capture FPS:
+median 60, range 57–61 (40 half-second samples); loading 1.6 s. This is not a GPU before/after
+comparison. No player's save/map was written. Files: `/tmp/alone-temple-duel-000.png` through
+`-039.png`, `/tmp/alone-temple-duel.log`. After capture, reaction-to-strike blending was refined
+(`ReleasePose`, cancel a parried enemy's attack), and interrupting recovery now releases the
+turn rather than letting that opponent monopolise it; build/headless checks were repeated, with no
+second game launch. Physical input, final blend appearance, first-person guard and subjective
+duel feel remain to be judged in play.
+
+A separate Release CPU harness (`/tmp/alone-ruins-perf`) alternated six runs of 100,000 warmed
+height queries over the same 634 m square, raw terrain versus procedural temple foundations.
+Medians: 43.04 ms raw, 43.585 ms with destinations (about 0.55 ms/100k queries); introductory
+route/site generation 19.92 ms. These are function timings, not frame times, and do not establish
+rendering overhead. The last four raw runs were 42.97–43.09 ms, destinations 43.40–43.59 ms.
+
 ## Grass rewrite
 
 Verification on Apple M1, default spawn, `ALONE_SAVE=none ALONE_TIME=0.5 ALONE_NO_VSYNC=1`, 20-second bounded captures: previous implementation ~64-65 FPS / 131281 blades submitted, new implementation ~63-64 FPS / 112803 blades. These are whole-frame observations from one view, not isolated grass GPU timings. Day/night sequences and a scripted sideways camera traversal were inspected (sparse captures, not a manual keyboard test); Windows/Linux were not exercised. Headless checks cover deterministic generation, preservation of untouched blades after mowing, growth samples, precise grass/grouped tree events, stale revisions, tile identity and disposal.

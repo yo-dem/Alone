@@ -517,6 +517,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>Whether a clip of the whole body (<see cref="Play"/>) is under way (or held).</summary>
     public bool Playing => _wholeClip is not null && (_wholeHold || _wholeTime < Length(_wholeClip));
 
+    /// <summary>Lets a reaction pose fade out when a new deliberate action takes over.</summary>
+    public void ReleasePose()
+    {
+        if (_wholeClip is null) return;
+        _wholeHold = false; _wholeTime = Length(_wholeClip);
+    }
+
     /// <summary>
     /// A blow with what the hand holds: the stretch of <paramref name="Clip"/> between two moments,
     /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
@@ -572,6 +579,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 
     /// <summary>While set, a blow that ends is followed at once by the next (the button is held).</summary>
     public bool StrikeHeld { get; set; }
+    public bool CombatGuard { get; set; }
+    public Matrix4x4 CombatPose { get; set; } = Matrix4x4.Identity;
+    public void CancelStrike() { _striking = false; StrikeHeld = false; }
 
     /// <summary>How many times faster than written the blows go (the quick swings seen through the eyes).</summary>
     public float StrikeSpeed { get; set; } = 1f;
@@ -805,6 +815,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 pose = Pose.Blend(pose, blow, fade);
             }
         }
+        if (CombatGuard && _upper[node] && _clips.ContainsKey("Melee_Blocking"))
+            pose = Pose.Blend(pose, Sample("Melee_Blocking", node, _idleTime % Length("Melee_Blocking")), 0.95f);
         if (_wholeClip is not null && _wholeBlend > 0.001f)
             pose = Pose.Blend(pose, Sample(_wholeClip, node, _wholeTime), _wholeBlend);
         if (_gestureTime >= 0f && (node == _head || node == _neck))
@@ -843,7 +855,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 
     public void Draw(Shader shader, Vector3 feet, float heading)
     {
-        shader.Set("uModel", _fit * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet));
+        shader.Set("uModel", _fit * CombatPose * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet));
         _gl.BindVertexArray(_vao);
         _gl.DrawElements(PrimitiveType.Triangles, (uint)_indexCount, DrawElementsType.UnsignedInt, null);
         _gl.BindVertexArray(0);
@@ -866,7 +878,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public Matrix4x4 Bone(string name, Vector3 feet, float heading)
     {
         int node = Array.IndexOf(_names, name);
-        return (node < 0 ? Matrix4x4.Identity : _world[node]) * _fit * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
+        return (node < 0 ? Matrix4x4.Identity : _world[node]) * _fit * CombatPose * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
     }
 
     /// <summary>How long the model's units are in the world (what is held is made in the same units).</summary>

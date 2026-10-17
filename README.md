@@ -1,5 +1,24 @@
 # Alone
 
+## Sentieri, rovine e duelli
+
+Le casette di prova sono state rimosse. Nel mondo procedurale trovi sentieri irregolari che
+conducono a radure con antichi templi in rovina: colonne spezzate, altari e resti di mura.
+La disposizione dipende dal seme e continua anche lontano dalla partenza.
+
+Gli scheletri combattono **uno alla volta**; gli altri mantengono le distanze e si muovono attorno.
+Con la spada e un nemico vicino:
+
+- **Clic sinistro**: un fendente; clic successivi concatenano fino a tre colpi, l'ultimo più forte.
+- **Destro tenuto**: guardia frontale. Premilo poco prima dell'impatto per una **parata** che
+  sbilancia il nemico e apre un contrattacco più potente.
+- **Spazio + WASD**: schivata nella direzione scelta; senza direzione arretri. Fuori dal duello,
+  Spazio salta e il destro mantiene la visuale libera.
+
+La preparazione del colpo ha un indicatore sopra il nemico. **Rosso con una croce** indica un
+colpo pesante: va schivato, perché spezza la guardia. Un affondo già partito mantiene la sua
+direzione; approfitta del recupero per colpire. Attaccare la guardia frontale non infligge danno.
+
 ## Editor di mappa (branch Editor)
 
 L'editor è un programma a parte: `dotnet run --project editor` (oppure `-- --seed N` per il mondo di

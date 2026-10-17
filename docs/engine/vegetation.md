@@ -3,6 +3,10 @@
 The Kenney kitten presses nearby grass over a 1.4 m interaction radius using the player's world position. The local bend strength rises to 90% at its feet; chickens retain their own lighter interaction.
 
 Grass sectors, tree fields and the decorations sharing the tree pipeline.
+Procedural temple clearings (17 October 2026) share `MapPaths` with all regional trails:
+natural trees stay 33 m from a temple centre, plants/grass stay off the 13.5 m footprint,
+and surrounding meadow height rises smoothly from 18% to full height over 16–28 m.
+Authored objects are still explicit placements. The former village exclusion is inactive.
 
 On `Editor`, terrain/path brushes invalidate affected grass sectors through the existing revision
 queue. `TreeField` keeps base-terrain natural arrays, reanchors/filter habitats on composition,

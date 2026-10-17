@@ -2,6 +2,21 @@
 
 ## Checks
 
+- `rovine` checks three seeds, introductory and regional destinations, dry routes, deterministic
+  geometry, clearing/vegetation masks, platform/column collision, concurrent cache readers and
+  sculpt/flatten over the procedural foundation. `duello` checks bounded attack input, buffered
+  combinations, directional guard/parry/heavy/dodge rules, collision-respecting displacement,
+  a 60 s three-opponent simulation with at most one attack and fair turns, committed heading,
+  parry exposure/counter damage, vertical reach and turn reset. `scheletri` retains the night,
+  woodland, separation, ordinary-hit health, loss-range and dawn checks.
+
+`ALONE_DUEL_CHECK=1` starts beside the first temple, summons three enemies after the opening
+and drives timed guard/counter/dodge through the normal game handlers (use `ALONE_HAND=sword`,
+`ALONE_TIME=0.8`, saves/maps disabled and a bounded screenshot sequence). Each resolved enemy
+impact logs defense, health and active attack count. This is scripted integration, not a test
+of physical mouse/keyboard input or subjective combat feel. `ALONE_SKIP=ruins` omits both temple
+passes for profiling; it does not remove their collision or procedural terrain/clearings.
+
 - The eight `editor` headless checks exercise map composition, history/gestures, sculpting,
   path paint/erase, mixed-patch quotas, animal groups, disk round trips, asynchronous
   tree generation, runtime isolation, picking math and the actual game camera-key handler without
