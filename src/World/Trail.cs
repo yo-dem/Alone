@@ -44,9 +44,9 @@ public sealed class Trail
     private readonly Dictionary<(int X, int Z), List<int>> _cells = new(); // the segments (by their first point) crossing each cell
     private readonly int _seed;
     private readonly float _scale;             // how wide this path is, against the usual (1)
-    private readonly bool _taper;              // whether its ends fade into the grass (not for a path that joins others)
+    private readonly bool _taperStart, _taperEnd; // whether each end fades into the grass (not for a path that joins others)
     private readonly bool _fadeEnd;            // whether its far end fades out (a path that did not reach its joining point)
-    private const float FadeOutLength = 40f;
+    private const float FadeOutLength = 80f;
 
     /// <summary>How wide the path is, against the usual (1).</summary>
     public float Width => _scale;
@@ -60,11 +60,11 @@ public sealed class Trail
     public Vector2 Min { get; }
     public Vector2 Max { get; }
 
-    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taper, bool fadeEnd = false)
+    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taperStart, bool taperEnd, bool fadeEnd = false)
     {
         _seed = seed;
         _scale = scale;
-        _taper = taper;
+        _taperStart = taperStart; _taperEnd = taperEnd;
         _fadeEnd = fadeEnd;
         Points = main;
         _points = new List<Vector2>(main);
@@ -113,6 +113,36 @@ public sealed class Trail
 
     private static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 
+    /// <summary>
+    /// The path carried on from its end to a joining point (or, with none near, out into the open beyond
+    /// its end), keeping its forks. Where the carrying on cannot reach the point, it fades out there.
+    /// </summary>
+    public Trail Extended(TerrainField terrain, Vector2? joint, Func<Vector2, bool> passable, int seed)
+    {
+        var end = _points[_mainCount - 1];
+        var before = _points[Math.Max(_mainCount - 2, 0)];
+        float heading = MathF.Atan2(end.Y - before.Y, end.X - before.X);
+        var way = new Vector2(MathF.Cos(heading), MathF.Sin(heading));
+        var carry = joint is { } to
+            ? Lay(terrain, end, MathF.Atan2(to.Y - end.Y, to.X - end.X), seed, Vector2.Distance(end, to) * 1.6f + 40f, 0.25f, _scale, to, passable, 1f, reachesJoint: true)
+            : Lay(terrain, end, heading, seed, 80f, 0f, _scale, end + way * 80f, passable, 1f, reachesJoint: false);
+        var points = _points.Take(_mainCount).Concat(carry.Points.Skip(1)).ToList();
+        return new Trail(points, AllBranches(), _seed, _scale, taperStart: _taperStart, taperEnd: false, fadeEnd: !carry.Reached) { Reached = carry.Reached };
+    }
+
+    // The forks, each with its points and the metres along the main path to each.
+    private List<(List<Vector2> Points, List<float> Along)> AllBranches()
+    {
+        var branches = new List<(List<Vector2> Points, List<float> Along)>();
+        int offset = _mainCount;
+        foreach (var strand in _strands.Skip(1))
+        {
+            branches.Add((strand.ToList(), _along.Skip(offset).Take(strand.Count).ToList()));
+            offset += strand.Count;
+        }
+        return branches;
+    }
+
     /// <summary>Ends at a destination, retaining only forks that rejoin before it.</summary>
     internal Trail EndAt(int index)
     {
@@ -124,7 +154,7 @@ public sealed class Trail
                 branches.Add((strand.ToList(), _along.Skip(offset).Take(strand.Count).ToList()));
             offset += strand.Count;
         }
-        return new Trail(_points.Take(index + 1).ToList(), branches, _seed, _scale, _taper);
+        return new Trail(_points.Take(index + 1).ToList(), branches, _seed, _scale, _taperStart, _taperEnd);
     }
 
     /// <summary>
@@ -251,7 +281,7 @@ public sealed class Trail
                 break;
             }
         }
-        return new Trail(points, branches, seed, scale, taper: joining is null, fadeEnd: stopped) { Reached = !stopped };
+        return new Trail(points, branches, seed, scale, taperStart: joining is null, taperEnd: joining is null, fadeEnd: stopped) { Reached = !stopped };
     }
 
     /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
@@ -304,11 +334,12 @@ public sealed class Trail
     {
         float half = (HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
                                + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f)) * _scale;
-        // (A path of the network keeps its full width to the joining points; the others taper off.)
-        if (_taper) return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f);
-        // A path that could not reach its joining point fades out over its last FadeOutLength metres, into the ground.
-        if (_fadeEnd) return half * Smooth(0f, 1f, Math.Clamp((_total - along) / FadeOutLength, 0f, 1f));
-        return half;
+        // Each end tapers into the grass, unless it joins another path (then it keeps its full width). A path that
+        // could not reach its joining point fades out over its last FadeOutLength metres, into the ground.
+        float start = _taperStart ? Math.Clamp(along / 4f, 0f, 1f) : 1f;
+        float end = _taperEnd ? Math.Clamp((_total - along) / 4f, 0f, 1f) : 1f;
+        if (_fadeEnd) end *= Smooth(0f, 1f, Math.Clamp((_total - along) / FadeOutLength, 0f, 1f));
+        return half * start * end;
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>

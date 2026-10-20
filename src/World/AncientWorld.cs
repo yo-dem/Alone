@@ -37,16 +37,16 @@ public sealed class AncientWorld
     private readonly int _seed;
     private readonly ConcurrentDictionary<(int X, int Z, int Link), Lazy<Trail?>> _links = new();
     private readonly ConcurrentDictionary<(int X, int Z), Lazy<Region>> _regions = new();
-    /// <summary>The introductory path's clearing, if its trail reaches one.</summary>
-    public Site? First { get; }
+    /// <summary>The introductory path has no clearing of its own now (it joins the network or fades out).</summary>
+    public Site? First => null;
     public Trail FirstTrail { get; }
 
     public AncientWorld(TerrainField land, Vector2 spawn, int seed)
     {
         _land = land.Capture(); _seed = seed;
-        var first = Trail.Lay(_land, spawn + new Vector2(4f, 0f), 0f, seed);
-        First = Destination(first, int.MinValue, int.MinValue);
-        FirstTrail = First?.Trail ?? first;
+        // The introductory path keeps its shape, and is carried on to the nearest joining point (or fades out).
+        var intro = Trail.Lay(_land, spawn + new Vector2(4f, 0f), 0f, seed);
+        FirstTrail = intro.Extended(_land, NearestJoint(intro.Points[^1]), Passable, seed);
     }
 
     public static int Cell(float x) => (int)MathF.Floor(x / CellSize);
@@ -60,6 +60,18 @@ public sealed class AncientWorld
             if (Passable(at)) return at;
         }
         return null;
+    }
+
+    /// <summary>The joining point nearest a point, within two regions of it (null: none).</summary>
+    private Vector2? NearestJoint(Vector2 p)
+    {
+        Vector2? best = null;
+        float bestDistance = float.PositiveInfinity;
+        for (int z = Cell(p.Y) - 2; z <= Cell(p.Y) + 2; z++)
+        for (int x = Cell(p.X) - 2; x <= Cell(p.X) + 2; x++)
+            if (FindJoint(x, z) is { } joint && Vector2.Distance(joint, p) < bestDistance)
+                (best, bestDistance) = (joint, Vector2.Distance(joint, p));
+        return best;
     }
 
     /// <summary>Whether a region has a joining point (and so paths).</summary>
@@ -165,17 +177,6 @@ public sealed class AncientWorld
         }
         if (low < TerrainField.WaterLevel + 1.5f || high - low > 6f) return null;
         return new TerrainField.FlatSite(at.X, at.Y, 15f, ClearingRadius, sum / count);
-    }
-
-    /// <summary>The first place along the trail (from its far end, back) with dry, nearly flat ground round it: a clearing there.</summary>
-    private Site? Destination(Trail trail, int x, int z)
-    {
-        for (int i = trail.Points.Count - 1; i >= 55; i -= 5)
-        {
-            if (Flat(trail.Points[i]) is not { } flat) continue;
-            return new Site(x, z, trail.EndAt(i), flat, Array.Empty<Piece>());
-        }
-        return null;
     }
 
     // The regions round a point: a path reaches at most one region from the point's own, so these hold them all.

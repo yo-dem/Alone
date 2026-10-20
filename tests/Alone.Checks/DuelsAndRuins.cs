@@ -14,8 +14,8 @@ static partial class Checks
             var world = new AncientWorld(terrain, spawn, seed);
             var copy = new AncientWorld(terrain, spawn, seed);
             terrain.Antiquities = world;
-            Require(world.First is not null, $"seme {seed}: il sentiero iniziale non arriva a una radura");
-            Require(world.First!.Center == copy.First!.Center, "destinazione iniziale non deterministica");
+            Require(world.FirstTrail.Points.Count >= 14, $"seme {seed}: il sentiero iniziale è troppo corto");
+            Require(world.FirstTrail.Points.SequenceEqual(copy.FirstTrail.Points), "sentiero iniziale non deterministico");
             // The joining points of the regions round the origin: every path must start and end on one of them.
             bool IsJoint(Vector2 p)
             {
@@ -24,6 +24,8 @@ static partial class Checks
                     if (world.Joint(x, z) == p) return true;
                 return false;
             }
+            // The introductory path joins the network at a joining point, or fades out where it cannot.
+            if (world.FirstTrail.Reached) Require(IsJoint(world.FirstTrail.Points[^1]), $"seme {seed}: il sentiero iniziale non finisce su un punto di giunzione");
             int paths = 0, clearings = 0, joints = 0, lonely = 0, lost = 0;
             var widths = new HashSet<int>();
             for (int z = -3; z <= 3; z++)
@@ -71,7 +73,7 @@ static partial class Checks
                 if (world.GroundAt(world.Joint(x, z).X, world.Joint(x, z).Y) is not null) clearings++;
             }
             Require(widths.Count >= 3, $"seme {seed}: sentieri tutti della stessa larghezza");
-            Console.WriteLine($"        seme {seed}: {joints} punti di giunzione su 49, {lonely} vicoli ciechi (un solo sentiero completo); {lost} tratti che sfumano; {paths} tratti; {clearings} radure; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}");
+            Console.WriteLine($"        seme {seed}: {joints} punti di giunzione su 49, {lonely} vicoli ciechi (un solo sentiero completo); {lost} tratti che sfumano; {paths} tratti; {clearings} radure; primo a {world.FirstTrail.Points[0].X:0.0},{world.FirstTrail.Points[0].Y:0.0}");
         }
     }
 
