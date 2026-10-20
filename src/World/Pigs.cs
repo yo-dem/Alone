@@ -126,14 +126,6 @@ public sealed class Pigs
         return false;
     }
 
-    /// <summary>Debug (ALONE_PIGS=1): a herd right here, wherever it is.</summary>
-    public void PlaceHerd(Vector2 center)
-    {
-        var key = (int.MaxValue, int.MaxValue);
-        if (_cells.TryGetValue(key, out var herd) && herd is not null) return;
-        _cells[key] = Wake(center, MaxHerd, 77);
-    }
-
     public void Update(Vector3 player, float dt)
     {
         if (dt <= 0f) return;

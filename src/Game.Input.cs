@@ -1,0 +1,169 @@
+using System.Numerics;
+using Alone.Rendering;
+using Alone.World;
+using Silk.NET.Input;
+using Silk.NET.Maths;
+using Silk.NET.OpenGL;
+using Silk.NET.Windowing;
+using Shader = Alone.Rendering.Shader;
+
+namespace Alone;
+
+public sealed partial class Game
+{
+    private void OnKeyDown(IKeyboard keyboard, Key key, int scancode)
+    {
+        if (!_windowFocused || (_menu.Open && !_menu.InputActive)) return;
+        if (!IntroOver) return; // no keys during the opening (not even Esc)
+        if (key == Key.Escape && !_menu.Open)
+        {
+            OpenMenu();
+            return;
+        }
+        bool altEnter = key == Key.Enter && (keyboard.IsKeyPressed(Key.AltLeft) || keyboard.IsKeyPressed(Key.AltRight));
+        if (_menu.Open && !altEnter && key is not (Key.F10 or Key.F11))
+        {
+            // While the menu is active the keys are its own; the world stays paused.
+            MenuDo(_menu.Press(key, keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight)));
+            return;
+        }
+        switch (key)
+        {
+            case Key.W when _mouseCaptured:
+                if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
+                _lastForwardTap = _time;
+                break;
+            case Key.Number1 or Key.Number2 or Key.Number3: // the tools in the right hand: the sword, the pickaxe, the axe
+                if (!_mouseCaptured || _vitals.Dead) break;
+                _carried.Hold(key - Key.Number1);
+                CarriedChanged();
+                break;
+            case Key.Number4: // debug: a shooting star across the view
+                SkyRenderer.LaunchShootingStar((float)_time, _player.LookDirection);
+                break;
+            case Key.Number5: // rain on / off; pressed twice quickly: a storm with lightning
+                if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
+                _lastRainTap = _time;
+                break;
+            case Key.Number6: // snow on / off; pressed twice quickly: a blizzard
+                if (_time - _lastSnowTap <= WeatherDoubleTap) _weather.StartBlizzard(); else _weather.ToggleSnow();
+                _lastSnowTap = _time;
+                break;
+            case Key.Number7: // flying on / off (it was on F, which now takes the lantern)
+                _player.Flying = !_player.Flying;
+                _player.Velocity = Vector3.Zero;
+                break;
+            case Key.F10:
+                NextMonitor();
+                break;
+            case Key.F11:
+            case Key.Enter when keyboard.IsKeyPressed(Key.AltLeft) || keyboard.IsKeyPressed(Key.AltRight):
+                SetFullscreen(_window.WindowState != WindowState.Fullscreen);
+                break;
+            case Key.S when Ctrl:
+                _shots.Wanted = true;
+                break;
+            case Key.E: // interact with what is within reach (a fruit: taken and eaten)
+                if (!_mouseCaptured || !IntroOver || _vitals.Dead) break;
+                _hands.Interact(HandsNow(playing: true));
+                if (_hands.TakeChanged()) _dirty = true;
+                break;
+            case Key.F: // the lantern taken in the left hand, or put away
+                if (!_mouseCaptured || _vitals.Dead) break;
+                _carried.ToggleLantern();
+                _dirty = true;
+                break;
+        }
+    }
+
+    private void OnKeyChar(IKeyboard keyboard, char c)
+    {
+        if (_windowFocused) _menu.Char(c);
+    }
+
+    private void OnMouseMove(IMouse mouse, Vector2 position)
+    {
+        if (!_mouseCaptured) return;
+        // During the opening the view stays as it is (the position is still followed, so it does not jump after).
+        if (_lastMouse is { } last && IntroOver && !_menu.Open)
+        {
+            var delta = position - last;
+            if (FreeLook)
+            {
+                _orbitYaw += delta.X * MouseSensitivity;
+                _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);
+            }
+            else _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
+        }
+        _lastMouse = position;
+    }
+
+    private void OnMouseDown(IMouse mouse, MouseButton button)
+    {
+        if (!_windowFocused || !IntroOver) return;
+        if (_menu.Open)
+        {
+            _menu.InputActive = true; // an explicit click reactivates navigation after leaving the app
+            return; // keep the cursor free while the menu is open
+        }
+        if (!_mouseCaptured)
+        {
+            SetMouseCaptured(true);
+            _swordSwing.Reset(held: true);
+            return;
+        }
+        if (button == MouseButton.Left && _carried.Held == Weapon.Sword && _swordSwing.AcceptsPress && !Stowing
+            && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
+    }
+
+    private void OnScroll(IMouse mouse, ScrollWheel wheel)
+    {
+        if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
+        if (Ctrl)
+        {
+            // With Ctrl the wheel moves the camera nearer (wheel up) or farther, an eighth a notch;
+            // nearer still than the nearest, the view goes to the eyes (and farther, back behind).
+            if (wheel.Y > 0f && _cameraZoom <= MinCameraZoom + 1e-4f) _eyesChosen = true;
+            else if (wheel.Y < 0f && _eyesChosen)
+            {
+                _eyesChosen = false;
+                return;
+            }
+            _cameraZoom = Math.Clamp(_cameraZoom * MathF.Exp(-CameraZoomStep * wheel.Y), MinCameraZoom, MaxCameraZoom);
+            _save.Options.CameraZoom = _cameraZoom;
+            _dirty = true;
+            return;
+        }
+        // The wheel changes what is in the hand: every notch a step, at once.
+        if (wheel.Y == 0f) return;
+        double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+        if (now - _lastScroll < ScrollMinInterval) return;
+        _lastScroll = now;
+        _carried.Scroll(Math.Sign(wheel.Y)); // (wheel up: the next one; the other way round until 11 October 2026)
+        CarriedChanged();
+    }
+
+    /// <summary>What is held was chosen (wheel or number key).</summary>
+    private void CarriedChanged() => _dirty = true;
+
+    private void SetMouseCaptured(bool captured)
+    {
+        if (!captured)
+        {
+            _swordSwing.Reset(held: true); _swordPressed = false;
+            if (_cat is not null) _cat.CancelStrike();
+        }
+        _mouseCaptured = captured;
+        _lastMouse = null;
+        foreach (var mouse in _input.Mice)
+            mouse.Cursor.CursorMode = captured ? CursorMode.Raw : CursorMode.Normal;
+    }
+
+    private void OnFocusChanged(bool focused)
+    {
+        _windowFocused = focused;
+        if (focused) return; // focus alone is insufficient: require a click to reactivate the menu
+        _menu.InputActive = false;
+        if (_input is not null) SetMouseCaptured(false);
+    }
+}

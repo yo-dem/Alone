@@ -14,51 +14,17 @@ public sealed partial class Game
     private readonly SwordSwing _swordSwing = new();
     private bool _swordPressed;
     private float _swordHeading;
-    private static readonly bool CombatCheck = Environment.GetEnvironmentVariable("ALONE_COMBAT_CHECK") is "1" or "preview";
-    private static readonly bool CombatStart = CombatCheck || Environment.GetEnvironmentVariable("ALONE_COMBAT_START") == "1";
-    private static readonly bool CombatPreview = Environment.GetEnvironmentVariable("ALONE_COMBAT_CHECK") == "preview";
-    private bool _combatPlaced, _combatPreviewDone;
-    private double _combatCheckStart = -1d;
-    private int _combatCheckPulse = -1;
-    private bool _guarding, _guardScripted; // (the sword raised on guard; the combat check's own)
+    private bool _guarding; // (the sword raised on guard)
 
     private void UpdateSword(float dt, bool playing)
     {
-        bool held = _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || _time > AutoStrikeAt;
+        bool held = _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left));
         bool pressed = _swordPressed;
         _swordPressed = false;
         bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Sword && !Stowing
             && _shown == Chosen && _hands.EatProgress is null;
-        if (CombatCheck && !_combatPreviewDone && IntroOver)
-        {
-            if (_combatCheckStart < 0d)
-            {
-                _combatCheckStart = _time; _skeletons.Clear(); _skeletons.Rising = false;
-                var way = new Vector2(MathF.Cos(_player.Yaw), MathF.Sin(_player.Yaw));
-                var at = new Vector2(_player.Position.X, _player.Position.Z) + way * 1.7f;
-                var enemy = _skeletons.Summon(Skeletons.Kind.Warrior, new(at.X, _terrainField.Height(at.X, at.Y), at.Y), at);
-                enemy.Heading = _player.Yaw + MathF.PI;
-            }
-            float t = (float)(_time - _combatCheckStart) - 2f;
-            // Native host path: quick taps that restart the stroke, then a long hold, then separated clicks through the eyes.
-            int pulse = t is >= 0f and < 3f ? (int)(t / 0.3f) : t >= 10f ? (int)((t - 10f) / 2.5f) + 1000 : -1;
-            pressed = pulse >= 0 && pulse != _combatCheckPulse;
-            _combatCheckPulse = pulse;
-            held = t is >= 4f and < 5.25f;
-            _eyesChosen = t is >= 11f and < 13f;
-            _guardScripted = t is >= 6f and < 9.8f;
-            enabled = !_vitals.Dead && _carried.Held == Weapon.Sword;
-            if (CombatPreview && t >= 14f)
-            {
-                _combatPreviewDone = true; _combatPlaced = false;
-                _skeletons.Clear(); _skeletons.Rising = true; _vitals.Reset(); Respawn();
-                _eyesChosen = false; _firstView = 0f;
-                pressed = held = enabled = false;
-                Console.WriteLine("COMBAT preview complete; manual play, full health and three fresh skeletons");
-            }
-        }
         // The right button guards (once a stroke is over): the left does nothing meanwhile.
-        bool guard = (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)) || CombatCheck && _guardScripted) && enabled;
+        bool guard = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)) && enabled;
         _guarding = guard && (_guarding || !_swordSwing.Active && !_swordSwing.Charging);
         _player.Guarding = _guarding;
         if (_guarding) { held = pressed = false; }
@@ -67,20 +33,18 @@ public sealed partial class Game
         if (!enabled && wasActive) _cat.CancelStrike();
         if (_swordSwing.Started)
         {
-            var foe = SkeletonsOn ? _skeletons.AssistTarget(_player.Position)?.Position : null;
+            var foe = _skeletons.AssistTarget(_player.Position)?.Position;
             _swordHeading = foe is { } target ? MathF.Atan2(target.Z - _player.Position.Z, target.X - _player.Position.X) : _player.Yaw;
             _cat.ReleasePose();
             _cat.StrikeSpeed = 1f;
             var blow = SwordBlows[(int)_swordSwing.Cut][0];
             _cat.Strike([blow with { Seconds = _swordSwing.Duration }], through: true, replace: true);
-            if (SkeletonsOn) _skeletons.PlayerSwings(_player.Position, _swordHeading);
-            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} start cut={_swordSwing.Cut} power={_swordSwing.Power:0.00} rate={_swordSwing.Rate:0.00} seconds={_swordSwing.Duration:0.00} eyes={ThroughEyes} yaw={_player.Yaw:0.00}");
+            _skeletons.PlayerSwings(_player.Position, _swordHeading);
         }
         if (!_swordSwing.Landed) return;
-        bool hit = SkeletonsOn && _skeletons.Strike(_player.Position, _swordHeading, SwordReach, _swordSwing.Damage, _swordSwing.Power);
+        bool hit = _skeletons.Strike(_player.Position, _swordHeading, SwordReach, _swordSwing.Damage, _swordSwing.Power);
         if (hit) { _swordSwing.ConfirmHit(); StrikeSparks(_skeletons.LastStruck!, _swordSwing.Power, _skeletons.LastBlocked); }
         if (!hit) _hands.Blow(HandsNow(playing), Weapon.Sword, _swordSwing.Duration / PickaxeSeconds);
-        if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit}{(hit && _skeletons.LastBlocked ? " parato" : "")} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
     }
     // The light of the strokes (20 October 2026, the user's wish): the blade leaves a trail of
     // light through the air and lights what is round it while it moves fast; a hit on a skeleton
@@ -154,7 +118,6 @@ public sealed partial class Game
     }
 
     private static readonly string SkeletonFolder = Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "skeletons");
-    private static readonly bool SkeletonsOn = Environment.GetEnvironmentVariable("ALONE_SKELETONS") != "0";
     // Each kind: its model, what it holds in the right hand and in the left (the axe turned round,
     // as the player's: blade ahead).
     private static readonly Dictionary<Skeletons.Kind, (string Model, string Right, string? Left, bool Turned)> SkeletonKinds = new()
@@ -179,7 +142,6 @@ public sealed partial class Game
     private void SkeletonLights(List<PointLight> into)
     {
         into.Clear();
-        if (!SkeletonsOn) return;
         foreach (var s in _skeletons.All.OrderBy(s => Vector3.DistanceSquared(s.Position, _player.Position)))
             if (s.Alive && Vector3.Distance(s.Position, _player.Position) < SkeletonDrawn)
                 into.Add(new PointLight(SkeletonFeet(s) + new Vector3(0f, SkeletonLightHeight, 0f), SkeletonLight * (1f - s.Sink), SkeletonLightRadius));
@@ -199,13 +161,12 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>The skeletons of the world being built (none with ALONE_SKELETONS=0).</summary>
+    /// <summary>The skeletons of the world being built.</summary>
     private void BuildSkeletons()
     {
         foreach (var (skeleton, look) in _skeletonLooks) _skeletonSpare[skeleton.Kind].Push(look.Model);
         _skeletonLooks.Clear();
-        _swordSwing.Reset(); _swordPressed = false; _combatPlaced = _combatPreviewDone = false;
-        _combatCheckStart = -1d; _combatCheckPulse = -1;
+        _swordSwing.Reset(); _swordPressed = false;
         _sparks.Clear(); _bladePath.Clear(); _flashLeft = 0f;
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
@@ -216,20 +177,7 @@ public sealed partial class Game
     private void UpdateSkeletons(float dt)
     {
         _sparks.Update(dt, _ground);
-        if (!SkeletonsOn) return;
-        if (CombatStart && (!CombatCheck || _combatPreviewDone) && !_combatPlaced && IntroOver)
-        {
-            _combatPlaced = true;
-            for (int i = 0; i < 3; i++)
-            {
-                float a = _player.Yaw + (i - 1) * 0.7f, distance = i == 1 ? 3f : 6f;
-                var at = new Vector2(_player.Position.X + MathF.Cos(a) * distance, _player.Position.Z + MathF.Sin(a) * distance);
-                _skeletons.Summon(i == 0 ? Skeletons.Kind.Rogue : Skeletons.Kind.Warrior,
-                    new(at.X, _ground.Height(at.X, at.Y, _player.Position.Y + 0.6f), at.Y), at).Heading = _player.Yaw + MathF.PI;
-            }
-        }
-        // (Debug, ALONE_SKELETON=still: they do not see the player, to be looked at.)
-        bool here = IntroOver && !_vitals.Dead && !_player.Flying && Environment.GetEnvironmentVariable("ALONE_SKELETON") != "still";
+        bool here = IntroOver && !_vitals.Dead && !_player.Flying;
         (_skeletons.Guarding, _skeletons.GuardFacing, _skeletons.PlayerFacing) = (_guarding, _catHeading, _catHeading);
         int parried = _skeletons.Parries;
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
@@ -241,7 +189,6 @@ public sealed partial class Game
             var at = _player.Position - toMe * 0.45f + new Vector3(0f, 0.95f, 0f);
             _sparks.Burst(at, -toMe, 14, 0.3f);
             (_flashAt, _flashLeft) = (at, FlashSeconds);
-            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} parried");
         }
         if (_skeletons.PlayerShove != Vector2.Zero)
         {
@@ -253,7 +200,6 @@ public sealed partial class Game
         if (damage > 0f)
         {
             _vitals.Damage(damage);
-            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} touch damage={damage:0} health={_vitals.Health:0}");
             _dirty = true;
             if (_vitals.Dead) Die();
         }
@@ -280,7 +226,6 @@ public sealed partial class Game
                 look.Model.CancelStrike(); look.Model.ReleasePose();
                 look.Model.StrikeSpeed = 1f;
                 look.Model.Strike(SwordBlows[0], through: true, replace: true);
-                if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} enemy-swing seconds={SwordSwing.Seconds:0.00}");
             }
             bool prone = s.State is Skeletons.State.KnockedDown or Skeletons.State.GettingUp or Skeletons.State.Dying;
             if (prone) look.Model.PoseAt("Death_A", s.FallPose);
@@ -298,12 +243,8 @@ public sealed partial class Game
                 }
                 else if (look.State == Skeletons.State.Guarding) look.Model.ReleasePose();
                 if (s.State == Skeletons.State.Dodging && look.State != Skeletons.State.Dodging) look.Model.Play("Jump_Start");
-                if (CombatStart && s.State != look.State && s.State is Skeletons.State.Guarding or Skeletons.State.Dodging)
-                    Console.WriteLine($"COMBAT t={_time:0.000} enemy={s.State}");
             }
             if (s.State != Skeletons.State.Attacking) look.Model.CancelStrike();
-            if (CombatStart && s.State != look.State && s.State is Skeletons.State.KnockedDown or Skeletons.State.GettingUp)
-                Console.WriteLine($"COMBAT t={_time:0.000} enemy={s.State}");
             _skeletonLooks[s] = (look.Model, s.Hits, s.Attacks, s.Blocks, s.State);
             look.Model.Update(attack ? 0f : dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
         }

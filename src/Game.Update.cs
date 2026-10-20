@@ -1,0 +1,339 @@
+using System.Numerics;
+using Alone.Rendering;
+using Alone.World;
+using Silk.NET.Input;
+using Silk.NET.Maths;
+using Silk.NET.OpenGL;
+using Silk.NET.Windowing;
+using Shader = Alone.Rendering.Shader;
+
+namespace Alone;
+
+public sealed partial class Game
+{
+    /// <summary>
+    /// The damage flash fades; a hard landing hurts. Debug flight has no fall damage.
+    /// </summary>
+    private void UpdateVitals(float dt)
+    {
+        if (!IntroOver) return;
+        _vitals.Update(dt);
+        if (_player.Flying) return;
+        float healthBefore = _vitals.Health;
+        _vitals.Land(_player.Impact);
+        if (_vitals.Health != healthBefore) _dirty = true;
+        if (_vitals.Dead) Die();
+    }
+
+    /// <summary>
+    /// The walkers of the night come for the player (not during the opening, nor in debug flight);
+    /// the lit blocks around keep them away. Out of the game for now (the user's choice, while the
+    /// direction of the nights is rethought): WalkersOn brings them back.
+    /// </summary>
+    private void UpdateWalkers(float dt)
+    {
+        if (!WalkersOn || !IntroOver || _player.Flying) return;
+        _walkerLights.Clear();
+        _blocks.LightsNear(_player.Position, Walkers.LostBeyond + Walkers.LightRadius, _walkerLights);
+        float damage = _walkers.Update(_player.Position, _dayCycle.Dark, _blocks.Indoors(_player.Eye), _walkerLights, dt);
+        if (damage <= 0f) return;
+        _vitals.Damage(damage);
+        _dirty = true;
+        if (_vitals.Dead) Die();
+    }
+
+    /// <summary>
+    /// Dying: the player wakes up where the game starts at half health, the screen coming back
+    /// from black. Nothing is carried, so nothing is lost.
+    /// </summary>
+    private void Die()
+    {
+        if (Dying) return;
+        if (LogHud) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
+        // As the skeletons die (the user's wish, 20 October 2026): the body falls on its back, lies
+        // there, sinks into the ground; then the player wakes at the start (UpdateDeath).
+        _diedAt = _time;
+        _swordSwing.Reset(); _swordPressed = false; _guarding = false; _player.Guarding = false;
+        _cat.CancelStrike();
+        _player.Velocity = _player.Velocity with { X = 0f, Z = 0f };
+    }
+
+    /// <summary>A step of dying: the fall's pose, and at its end waking at the start.</summary>
+    private void UpdateDeath()
+    {
+        if (!Dying) return;
+        _cat.PoseAt("Death_A", MathF.Min(DeathTime, Skeletons.FallSeconds));
+        if (DeathTime < Skeletons.DeathSeconds) return;
+        Respawn(afterDeath: true);
+        _walkers.Clear();
+        _vitals.Revive();
+        _wokeAt = _time;
+        _dirty = true;
+    }
+
+    private void OnUpdate(double deltaTime)
+    {
+        if (Paused)
+        {
+            UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen
+            return;
+        }
+        _time += deltaTime;
+        _opening += Math.Min(deltaTime, MaxOpeningStep);
+        float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
+
+        var move = Vector2.Zero;
+        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying; // nothing answers the player during the opening, in the menu or dying
+        if (playing)
+        {
+            if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
+            if (_keyboard.IsKeyPressed(Key.S) && !Ctrl) move.Y -= 1; // (Ctrl+S takes a screenshot)
+            if (_keyboard.IsKeyPressed(Key.D)) move.X += 1;
+            if (_keyboard.IsKeyPressed(Key.A)) move.X -= 1;
+        }
+
+        bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
+        // The sprint: two quick taps of W, kept while W is held. (For now it never runs out: the breath
+        // in Vitals, its bar and the wait once spent were tried on 11 October 2026 and set aside.)
+        if (move.Y <= 0 || sneak || !playing) _dashing = false;
+        _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
+
+        bool atEyes = _eyesChosen && !_vitals.Dead;
+        _firstView = Math.Clamp(_firstView + (atEyes ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
+        float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
+        bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
+        _bobPhase += stride * dt * BobPerMetre;
+        _bobWeight = float.Lerp(_bobWeight, walking ? 1f : 0f, 1f - MathF.Exp(-8f * dt));
+        float follow = 1f - MathF.Exp(-LagRate * dt);
+        _lagYaw += MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * follow;
+        _lagPitch += (_player.Pitch - _lagPitch) * follow;
+        // (Whatever is in the hand: the framing changing with it, on taking the lantern, was a jolt;
+        // and in the water too: going in and out of it changed the framing, the user said.)
+        bool aiming = !_vitals.Dead;
+        _aiming = Math.Clamp(_aiming + (aiming ? dt : -dt) / AimSeconds, 0f, 1f);
+        if (!FreeLook)
+        {
+            // (The shorter way round, for a camera turned more than half a circle.)
+            float back = 1f - MathF.Exp(-OrbitReturn * dt);
+            _orbitYaw = MathF.IEEERemainder(_orbitYaw, MathF.Tau) * (1f - back);
+            _orbitPitch *= 1f - back;
+        }
+        // In the water the hands are empty: what was held is put away, and stays so on coming out
+        // (the lantern too).
+        if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
+        _player.EmptyHanded = _carried.HeldIndex < 0;
+        _player.Update(_ground, dt, move,
+            up: playing && _keyboard.IsKeyPressed(Key.Space),
+            down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
+            // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
+            sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
+
+        UpdateVitals(dt);
+        UpdateDeath();
+
+        bool fastTime = playing && _keyboard.IsKeyPressed(Key.T);
+        bool reverseTime = playing && _keyboard.IsKeyPressed(Key.R);
+        float timeScale = fastTime || reverseTime
+            ? ((fastTime ? 1f : 0f) - (reverseTime ? 1f : 0f)) * FastTimeScale : 1f;
+        _dayCycle.Update((float)deltaTime * timeScale);
+        _scene.UpdateWeather(dt, _player.Position);
+
+        _seaFloor.Update(_player.Eye);
+        _treeField.Update(_player.Position);
+        _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
+        _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+        _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+        var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
+        // Striking, the tree the blow will land on (the aim is helped to one near
+        // by) is faced before anything else: also while walking, as when leaning on the keys to stay
+        // against the trunk, which used to leave the character askew to it.
+        bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
+        // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
+        // (With the sword, a skeleton near comes first.)
+        Vector3? trunk = swinging && _carried.Held != Weapon.Sword && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing))
+            ?? (_aimedBlock is { } ahead && new Vector2(ahead.Point.X - _player.Position.X, ahead.Point.Z - _player.Position.Z).Length() > 0.4f ? ahead.Block.Center : null) : null;
+        if (_swordSwing.Active && !_swordSwing.Impacted)
+        {
+            _catHeading += MathF.IEEERemainder(_swordHeading - _catHeading, MathF.Tau) * (1f - MathF.Exp(-20f * dt));
+        }
+        else if (_guarding)
+        {
+            // On guard, it faces where the player looks (and walks sideways and back so).
+            float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-16f * dt));
+        }
+        else if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
+        {
+            float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-18f * dt));
+        }
+        else if (_player.MoveDirection.LengthSquared() > 0f && catMotion.LengthSquared() > 0.04f)
+        {
+            float target = MathF.Atan2(_player.MoveDirection.Z, _player.MoveDirection.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-12f * dt));
+        }
+        else if (swinging && _carried.Held != Weapon.Sword)
+        {
+            // Standing to strike at nothing in particular, it turns to where the player looks.
+            float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-14f * dt));
+        }
+        else if (_hands.EatingAt is { } fruitAt && Vector2.DistanceSquared(new Vector2(fruitAt.X, fruitAt.Z), new Vector2(_player.Position.X, _player.Position.Z)) > 0.01f)
+        {
+            // Standing to eat, it turns its nose to the fruit.
+            float target = MathF.Atan2(fruitAt.Z - _player.Position.Z, fruitAt.X - _player.Position.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-10f * dt));
+        }
+        _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y, Player.JumpSpeed,
+            _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
+        _scene.UpdateRenderers(_player.Eye);
+        _scene.UpdateCreatures(_player.Position, dt);
+        UpdateWalkers(dt);
+        UpdateSword(dt, playing);
+        UpdateSkeletons(dt);
+        _scene.UpdateRipples(_player.Position, _time);
+        // (A swimmer pushes the surface; one diving deep, the head well under, leaves it be.)
+        _inWater = _player.Position.Y < TerrainField.WaterLevel - 0.1f && _player.Position.Y > TerrainField.WaterLevel - WakeDeepest;
+        // The left button held keeps the blows coming; each blow lands at ToolLandsAt of its way
+        // on what stands before the character. Sword presses are handled once in UpdateSword.
+        // What the wheel chose is put away and taken out with a gesture, once the blow under way
+        // is over: half-way through it, behind the back, the hand changes what it shows.
+        bool changing = _shown != Chosen;
+        if (changing && !Stowing && _cat.StrikeProgress < 0f && _hands.EatProgress is null)
+        {
+            _stowSince = _time;
+            _cat.Strike(StowGesture, through: true);
+        }
+        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
+        // (Under the surface the pace counts the way down and up too: a dive is swum, not trodden.)
+        _cat.Submerged = Math.Clamp((TerrainField.WaterLevel - Player.FloatDepth - _player.VisualPosition.Y) / SurfaceFade, 0f, 1f);
+        _cat.SwimSpeed = (_player.Swimming ? float.Lerp(new Vector2(_player.Velocity.X, _player.Velocity.Z).Length(), _player.Velocity.Length(), _cat.Submerged) : -1f);
+        if (_player.OnGround && (_trail.Count == 0 || Vector3.DistanceSquared(_trail[^1].At, _player.Position) >= TrailStep * TrailStep))
+            _trail.Add((_player.Position, _time));
+        _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
+        _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
+        _cat.CarryOut = _shown.Tool is null || _guarding ? 0f : HeldOut;
+        // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
+        _cat.Carry = _guarding ? GuardPose : null;
+        _cat.CarryAt = GuardPoseAt;
+        _cat.CarryTurn = GuardTurn;
+        _cat.Crouch = _guarding ? GuardCrouch : 0f;
+        _cat.Lean = _guarding ? GuardLean : 0f;
+        _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
+        _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
+        // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
+        bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
+        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : 0f;
+        bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
+        // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
+        if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
+        _cat.StrikeHeld = striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && _hands.EatProgress is null;
+        // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.
+        // From behind the pickaxe and the axe keep the same pace, so digging goes as it does under cover: the user's wish,
+        // 15 October 2026. The sword's slashes and the gesture of putting away keep their own.)
+        float usual = PickaxeSeconds;
+        bool quick = ThroughEyes || _carried.Held is Weapon.Pickaxe or Weapon.Axe && !changing && !Stowing;
+        _cat.StrikeSpeed = _carried.Held == Weapon.Sword ? 1f : quick ? usual / MineSwing : 1f;
+        if (striking && _carried.Held != Weapon.Sword) Strike();
+        float strike = _cat.StrikeProgress;
+        float lands = ThroughEyes ? MineLandsAt : ToolLandsAt;
+        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
+            _hands.Blow(HandsNow(playing), _carried.Held!.Value, 1f / _cat.StrikeSpeed);
+        // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
+        _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
+        _strikeReaches = _aimedBlock is not null || _hands.AimedTree(HandsNow(playing)) is not null;
+        _strikeMark = playing && Interaction.Breaks(_carried.Held) && _hands.EatProgress is null && !_player.Swimming ? _hands.SightPoint(HandsNow(playing)) : null;
+        _strikeWas = strike;
+        _hands.Update(HandsNow(playing));
+        if (_hands.TakeChanged()) _dirty = true;
+        // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
+        if (_hands.BalkedAt != _balkSeen)
+        {
+            _balkSeen = _hands.BalkedAt;
+            _cat.Gesture(positive: false);
+        }
+        if (_hands.AteAt != _ateSeen)
+        {
+            _ateSeen = _hands.AteAt;
+            _cat.Gesture(positive: true);
+        }
+        _debris.Update(dt, _ground);
+        _blockRenderer.Update(_blocks);
+        _blocks.Update();
+        _indoor.Update(_blocks, _player.Eye, _time);
+        if (double.IsNaN(_loadedAt) && (_scene.Ready || Opening > LoadingMaxSeconds))
+        {
+            _loadedAt = Opening;
+            if (LogHud) Console.WriteLine($"Mondo caricato in {Opening:0.0} s");
+        }
+        _toasts.RemoveAll(t => t.Until < _time);
+        _sinceSave += deltaTime;
+        if (_dirty && _sinceSave > AutosaveSeconds) SaveState();
+        UpdateTitle(deltaTime);
+    }
+
+    /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
+    private Hands HandsNow(bool playing)
+    {
+        var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
+        Vector3 hand = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
+        Vector3 mouth = _cat.Bone("head", CatFeet, _catHeading).Translation + new Vector3(0f, 0.16f, 0f) + ahead * 0.24f;
+        // The blow goes along the view, where the cross is: through the eyes from the eyes; from
+        // behind from the point the camera aims at (in the character: nothing between camera and
+        // character counts), along the middle of the screen (the user's wish, 14 October 2026:
+        // "anche da fuori in terza persona... devo vedere il + che si muove a seconda dello sguardo").
+        if (ThroughEyes) return new(_player.Position, playing, _time, hand, mouth, EyesAt, _player.LookDirection, _player.Pitch, Sighted: true);
+        // (From behind: along the middle of the screen, from the point of it abreast of the character.)
+        Vector3 eye = ViewEye(), view = ViewLook(eye);
+        return new(_player.Position, playing, _time, hand, mouth, eye + view * MathF.Max(0f, Vector3.Dot(CameraTarget - eye, view)), view, _player.Pitch, Sighted: true);
+    }
+
+    /// <summary>Where the tool in the right hand goes: on the bone of the hand (the pickaxe and the axe turned round, point and blade ahead).</summary>
+    private Matrix4x4 HeldPlaced(Vector3 feet, bool shrink = true)
+    {
+        float size = shrink ? StowSize : 1f;
+        // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
+        var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
+        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+    }
+
+    /// <summary>
+    /// The lantern in the left hand (F): it hangs from the hand by its handle, upright whatever the
+    /// arm does, and swings with the steps (<see cref="LanternSwing"/>).
+    /// </summary>
+    private Matrix4x4 LanternPlaced(Vector3 feet)
+    {
+        var hand = _cat.Bone("handslot.l", feet, _catHeading);
+        float scale = new Vector3(hand.M11, hand.M12, hand.M13).Length() * LanternSize;
+        var swing = LanternSwing;
+        return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(scale)
+            * Matrix4x4.CreateRotationX(swing.X) * Matrix4x4.CreateRotationZ(swing.Y)
+            * Matrix4x4.CreateRotationY(-_catHeading) * Matrix4x4.CreateTranslation(hand.Translation);
+    }
+
+    /// <summary>The light of the lantern in the left hand, if it is there.</summary>
+    private PointLight? LanternLit()
+    {
+        if (!LanternShown) return null;
+        return new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LanternPlaced(CatFeet)), LanternLight, LanternRadius);
+    }
+
+    private StaticModel? ToolModel(Weapon? tool) => tool switch
+    {
+        Weapon.Sword => _sword,
+        Weapon.Pickaxe => _pickaxe,
+        Weapon.Axe => _axe,
+        Weapon.Lantern => _lantern,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Repeated axe/pickaxe blows while held, unless busy with food. Sword clicks use UpdateSword.
+    /// </summary>
+    private void Strike()
+    {
+        if (_hands.EatProgress is not null || _vitals.Dead) return;
+        if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
+        else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
+    }
+}

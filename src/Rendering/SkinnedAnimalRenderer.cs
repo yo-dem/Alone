@@ -149,10 +149,6 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private float _landed = float.MaxValue; // (seconds since the last leap ended)
     private const float StillBelow = 1f, RunAbove = 3f; // (metres a second at leaving the ground: feet together, the stride of the run)
     private float _carryOut, _carryLift, _leftLift; // (eased toward CarryOut, CarryLift and LeftLift)
-    private static readonly float? TestCarryLift = float.TryParse(Environment.GetEnvironmentVariable("ALONE_CARRY_LIFT"),
-        System.Globalization.CultureInfo.InvariantCulture, out float testLift) ? testLift : null; // debug: the angle, to try others
-    private static readonly float? TestCarryOut = float.TryParse(Environment.GetEnvironmentVariable("ALONE_CARRY_OUT"),
-        System.Globalization.CultureInfo.InvariantCulture, out float testOut) ? testOut : null; // debug: the angle, to try others
 
     private float _eatProgress;
     private float _idleTime, _eatTime, _airTime, _stride, _walkBlend, _runBlend, _air, _airProgress = 0.5f, _eatBlend;
@@ -690,8 +686,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         bool carrying = Carry is not null && _clips.ContainsKey(Carry);
         if (carrying) _carryClip = Carry;
         _carryBlend = float.Lerp(_carryBlend, carrying ? 1f : 0f, 1f - MathF.Exp(-12f * dt));
-        _carryOut = float.Lerp(_carryOut, TestCarryOut is { } tried && CarryOut != 0f ? tried : CarryOut, 1f - MathF.Exp(-12f * dt));
-        _carryLift = float.Lerp(_carryLift, TestCarryLift is { } lift && CarryLift != 0f ? lift : CarryLift, 1f - MathF.Exp(-12f * dt));
+        _carryOut = float.Lerp(_carryOut, CarryOut, 1f - MathF.Exp(-12f * dt));
+        _carryLift = float.Lerp(_carryLift, CarryLift, 1f - MathF.Exp(-12f * dt));
         _leftLift = float.Lerp(_leftLift, LeftLift, 1f - MathF.Exp(-12f * dt));
         _crouch = float.Lerp(_crouch, Crouch, 1f - MathF.Exp(-12f * dt));
         _lean = float.Lerp(_lean, Lean, 1f - MathF.Exp(-12f * dt));
@@ -745,8 +741,6 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         Skin(Posed);
     }
 
-    // Debug (ALONE_POSE=clip,seconds): the character held at that moment of that clip, to look at it.
-    private static readonly string[]? HeldPose = Environment.GetEnvironmentVariable("ALONE_POSE")?.Split(',');
 
     private const float SwimLeanStill = 0.3f, SwimLeanMoving = 0.95f; // how far the trunk leans forward in the water (radians)
     // Under the surface the body lies (almost) level, the head turned up from it only DiveHeadUp to look ahead.
@@ -801,7 +795,6 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 
     private Pose Posed(int node)
     {
-        if (HeldPose is { Length: 2 }) return Sample(HeldPose[0], node, float.Parse(HeldPose[1], System.Globalization.CultureInfo.InvariantCulture));
         Pose pose = Sample(_profile.Idle, node, _idleTime);
         if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Walk, node, _stride * Length(_profile.Walk)), _walkBlend);
         if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Run, node, _stride * Length(_profile.Run)), _runBlend);

@@ -1178,11 +1178,6 @@ static partial class Checks
                 most = MathF.Max(most, follows);
             }
             Require(most > 0.05f && feet.Count >= 1, $"variante {v}: nessuno stelo si piega");
-            if (Environment.GetEnvironmentVariable("ALONE_STEMS_LOG") == "1")
-            {
-                var one = near.FirstOrDefault(t => t.Variant == v);
-                Console.WriteLine($"STEMS variante {v}: {plain.Length / TreeModels.FloatsPerVertex} -> {count} vertici, {feet.Count} steli, massimo {most:0.00}; esempio a {one.Position} scala {one.Scale}");
-            }
         }
     }
 
@@ -1312,8 +1307,6 @@ static partial class Checks
         }
         Require(rabbitHerds is > 60 and < 330 && chickHerds is > 60 and < 380, $"{rabbitHerds} gruppi di conigli e {chickHerds} covate in 625 riquadri");
         Require(shared == 0, "conigli e maiali nello stesso punto");
-        if (Environment.GetEnvironmentVariable("ALONE_HERDS_LOG") == "1")
-            Console.WriteLine($"HERDS conigli {rabbitHerds}, i più vicini alla partenza a {nearRabbits} ({Vector2.Distance(nearRabbits!.Value, spawn):0} m); pulcini {chickHerds}, i più vicini a {nearChicks} ({Vector2.Distance(nearChicks!.Value, spawn):0} m)");
         // The same seed puts the same herds in the same squares; another seed, others.
         var homes = new List<Vector2>();
         int differing = 0;

@@ -61,8 +61,6 @@ public sealed partial class WorldScene
     private readonly List<(float Distance, Vector4 Rippler)> _rippleScratch = new();
     private int _ripplerCount;
     private double _ripplersAt = double.NegativeInfinity;
-    // Debug (ALONE_WAKE_TEST=1): something swims round in a circle ahead of the view, to watch the wake.
-    private static readonly bool WakeTest = Environment.GetEnvironmentVariable("ALONE_WAKE_TEST") == "1";
 
     private static readonly bool CheckGroundMap = Environment.GetEnvironmentVariable("ALONE_CHECK") == "groundmap";
     private const float GroundMapTolerance = 0.025f;
@@ -120,16 +118,6 @@ public sealed partial class WorldScene
                 _rippleSources[n] = new Vector4(feet - v / speed * 0.5f, FoamRadius, 0f);
                 _rippleFoam[n++] = FoamRate * (speed - FoamFrom);
             }
-        }
-        if (WakeTest)
-        {
-            var ahead = new Vector2(frame.Eye.X, frame.Eye.Z) + Vector2.Normalize(new Vector2(frame.Look.X, frame.Look.Z)) * 14f;
-            float a = t * 0.45f; // 3 m/s round a circle of 6.5 m
-            var p = ahead + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 6.5f;
-            _rippleSources[n++] = new Vector4(p.X, p.Y, WakeRadius, WakePush * 3f * MathF.Sin(t * StrokeRate));
-            var behind = p - new Vector2(-MathF.Sin(a), MathF.Cos(a)) * 0.5f; // (it goes round anticlockwise)
-            _rippleSources[n] = new Vector4(behind.X, behind.Y, FoamRadius, 0f);
-            _rippleFoam[n++] = FoamRate * (3f - FoamFrom);
         }
         return n;
     }

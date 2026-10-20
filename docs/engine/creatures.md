@@ -24,7 +24,7 @@ Refuge routes are checked, not just their endpoints. Collision tests cover conse
 
 ## Walkers of the night (`Walkers`): out of the game since 8 October 2026
 
-**Removed from play on the user's request (8 October 2026), the code and the model kept**: `Game.UpdateWalkers` returns at once unless `ALONE_WALKERS=1` (`Game.WalkersOn`), so the nights are safe again; the class, its headless check and the cubes are untouched. What follows describes them as they were, and as they are with that variable.
+**Removed from play on the user's request (8 October 2026), the code and the model kept**: `Game.UpdateWalkers` returns at once unless the constant `Game.WalkersOn` is set to true, so the nights are safe again; the class, its headless check and the cubes are untouched. What follows describes them as they were, and as they are with that variable.
 
 Plan approved by the user on 7 October 2026 (only blocks keep them away; the bed comes later). The first version was veiled ghosts of light on additive sheets (`Ghosts`, `GhostRenderer`) that drew back after each touch: the user did not like them and asked for something solid made of blocks that comes on and does not retreat, like the zombies of block games. `Walkers` (src/World, pure rules: `Ground`, `Blocks`, a seeded `Random`) holds at most `Max` 4. While it is night by the clock (`DayCycle.Dark`, 19:00 to 05:00), the player is not under a roof (`Blocks.Indoors`) nor within `LightRadius` 8 m of a crystal or glowstone block, one rises every 4 s at 30–40 m (`SpawnNear`, `SpawnFar`; not in the water), coming out of the ground in 2 s. Each walks toward the player at `Speed` 2 m/s (a walk is 5.5) on the ground and on blocks (`Ground.Height` with a 0.55 m step, `Blocks.ResolveCollision`: walls stop it; it does not go round them, and trees do not stop it), up to 0.84 m; within `Reach` 1.2 m on the ground (and 2 m in height) it takes `Damage` 10 every `StrikeEvery` 1.2 s, staying there. It never steps into a light's reach (the step is refused, so it waits at the edge) and sinks back into the ground in 1.5 s if it stands in one, at dawn, or more than `LostBeyond` 70 m from the player. `Update` returns the health taken; `Game.UpdateWalkers` (after the chickens; skipped during the opening and in debug flight) gathers the lit blocks with `Blocks.LightsNear`, applies the damage through `Vitals` and calls `Die`, which clears them. Nothing is saved. Flower lights do not count (the user's choice: the cosmic meadows would be safe for free).
 
@@ -113,7 +113,7 @@ unaware (`Aware` false): it wanders within 8 m of where it rose, walking to a po
 1.5–5 s while slowly turning. It notices the player only within `NoticeRange` 9 m and
 `NoticeCone` ±60° of its facing, or when struck; then it alerts its group (within 20 m) and, aware,
 sees omnidirectionally to 20 m as before. Losing the player past 50 m makes it unaware again and it
-walks back to its home; unaware ones farther than 90 m sink away. `Summon` (checks, `ALONE_SKELETON`,
+walks back to its home; unaware ones farther than 90 m sink away. `Summon` (checks,
 combat start) still makes aware ones. Rise 1.6 s, dawn return 5 m/s then sink. Pace 0.8–1.2, chase
 4.5 m/s, wander 1 m/s; dry ground, tree/architecture collision and separation remain. Death lasts 4.5 s, sinking over the final 1.3 s. Pooled models, hand attachments,
 glowing eyes, pale bones and the 9 m green-white light are retained.

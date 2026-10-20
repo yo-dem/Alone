@@ -43,10 +43,6 @@ public sealed class Chickens
 
     private enum Doing { Idle, Walk, Peck, Flee, Alert }
 
-    private static readonly ChickenStyle? ForcedStyle =
-        Enum.TryParse<ChickenStyle>(Environment.GetEnvironmentVariable("ALONE_CHICKEN_STYLE"), true, out var s)
-        && Enum.IsDefined(s) ? s : null;
-
     private struct Bird
     {
         public bool Active;
@@ -95,9 +91,6 @@ public sealed class Chickens
 
     /// <summary>The chickens about, this frame.</summary>
     public IReadOnlyList<Chicken> All => _shown;
-
-    /// <summary>Debug (ALONE_CHICKENS=1): a flock right here, wherever it is.</summary>
-    public void PlaceFlock(Vector2 center) => SpawnFlock(0, center);
 
     public void Update(Vector3 player, float dt)
     {
@@ -173,8 +166,7 @@ public sealed class Chickens
         int paceOffset = _random.Next(count);
         // For now every flock is a kraft rooster with his kraft hens (the user's favourite); the
         // chickens of blocks and the white paper hens are kept but left out.
-        // (ALONE_CHICKEN_STYLE=blocks|origami|rooster|krafthen: only that one.)
-        var style = ForcedStyle ?? ChickenStyle.KraftHen;
+        var style = ChickenStyle.KraftHen;
         for (int k = 0; k < MaxFlock; k++)
         {
             int i = f * MaxFlock + k;
@@ -193,7 +185,7 @@ public sealed class Chickens
                 Scale = 1.15f * (1.3f + 0.3f * _random.NextSingle()) * (k > 0 && style == ChickenStyle.KraftHen ? 0.88f : 1f),
                 Phase = _random.NextSingle() * 100f,
                 // (A flock of paper hens has its rooster.)
-                Style = k == 0 && ForcedStyle is null ? ChickenStyle.Rooster : style,
+                Style = k == 0 ? ChickenStyle.Rooster : style,
             };
             // Spread speeds across the flock so random draws cannot make everyone equally fast.
             float pace = ((k + paceOffset) % count + 0.15f + 0.7f * _random.NextSingle()) / count;

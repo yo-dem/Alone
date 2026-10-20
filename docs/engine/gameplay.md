@@ -77,11 +77,7 @@ Hit_A/Hit_B and small sideways/backward recoils on the ground. Heavy hits throw 
 lay it face up, wait, then reverse the fall pose to get up before chasing again (creatures.md).
 Incoming damage never replaces the player's slash. Parry/dodge/combo combat remains removed.
 
-`ALONE_COMBAT_START=1` starts practice at night (21:36), in the first empty trail clearing with
-three skeletons 3–6 m ahead after the opening. Normal starts retain saved/world settings.
-Use `ALONE_SAVE=none ALONE_MAP=none ALONE_HAND=sword` for a disposable practice run. The finite
-`ALONE_COMBAT_CHECK=preview` smoke sequence then hands the same window back to manual play,
-with full health and three fresh skeletons. No user input is automated after the handoff.
+The scripted practice starts (`ALONE_COMBAT_START`, `ALONE_COMBAT_CHECK`) were removed on 20 October 2026: the skeletons rise where the game puts them at night, as in play.
 
 
 ## The `TestPersona` branch (15 October 2026)

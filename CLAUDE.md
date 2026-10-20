@@ -32,14 +32,14 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 
 | Area | Code | Read first |
 |---|---|---|
-| Window, update order, input, saving (the game round the world) | `src/Game.cs` | `docs/engine/gameplay.md` |
+| Window, update order, input, saving (the game round the world) | `src/Game*.cs` | `docs/engine/gameplay.md` |
 | The world built from the seed, and the frame's passes, glass, lights, uniforms | `Rendering/WorldScene.cs`, `WorldScene.Render.cs` | `docs/engine/rendering.md` |
 | The game's camera and what it adds to a frame (character, held tools) | `src/Game.Render.cs` | `rendering.md` |
 | Opening title and HUD | `src/Game.Hud.cs`, `Rendering/TitleCard.cs`, `Rendering/Hud.cs` | `gameplay.md` |
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
 | Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar), chips | `src/Interaction.cs`, `World/Fruits.cs`, `World/Debris.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
-| The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU; `ALONE_FOX=1` for the fox tried before) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
+| The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
 | What is held: the tools (sword, pickaxe, axe: keys 1-3, a column on the left with the lantern's box), gone through by the wheel; the lantern in the left hand (F); the left button strikes. Their models | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Material IDs, world blocks and shapes (`BlockShape`), chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
@@ -50,9 +50,9 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Terrain, shaders, sky, clouds, shadows, post | `Rendering/TerrainRenderer.cs`, `TerrainShaders.cs`, `SkyRenderer.cs`, `ShadowMap.cs`, `PostProcess.cs` | `rendering.md` |
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |
 | Grass, trees, flowers | `Rendering/GrassRenderer.cs`, `TreeModels.cs`, `TreeRenderer.cs`, `World/TreeField.cs` | `docs/engine/vegetation.md` |
-| Butterflies, birds, fish, pigs, rabbits and chicks (herds: `Pigs` with a `Kind`); the kraft chickens, out of the game unless `ALONE_KRAFT=1` | `World/Creatures.cs`, `Chickens.cs`, `Pigs.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs`, `KenneyPetRenderer.cs` | `docs/engine/creatures.md` |
+| Butterflies, birds, fish, pigs, rabbits and chicks (herds: `Pigs` with a `Kind`); the kraft chickens, out of the game unless `WorldScene.KraftOn` is set | `World/Creatures.cs`, `Chickens.cs`, `Pigs.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs`, `KenneyPetRenderer.cs` | `docs/engine/creatures.md` |
 | Skeleton sword attacks, charged strokes, knockdown/get-up | `World/Skeletons.cs`, `SwordSwing.cs`, `src/Game.Skeletons.cs`, `Rendering/SkinnedAnimalRenderer.cs` | `docs/engine/creatures.md`, `gameplay.md` |
-| Walkers of the night (block figures that attack; off unless `ALONE_WALKERS=1`) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
+| Walkers of the night (block figures that attack; off unless the constant `Game.WalkersOn` is set) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
 | Rain, snow, storms, motes, day cycle | `World/Weather.cs`, `DayCycle.cs`, `Rendering/RainRenderer.cs`, `SnowRenderer.cs`, `MoteRenderer.cs` | `docs/engine/weather.md`, `rendering.md` |
 | Headless checks | `tests/Alone.Checks/Program.cs` | `debugging.md` |
 

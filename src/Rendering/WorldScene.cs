@@ -20,8 +20,8 @@ public sealed partial class WorldScene : IDisposable
     /// <summary>Whether a pass is drawn (ALONE_SKIP=water,grass... leaves passes out, to measure them).</summary>
     public static bool On(string pass) => !Skip.Contains(pass);
     // The kraft rooster and his hens are out of the game since 12 October 2026 (the chicks took
-    // their place; "we may put it back"): only ALONE_KRAFT=1 brings the flocks back.
-    public static readonly bool KraftOn = Environment.GetEnvironmentVariable("ALONE_KRAFT") == "1";
+    // their place; "we may put it back"): true brings the flocks back.
+    public static readonly bool KraftOn = false;
 
     private readonly GL _gl;
 
