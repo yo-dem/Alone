@@ -4,7 +4,7 @@
 
 I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine sono state rimosse.
 
-**Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo durante il colpo**
+**Clic sinistro**: un fendente, ogni volta di un tipo diverso. **Clicca di nuovo durante il colpo**
 e, arrivato all'80%, parte subito il colpo seguente.
 **Tieni premuto**: la barra mostra la carica (anche se premi durante un fendente); **rilascia** per
 sferrare il colpo. A barra piena (pulsa, in poco più di mezzo secondo) parte un colpo forte, ogni volta di un tipo diverso (dall'alto, orizzontale, rovescio o diagonale): i colpi
