@@ -43,7 +43,10 @@ public sealed class Trail
     private readonly List<IReadOnlyList<Vector2>> _strands = new();
     private readonly Dictionary<(int X, int Z), List<int>> _cells = new(); // the segments (by their first point) crossing each cell
     private readonly int _seed;
+    private readonly float _scale;             // how wide this path is, against the usual (1)
 
+    /// <summary>How wide the path is, against the usual (1).</summary>
+    public float Width => _scale;
     /// <summary>The main path's line.</summary>
     public IReadOnlyList<Vector2> Points { get; }
     /// <summary>The main path's line, then each branch's (each starting and ending on the main path).</summary>
@@ -52,9 +55,10 @@ public sealed class Trail
     public Vector2 Min { get; }
     public Vector2 Max { get; }
 
-    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed)
+    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale)
     {
         _seed = seed;
+        _scale = scale;
         Points = main;
         _points = new List<Vector2>(main);
         _mainCount = main.Count;
@@ -78,7 +82,7 @@ public sealed class Trail
         }
         _along = along.ToArray();
         _width = width.ToArray();
-        float reach = HalfWidth + WidthWander + WidthFlicker + Fray + FadeWidth * 1.3f + 1f;
+        float reach = (HalfWidth + WidthWander + WidthFlicker) * scale + Fray + FadeWidth * 1.3f + 1f;
         var min = new Vector2(float.MaxValue);
         var max = new Vector2(float.MinValue);
         foreach (int i in starts)
@@ -113,14 +117,14 @@ public sealed class Trail
                 branches.Add((strand.ToList(), _along.Skip(offset).Take(strand.Count).ToList()));
             offset += strand.Count;
         }
-        return new Trail(_points.Take(index + 1).ToList(), branches, _seed);
+        return new Trail(_points.Take(index + 1).ToList(), branches, _seed, _scale);
     }
 
     /// <summary>
     /// Lays the path from <paramref name="start"/>, setting off along <paramref name="heading"/>
     /// (radians, as the player's yaw), or the nearest way to it that is dry and gentle.
     /// </summary>
-    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed)
+    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f)
     {
         bool Walkable(Vector2 p) => terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.8f && terrain.Normal(p.X, p.Y).Y > 0.9f;
         Vector2 Way(float a) => new(MathF.Cos(a), MathF.Sin(a));
@@ -136,12 +140,12 @@ public sealed class Trail
         var points = new List<Vector2> { start };
         var p = start;
         float a = heading;
-        for (int i = 0; i * Step < Length; i++)
+        for (int i = 0; i * Step < length; i++)
         {
             // A gentle wander round a way that itself drifts slowly (GoalDrift radians at most to
             // either side): the path bends this way and that, but never winds back on itself (left
             // to wander freely, the first one went round in a ring).
-            float goal = heading + (ValueNoise(i * 0.012f, seed + 3) * 2f - 1f) * GoalDrift;
+            float goal = heading + (ValueNoise(i * 0.012f, seed + 3) * 2f - 1f) * drift;
             a += MathF.IEEERemainder(goal - a, MathF.Tau) * 0.06f + (ValueNoise(i * 0.05f, seed) - 0.5f) * 0.1f;
             float? chosen = null;
             foreach (float t in turns)
@@ -194,7 +198,7 @@ public sealed class Trail
                 break;
             }
         }
-        return new Trail(points, branches, seed);
+        return new Trail(points, branches, seed, scale);
     }
 
     /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
@@ -224,7 +228,7 @@ public sealed class Trail
         float edge = half + 0.15f;
         float rise = VergeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 19));
         // (Where the ends taper away the verge shrinks with them, so they leave no short patch.)
-        float t = Math.Clamp((ragged - edge) / (rise * Math.Clamp(half / (HalfWidth - WidthWander), 0.05f, 1f)), 0f, 1f);
+        float t = Math.Clamp((ragged - edge) / (rise * Math.Clamp(half / ((HalfWidth - WidthWander) * _scale), 0.05f, 1f)), 0f, 1f);
         return float.Lerp(VergeLow, 1f, t * t * (3f - 2f * t));
     }
 
@@ -237,7 +241,7 @@ public sealed class Trail
         float edge = half + 0.15f;
         // (The fade shrinks with the tapering ends, so they leave no smudge.)
         float fade = FadeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 17));
-        float border = Math.Clamp(half / (HalfWidth - WidthWander), 0f, 1f) * Smooth(edge + fade, edge, ragged);
+        float border = Math.Clamp(half / ((HalfWidth - WidthWander) * _scale), 0f, 1f) * Smooth(edge + fade, edge, ragged);
         return (Smooth(edge, half - 0.3f, ragged), border);
     }
 
@@ -245,8 +249,8 @@ public sealed class Trail
     // and the ends taper off into the grass over a few metres.
     private float HalfAt(float along)
     {
-        float half = HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
-                               + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f);
+        float half = (HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
+                               + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f)) * _scale;
         return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f);
     }
 

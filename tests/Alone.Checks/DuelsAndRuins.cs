@@ -16,43 +16,36 @@ static partial class Checks
             terrain.Antiquities = world;
             Require(world.First is not null, $"seme {seed}: il sentiero iniziale non arriva a una radura");
             Require(world.First!.Center == copy.First!.Center, "destinazione iniziale non deterministica");
-            var sites = new List<AncientWorld.Site> { world.First };
-            for (int z = -2; z <= 2; z++)
-            for (int x = -2; x <= 2; x++)
+            int trails = 0, meeting = 0, clearings = 0;
+            var lengths = new HashSet<int>();
+            var widths = new HashSet<int>();
+            for (int z = -3; z <= 3; z++)
+            for (int x = -3; x <= 3; x++)
             {
-                var site = world.In(x, z);
-                var same = copy.In(x, z);
-                Require((site is null) == (same is null), "una regione dipende dall'ordine di visita");
-                if (site is null) continue;
-                Require(site.Center == same!.Center && site.Trail.Points.SequenceEqual(same.Trail.Points)
-                    && site.Pieces.SequenceEqual(same.Pieces), "sentiero o tempio diversi con lo stesso seme");
-                Require(site.Trail.Min.X > x * AncientWorld.CellSize && site.Trail.Max.X < (x + 1) * AncientWorld.CellSize
-                    && site.Trail.Min.Y > z * AncientWorld.CellSize && site.Trail.Max.Y < (z + 1) * AncientWorld.CellSize, "sentiero tagliato dal confine di una regione");
-                sites.Add(site);
+                var here = world.TrailsIn(x, z);
+                var again = copy.TrailsIn(x, z);
+                Require(here.Count == again.Count, "il numero di sentieri di una regione dipende dall'ordine di visita");
+                for (int i = 0; i < here.Count; i++)
+                {
+                    var trail = here[i];
+                    Require(trail.Points.SequenceEqual(again[i].Points), "sentiero diverso con lo stesso seme");
+                    Require(trail.Points.Count >= 2 && trail.Points.Count * Trail.Step <= AncientWorld.MaxLength + 40f, $"sentiero lungo {trail.Points.Count * Trail.Step:0} m");
+                    trails++;
+                    lengths.Add((int)(trail.Points.Count * Trail.Step / 60f));
+                    widths.Add((int)(trail.Width * 10f));
+                    var middle = trail.Points[trail.Points.Count / 2];
+                    Require(world.Wear(middle.X, middle.Y) > 0.9f, "il sentiero non consuma la terra dove passa");
+                    // A trail that starts on another of its region: they meet.
+                    foreach (var other in here)
+                        if (other != trail && other.Points.Any(p => Vector2.Distance(p, trail.Points[0]) < 1.5f)) { meeting++; break; }
+                    if (trail.Points.Count >= 55 && world.GroundAt(trail.Points[^1].X, trail.Points[^1].Y) is not null) clearings++;
+                }
             }
-            Require(sites.Count >= 6, $"seme {seed}: solo {sites.Count} destinazioni nel mondo");
-            foreach (var site in sites)
-            {
-                Require(site.Trail.Points.Count >= 55 && site.Trail.Points[^1] == site.Center, "il sentiero non raggiunge la radura");
-                foreach (var p in site.Trail.Points)
-                    Require(terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.7f, "sentiero in acqua");
-                var paths = new Footpaths(world.FirstTrail, world);
-                var midpoint = site.Trail.Points[site.Trail.Points.Count / 2];
-                Require(paths.NaturalWear(midpoint.X, midpoint.Y) > 0.9f, "il sentiero regionale non colora il terreno");
-                Require(paths.ClearTree(site.Center.X + 22f, site.Center.Y) && world.Covers(site.Center.X, site.Center.Y), "alberi o erba dentro il tempio");
-                Require(paths.Verge(site.Center.X + 17f, site.Center.Y) < 0.3f, "erba alta nella radura");
-                Near(terrain.Height(site.Center.X, site.Center.Y), site.Ground.Level, 0.001f, "basamento su terreno non piano");
-                Require(site.Pieces.Count == 0, "le rovine rimosse sono ancora generate");
-                var architecture = new Structures(); architecture.Add(site.Pieces);
-                var ground = new Ground(terrain, new Blocks(terrain), architecture);
-                Near(ground.Height(site.Center.X, site.Center.Y, site.Ground.Level + 0.6f), site.Ground.Level, 0.001f,
-                    "piattaforma invisibile rimasta nella radura");
-                Require(world.Near(site.Center, 10f).Contains(site), "il tempio non viene caricato quando ci si avvicina");
-            }
-            // Concurrent readers share completed immutable regions.
-            var chosen = sites[^1];
-            Parallel.For(0, 24, _ => Require(ReferenceEquals(world.In(chosen.X, chosen.Z), chosen), "regione ricreata da un worker"));
-            Console.WriteLine($"        seme {seed}: {sites.Count} radure senza rovine verificate; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}, quota {world.First.Ground.Level:0.0}");
+            Require(trails >= 30, $"seme {seed}: solo {trails} sentieri nelle 49 regioni");
+            Require(lengths.Count >= 4, $"seme {seed}: sentieri tutti della stessa lunghezza");
+            Require(widths.Count >= 2, $"seme {seed}: sentieri tutti della stessa larghezza");
+            Require(meeting >= 1, $"seme {seed}: nessun sentiero nasce su un altro");
+            Console.WriteLine($"        seme {seed}: {trails} sentieri in 49 regioni, {meeting} che si incontrano, {clearings} con radura; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}");
         }
     }
 

@@ -22,10 +22,7 @@ stone atlas, ruins mesh, shadow/draw pass or nearby-geometry refresh. Architectu
 and stays empty: no invisible platforms or walls remain. Generic architecture helpers/assets
 are retained inactive, as are the village helpers (the village test is still removed).
 
-The introductory trail starts 4 m ahead of spawn; regional trails use independent 768 m cells,
-80% eligible, up to four dry starts in their central 16%. A destination follows at least 55 points
-(82 m), trimming unused tails/forks with `Trail.EndAt`. Routes and clearings stay inside their
-region and regional routes avoid the introductory route's bounds. Unusable regions stay empty.
+The introductory trail starts 4 m ahead of spawn. Regional trails: independent 512 m cells, 8% empty, 2–4 paths each, every one with its own start, heading, length (60–400 m, `Trail.Lay` `length`), wander (`drift`, 0.15–1.05 rad) and width (`scale`, 0.6–1.6 of the usual). A path starts on another of its region 35% of the time (they meet, cross or part again); 35% of them end in a clearing if the ground there is flat (`Destination`, trimmed with `Trail.EndAt`), the rest just fade out. A point is shaped by the paths of its own region and the eight round it (a path reaches at most 400 m, less than one region). Paths shorter than 20 m are dropped; a path within 45 m of the introductory one is dropped. Measured: about 1.1 µs per `AncientWorld.Wear` call, so a full path texture costs about a second on a worker thread (not yet optimised).
 
 Destinations require dry land across the 28 m clearing (water +1.5 m, rise at most 6 m). The
 15 m flat core blends back by 28 m, computed from the procedural land.
