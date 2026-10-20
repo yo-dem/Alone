@@ -36,11 +36,8 @@ Un gioco di esplorazione in paesaggi morbidi e sognanti, in C# / .NET 10 con
 [Silk.NET](https://github.com/dotnet/Silk.NET) (OpenGL 3.3 core). Gira su Windows, Linux e macOS.
 Tutto è generato dal codice: niente file di risorse.
 
-Il mondo è fatto di **strati**: piastrelle piatte di 2×2 m ad altezze multiple di mezzo metro, con pareti
-tra un livello e l'altro (un gradino si sale camminando, fino a un metro saltando). La forma è generata
-proceduralmente: colline dolci e dune a strati di mezzo blocco (i salti più alti sono rarissimi)
-e guglie di roccia surreali, visibili fino a oltre un chilometro, in una palette cosmica viola, indaco
-e turchese. Il ciclo giorno/notte (20 minuti) respira tra lunghi crepuscoli dorati, con il sole basso sull'orizzonte, un mezzogiorno breve e luminoso in cui il sole sale alto nel cielo,
+Il mondo è fatto di declivi morbidi, senza gradini: colline, dune e pianure si raccordano dolcemente, generate
+proceduralmente da un seme, in una palette cosmica viola, indaco e turchese. Il ciclo giorno/notte (30 minuti: 15 di luce e 15 di notte) respira tra lunghi crepuscoli dorati, con il sole basso sull'orizzonte, un mezzogiorno breve e luminoso in cui il sole sale alto nel cielo,
 e una notte cosmica dominata da un'enorme galassia a spirale dai cinque bracci sfumati, irregolare, con scie di polvere scura, un pianeta gigante a falce, scuro e screpolato di venature luminose, con il bordo acceso di lilla e magenta e due piccole lune accanto, aurore a cortina ciano, blu e magenta che salgono dall'orizzonte, nuvole cupe dai bordi magenta, nebulose, stelle fittissime e, ogni tanto, stelle cadenti che solcano lentamente gran parte del cielo con una lunga scia. La sabbia e i prati scintillano di granelli luminosi.
 
 Nelle zone basse ci sono mari e laghi che riflettono il cielo, galassia compresa, con spiagge di sabbia viola:
