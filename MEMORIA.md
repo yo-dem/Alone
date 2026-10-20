@@ -730,3 +730,9 @@ non si ricava dal codice.
   (`first-version`, `terreno-realistico`, `alone`, `alone-build`, `alone-voxel`).
 - Questo repository (`yo-dem/Alone`, privato) parte dallo stato del 2 ottobre 2026, rinominato.
 - I salvataggi vecchi non contano più: il formato si può cambiare senza preoccuparsi di loro.
+- 20 ottobre 2026, sentieri antichi: la rete che collega i punti di giunzione **non deve essere visibile**
+  come reticolo: va bene che molti tratti sfumino prima del loro punto. Regole fissate dall'utente: nessun
+  sentiero finisce nel nulla, né attraversa o finisce nell'acqua; l'unica fine ammessa è lo sfumare
+  progressivo fino a confondersi col terreno (perdita graduale della distinguibilità); al massimo tre
+  sentieri per crocevia, niente stelle; solo su erba o alberi; il sentiero iniziale si collega alla rete
+  o sfuma, senza radura in fondo. Non riproporre l'instradamento su griglia come rimedio.
