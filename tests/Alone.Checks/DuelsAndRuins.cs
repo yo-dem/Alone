@@ -100,7 +100,7 @@ static partial class Checks
         }
         var slash = new SwordSwing();
         slash.Update(0.01f, false, true, true);
-        Require(slash.Started && slash.Power == 0f && slash.Cut == SwordCut.Horizontal, "clic breve perso fra fotogrammi");
+        Require(slash.Started && slash.Power == 0f && !slash.Heavy, "clic breve perso fra fotogrammi");
         slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "fotogramma lungo perde impatto");
         slash.Update(2f, false, false, true); Require(!slash.Landed, "impatto ripetuto");
         slash.Update(0.1f, true, false, false);
@@ -113,7 +113,7 @@ static partial class Checks
         Near(slash.Charge, 0.5f, 0.001f, "barra non proporzionale alla pressione");
         slash.Update(0f, false, false, true);
         Near(slash.Damage, 2f, 0.001f, "carica parziale non proporzionale");
-        Require(!slash.Heavy && slash.Cut == SwordCut.Horizontal, "mezza carica diventa un colpo massimo");
+        Require(!slash.Heavy, "mezza carica diventa un colpo massimo");
         slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "colpo caricato senza impatto");
         // The full charge's cut is any of the broad ones at random, never the same twice running.
         var heavies = new List<SwordCut>();
@@ -135,19 +135,18 @@ static partial class Checks
     {
         var swing = new SwordSwing();
         swing.Update(0f, false, true, true);
-        float firstDuration = swing.Duration;
-        Near(firstDuration, 1f / 1.2f, 0.001f, "primo colpo ancora lento");
+        Near(swing.Rate, SwordSwing.BaseRate, 0.001f, "primo colpo ancora lento");
+        float firstDuration = swing.Duration; var first = swing.Cut;
         swing.Update(swing.ImpactSeconds, false, false, true);
         Require(swing.Landed, "manca il primo impatto");
         swing.ConfirmHit(); swing.ConfirmHit();
         Near(swing.Duration, firstDuration, 0.001f, "il bonus riavvia o taglia l'animazione corrente");
         swing.Update(SwordSwing.RestartAt * firstDuration - swing.ImpactSeconds + 0.01f, false, true, true);
-        Require(swing.Started && swing.Cut == SwordCut.Backhand, "clic all'80% non riparte subito col secondo della catena");
+        Require(swing.Started && !swing.Heavy && swing.Cut != first, "clic all'80% non riparte subito con un altro colpo");
         Near(swing.Rate, SwordSwing.HitRate, 0.001f, "colpo riuscito non accelera il secondo");
-        Near(swing.Duration, 0.7f / SwordSwing.HitRate, 0.001f, "secondo fendente non abbastanza rapido");
-        // A miss consumes the bonus.
+        // After a pause, a miss: the plain rate again.
         swing.Update(2f, false, false, true);
-        swing.Update(0.01f, false, false, true);
+        swing.Update(1f, false, false, true);
         Require(!swing.Started && !swing.Active, "colpi fantasma senza clic");
         swing.Update(0f, false, true, true);
         Near(swing.Rate, SwordSwing.BaseRate, 0.001f, "colpo a vuoto conserva il bonus");
@@ -156,6 +155,7 @@ static partial class Checks
         expired.Update(0f, false, true, true);
         expired.Update(expired.ImpactSeconds, false, false, true); expired.ConfirmHit();
         expired.Update(SwordSwing.FollowUpSeconds + 0.1f, false, false, true);
+        expired.Update(SwordSwing.ChainGap + 0.1f, false, false, true);
         expired.Update(0f, false, true, true);
         Near(expired.Rate, SwordSwing.BaseRate, 0.001f, "bonus permanente dopo lunga attesa");
 
@@ -165,7 +165,7 @@ static partial class Checks
         cancel.Update(0f, true, false, false);
         cancel.Update(1f, true, false, true);
         Require(!cancel.Started && !cancel.Active && !cancel.Charging, "menu/focus conserva il clic in attesa");
-        Console.WriteLine("        primo laterale 0.833 s; secondo (rovescio) dopo un colpo riuscito 0.438 s invece di 0.583; bonus che scade");
+        Console.WriteLine("        primo colpo a ritmo 1.2; il seguente 1.6; dopo una pausa di nuovo 1.2; bonus che scade");
     }
 
     public static void SwordQuickRestart()
@@ -179,17 +179,19 @@ static partial class Checks
             late.Update(dt, false, true, true);
             Require(late.Started && late.Progress == 0f && !late.Landed, $"clic all'80% non riavvia subito il colpo a dt={dt}");
 
-            // A click earlier than that is let go: the stroke plays on and nothing follows it.
+            // A click earlier than that is kept: the stroke plays on to RestartAt, then the next starts.
             var early = new SwordSwing();
             early.Update(0f, false, true, true);
-            int starts = 0;
-            while (early.Active)
+            early.Update(dt, false, true, true);
+            Require(!early.Started, "un clic prima dell'80% interrompe subito il colpo");
+            int starts = 0; float reached = 0f, firstDuration = early.Duration;
+            for (float t = 0f; t < 3f && starts == 0; t += dt)
             {
-                early.Update(dt, false, early.Progress < SwordSwing.RestartAt - 0.1f, true);
-                if (early.Started) starts++;
+                float before = early.Progress;
+                early.Update(dt, false, false, true);
+                if (early.Started) { starts++; reached = before + dt / firstDuration; }
             }
-            for (int i = 0; i < 3; i++) { early.Update(dt, false, false, true); if (early.Started) starts++; }
-            Require(starts == 0, "un clic prima dell'80% riavvia o resta in coda");
+            Require(starts == 1 && reached >= SwordSwing.RestartAt - 1e-3f, $"un clic prima dell'80% perso o anticipato a dt={dt}");
 
             // Pressed during the stroke (early or late) and held: it charges from there, and the full bar fells.
             foreach (float pressAt in new[] { 0.3f, 0.9f })
@@ -209,49 +211,53 @@ static partial class Checks
                 Require(hold.Started && hold.Heavy, $"carica dal colpo precedente senza colpo forte a dt={dt}");
             }
 
-            // Clicking fast: a blow at most every RestartAt of a stroke, never two impacts at once.
+            // Clicking on and on: a steady flow of quick blows, one every RestartAt of a stroke, assorted.
             var spam = new SwordSwing(); int landed = 0, started = 0;
+            var cuts = new List<SwordCut>();
             for (float s = 0f; s < 3f; s += dt)
             {
                 bool click = (int)(s / 0.05f) != (int)((s - dt) / 0.05f) || s == 0f;
                 spam.Update(dt, false, click, true);
-                if (spam.Started) started++;
+                if (spam.Started) { started++; cuts.Add(spam.Cut); }
                 if (spam.Landed) landed++;
                 Require(!(spam.Started && spam.Landed), "raffica con due impatti in un fotogramma");
             }
-            float least = SwordSwing.RestartAt / SwordSwing.BaseRate;
-            Require(started <= (int)(3f / least) + 1 && started >= 3 && landed >= started - 1, $"raffica: {started} colpi, {landed} impatti a dt={dt}");
+            float least = SwordSwing.RestartAt * 0.7f / SwordSwing.HitRate, most = SwordSwing.RestartAt * 1f / SwordSwing.HitRate + dt;
+            Require(started <= (int)(3f / least) + 1 && started >= (int)(3f / (most + dt)) && landed >= started - 1, $"raffica: {started} colpi, {landed} impatti a dt={dt}");
+            Require(cuts.Distinct().Count() >= 3 && cuts.Zip(cuts.Skip(1)).All(p => p.First != p.Second), $"raffica poco assortita: {string.Join(",", cuts)}");
+            if (dt == 1f / 60f) Console.WriteLine($"        raffica a 60 Hz: {started} colpi in 3 s ({string.Join(",", cuts.Take(8))}...)");
         }
-        Console.WriteLine("        clic dopo l'80% del colpo: riparte da capo; prima viene ignorato; raffica limitata; tenuto premuto durante il colpo carica; 144/60/20/10 Hz");
+        Console.WriteLine("        clic durante il colpo: tenuto e sferrato all'80%; raffica continua e assortita; tenuto premuto carica; 144/60/20/10 Hz");
     }
 
     public static void SwordChain()
     {
         foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.05f })
         {
-            // Restarts go through the chain and round again; each impact comes before RestartAt.
+            // Restarts are assorted at random, never the same twice running, quick; each impact before RestartAt.
             var swing = new SwordSwing();
             swing.Update(0f, false, true, true);
             var seen = new List<SwordCut> { swing.Cut };
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 16; i++)
             {
                 Require(swing.ImpactSeconds / swing.Duration < SwordSwing.RestartAt - 0.05f, $"{swing.Cut}: impatto dopo l'80%");
                 while (swing.Progress < SwordSwing.RestartAt) swing.Update(dt, false, false, true);
                 swing.Update(dt, false, true, true);
-                Require(swing.Started, "catena interrotta");
+                Require(swing.Started && !swing.Heavy && swing.Rate == SwordSwing.HitRate, "colpo seguente perso o lento");
                 seen.Add(swing.Cut);
             }
-            Require(string.Join(",", seen) == "Horizontal,Backhand,Stab,Diagonal,Horizontal", $"catena: {string.Join(",", seen)} a dt={dt}");
-            // Soon after a stroke ends, the next link; after a pause, from the start.
+            Require(seen.Distinct().Count() == 4 && seen.Zip(seen.Skip(1)).All(p => p.First != p.Second) && !seen.Contains(SwordCut.Overhead),
+                $"colpi poco assortiti: {string.Join(",", seen)} a dt={dt}");
+            // Soon after a stroke ends, still quick; after a pause, the plain rate.
             while (swing.Active) swing.Update(dt, false, false, true);
             swing.Update(dt, false, true, true);
-            Require(swing.Cut == SwordCut.Backhand, $"clic subito dopo la fine non prosegue la catena: {swing.Cut}");
+            Require(swing.Rate == SwordSwing.HitRate, "clic subito dopo la fine non prosegue rapido");
             while (swing.Active) swing.Update(dt, false, false, true);
             for (float t = 0f; t < 1f; t += dt) swing.Update(dt, false, false, true);
             swing.Update(dt, false, true, true);
-            Require(swing.Cut == SwordCut.Horizontal, "dopo una pausa la catena non riparte dal primo");
+            Require(swing.Rate == SwordSwing.BaseRate, "dopo una pausa il colpo resta rapido");
         }
-        Console.WriteLine("        orizzontale, rovescio, affondo, diagonale e di nuovo; dopo una pausa dal primo; 144/60/20 Hz");
+        Console.WriteLine("        colpi a caso fra orizzontale, rovescio, affondo e diagonale, mai uguali di fila; rapidi in sequenza; 144/60/20 Hz");
     }
 
     public static void GuardAndFlank()

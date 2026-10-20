@@ -991,10 +991,11 @@ public sealed partial class Game : IDisposable
         // (High right to low left, the user's wish: the pack has no such one-handed cut, so the
         // horizontal's pass is played back, from where it ends on the right to its lift on the left,
         // the arm raised high at the start and brought down to the left by the end; turns found by a
-        // search over the rig, the chest turning from the right to the left with it: the hand from 1.38
-        // high on the right, blade up, across to 0.85 low on the left, blade down-left. A first try
-        // without the chest's turn read as almost upright, the user said.)
-        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.14f, 0.7f, TurnFrom: new(-1.35f, 0.75f, -0.45f, 0.6f), TurnTo: new(-0.6f, -0.3f, 0.3f, 1.2f),
+        // search over the rig, the chest turning from the right to the left with it: the hand from 1.18
+        // high on the right, the point out to the right, up and back over the shoulder (pointing in
+        // at the start, the user said, it was wrong), across to 0.85 low on the left, blade down-left.
+        // A first try without the chest's turn read as almost upright.)
+        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.14f, 0.7f, TurnFrom: new(-1.5f, 0.6f, 0f, 0.6f), TurnTo: new(-0.6f, -0.3f, 0.3f, 1.2f),
             Twist: new(-0.45f, 0.6f))],
     ];
     // On guard the right arm holds the sword level before the chin, point to the left: the

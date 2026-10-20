@@ -150,6 +150,11 @@ non si ricava dal codice.
   Giudizio: **"ottimo"** (guardia, rovescio e colpo forte casuale approvati per ora). Poi: **ucciso da uno
   scheletro il personaggio cade a terra, sprofonda come loro e riappare al punto di partenza**. Fatto
   con gli stessi tempi degli scheletri (caduta 0,8 s, a terra, sprofonda nell'ultimo 1,3 s di 4,5).
+  Poi: **"se continuo a spammare colpi voglio vedere un continuo flusso di colpi rapidi, assortiti"**
+  (supera la regola dell'80% che ignorava i clic anticipati: ora il clic resta in attesa e parte
+  all'80%) e **il rovescio deve partire con la punta verso l'esterno**, non verso l'interno. Fatto:
+  colpi leggeri a caso fra i quattro, mai uguali di fila (sostituisce la catena fissa), in sequenza a
+  ritmo 1,6; rovescio che parte con la spada sopra la spalla destra, punta in fuori. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

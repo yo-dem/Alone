@@ -4,14 +4,14 @@ public enum SwordCut { Diagonal, Horizontal, Overhead, Stab, Backhand }
 
 /// <summary>
 /// The left button's hold/release stroke: a click is a light cut of the chain, a full charge a heavy one.
-/// A new click once the stroke has played <see cref="RestartAt"/> of itself cuts its tail short and starts
-/// the next from the top at once; a click earlier than that is let go (no continuous spam of blows).
-/// A press held there (made during the stroke or then) charges instead, so holding always charges.
+/// A click during a stroke is kept and, once the stroke has played <see cref="RestartAt"/> of itself,
+/// cuts its tail short and starts the next from the top: clicking on and on gives a steady flow of
+/// quick blows, never faster than that. A press held there charges instead, so holding always charges.
 /// The blow that fells takes the full bar, which fills in <see cref="ChargeSeconds"/>, and is any of the
-/// broad cuts at random (<see cref="NextHeavy"/>). Light strokes one
-/// after another (a restart, or within <see cref="ChainGap"/> of the last one's end) go through the
-/// chain: broad horizontal (left to right), backhand (high right to low left), thrust, diagonal from high, and
-/// round again; after a pause it starts over.
+/// broad cuts at random (<see cref="Pick"/>). Light strokes are
+/// assorted at random (broad horizontal left to right, backhand from high right to low left, thrust,
+/// diagonal from high), never the same twice running; one after another (a restart, or within
+/// <see cref="ChainGap"/> of the last one's end) goes at <see cref="HitRate"/>.
 /// </summary>
 public sealed class SwordSwing
 {
@@ -20,11 +20,10 @@ public sealed class SwordSwing
     public const float ChargeSeconds = 0.6f, HeavyAt = 1f;
     public const float BaseRate = 1.2f, HitRate = 1.6f, FollowUpSeconds = 1.25f;
     public const float RestartAt = 0.8f, ChainGap = 0.6f;
-    private static readonly SwordCut[] Chain = [SwordCut.Horizontal, SwordCut.Backhand, SwordCut.Stab, SwordCut.Diagonal];
-    private int _link = -1;
+    private static readonly SwordCut[] LightCuts = [SwordCut.Horizontal, SwordCut.Backhand, SwordCut.Stab, SwordCut.Diagonal];
     private float _sinceEnd = float.MaxValue;
     private float _elapsed = -1f, _charging = -1f, _followLeft;
-    private bool _held, _hit, _confirmed, _holding;
+    private bool _held, _hit, _confirmed, _holding, _queued;
     public bool Active => _elapsed >= 0f;
     public bool Charging => _charging >= 0f;
     public float Charge => Charging ? Math.Clamp(_charging / ChargeSeconds, 0f, 1f) : 0f;
@@ -38,8 +37,6 @@ public sealed class SwordSwing
     // diagonal's edge crosses at 40% of its clip, the thrust is at its farthest at about a third, the
     // backhand (high right to low left) comes down across at half its way.
     public float ImpactSeconds => Cut switch { SwordCut.Overhead => 0.58f, SwordCut.Diagonal => ImpactAt, SwordCut.Stab => 0.3f, SwordCut.Backhand => 0.35f, _ => 0.26f } / Rate;
-    /// <summary>Which of the chain's strokes this one is (0 to 3), or -1 for the overhead cut.</summary>
-    public int Link => Heavy ? -1 : _link;
     public bool AcceptsPress => !Charging;
     public float Progress => Active ? _elapsed / Duration : -1f;
     public bool Impacted => _hit;
@@ -59,12 +56,13 @@ public sealed class SwordSwing
         {
             _elapsed += dt;
             if (!_hit && _elapsed >= ImpactSeconds) _hit = Landed = true;
-            // A press during the stroke counts while the button stays down; a short click before RestartAt is let go.
+            // A press during the stroke is kept for RestartAt; held down until then, it charges.
             _holding = held && (_holding || press);
+            _queued |= press;
             // (Never two impacts in one update: the impact comes well before RestartAt.)
-            if (_hit && !Landed && _elapsed >= RestartAt * Duration && (press || _holding))
+            if (_hit && !Landed && _elapsed >= RestartAt * Duration && _queued)
             {
-                if (held) { _elapsed = -1f; _charging = 0f; _holding = false; _sinceEnd = 0f; }
+                if (_holding) { _elapsed = -1f; _charging = 0f; _holding = _queued = false; _sinceEnd = 0f; }
                 else Release(0f);
                 return;
             }
@@ -93,37 +91,35 @@ public sealed class SwordSwing
     private void Release(float power)
     {
         Power = power;
-        Rate = _followLeft > 0f ? HitRate : BaseRate;
-        _followLeft = 0f;
         // (Chained: a restart, or pressed within ChainGap of the last stroke's end; the time since counts the charge too.)
         bool chained = Active || _sinceEnd - MathF.Max(0f, _charging) <= ChainGap;
-        _link = Heavy ? -1 : chained && _link >= 0 ? (_link + 1) % Chain.Length : 0;
-        Cut = Heavy ? NextHeavy() : Chain[_link];
+        Rate = _followLeft > 0f || chained && !Heavy ? HitRate : BaseRate;
+        _followLeft = 0f;
+        Cut = Pick(Heavy ? HeavyCuts : LightCuts);
         _sinceEnd = float.MaxValue;
-        _charging = -1f; _elapsed = 0f; _hit = _confirmed = _holding = false; Started = true;
+        _charging = -1f; _elapsed = 0f; _hit = _confirmed = _holding = _queued = false; Started = true;
     }
 
-    // The full charge's cut, at random among the broad ones, never the same twice running (the
-    // user's wish: it had always been the overhead one). Its own small generator: a gesture, not the world.
+    // The full charge's cut, at random among the broad ones (the user's wish: it had always been the
+    // overhead one); every cut at random, never the same twice running. Its own small generator: a gesture, not the world.
     private static readonly SwordCut[] HeavyCuts = [SwordCut.Overhead, SwordCut.Horizontal, SwordCut.Backhand, SwordCut.Diagonal];
     private uint _dice = 2463534242u;
-    private SwordCut _lastHeavy = SwordCut.Stab;
-    private SwordCut NextHeavy()
+    private SwordCut Pick(SwordCut[] cuts)
     {
         SwordCut cut;
         do
         {
             _dice ^= _dice << 13; _dice ^= _dice >> 17; _dice ^= _dice << 5;
-            cut = HeavyCuts[_dice % (uint)HeavyCuts.Length];
-        } while (cut == _lastHeavy);
-        return _lastHeavy = cut;
+            cut = cuts[_dice % (uint)cuts.Length];
+        } while (cut == Cut);
+        return cut;
     }
 
     public void Reset(bool held = false)
     {
         _elapsed = _charging = -1f;
-        _followLeft = 0f; Rate = BaseRate; _link = -1; _sinceEnd = float.MaxValue;
-        _held = held; _hit = _confirmed = _holding = false;
+        _followLeft = 0f; Rate = BaseRate; _sinceEnd = float.MaxValue;
+        _held = held; _hit = _confirmed = _holding = _queued = false;
         Started = Landed = false;
     }
 }

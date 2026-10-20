@@ -4,8 +4,8 @@
 
 I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine sono state rimosse.
 
-**Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo verso la fine del colpo** (oltre l'80%)
-e il fendente riparte subito da capo; un clic più anticipato si perde, quindi il clic a raffica non paga.
+**Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo durante il colpo**
+e, arrivato all'80%, parte subito il colpo seguente.
 **Tieni premuto**: la barra mostra la carica (anche se premi durante un fendente); **rilascia** per
 sferrare il colpo. A barra piena (pulsa, in poco più di mezzo secondo) parte un colpo forte, ogni volta di un tipo diverso (dall'alto, orizzontale, rovescio o diagonale): i colpi
 forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
@@ -24,9 +24,9 @@ all'attacco poco dopo: inseguilo, se vuoi finirlo. Lasciati in pace, guariscono 
 guardingo, e i colpi dello scheletro che hai davanti non fanno danno (ti spingono solo un poco indietro;
 un colpo preso ti spinge indietro di un metro; se ti uccidono cadi a terra, sprofondi come loro e ti
 risvegli al punto di partenza), ma se resti in guardia troppo a lungo un altro ti gira alle spalle e
-ti colpisce da dietro. Con gli altri attrezzi il destro muove la visuale libera. I clic in fila
-danno una catena: orizzontale da sinistra a destra, rovescio dall'alto a destra al basso a sinistra, affondo,
-diagonale dall'alto.
+ti colpisce da dietro. Con gli altri attrezzi il destro muove la visuale libera. Cliccando di continuo
+parte un flusso di colpi rapidi e assortiti (orizzontale da sinistra a destra, rovescio dall'alto a
+destra al basso a sinistra, affondo, diagonale dall'alto), mai due uguali di fila.
 
 ## Editor di mappa (branch Editor)
 

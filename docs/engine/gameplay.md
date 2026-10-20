@@ -17,27 +17,29 @@ the stroke and holding then charged nothing: the bar sometimes did not fill). Th
 charge never fires. Menus, focus loss, eating, respawn and weapon changes cancel charging/attacking
 and suppress an already held button.
 
-A new click once the stroke has played `RestartAt` 0.8 of itself restarts it from the top at once
-(a light horizontal cut): the renderer drops the old gesture and blends from the current pose in
-0.06 s. A click earlier than that is let go, not kept (20 October 2026, the user's wish against a
-too continuous spam; until then any click restarted the stroke right after its impact, every
-0.217 s). Holding after a restart does not charge. Fast clicking thus strikes at most every 0.667 s
-(0.5 s after a hit); the combat check's taps every 0.3 s give a blow every 0.6 s.
+A click during a stroke is kept (`_queued`) and, once the stroke has played `RestartAt` 0.8 of
+itself, restarts it from the top with another cut: the renderer drops the old gesture and blends from
+the current pose in 0.06 s. Clicking on and on thus gives a steady flow of quick, assorted blows
+(the user's wish, 20 October 2026: the combat check's taps every 0.3 s give one every 0.36–0.57 s;
+the check sees 7 in 3 s). Before, a click earlier than 80% was let go (asked against a too
+continuous spam, which had restarted the stroke right after each impact, every 0.217 s), and
+spamming showed few blows. Holding after a restart does not charge.
 
-The chain (20 October 2026, the user's wish for more variety): a light stroke that restarts one, or
-is pressed within `ChainGap` 0.6 s of the last one's end (the charge's time not counted; 0.35 s at
-first, and spamming the user saw only two kinds), is the next of `Chain`: the broad horizontal left
+The light cuts (20 October 2026, the user's wish for more variety; a fixed chain at first, then
+"assorted"): each is picked at random, never the same as the one before (`SwordSwing.Pick`), and one
+that restarts a stroke, or is pressed within `ChainGap` 0.6 s of the last one's end (the charge's
+time not counted), goes at `HitRate` 1.6 instead of 1.2. The cuts: the broad horizontal left
 to right (`Melee_1H_Attack_Slice_Horizontal`, 1 s, impact 0.26), the backhand from high right to
 low left (the user's wish; the same clip played back from 0.36 s, where its pass ends on the
 right, to 0.14 s, in 0.7 s, impact 0.35, bent by `Blow.TurnFrom`/`TurnTo`: the upper arm
--1.35/0.75/-0.45 rad round X/Y/Z and the elbow 0.6 at the start, -0.6/-0.3/0.3 and 1.2 at the end,
+-1.5/0.6/0 rad round X/Y/Z and the elbow 0.6 at the start (the point out to the right, up and back
+over the shoulder: with -1.35/0.75/-0.45 it pointed in, the user said), -0.6/-0.3/0.3 and 1.2 at the end,
 and `Twist`, the chest turned -0.45 to +0.6 rad round the upright, eased; found by a search over the
 rig's bones: the hand from 1.38 high on the right (x -0.77), blade up, across to 0.85 on the left
 (x +0.27), blade down-left. The first version, without the chest's turn (the hand only 0.7 across),
 read as almost upright. The pack has no one-handed cut that way, and mirroring a clip
 would put the sword in the left hand), the thrust (`Stab`, its 1.6 s clip in 0.9 s, impact 0.3), the diagonal
-from high (`Slice_Diagonal`, 0.85 s, impact 0.34), and round again; after a pause, or the overhead
-cut, it starts from the first. Through the eyes the thrust goes straight ahead and the backhand
+from high (`Slice_Diagonal`, 0.85 s, impact 0.34). Through the eyes the thrust goes straight ahead and the backhand
 sweeps the other way.
 
 The guard: holding the right button with the sword, once no stroke plays (`Game._guarding`), the
