@@ -114,20 +114,33 @@ public sealed class Trail
     private static int Cell(float v) => (int)MathF.Floor(v / CellSize);
 
     /// <summary>
-    /// The path carried on from its end to a joining point (or, with none near, out into the open beyond
-    /// its end), keeping its forks. Where the carrying on cannot reach the point, it fades out there.
+    /// The path carried on at both ends, keeping its forks: from its end to <paramref name="endJoint"/>, and back
+    /// from its start to <paramref name="startJoint"/> (with no joining point, out into the open beyond that end).
+    /// Both ends then fade out into the ground over FadeOutLength, so it never stops short anywhere.
     /// </summary>
-    public Trail Extended(TerrainField terrain, Vector2? joint, Func<Vector2, bool> passable, int seed)
+    public Trail Extended(TerrainField terrain, Vector2? startJoint, Vector2? endJoint, Func<Vector2, bool> passable, int seed)
     {
-        var end = _points[_mainCount - 1];
-        var before = _points[Math.Max(_mainCount - 2, 0)];
-        float heading = MathF.Atan2(end.Y - before.Y, end.X - before.X);
+        var main = _points.Take(_mainCount).ToList();
+        var ahead = Carry(terrain, main[^1], main[^1] - main[^2], endJoint, passable, seed);
+        var behind = Carry(terrain, main[0], main[0] - main[1], startJoint, passable, seed + 1);
+        // (What is carried on behind runs outward from the start: reversed, it comes first.)
+        var points = behind.Points.Skip(1).Reverse().Concat(main).Concat(ahead.Points.Skip(1)).ToList();
+        // The forks keep their places on the path, which now begins that much farther back.
+        float before = 0f;
+        for (int i = 1; i < behind.Points.Count; i++) before += Vector2.Distance(behind.Points[i], behind.Points[i - 1]);
+        var branches = AllBranches().Select(b => (b.Points, b.Along.Select(a => a + before).ToList())).ToList();
+        return new Trail(points, branches, _seed, _scale, taperStart: false, taperEnd: false, fadeEnd: true, fadeStart: true)
+            { Reached = ahead.Reached && behind.Reached };
+    }
+
+    // A path from one end of this one outward: to a joining point, or with none, straight on out into the open.
+    private Trail Carry(TerrainField terrain, Vector2 from, Vector2 outward, Vector2? joint, Func<Vector2, bool> passable, int seed)
+    {
+        float heading = MathF.Atan2(outward.Y, outward.X);
         var way = new Vector2(MathF.Cos(heading), MathF.Sin(heading));
-        var carry = joint is { } to
-            ? Lay(terrain, end, MathF.Atan2(to.Y - end.Y, to.X - end.X), seed, Vector2.Distance(end, to) * 1.6f + 40f, 0.25f, _scale, to, passable, 1f, reachesJoint: true)
-            : Lay(terrain, end, heading, seed, 80f, 0f, _scale, end + way * 80f, passable, 1f, reachesJoint: false);
-        var points = _points.Take(_mainCount).Concat(carry.Points.Skip(1)).ToList();
-        return new Trail(points, AllBranches(), _seed, _scale, taperStart: _taperStart, taperEnd: false, fadeEnd: true) { Reached = carry.Reached };
+        return joint is { } to
+            ? Lay(terrain, from, MathF.Atan2(to.Y - from.Y, to.X - from.X), seed, Vector2.Distance(from, to) * 1.6f + 40f, 0.25f, _scale, to, passable, 1f, reachesJoint: true)
+            : Lay(terrain, from, heading, seed, FadeOutLength, 0f, _scale, from + way * FadeOutLength, passable, 1f, reachesJoint: false);
     }
 
     // The forks, each with its points and the metres along the main path to each.
@@ -183,10 +196,17 @@ public sealed class Trail
         float a = heading;
         bool stopped = false;
         bool Ok(Vector2 q) => passable is null || passable(q);
+        // Where the path has already been (its 6 m squares, but for its last few steps): a path to a joining point
+        // never goes back over its own track, nor round in a ring onto it.
+        var visited = new HashSet<(int X, int Z)>();
+        static (int, int) Square(Vector2 q) => ((int)MathF.Floor(q.X / 6f), (int)MathF.Floor(q.Y / 6f));
         bool Clear(Vector2 from, float angle)
         {
             for (float d = Step; d <= Lookahead; d += Step)
-                if (!Ok(from + Way(angle) * d)) return false;
+            {
+                var q = from + Way(angle) * d;
+                if (!Ok(q) || visited.Contains(Square(q))) return false;
+            }
             return true;
         }
         for (int i = 0; i * Step < length; i++)
@@ -216,6 +236,7 @@ public sealed class Trail
                 a = clearWay;
                 p += Way(a) * Step;
                 points.Add(p);
+                if (points.Count > 12) visited.Add(Square(points[^12])); // (the last steps stay free, or it could not go on)
                 continue;
             }
             // A gentle wander round a way that itself drifts slowly (GoalDrift radians at most to

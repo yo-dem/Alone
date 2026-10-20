@@ -25,7 +25,16 @@ static partial class Checks
                 return false;
             }
             // The introductory path joins the network at a joining point, or fades out where it cannot.
-            if (world.FirstTrail.Reached) Require(IsJoint(world.FirstTrail.Points[^1]), $"seme {seed}: il sentiero iniziale non finisce su un punto di giunzione");
+            if (world.FirstTrail.Reached)
+                Require(IsJoint(world.FirstTrail.Points[0]) && IsJoint(world.FirstTrail.Points[^1]), $"seme {seed}: il sentiero iniziale non finisce su punti di giunzione");
+            // No path stops short: at both ends its wear has faded away into the ground.
+            void Fades(Trail trail, string which)
+            {
+                var (first, last) = (trail.Points[0], trail.Points[^1]);
+                Require(trail.Wear(first.X, first.Y) < 0.15f && trail.Wear(last.X, last.Y) < 0.15f,
+                    $"seme {seed}: {which} finisce di netto (usura {trail.Wear(first.X, first.Y):0.00} all'inizio, {trail.Wear(last.X, last.Y):0.00} alla fine)");
+            }
+            Fades(world.FirstTrail, "il sentiero iniziale");
             int paths = 0, clearings = 0, joints = 0, lonely = 0, lost = 0;
             var widths = new HashSet<int>();
             for (int z = -3; z <= 3; z++)
@@ -65,6 +74,7 @@ static partial class Checks
                     // No straight run across what lies between its points (a lake, say): every step is one step long.
                     for (int step = 1; step < trail.Points.Count; step++)
                         Require(Vector2.Distance(trail.Points[step], trail.Points[step - 1]) < 2.5f, $"seme {seed}: un sentiero attraversa un tratto senza punti (regione {x},{z})");
+                    Fades(trail, "un sentiero della rete");
                     // Well inside a path (clear of its fading ends, 90 m) the earth is worn; a short one has no such place.
                     float total = 0f;
                     for (int step = 1; step < trail.Points.Count; step++) total += Vector2.Distance(trail.Points[step], trail.Points[step - 1]);

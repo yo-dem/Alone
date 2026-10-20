@@ -44,9 +44,11 @@ public sealed class AncientWorld
     public AncientWorld(TerrainField land, Vector2 spawn, int seed)
     {
         _land = land.Capture(); _seed = seed;
-        // The introductory path keeps its shape, and is carried on to the nearest joining point (or fades out).
+        // The introductory path keeps its shape, and is carried on at both ends to the nearest joining points
+        // (a different one each way), fading out where it cannot get there.
         var intro = Trail.Lay(_land, spawn + new Vector2(4f, 0f), 0f, seed);
-        FirstTrail = intro.Extended(_land, NearestJoint(intro.Points[^1]), Passable, seed);
+        var endJoint = NearestJoint(intro.Points[^1]);
+        FirstTrail = intro.Extended(_land, NearestJoint(intro.Points[0], endJoint), endJoint, Passable, seed);
     }
 
     public static int Cell(float x) => (int)MathF.Floor(x / CellSize);
@@ -62,14 +64,14 @@ public sealed class AncientWorld
         return null;
     }
 
-    /// <summary>The joining point nearest a point, within two regions of it (null: none).</summary>
-    private Vector2? NearestJoint(Vector2 p)
+    /// <summary>The joining point nearest a point, within two regions of it, other than <paramref name="except"/> (null: none).</summary>
+    private Vector2? NearestJoint(Vector2 p, Vector2? except = null)
     {
         Vector2? best = null;
         float bestDistance = float.PositiveInfinity;
         for (int z = Cell(p.Y) - 2; z <= Cell(p.Y) + 2; z++)
         for (int x = Cell(p.X) - 2; x <= Cell(p.X) + 2; x++)
-            if (FindJoint(x, z) is { } joint && Vector2.Distance(joint, p) < bestDistance)
+            if (FindJoint(x, z) is { } joint && joint != except && Vector2.Distance(joint, p) < bestDistance)
                 (best, bestDistance) = (joint, Vector2.Distance(joint, p));
         return best;
     }
