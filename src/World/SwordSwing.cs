@@ -3,11 +3,12 @@ namespace Alone.World;
 public enum SwordCut { Diagonal, Horizontal, Overhead, Stab, Backhand }
 
 /// <summary>
-/// The left button's hold/release stroke: a click is a broad horizontal cut, a full charge an overhead one.
+/// The left button's hold/release stroke: a click is a light cut of the chain, a full charge a heavy one.
 /// A new click once the stroke has played <see cref="RestartAt"/> of itself cuts its tail short and starts
 /// the next from the top at once; a click earlier than that is let go (no continuous spam of blows).
 /// A press held there (made during the stroke or then) charges instead, so holding always charges.
-/// The overhead cut takes the full bar, which fills in <see cref="ChargeSeconds"/>. Light strokes one
+/// The blow that fells takes the full bar, which fills in <see cref="ChargeSeconds"/>, and is any of the
+/// broad cuts at random (<see cref="NextHeavy"/>). Light strokes one
 /// after another (a restart, or within <see cref="ChainGap"/> of the last one's end) go through the
 /// chain: broad horizontal (left to right), backhand (high right to low left), thrust, diagonal from high, and
 /// round again; after a pause it starts over.
@@ -97,9 +98,25 @@ public sealed class SwordSwing
         // (Chained: a restart, or pressed within ChainGap of the last stroke's end; the time since counts the charge too.)
         bool chained = Active || _sinceEnd - MathF.Max(0f, _charging) <= ChainGap;
         _link = Heavy ? -1 : chained && _link >= 0 ? (_link + 1) % Chain.Length : 0;
-        Cut = Heavy ? SwordCut.Overhead : Chain[_link];
+        Cut = Heavy ? NextHeavy() : Chain[_link];
         _sinceEnd = float.MaxValue;
         _charging = -1f; _elapsed = 0f; _hit = _confirmed = _holding = false; Started = true;
+    }
+
+    // The full charge's cut, at random among the broad ones, never the same twice running (the
+    // user's wish: it had always been the overhead one). Its own small generator: a gesture, not the world.
+    private static readonly SwordCut[] HeavyCuts = [SwordCut.Overhead, SwordCut.Horizontal, SwordCut.Backhand, SwordCut.Diagonal];
+    private uint _dice = 2463534242u;
+    private SwordCut _lastHeavy = SwordCut.Stab;
+    private SwordCut NextHeavy()
+    {
+        SwordCut cut;
+        do
+        {
+            _dice ^= _dice << 13; _dice ^= _dice >> 17; _dice ^= _dice << 5;
+            cut = HeavyCuts[_dice % (uint)HeavyCuts.Length];
+        } while (cut == _lastHeavy);
+        return _lastHeavy = cut;
     }
 
     public void Reset(bool held = false)

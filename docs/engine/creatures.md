@@ -55,7 +55,7 @@ random evasion, heavy-enemy indicators, timing parry or dodge mechanic is reintr
 Player clicks are broad horizontal cuts (a full charge an overhead one); a new click restarts the
 stroke right after its impact (gameplay.md). Each sword hit costs 1–3 of its ten health according to charge. Light hits alternate Hit_A/Hit_B,
 with a small alternating sideways recoil, no lift, and 0.65 s stagger. Recoil distance interpolates
-0.6–2.4 m with charge, decelerating over 0.5 s. At full charge, `KnockedDown` adds a 0.65 m hop and
+0.6–2.4 m with charge, decelerating over 0.5 s. At full charge (any of the heavy cuts), `KnockedDown` adds a 0.65 m hop and
 plays Death_A from the current fall pose to its face-up endpoint in 0.8 s, waits 0.65 s, then
 `GettingUp` reverses that pose over 0.9 s. Only then does it chase again. These states neither walk
 nor deal damage, and retain the active-attacker slot so others wait. At dawn they finish getting

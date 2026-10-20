@@ -968,8 +968,11 @@ public sealed partial class Game : IDisposable
         // (High right to low left, the user's wish: the pack has no such one-handed cut, so the
         // horizontal's pass is played back, from where it ends on the right to its lift on the left,
         // the arm raised high at the start and brought down to the left by the end; turns found by a
-        // search over the rig: the hand from 1.44 high on the right to 0.79 on the left, blade up, then down-left.)
-        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.14f, 0.7f, TurnFrom: new(-0.9f, 0.45f, -0.3f, 1.2f), TurnTo: new(-0.3f, 0.15f, 0.15f, 1.2f))],
+        // search over the rig, the chest turning from the right to the left with it: the hand from 1.38
+        // high on the right, blade up, across to 0.85 low on the left, blade down-left. A first try
+        // without the chest's turn read as almost upright, the user said.)
+        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.14f, 0.7f, TurnFrom: new(-1.35f, 0.75f, -0.45f, 0.6f), TurnTo: new(-0.6f, -0.3f, 0.3f, 1.2f),
+            Twist: new(-0.45f, 0.6f))],
     ];
     // On guard the right arm holds the sword level before the chin, point to the left: the
     // horizontal's lift (0.13 s) with the arm raised, turned in and the elbow bent (measured on the
@@ -977,8 +980,9 @@ public sealed partial class Game : IDisposable
     private const string GuardPose = "Melee_1H_Attack_Slice_Horizontal";
     private const float GuardPoseAt = 0.13f;
     private static readonly Vector3 GuardTurn = new(-1.1f, 0.3f, 0.8f);
-    // (Crouched alone it looked stiff, the user said: knees a little bent and the trunk leaned ahead, wary.)
-    private const float GuardCrouch = 0.6f, GuardLean = 0.4f;
+    // (Crouched alone it looked stiff, the user said: knees bent and the trunk leaned ahead, wary;
+    // 0.6 and 0.4 hardly showed, "accentua moltissimo": the knees fully bent, the trunk 0.75 rad ahead.)
+    private const float GuardCrouch = 1f, GuardLean = 0.75f;
     private float _guardShown; // (0 to 1: how far the sword is raised on guard, through the eyes)
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)

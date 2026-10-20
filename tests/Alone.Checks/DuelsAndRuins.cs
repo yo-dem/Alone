@@ -84,7 +84,7 @@ static partial class Checks
             }
             Require(swing.Charging && swing.Charge == 1f, "carica non limitata al 100%");
             swing.Update(dt, false, false, true);
-            Require(swing.Started && swing.Heavy && swing.Cut == SwordCut.Overhead && !swing.Charging, "rilascio non sferra il colpo forte");
+            Require(swing.Started && swing.Heavy && swing.Cut != SwordCut.Stab && !swing.Charging, "rilascio non sferra il colpo forte");
             Near(swing.Damage, 3f, 0.001f, "forza massima senza danno maggiore");
             int impacts = 0; float impact = -1f, finished = -1f;
             for (float t = dt; t < 2f; t += dt)
@@ -115,7 +115,20 @@ static partial class Checks
         Near(slash.Damage, 2f, 0.001f, "carica parziale non proporzionale");
         Require(!slash.Heavy && slash.Cut == SwordCut.Horizontal, "mezza carica diventa un colpo massimo");
         slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "colpo caricato senza impatto");
-        Console.WriteLine("        carica 0-100%, rilascio, clic laterale e carica piena dall'alto; 144/60/20/10 Hz");
+        // The full charge's cut is any of the broad ones at random, never the same twice running.
+        var heavies = new List<SwordCut>();
+        for (int i = 0; i < 16; i++)
+        {
+            slash.Update(0.01f, true, false, true);
+            slash.Update(SwordSwing.ChargeSeconds + 0.1f, true, false, true);
+            slash.Update(0.01f, false, false, true);
+            Require(slash.Started && slash.Heavy, "carica piena senza colpo forte");
+            heavies.Add(slash.Cut);
+            slash.Update(3f, false, false, true); slash.Update(3f, false, false, true);
+        }
+        Require(heavies.Distinct().Count() >= 3 && heavies.Zip(heavies.Skip(1)).All(p => p.First != p.Second) && !heavies.Contains(SwordCut.Stab),
+            $"colpi forti poco vari: {string.Join(",", heavies)}");
+        Console.WriteLine($"        carica 0-100%, rilascio, clic laterale; colpi forti a caso ({string.Join(",", heavies.Take(6))}...); 144/60/20/10 Hz");
     }
 
     public static void SwordHitRhythm()
@@ -193,7 +206,7 @@ static partial class Checks
                 Require(hold.Charging && lightStarts == 0, $"tenere premuto durante il colpo ({pressAt:0.0}) non carica a dt={dt}");
                 for (float t = 0f; t < SwordSwing.ChargeSeconds + dt; t += dt) hold.Update(dt, true, false, true);
                 hold.Update(dt, false, false, true);
-                Require(hold.Started && hold.Heavy && hold.Cut == SwordCut.Overhead, $"carica dal colpo precedente senza colpo dall'alto a dt={dt}");
+                Require(hold.Started && hold.Heavy, $"carica dal colpo precedente senza colpo forte a dt={dt}");
             }
 
             // Clicking fast: a blow at most every RestartAt of a stroke, never two impacts at once.

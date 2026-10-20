@@ -542,12 +542,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>
     /// A blow with what the hand holds: the stretch of <paramref name="Clip"/> between two moments,
     /// optionally bent on the way by turns of the right arm eased from <paramref name="TurnFrom"/> to
-    /// <paramref name="TurnTo"/> (upper arm round the shoulder's X, Y, Z; the elbow round X; radians),
+    /// <paramref name="TurnTo"/> (upper arm round the shoulder's X, Y, Z; the elbow round X; radians)
+    /// and the chest turned round the upright from <paramref name="Twist"/>'s X to its Y,
     /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
     /// of a clip that loops every <paramref name="Wrap"/> seconds, or with no <paramref name="Wrap"/> is played backwards.
     /// </summary>
     public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f, bool BroadSweep = false,
-        Vector4 TurnFrom = default, Vector4 TurnTo = default)
+        Vector4 TurnFrom = default, Vector4 TurnTo = default, Vector2 Twist = default)
     {
         // Spend 32% of the gesture on the authored 15–25% side-to-side blade pass.
         public float ClipPhase(float p) => !BroadSweep ? p : p < 0.1f ? p * 1.5f
@@ -599,8 +600,25 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>How far the trunk leans ahead (radians, spine and chest), the head kept up to look ahead: on guard.</summary>
     public float Lean { get; set; }
     private float _crouch, _lean;
-    // (Measured on the KayKit rig: thighs 0.6 rad ahead and knees 1.2 back raise the feet 0.085 under the hips.)
-    private const float CrouchThigh = 0.6f, CrouchDrop = 0.085f;
+    // (At full crouch the thighs go CrouchThigh ahead and the knees twice that back; the hips come
+    // down as far as that raises the feet, measured on the rig as it rests: CrouchRise.)
+    private const float CrouchThigh = 1f;
+
+    // How far bending the legs so raises the right foot under the hips (the left is its mirror).
+    private float CrouchRise(float thigh)
+    {
+        int foot = Array.IndexOf(_names, "foot.r");
+        if (foot < 0 || _upperLegRight < 0 || _lowerLegRight < 0) return 0f;
+        Matrix4x4 Leg(float a)
+        {
+            var upper = _rest[_upperLegRight];
+            var lower = _rest[_lowerLegRight];
+            upper = upper with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(upper.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -a))) };
+            lower = lower with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(lower.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2f * a))) };
+            return _rest[foot].Matrix * lower.Matrix * upper.Matrix;
+        }
+        return Leg(thigh).Translation.Y - Leg(0f).Translation.Y;
+    }
 
     /// <summary>
     /// How far the right arm is swung out to the side, round the upright of the chest (radians),
@@ -804,12 +822,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             else if (node == _lowerLegRight || node == _lowerLegLeft)
                 pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2f * thigh))) };
             else if (node == _hips)
-                pose = pose with { Position = pose.Position - new Vector3(0f, CrouchDrop * (1f - MathF.Cos(thigh)) / (1f - MathF.Cos(CrouchThigh)), 0f) };
+                pose = pose with { Position = pose.Position - new Vector3(0f, CrouchRise(thigh), 0f) };
         }
         if (MathF.Abs(_lean) > 0.001f && (node == _spine || node == _chest || node == _head))
         {
-            // (Most of it in the spine, the rest in the chest; the head turned back up by most of it, to look ahead.)
-            float turn = _lean * (node == _spine ? 0.7f : node == _chest ? 0.3f : -0.75f);
+            // (Most of it in the spine, the rest in the chest; the head turned back up by part of it, to look ahead and a little down.)
+            float turn = _lean * (node == _spine ? 0.7f : node == _chest ? 0.3f : -0.45f);
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn))) };
         }
         if (node == _upperArmRight && MathF.Abs(_carryOut) > 0.001f)
@@ -896,6 +914,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                         : Quaternion.Concatenate(Quaternion.Concatenate(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn.X)),
                             Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn.Y)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn.Z));
                     pose = pose with { Rotation = Quaternion.Normalize(q) };
+                }
+                else if (node == _chest && _currentBlow.Twist != Vector2.Zero)
+                {
+                    float p = Math.Clamp(_strikeTime / _strikeSeconds, 0f, 1f);
+                    float twist = float.Lerp(_currentBlow.Twist.X, _currentBlow.Twist.Y, p * p * (3f - 2f * p)) * fade;
+                    pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist))) };
                 }
             }
         }

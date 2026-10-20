@@ -140,6 +140,13 @@ non si ricava dal codice.
   **realistici e reattivi**. Fatto: busto in avanti di 0,4 rad con la testa che guarda avanti, ginocchia
   meno piegate; spinta di 1 m a colpo preso (0,45 m se parato) con una reazione del corpo; rovescio
   diagonale costruito sul passaggio orizzontale al contrario col braccio alzato all'inizio. Da giudicare.
+  Giudizio: **il busto non si piega quasi per niente e l'altezza in guardia è la stessa**: "accentua
+  moltissimo", "quantomeno rendilo visibile"; **il rovescio non si vede affatto** (sembrava quasi
+  verticale); **il colpo forte non deve essere solo dall'alto: a caso come gli altri** (mai deciso che
+  fosse verticale). Regola: le pose vanno rese ben visibili da dietro, non accennate. Fatto: ginocchia
+  piegate a fondo (bacino giù quanto i piedi salgono, calcolato sullo scheletro), busto 0,75 rad avanti;
+  rovescio con torsione del busto e braccio da alto a destra a basso a sinistra, più largo; colpo forte
+  a caso fra dall'alto, orizzontale, rovescio e diagonale, mai lo stesso due volte di fila. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
