@@ -86,13 +86,16 @@ The user removed the procedural temple ruins: WorldScene no longer instantiates 
 its stone atlas on unit 13, meshes or geometry refresh. The visible and shadow passes are gone;
 Architecture stays empty. StructureRenderer/StonePictures/Structures remain reusable helpers.
 
-`Game.SwordBlows` holds full KayKit diagonal (0–1 s), horizontal (0–1.3667 s) and overhead
-(0–1.0667 s) clips. The player's stroke duration is copied from SwordSwing at release (1.2x base,
-1.6x following a confirmed hit); renderer speed stays 1 so pose/impact clocks remain synchronized.
-Enemy diagonal attacks still use the original 0.85 s. Blade-crossing proportions follow the
-actual hand-slot transforms. One release plays one full gesture; no clip is cut short for a follow-up.
-First-person offsets/rotations distinguish side cuts from overhead chops and remap the impact
-phase for each. The charge bar is only HUD rectangles, with no label/percentage or new pass.
+`Game.SwordBlows` keeps enemy diagonal (0–1 s), the click's horizontal (0–1.3667 s) and the
+full charge's overhead (0–1.0667 s) clips. Player duration comes from SwordSwing on release:
+1.2x base, 1.6x after a hit. Renderer speed
+stays 1 for synchronized pose/impact clocks. Enemy diagonal remains 0.85 s.
+`Blow.BroadSweep` retimes horizontal source phases: gesture 0–10% -> source 0–15%,
+10–42% -> 15–25%, 42–100% -> 25–100%. The authored wide side-to-side pass now occupies 32%
+of the gesture rather than 10%, crossing the target at 26%. A click during a stroke restarts it
+after the pass; `Strike` with `replace` crossfades from the actual current pose in 0.06 s. Generic mining chains keep their 0.12 s transition. First-person horizontal offsets
+span farther sideways with little downward rotation; overhead remains a distinct chop.
+The charge bar is only HUD rectangles, with no label/percentage or new pass.
 
 Enemy attacks use the diagonal clip. Light hit reactions alternate Hit_A/Hit_B; heavy knockdown
 uses `PoseAt("Death_A", simulationTime)`: fall forward through the clip, hold its last pose, then

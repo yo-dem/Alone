@@ -52,7 +52,8 @@ it deals 20 health if still within 1.25 m. Global attack-start cooldown 1.25 s p
 attacks. A player hit interrupts the enemy's stroke; moving away also avoids its damage. No guard,
 random evasion, heavy-enemy indicators, timing parry or dodge mechanic is reintroduced.
 
-Each sword hit costs 1–3 of its ten health according to charge. Light hits alternate Hit_A/Hit_B,
+Player clicks are broad horizontal cuts (a full charge an overhead one); a new click restarts the
+stroke right after its impact (gameplay.md). Each sword hit costs 1–3 of its ten health according to charge. Light hits alternate Hit_A/Hit_B,
 with a small alternating sideways recoil, no lift, and 0.65 s stagger. Recoil distance interpolates
 0.6–2.4 m with charge, decelerating over 0.5 s. At 65% charge, `KnockedDown` adds a 0.65 m hop and
 plays Death_A from the current fall pose to its face-up endpoint in 0.8 s, waits 0.65 s, then

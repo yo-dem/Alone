@@ -39,8 +39,8 @@ public sealed partial class Game
                 enemy.Heading = _player.Yaw + MathF.PI;
             }
             float t = (float)(_time - _combatCheckStart) - 2f;
-            // Native host path: rapid taps, then a long hold, then separated clicks through the eyes.
-            int pulse = t is >= 0f and < 3f ? (int)(t / 0.07f) : t >= 9f ? (int)((t - 9f) / 2.5f) + 1000 : -1;
+            // Native host path: quick taps that restart the stroke, then a long hold, then separated clicks through the eyes.
+            int pulse = t is >= 0f and < 3f ? (int)(t / 0.3f) : t >= 9f ? (int)((t - 9f) / 2.5f) + 1000 : -1;
             pressed = pulse >= 0 && pulse != _combatCheckPulse;
             _combatCheckPulse = pulse;
             held = t is >= 4f and < 5.25f;
@@ -65,7 +65,7 @@ public sealed partial class Game
             _cat.ReleasePose();
             _cat.StrikeSpeed = 1f;
             var blow = SwordBlows[(int)_swordSwing.Cut][0];
-            _cat.Strike([blow with { Seconds = _swordSwing.Duration }], through: true);
+            _cat.Strike([blow with { Seconds = _swordSwing.Duration }], through: true, replace: true);
             if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} start cut={_swordSwing.Cut} power={_swordSwing.Power:0.00} rate={_swordSwing.Rate:0.00} seconds={_swordSwing.Duration:0.00} eyes={ThroughEyes} yaw={_player.Yaw:0.00}");
         }
         if (!_swordSwing.Landed) return;
@@ -178,7 +178,7 @@ public sealed partial class Game
             {
                 look.Model.CancelStrike(); look.Model.ReleasePose();
                 look.Model.StrikeSpeed = 1f;
-                look.Model.Strike(SwordBlows[0], through: true);
+                look.Model.Strike(SwordBlows[0], through: true, replace: true);
                 if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} enemy-swing seconds={SwordSwing.Seconds:0.00}");
             }
             bool prone = s.State is Skeletons.State.KnockedDown or Skeletons.State.GettingUp or Skeletons.State.Dying;

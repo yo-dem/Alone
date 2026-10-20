@@ -5,24 +5,23 @@ How the game is driven and what the player can do. Paragraphs are dense on purpo
 ## Charged sword strokes (17 October 2026)
 
 The user rejected persistent lock-on: proximity must not capture the body or camera. Sword
-input goes through `SwordSwing`/`Game.UpdateSword`: hold left mouse to charge (1.1 s to 100%),
-release for one complete stroke. A short tap released between frames still strikes. The charge
-bar has no label or percentage, appears only during charging, fills proportionally and caps at 100%. Damage rises continuously
-from 1 to 3; at 65% charge a blow knocks down. Holding at full charge does not auto-fire; presses
-before a confirmed hit are discarded, without restarts. After a real skeleton hit, one press in
-the last 0.35 s of recovery can be retained for the next stroke; holding can start charging there
-without interrupting the current gesture. Menus, focus loss, eating, respawn
-and weapon changes cancel charging/attacking and suppress an already held mouse button.
+input goes through `SwordSwing`/`Game.UpdateSword`, on the left button only (right mouse stays
+free look). Hold to charge (1.1 s to 100%), release for one stroke; a short tap released between
+frames still strikes. Charge sets damage (1–3); from 65% the blow knocks down and is an overhead
+chop, otherwise a broad horizontal cut. The charge bar has no label/percentage; holding at full
+charge never fires. Menus, focus loss, eating, respawn and weapon changes cancel charging/attacking
+and suppress an already held button.
 
-Light strokes cycle full diagonal, horizontal and overhead clips. Base player rate is 1.2x:
-durations 0.708/0.833/0.875 s and impacts 0.283/0.167/0.483 s. A confirmed skeleton hit grants
-the next stroke 1.6x rate if released within 1.25 s (25% shorter than its usual duration).
-It is consumed on release and cannot stack; a miss, delay or reset returns to base rate.
-Timings are fixed at stroke start, so a successful hit never skips poses or changes the current
-gesture's clock. Enemy attack timings stay unchanged. Charged heavy strokes use overhead.
-Renderer and impact clocks share update order; first person remaps its gesture to each impact
-and varies its sideways/downward movement. Mining/eating keep their controls; sword strokes on
-world objects retain duration-based mining worth.
+A new click while a stroke plays restarts it from the top at once (a light horizontal cut): the
+renderer drops the old gesture and blends from the current pose in 0.06 s. The restart waits
+until the blade has passed (a click before the impact is kept and fires on the update after it),
+so every click is a blow, none is lost and two impacts never share an update. Holding after a
+restart does not charge. Fast clicking thus strikes once per impact time (0.217 s, 0.163 s after
+a hit). Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
+1.25 s, consumed once). Durations: horizontal 0.833/0.625 s, overhead 0.875/0.656 s; impacts at
+0.26/rate and 0.58/rate. The horizontal animation spends 32% of the gesture on its broad blade
+pass (rendering.md). Enemy timings and mining/eating are unchanged. (Tried and replaced on
+20 October: left horizontal / right overhead with a 2.4x alternation bonus.)
 
 Only when a stroke is released does `Skeletons.AssistTarget` choose a foe within 2.7 m, in any
 direction, and set the stroke heading. The body turns during preparation, then movement takes

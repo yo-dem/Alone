@@ -948,7 +948,7 @@ public sealed partial class Game : IDisposable
     private static readonly SkinnedAnimalRenderer.Blow[][] SwordBlows =
     [
         [new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, SwordSwing.Seconds)],
-        [new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3666667f, 1f)],
+        [new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3666667f, 1f, BroadSweep: true)],
         [new("Melee_1H_Attack_Chop", 0f, 1.0666667f, 1.05f)],
     ];
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's

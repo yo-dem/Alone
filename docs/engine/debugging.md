@@ -4,10 +4,11 @@
 
 - `radure` checks deterministic trail destinations, empty architecture, no invisible platforms and
   editor integration. `spada` checks charge saturation/proportionality, release, short taps,
-  three styles, discarded input during swings, resets and exactly one impact at 144/60/20/10 Hz.
-  `ritmo spada` checks hit-confirmed acceleration, expiry/misses, one retained recovery click,
-  charging through recovery, reset cancellation and bounded speed across 12 consecutive hits at
-  144/60/20/10 Hz. Native stroke logs include the rate and copied renderer duration.
+  horizontal taps and overhead full charges, resets and exactly one impact per stroke at 144/60/20/10 Hz.
+  `ritmo spada` checks hit-confirmed acceleration, expiry/misses and reset cancellation. Native
+  stroke logs include the rate and copied renderer duration.
+  `clic rapido` checks that a click late in a stroke restarts it in the same update, an early
+  click waits for the impact, and fast clicking loses or doubles no blow at 144/60/20/10 Hz.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers
   nearest-target-only assistance, recoil/walls, fall/get-up and interrupted/missed attacks.
   `carica` runs a held/released stroke through actual damage, flight, knockdown, recovery and chase.
@@ -18,8 +19,8 @@ Use `ALONE_HAND=sword`, saves/maps disabled and FPS logging. `ALONE_SHOT_KEEP_OP
 a bounded frame sequence and then stops writing without closing that same game window.
 
 `ALONE_COMBAT_CHECK=1` summons one skeleton after the opening, waits 2 s for its rise, then drives
-the normal handler: rapid taps for 3 s, a hold from 4–5.25 s, distinct taps every 2.5 s from 9 s,
-first person from 10–12 s. `ALONE_COMBAT_CHECK=preview` does the same but hands off at 14 s:
+the normal handler: taps every 0.3 s for 3 s (each restarts the stroke), a hold from 4–5.25 s,
+distinct taps every 2.5 s from 9 s, first person from 10–12 s. `ALONE_COMBAT_CHECK=preview` does the same but hands off at 14 s:
 input automation ends, health and position reset, three fresh skeletons appear and normal play
 continues. Enemy generation is restored. Logs include stroke style/power, renderer/impact clocks,
 unchanged camera yaw, down/get-up transitions, enemy attacks and damage. This is scripted host

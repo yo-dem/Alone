@@ -169,8 +169,8 @@ public sealed partial class Game
         float down = 80f, across = 20f, yaw = 0f;
         if (held == _sword && _swordSwing.Cut == SwordCut.Horizontal)
         {
-            down = 25f; across = 65f; yaw = -45f * f1;
-            offset.X -= 0.25f * f1;
+            down = 5f; across = 85f; yaw = -65f * f1;
+            offset.X -= 0.35f * f1;
         }
         else if (held == _sword && _swordSwing.Cut == SwordCut.Overhead)
         {

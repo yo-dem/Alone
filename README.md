@@ -4,7 +4,8 @@
 
 I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine sono state rimosse.
 
-**Clic sinistro breve e rilascio**: un fendente, alternando tagli diagonali, laterali e dall'alto.
+**Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo durante il colpo** e il fendente
+riparte subito da capo, appena la lama è passata: cliccando in fretta si colpisce in fretta.
 **Tieni premuto**: la barra mostra la carica; **rilascia** per sferrare il colpo. I colpi
 forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
 I colpi leggeri lo fanno indietreggiare con reazioni diverse. Tenere premuto non produce raffiche.

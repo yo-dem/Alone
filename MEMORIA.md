@@ -92,6 +92,16 @@ non si ricava dal codice.
   secondo colpo aumentando il ritmo **dopo un colpo a segno**. Togliere la parola **FORZA**:
   **lasciare solo la barra**, senza etichetta né percentuale. Bonus temporaneo e limitato,
   senza tornare ai fendenti frenetici o all'aggancio continuo rifiutati.
+  Richiesta successiva: **sinistro = fendente orizzontale ampio e ben visibile, destro = verticale**.
+  **Alternando i due tasti il ritmo deve essere molto rapido**; ripetendo lo stesso tasto resta
+  quello precedente, incluso il bonus dopo un impatto. La carica resta su entrambi i tasti senza
+  cambiare direzione. Con la spada il destro serve quindi al taglio, non alla visuale libera.
+  Implementati due tagli scelti, alternanza a 2,4x anche a vuoto e passaggio laterale più leggibile.
+  20 ottobre 2026, cambio di idea: **un solo tasto, il sinistro; il destro torna visuale libera**.
+  **Un clic rapido durante il fendente deve dare subito un secondo colpo**, annullando l'animazione
+  precedente e riprendendo il colpo da capo. Fatto: il clic riavvia il fendente orizzontale appena la
+  lama è passata (scelta mia: un clic prima dell'impatto aspetta l'impatto, così nessun colpo va perso);
+  la carica piena resta il colpo dall'alto. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

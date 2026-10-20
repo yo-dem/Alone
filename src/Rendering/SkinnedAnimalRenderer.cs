@@ -165,11 +165,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // (One blow runs into the next over CrossSeconds, from where the last one had got: they need not end where the next starts.)
     private const float CrossSeconds = 0.12f;
     private string? _crossClip;
-    private float _crossFrom, _crossTime = CrossSeconds;
+    private float _crossFrom, _crossTime = CrossSeconds, _crossDuration = CrossSeconds;
     private bool _strikeThrough; // every blow of the list once, whatever StrikeHeld (a gesture, not blows)
     private string? _strikeClip;
     private bool _striking;
     private float _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds, _strikeTime, _strikeBlend;
+    private Blow _currentBlow;
 
     public SkinnedAnimalRenderer(GL gl, string directory, Profile profile)
     {
@@ -540,22 +541,37 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
     /// of a clip that loops every <paramref name="Wrap"/> seconds, or with no <paramref name="Wrap"/> is played backwards.
     /// </summary>
-    public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f);
+    public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f, bool BroadSweep = false)
+    {
+        // Spend 32% of the gesture on the authored 15–25% side-to-side blade pass.
+        public float ClipPhase(float p) => !BroadSweep ? p : p < 0.1f ? p * 1.5f
+            : p < 0.42f ? 0.15f + (p - 0.1f) * (0.1f / 0.32f)
+            : 0.25f + (p - 0.42f) * (0.75f / 0.58f);
+    }
 
     /// <summary>
     /// The first of these blows (nothing for a character without its clip, or while a blow lasts);
     /// while <see cref="StrikeHeld"/> the others follow in turn, and round again. With
     /// <paramref name="through"/> the whole list is played once and no more (a gesture in several parts).
+    /// <paramref name="replace"/> crossfades from the current pose when the simulation allows a new stroke.
     /// </summary>
-    public void Strike(Blow[] blows, bool through = false)
+    public void Strike(Blow[] blows, bool through = false, bool replace = false)
     {
-        if (_striking || blows.Length == 0 || !blows.All(b => _clips.ContainsKey(b.Clip))) return;
+        if (_striking && !replace || blows.Length == 0 || !blows.All(b => _clips.ContainsKey(b.Clip))) return;
+        if (replace && _strikeClip is not null)
+        {
+            (_crossClip, _crossFrom, _crossTime) = (_strikeClip, StrikeClipSeconds(_strikeTime), 0f);
+            _crossDuration = 0.06f;
+        }
         (_blows, _blow, _strikeTime, _striking, _strikeThrough) = (blows, 0, 0f, true, through);
         Begin(blows[0]);
     }
 
-    private void Begin(Blow blow) =>
+    private void Begin(Blow blow)
+    {
+        _currentBlow = blow;
         (_strikeClip, _strikeFrom, _strikeSpan, _strikeWrap, _strikeSeconds) = (blow.Clip, blow.From, blow.To > blow.From ? blow.To - blow.From : blow.To + blow.Wrap - blow.From, blow.Wrap, blow.Seconds);
+    }
 
     /// <summary>
     /// A clip whose right arm replaces the one of standing, walking and running (null: none): how a
@@ -617,6 +633,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             if (_strikeThrough ? _blow + 1 < _blows.Length : StrikeHeld)
             {
                 (_crossClip, _crossFrom, _crossTime) = (_strikeClip, StrikeClipSeconds(_strikeSeconds), 0f);
+                _crossDuration = CrossSeconds;
                 _strikeTime -= _strikeSeconds;
                 Begin(_blows[_blow = (_blow + 1) % _blows.Length]);
             }
@@ -732,7 +749,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>The moment of the blow's clip that is shown so far into the blow.</summary>
     private float StrikeClipSeconds(float time)
     {
-        float seconds = _strikeFrom + _strikeSpan * Math.Clamp(time / _strikeSeconds, 0f, 1f);
+        float phase = _currentBlow.ClipPhase(Math.Clamp(time / _strikeSeconds, 0f, 1f));
+        float seconds = _strikeFrom + _strikeSpan * phase;
         return _strikeWrap > 0f ? seconds % _strikeWrap : seconds;
     }
 
@@ -820,7 +838,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             if (fade > 0.001f)
             {
                 Pose blow = Sample(_strikeClip, node, StrikeClipSeconds(_strikeTime));
-                if (_crossClip is not null && _crossTime < CrossSeconds) blow = Pose.Blend(Sample(_crossClip, node, _crossFrom), blow, _crossTime / CrossSeconds);
+                if (_crossClip is not null && _crossTime < _crossDuration) blow = Pose.Blend(Sample(_crossClip, node, _crossFrom), blow, _crossTime / _crossDuration);
                 pose = Pose.Blend(pose, blow, fade);
             }
         }
