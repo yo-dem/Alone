@@ -22,7 +22,8 @@ e un altro prende il suo posto. Uno in difficoltà
 può rompere lo scontro e correre a nascondersi dietro un albero, per rigenerarsi e tornare
 all'attacco poco dopo: inseguilo, se vuoi finirlo. Lasciati in pace, guariscono piano. **Spazio** salta. Con la spada in mano il **destro** alza la guardia: il personaggio si piega in avanti,
 guardingo, e i colpi dello scheletro che hai davanti non fanno danno (ti spingono solo un poco indietro;
-un colpo preso ti spinge indietro di un metro), ma se resti in guardia troppo a lungo un altro ti gira alle spalle e
+un colpo preso ti spinge indietro di un metro; se ti uccidono cadi a terra, sprofondi come loro e ti
+risvegli al punto di partenza), ma se resti in guardia troppo a lungo un altro ti gira alle spalle e
 ti colpisce da dietro. Con gli altri attrezzi il destro muove la visuale libera. I clic in fila
 danno una catena: orizzontale da sinistra a destra, rovescio dall'alto a destra al basso a sinistra, affondo,
 diagonale dall'alto.

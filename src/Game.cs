@@ -156,7 +156,7 @@ public sealed partial class Game : IDisposable
     {
         get
         {
-            Vector3 feet = _player.VisualPosition;
+            Vector3 feet = _player.VisualPosition - new Vector3(0f, Skeletons.SinkDepth * DeathSink, 0f);
             if (_afloat < 0.001f) return feet;
             float swell = WaterRenderer.SwellHeight(new Vector2(feet.X, feet.Z), (float)_time, TerrainField.WaterLevel - _terrainField.Height(feet.X, feet.Z));
             // (Diving, the swell and the lift that keeps the head out fade over the first SurfaceFade
@@ -451,6 +451,7 @@ public sealed partial class Game : IDisposable
 
     private void Respawn(bool afterDeath = false)
     {
+        if (_diedAt >= 0d) { _diedAt = -1d; _cat?.ReleasePose(); }
         _swordSwing.Reset(held: true); _swordPressed = false;
         if (_cat is not null) _cat.CancelStrike();
         var spawn = SpawnAt ?? _scene.Spawn;
@@ -505,7 +506,28 @@ public sealed partial class Game : IDisposable
     /// </summary>
     private void Die()
     {
-        if (LogHud) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
+        if (Dying) return;
+        if (LogHud || CombatStart) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
+        // As the skeletons die (the user's wish, 20 October 2026): the body falls on its back, lies
+        // there, sinks into the ground; then the player wakes at the start (UpdateDeath).
+        _diedAt = _time;
+        _swordSwing.Reset(); _swordPressed = false; _guarding = false; _player.Guarding = false;
+        _cat.CancelStrike();
+        _player.Velocity = _player.Velocity with { X = 0f, Z = 0f };
+    }
+
+    private double _diedAt = -1d; // (when the player fell; negative while alive)
+    private bool Dying => _diedAt >= 0d;
+    private float DeathTime => Dying ? (float)(_time - _diedAt) : 0f;
+    // (How far the dead body has sunk, 0 to 1, over the last Skeletons.SinkSeconds of its death.)
+    private float DeathSink => Dying ? Math.Clamp((DeathTime - Skeletons.DeathSeconds + Skeletons.SinkSeconds) / Skeletons.SinkSeconds, 0f, 1f) : 0f;
+
+    /// <summary>A step of dying: the fall's pose, and at its end waking at the start.</summary>
+    private void UpdateDeath()
+    {
+        if (!Dying) return;
+        _cat.PoseAt("Death_A", MathF.Min(DeathTime, Skeletons.FallSeconds));
+        if (DeathTime < Skeletons.DeathSeconds) return;
         Respawn(afterDeath: true);
         _walkers.Clear();
         _vitals.Revive();
@@ -647,7 +669,7 @@ public sealed partial class Game : IDisposable
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver && !_menu.Open; // nothing answers the player during the opening or in the menu
+        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying; // nothing answers the player during the opening, in the menu or dying
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -698,6 +720,7 @@ public sealed partial class Game : IDisposable
             sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
 
         UpdateVitals(dt);
+        UpdateDeath();
 
         bool fastTime = playing && _keyboard.IsKeyPressed(Key.T);
         bool reverseTime = playing && _keyboard.IsKeyPressed(Key.R);

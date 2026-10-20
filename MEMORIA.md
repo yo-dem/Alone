@@ -147,6 +147,9 @@ non si ricava dal codice.
   piegate a fondo (bacino giù quanto i piedi salgono, calcolato sullo scheletro), busto 0,75 rad avanti;
   rovescio con torsione del busto e braccio da alto a destra a basso a sinistra, più largo; colpo forte
   a caso fra dall'alto, orizzontale, rovescio e diagonale, mai lo stesso due volte di fila. Da giudicare.
+  Giudizio: **"ottimo"** (guardia, rovescio e colpo forte casuale approvati per ora). Poi: **ucciso da uno
+  scheletro il personaggio cade a terra, sprofonda come loro e riappare al punto di partenza**. Fatto
+  con gli stessi tempi degli scheletri (caduta 0,8 s, a terra, sprofonda nell'ultimo 1,3 s di 4,5).
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

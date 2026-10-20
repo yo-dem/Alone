@@ -36,7 +36,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private const float HitPause = 0.95f;
     private const float Apart = 1.6f;                    // (metres they keep between them: they used to crowd)
     private const float PaceLeast = 0.8f, PaceMost = 1.2f; // (each its own pace, against the speeds above)
-    private const float RiseSeconds = 1.6f, StaggerSeconds = 0.65f, DeathSeconds = 4.5f, SinkSeconds = 1.3f;
+    // (The player dies the same way: Game.UpdateDeath.)
+    public const float RiseSeconds = 1.6f, StaggerSeconds = 0.65f, DeathSeconds = 4.5f, SinkSeconds = 1.3f, SinkDepth = 1.6f;
     private const float Body = 0.35f;                    // (its radius, against trees, walls and the others)
     private const float WanderRadius = 8f;               // (metres round where it rose that it wanders, unaware)
     private const float FirstWait = 8f, SpawnEvery = 9f; // (seconds after nightfall before the first group; between groups)

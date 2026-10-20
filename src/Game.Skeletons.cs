@@ -295,7 +295,7 @@ public sealed partial class Game
     }
 
     // Where a skeleton is drawn: its feet, sunk into the ground as it vanishes.
-    private static Vector3 SkeletonFeet(Skeletons.Skeleton s) => s.Position + new Vector3(0f, s.Lift - 1.6f * s.Sink, 0f);
+    private static Vector3 SkeletonFeet(Skeletons.Skeleton s) => s.Position + new Vector3(0f, s.Lift - Skeletons.SinkDepth * s.Sink, 0f);
 
     private Matrix4x4 SkeletonGearPlaced(Skeletons.Skeleton s, SkinnedAnimalRenderer model, bool left) =>
         (!left && SkeletonKinds[s.Kind].Turned ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * model.Bone(left ? "handslot.l" : "handslot.r", SkeletonFeet(s), s.Heading);
