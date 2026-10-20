@@ -24,7 +24,7 @@ static partial class Checks
                     if (world.Joint(x, z) == p) return true;
                 return false;
             }
-            int paths = 0, clearings = 0;
+            int paths = 0, clearings = 0, joints = 0, lonely = 0;
             var widths = new HashSet<int>();
             for (int z = -3; z <= 3; z++)
             for (int x = -3; x <= 3; x++)
@@ -32,13 +32,25 @@ static partial class Checks
                 Require(world.Joint(x, z) == copy.Joint(x, z), "un punto di giunzione dipende dall'ordine di visita");
                 var here = world.TrailsIn(x, z);
                 var again = copy.TrailsIn(x, z);
-                Require(here.Count == 8, $"seme {seed}, regione {x},{z}: {here.Count} sentieri al punto di giunzione, non 8");
+                if (world.HasJoint(x, z))
+                {
+                    Require(here.Count <= 3, $"seme {seed}, regione {x},{z}: {here.Count} sentieri al punto di giunzione, più di 3");
+                    if (here.Count < 2) lonely++;
+                    joints++;
+                }
+                else Require(here.Count == 0, $"seme {seed}, regione {x},{z}: sentieri senza punto di giunzione");
                 for (int i = 0; i < here.Count; i++)
                 {
                     var trail = here[i];
                     Require(trail.Points.SequenceEqual(again[i].Points), "sentiero diverso con lo stesso seme");
                     Require(IsJoint(trail.Points[0]) && IsJoint(trail.Points[^1]), $"seme {seed}: un sentiero finisce fuori da un punto di giunzione");
                     Require(trail.Points.Count >= 14, "sentiero troppo corto");
+                    // Never on water or its shore, and only where there is grass or trees.
+                    foreach (var p in trail.Points)
+                    {
+                        Require(terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 2f, $"seme {seed}: un sentiero tocca l'acqua (quota {terrain.Height(p.X, p.Y):0.00}, punto {p.X:0.0},{p.Y:0.0}, regione {x},{z}, punto {trail.Points.ToList().IndexOf(p)} di {trail.Points.Count}, primo {trail.Points[0].X:0},{trail.Points[0].Y:0})");
+                        Require(GroundMaterials.GrassDensity(p.X, p.Y) > 0.5f, $"seme {seed}: un sentiero dove non c'è erba (densità {GroundMaterials.GrassDensity(p.X, p.Y):0.00}, punto {p.X:0},{p.Y:0}, {trail.Points.Count} punti)");
+                    }
                     var middle = trail.Points[trail.Points.Count / 2];
                     Require(world.Wear(middle.X, middle.Y) > 0.8f, "il sentiero non consuma la terra dove passa");
                     widths.Add((int)(trail.Width * 10f));
@@ -47,7 +59,7 @@ static partial class Checks
                 if (world.GroundAt(world.Joint(x, z).X, world.Joint(x, z).Y) is not null) clearings++;
             }
             Require(widths.Count >= 3, $"seme {seed}: sentieri tutti della stessa larghezza");
-            Console.WriteLine($"        seme {seed}: rete di {paths} tratti di sentiero (ognuno da punto a punto), {clearings} radure su 49 punti; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}");
+            Console.WriteLine($"        seme {seed}: {joints} punti di giunzione su 49, {lonely} con un solo sentiero; {paths} tratti; {clearings} radure; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}");
         }
     }
 

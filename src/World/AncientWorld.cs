@@ -4,23 +4,26 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// The old paths of the world: a network that links every region of <see cref="CellSize"/> metres
-/// to its neighbours. Each region has a joining point (seeded, somewhere in its middle), and a path
-/// runs from it to the joining point of each of its neighbours on the right, below and on the two
-/// diagonals below. So the paths never end in nothing: they meet, cross, and lead on. A path may
-/// run under a lake or into a wood (it is laid straight at its joining point, over water and steep
-/// ground alike), and there it is lost to sight, but it still joins. Some joining points are empty
-/// clearings (<see cref="Site"/>). The introductory path (<see cref="FirstTrail"/>) is apart from
-/// the network. Built only from the unmodified land: regions and paths are lazy, and safe to query
-/// from mesh workers. A path reaches at most one region past its ends, so a point is shaped by the
-/// paths of its own region and the eight round it.
+/// The old paths of the world: a network over every region of <see cref="CellSize"/> metres. Each
+/// region has a joining point (seeded, on grass and dry land). A path runs from each joining point to
+/// the next one along its row, so every row is a line of paths; and every other joining point has a
+/// path down to the row below, so the rows are joined by a ladder. No joining point has more than
+/// three paths and none fewer than two, so no path ends in nothing and no star forms. The paths keep
+/// to ground with grass or trees, keep off water and the shores of lakes, and a path that cannot go
+/// on is left out rather than cut across water. Some joining points are empty clearings
+/// (<see cref="Site"/>). The introductory path (<see cref="FirstTrail"/>) is apart from the network.
+/// Built only from the unmodified land: regions and paths are lazy, and safe to query from mesh
+/// workers. A path reaches at most one region past its ends, so a point is shaped by the paths of
+/// its own region and the eight round it.
 /// </summary>
 public sealed class AncientWorld
 {
     public const float CellSize = 512f, ClearingRadius = 28f;
-    private const float ClearingChance = 0.3f;
-    // The paths of a joining point: to its neighbours on the right, below, and the two diagonals below.
-    private static readonly (int Dx, int Dz)[] Links = [(1, 0), (0, 1), (1, 1), (1, -1)];
+    private const float ClearingChance = 0.3f, DownChance = 0.6f;
+    // The bows a path to a joining point tries in turn: its own first, then the other side, then wider and none.
+    private static readonly float[] BowTries = [1f, -1f, 2.2f, -2.2f, 0f];
+    // The paths of a joining point: along its row to the right, and down to the row below.
+    private static readonly (int Dx, int Dz)[] Links = [(1, 0), (0, 1)];
 
     public sealed record Site(int X, int Z, Trail Trail, TerrainField.FlatSite Ground, IReadOnlyList<Piece> Pieces)
     {
@@ -32,7 +35,7 @@ public sealed class AncientWorld
 
     private readonly TerrainField _land;
     private readonly int _seed;
-    private readonly ConcurrentDictionary<(int X, int Z, int Link), Lazy<Trail>> _links = new();
+    private readonly ConcurrentDictionary<(int X, int Z, int Link), Lazy<Trail?>> _links = new();
     private readonly ConcurrentDictionary<(int X, int Z), Lazy<Region>> _regions = new();
     /// <summary>The introductory path's clearing, if its trail reaches one.</summary>
     public Site? First { get; }
@@ -48,8 +51,44 @@ public sealed class AncientWorld
 
     public static int Cell(float x) => (int)MathF.Floor(x / CellSize);
 
-    /// <summary>The joining point of a region: where its paths meet.</summary>
-    public Vector2 Joint(int x, int z) => new Vector2(x + 0.2f + 0.6f * R(x, z, 30), z + 0.2f + 0.6f * R(x, z, 31)) * CellSize;
+    /// <summary>The joining point of a region: the first of a few seeded spots that is on grass and dry land, or null (a region with none has no paths).</summary>
+    private Vector2? FindJoint(int x, int z)
+    {
+        for (int k = 0; k < 8; k++)
+        {
+            var at = new Vector2(x + 0.15f + 0.7f * R(x, z, 100 + 2 * k), z + 0.15f + 0.7f * R(x, z, 101 + 2 * k)) * CellSize;
+            if (Passable(at)) return at;
+        }
+        return null;
+    }
+
+    /// <summary>Whether a region has a joining point (and so paths).</summary>
+    public bool HasJoint(int x, int z) => FindJoint(x, z) is not null;
+
+    /// <summary>The joining point of a region (for a region without one: the middle, where no path goes).</summary>
+    public Vector2 Joint(int x, int z) => FindJoint(x, z) ?? new Vector2(x + 0.5f, z + 0.5f) * CellSize;
+
+    // Passability is asked for many points that lie close together: it is kept per 2 m square (judged at its middle).
+    private readonly ConcurrentDictionary<(int X, int Z), bool> _passable = new();
+
+    /// <summary>Whether a path may go over a point (see <see cref="PassableAt"/>), from the kept answer of its 2 m square.</summary>
+    private bool Passable(Vector2 p) => _passable.GetOrAdd(((int)MathF.Floor(p.X / 2f), (int)MathF.Floor(p.Y / 2f)),
+        static (key, world) => world.PassableAt(new Vector2((key.X + 0.5f) * 2f, (key.Z + 0.5f) * 2f)), this);
+
+    /// <summary>Whether a path may go over a point: dry well above the water, round it too, with grass or trees.</summary>
+    private bool PassableAt(Vector2 p)
+    {
+        if (_land.Height(p.X, p.Y) < TerrainField.WaterLevel + 4f) return false;
+        for (int k = 0; k < 4; k++)
+        {
+            float a = k * MathF.PI * 0.5f;
+            if (_land.Height(p.X + 4f * MathF.Cos(a), p.Y + 4f * MathF.Sin(a)) < TerrainField.WaterLevel + 3f) return false;
+        }
+        return GroundMaterials.GrassDensity(p.X, p.Y) > 0.6f && GroundMaterials.GrassCover(p.X, p.Y) > 0.35f;
+    }
+
+    /// <summary>Whether this region's joining point has a path down to the row below (every other one, as a matching).</summary>
+    private bool HasDown(int x, int z) => ((x + z) & 1) == 0 && R(x, z, 60) < DownChance;
 
     /// <summary>The paths touching a region's joining point (each path is also in its neighbour's list).</summary>
     public IReadOnlyList<Trail> TrailsIn(int x, int z) => RegionAt(x, z).Trails;
@@ -57,34 +96,51 @@ public sealed class AncientWorld
     private Region RegionAt(int x, int z) => _regions.GetOrAdd((x, z), static (key, world) =>
         new Lazy<Region>(() => world.Generate(key.X, key.Z), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
 
-    private Trail LinkAt(int x, int z, int link) => _links.GetOrAdd((x, z, link), static (key, world) =>
-        new Lazy<Trail>(() => world.LayLink(key.X, key.Z, key.Link), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
+    // A path from a joining point (link 0: along the row; link 1: down), or null where it is not there.
+    private Trail? LinkAt(int x, int z, int link)
+    {
+        if (link == 1 && !HasDown(x, z)) return null;
+        return _links.GetOrAdd((x, z, link), static (key, world) =>
+            new Lazy<Trail?>(() => world.LayLink(key.X, key.Z, key.Link), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
+    }
 
-    private Trail LayLink(int x, int z, int link)
+    private Trail? LayLink(int x, int z, int link)
     {
         var (dx, dz) = Links[link];
-        var a = Joint(x, z);
-        var b = Joint(x + dx, z + dz);
+        if (FindJoint(x, z) is not { } a || FindJoint(x + dx, z + dz) is not { } b) return null;
         float reach = Vector2.Distance(a, b);
         // Its own width and seed, so no two paths are alike; it bends little, straight at its end.
         float scale = float.Lerp(0.7f, 1.4f, R(x, z, 40 + link));
-        return Trail.Lay(_land, a, MathF.Atan2(b.Y - a.Y, b.X - a.X), unchecked(_seed + x * 7919 + z * 104729 + link * 31),
-            reach * 1.6f + 40f, 0.25f, scale, b);
+        // Where the straight way is blocked (a lake, bare ground), other bows of the same path are tried, to
+        // the other side and wider or none; a path that still cannot get through is left out, as it would
+        // otherwise cut across what it must keep off.
+        float heading = MathF.Atan2(b.Y - a.Y, b.X - a.X);
+        int seed = unchecked(_seed + x * 7919 + z * 104729 + link * 31);
+        foreach (float bow in BowTries)
+        {
+            var trail = Trail.Lay(_land, a, heading, seed, reach * 1.6f + 40f, 0.25f, scale, b, Passable, bow);
+            if (trail.Reached) return trail;
+        }
+        return null;
     }
 
     private Region Generate(int x, int z)
     {
         var trails = new List<Trail>();
-        for (int link = 0; link < Links.Length; link++) trails.Add(LinkAt(x, z, link));
-        // (The paths arriving from the cells before: from the left, from above, and the two diagonals.)
-        trails.Add(LinkAt(x - 1, z, 0));
-        trails.Add(LinkAt(x, z - 1, 1));
-        trails.Add(LinkAt(x - 1, z - 1, 2));
-        trails.Add(LinkAt(x - 1, z + 1, 3));
+        // Along the row: to the right, and from the left. Down: from here, and from above.
+        AddIfPresent(trails, LinkAt(x, z, 0));
+        AddIfPresent(trails, LinkAt(x - 1, z, 0));
+        AddIfPresent(trails, LinkAt(x, z, 1));
+        AddIfPresent(trails, LinkAt(x, z - 1, 1));
         Site? clearing = null;
-        if (R(x, z, 50) < ClearingChance && Flat(Joint(x, z)) is { } ground)
+        if (trails.Count > 0 && R(x, z, 50) < ClearingChance && Flat(Joint(x, z)) is { } ground)
             clearing = new Site(x, z, trails[0], ground, Array.Empty<Piece>());
         return new Region(trails, clearing);
+    }
+
+    private static void AddIfPresent(List<Trail> trails, Trail? trail)
+    {
+        if (trail is not null) trails.Add(trail);
     }
 
     private TerrainField.FlatSite? Flat(Vector2 at)

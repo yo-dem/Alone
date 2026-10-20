@@ -48,6 +48,8 @@ public sealed class Trail
 
     /// <summary>How wide the path is, against the usual (1).</summary>
     public float Width => _scale;
+    /// <summary>Whether a path to a joining point got there (false: it was stopped by what it must keep off).</summary>
+    public bool Reached { get; init; } = true;
     /// <summary>The main path's line.</summary>
     public IReadOnlyList<Vector2> Points { get; }
     /// <summary>The main path's line, then each branch's (each starting and ending on the main path).</summary>
@@ -126,7 +128,11 @@ public sealed class Trail
     /// Lays the path from <paramref name="start"/>, setting off along <paramref name="heading"/>
     /// (radians, as the player's yaw), or the nearest way to it that is dry and gentle.
     /// </summary>
-    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f, Vector2? joining = null)
+    // The ways a path to a joining point may turn from its aim, the nearest first.
+    private static readonly float[] JoiningTurns = [0f, 0.1f, -0.1f, 0.2f, -0.2f, 0.35f, -0.35f, 0.5f, -0.5f, 0.7f, -0.7f, 0.9f, -0.9f, 1.2f, -1.2f, 1.5f, -1.5f, 1.9f, -1.9f, 2.4f, -2.4f];
+
+    /// <param name="passable">Where a path to a joining point may go (null: anywhere). It never steps onto ground that is not passable.</param>
+    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f, Vector2? joining = null, Func<Vector2, bool>? passable = null, float bowScale = 1f)
     {
         bool Walkable(Vector2 p) => terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.8f && terrain.Normal(p.X, p.Y).Y > 0.9f;
         Vector2 Way(float a) => new(MathF.Cos(a), MathF.Sin(a));
@@ -142,6 +148,14 @@ public sealed class Trail
         var points = new List<Vector2> { start };
         var p = start;
         float a = heading;
+        bool stopped = false;
+        bool Ok(Vector2 q) => passable is null || passable(q);
+        bool Clear(Vector2 from, float angle)
+        {
+            for (float d = Step; d <= Lookahead; d += Step)
+                if (!Ok(from + Way(angle) * d)) return false;
+            return true;
+        }
         for (int i = 0; i * Step < length; i++)
         {
             if (joining is { } end)
@@ -155,11 +169,18 @@ public sealed class Trail
                 float swell = MathF.Sin(MathF.PI * frac);
                 var side = new Vector2(-(end.Y - start.Y), end.X - start.X);
                 side = side.LengthSquared() > 1e-4f ? Vector2.Normalize(side) : Vector2.Zero;
-                float bow = Vector2.Distance(start, end) * 0.12f * (ValueNoise(0.5f, seed + 5) * 2f - 1f);
+                float bow = Vector2.Distance(start, end) * 0.12f * (ValueNoise(0.5f, seed + 5) * 2f - 1f) * bowScale;
                 float wobble = (ValueNoise(i * 0.04f, seed + 9) - 0.5f) * 0.1f * Vector2.Distance(start, end);
                 var aim = end + side * (bow + wobble) * swell;
                 var toAim = aim - p;
-                a = MathF.Atan2(toAim.Y, toAim.X);
+                // The nearest way to the aim that is clear of what it must keep off (water, bare rock, a
+                // lake's shore) for the next few metres; none clear: the path stops here, unfinished.
+                float wanted = MathF.Atan2(toAim.Y, toAim.X);
+                float? clear = null;
+                foreach (float turn in JoiningTurns)
+                    if (Clear(p, wanted + turn)) { clear = wanted + turn; break; }
+                if (clear is not { } clearWay) { stopped = true; break; }
+                a = clearWay;
                 p += Way(a) * Step;
                 points.Add(p);
                 continue;
@@ -177,9 +198,9 @@ public sealed class Trail
             p += Way(a) * Step;
             points.Add(p);
         }
-        if (joining is { } joined) points.Add(joined);
+        if (joining is { } joined && !stopped) points.Add(joined);
         // Softened twice (each point toward its neighbours), so the steering leaves no corners.
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = 0; pass < (joining is null ? 2 : 0); pass++) // (a path to a joining point is smooth already, and must not be moved onto the shore)
             for (int i = 1; i < points.Count - 1; i++)
                 points[i] = points[i] * 0.5f + (points[i - 1] + points[i + 1]) * 0.25f;
 
@@ -221,7 +242,7 @@ public sealed class Trail
                 break;
             }
         }
-        return new Trail(points, branches, seed, scale, taper: joining is null);
+        return new Trail(points, branches, seed, scale, taper: joining is null) { Reached = !stopped };
     }
 
     /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
