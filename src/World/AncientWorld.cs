@@ -4,30 +4,37 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// The old paths of the world: in every region of <see cref="CellSize"/> metres, a few trails
-/// of their own, each with its start, heading, length (up to <see cref="MaxLength"/>), wander and
-/// width drawn from the seed. Some start on a path already laid in their region, so the two meet and
-/// cross; some end in an empty clearing (<see cref="Site"/>). A trail can reach at most one region
-/// beyond its own, so a point is shaped by the trails of its region and the eight round it.
-/// Built only from the unmodified land; lazy regions are safe to query from mesh workers.
+/// The old paths of the world: a network that links every region of <see cref="CellSize"/> metres
+/// to its neighbours. Each region has a joining point (seeded, somewhere in its middle), and a path
+/// runs from it to the joining point of each of its neighbours on the right, below and on the two
+/// diagonals below. So the paths never end in nothing: they meet, cross, and lead on. A path may
+/// run under a lake or into a wood (it is laid straight at its joining point, over water and steep
+/// ground alike), and there it is lost to sight, but it still joins. Some joining points are empty
+/// clearings (<see cref="Site"/>). The introductory path (<see cref="FirstTrail"/>) is apart from
+/// the network. Built only from the unmodified land: regions and paths are lazy, and safe to query
+/// from mesh workers. A path reaches at most one region past its ends, so a point is shaped by the
+/// paths of its own region and the eight round it.
 /// </summary>
 public sealed class AncientWorld
 {
     public const float CellSize = 512f, ClearingRadius = 28f;
-    public const float MinLength = 60f, MaxLength = 400f, MinKept = 20f;
-    private const float EmptyChance = 0.08f, ClearingChance = 0.35f, JunctionChance = 0.35f;
+    private const float ClearingChance = 0.3f;
+    // The paths of a joining point: to its neighbours on the right, below, and the two diagonals below.
+    private static readonly (int Dx, int Dz)[] Links = [(1, 0), (0, 1), (1, 1), (1, -1)];
 
     public sealed record Site(int X, int Z, Trail Trail, TerrainField.FlatSite Ground, IReadOnlyList<Piece> Pieces)
     {
         public Vector2 Center => new(Ground.X, Ground.Z);
     }
 
-    private sealed record Region(IReadOnlyList<Trail> Trails, IReadOnlyList<Site> Sites);
+    // The paths touching a region's joining point (the four leaving it and the four arriving), and its clearing.
+    private sealed record Region(IReadOnlyList<Trail> Trails, Site? Clearing);
 
     private readonly TerrainField _land;
     private readonly int _seed;
+    private readonly ConcurrentDictionary<(int X, int Z, int Link), Lazy<Trail>> _links = new();
     private readonly ConcurrentDictionary<(int X, int Z), Lazy<Region>> _regions = new();
-    /// <summary>The introductory path's clearing, if its trail reaches one (the first destination).</summary>
+    /// <summary>The introductory path's clearing, if its trail reaches one.</summary>
     public Site? First { get; }
     public Trail FirstTrail { get; }
 
@@ -41,81 +48,92 @@ public sealed class AncientWorld
 
     public static int Cell(float x) => (int)MathF.Floor(x / CellSize);
 
-    /// <summary>The trails of one region (their own only, not the neighbours').</summary>
+    /// <summary>The joining point of a region: where its paths meet.</summary>
+    public Vector2 Joint(int x, int z) => new Vector2(x + 0.2f + 0.6f * R(x, z, 30), z + 0.2f + 0.6f * R(x, z, 31)) * CellSize;
+
+    /// <summary>The paths touching a region's joining point (each path is also in its neighbour's list).</summary>
     public IReadOnlyList<Trail> TrailsIn(int x, int z) => RegionAt(x, z).Trails;
 
     private Region RegionAt(int x, int z) => _regions.GetOrAdd((x, z), static (key, world) =>
         new Lazy<Region>(() => world.Generate(key.X, key.Z), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
 
+    private Trail LinkAt(int x, int z, int link) => _links.GetOrAdd((x, z, link), static (key, world) =>
+        new Lazy<Trail>(() => world.LayLink(key.X, key.Z, key.Link), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
+
+    private Trail LayLink(int x, int z, int link)
+    {
+        var (dx, dz) = Links[link];
+        var a = Joint(x, z);
+        var b = Joint(x + dx, z + dz);
+        float reach = Vector2.Distance(a, b);
+        // Its own width and seed, so no two paths are alike; it bends little, straight at its end.
+        float scale = float.Lerp(0.7f, 1.4f, R(x, z, 40 + link));
+        return Trail.Lay(_land, a, MathF.Atan2(b.Y - a.Y, b.X - a.X), unchecked(_seed + x * 7919 + z * 104729 + link * 31),
+            reach * 1.6f + 40f, 0.25f, scale, b);
+    }
+
     private Region Generate(int x, int z)
     {
         var trails = new List<Trail>();
-        var sites = new List<Site>();
-        if (R(x, z, 0) < EmptyChance) return new Region(trails, sites);
-        int count = 2 + (int)(R(x, z, 9) * 3f); // 2 to 4 paths a region
-        for (int k = 0; k < count; k++)
-        {
-            int salt = 20 + k * 16;
-            var start = new Vector2(x + 0.1f + 0.8f * R(x, z, salt), z + 0.1f + 0.8f * R(x, z, salt + 1)) * CellSize;
-            float heading = R(x, z, salt + 2) * MathF.Tau;
-            // Some start on a path already laid here: they meet, then cross or part again.
-            if (trails.Count > 0 && R(x, z, salt + 3) < JunctionChance)
-            {
-                var host = trails[(int)(R(x, z, salt + 4) * trails.Count) % trails.Count];
-                int at = (int)(host.Points.Count * float.Lerp(0.2f, 0.8f, R(x, z, salt + 5)));
-                var along = host.Points[Math.Min(at + 1, host.Points.Count - 1)] - host.Points[Math.Max(at - 1, 0)];
-                start = host.Points[at];
-                heading = MathF.Atan2(along.Y, along.X) + (R(x, z, salt + 6) - 0.5f) * 2f;
-            }
-            if (_land.Height(start.X, start.Y) < TerrainField.WaterLevel + 2f) continue;
-            float length = float.Lerp(MinLength, MaxLength, R(x, z, salt + 7));
-            float drift = float.Lerp(0.15f, 1.05f, R(x, z, salt + 8));
-            float scale = float.Lerp(0.6f, 1.6f, R(x, z, salt + 10));
-            var trail = Trail.Lay(_land, start, heading, unchecked(_seed + x * 7919 + z * 104729 + k * 31), length, drift, scale);
-            // Too short to be a path: the ground ahead was not walkable for long.
-            if (trail.Points.Count * Trail.Step < MinKept) continue;
-            // The introductory path owns its neighbourhood.
-            if (Overlaps(trail, FirstTrail, 45f)) continue;
-            if (R(x, z, salt + 11) < ClearingChance && Destination(trail, x, z) is { } site)
-            {
-                sites.Add(site);
-                trail = site.Trail;
-            }
-            trails.Add(trail);
-        }
-        return new Region(trails, sites);
+        for (int link = 0; link < Links.Length; link++) trails.Add(LinkAt(x, z, link));
+        // (The paths arriving from the cells before: from the left, from above, and the two diagonals.)
+        trails.Add(LinkAt(x - 1, z, 0));
+        trails.Add(LinkAt(x, z - 1, 1));
+        trails.Add(LinkAt(x - 1, z - 1, 2));
+        trails.Add(LinkAt(x - 1, z + 1, 3));
+        Site? clearing = null;
+        if (R(x, z, 50) < ClearingChance && Flat(Joint(x, z)) is { } ground)
+            clearing = new Site(x, z, trails[0], ground, Array.Empty<Piece>());
+        return new Region(trails, clearing);
     }
 
-    private static bool Overlaps(Trail a, Trail b, float margin) =>
-        a.Min.X < b.Max.X + margin && a.Max.X > b.Min.X - margin && a.Min.Y < b.Max.Y + margin && a.Max.Y > b.Min.Y - margin;
+    private TerrainField.FlatSite? Flat(Vector2 at)
+    {
+        float low = float.MaxValue, high = float.MinValue, sum = 0f; int count = 0;
+        for (int dz = -3; dz <= 3; dz++)
+        for (int dx = -3; dx <= 3; dx++)
+        {
+            if (dx * dx + dz * dz > 10) continue;
+            float h = _land.Height(at.X + dx * 9f, at.Y + dz * 9f);
+            low = MathF.Min(low, h); high = MathF.Max(high, h); sum += h; count++;
+        }
+        if (low < TerrainField.WaterLevel + 1.5f || high - low > 6f) return null;
+        return new TerrainField.FlatSite(at.X, at.Y, 15f, ClearingRadius, sum / count);
+    }
 
     /// <summary>The first place along the trail (from its far end, back) with dry, nearly flat ground round it: a clearing there.</summary>
     private Site? Destination(Trail trail, int x, int z)
     {
         for (int i = trail.Points.Count - 1; i >= 55; i -= 5)
         {
-            var center = trail.Points[i];
-            float low = float.MaxValue, high = float.MinValue, sum = 0f; int count = 0;
-            for (int dz = -3; dz <= 3; dz++)
-            for (int dx = -3; dx <= 3; dx++)
-            {
-                if (dx * dx + dz * dz > 10) continue;
-                float h = _land.Height(center.X + dx * 9f, center.Y + dz * 9f);
-                low = MathF.Min(low, h); high = MathF.Max(high, h); sum += h; count++;
-            }
-            if (low < TerrainField.WaterLevel + 1.5f || high - low > 6f) continue;
-            var flat = new TerrainField.FlatSite(center.X, center.Y, 15f, ClearingRadius, sum / count);
+            if (Flat(trail.Points[i]) is not { } flat) continue;
             return new Site(x, z, trail.EndAt(i), flat, Array.Empty<Piece>());
         }
         return null;
     }
 
-    // The regions round a point: a trail reaches at most MaxLength, less than one region.
-    private IEnumerable<Region> Around(float x, float z)
+    // The regions round a point: a path reaches at most one region from the point's own, so these hold them all.
+    // The map asks for points that lie in the same few cells one after another, so the last nine are kept
+    // per thread (the cache is only trusted for the same world).
+    private sealed class Around9
     {
-        for (int cz = Cell(z) - 1; cz <= Cell(z) + 1; cz++)
-        for (int cx = Cell(x) - 1; cx <= Cell(x) + 1; cx++)
-            yield return RegionAt(cx, cz);
+        public AncientWorld? Owner;
+        public int X, Z;
+        public readonly Region[] Regions = new Region[9];
+    }
+    [ThreadStatic] private static Around9? _around;
+
+    private Region[] Around(float x, float z)
+    {
+        int cx = Cell(x), cz = Cell(z);
+        var cache = _around ??= new Around9();
+        if (cache.Owner == this && cache.X == cx && cache.Z == cz) return cache.Regions;
+        int i = 0;
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+            cache.Regions[i++] = RegionAt(cx + dx, cz + dz);
+        (cache.Owner, cache.X, cache.Z) = (this, cx, cz);
+        return cache.Regions;
     }
 
     private static bool Near(Site? site, float x, float z, float radius) => site is not null &&
@@ -125,8 +143,7 @@ public sealed class AncientWorld
     {
         if (Near(First, x, z, radius)) return true;
         foreach (var region in Around(x, z))
-            foreach (var site in region.Sites)
-                if (Near(site, x, z, radius)) return true;
+            if (Near(region.Clearing, x, z, radius)) return true;
         return false;
     }
 
@@ -134,8 +151,7 @@ public sealed class AncientWorld
     {
         if (Near(First, x, z, ClearingRadius)) return First!.Ground;
         foreach (var region in Around(x, z))
-            foreach (var site in region.Sites)
-                if (Near(site, x, z, ClearingRadius)) return site.Ground;
+            if (Near(region.Clearing, x, z, ClearingRadius)) return region.Clearing!.Ground;
         return null;
     }
 
@@ -165,7 +181,7 @@ public sealed class AncientWorld
         float distance = float.PositiveInfinity;
         foreach (var region in Around(x, z))
             foreach (var trail in region.Trails)
-                distance = MathF.Min(distance, trail.Distance(x, z));
+                if (Inside(trail, x, z)) distance = MathF.Min(distance, trail.Distance(x, z));
         return distance;
     }
 
@@ -176,10 +192,9 @@ public sealed class AncientWorld
             foreach (var trail in region.Trails)
                 if (Inside(trail, x, z)) verge = MathF.Min(verge, trail.Verge(x, z));
         // Next to a clearing the meadow stays short, as the clearing's own ground.
-        var site = Near(First, x, z, ClearingRadius) ? First : null;
+        Site? site = Near(First, x, z, ClearingRadius) ? First : null;
         foreach (var region in Around(x, z))
-            foreach (var s in region.Sites)
-                if (site is null && Near(s, x, z, ClearingRadius)) site = s;
+            if (site is null && Near(region.Clearing, x, z, ClearingRadius)) site = region.Clearing;
         if (site is null) return verge;
         float t = Math.Clamp((Vector2.Distance(site.Center, new(x, z)) - 16f) / 12f, 0f, 1f);
         return MathF.Min(verge, float.Lerp(0.18f, 1f, t * t * (3f - 2f * t)));
@@ -193,8 +208,7 @@ public sealed class AncientWorld
         if (Near(First, eye.X, eye.Y, radius)) yield return First!;
         for (int z = Cell(eye.Y - radius); z <= Cell(eye.Y + radius); z++)
         for (int x = Cell(eye.X - radius); x <= Cell(eye.X + radius); x++)
-            foreach (var site in RegionAt(x, z).Sites)
-                if (Near(site, eye.X, eye.Y, radius)) yield return site;
+            if (RegionAt(x, z).Clearing is { } site && Near(site, eye.X, eye.Y, radius)) yield return site;
     }
 
     private float R(int x, int z, int salt)

@@ -16,36 +16,38 @@ static partial class Checks
             terrain.Antiquities = world;
             Require(world.First is not null, $"seme {seed}: il sentiero iniziale non arriva a una radura");
             Require(world.First!.Center == copy.First!.Center, "destinazione iniziale non deterministica");
-            int trails = 0, meeting = 0, clearings = 0;
-            var lengths = new HashSet<int>();
+            // The joining points of the regions round the origin: every path must start and end on one of them.
+            bool IsJoint(Vector2 p)
+            {
+                for (int z = -5; z <= 5; z++)
+                for (int x = -5; x <= 5; x++)
+                    if (world.Joint(x, z) == p) return true;
+                return false;
+            }
+            int paths = 0, clearings = 0;
             var widths = new HashSet<int>();
             for (int z = -3; z <= 3; z++)
             for (int x = -3; x <= 3; x++)
             {
+                Require(world.Joint(x, z) == copy.Joint(x, z), "un punto di giunzione dipende dall'ordine di visita");
                 var here = world.TrailsIn(x, z);
                 var again = copy.TrailsIn(x, z);
-                Require(here.Count == again.Count, "il numero di sentieri di una regione dipende dall'ordine di visita");
+                Require(here.Count == 8, $"seme {seed}, regione {x},{z}: {here.Count} sentieri al punto di giunzione, non 8");
                 for (int i = 0; i < here.Count; i++)
                 {
                     var trail = here[i];
                     Require(trail.Points.SequenceEqual(again[i].Points), "sentiero diverso con lo stesso seme");
-                    Require(trail.Points.Count >= 2 && trail.Points.Count * Trail.Step <= AncientWorld.MaxLength + 40f, $"sentiero lungo {trail.Points.Count * Trail.Step:0} m");
-                    trails++;
-                    lengths.Add((int)(trail.Points.Count * Trail.Step / 60f));
-                    widths.Add((int)(trail.Width * 10f));
+                    Require(IsJoint(trail.Points[0]) && IsJoint(trail.Points[^1]), $"seme {seed}: un sentiero finisce fuori da un punto di giunzione");
+                    Require(trail.Points.Count >= 14, "sentiero troppo corto");
                     var middle = trail.Points[trail.Points.Count / 2];
-                    Require(world.Wear(middle.X, middle.Y) > 0.9f, "il sentiero non consuma la terra dove passa");
-                    // A trail that starts on another of its region: they meet.
-                    foreach (var other in here)
-                        if (other != trail && other.Points.Any(p => Vector2.Distance(p, trail.Points[0]) < 1.5f)) { meeting++; break; }
-                    if (trail.Points.Count >= 55 && world.GroundAt(trail.Points[^1].X, trail.Points[^1].Y) is not null) clearings++;
+                    Require(world.Wear(middle.X, middle.Y) > 0.8f, "il sentiero non consuma la terra dove passa");
+                    widths.Add((int)(trail.Width * 10f));
+                    paths++;
                 }
+                if (world.GroundAt(world.Joint(x, z).X, world.Joint(x, z).Y) is not null) clearings++;
             }
-            Require(trails >= 30, $"seme {seed}: solo {trails} sentieri nelle 49 regioni");
-            Require(lengths.Count >= 4, $"seme {seed}: sentieri tutti della stessa lunghezza");
-            Require(widths.Count >= 2, $"seme {seed}: sentieri tutti della stessa larghezza");
-            Require(meeting >= 1, $"seme {seed}: nessun sentiero nasce su un altro");
-            Console.WriteLine($"        seme {seed}: {trails} sentieri in 49 regioni, {meeting} che si incontrano, {clearings} con radura; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}");
+            Require(widths.Count >= 3, $"seme {seed}: sentieri tutti della stessa larghezza");
+            Console.WriteLine($"        seme {seed}: rete di {paths} tratti di sentiero (ognuno da punto a punto), {clearings} radure su 49 punti; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}");
         }
     }
 

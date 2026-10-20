@@ -44,6 +44,7 @@ public sealed class Trail
     private readonly Dictionary<(int X, int Z), List<int>> _cells = new(); // the segments (by their first point) crossing each cell
     private readonly int _seed;
     private readonly float _scale;             // how wide this path is, against the usual (1)
+    private readonly bool _taper;              // whether its ends fade into the grass (not for a path that joins others)
 
     /// <summary>How wide the path is, against the usual (1).</summary>
     public float Width => _scale;
@@ -55,10 +56,11 @@ public sealed class Trail
     public Vector2 Min { get; }
     public Vector2 Max { get; }
 
-    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale)
+    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taper)
     {
         _seed = seed;
         _scale = scale;
+        _taper = taper;
         Points = main;
         _points = new List<Vector2>(main);
         _mainCount = main.Count;
@@ -117,14 +119,14 @@ public sealed class Trail
                 branches.Add((strand.ToList(), _along.Skip(offset).Take(strand.Count).ToList()));
             offset += strand.Count;
         }
-        return new Trail(_points.Take(index + 1).ToList(), branches, _seed, _scale);
+        return new Trail(_points.Take(index + 1).ToList(), branches, _seed, _scale, _taper);
     }
 
     /// <summary>
     /// Lays the path from <paramref name="start"/>, setting off along <paramref name="heading"/>
     /// (radians, as the player's yaw), or the nearest way to it that is dry and gentle.
     /// </summary>
-    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f)
+    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f, Vector2? joining = null)
     {
         bool Walkable(Vector2 p) => terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.8f && terrain.Normal(p.X, p.Y).Y > 0.9f;
         Vector2 Way(float a) => new(MathF.Cos(a), MathF.Sin(a));
@@ -142,6 +144,26 @@ public sealed class Trail
         float a = heading;
         for (int i = 0; i * Step < length; i++)
         {
+            if (joining is { } end)
+            {
+                // A path to a joining point bows gently out of the straight line (by a seeded amount, and
+                // a little wobble of its own), straight at the point at both ends. It runs over water and
+                // steep ground alike: it may go under a lake or into a wood, but it never stops short.
+                var toEnd = end - p;
+                if (toEnd.Length() < Step * 1.5f) break;
+                float frac = Math.Clamp(Vector2.Dot(p - start, end - start) / MathF.Max(1f, Vector2.Dot(end - start, end - start)), 0f, 1f);
+                float swell = MathF.Sin(MathF.PI * frac);
+                var side = new Vector2(-(end.Y - start.Y), end.X - start.X);
+                side = side.LengthSquared() > 1e-4f ? Vector2.Normalize(side) : Vector2.Zero;
+                float bow = Vector2.Distance(start, end) * 0.12f * (ValueNoise(0.5f, seed + 5) * 2f - 1f);
+                float wobble = (ValueNoise(i * 0.04f, seed + 9) - 0.5f) * 0.1f * Vector2.Distance(start, end);
+                var aim = end + side * (bow + wobble) * swell;
+                var toAim = aim - p;
+                a = MathF.Atan2(toAim.Y, toAim.X);
+                p += Way(a) * Step;
+                points.Add(p);
+                continue;
+            }
             // A gentle wander round a way that itself drifts slowly (GoalDrift radians at most to
             // either side): the path bends this way and that, but never winds back on itself (left
             // to wander freely, the first one went round in a ring).
@@ -155,6 +177,7 @@ public sealed class Trail
             p += Way(a) * Step;
             points.Add(p);
         }
+        if (joining is { } joined) points.Add(joined);
         // Softened twice (each point toward its neighbours), so the steering leaves no corners.
         for (int pass = 0; pass < 2; pass++)
             for (int i = 1; i < points.Count - 1; i++)
@@ -165,7 +188,7 @@ public sealed class Trail
         // of it would cross water or steep ground.
         var branches = new List<(List<Vector2>, List<float>)>();
         int every = (int)(BranchEvery / Step);
-        for (int k = 1; ; k++)
+        for (int k = 1; joining is null; k++)
         {
             float R(int n) => Hash(k, n, seed + 71);
             int from = k * every + (int)((R(0) - 0.5f) * every * 0.5f);
@@ -198,7 +221,7 @@ public sealed class Trail
                 break;
             }
         }
-        return new Trail(points, branches, seed, scale);
+        return new Trail(points, branches, seed, scale, taper: joining is null);
     }
 
     /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
@@ -251,7 +274,8 @@ public sealed class Trail
     {
         float half = (HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
                                + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f)) * _scale;
-        return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f);
+        // (A path of the network keeps its full width to the joining points; the others taper off.)
+        return _taper ? half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f) : half;
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>
