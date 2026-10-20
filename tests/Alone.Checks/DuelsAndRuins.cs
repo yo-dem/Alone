@@ -325,6 +325,73 @@ static partial class Checks
         Console.WriteLine($"        colpo subito: spinta di {went:0.00} m; {skeletons.Parries} colpi parati davanti (spinta {Skeletons.ParryShove} m); dopo {flankedAt:0.0} s uno gira alle spalle e colpisce a {struckAt:0.0} s");
     }
 
+    public static void SkeletonTricks()
+    {
+        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
+        var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
+        using var trees = new TreeField(terrain, 1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        var skeletons = new Skeletons(terrain, ground, trees, 1337) { Rising = false };
+        var foe = skeletons.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX * 1.4f, spawn);
+        foe.State = Skeletons.State.Chasing; foe.Heading = MathF.PI;
+        // Swung at, now and then it guards and now and then it dodges.
+        int guards = 0, dodges = 0, swings = 0;
+        bool halved = false, fullBehind = false, broken = false, missed = false;
+        for (; swings < 80 && (guards < 2 || dodges < 1); swings++)
+        {
+            foe.Position = player + Vector3.UnitX * 1.4f; foe.Heading = MathF.PI; foe.State = Skeletons.State.Chasing;
+            foe.Health = Skeletons.Health;
+            skeletons.PlayerSwings(player, 0f);
+            if (foe.State == Skeletons.State.Guarding)
+            {
+                guards++;
+                float before = foe.Health;
+                Require(skeletons.Strike(player, 0f, 2.3f) && skeletons.LastBlocked, "la parata non prende il colpo");
+                Near(before - foe.Health, Skeletons.BlockedShare, 0.001f, "la parata non dimezza il danno");
+                Require(foe.State == Skeletons.State.Guarding && foe.Blocks == guards * 2 - 1, "la parata cede a un colpo leggero");
+                halved = true;
+                // A heavy blow breaks it, still halved.
+                before = foe.Health;
+                Require(skeletons.Strike(player, 0f, 2.3f, 3f, 1f) && skeletons.LastBlocked && foe.State == Skeletons.State.Staggered, "il colpo forte non rompe la parata");
+                Near(before - foe.Health, 1.5f, 0.001f, "il colpo forte parato non e' dimezzato");
+                broken = true;
+                // From behind there is no guard.
+                foe.Position = player + Vector3.UnitX * 1.4f; foe.State = Skeletons.State.Guarding; foe.Heading = 0f;
+                before = foe.Health;
+                Require(skeletons.Strike(player, 0f, 2.3f) && !skeletons.LastBlocked && before - foe.Health == 1f, "parato anche da dietro");
+                fullBehind = true;
+            }
+            else if (foe.State == Skeletons.State.Dodging)
+            {
+                dodges++;
+                Require(!skeletons.Strike(player, 0f, 2.3f), "colpito mentre schiva");
+                var from = foe.Position;
+                for (int i = 0; i < 60; i++) skeletons.Update(player, true, true, 0.01f);
+                Require(Vector2.Distance(new(foe.Position.X, foe.Position.Z), new(from.X, from.Z)) > 1.2f, "la schivata non sposta");
+                missed = true;
+            }
+            for (int i = 0; i < 160; i++) skeletons.Update(player + Vector3.UnitY * 50f, false, true, 0.01f); // (time for the next reaction)
+        }
+        Require(halved && broken && fullBehind && missed, $"parate {guards}, schivate {dodges} su {swings} fendenti");
+        skeletons.Clear();
+
+        // Coming from afar, the attacker sometimes takes the player's side or back.
+        int flanks = 0, tries = 0;
+        for (; tries < 30; tries++)
+        {
+            var s = skeletons.Summon(Skeletons.Kind.Rogue, player + Vector3.UnitX * 7f, spawn);
+            s.State = Skeletons.State.Chasing;
+            skeletons.PlayerFacing = 0f; // (facing it)
+            for (int i = 0; i < 800 && s.Attacks == 0; i++) skeletons.Update(player, true, true, 0.01f);
+            Require(s.Attacks == 1, "l'attaccante non arriva mai a colpire");
+            float from = MathF.Atan2(s.Position.Z - player.Z, s.Position.X - player.X);
+            if (MathF.Abs(from) > 1f) flanks++;
+            skeletons.Clear();
+        }
+        Require(flanks >= 4 && flanks <= 20, $"aggiramenti: {flanks} su {tries}");
+        Console.WriteLine($"        su {swings} fendenti {guards} parate (danno dimezzato, il colpo forte la rompe, da dietro nulla) e {dodges} schivate; {flanks} attacchi su {tries} di fianco o alle spalle");
+    }
+
     public static void SkeletonsHideAndMend()
     {
         var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
@@ -476,8 +543,9 @@ static partial class Checks
             foreach (var waiting in skeletons.All.Where(k => k.Alive && k != skeletons.ActiveFighter && (!fought.TryGetValue(k, out var last) || t - last > 1.5f)))
                 if (t > 2f) Require(Vector2.Distance(new(waiting.Position.X, waiting.Position.Z), spawn) > 2.4f, "gli altri invadono lo scontro");
         }
-        // (With turns handed over, the ten blows a skeleton takes are shared among those that come.)
-        Require(landed >= 10 && enemies.Sum(e => e.Hits) == landed, $"clic normali: {landed} colpi a segno in 15 s");
+        // (With turns handed over, the ten blows a skeleton takes are shared among those that come;
+        // an attacker coming round to the side is out of reach meanwhile.)
+        Require(landed >= 6 && enemies.Sum(e => e.Hits) == landed, $"clic normali: {landed} colpi a segno in 15 s");
         Require(contacts * Skeletons.BlowDamage < Vitals.Max, "clic separati a ritmo normale uccidono il giocatore prima del nemico");
         Require(enemies.Count(e => e.Touches > 0) >= 2 || enemies.Count(e => e.Hits > 0) >= 2, "dopo il primo non arriva il prossimo");
         Require(handovers >= 1, "gli scheletri non si danno mai il cambio");

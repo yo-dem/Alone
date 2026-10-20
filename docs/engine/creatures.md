@@ -85,6 +85,20 @@ blow landing from within `GuardCone` 1.2 rad (about 70°) of the facing is parri
 there is no guard. Lowering it, the flanker goes back to the ring. The check sees 3 parries and a
 blow from behind 1.8 s after the flank began.
 
+Their own guard, dodge and flank (20 October 2026, the user's wish: "as I do"; the parry and dodge
+system rejected on 17 October was another, the player's own): the host tells `PlayerSwings` each
+stroke the player starts; the nearest chasing one in front within `ReactReach` 3 m, not within
+`ReactRest` 1.5 s of its last reaction, raises its guard (`GuardChance` 0.3: `Guarding` for 0.9–1.6
+s, facing the player, the pack's `Melee_Block`, `Melee_Blocking` held, `Melee_Block_Hit` when struck)
+or dodges (`DodgeChance` 0.2: `Dodging`, a hop of `DodgeDistance` 1.8 m aside and a little back on
+the recoil, `Jump_Start`, untouchable meanwhile). A blow on its guard from within `GuardCone` of its
+facing does `BlockedShare` 0.5 of its harm and throws it back `ParryPush`, the guard holding
+(`LastBlocked`: fewer sparks, a little higher); a heavy one breaks it (staggered, still halved); from
+behind there is no guard. The attacker, taking its turn from more than 1.6 m or after each of its
+blows, sometimes (`FlankChance` 0.35) means to come at the player's side (60%) or back first
+(`FlankAngle` from `PlayerFacing`, round the ring by `RoundTo`, giving up after `FlankMost` 4 s). The
+check sees 4 guards and a dodge in 8 swings and 5 of 30 attacks from the side or back.
+
 Hiding and mending (20 October 2026, the user's wish: in trouble it breaks off to flee and hide,
 then soon attacks again; it mends so that fleeing is worth it): when a stagger or a getting-up ends
 with `Health` at or under `FleeBelow` 4, it gives up its turn and enters `Hiding` (at most

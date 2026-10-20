@@ -21,7 +21,7 @@ namespace Alone.World;
 public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
 {
     public enum Kind { Minion, Warrior, Rogue, Mage }
-    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Fleeing, Vanishing, Dying, Gone }
+    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Guarding, Dodging, Fleeing, Vanishing, Dying, Gone }
 
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
@@ -64,6 +64,16 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // (Their blows throw the player back too, as the sword throws them: metres.)
     public const float HitShove = 1f, ParryShove = 0.45f;
     private const float FlankRing = 3.4f, FlankBehind = 0.6f;
+    // Their own tricks (20 October 2026, the user's wish), when the player swings at one in front
+    // within ReactReach: it raises its guard (GuardChance, for GuardLeast to GuardMost seconds: blows
+    // from in front, within its GuardCone, do BlockedShare of their harm and throw it back ParryPush;
+    // a heavy one breaks the guard) or dodges aside and back (DodgeChance, DodgeDistance, untouchable
+    // meanwhile); not again within ReactRest. And the attacker now and then comes round (FlankChance)
+    // to the player's side or back (FlankSideShare of the times the side) before closing in.
+    public const float GuardChance = 0.3f, DodgeChance = 0.2f, BlockedShare = 0.5f, DodgeDistance = 1.8f;
+    private const float ReactReach = 3f, ReactRest = 1.5f, GuardLeast = 0.9f, GuardMost = 1.6f, DodgeSeconds = 0.5f, DodgeHop = 0.3f;
+    public const float FlankChance = 0.35f;
+    private const float FlankSideShare = 0.6f, FlankMost = 4f;
 
     /// <summary>One skeleton: what it does, where it is, its wood; and counts of what happened to it, for whoever draws it.</summary>
     public sealed class Skeleton
@@ -95,6 +105,11 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         internal int Strokes;        // (blows in its present turn)
         internal float SinceHit = HealDelay, Hidden; // (seconds since the sword last hurt it; it has been at its hiding place)
         internal Vector2 Hideout;
+        internal float GuardFor, ReactWait, FlankTime;
+        internal float FlankAngle = float.NaN; // (where round the player, from the way the player faces, it means to come from; NaN: straight)
+        internal int Reactions;
+        /// <summary>How many sword blows its guard has taken, and how many it has dodged.</summary>
+        public int Blocks, Dodges;
         /// <summary>How many times it has broken off the fight to hide and mend.</summary>
         public int Escapes;
         internal int Group, Id, Steps;
@@ -115,6 +130,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     /// <summary>Whether the player is on guard this step, and the way they face (radians, as the headings).</summary>
     public bool Guarding { get; set; }
     public float GuardFacing { get; set; }
+    /// <summary>The way the player faces (radians, as the headings): flanks are taken from it.</summary>
+    public float PlayerFacing { get; set; }
     /// <summary>How many blows the guard has parried; the one that struck the last.</summary>
     public int Parries { get; private set; }
     /// <summary>Where and how far their blows this step throw the player (a direction times metres; zero for none).</summary>
@@ -143,12 +160,16 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         _dark = night ? _dark + dt : 0f;
         _touchRest = MathF.Max(0f, _touchRest - dt);
         if (!night || !playerHere || _attacker is { } current && (!current.Alive
-            || current.State is not (State.Chasing or State.Attacking or State.Staggered or State.KnockedDown or State.GettingUp)
+            || current.State is not (State.Chasing or State.Attacking or State.Staggered or State.KnockedDown or State.GettingUp or State.Guarding or State.Dodging)
             || Vector2.Distance(new(current.Position.X, current.Position.Z), to) > LoseRange)) ReleaseTurn();
         if (_attacker is null && night && playerHere)
             // (The nearest that has not just given way; one that has, if nobody else is there.)
+        {
             _attacker = _all.Where(s => s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
                 .OrderBy(s => s.TurnWait > 0f).ThenBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
+            // (Already at the player, it strikes; from farther it may come round first.)
+            if (_attacker is { } next && Vector2.Distance(new(next.Position.X, next.Position.Z), to) > 2f * TouchRange) MayFlank(next);
+        }
         // Too long on guard: one of those waiting goes round behind.
         _guardTime = Guarding && night && playerHere ? _guardTime + dt : 0f;
         if (_flanker is { } flank && (_guardTime < GuardPatience || flank == _attacker
@@ -179,7 +200,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             bool sees = playerHere && distance < SightRange;
             bool notices = s.Aware ? sees : Notices(s, to, distance, playerHere);
             // The sun: back to the middle of the wood, running, to sink there.
-            if (!night && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising or State.Hiding)
+            s.ReactWait = MathF.Max(0f, s.ReactWait - dt);
+            if (!night && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising or State.Hiding or State.Guarding or State.Dodging)
                 Enter(s, State.Fleeing);
             switch (s.State)
             {
@@ -216,6 +238,13 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     if (!playerHere || distance > LoseRange) { Lose(s); break; }
                     if (s == _flanker) { Flank(s, player, to, dt); break; }
                     if (s != _attacker) { Circle(s, to, distance, dt); break; }
+                    // (Coming round to the player's side or back first, now and then.)
+                    if (!float.IsNaN(s.FlankAngle))
+                    {
+                        s.FlankTime += dt;
+                        if (s.FlankTime < FlankMost && !RoundTo(s, to, dt, PlayerFacing + s.FlankAngle)) break;
+                        s.FlankAngle = float.NaN;
+                    }
                     Steer(s, to, ChaseSpeed * s.Pace, dt, keepAway: Player.BodyRadius + Body);
                     Face(s, to, dt);
                     if (Vector2.Distance(new(s.Position.X, s.Position.Z), to) <= TouchRange
@@ -251,7 +280,19 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     {
                         Enter(s, State.Chasing);
                         MayGiveWay(s, to);
+                        if (s == _attacker) MayFlank(s);
                     }
+                    break;
+                case State.Guarding:
+                    // On guard facing the player, standing, until it lowers it.
+                    if (!playerHere || distance > LoseRange) { Lose(s); break; }
+                    Face(s, to, dt);
+                    if (s.StateTime >= s.GuardFor) Enter(s, State.Chasing);
+                    break;
+                case State.Dodging:
+                    // (The hop aside is the recoil's; then back to it.)
+                    Face(s, to, dt);
+                    if (s.StateTime >= DodgeSeconds && s.RecoilLeft <= 0f) Enter(s, State.Chasing);
                     break;
                 case State.Staggered:
                     Face(s, to, dt);
@@ -319,16 +360,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Round the ring to behind the player's guard, then in to strike there (its own blows, not the turn's).
     private void Flank(Skeleton s, Vector3 player, Vector2 to, float dt)
     {
-        var at = new Vector2(s.Position.X, s.Position.Z);
-        float current = MathF.Atan2(at.Y - to.Y, at.X - to.X);
-        float off = MathF.IEEERemainder(GuardFacing + MathF.PI - current, MathF.Tau);
-        if (MathF.Abs(off) > FlankBehind)
-        {
-            float angle = current + Math.Clamp(off, -0.5f, 0.5f);
-            Steer(s, to + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * FlankRing, ChaseSpeed * s.Pace, dt, avoid: to);
-            Face(s, to, dt);
-            return;
-        }
+        if (!RoundTo(s, to, dt, GuardFacing + MathF.PI)) return;
         Steer(s, to, ChaseSpeed * s.Pace, dt, keepAway: Player.BodyRadius + Body);
         Face(s, to, dt);
         if (Vector2.Distance(new(s.Position.X, s.Position.Z), to) <= TouchRange && MathF.Abs(player.Y - s.Position.Y) < 1.2f && s.ContactRest <= 0f)
@@ -337,6 +369,69 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             s.Attacks++;
             s.SwingHit = false;
             s.ContactRest = TouchInterval + SwordSwing.Seconds;
+        }
+    }
+
+    // Round the ring about the player toward `angle` (radians round the player, as the headings);
+    // whether it is there (within FlankBehind), to close in from that side.
+    private bool RoundTo(Skeleton s, Vector2 to, float dt, float angle)
+    {
+        var at = new Vector2(s.Position.X, s.Position.Z);
+        float current = MathF.Atan2(at.Y - to.Y, at.X - to.X);
+        float off = MathF.IEEERemainder(angle - current, MathF.Tau);
+        if (MathF.Abs(off) <= FlankBehind) return true;
+        float step = current + Math.Clamp(off, -0.5f, 0.5f);
+        Steer(s, to + new Vector2(MathF.Cos(step), MathF.Sin(step)) * FlankRing, ChaseSpeed * s.Pace, dt, avoid: to);
+        Face(s, to, dt);
+        return false;
+    }
+
+    // The attacker sometimes means to come at the player's side or back.
+    private void MayFlank(Skeleton s)
+    {
+        s.FlankAngle = float.NaN;
+        if (Hash(s.Id, 8000 + s.Attacks * 7 + s.Hits) >= FlankChance) return;
+        float side = Hash(s.Id, 8100 + s.Attacks) < 0.5f ? 1f : -1f;
+        s.FlankAngle = Hash(s.Id, 8200 + s.Attacks) < FlankSideShare ? side * MathF.PI / 2f : MathF.PI;
+        s.FlankTime = 0f;
+    }
+
+    /// <summary>
+    /// The player swings from <paramref name="from"/> toward <paramref name="facing"/>: the one in
+    /// front within reach may raise its guard or dodge (once in a while each).
+    /// </summary>
+    public void PlayerSwings(Vector3 from, float facing)
+    {
+        var ahead = new Vector2(MathF.Cos(facing), MathF.Sin(facing));
+        Skeleton? target = null;
+        float best = ReactReach;
+        foreach (var s in _all)
+        {
+            if (s.State != State.Chasing || s.ReactWait > 0f || MathF.Abs(s.Position.Y - from.Y) > 1.7f) continue;
+            var d = new Vector2(s.Position.X - from.X, s.Position.Z - from.Z);
+            float distance = d.Length();
+            if (distance > best || distance > 1e-4f && Vector2.Dot(d / distance, ahead) < 0.35f) continue;
+            (target, best) = (s, distance);
+        }
+        if (target is not { } t) return;
+        t.Reactions++;
+        t.ReactWait = ReactRest;
+        float roll = Hash(t.Id, 7000 + t.Reactions);
+        if (roll < GuardChance)
+        {
+            t.GuardFor = float.Lerp(GuardLeast, GuardMost, Hash(t.Id, 7100 + t.Reactions));
+            Enter(t, State.Guarding);
+        }
+        else if (roll < GuardChance + DodgeChance)
+        {
+            // Aside and a little back, to one side or the other.
+            var away = new Vector2(t.Position.X - from.X, t.Position.Z - from.Z);
+            away = away.LengthSquared() > 1e-6f ? Vector2.Normalize(away) : ahead;
+            float side = Hash(t.Id, 7200 + t.Reactions) < 0.5f ? 1f : -1f;
+            t.RecoilDirection = Vector2.Normalize(away * 0.5f + new Vector2(-away.Y, away.X) * side);
+            (t.RecoilLeft, t.RecoilTravel, t.RecoilLift) = (RecoilSeconds, DodgeDistance, DodgeHop);
+            t.Dodges++;
+            Enter(t, State.Dodging);
         }
     }
 
@@ -561,7 +656,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float best = reach;
         foreach (var s in _all)
         {
-            if (!s.Alive || s.State is State.Vanishing or State.Rising || MathF.Abs(s.Position.Y - from.Y) > 1.7f) continue;
+            if (!s.Alive || s.State is State.Vanishing or State.Rising or State.Dodging || MathF.Abs(s.Position.Y - from.Y) > 1.7f) continue;
             var d = new Vector2(s.Position.X - from.X, s.Position.Z - from.Z);
             float distance = d.Length();
             if (distance > best || distance > 1e-4f && Vector2.Dot(d / distance, ahead) < 0.35f) continue;
@@ -569,6 +664,25 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         }
         if (struck is null) return false;
         LastStruck = struck;
+        // On guard and struck from in front: half the harm, thrown back a little, still on guard
+        // (a heavy blow breaks the guard: thrown back as ever, but not down).
+        var toPlayer = new Vector2(from.X - struck.Position.X, from.Z - struck.Position.Z);
+        LastBlocked = struck.State == State.Guarding && (toPlayer.LengthSquared() < 1e-6f
+            || Vector2.Dot(Vector2.Normalize(toPlayer), new Vector2(MathF.Cos(struck.Heading), MathF.Sin(struck.Heading))) > MathF.Cos(GuardCone));
+        if (LastBlocked)
+        {
+            struck.Health -= damage * BlockedShare;
+            struck.Blocks++;
+            struck.SinceHit = 0f;
+            var pushed = -toPlayer;
+            struck.RecoilDirection = pushed.LengthSquared() > 1e-6f ? Vector2.Normalize(pushed) : ahead;
+            bool breaks = power >= SwordSwing.HeavyAt;
+            (struck.RecoilLeft, struck.RecoilTravel, struck.RecoilLift) = (RecoilSeconds, breaks ? RecoilDistance * 0.6f : ParryPush, 0f);
+            if (struck.Health <= 0f) { struck.FallFrom = 0f; Enter(struck, State.Dying); }
+            else if (breaks) Enter(struck, State.Staggered);
+            struck.ContactRest = HitPause;
+            return true;
+        }
         struck.Health -= damage;
         struck.Hits++;
         struck.SinceHit = 0f;
@@ -599,8 +713,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         return true;
     }
 
-    /// <summary>The one the last <see cref="Strike"/> that landed struck (where its sparks fly from).</summary>
+    /// <summary>The one the last <see cref="Strike"/> that landed struck (where its sparks fly from), and whether its guard took it.</summary>
     public Skeleton? LastStruck { get; private set; }
+    public bool LastBlocked { get; private set; }
 
     /// <summary>One-shot direction assistance, queried only when the player releases a stroke.</summary>
     public Skeleton? AssistTarget(Vector3 at) => Nearest(at, AssistRange);

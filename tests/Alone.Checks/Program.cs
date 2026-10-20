@@ -31,6 +31,7 @@ var checks = new List<(string Name, Action Run)>
     ("clic rapido: il clic durante il colpo parte all'80%, raffica continua", Checks.SwordQuickRestart),
     ("colpi assortiti: orizzontale, rovescio, affondo, diagonale", Checks.SwordChain),
     ("parata: davanti nessun danno, troppo a lungo uno arriva da dietro", Checks.GuardAndFlank),
+    ("scheletri: parano (meta' danno), schivano, prendono di fianco o alle spalle", Checks.SkeletonTricks),
     ("scheletri in difficolta': fuggono, si nascondono dietro un albero, guariscono e tornano", Checks.SkeletonsHideAndMend),
     ("scintille dei colpi: volano, rimbalzano a terra e si spengono", Checks.StrikeSparks),
     ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta, cambi di turno", Checks.ContactCombatRules),

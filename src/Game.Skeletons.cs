@@ -73,13 +73,14 @@ public sealed partial class Game
             _cat.StrikeSpeed = 1f;
             var blow = SwordBlows[(int)_swordSwing.Cut][0];
             _cat.Strike([blow with { Seconds = _swordSwing.Duration }], through: true, replace: true);
+            if (SkeletonsOn) _skeletons.PlayerSwings(_player.Position, _swordHeading);
             if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} start cut={_swordSwing.Cut} power={_swordSwing.Power:0.00} rate={_swordSwing.Rate:0.00} seconds={_swordSwing.Duration:0.00} eyes={ThroughEyes} yaw={_player.Yaw:0.00}");
         }
         if (!_swordSwing.Landed) return;
         bool hit = SkeletonsOn && _skeletons.Strike(_player.Position, _swordHeading, SwordReach, _swordSwing.Damage, _swordSwing.Power);
-        if (hit) { _swordSwing.ConfirmHit(); StrikeSparks(_skeletons.LastStruck!, _swordSwing.Power); }
+        if (hit) { _swordSwing.ConfirmHit(); StrikeSparks(_skeletons.LastStruck!, _swordSwing.Power, _skeletons.LastBlocked); }
         if (!hit) _hands.Blow(HandsNow(playing), Weapon.Sword, _swordSwing.Duration / PickaxeSeconds);
-        if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
+        if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit}{(hit && _skeletons.LastBlocked ? " parato" : "")} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
     }
     // The light of the strokes (20 October 2026, the user's wish): the blade leaves a trail of
     // light through the air and lights what is round it while it moves fast; a hit on a skeleton
@@ -99,13 +100,15 @@ public sealed partial class Game
     private static readonly Vector3 BladeLight = new(0.55f, 0.75f, 1.25f), FlashLight = new(3.2f, 2f, 1f);
 
     /// <summary>Sparks and a flash where the sword met <paramref name="foe"/>: on its body, toward the player.</summary>
-    private void StrikeSparks(Skeletons.Skeleton foe, float power)
+    private void StrikeSparks(Skeletons.Skeleton foe, float power, bool blocked = false)
     {
         var toMe = new Vector3(_player.Position.X - foe.Position.X, 0f, _player.Position.Z - foe.Position.Z);
         toMe = toMe.LengthSquared() > 1e-4f ? Vector3.Normalize(toMe) : Vector3.UnitX;
         float height = _swordSwing.Cut == SwordCut.Overhead ? 1.05f : 0.8f;
         var at = foe.Position + toMe * 0.3f + new Vector3(0f, height + foe.Lift, 0f);
-        _sparks.Burst(at, toMe, 22 + (int)(24f * power), power);
+        // (On its guard: blade on blade, fewer sparks, a little higher.)
+        if (blocked) at += new Vector3(0f, 0.15f, 0f);
+        _sparks.Burst(at, toMe, (int)((22 + (int)(24f * power)) * (blocked ? 0.6f : 1f)), power);
         (_flashAt, _flashLeft) = (at, FlashSeconds * (1f + power));
     }
 
@@ -165,7 +168,7 @@ public sealed partial class Game
     // The models not in use, by kind (one of each made at the start; more when a group needs them),
     // and the one each skeleton wears with what has been shown (its hits and death).
     private readonly Dictionary<Skeletons.Kind, Stack<SkinnedAnimalRenderer>> _skeletonSpare = new();
-    private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Hits, int Attacks, Skeletons.State State)> _skeletonLooks = new();
+    private readonly Dictionary<Skeletons.Skeleton, (SkinnedAnimalRenderer Model, int Hits, int Attacks, int Blocks, Skeletons.State State)> _skeletonLooks = new();
     private const float SkeletonDrawn = 130f; // (metres: farther ones are not drawn; they rise up to 110 m away)
     // Each gives a faint, ghostly light round itself (the user could not find them in the dark:
     // "così, ma visibili"), and its eyes shine (SkinnedAnimalRenderer.Profile.Glow).
@@ -227,7 +230,7 @@ public sealed partial class Game
         }
         // (Debug, ALONE_SKELETON=still: they do not see the player, to be looked at.)
         bool here = IntroOver && !_vitals.Dead && !_player.Flying && Environment.GetEnvironmentVariable("ALONE_SKELETON") != "still";
-        (_skeletons.Guarding, _skeletons.GuardFacing) = (_guarding, _catHeading);
+        (_skeletons.Guarding, _skeletons.GuardFacing, _skeletons.PlayerFacing) = (_guarding, _catHeading, _catHeading);
         int parried = _skeletons.Parries;
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
         if (_skeletons.Parries != parried && _skeletons.LastParried is { } striker)
@@ -269,7 +272,7 @@ public sealed partial class Game
                     : new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(SkeletonKinds[s.Kind].Model));
                 model.Play("Spawn_Ground");
                 model.CancelStrike();
-                look = (model, 0, 0, Skeletons.State.Rising);
+                look = (model, 0, 0, 0, Skeletons.State.Rising);
             }
             bool attack = s.Attacks != look.Attacks && s.State == Skeletons.State.Attacking;
             if (attack)
@@ -285,11 +288,23 @@ public sealed partial class Game
             {
                 if (look.State is Skeletons.State.KnockedDown or Skeletons.State.GettingUp) look.Model.ReleasePose();
                 if (s.Hits != look.Hits) { look.Model.CancelStrike(); look.Model.Play(s.Hits % 2 == 0 ? "Hit_B" : "Hit_A"); }
+                // Their guard (the shield, or the empty left hand, raised: the pack's block), its blows
+                // taken; the hop of a dodge.
+                if (s.State == Skeletons.State.Guarding)
+                {
+                    if (look.State != Skeletons.State.Guarding) look.Model.Play("Melee_Block");
+                    else if (s.Blocks != look.Blocks) look.Model.Play("Melee_Block_Hit");
+                    else if (!look.Model.Playing) look.Model.Play("Melee_Blocking", hold: true);
+                }
+                else if (look.State == Skeletons.State.Guarding) look.Model.ReleasePose();
+                if (s.State == Skeletons.State.Dodging && look.State != Skeletons.State.Dodging) look.Model.Play("Jump_Start");
+                if (CombatStart && s.State != look.State && s.State is Skeletons.State.Guarding or Skeletons.State.Dodging)
+                    Console.WriteLine($"COMBAT t={_time:0.000} enemy={s.State}");
             }
             if (s.State != Skeletons.State.Attacking) look.Model.CancelStrike();
             if (CombatStart && s.State != look.State && s.State is Skeletons.State.KnockedDown or Skeletons.State.GettingUp)
                 Console.WriteLine($"COMBAT t={_time:0.000} enemy={s.State}");
-            _skeletonLooks[s] = (look.Model, s.Hits, s.Attacks, s.State);
+            _skeletonLooks[s] = (look.Model, s.Hits, s.Attacks, s.Blocks, s.State);
             look.Model.Update(attack ? 0f : dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
         }
     }
