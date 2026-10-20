@@ -5,8 +5,8 @@ How the game is driven and what the player can do. Paragraphs are dense on purpo
 ## Charged sword strokes (17 October 2026)
 
 The user rejected persistent lock-on: proximity must not capture the body or camera. Sword
-input goes through `SwordSwing`/`Game.UpdateSword`, on the left button only (right mouse stays
-free look). Hold to charge (`ChargeSeconds` 0.6 s to 100%), release for one stroke; a short tap released between
+input goes through `SwordSwing`/`Game.UpdateSword`, on the left button; with the sword in hand the
+right button guards (`FreeLook` only with anything else; 20 October 2026, the user's choice). Hold to charge (`ChargeSeconds` 0.6 s to 100%), release for one stroke; a short tap released between
 frames still strikes. Charge sets damage (1–3); only the full bar (`HeavyAt` 1, beating bright on
 the HUD) knocks down and is an overhead chop, otherwise a broad horizontal cut (until 20 October
 2026: 1.1 s to full and heavy from 65%, which the user found too hard to land). A press made during
@@ -20,7 +20,23 @@ A new click once the stroke has played `RestartAt` 0.8 of itself restarts it fro
 0.06 s. A click earlier than that is let go, not kept (20 October 2026, the user's wish against a
 too continuous spam; until then any click restarted the stroke right after its impact, every
 0.217 s). Holding after a restart does not charge. Fast clicking thus strikes at most every 0.667 s
-(0.5 s after a hit); the combat check's taps every 0.3 s give a blow every 0.6 s. Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
+(0.5 s after a hit); the combat check's taps every 0.3 s give a blow every 0.6 s.
+
+The chain (20 October 2026, the user's wish for more variety): a light stroke that restarts one, or
+is pressed within `ChainGap` 0.35 s of the last one's end (the charge's time not counted), is the
+next of `Chain`: the broad horizontal (`Melee_1H_Attack_Slice_Horizontal`, 1 s, impact 0.26), the
+diagonal from high (`Slice_Diagonal`, 0.85 s, impact 0.34), the thrust (`Stab`, its 1.6 s clip in
+0.9 s, impact 0.3), and round again; after a pause, or the overhead cut, it starts from the first.
+(A horizontal "from the left" was asked: all of the pack's one-handed cuts go the same way, and a
+mirrored clip would put the sword in the left hand.) Through the eyes the thrust goes straight ahead.
+
+The guard: holding the right button with the sword, once no stroke plays (`Game._guarding`), the
+left button does nothing, the character walks at `Player.GuardSpeed` 2.2 m/s at most and faces
+where the player looks; the right arm holds still the moment `GuardPoseAt` 0.22 s of the diagonal
+stroke (`SkinnedAnimalRenderer.Carry`/`CarryAt`): the blade up before the chest. The pack's
+`Melee_Blocking` raises the left arm, a shield's, and leaves the sword hanging: not used. Through the
+eyes the blade is raised across the view. What it parries is the skeletons' (creatures.md); a
+parried blow throws 14 sparks and the short flash between the two. Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
 1.25 s, consumed once). Durations: horizontal 0.833/0.625 s, overhead 0.875/0.656 s; impacts at
 0.26/rate and 0.58/rate. The horizontal animation spends 32% of the gesture on its broad blade
 pass (rendering.md). Enemy timings and mining/eating are unchanged. (Tried and replaced on

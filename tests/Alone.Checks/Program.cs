@@ -29,6 +29,8 @@ var checks = new List<(string Name, Action Run)>
     ("spada: carica e rilascio, laterale al clic e dall'alto a carica piena", Checks.SwordSwingRules),
     ("ritmo spada: secondo colpo piu' rapido dopo un impatto, bonus che scade", Checks.SwordHitRhythm),
     ("clic rapido: riavvia il fendente solo dopo l'80%, prima il clic si perde", Checks.SwordQuickRestart),
+    ("catena di clic: orizzontale, diagonale, affondo", Checks.SwordChain),
+    ("parata: davanti nessun danno, troppo a lungo uno arriva da dietro", Checks.GuardAndFlank),
     ("scheletri in difficolta': fuggono, si nascondono dietro un albero, guariscono e tornano", Checks.SkeletonsHideAndMend),
     ("scintille dei colpi: volano, rimbalzano a terra e si spengono", Checks.StrikeSparks),
     ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta, cambi di turno", Checks.ContactCombatRules),

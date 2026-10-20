@@ -20,6 +20,7 @@ public sealed partial class Game
     private bool _combatPlaced, _combatPreviewDone;
     private double _combatCheckStart = -1d;
     private int _combatCheckPulse = -1;
+    private bool _guarding, _guardScripted; // (the sword raised on guard; the combat check's own)
 
     private void UpdateSword(float dt, bool playing)
     {
@@ -45,6 +46,7 @@ public sealed partial class Game
             _combatCheckPulse = pulse;
             held = t is >= 4f and < 5.25f;
             _eyesChosen = t is >= 10f and < 12f;
+            _guardScripted = t is >= 6f and < 8.5f;
             enabled = !_vitals.Dead && _carried.Held == Weapon.Sword;
             if (CombatPreview && t >= 14f)
             {
@@ -55,8 +57,13 @@ public sealed partial class Game
                 Console.WriteLine("COMBAT preview complete; manual play, full health and three fresh skeletons");
             }
         }
+        // The right button guards (once a stroke is over): the left does nothing meanwhile.
+        bool guard = (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)) || CombatCheck && _guardScripted) && enabled;
+        _guarding = guard && (_guarding || !_swordSwing.Active && !_swordSwing.Charging);
+        _player.Guarding = _guarding;
+        if (_guarding) { held = pressed = false; }
         bool wasActive = _swordSwing.Active;
-        _swordSwing.Update(dt, held, pressed, enabled);
+        _swordSwing.Update(dt, held, pressed, enabled && !_guarding);
         if (!enabled && wasActive) _cat.CancelStrike();
         if (_swordSwing.Started)
         {
@@ -220,7 +227,19 @@ public sealed partial class Game
         }
         // (Debug, ALONE_SKELETON=still: they do not see the player, to be looked at.)
         bool here = IntroOver && !_vitals.Dead && !_player.Flying && Environment.GetEnvironmentVariable("ALONE_SKELETON") != "still";
+        (_skeletons.Guarding, _skeletons.GuardFacing) = (_guarding, _catHeading);
+        int parried = _skeletons.Parries;
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
+        if (_skeletons.Parries != parried && _skeletons.LastParried is { } striker)
+        {
+            // The blades meet: a few sparks between them and a flash.
+            var toMe = new Vector3(_player.Position.X - striker.Position.X, 0f, _player.Position.Z - striker.Position.Z);
+            toMe = toMe.LengthSquared() > 1e-4f ? Vector3.Normalize(toMe) : Vector3.UnitX;
+            var at = _player.Position - toMe * 0.45f + new Vector3(0f, 0.95f, 0f);
+            _sparks.Burst(at, -toMe, 14, 0.3f);
+            (_flashAt, _flashLeft) = (at, FlashSeconds);
+            if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} parried");
+        }
         if (damage > 0f)
         {
             _vitals.Damage(damage);

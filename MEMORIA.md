@@ -121,6 +121,14 @@ non si ricava dal codice.
   tenendo premuto a volte la barra non si caricava (la pressione durante un fendente andava persa).
   Ora la pressione tenuta durante un fendente carica, la barra si riempie in 0,6 s (era 1,1 s) e il
   colpo che abbatte vuole la barra piena, che pulsa (prima bastava il 65%: scelta mia). Da giudicare.
+  Poi, sua proposta: **parata col destro** (con la spada in mano; con gli altri attrezzi il destro resta
+  visuale libera): niente danno dallo scheletro davanti, ma **restando in parata troppo a lungo un altro
+  arriva da dietro**; e **catena di clic** (il vecchio no alla parata del 17 ottobre riguardava il sistema
+  complesso: questa è voluta da lui, minima, senza tempi né resistenza). Fatto: guardia frontale di ±70°,
+  dopo 1,5 s uno gira alle spalle; catena orizzontale, diagonale, affondo (un orizzontale "da sinistra"
+  non esiste nel pacchetto). Posa di guardia presa dal fendente diagonale (quella del pacchetto alza lo
+  scudo col sinistro); da dietro la lama si vede poco. Contrattacco dalla guardia, affondo in corsa e
+  colpo in salto proposti e non chiesti per ora. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

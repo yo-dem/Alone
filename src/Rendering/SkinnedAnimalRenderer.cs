@@ -579,6 +579,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public string? Carry { get; set; }
 
+    /// <summary>The moment of <see cref="Carry"/> held still (seconds), or negative to play it with the idle.</summary>
+    public float CarryAt { get; set; } = -1f;
+
     /// <summary>
     /// How far the right arm is swung out to the side, round the upright of the chest (radians),
     /// while standing, walking and running: what the hand holds then shows beside the body, seen from behind.
@@ -763,7 +766,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Walk, node, _stride * Length(_profile.Walk)), _walkBlend);
         if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Run, node, _stride * Length(_profile.Run)), _runBlend);
         if (_carryClip is not null && _carryBlend > 0.001f && _rightArm[node])
-            pose = Pose.Blend(pose, Sample(_carryClip, node, _idleTime % Length(_carryClip)), _carryBlend);
+            pose = Pose.Blend(pose, Sample(_carryClip, node, CarryAt >= 0f ? CarryAt : _idleTime % Length(_carryClip)), _carryBlend);
         if (node == _upperArmRight && MathF.Abs(_carryOut) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _carryOut * (1f - _swimBlend)))) };
         if (node == _upperArmLeft && MathF.Abs(_leftLift) > 0.001f)

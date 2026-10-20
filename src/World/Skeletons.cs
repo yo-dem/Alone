@@ -55,6 +55,12 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public const float HealRate = 0.35f, HideHealRate = 1.2f, HealDelay = 2.5f;
     private const float HideFar = 14f, HideLeast = 1.5f, HideMost = 12f, Found = 3f;
     private const int MostEscapes = 2;
+    // The player's guard (the right button with the sword, 20 October 2026, the user's wish): blows
+    // from within GuardCone of where the player faces are parried (no harm, the striker thrown back
+    // ParryPush); held GuardPatience on end, another goes round behind and strikes there, its blows
+    // apart from the attacker's (the one time two come at once). From behind there is no guard.
+    public const float GuardCone = 1.2f, GuardPatience = 1.5f, ParryPush = 0.8f;
+    private const float FlankRing = 3.4f, FlankBehind = 0.6f;
 
     /// <summary>One skeleton: what it does, where it is, its wood; and counts of what happened to it, for whoever draws it.</summary>
     public sealed class Skeleton
@@ -99,6 +105,16 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private Skeleton? _attacker;
     private float _touchRest;
     public Skeleton? ActiveFighter => _attacker;
+    private Skeleton? _flanker;
+    private float _guardTime;
+    /// <summary>The one going round behind a player who has stood too long on guard, if any.</summary>
+    public Skeleton? Flanker => _flanker;
+    /// <summary>Whether the player is on guard this step, and the way they face (radians, as the headings).</summary>
+    public bool Guarding { get; set; }
+    public float GuardFacing { get; set; }
+    /// <summary>How many blows the guard has parried; the one that struck the last.</summary>
+    public int Parries { get; private set; }
+    public Skeleton? LastParried { get; private set; }
 
     public IReadOnlyList<Skeleton> All => _all;
     /// <summary>A group rose: where, and how many (for a log).</summary>
@@ -127,6 +143,13 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             // (The nearest that has not just given way; one that has, if nobody else is there.)
             _attacker = _all.Where(s => s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
                 .OrderBy(s => s.TurnWait > 0f).ThenBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
+        // Too long on guard: one of those waiting goes round behind.
+        _guardTime = Guarding && night && playerHere ? _guardTime + dt : 0f;
+        if (_flanker is { } flank && (_guardTime < GuardPatience || flank == _attacker
+            || flank.State is not (State.Chasing or State.Attacking))) _flanker = null;
+        if (_flanker is null && _guardTime >= GuardPatience)
+            _flanker = _all.Where(s => s != _attacker && s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < TurnReach)
+                .OrderBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
         // Now and then a group rises somewhere round the player (not before the trees round the
         // player are there: they would rise inside trunks).
         if (Rising && night && _dark >= FirstWait && (_look -= dt) <= 0f && trees.Ready)
@@ -185,6 +208,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     break;
                 case State.Chasing:
                     if (!playerHere || distance > LoseRange) { Lose(s); break; }
+                    if (s == _flanker) { Flank(s, player, to, dt); break; }
                     if (s != _attacker) { Circle(s, to, distance, dt); break; }
                     Steer(s, to, ChaseSpeed * s.Pace, dt, keepAway: Player.BodyRadius + Body);
                     Face(s, to, dt);
@@ -206,8 +230,12 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                         s.SwingHit = true;
                         if (distance <= 1.25f && MathF.Abs(player.Y - s.Position.Y) < 1.2f)
                         {
-                            damage += BlowDamage;
-                            s.Touches++;
+                            if (Parried(s, to)) Parry(s, to);
+                            else
+                            {
+                                damage += BlowDamage;
+                                s.Touches++;
+                            }
                         }
                     }
                     if (s.StateTime >= SwordSwing.Seconds)
@@ -259,6 +287,49 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     private const float PatrolSpeed = 1f; // (metres a second, wandering)
+
+    // Whether the guard stops this one's blow: on guard, and it strikes from in front.
+    private bool Parried(Skeleton s, Vector2 player)
+    {
+        if (!Guarding) return false;
+        var d = new Vector2(s.Position.X, s.Position.Z) - player;
+        if (d.LengthSquared() < 1e-6f) return true;
+        return Vector2.Dot(Vector2.Normalize(d), new Vector2(MathF.Cos(GuardFacing), MathF.Sin(GuardFacing))) > MathF.Cos(GuardCone);
+    }
+
+    // The blade meets the guard: no harm, and the striker is thrown back a little.
+    private void Parry(Skeleton s, Vector2 player)
+    {
+        Parries++;
+        LastParried = s;
+        var away = new Vector2(s.Position.X, s.Position.Z) - player;
+        s.RecoilDirection = away.LengthSquared() > 1e-6f ? Vector2.Normalize(away) : new Vector2(MathF.Cos(GuardFacing), MathF.Sin(GuardFacing));
+        (s.RecoilLeft, s.RecoilTravel, s.RecoilLift) = (RecoilSeconds, ParryPush, 0f);
+    }
+
+    // Round the ring to behind the player's guard, then in to strike there (its own blows, not the turn's).
+    private void Flank(Skeleton s, Vector3 player, Vector2 to, float dt)
+    {
+        var at = new Vector2(s.Position.X, s.Position.Z);
+        float current = MathF.Atan2(at.Y - to.Y, at.X - to.X);
+        float off = MathF.IEEERemainder(GuardFacing + MathF.PI - current, MathF.Tau);
+        if (MathF.Abs(off) > FlankBehind)
+        {
+            float angle = current + Math.Clamp(off, -0.5f, 0.5f);
+            Steer(s, to + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * FlankRing, ChaseSpeed * s.Pace, dt, avoid: to);
+            Face(s, to, dt);
+            return;
+        }
+        Steer(s, to, ChaseSpeed * s.Pace, dt, keepAway: Player.BodyRadius + Body);
+        Face(s, to, dt);
+        if (Vector2.Distance(new(s.Position.X, s.Position.Z), to) <= TouchRange && MathF.Abs(player.Y - s.Position.Y) < 1.2f && s.ContactRest <= 0f)
+        {
+            Enter(s, State.Attacking);
+            s.Attacks++;
+            s.SwingHit = false;
+            s.ContactRest = TouchInterval + SwordSwing.Seconds;
+        }
+    }
 
     // Untouched a while, it mends; hidden, faster.
     private static void Mend(Skeleton s, float dt)
@@ -563,7 +634,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     /// <summary>All of them gone at once (a new game, the player waking up far away).</summary>
-    public void Clear() { _all.Clear(); _attacker = null; _touchRest = 0f; LastStruck = null; }
+    public void Clear() { _all.Clear(); _attacker = _flanker = null; _touchRest = _guardTime = 0f; LastStruck = LastParried = null; }
 
     // A group rises somewhere round the player: one to three, of assorted kinds, each at its own
     // pace, facing anywhere, on dry ground away from the other groups. Whether one rose.

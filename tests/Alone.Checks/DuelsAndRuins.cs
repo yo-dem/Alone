@@ -129,9 +129,9 @@ static partial class Checks
         swing.ConfirmHit(); swing.ConfirmHit();
         Near(swing.Duration, firstDuration, 0.001f, "il bonus riavvia o taglia l'animazione corrente");
         swing.Update(SwordSwing.RestartAt * firstDuration - swing.ImpactSeconds + 0.01f, false, true, true);
-        Require(swing.Started && swing.Cut == SwordCut.Horizontal, "clic all'80% non riparte subito");
+        Require(swing.Started && swing.Cut == SwordCut.Diagonal, "clic all'80% non riparte subito col secondo della catena");
         Near(swing.Rate, SwordSwing.HitRate, 0.001f, "colpo riuscito non accelera il secondo");
-        Near(swing.Duration, 0.625f, 0.001f, "secondo fendente non abbastanza rapido");
+        Near(swing.Duration, SwordSwing.Seconds / SwordSwing.HitRate, 0.001f, "secondo fendente non abbastanza rapido");
         // A miss consumes the bonus.
         swing.Update(2f, false, false, true);
         swing.Update(0.01f, false, false, true);
@@ -152,7 +152,7 @@ static partial class Checks
         cancel.Update(0f, true, false, false);
         cancel.Update(1f, true, false, true);
         Require(!cancel.Started && !cancel.Active && !cancel.Charging, "menu/focus conserva il clic in attesa");
-        Console.WriteLine("        primo laterale 0.833 s; secondo dopo un colpo riuscito 0.625 s (-25%); bonus che scade");
+        Console.WriteLine("        primo laterale 0.833 s; secondo (diagonale) dopo un colpo riuscito 0.531 s invece di 0.708; bonus che scade");
     }
 
     public static void SwordQuickRestart()
@@ -210,6 +210,76 @@ static partial class Checks
             Require(started <= (int)(3f / least) + 1 && started >= 3 && landed >= started - 1, $"raffica: {started} colpi, {landed} impatti a dt={dt}");
         }
         Console.WriteLine("        clic dopo l'80% del colpo: riparte da capo; prima viene ignorato; raffica limitata; tenuto premuto durante il colpo carica; 144/60/20/10 Hz");
+    }
+
+    public static void SwordChain()
+    {
+        foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.05f })
+        {
+            // Restarts go through the chain and round again; each impact comes before RestartAt.
+            var swing = new SwordSwing();
+            swing.Update(0f, false, true, true);
+            var seen = new List<SwordCut> { swing.Cut };
+            for (int i = 0; i < 4; i++)
+            {
+                Require(swing.ImpactSeconds / swing.Duration < SwordSwing.RestartAt - 0.05f, $"{swing.Cut}: impatto dopo l'80%");
+                while (swing.Progress < SwordSwing.RestartAt) swing.Update(dt, false, false, true);
+                swing.Update(dt, false, true, true);
+                Require(swing.Started, "catena interrotta");
+                seen.Add(swing.Cut);
+            }
+            Require(string.Join(",", seen) == "Horizontal,Diagonal,Stab,Horizontal,Diagonal", $"catena: {string.Join(",", seen)} a dt={dt}");
+            // Soon after a stroke ends, the next link; after a pause, from the start.
+            while (swing.Active) swing.Update(dt, false, false, true);
+            swing.Update(dt, false, true, true);
+            Require(swing.Cut == SwordCut.Stab, $"clic subito dopo la fine non prosegue la catena: {swing.Cut}");
+            while (swing.Active) swing.Update(dt, false, false, true);
+            for (float t = 0f; t < 1f; t += dt) swing.Update(dt, false, false, true);
+            swing.Update(dt, false, true, true);
+            Require(swing.Cut == SwordCut.Horizontal, "dopo una pausa la catena non riparte dal primo");
+        }
+        Console.WriteLine("        orizzontale, diagonale, affondo e di nuovo; dopo una pausa dal primo; 144/60/20 Hz");
+    }
+
+    public static void GuardAndFlank()
+    {
+        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
+        var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
+        using var trees = new TreeField(terrain, 1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        // With no guard, the one in front hurts.
+        var open = new Skeletons(terrain, ground, trees, 1337) { Rising = false };
+        open.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX * 1.2f, spawn).State = Skeletons.State.Chasing;
+        float hurt = 0f;
+        for (float t = 0f; t < 3f; t += 0.02f) hurt += open.Update(player, true, true, 0.02f);
+        Require(hurt > 0f, "senza parata il colpo non ferisce");
+
+        // On guard facing it, its blows are parried; held on, another goes round behind and strikes there.
+        var skeletons = new Skeletons(terrain, ground, trees, 1337) { Rising = false, Guarding = true, GuardFacing = 0f };
+        var front = skeletons.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX * 1.2f, spawn);
+        var other = skeletons.Summon(Skeletons.Kind.Rogue, player + Vector3.UnitZ * 5f, spawn);
+        front.State = other.State = Skeletons.State.Chasing;
+        float frontHurt = 0f, behindHurt = 0f, flankedAt = -1f, struckAt = -1f;
+        for (float t = 0f; t < 10f && behindHurt == 0f; t += 0.02f)
+        {
+            int touches = front.Touches;
+            float damage = skeletons.Update(player, true, true, 0.02f);
+            if (front.Touches != touches) frontHurt += damage;
+            else if (damage > 0f)
+            {
+                behindHurt += damage; struckAt = t;
+                Require(other.Position.X < player.X, "il colpo che passa non viene da dietro");
+            }
+            if (flankedAt < 0f && skeletons.Flanker == other) flankedAt = t;
+            Require(skeletons.Flanker is null || t >= Skeletons.GuardPatience - 0.03f, "aggirata prima del tempo");
+        }
+        Require(skeletons.Parries >= 1 && frontHurt == 0f, $"parata: {skeletons.Parries} colpi parati, {frontHurt} danni davanti");
+        Require(flankedAt >= 0f && behindHurt > 0f, "in parata a lungo nessuno arriva da dietro");
+        // Lowering the guard, the one behind goes back to waiting.
+        skeletons.Guarding = false;
+        skeletons.Update(player, true, true, 0.02f);
+        Require(skeletons.Flanker is null, "abbassata la guardia l'aggiramento continua");
+        Console.WriteLine($"        {skeletons.Parries} colpi parati davanti; dopo {flankedAt:0.0} s uno gira alle spalle e colpisce a {struckAt:0.0} s");
     }
 
     public static void SkeletonsHideAndMend()

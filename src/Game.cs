@@ -94,7 +94,8 @@ public sealed partial class Game : IDisposable
             return new(-MathF.Sin(yaw), 0f, MathF.Cos(yaw));
         }
     }
-    private bool FreeLook => _mouseCaptured && !_menu.Open && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    // (With the sword in hand the right button guards instead: UpdateSword.)
+    private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held != Weapon.Sword && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
     {
@@ -723,6 +724,12 @@ public sealed partial class Game : IDisposable
         {
             _catHeading += MathF.IEEERemainder(_swordHeading - _catHeading, MathF.Tau) * (1f - MathF.Exp(-20f * dt));
         }
+        else if (_guarding)
+        {
+            // On guard, it faces where the player looks (and walks sideways and back so).
+            float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
+            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-16f * dt));
+        }
         else if (trunk is { } tree && new Vector2(tree.X - _player.Position.X, tree.Z - _player.Position.Z).LengthSquared() > 0.01f)
         {
             float target = MathF.Atan2(tree.Z - _player.Position.Z, tree.X - _player.Position.X);
@@ -785,7 +792,12 @@ public sealed partial class Game : IDisposable
             _trail.Add((_player.Position, _time));
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
-        _cat.CarryOut = _shown.Tool is null ? 0f : HeldOut;
+        _cat.CarryOut = _shown.Tool is null || _guarding ? 0f : HeldOut;
+        // (On guard the right arm holds the sword up before the chest: a still moment of the diagonal
+        // stroke's lift. The pack's own Melee_Blocking raises the left arm, a shield's.)
+        _cat.Carry = _guarding ? GuardPose : null;
+        _cat.CarryAt = GuardPoseAt;
+        _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
@@ -950,7 +962,11 @@ public sealed partial class Game : IDisposable
         [new("Melee_1H_Attack_Slice_Diagonal", 0f, 1f, SwordSwing.Seconds)],
         [new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3666667f, 1f, BroadSweep: true)],
         [new("Melee_1H_Attack_Chop", 0f, 1.0666667f, 1.05f)],
+        [new("Melee_1H_Attack_Stab", 0f, 1.6f, 0.9f)],
     ];
+    private const string GuardPose = "Melee_1H_Attack_Slice_Diagonal";
+    private const float GuardPoseAt = 0.22f;
+    private float _guardShown; // (0 to 1: how far the sword is raised on guard, through the eyes)
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)
     private const float PickaxeSeconds = 0.7f; // (a blow of the pickaxe or the axe)

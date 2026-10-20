@@ -14,7 +14,9 @@
   `clic rapido` checks that a click past 80% of a stroke restarts it in the same update, an earlier
   click is let go (nothing queued), and fast clicking is held to one blow per 80% of a stroke at
   144/60/20/10 Hz; a press during a stroke, early or late, and held, charges to the overhead cut.
-  `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
+  `catena di clic` checks horizontal, diagonal, thrust and round again, with the gap and the pause;
+  `parata` checks that blows in front do no harm on guard, that one goes round behind after 1.5 s
+  and strikes from there, and stops when the guard is lowered. `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
   thrown back under 40% health hides more than 9 m off and comes back mended, and only twice.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers
   nearest-target-only assistance, recoil/walls, fall/get-up and interrupted/missed attacks.
@@ -27,7 +29,7 @@ a bounded frame sequence and then stops writing without closing that same game w
 
 `ALONE_COMBAT_CHECK=1` summons one skeleton after the opening, waits 2 s for its rise, then drives
 the normal handler: taps every 0.3 s for 3 s (those past 80% of a stroke restart it: a blow every 0.6 s), a hold from 4–5.25 s,
-distinct taps every 2.5 s from 9 s, first person from 10–12 s. `ALONE_COMBAT_CHECK=preview` does the same but hands off at 14 s:
+the guard from 6–8.5 s, distinct taps every 2.5 s from 9 s, first person from 10–12 s. `ALONE_COMBAT_CHECK=preview` does the same but hands off at 14 s:
 input automation ends, health and position reset, three fresh skeletons appear and normal play
 continues. Enemy generation is restored. Logs include stroke style/power, renderer/impact clocks,
 unchanged camera yaw, down/get-up transitions, enemy attacks and damage. This is scripted host

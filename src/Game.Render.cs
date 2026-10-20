@@ -174,11 +174,24 @@ public sealed partial class Game
             down = 5f; across = 85f; yaw = -65f * f1;
             offset.X -= 0.35f * f1;
         }
+        else if (held == _sword && _swordSwing.Cut == SwordCut.Stab)
+        {
+            // (The thrust: straight ahead and back.)
+            down = 70f; across = 0f;
+            offset.Z -= 0.35f * f1;
+            offset.X -= 0.15f * f1;
+        }
         else if (held == _sword && _swordSwing.Cut == SwordCut.Overhead)
         {
             down = 110f; across = 5f;
             offset.X += 0.2f * f1;
             offset.Y += 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau);
+        }
+        if (held == _sword && _guardShown > 0.001f && p <= 0f)
+        {
+            // On guard: the blade raised across before the eyes.
+            f1 = _guardShown; down = 10f; across = 70f; yaw = -35f * f1;
+            offset.X -= 0.3f * f1; offset.Y += 0.12f * f1;
         }
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)

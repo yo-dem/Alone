@@ -86,6 +86,9 @@ public sealed class Player
     public bool EmptyHanded;
     /// <summary>Sprinting: on foot the run is <see cref="DashFactor"/> times faster.</summary>
     public bool Dash;
+    /// <summary>The sword raised to guard (the right button): the character only walks, at <see cref="GuardSpeed"/>.</summary>
+    public bool Guarding;
+    public const float GuardSpeed = 2.2f;
     public bool OnGround { get; private set; }
     public bool Sneaking { get; private set; }
     public bool Swimming { get; private set; }
@@ -220,6 +223,7 @@ public sealed class Player
         else
         {
             float speed = Sneaking ? SneakSpeed : sprint ? (EmptyHanded ? EmptyHandedSprintSpeed : SprintSpeed) * (Dash ? DashFactor : 1f) : WalkSpeed;
+            if (Guarding) speed = MathF.Min(speed, GuardSpeed);
             var target = wish * speed;
             // A hop once begun is carried through: letting go of the keys must not drop the cat at the foot of the step.
             if (_autoHopping && wish == Vector3.Zero) target = _hopDirection * StepHopCarrySpeed;

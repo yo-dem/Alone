@@ -20,7 +20,10 @@ accorgono solo se passi vicino a uno girato verso di te (o se lo colpisci), e al
 Attaccano uno alla volta con la spada, mai insieme, e ogni tanto quello che combatte si fa da parte
 e un altro prende il suo posto. Uno in difficoltà
 può rompere lo scontro e correre a nascondersi dietro un albero, per rigenerarsi e tornare
-all'attacco poco dopo: inseguilo, se vuoi finirlo. Lasciati in pace, guariscono piano. **Spazio** salta e il **destro** muove la visuale libera.
+all'attacco poco dopo: inseguilo, se vuoi finirlo. Lasciati in pace, guariscono piano. **Spazio** salta. Con la spada in mano il **destro** alza la guardia: i colpi dello scheletro che
+hai davanti non fanno danno, ma se resti in guardia troppo a lungo un altro ti gira alle spalle e
+ti colpisce da dietro. Con gli altri attrezzi il destro muove la visuale libera. I clic in fila
+danno una catena: orizzontale, diagonale dall'alto, affondo.
 
 ## Editor di mappa (branch Editor)
 

@@ -1,13 +1,15 @@
 namespace Alone.World;
 
-public enum SwordCut { Diagonal, Horizontal, Overhead }
+public enum SwordCut { Diagonal, Horizontal, Overhead, Stab }
 
 /// <summary>
 /// The left button's hold/release stroke: a click is a broad horizontal cut, a full charge an overhead one.
 /// A new click once the stroke has played <see cref="RestartAt"/> of itself cuts its tail short and starts
 /// the next from the top at once; a click earlier than that is let go (no continuous spam of blows).
 /// A press held there (made during the stroke or then) charges instead, so holding always charges.
-/// The overhead cut takes the full bar, which fills in <see cref="ChargeSeconds"/>.
+/// The overhead cut takes the full bar, which fills in <see cref="ChargeSeconds"/>. Light strokes one
+/// after another (a restart, or within <see cref="ChainGap"/> of the last one's end) go through the
+/// chain: broad horizontal, diagonal from high, thrust, and round again; after a pause it starts over.
 /// </summary>
 public sealed class SwordSwing
 {
@@ -15,7 +17,10 @@ public sealed class SwordSwing
     public const float Seconds = 0.85f, ImpactAt = 0.34f;
     public const float ChargeSeconds = 0.6f, HeavyAt = 1f;
     public const float BaseRate = 1.2f, HitRate = 1.6f, FollowUpSeconds = 1.25f;
-    public const float RestartAt = 0.8f;
+    public const float RestartAt = 0.8f, ChainGap = 0.35f;
+    private static readonly SwordCut[] Chain = [SwordCut.Horizontal, SwordCut.Diagonal, SwordCut.Stab];
+    private int _link = -1;
+    private float _sinceEnd = float.MaxValue;
     private float _elapsed = -1f, _charging = -1f, _followLeft;
     private bool _held, _hit, _confirmed, _holding;
     public bool Active => _elapsed >= 0f;
@@ -26,9 +31,12 @@ public sealed class SwordSwing
     public bool Heavy => Power >= HeavyAt;
     public float Damage => 1f + Power * 2f;
     public float Rate { get; private set; } = BaseRate;
-    public float Duration => (Cut == SwordCut.Overhead ? 1.05f : 1f) / Rate;
-    // The broad horizontal pass is retimed in Blow.ClipPhase, crossing the target at 26%.
-    public float ImpactSeconds => (Cut == SwordCut.Overhead ? 0.58f : 0.26f) / Rate;
+    public float Duration => Cut switch { SwordCut.Overhead => 1.05f, SwordCut.Diagonal => Seconds, SwordCut.Stab => 0.9f, _ => 1f } / Rate;
+    // The broad horizontal pass is retimed in Blow.ClipPhase, crossing the target at 26%; the
+    // diagonal's edge crosses at 40% of its clip, the thrust is at its farthest at about a third.
+    public float ImpactSeconds => Cut switch { SwordCut.Overhead => 0.58f, SwordCut.Diagonal => ImpactAt, SwordCut.Stab => 0.3f, _ => 0.26f } / Rate;
+    /// <summary>Which of the chain's strokes this one is (0, 1, 2), or -1 for the overhead cut.</summary>
+    public int Link => Heavy ? -1 : _link;
     public bool AcceptsPress => !Charging;
     public float Progress => Active ? _elapsed / Duration : -1f;
     public bool Impacted => _hit;
@@ -41,6 +49,7 @@ public sealed class SwordSwing
         if (!enabled) { Reset(held); return; }
         dt = MathF.Max(0f, dt);
         _followLeft = MathF.Max(0f, _followLeft - dt);
+        if (!Active) _sinceEnd += dt;
         bool press = pressed || held && !_held;
         _held = held;
         if (Active)
@@ -52,11 +61,11 @@ public sealed class SwordSwing
             // (Never two impacts in one update: the impact comes well before RestartAt.)
             if (_hit && !Landed && _elapsed >= RestartAt * Duration && (press || _holding))
             {
-                if (held) { _elapsed = -1f; _charging = 0f; _holding = false; }
+                if (held) { _elapsed = -1f; _charging = 0f; _holding = false; _sinceEnd = 0f; }
                 else Release(0f);
                 return;
             }
-            if (_elapsed >= Duration) _elapsed = -1f;
+            if (_elapsed >= Duration) { _elapsed = -1f; _sinceEnd = 0f; }
             return;
         }
         if (Charging)
@@ -83,14 +92,18 @@ public sealed class SwordSwing
         Power = power;
         Rate = _followLeft > 0f ? HitRate : BaseRate;
         _followLeft = 0f;
-        Cut = Heavy ? SwordCut.Overhead : SwordCut.Horizontal;
+        // (Chained: a restart, or pressed within ChainGap of the last stroke's end; the time since counts the charge too.)
+        bool chained = Active || _sinceEnd - MathF.Max(0f, _charging) <= ChainGap;
+        _link = Heavy ? -1 : chained && _link >= 0 ? (_link + 1) % Chain.Length : 0;
+        Cut = Heavy ? SwordCut.Overhead : Chain[_link];
+        _sinceEnd = float.MaxValue;
         _charging = -1f; _elapsed = 0f; _hit = _confirmed = _holding = false; Started = true;
     }
 
     public void Reset(bool held = false)
     {
         _elapsed = _charging = -1f;
-        _followLeft = 0f; Rate = BaseRate;
+        _followLeft = 0f; Rate = BaseRate; _link = -1; _sinceEnd = float.MaxValue;
         _held = held; _hit = _confirmed = _holding = false;
         Started = Landed = false;
     }

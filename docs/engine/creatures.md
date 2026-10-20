@@ -75,6 +75,16 @@ chaser waits within `TurnReach` 9 m. It goes back to the ring and cannot take th
 keeps all blows 1.25 s apart. Damage is thus shared among those that come (the check sees 3 handovers
 in 15 s of clicks).
 
+The guard (20 October 2026, the user's idea: no harm from the one in front, but stand on guard
+too long and another comes from behind): the host sets `Guarding` and `GuardFacing` each step. A
+blow landing from within `GuardCone` 1.2 rad (about 70°) of the facing is parried: no damage,
+`Parries`/`LastParried` counted, the striker thrown back `ParryPush` 0.8 m. After `GuardPatience`
+1.5 s on guard the nearest other chaser within 9 m becomes the `Flanker`: it goes round the ring
+(`FlankRing` 3.4 m) to within `FlankBehind` 0.6 rad of behind, then closes and strikes, its blows
+`TouchInterval` + 0.85 s apart and apart from the turn's (the one time two come at once); from behind
+there is no guard. Lowering it, the flanker goes back to the ring. The check sees 3 parries and a
+blow from behind 1.8 s after the flank began.
+
 Hiding and mending (20 October 2026, the user's wish: in trouble it breaks off to flee and hide,
 then soon attacks again; it mends so that fleeing is worth it): when a stagger or a getting-up ends
 with `Health` at or under `FleeBelow` 4, it gives up its turn and enters `Hiding` (at most
