@@ -17,6 +17,8 @@ Il personaggio si gira verso uno scheletro abbastanza vicino solo quando sferri 
 nessun aggancio continuo, la telecamera e il movimento restano liberi. Di notte gli scheletri
 sorgono dal terreno qua e là attorno a te, a 30-45 m, e vagano senza sapere che ci sei: se ne
 accorgono solo se passi vicino a uno girato verso di te (o se lo colpisci), e allora chiama i suoi.
+A volte alzano la guardia (il tuo colpo fa metà danno, quello forte la rompe), a volte schivano
+saltando di lato, e a volte ti girano attorno per colpirti di fianco o alle spalle.
 Attaccano uno alla volta con la spada, mai insieme, e ogni tanto quello che combatte si fa da parte
 e un altro prende il suo posto. Uno in difficoltà
 può rompere lo scontro e correre a nascondersi dietro un albero, per rigenerarsi e tornare

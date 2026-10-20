@@ -157,6 +157,12 @@ non si ricava dal codice.
   ritmo 1,6; rovescio che parte con la spada sopra la spalla destra, punta in fuori. Da giudicare.
   Poi: **la barra del colpo forte interferiva con lo spam**: la carica (e la barra) parte solo dopo
   **mezzo secondo** di pressione; lasciando prima è un colpo leggero. Fatto. Da giudicare.
+  Giudizio: **"ottimo"**. Poi, richiesta sua (supera il no del 17 ottobre a parate e schivate, che era
+  il sistema complesso del giocatore): **anche gli scheletri parano ogni tanto, come me; parato il mio
+  colpo fa il 50% del danno, ma c'è; a volte schivano o mi girano attorno per prendermi alle spalle o
+  di fianco**. Fatto (numeri miei): al fendente quello davanti para nel 30% dei casi o schiva nel 20%
+  (non più di una volta ogni 1,5 s); il colpo forte rompe la parata; l'attaccante nel 35% dei casi
+  prima gira di fianco o alle spalle. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

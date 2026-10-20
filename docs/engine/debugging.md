@@ -17,7 +17,10 @@
   `colpi assortiti` checks that the light cuts are all four at random, never twice running, quick in a row and plain after a pause;
   `parata` checks that a blow struck throws the body back about 1 m (`Player.Shove`) and a parried
   one 0.45 m, that blows in front do no harm on guard, that one goes round behind after 1.5 s
-  and strikes from there, and stops when the guard is lowered. `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
+  and strikes from there, and stops when the guard is lowered.
+  `scheletri: parano` checks that their guard halves a blow from in front, holds against a light one,
+  breaks under a heavy one and does nothing from behind, that a dodge moves it and cannot be struck,
+  and that some attacks come from the side or back. `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
   thrown back under 40% health hides more than 9 m off and comes back mended, and only twice.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers
   nearest-target-only assistance, recoil/walls, fall/get-up and interrupted/missed attacks.
