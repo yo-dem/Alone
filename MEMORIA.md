@@ -584,6 +584,7 @@ non si ricava dal codice.
 - I "fiori nati dalla luce" (iris, papaveri e gigli luminosi con steli chiari e semi di luce) sono
   stati tolti dalla mappa il 7 ottobre 2026 su richiesta dell'utente: i modelli restano nel codice
   ma non vanno piazzati. Restano campanelle, lupini, margherite, tulipani, fiori stella e loti.
+- Semina e strappo dell'erba (`Blocks.Plant`, `TearUp`, `CanPlant`, `Planted`, e i campi di salvataggio `TornGrass` e `PlantedGrass`): l'utente li mantiene, il gioco li userà in futuro. Non rimuoverli come codice morto, anche se oggi nessun comando li chiama.
 - Niente anteprima o evidenziazione del blocco da piazzare; niente suggerimenti a schermo.
 - Il barattolo dei semi è cubico; in mano è grande e tagliato in basso (non si vede che manca la mano).
 - L'intro: scritta ALONE bianca nel nero (stile del riferimento: maiuscole pesantissime e larghe)
