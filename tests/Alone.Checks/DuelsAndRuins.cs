@@ -129,9 +129,9 @@ static partial class Checks
         swing.ConfirmHit(); swing.ConfirmHit();
         Near(swing.Duration, firstDuration, 0.001f, "il bonus riavvia o taglia l'animazione corrente");
         swing.Update(SwordSwing.RestartAt * firstDuration - swing.ImpactSeconds + 0.01f, false, true, true);
-        Require(swing.Started && swing.Cut == SwordCut.Diagonal, "clic all'80% non riparte subito col secondo della catena");
+        Require(swing.Started && swing.Cut == SwordCut.Backhand, "clic all'80% non riparte subito col secondo della catena");
         Near(swing.Rate, SwordSwing.HitRate, 0.001f, "colpo riuscito non accelera il secondo");
-        Near(swing.Duration, SwordSwing.Seconds / SwordSwing.HitRate, 0.001f, "secondo fendente non abbastanza rapido");
+        Near(swing.Duration, 0.7f / SwordSwing.HitRate, 0.001f, "secondo fendente non abbastanza rapido");
         // A miss consumes the bonus.
         swing.Update(2f, false, false, true);
         swing.Update(0.01f, false, false, true);
@@ -152,7 +152,7 @@ static partial class Checks
         cancel.Update(0f, true, false, false);
         cancel.Update(1f, true, false, true);
         Require(!cancel.Started && !cancel.Active && !cancel.Charging, "menu/focus conserva il clic in attesa");
-        Console.WriteLine("        primo laterale 0.833 s; secondo (diagonale) dopo un colpo riuscito 0.531 s invece di 0.708; bonus che scade");
+        Console.WriteLine("        primo laterale 0.833 s; secondo (rovescio) dopo un colpo riuscito 0.438 s invece di 0.583; bonus che scade");
     }
 
     public static void SwordQuickRestart()
@@ -228,17 +228,17 @@ static partial class Checks
                 Require(swing.Started, "catena interrotta");
                 seen.Add(swing.Cut);
             }
-            Require(string.Join(",", seen) == "Horizontal,Diagonal,Stab,Horizontal,Diagonal", $"catena: {string.Join(",", seen)} a dt={dt}");
+            Require(string.Join(",", seen) == "Horizontal,Backhand,Stab,Diagonal,Horizontal", $"catena: {string.Join(",", seen)} a dt={dt}");
             // Soon after a stroke ends, the next link; after a pause, from the start.
             while (swing.Active) swing.Update(dt, false, false, true);
             swing.Update(dt, false, true, true);
-            Require(swing.Cut == SwordCut.Stab, $"clic subito dopo la fine non prosegue la catena: {swing.Cut}");
+            Require(swing.Cut == SwordCut.Backhand, $"clic subito dopo la fine non prosegue la catena: {swing.Cut}");
             while (swing.Active) swing.Update(dt, false, false, true);
             for (float t = 0f; t < 1f; t += dt) swing.Update(dt, false, false, true);
             swing.Update(dt, false, true, true);
             Require(swing.Cut == SwordCut.Horizontal, "dopo una pausa la catena non riparte dal primo");
         }
-        Console.WriteLine("        orizzontale, diagonale, affondo e di nuovo; dopo una pausa dal primo; 144/60/20 Hz");
+        Console.WriteLine("        orizzontale, rovescio, affondo, diagonale e di nuovo; dopo una pausa dal primo; 144/60/20 Hz");
     }
 
     public static void GuardAndFlank()

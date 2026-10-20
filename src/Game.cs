@@ -793,10 +793,11 @@ public sealed partial class Game : IDisposable
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown.Tool is null || _guarding ? 0f : HeldOut;
-        // (On guard the right arm holds the sword up before the chest: a still moment of the diagonal
-        // stroke's lift. The pack's own Melee_Blocking raises the left arm, a shield's.)
+        // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
         _cat.Carry = _guarding ? GuardPose : null;
         _cat.CarryAt = GuardPoseAt;
+        _cat.CarryTurn = GuardTurn;
+        _cat.Crouch = _guarding ? 1f : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
@@ -963,9 +964,16 @@ public sealed partial class Game : IDisposable
         [new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3666667f, 1f, BroadSweep: true)],
         [new("Melee_1H_Attack_Chop", 0f, 1.0666667f, 1.05f)],
         [new("Melee_1H_Attack_Stab", 0f, 1.6f, 0.9f)],
+        // (Right to left: the pack has no such one-handed cut, so the horizontal's pass is played
+        // back, from where it ends on the right to its lift on the left.)
+        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.08f, 0.7f)],
     ];
-    private const string GuardPose = "Melee_1H_Attack_Slice_Diagonal";
-    private const float GuardPoseAt = 0.22f;
+    // On guard the right arm holds the sword level before the chin, point to the left: the
+    // horizontal's lift (0.13 s) with the arm raised, turned in and the elbow bent (measured on the
+    // rig: the hand at 1.15 of the model's 2.17, 0.45 ahead, the blade level to the left); and it crouches.
+    private const string GuardPose = "Melee_1H_Attack_Slice_Horizontal";
+    private const float GuardPoseAt = 0.13f;
+    private static readonly Vector3 GuardTurn = new(-1.1f, 0.3f, 0.8f);
     private float _guardShown; // (0 to 1: how far the sword is raised on guard, through the eyes)
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)

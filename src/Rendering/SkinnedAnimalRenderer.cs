@@ -137,7 +137,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly bool[] _rightArm; // the right arm down to the hand: it alone carries a tool upright
     private string? _carryClip;
     private float _carryBlend;
-    private readonly int _upperArmRight, _upperArmLeft, _hips, _upperLegRight, _upperLegLeft, _lowerLegRight, _lowerLegLeft;
+    private readonly int _upperArmRight, _upperArmLeft, _lowerArmRight, _hips, _upperLegRight, _upperLegLeft, _lowerLegRight, _lowerLegLeft;
     private readonly bool[] _leftArm;
     // Swimming (SwimSpeed >= 0): a breaststroke of the arms made here (the packs have no swimming clip).
     private float _swimBlend, _swimPhase, _swimLean;
@@ -199,6 +199,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         for (int at = i; at >= 0 && !_upper[i]; at = _parents[at]) _upper[i] = _names[at] == "spine";
         _upperArmRight = Array.IndexOf(_names, "upperarm.r");
         _upperArmLeft = Array.IndexOf(_names, "upperarm.l");
+        _lowerArmRight = Array.IndexOf(_names, "lowerarm.r");
         _hips = Array.IndexOf(_names, "hips");
         _upperLegRight = Array.IndexOf(_names, "upperleg.r");
         _upperLegLeft = Array.IndexOf(_names, "upperleg.l");
@@ -583,6 +584,18 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public float CarryAt { get; set; } = -1f;
 
     /// <summary>
+    /// Turns added to <see cref="Carry"/>'s right arm (radians): the upper arm raised round the
+    /// shoulder's X and turned round its Y, the elbow bent round X (the guard: sword before the face).
+    /// </summary>
+    public Vector3 CarryTurn { get; set; }
+
+    /// <summary>How far the character crouches, 0 to 1: thighs ahead, knees bent, the hips lowered with the feet kept on the ground.</summary>
+    public float Crouch { get; set; }
+    private float _crouch;
+    // (Measured on the KayKit rig: thighs 0.6 rad ahead and knees 1.2 back raise the feet 0.085 under the hips.)
+    private const float CrouchThigh = 0.6f, CrouchDrop = 0.085f;
+
+    /// <summary>
     /// How far the right arm is swung out to the side, round the upright of the chest (radians),
     /// while standing, walking and running: what the hand holds then shows beside the body, seen from behind.
     /// </summary>
@@ -655,6 +668,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _carryOut = float.Lerp(_carryOut, TestCarryOut is { } tried && CarryOut != 0f ? tried : CarryOut, 1f - MathF.Exp(-12f * dt));
         _carryLift = float.Lerp(_carryLift, TestCarryLift is { } lift && CarryLift != 0f ? lift : CarryLift, 1f - MathF.Exp(-12f * dt));
         _leftLift = float.Lerp(_leftLift, LeftLift, 1f - MathF.Exp(-12f * dt));
+        _crouch = float.Lerp(_crouch, Crouch, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
         _idleTime = (_idleTime + dt) % Length(_profile.Idle);
         _airTime = (_airTime + dt) % Length(_profile.Leap);
@@ -766,7 +780,24 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         if (_walkBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Walk, node, _stride * Length(_profile.Walk)), _walkBlend);
         if (_runBlend > 0.001f) pose = Pose.Blend(pose, Sample(_profile.Run, node, _stride * Length(_profile.Run)), _runBlend);
         if (_carryClip is not null && _carryBlend > 0.001f && _rightArm[node])
+        {
             pose = Pose.Blend(pose, Sample(_carryClip, node, CarryAt >= 0f ? CarryAt : _idleTime % Length(_carryClip)), _carryBlend);
+            if (node == _upperArmRight && CarryTurn != Vector3.Zero)
+                pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(Quaternion.Concatenate(pose.Rotation,
+                    Quaternion.CreateFromAxisAngle(Vector3.UnitX, CarryTurn.X * _carryBlend)), Quaternion.CreateFromAxisAngle(Vector3.UnitY, CarryTurn.Y * _carryBlend))) };
+            else if (node == _lowerArmRight && CarryTurn.Z != 0f)
+                pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, CarryTurn.Z * _carryBlend))) };
+        }
+        if (_crouch > 0.001f)
+        {
+            float thigh = CrouchThigh * _crouch;
+            if (node == _upperLegRight || node == _upperLegLeft)
+                pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -thigh))) };
+            else if (node == _lowerLegRight || node == _lowerLegLeft)
+                pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2f * thigh))) };
+            else if (node == _hips)
+                pose = pose with { Position = pose.Position - new Vector3(0f, CrouchDrop * (1f - MathF.Cos(thigh)) / (1f - MathF.Cos(CrouchThigh)), 0f) };
+        }
         if (node == _upperArmRight && MathF.Abs(_carryOut) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _carryOut * (1f - _swimBlend)))) };
         if (node == _upperArmLeft && MathF.Abs(_leftLift) > 0.001f)

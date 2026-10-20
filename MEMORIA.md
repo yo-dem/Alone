@@ -129,6 +129,11 @@ non si ricava dal codice.
   non esiste nel pacchetto). Posa di guardia presa dal fendente diagonale (quella del pacchetto alza lo
   scudo col sinistro); da dietro la lama si vede poco. Contrattacco dalla guardia, affondo in corsa e
   colpo in salto proposti e non chiesti per ora. Da giudicare.
+  Giudizio: **la parata deve abbassarlo e mettere la spada davanti al viso con la punta verso sinistra**;
+  la catena a raffica mostrava solo due tipi, **manca del tutto il colpo da destra a sinistra**. Fatto:
+  accovacciata e lama orizzontale verso sinistra (davanti al mento: il braccio del modello non arriva
+  più avanti del viso); rovescio da destra a sinistra (l'orizzontale riprodotto al contrario), catena di
+  quattro (orizzontale, rovescio, affondo, diagonale) e mezzo secondo in più per proseguirla. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

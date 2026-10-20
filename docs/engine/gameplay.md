@@ -23,18 +23,27 @@ too continuous spam; until then any click restarted the stroke right after its i
 (0.5 s after a hit); the combat check's taps every 0.3 s give a blow every 0.6 s.
 
 The chain (20 October 2026, the user's wish for more variety): a light stroke that restarts one, or
-is pressed within `ChainGap` 0.35 s of the last one's end (the charge's time not counted), is the
-next of `Chain`: the broad horizontal (`Melee_1H_Attack_Slice_Horizontal`, 1 s, impact 0.26), the
-diagonal from high (`Slice_Diagonal`, 0.85 s, impact 0.34), the thrust (`Stab`, its 1.6 s clip in
-0.9 s, impact 0.3), and round again; after a pause, or the overhead cut, it starts from the first.
-(A horizontal "from the left" was asked: all of the pack's one-handed cuts go the same way, and a
-mirrored clip would put the sword in the left hand.) Through the eyes the thrust goes straight ahead.
+is pressed within `ChainGap` 0.6 s of the last one's end (the charge's time not counted; 0.35 s at
+first, and spamming the user saw only two kinds), is the next of `Chain`: the broad horizontal left
+to right (`Melee_1H_Attack_Slice_Horizontal`, 1 s, impact 0.26), the backhand right to left (the
+same clip played back from 0.36 s, where its pass ends on the right, to 0.08 s, its lift on the
+left, in 0.7 s, impact 0.3: the pack has no one-handed cut that way, and mirroring a clip would put
+the sword in the left hand), the thrust (`Stab`, its 1.6 s clip in 0.9 s, impact 0.3), the diagonal
+from high (`Slice_Diagonal`, 0.85 s, impact 0.34), and round again; after a pause, or the overhead
+cut, it starts from the first. Through the eyes the thrust goes straight ahead and the backhand
+sweeps the other way.
 
 The guard: holding the right button with the sword, once no stroke plays (`Game._guarding`), the
 left button does nothing, the character walks at `Player.GuardSpeed` 2.2 m/s at most and faces
-where the player looks; the right arm holds still the moment `GuardPoseAt` 0.22 s of the diagonal
-stroke (`SkinnedAnimalRenderer.Carry`/`CarryAt`): the blade up before the chest. The pack's
-`Melee_Blocking` raises the left arm, a shield's, and leaves the sword hanging: not used. Through the
+where the player looks, and crouches (`SkinnedAnimalRenderer.Crouch`: thighs 0.6 rad ahead, knees
+1.2 back, the hips 0.085 lower, measured so the feet stay on the ground). The right arm holds the
+sword level before the chin with the point to the left (the user's wish): the moment `GuardPoseAt`
+0.13 s of the horizontal (its lift, `Carry`/`CarryAt`) with `GuardTurn` added (`CarryTurn`: upper
+arm -1.1 rad round the shoulder's X and 0.3 round Y, elbow 0.8; found by a search over the rig's
+bones for the hand at 1.15 of the model's 2.17, 0.45 ahead, the blade level along +X). The chibi
+arm cannot reach farther ahead than 0.45, the face's front is at 0.53: so it is before the chin,
+not the eyes. The first try (the diagonal's lift at 0.22 s, no crouch) hid the blade behind the
+body. The pack's `Melee_Blocking` raises the left arm, a shield's, and leaves the sword hanging. Through the
 eyes the blade is raised across the view. What it parries is the skeletons' (creatures.md); a
 parried blow throws 14 sparks and the short flash between the two. Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
 1.25 s, consumed once). Durations: horizontal 0.833/0.625 s, overhead 0.875/0.656 s; impacts at

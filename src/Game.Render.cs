@@ -174,6 +174,12 @@ public sealed partial class Game
             down = 5f; across = 85f; yaw = -65f * f1;
             offset.X -= 0.35f * f1;
         }
+        else if (held == _sword && _swordSwing.Cut == SwordCut.Backhand)
+        {
+            // (The horizontal the other way: from the right across to the left.)
+            down = 5f; across = -60f; yaw = 65f * (1f - f1) - 30f;
+            offset.X -= 0.35f * (1f - f1);
+        }
         else if (held == _sword && _swordSwing.Cut == SwordCut.Stab)
         {
             // (The thrust: straight ahead and back.)

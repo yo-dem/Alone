@@ -41,12 +41,12 @@ public sealed partial class Game
             }
             float t = (float)(_time - _combatCheckStart) - 2f;
             // Native host path: quick taps that restart the stroke, then a long hold, then separated clicks through the eyes.
-            int pulse = t is >= 0f and < 3f ? (int)(t / 0.3f) : t >= 9f ? (int)((t - 9f) / 2.5f) + 1000 : -1;
+            int pulse = t is >= 0f and < 3f ? (int)(t / 0.3f) : t >= 10f ? (int)((t - 10f) / 2.5f) + 1000 : -1;
             pressed = pulse >= 0 && pulse != _combatCheckPulse;
             _combatCheckPulse = pulse;
             held = t is >= 4f and < 5.25f;
-            _eyesChosen = t is >= 10f and < 12f;
-            _guardScripted = t is >= 6f and < 8.5f;
+            _eyesChosen = t is >= 11f and < 13f;
+            _guardScripted = t is >= 6f and < 9.8f;
             enabled = !_vitals.Dead && _carried.Held == Weapon.Sword;
             if (CombatPreview && t >= 14f)
             {
