@@ -45,6 +45,8 @@ public sealed class Trail
     private readonly int _seed;
     private readonly float _scale;             // how wide this path is, against the usual (1)
     private readonly bool _taper;              // whether its ends fade into the grass (not for a path that joins others)
+    private readonly bool _fadeEnd;            // whether its far end fades out (a path that did not reach its joining point)
+    private const float FadeOutLength = 40f;
 
     /// <summary>How wide the path is, against the usual (1).</summary>
     public float Width => _scale;
@@ -58,11 +60,12 @@ public sealed class Trail
     public Vector2 Min { get; }
     public Vector2 Max { get; }
 
-    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taper)
+    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taper, bool fadeEnd = false)
     {
         _seed = seed;
         _scale = scale;
         _taper = taper;
+        _fadeEnd = fadeEnd;
         Points = main;
         _points = new List<Vector2>(main);
         _mainCount = main.Count;
@@ -132,7 +135,7 @@ public sealed class Trail
     private static readonly float[] JoiningTurns = [0f, 0.1f, -0.1f, 0.2f, -0.2f, 0.35f, -0.35f, 0.5f, -0.5f, 0.7f, -0.7f, 0.9f, -0.9f, 1.2f, -1.2f, 1.5f, -1.5f, 1.9f, -1.9f, 2.4f, -2.4f];
 
     /// <param name="passable">Where a path to a joining point may go (null: anywhere). It never steps onto ground that is not passable.</param>
-    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f, Vector2? joining = null, Func<Vector2, bool>? passable = null, float bowScale = 1f)
+    public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f, Vector2? joining = null, Func<Vector2, bool>? passable = null, float bowScale = 1f, bool reachesJoint = true)
     {
         bool Walkable(Vector2 p) => terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.8f && terrain.Normal(p.X, p.Y).Y > 0.9f;
         Vector2 Way(float a) => new(MathF.Cos(a), MathF.Sin(a));
@@ -198,7 +201,13 @@ public sealed class Trail
             p += Way(a) * Step;
             points.Add(p);
         }
-        if (joining is { } joined && !stopped) points.Add(joined);
+        if (joining is { } joined && !stopped)
+        {
+            // Joined only from close by: a path that ran out of length short of its point must not be drawn
+            // straight across what lies between (a lake, say) to reach it.
+            if (reachesJoint && Ok(joined) && Vector2.Distance(points[^1], joined) <= Step * 2f) points.Add(joined);
+            else stopped = true; // it fades out before the ground gives out, or before the point
+        }
         // Softened twice (each point toward its neighbours), so the steering leaves no corners.
         for (int pass = 0; pass < (joining is null ? 2 : 0); pass++) // (a path to a joining point is smooth already, and must not be moved onto the shore)
             for (int i = 1; i < points.Count - 1; i++)
@@ -242,7 +251,7 @@ public sealed class Trail
                 break;
             }
         }
-        return new Trail(points, branches, seed, scale, taper: joining is null) { Reached = !stopped };
+        return new Trail(points, branches, seed, scale, taper: joining is null, fadeEnd: stopped) { Reached = !stopped };
     }
 
     /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
@@ -296,7 +305,10 @@ public sealed class Trail
         float half = (HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
                                + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f)) * _scale;
         // (A path of the network keeps its full width to the joining points; the others taper off.)
-        return _taper ? half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f) : half;
+        if (_taper) return half * Math.Clamp(along / 4f, 0f, 1f) * Math.Clamp((_total - along) / 4f, 0f, 1f);
+        // A path that could not reach its joining point fades out over its last FadeOutLength metres, into the ground.
+        if (_fadeEnd) return half * Smooth(0f, 1f, Math.Clamp((_total - along) / FadeOutLength, 0f, 1f));
+        return half;
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>

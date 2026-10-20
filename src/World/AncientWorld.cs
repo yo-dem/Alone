@@ -79,10 +79,11 @@ public sealed class AncientWorld
     private bool PassableAt(Vector2 p)
     {
         if (_land.Height(p.X, p.Y) < TerrainField.WaterLevel + 4f) return false;
-        for (int k = 0; k < 4; k++)
+        // A path's wear reaches about 7 m from its line: the ground that far round must be dry too.
+        for (int k = 0; k < 8; k++)
         {
-            float a = k * MathF.PI * 0.5f;
-            if (_land.Height(p.X + 4f * MathF.Cos(a), p.Y + 4f * MathF.Sin(a)) < TerrainField.WaterLevel + 3f) return false;
+            float a = k * MathF.PI * 0.25f;
+            if (_land.Height(p.X + 8f * MathF.Cos(a), p.Y + 8f * MathF.Sin(a)) < TerrainField.WaterLevel + 1.5f) return false;
         }
         return GroundMaterials.GrassDensity(p.X, p.Y) > 0.6f && GroundMaterials.GrassCover(p.X, p.Y) > 0.35f;
     }
@@ -107,21 +108,30 @@ public sealed class AncientWorld
     private Trail? LayLink(int x, int z, int link)
     {
         var (dx, dz) = Links[link];
-        if (FindJoint(x, z) is not { } a || FindJoint(x + dx, z + dz) is not { } b) return null;
-        float reach = Vector2.Distance(a, b);
-        // Its own width and seed, so no two paths are alike; it bends little, straight at its end.
+        var own = FindJoint(x, z);
+        var next = FindJoint(x + dx, z + dz);
+        if (own is null && next is null) return null;
+        // A path between two joining points runs from one to the other. Next to a cell without one, the path
+        // starts at the joining point it has and fades out towards the middle of that cell, where the ground
+        // gives out: it never ends in the open.
+        bool reaches = own is not null && next is not null;
+        var from = own ?? next!.Value;
+        var to = own is not null ? next ?? Joint(x + dx, z + dz) : Joint(x, z);
+        // Its own width and seed, so no two paths are alike.
         float scale = float.Lerp(0.7f, 1.4f, R(x, z, 40 + link));
         // Where the straight way is blocked (a lake, bare ground), other bows of the same path are tried, to
-        // the other side and wider or none; a path that still cannot get through is left out, as it would
-        // otherwise cut across what it must keep off.
-        float heading = MathF.Atan2(b.Y - a.Y, b.X - a.X);
+        // the other side and wider or none. A path that still cannot reach its point stays as far as it got,
+        // fading out into the ground there: it never ends in the open, nor on the water.
+        float heading = MathF.Atan2(to.Y - from.Y, to.X - from.X);
         int seed = unchecked(_seed + x * 7919 + z * 104729 + link * 31);
+        Trail? furthest = null;
         foreach (float bow in BowTries)
         {
-            var trail = Trail.Lay(_land, a, heading, seed, reach * 1.6f + 40f, 0.25f, scale, b, Passable, bow);
+            var trail = Trail.Lay(_land, from, heading, seed, Vector2.Distance(from, to) * 1.6f + 40f, 0.25f, scale, to, Passable, bow, reachesJoint: reaches);
             if (trail.Reached) return trail;
+            if (furthest is null || trail.Points.Count > furthest.Points.Count) furthest = trail;
         }
-        return null;
+        return furthest;
     }
 
     private Region Generate(int x, int z)
