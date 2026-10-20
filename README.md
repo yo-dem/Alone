@@ -4,8 +4,8 @@
 
 I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine sono state rimosse.
 
-**Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo durante il colpo** e il fendente
-riparte subito da capo, appena la lama è passata: cliccando in fretta si colpisce in fretta.
+**Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo verso la fine del colpo** (oltre l'80%)
+e il fendente riparte subito da capo; un clic più anticipato si perde, quindi il clic a raffica non paga.
 **Tieni premuto**: la barra mostra la carica; **rilascia** per sferrare il colpo. I colpi
 forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
 I colpi leggeri lo fanno indietreggiare con reazioni diverse. Tenere premuto non produce raffiche.
@@ -17,7 +17,9 @@ nessun aggancio continuo, la telecamera e il movimento restano liberi. Di notte 
 sorgono dal terreno qua e là attorno a te, a 30-45 m, e vagano senza sapere che ci sei: se ne
 accorgono solo se passi vicino a uno girato verso di te (o se lo colpisci), e allora chiama i suoi.
 Attaccano uno alla volta con la spada, mai insieme, e ogni tanto quello che combatte si fa da parte
-e un altro prende il suo posto. **Spazio** salta e il **destro** muove la visuale libera.
+e un altro prende il suo posto. Uno in difficoltà
+può rompere lo scontro e correre a nascondersi dietro un albero, per rigenerarsi e tornare
+all'attacco poco dopo: inseguilo, se vuoi finirlo. Lasciati in pace, guariscono piano. **Spazio** salta e il **destro** muove la visuale libera.
 
 ## Editor di mappa (branch Editor)
 

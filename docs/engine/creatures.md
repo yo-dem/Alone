@@ -75,6 +75,20 @@ chaser waits within `TurnReach` 9 m. It goes back to the ring and cannot take th
 keeps all blows 1.25 s apart. Damage is thus shared among those that come (the check sees 3 handovers
 in 15 s of clicks).
 
+Hiding and mending (20 October 2026, the user's wish: in trouble it breaks off to flee and hide,
+then soon attacks again; it mends so that fleeing is worth it): when a stagger or a getting-up ends
+with `Health` at or under `FleeBelow` 4, it gives up its turn and enters `Hiding` (at most
+`MostEscapes` 2 times each). Its hideout is behind the nearest trunk (`TreeModels.TrunkRadius` times
+scale at least 0.12 m: flowers and reeds hide nothing) within 22 m that is at least 10 m from the
+player on the far side, the trunk between them; with none, a dry spot `HideFar` 14 m away from the
+player. It runs there at the dawn flight's speed, then stands facing the player's way. It comes
+back (`Chasing`) once it has stood `HideLeast` 1.5 s and has `ComeBackAt` 8, after `HideMost` 12 s
+anyway, or at once if the player comes within `Found` 3 m of it standing there. All mend
+`HealRate` 0.35 a second once `HealDelay` 2.5 s have passed since the sword last hurt them (not
+while down), `HideHealRate` 1.2 standing hidden; the bar over them shows it. The check sees it
+flee at 3.9 to 13.4 m and come back after 6.3 s. With the global turn the others go on attacking
+meanwhile.
+
 Spawning (20 October 2026; the woods are no longer where they rise): from 8 s after nightfall, every
 `SpawnEvery` 9 s once trees are ready, a group of 1–3 assorted kinds rises at a random spot
 `SpawnNear` 30 – `SpawnFar` 45 m from the player, on dry ground, 14 m from other groups' homes,

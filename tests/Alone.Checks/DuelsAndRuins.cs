@@ -128,8 +128,8 @@ static partial class Checks
         Require(swing.Landed, "manca il primo impatto");
         swing.ConfirmHit(); swing.ConfirmHit();
         Near(swing.Duration, firstDuration, 0.001f, "il bonus riavvia o taglia l'animazione corrente");
-        swing.Update(0.01f, false, true, true);
-        Require(swing.Started && swing.Cut == SwordCut.Horizontal, "clic dopo l'impatto non riparte subito");
+        swing.Update(SwordSwing.RestartAt * firstDuration - swing.ImpactSeconds + 0.01f, false, true, true);
+        Require(swing.Started && swing.Cut == SwordCut.Horizontal, "clic all'80% non riparte subito");
         Near(swing.Rate, SwordSwing.HitRate, 0.001f, "colpo riuscito non accelera il secondo");
         Near(swing.Duration, 0.625f, 0.001f, "secondo fendente non abbastanza rapido");
         // A miss consumes the bonus.
@@ -159,47 +159,91 @@ static partial class Checks
     {
         foreach (float dt in new[] { 1f / 144f, 1f / 60f, 0.05f, 0.1f })
         {
-            // A click late in the stroke cuts it short and starts again from the top, in the same update.
+            // A click past RestartAt of the stroke cuts it short and starts again from the top, in the same update.
             var late = new SwordSwing();
             late.Update(0f, false, true, true);
-            float full = late.Duration;
-            while (late.Progress < 0.5f) late.Update(dt, false, false, true);
+            while (late.Progress < SwordSwing.RestartAt) late.Update(dt, false, false, true);
             late.Update(dt, false, true, true);
-            Require(late.Started && late.Progress == 0f && !late.Landed, $"clic rapido non riavvia subito il colpo a dt={dt}");
+            Require(late.Started && late.Progress == 0f && !late.Landed, $"clic all'80% non riavvia subito il colpo a dt={dt}");
 
-            // A click before the blade has passed waits for the impact, then restarts: no blow is lost.
+            // A click earlier than that is let go: the stroke plays on and nothing follows it.
             var early = new SwordSwing();
             early.Update(0f, false, true, true);
-            early.Update(0f, false, true, true);
-            Require(!early.Started, "il clic annulla il colpo prima dell'impatto");
-            int impacts = 0, starts = 0; float t = 0f;
-            while (starts == 0 && t < 2f)
+            int starts = 0;
+            while (early.Active)
             {
-                early.Update(dt, false, false, true); t += dt;
-                if (early.Landed) impacts++;
+                early.Update(dt, false, early.Progress < SwordSwing.RestartAt - 0.1f, true);
                 if (early.Started) starts++;
-                Require(!(early.Started && early.Landed), "due colpi nello stesso fotogramma");
             }
-            Require(impacts == 1 && starts == 1 && t < full, "clic anticipato perso o riavvio dopo la fine");
+            for (int i = 0; i < 3; i++) { early.Update(dt, false, false, true); if (early.Started) starts++; }
+            Require(starts == 0, "un clic prima dell'80% riavvia o resta in coda");
 
-            // Clicking fast: every click is one blow, each restart only after the previous impact.
-            var spam = new SwordSwing(); int clicks = 0, landed = 0, started = 0;
+            // Clicking fast: a blow at most every RestartAt of a stroke, never two impacts at once.
+            var spam = new SwordSwing(); int landed = 0, started = 0;
             for (float s = 0f; s < 3f; s += dt)
             {
                 bool click = (int)(s / 0.05f) != (int)((s - dt) / 0.05f) || s == 0f;
-                if (click) clicks++;
                 spam.Update(dt, false, click, true);
                 if (spam.Started) started++;
                 if (spam.Landed) landed++;
                 Require(!(spam.Started && spam.Landed), "raffica con due impatti in un fotogramma");
             }
-            Require(started >= 8 && started <= clicks && landed >= started - 1, $"raffica: {started} colpi, {landed} impatti su {clicks} clic a dt={dt}");
-            // At most the last click, still waiting for its impact, follows; then nothing more.
-            int after = 0;
-            for (int i = 0; i < 3; i++) { spam.Update(3f, false, false, true); if (spam.Started) after++; }
-            Require(after <= 1 && !spam.Active && !spam.Started, "raffica lascia colpi in coda");
+            float least = SwordSwing.RestartAt / SwordSwing.BaseRate;
+            Require(started <= (int)(3f / least) + 1 && started >= 3 && landed >= started - 1, $"raffica: {started} colpi, {landed} impatti a dt={dt}");
         }
-        Console.WriteLine("        clic durante il colpo: riparte da capo subito dopo l'impatto; raffica senza colpi persi o doppi a 144/60/20/10 Hz");
+        Console.WriteLine("        clic dopo l'80% del colpo: riparte da capo; prima viene ignorato; raffica limitata a 144/60/20/10 Hz");
+    }
+
+    public static void SkeletonsHideAndMend()
+    {
+        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
+        var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
+        using var trees = new TreeField(terrain, 1337);
+        while (!trees.Ready) { trees.Update(player); Thread.Sleep(5); }
+        var skeletons = new Skeletons(terrain, new Ground(terrain, new Blocks(terrain)), trees, 1337) { Rising = false };
+        var enemy = skeletons.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX * 1.5f, spawn);
+        enemy.State = Skeletons.State.Chasing;
+        skeletons.Update(player, true, true, 0.01f);
+
+        // Unhurt for a while, a wounded one mends slowly by itself, up to full.
+        enemy.Health = 9f;
+        for (int i = 0; i < 500; i++) skeletons.Update(player, true, true, 0.01f);
+        Require(enemy.Health > 9.5f && enemy.Health <= Skeletons.Health, $"non guarisce da solo: {enemy.Health:0.00}");
+
+        // In trouble it breaks off and hides away from the player, mends faster, then comes back.
+        float flee = 0f, hidAt = -1f, back = -1f;
+        bool hid = false;
+        for (int round = 0; round < 3; round++)
+        {
+            // (Back in the fight, it comes near again before the next blow.)
+            for (float w = 0f; w < 10f && Vector2.Distance(new(enemy.Position.X, enemy.Position.Z), spawn) > 1.6f; w += 0.02f)
+                skeletons.Update(player, true, true, 0.02f);
+            enemy.Health = Skeletons.FleeBelow + 0.9f;
+            enemy.State = Skeletons.State.Chasing;
+            float facing = MathF.Atan2(enemy.Position.Z - player.Z, enemy.Position.X - player.X);
+            Require(skeletons.Strike(player, facing, 20f), "colpo non a segno");
+            float t = 0f, farthest = 0f; bool seen = false; float health = enemy.Health;
+            for (; t < 25f; t += 0.02f)
+            {
+                skeletons.Update(player, true, true, 0.02f);
+                seen |= enemy.State == Skeletons.State.Hiding;
+                if (enemy.State == Skeletons.State.Hiding)
+                    farthest = MathF.Max(farthest, Vector2.Distance(new(enemy.Position.X, enemy.Position.Z), spawn));
+                if (seen && enemy.State is Skeletons.State.Chasing or Skeletons.State.Attacking) break;
+            }
+            if (round < 2)
+            {
+                Require(seen, $"fuga {round + 1}: non fugge con {health:0.0} di salute");
+                Require(farthest > 9f, $"fuga {round + 1}: non si allontana ({farthest:0.0} m)");
+                Require(enemy.Health >= Skeletons.ComeBackAt - 0.1f || t > 12f, $"fuga {round + 1}: torna senza essersi rimesso ({enemy.Health:0.0})");
+                Require(t < 20f, $"fuga {round + 1}: non torna a combattere");
+                if (round == 0) (flee, hidAt, back) = (farthest, health, t);
+                hid = true;
+            }
+            else Require(!seen, "fugge oltre le due volte");
+        }
+        Require(hid && enemy.Escapes == 2, "conteggio delle fughe");
+        Console.WriteLine($"        guarisce {Skeletons.HealRate}/s, nascosto {Skeletons.HideHealRate}/s; fugge a {hidAt:0.0} di salute fino a {flee:0.0} m, torna dopo {back:0.0} s; non più di 2 volte");
     }
 
     public static void StrikeSparks()
@@ -332,7 +376,7 @@ static partial class Checks
             resumed |= up && enemy.State is Skeletons.State.Chasing or Skeletons.State.Attacking;
             peak = MathF.Max(peak, enemy.Lift);
         }
-        Require(impacts == 1 && enemy.Health == 7f && enemy.Alive, "pressione lunga non infligge un unico colpo potente");
+        Require(impacts == 1 && enemy.Hits == 1 && enemy.Health >= 7f && enemy.Health < 7f + Skeletons.HealRate * 5f && enemy.Alive, "pressione lunga non infligge un unico colpo potente");
         Require(down && up && resumed && peak > 0.6f, "carica reale non produce volo, caduta e rialzata");
         Require(health > 0f, "caricare un fendente e' impossibile prima di morire");
         Console.WriteLine($"        pressione 1.2 s: un impatto da 3 danni, caduta e rialzata; salute giocatore {health:0}");

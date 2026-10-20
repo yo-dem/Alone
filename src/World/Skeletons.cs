@@ -12,7 +12,8 @@ namespace Alone.World;
 /// of the two dies (five of its blows take all the health: <see cref="BlowDamage"/>; ten of the
 /// sword's ordinary hits fell it: <see cref="Health"/>). One global turn grants an attacker, the
 /// others wait outside; now and then the attacker steps back and another takes its place (never two
-/// blows together). Sword hits always hurt and visibly knock it back. Each moves at its own pace and
+/// blows together). Sword hits always hurt and visibly knock it back; one in trouble breaks off to
+/// hide behind a tree and mend, then comes back. Each moves at its own pace and
 /// keeps apart. Left behind by more than <see cref="LoseRange"/> it loses the player and goes back to
 /// where it rose; far off and unaware, it sinks away. At dawn they run there and sink into the
 /// ground. Pure: the game draws them (SkinnedAnimalRenderer, a model of the KayKit Skeletons pack each).
@@ -20,7 +21,7 @@ namespace Alone.World;
 public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
 {
     public enum Kind { Minion, Warrior, Rogue, Mage }
-    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Fleeing, Vanishing, Dying, Gone }
+    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Fleeing, Vanishing, Dying, Gone }
 
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
@@ -46,6 +47,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // blows, and when knocked down) to one waiting within TurnReach; it waits TurnRest before its next turn.
     private const float TurnChance = 0.35f, TurnReach = 9f, TurnRest = 3f;
     private const int TurnStrokes = 3;
+    // In trouble (FleeBelow of its health left, after a blow threw it back) it breaks off, runs to
+    // hide behind a tree away from the player and mends there, then comes back to the fight
+    // (ComeBackAt, or after HideMost); at most MostEscapes times. Untouched for HealDelay, all of
+    // them mend at HealRate, hidden at HideHealRate (blows a second).
+    public const float FleeBelow = 0.4f * Health, ComeBackAt = 0.8f * Health;
+    public const float HealRate = 0.35f, HideHealRate = 1.2f, HealDelay = 2.5f;
+    private const float HideFar = 14f, HideLeast = 1.5f, HideMost = 12f, Found = 3f;
+    private const int MostEscapes = 2;
 
     /// <summary>One skeleton: what it does, where it is, its wood; and counts of what happened to it, for whoever draws it.</summary>
     public sealed class Skeleton
@@ -75,11 +84,16 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         internal float Linger, Turning; // (seconds it stands where it got to, unaware; how it turns its head meanwhile)
         internal float TurnWait;     // (seconds before it may have the attacking turn again)
         internal int Strokes;        // (blows in its present turn)
+        internal float SinceHit = HealDelay, Hidden; // (seconds since the sword last hurt it; it has been at its hiding place)
+        internal Vector2 Hideout;
+        /// <summary>How many times it has broken off the fight to hide and mend.</summary>
+        public int Escapes;
         internal int Group, Id, Steps;
         public bool Alive => State is not (State.Dying or State.Gone);
     }
 
     private readonly List<Skeleton> _all = new();
+    private readonly List<TreeInstance> _near = new();
     private float _dark, _look, _clock;
     private int _groups, _serial;
     private Skeleton? _attacker;
@@ -130,12 +144,13 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             s.Speed = 0f;
             s.ContactRest = MathF.Max(0f, s.ContactRest - dt);
             Recoil(s, dt);
+            Mend(s, dt);
             var at = new Vector2(s.Position.X, s.Position.Z);
             float distance = Vector2.Distance(at, to);
             bool sees = playerHere && distance < SightRange;
             bool notices = s.Aware ? sees : Notices(s, to, distance, playerHere);
             // The sun: back to the middle of the wood, running, to sink there.
-            if (!night && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising)
+            if (!night && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising or State.Hiding)
                 Enter(s, State.Fleeing);
             switch (s.State)
             {
@@ -203,13 +218,26 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     break;
                 case State.Staggered:
                     Face(s, to, dt);
-                    if (s.StateTime >= StaggerSeconds) { Enter(s, State.Chasing); MayGiveWay(s, to); }
+                    if (s.StateTime >= StaggerSeconds && !MayHide(s, to)) { Enter(s, State.Chasing); MayGiveWay(s, to); }
                     break;
                 case State.KnockedDown:
                     if (s.StateTime >= FallSeconds - s.FallFrom + DownSeconds) Enter(s, State.GettingUp);
                     break;
                 case State.GettingUp:
-                    if (s.StateTime >= GetUpSeconds) Enter(s, night ? State.Chasing : State.Fleeing);
+                    if (s.StateTime >= GetUpSeconds && !(night && MayHide(s, to))) Enter(s, night ? State.Chasing : State.Fleeing);
+                    break;
+                case State.Hiding:
+                    // Off to its hiding place, there to mend facing the player's way; back to the fight
+                    // mended, or when it has waited long, or at once if the player finds it.
+                    if (!playerHere || distance > LoseRange) { Lose(s); break; }
+                    if (s.RecoilLeft > 0f) break;
+                    if (s.Hidden > 0f && distance < Found || s.StateTime > HideMost || s.Hidden > HideLeast && s.Health >= ComeBackAt)
+                    {
+                        Enter(s, State.Chasing);
+                        break;
+                    }
+                    if (Vector2.Distance(at, s.Hideout) > 0.6f) Steer(s, s.Hideout, FleeSpeed * s.Pace, dt);
+                    else { s.Hidden += dt; Face(s, to, dt); }
                     break;
                 case State.Fleeing:
                     if (s.RecoilLeft > 0f) break;
@@ -231,6 +259,62 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     private const float PatrolSpeed = 1f; // (metres a second, wandering)
+
+    // Untouched a while, it mends; hidden, faster.
+    private static void Mend(Skeleton s, float dt)
+    {
+        s.SinceHit += dt;
+        if (!s.Alive || s.State is State.KnockedDown or State.GettingUp || s.SinceHit < HealDelay) return;
+        float rate = s.State == State.Hiding && s.Hidden > 0f ? HideHealRate : HealRate;
+        s.Health = MathF.Min(Health, s.Health + rate * dt);
+    }
+
+    // In trouble, it breaks off and goes to hide (whether it did).
+    private bool MayHide(Skeleton s, Vector2 player)
+    {
+        if (s.Health > FleeBelow || s.Escapes >= MostEscapes) return false;
+        s.Escapes++;
+        s.Hideout = Hideout(s, player);
+        s.Hidden = 0f;
+        if (s == _attacker) ReleaseTurn();
+        Enter(s, State.Hiding);
+        return true;
+    }
+
+    // Behind the nearest tree that stands away from the player (the trunk between them); with none
+    // near, just away from the player.
+    private Vector2 Hideout(Skeleton s, Vector2 player)
+    {
+        var at = new Vector2(s.Position.X, s.Position.Z);
+        var away = at - player;
+        away = away.LengthSquared() > 1e-4f ? Vector2.Normalize(away) : new Vector2(MathF.Cos(s.Heading + MathF.PI), MathF.Sin(s.Heading + MathF.PI));
+        _near.Clear();
+        trees.Near(s.Position, 22f, _near);
+        Vector2? best = null;
+        float closest = float.MaxValue;
+        foreach (var tree in _near)
+        {
+            float thick = Rendering.TreeModels.TrunkRadius(tree.Variant) * tree.Scale;
+            if (thick < 0.12f) continue; // (flowers and reeds hide nothing)
+            var trunk = new Vector2(tree.Position.X, tree.Position.Z);
+            var from = trunk - player;
+            float far = from.Length();
+            if (far < HideFar - 4f || far < 1e-3f || Vector2.Dot(from / far, away) < 0.2f) continue;
+            var behind = trunk + from / far * (thick + Body + 0.15f);
+            if (terrain.Height(behind.X, behind.Y) < TerrainField.WaterLevel + 0.3f) continue;
+            float d = Vector2.DistanceSquared(behind, at);
+            if (d < closest) (best, closest) = (behind, d);
+        }
+        if (best is { } hide) return hide;
+        for (float turn = 0f; turn < 3f; turn += 0.6f)
+            foreach (float side in new[] { turn, -turn })
+            {
+                var d = new Vector2(away.X * MathF.Cos(side) - away.Y * MathF.Sin(side), away.X * MathF.Sin(side) + away.Y * MathF.Cos(side));
+                var spot = player + d * HideFar;
+                if (terrain.Height(spot.X, spot.Y) > TerrainField.WaterLevel + 0.3f) return spot;
+            }
+        return at;
+    }
 
     private void ReleaseTurn()
     {
@@ -407,6 +491,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         LastStruck = struck;
         struck.Health -= damage;
         struck.Hits++;
+        struck.SinceHit = 0f;
         power = Math.Clamp(power, 0f, 1f);
         bool heavy = power >= SwordSwing.HeavyAt;
         float fallFrom = struck.State is State.KnockedDown or State.GettingUp ? struck.FallPose : 0f;

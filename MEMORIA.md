@@ -110,6 +110,13 @@ non si ricava dal codice.
   turno con probabilità 35% dopo ogni colpo o respinta (sempre dopo 3 colpi o a terra); gruppi di 1-3
   a 30-45 m, che vagano entro 8 m e si accorgono entro 9 m in un cono di ±60° o se colpiti. Non più
   legati ai boschi. Da giudicare.
+  Poi: **niente raffica continua di fendenti**: su sua proposta il clic riavvia il colpo solo dopo
+  l'**80%** dell'animazione (prima viene ignorato, non messo in coda: scelta mia); **lo scheletro in
+  difficoltà rompe l'ingaggio, scappa a nascondersi e poi torna subito ad attaccare**, con
+  **rigenerazione** che renda utili le fughe. Fatto (numeri miei): fuga sotto il 40% di salute, al
+  massimo due volte, dietro un tronco lontano dal giocatore; nascosto guarisce 1,2 colpi al secondo e
+  torna all'80% (o dopo 12 s, o subito se lo si trova); fuori dalla fuga 0,35 al secondo dopo 2,5 s
+  senza colpi. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

@@ -12,12 +12,12 @@ chop, otherwise a broad horizontal cut. The charge bar has no label/percentage; 
 charge never fires. Menus, focus loss, eating, respawn and weapon changes cancel charging/attacking
 and suppress an already held button.
 
-A new click while a stroke plays restarts it from the top at once (a light horizontal cut): the
-renderer drops the old gesture and blends from the current pose in 0.06 s. The restart waits
-until the blade has passed (a click before the impact is kept and fires on the update after it),
-so every click is a blow, none is lost and two impacts never share an update. Holding after a
-restart does not charge. Fast clicking thus strikes once per impact time (0.217 s, 0.163 s after
-a hit). Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
+A new click once the stroke has played `RestartAt` 0.8 of itself restarts it from the top at once
+(a light horizontal cut): the renderer drops the old gesture and blends from the current pose in
+0.06 s. A click earlier than that is let go, not kept (20 October 2026, the user's wish against a
+too continuous spam; until then any click restarted the stroke right after its impact, every
+0.217 s). Holding after a restart does not charge. Fast clicking thus strikes at most every 0.667 s
+(0.5 s after a hit); the combat check's taps every 0.3 s give a blow every 0.6 s. Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
 1.25 s, consumed once). Durations: horizontal 0.833/0.625 s, overhead 0.875/0.656 s; impacts at
 0.26/rate and 0.58/rate. The horizontal animation spends 32% of the gesture on its broad blade
 pass (rendering.md). Enemy timings and mining/eating are unchanged. (Tried and replaced on
