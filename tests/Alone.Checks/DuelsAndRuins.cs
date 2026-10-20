@@ -108,18 +108,30 @@ static partial class Checks
         Require(!slash.Active && !slash.Charging, "menu/cambio arma crea una carica dal mouse gia' premuto");
         slash.Update(0.01f, false, false, true);
         slash.Update(0.01f, true, false, true);
-        Require(slash.Charging && !slash.Started, "nuova pressione non avvia carica");
+        Require(!slash.Charging && !slash.Started, "la barra compare subito alla pressione");
+        slash.Update(SwordSwing.HoldToCharge - 0.02f, true, false, true);
+        Require(!slash.Charging, "la barra compare prima di mezzo secondo");
+        slash.Update(0.02f, true, false, true);
+        Require(slash.Charging && !slash.Started && slash.Charge == 0f, "tenuta mezzo secondo la pressione non avvia la carica");
         slash.Update(SwordSwing.ChargeSeconds * 0.5f, true, false, true);
         Near(slash.Charge, 0.5f, 0.001f, "barra non proporzionale alla pressione");
         slash.Update(0f, false, false, true);
         Near(slash.Damage, 2f, 0.001f, "carica parziale non proporzionale");
         Require(!slash.Heavy, "mezza carica diventa un colpo massimo");
         slash.Update(2f, false, false, true); Require(slash.Landed && !slash.Active, "colpo caricato senza impatto");
+        // Held less than HoldToCharge and let go: a light blow, no bar.
+        var brief = new SwordSwing();
+        brief.Update(0.01f, true, false, true);
+        brief.Update(SwordSwing.HoldToCharge * 0.8f, true, false, true);
+        Require(!brief.Charging, "barra prima di mezzo secondo");
+        brief.Update(0.01f, false, false, true);
+        Require(brief.Started && !brief.Heavy && brief.Power == 0f, "pressione breve senza colpo leggero");
         // The full charge's cut is any of the broad ones at random, never the same twice running.
         var heavies = new List<SwordCut>();
         for (int i = 0; i < 16; i++)
         {
             slash.Update(0.01f, true, false, true);
+            slash.Update(SwordSwing.HoldToCharge, true, false, true);
             slash.Update(SwordSwing.ChargeSeconds + 0.1f, true, false, true);
             slash.Update(0.01f, false, false, true);
             Require(slash.Started && slash.Heavy, "carica piena senza colpo forte");
@@ -193,7 +205,7 @@ static partial class Checks
             }
             Require(starts == 1 && reached >= SwordSwing.RestartAt - 1e-3f, $"un clic prima dell'80% perso o anticipato a dt={dt}");
 
-            // Pressed during the stroke (early or late) and held: it charges from there, and the full bar fells.
+            // Pressed during the stroke (early or late) and held: it charges once held long, and the full bar fells.
             foreach (float pressAt in new[] { 0.3f, 0.9f })
             {
                 var hold = new SwordSwing();
@@ -205,7 +217,8 @@ static partial class Checks
                     hold.Update(dt, true, pressedNow, true); pressedNow = false;
                     if (hold.Started) lightStarts++;
                 }
-                Require(hold.Charging && lightStarts == 0, $"tenere premuto durante il colpo ({pressAt:0.0}) non carica a dt={dt}");
+                // (Not yet held long at RestartAt, it is first a light blow, then the charge.)
+                Require(hold.Charging && lightStarts <= 1, $"tenere premuto durante il colpo ({pressAt:0.0}) non carica a dt={dt}");
                 for (float t = 0f; t < SwordSwing.ChargeSeconds + dt; t += dt) hold.Update(dt, true, false, true);
                 hold.Update(dt, false, false, true);
                 Require(hold.Started && hold.Heavy, $"carica dal colpo precedente senza colpo forte a dt={dt}");

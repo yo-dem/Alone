@@ -12,7 +12,8 @@
   checks groups of 1–3 rising 30–45 m from the player unaware, wandering near where they rose, and
   noticing only near and in front (not behind, not at 12 m) or when struck.
   `clic rapido` checks that a click past 80% of a stroke restarts it in the same update, an earlier
-  one is kept for 80%, and clicking on and on gives a steady, assorted flow at 144/60/20/10 Hz; a press during a stroke, early or late, and held, charges to the overhead cut.
+  one is kept for 80%, and clicking on and on gives a steady, assorted flow at 144/60/20/10 Hz;
+  the bar shows only after half a second held, and a shorter hold is a light blow; a press during a stroke, early or late, and held, charges to the overhead cut.
   `colpi assortiti` checks that the light cuts are all four at random, never twice running, quick in a row and plain after a pause;
   `parata` checks that a blow struck throws the body back about 1 m (`Player.Shove`) and a parried
   one 0.45 m, that blows in front do no harm on guard, that one goes round behind after 1.5 s

@@ -6,7 +6,10 @@ How the game is driven and what the player can do. Paragraphs are dense on purpo
 
 The user rejected persistent lock-on: proximity must not capture the body or camera. Sword
 input goes through `SwordSwing`/`Game.UpdateSword`, on the left button; with the sword in hand the
-right button guards (`FreeLook` only with anything else; 20 October 2026, the user's choice). Hold to charge (`ChargeSeconds` 0.6 s to 100%), release for one stroke; a short tap released between
+right button guards (`FreeLook` only with anything else; 20 October 2026, the user's choice). Hold to charge: only after `HoldToCharge` 0.5 s held does the charge start and the bar show (the
+user's wish, 20 October 2026: the bar got in the way of quick clicking), then `ChargeSeconds` 0.6 s
+to 100%; let go sooner, it is a light blow. A press kept during a stroke still fires its light blow
+at `RestartAt` if not yet held that long, and charges once it is; a short tap released between
 frames still strikes. Charge sets damage (1–3); only the full bar (`HeavyAt` 1, beating bright on
 the HUD) knocks down; its cut is any of overhead, horizontal, backhand and diagonal at random,
 never the same twice running (`SwordSwing.NextHeavy`, its own xorshift: until 20 October 2026 it was

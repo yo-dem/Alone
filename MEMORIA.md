@@ -155,6 +155,8 @@ non si ricava dal codice.
   all'80%) e **il rovescio deve partire con la punta verso l'esterno**, non verso l'interno. Fatto:
   colpi leggeri a caso fra i quattro, mai uguali di fila (sostituisce la catena fissa), in sequenza a
   ritmo 1,6; rovescio che parte con la spada sopra la spalla destra, punta in fuori. Da giudicare.
+  Poi: **la barra del colpo forte interferiva con lo spam**: la carica (e la barra) parte solo dopo
+  **mezzo secondo** di pressione; lasciando prima è un colpo leggero. Fatto. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

@@ -6,8 +6,9 @@ public enum SwordCut { Diagonal, Horizontal, Overhead, Stab, Backhand }
 /// The left button's hold/release stroke: a click is a light cut of the chain, a full charge a heavy one.
 /// A click during a stroke is kept and, once the stroke has played <see cref="RestartAt"/> of itself,
 /// cuts its tail short and starts the next from the top: clicking on and on gives a steady flow of
-/// quick blows, never faster than that. A press held there charges instead, so holding always charges.
-/// The blow that fells takes the full bar, which fills in <see cref="ChargeSeconds"/>, and is any of the
+/// quick blows, never faster than that. Only a press held <see cref="HoldToCharge"/> starts to charge,
+/// and only then the bar shows (the user's wish: the bar got in the way of quick clicking); let go
+/// sooner, it is a light blow. The blow that fells takes the full bar, which fills in <see cref="ChargeSeconds"/> after that, and is any of the
 /// broad cuts at random (<see cref="Pick"/>). Light strokes are
 /// assorted at random (broad horizontal left to right, backhand from high right to low left, thrust,
 /// diagonal from high), never the same twice running; one after another (a restart, or within
@@ -19,11 +20,12 @@ public sealed class SwordSwing
     public const float Seconds = 0.85f, ImpactAt = 0.34f;
     public const float ChargeSeconds = 0.6f, HeavyAt = 1f;
     public const float BaseRate = 1.2f, HitRate = 1.6f, FollowUpSeconds = 1.25f;
-    public const float RestartAt = 0.8f, ChainGap = 0.6f;
+    public const float RestartAt = 0.8f, ChainGap = 0.6f, HoldToCharge = 0.5f;
     private static readonly SwordCut[] LightCuts = [SwordCut.Horizontal, SwordCut.Backhand, SwordCut.Stab, SwordCut.Diagonal];
     private float _sinceEnd = float.MaxValue;
     private float _elapsed = -1f, _charging = -1f, _followLeft;
-    private bool _held, _hit, _confirmed, _holding, _queued;
+    private float _heldFor = -1f; // (how long the press not yet spent on a charge has been held; negative for none)
+    private bool _held, _hit, _confirmed, _queued;
     public bool Active => _elapsed >= 0f;
     public bool Charging => _charging >= 0f;
     public float Charge => Charging ? Math.Clamp(_charging / ChargeSeconds, 0f, 1f) : 0f;
@@ -52,19 +54,20 @@ public sealed class SwordSwing
         if (!Active) _sinceEnd += dt;
         bool press = pressed || held && !_held;
         _held = held;
+        if (press) _heldFor = 0f;
+        else if (held && _heldFor >= 0f) _heldFor += dt;
+        bool charges = held && _heldFor >= HoldToCharge;
         if (Active)
         {
             _elapsed += dt;
             if (!_hit && _elapsed >= ImpactSeconds) _hit = Landed = true;
-            // A press during the stroke is kept for RestartAt; held down until then, it charges.
-            _holding = held && (_holding || press);
+            // A press during the stroke is kept for RestartAt: then a light blow, or the charge if held long.
             _queued |= press;
             // (Never two impacts in one update: the impact comes well before RestartAt.)
-            if (_hit && !Landed && _elapsed >= RestartAt * Duration && _queued)
+            if (_hit && !Landed && _elapsed >= RestartAt * Duration)
             {
-                if (_holding) { _elapsed = -1f; _charging = 0f; _holding = _queued = false; _sinceEnd = 0f; }
-                else Release(0f);
-                return;
+                if (charges) { _elapsed = -1f; _charging = 0f; _queued = false; _sinceEnd = 0f; return; }
+                if (_queued) { Release(0f); return; }
             }
             if (_elapsed >= Duration) { _elapsed = -1f; _sinceEnd = 0f; }
             return;
@@ -73,12 +76,11 @@ public sealed class SwordSwing
         {
             _charging = MathF.Min(ChargeSeconds, _charging + dt);
             if (!held) Release(Charge);
+            return;
         }
-        else if (press)
-        {
-            _charging = 0f;
-            if (!held) Release(0f); // a complete short click between update frames
-        }
+        _queued |= press;
+        if (charges) { _charging = 0f; _queued = false; }
+        else if (_queued && !held) Release(0f); // a click, let go before the bar would show
     }
 
     /// <summary>Only a real landed hit grants the next stroke a short-lived rate bonus.</summary>
@@ -92,12 +94,13 @@ public sealed class SwordSwing
     {
         Power = power;
         // (Chained: a restart, or pressed within ChainGap of the last stroke's end; the time since counts the charge too.)
-        bool chained = Active || _sinceEnd - MathF.Max(0f, _charging) <= ChainGap;
+        bool chained = Active || _sinceEnd - MathF.Max(0f, _heldFor) <= ChainGap;
         Rate = _followLeft > 0f || chained && !Heavy ? HitRate : BaseRate;
         _followLeft = 0f;
         Cut = Pick(Heavy ? HeavyCuts : LightCuts);
         _sinceEnd = float.MaxValue;
-        _charging = -1f; _elapsed = 0f; _hit = _confirmed = _holding = _queued = false; Started = true;
+        _charging = -1f; _elapsed = 0f; _hit = _confirmed = _queued = false; Started = true;
+        if (!_held) _heldFor = -1f; // (still held, it may yet charge)
     }
 
     // The full charge's cut, at random among the broad ones (the user's wish: it had always been the
@@ -119,7 +122,7 @@ public sealed class SwordSwing
     {
         _elapsed = _charging = -1f;
         _followLeft = 0f; Rate = BaseRate; _sinceEnd = float.MaxValue;
-        _held = held; _hit = _confirmed = _holding = _queued = false;
+        _held = held; _hit = _confirmed = _queued = false; _heldFor = -1f;
         Started = Landed = false;
     }
 }
