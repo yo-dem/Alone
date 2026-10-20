@@ -1,12 +1,12 @@
 namespace Alone.World;
 
 /// <summary>The natural path and the procedural trails of the antiquities, read as one: shared by grass, plants and terrain.</summary>
-public sealed class MapPaths
+public sealed class Footpaths
 {
     private readonly Trail _natural;
     private readonly AncientWorld? _ancient;
     private readonly Func<float, float, float> _wear, _bare, _verge;
-    public MapPaths(Trail natural, AncientWorld? ancient = null)
+    public Footpaths(Trail natural, AncientWorld? ancient = null)
     {
         _natural = natural;
         _ancient = ancient;

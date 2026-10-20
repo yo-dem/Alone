@@ -60,7 +60,7 @@ public sealed partial class WorldScene : IDisposable
     public int Seed { get; private set; }
     public TerrainField TerrainField { get; private set; } = null!;
     public Trail Path { get; private set; } = null!; // (the footpath)
-    public MapPaths MapPaths { get; private set; } = null!;
+    public Footpaths Footpaths { get; private set; } = null!;
     public TrailMap TrailMap { get; private set; } = null!;
     public Stones StoneField { get; private set; } = null!;
     public StoneRenderer Stones { get; private set; } = null!;
@@ -139,9 +139,9 @@ public sealed partial class WorldScene : IDisposable
         Antiquities = new AncientWorld(TerrainField, Spawn, seed);
         Path = Antiquities.FirstTrail;
         TerrainField.Antiquities = Antiquities;
-        MapPaths = new MapPaths(Path, Antiquities);
+        Footpaths = new Footpaths(Path, Antiquities);
         TrailMap = new TrailMap(_gl, Path, Antiquities);
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = MapPaths, Excluded = Covered };
+        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
         Terrain = new TerrainRenderer(_gl, TerrainField);
@@ -172,11 +172,11 @@ public sealed partial class WorldScene : IDisposable
 
         // Not a blade of grass on the path (the user's choice); from its edge the meadow starts as
         // short blades and rises to its full height a few metres out.
-        Grass.GrowthState = (x, z) => MapPaths.Bare(x, z) > 0.02f || Covered(x, z) ? (0f, 0f) : Blocks.GrassGrowthState(x, z);
-        Grass.HeightScale = (x, z) => MapPaths.Verge(x, z);
+        Grass.GrowthState = (x, z) => Footpaths.Bare(x, z) > 0.02f || Covered(x, z) ? (0f, 0f) : Blocks.GrassGrowthState(x, z);
+        Grass.HeightScale = (x, z) => Footpaths.Verge(x, z);
         Grass.Planted = Blocks.Planted;
-        TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || MapPaths.Bare(x, z) > 0.05f || Covered(x, z);
-        TreeField.Cleared = (x, z) => MapPaths.ClearTree(x, z);
+        TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
+        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z);
         Creatures.Indoors = Blocks.Indoors;
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass

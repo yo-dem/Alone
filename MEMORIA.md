@@ -165,39 +165,6 @@ non si ricava dal codice.
   prima gira di fianco o alle spalle. Da giudicare.
 
 
-- 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
-  derivato da `TestPersona`. L'utente ha dato **carta bianca su questo branch** per implementare
-  senza chiedere autorizzazioni. Direzione proposta: una zona progettata a mano sul procedurale,
-  con paesaggio procedurale oltre i confini; primi strumenti per alberi e rocce, camera libera,
-  annulla/ripristina, mappa salvata separatamente e prova col personaggio senza alterare la mappa.
-  Poi ha chiesto di **implementare tutto**: spiana/solleva/abbassa con raggio e sfumatura, libreria a
-  sinistra per tutte le piante, posa singola o a macchie uniformi/miste con percentuali, gruppi di
-  maialini/pulcini/conigli, sentieri a pennello e selezione/trascinamento visuale. Implementati,
-  più leviga, gomma e quota con Alt; **ancora da giudicare dall'utente**. I vecchi fiori luminosi
-  sono disponibili solo come scelta manuale nell'editor, non ripristinati nel procedurale.
-  Spiegato prima il limite: acqua unica alla quota del mondo; laghi sopraelevati, fiumi in pendenza
-  e correnti richiedono un sistema diverso, non fanno parte di questa implementazione.
-  Dettagli tecnici e comandi: `docs/engine/editor.md`.
-  Segnalazione successiva: dopo un po' di editing WASD smette di funzionare. Il movimento era
-  subordinato alla cattura del mouse; ora WASD funziona anche col puntatore libero, il destro
-  serve per guardare (e Q/E per la quota). Da confermare nell'uso dell'utente.
-  Poi: **le macchie sono troppo fitte**. Ridotto il valore iniziale da 24 a 8 piante, aumentata la
-  distanza per tipo e scala, rispettata anche fra macchie sovrapposte; pennellate meno ravvicinate.
-  Le piante già salvate restano come sono. Nuova densità da giudicare.
-  Richiesta successiva: dopo la scelta dalla libreria, **vedere subito l'oggetto al mouse entrando
-  nel canvas**, **Alt + rotellina per ingrandire/rimpicciolire**, **Ctrl + rotellina per ruotare**.
-  Vale come richiesta esplicita di anteprima degli oggetti nell'editor (il vecchio no alle anteprime
-  dei blocchi in gioco resta distinto). Implementata posa provvisoria, confermata al clic, con le
-  stesse scorciatoie anche sulla selezione già presente. Da giudicare nell'uso dell'utente.
-  Poi ha richiesto **un cursore in ogni categoria per liberare la mano** e **una gomma per tipo**
-  (fiori cancellano solo fiori, alberi solo alberi ecc.). Aggiunti cursore e gomma sempre visibili,
-  raggio separato e cancellazione a pennello con annulla per passata; categorie preservate.
-  Cursor/gomma restano attivi cambiando categoria. Da giudicare nell'uso dell'utente.
-  Segnalato un rallentamento progressivo degli spostamenti laterali durante l'editing. Corrette due
-  cause nel codice: la rotella col puntatore libero cambiava anche la velocità di volo, e la camera
-  perdeva tempo di movimento nei frame sopra 50 ms. Ora velocità regolabile solo con destro+rotella,
-  valore visibile in basso e spostamento basato sul tempo reale. Da confermare nell'uso dell'utente.
-
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
   rimossa la generazione delle rovine e la loro integrazione nel mondo. Le classi generiche per
   strutture restano disponibili ma inattive. Il primo prototipo usa `animal-cat.glb` del pacchetto
@@ -580,15 +547,6 @@ non si ricava dal codice.
   Poi verde al 60%, ma subito: "era meglio esattamente l'opposto": **fieno circa 60%, in varie sfumature (da tostato
   a dorato), verde circa 40%**. Fatto, da giudicare. E **sott'acqua il corpo del nuotatore sta orizzontale** (in
   superficie resta come approvato, testa fuori). Fatto, visto solo da dietro con la posa forzata, da giudicare.
-- 16 ottobre 2026, ramo `Editor`: un altro operatore ha fatto un editor di mappa dentro il gioco. L'utente vuole
-  **l'editor come applicativo a parte** e **le mappe caricabili nel gioco**; ha approvato il piano a passi e dato
-  **carta bianca**: **la prova è un processo separato**, **l'editor interno si toglie subito**, **le mappe stanno in
-  una cartella apposita `Alone/maps/`** (fatta nei dati dell'applicazione, accanto al salvataggio: scelta mia).
-  Fatti tutti e quattro i passi (libreria del motore, `WorldScene`, programma `editor/`, **Carica mappa** nel menu
-  del gioco). Non ancora provati dall'utente.
-  Poi, nell'editor: **Spazio per salire** con la visuale (anche col puntatore libero). Il mouse invertito a destra e
-  sinistra l'ha fatto rimettere subito com'era ("ripristina destra sinistra"). Lo Shift che accelera nell'editor gli va
-  bene così ("avevi già realizzato un ottimo sistema per aumentare la velocità"): non toccarlo.
 - 16 ottobre 2026: ha chiesto modelli di casette Creative Commons per un villaggio nello stile del mondo. Fra le mie tre
   proposte (Quaternius Medieval Village MegaKit, KayKit Medieval Hexagon, Kenney Fantasy Town Kit) ha scelto
   **Quaternius** e una prova su una zona spianata vicino alla partenza. Fatto: una casetta 3×3 moduli in scala 0,75 (porta

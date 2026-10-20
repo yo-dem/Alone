@@ -4,7 +4,7 @@ using Silk.NET.OpenGL;
 
 namespace Alone.Rendering;
 
-/// <summary>Camera-centred path texture: the wear of the paths (<see cref="MapPaths"/>) over a window that follows the camera, rebuilt in the background as it moves.</summary>
+/// <summary>Camera-centred path texture: the wear of the paths (<see cref="Footpaths"/>) over a window that follows the camera, rebuilt in the background as it moves.</summary>
 public sealed unsafe class TrailMap : IDisposable
 {
     public const int Unit = 14;
@@ -12,7 +12,7 @@ public sealed unsafe class TrailMap : IDisposable
     private const float Extent = 512f, Recenter = 64f;
     private readonly GL _gl;
     private readonly uint _texture;
-    private readonly MapPaths _paths;
+    private readonly Footpaths _paths;
     private Task<(Vector2 Origin, byte[] Data)>? _task;
     public Vector2 Origin { get; private set; } = new(1e9f);
     public Vector2 Size => new(Extent);
@@ -46,7 +46,7 @@ public sealed unsafe class TrailMap : IDisposable
         _task = Task.Run(() => (corner, Fill(paths, corner, Resolution, Resolution)));
     }
 
-    private static byte[] Fill(MapPaths paths, Vector2 origin, int width, int height)
+    private static byte[] Fill(Footpaths paths, Vector2 origin, int width, int height)
     {
         var data = new byte[width * height];
         const float step = Extent / Resolution;

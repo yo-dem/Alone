@@ -28,11 +28,11 @@ The introductory trail starts 4 m ahead of spawn; regional trails use independen
 region and regional routes avoid the introductory route's bounds. Unusable regions stay empty.
 
 Destinations require dry land across the 28 m clearing (water +1.5 m, rise at most 6 m). The
-15 m flat core blends back by 28 m, computed from unmodified land before authored terrain deltas.
-Sculpting still changes it without moving its seeded identity. `Capture`/`CaptureBase` retain
+15 m flat core blends back by 28 m, computed from the procedural land.
+`Capture` retains
 the immutable procedural world; an owned raw snapshot prevents recursive generation. A concurrent
-cache of Lazy results builds each region once regardless of worker order. `MapPaths` composes
-introductory/regional wear and verges with authored paths. Tree clearance extends to 33 m; the
+cache of Lazy results builds each region once regardless of worker order. `Footpaths` composes
+introductory/regional wear and verges with the procedural trails. Tree clearance extends to 33 m; the
 central 13.5 m stays free of tall vegetation/stones and the verge returns to full height at 28 m.
 
 ## Colour families (`GroundMaterials.Biome`)

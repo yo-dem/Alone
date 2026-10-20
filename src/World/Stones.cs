@@ -21,7 +21,7 @@ public sealed class Stones
     private readonly TerrainField _terrain;
     private readonly Trail? _trail;
     private readonly int _seed, _variants;
-    public MapPaths? Paths { get; set; }
+    public Footpaths? Paths { get; set; }
     /// <summary>Where no natural stone lies (under a building: Village.Covers).</summary>
     public Func<float, float, bool>? Excluded { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell

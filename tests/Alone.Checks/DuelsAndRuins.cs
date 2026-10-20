@@ -36,7 +36,7 @@ static partial class Checks
                 Require(site.Trail.Points.Count >= 55 && site.Trail.Points[^1] == site.Center, "il sentiero non raggiunge la radura");
                 foreach (var p in site.Trail.Points)
                     Require(terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.7f, "sentiero in acqua");
-                var paths = new MapPaths(world.FirstTrail, world);
+                var paths = new Footpaths(world.FirstTrail, world);
                 var midpoint = site.Trail.Points[site.Trail.Points.Count / 2];
                 Require(paths.NaturalWear(midpoint.X, midpoint.Y) > 0.9f, "il sentiero regionale non colora il terreno");
                 Require(paths.ClearTree(site.Center.X + 22f, site.Center.Y) && world.Covers(site.Center.X, site.Center.Y), "alberi o erba dentro il tempio");
