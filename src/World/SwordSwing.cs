@@ -6,16 +6,18 @@ public enum SwordCut { Diagonal, Horizontal, Overhead }
 /// The left button's hold/release stroke: a click is a broad horizontal cut, a full charge an overhead one.
 /// A new click once the stroke has played <see cref="RestartAt"/> of itself cuts its tail short and starts
 /// the next from the top at once; a click earlier than that is let go (no continuous spam of blows).
+/// A press held there (made during the stroke or then) charges instead, so holding always charges.
+/// The overhead cut takes the full bar, which fills in <see cref="ChargeSeconds"/>.
 /// </summary>
 public sealed class SwordSwing
 {
     // The enemy's simple diagonal stroke uses these same timings.
     public const float Seconds = 0.85f, ImpactAt = 0.34f;
-    public const float ChargeSeconds = 1.1f, HeavyAt = 0.65f;
+    public const float ChargeSeconds = 0.6f, HeavyAt = 1f;
     public const float BaseRate = 1.2f, HitRate = 1.6f, FollowUpSeconds = 1.25f;
     public const float RestartAt = 0.8f;
     private float _elapsed = -1f, _charging = -1f, _followLeft;
-    private bool _held, _hit, _confirmed;
+    private bool _held, _hit, _confirmed, _holding;
     public bool Active => _elapsed >= 0f;
     public bool Charging => _charging >= 0f;
     public float Charge => Charging ? Math.Clamp(_charging / ChargeSeconds, 0f, 1f) : 0f;
@@ -45,8 +47,15 @@ public sealed class SwordSwing
         {
             _elapsed += dt;
             if (!_hit && _elapsed >= ImpactSeconds) _hit = Landed = true;
+            // A press during the stroke counts while the button stays down; a short click before RestartAt is let go.
+            _holding = held && (_holding || press);
             // (Never two impacts in one update: the impact comes well before RestartAt.)
-            if (press && _hit && !Landed && _elapsed >= RestartAt * Duration) { Release(0f); return; }
+            if (_hit && !Landed && _elapsed >= RestartAt * Duration && (press || _holding))
+            {
+                if (held) { _elapsed = -1f; _charging = 0f; _holding = false; }
+                else Release(0f);
+                return;
+            }
             if (_elapsed >= Duration) _elapsed = -1f;
             return;
         }
@@ -75,14 +84,14 @@ public sealed class SwordSwing
         Rate = _followLeft > 0f ? HitRate : BaseRate;
         _followLeft = 0f;
         Cut = Heavy ? SwordCut.Overhead : SwordCut.Horizontal;
-        _charging = -1f; _elapsed = 0f; _hit = _confirmed = false; Started = true;
+        _charging = -1f; _elapsed = 0f; _hit = _confirmed = _holding = false; Started = true;
     }
 
     public void Reset(bool held = false)
     {
         _elapsed = _charging = -1f;
         _followLeft = 0f; Rate = BaseRate;
-        _held = held; _hit = _confirmed = false;
+        _held = held; _hit = _confirmed = _holding = false;
         Started = Landed = false;
     }
 }

@@ -109,7 +109,7 @@ static partial class Checks
         slash.Update(0.01f, false, false, true);
         slash.Update(0.01f, true, false, true);
         Require(slash.Charging && !slash.Started, "nuova pressione non avvia carica");
-        slash.Update(0.55f, true, false, true);
+        slash.Update(SwordSwing.ChargeSeconds * 0.5f, true, false, true);
         Near(slash.Charge, 0.5f, 0.001f, "barra non proporzionale alla pressione");
         slash.Update(0f, false, false, true);
         Near(slash.Damage, 2f, 0.001f, "carica parziale non proporzionale");
@@ -178,6 +178,24 @@ static partial class Checks
             for (int i = 0; i < 3; i++) { early.Update(dt, false, false, true); if (early.Started) starts++; }
             Require(starts == 0, "un clic prima dell'80% riavvia o resta in coda");
 
+            // Pressed during the stroke (early or late) and held: it charges from there, and the full bar fells.
+            foreach (float pressAt in new[] { 0.3f, 0.9f })
+            {
+                var hold = new SwordSwing();
+                hold.Update(0f, false, true, true);
+                while (hold.Progress < pressAt) hold.Update(dt, false, false, true);
+                bool pressedNow = true; int lightStarts = 0;
+                for (float t = 0f; t < 3f && !hold.Charging; t += dt)
+                {
+                    hold.Update(dt, true, pressedNow, true); pressedNow = false;
+                    if (hold.Started) lightStarts++;
+                }
+                Require(hold.Charging && lightStarts == 0, $"tenere premuto durante il colpo ({pressAt:0.0}) non carica a dt={dt}");
+                for (float t = 0f; t < SwordSwing.ChargeSeconds + dt; t += dt) hold.Update(dt, true, false, true);
+                hold.Update(dt, false, false, true);
+                Require(hold.Started && hold.Heavy && hold.Cut == SwordCut.Overhead, $"carica dal colpo precedente senza colpo dall'alto a dt={dt}");
+            }
+
             // Clicking fast: a blow at most every RestartAt of a stroke, never two impacts at once.
             var spam = new SwordSwing(); int landed = 0, started = 0;
             for (float s = 0f; s < 3f; s += dt)
@@ -191,7 +209,7 @@ static partial class Checks
             float least = SwordSwing.RestartAt / SwordSwing.BaseRate;
             Require(started <= (int)(3f / least) + 1 && started >= 3 && landed >= started - 1, $"raffica: {started} colpi, {landed} impatti a dt={dt}");
         }
-        Console.WriteLine("        clic dopo l'80% del colpo: riparte da capo; prima viene ignorato; raffica limitata a 144/60/20/10 Hz");
+        Console.WriteLine("        clic dopo l'80% del colpo: riparte da capo; prima viene ignorato; raffica limitata; tenuto premuto durante il colpo carica; 144/60/20/10 Hz");
     }
 
     public static void SkeletonsHideAndMend()

@@ -6,9 +6,12 @@ How the game is driven and what the player can do. Paragraphs are dense on purpo
 
 The user rejected persistent lock-on: proximity must not capture the body or camera. Sword
 input goes through `SwordSwing`/`Game.UpdateSword`, on the left button only (right mouse stays
-free look). Hold to charge (1.1 s to 100%), release for one stroke; a short tap released between
-frames still strikes. Charge sets damage (1–3); from 65% the blow knocks down and is an overhead
-chop, otherwise a broad horizontal cut. The charge bar has no label/percentage; holding at full
+free look). Hold to charge (`ChargeSeconds` 0.6 s to 100%), release for one stroke; a short tap released between
+frames still strikes. Charge sets damage (1–3); only the full bar (`HeavyAt` 1, beating bright on
+the HUD) knocks down and is an overhead chop, otherwise a broad horizontal cut (until 20 October
+2026: 1.1 s to full and heavy from 65%, which the user found too hard to land). A press made during
+a stroke and still held when it reaches `RestartAt` charges from there (before, it was consumed by
+the stroke and holding then charged nothing: the bar sometimes did not fill). The charge bar has no label/percentage; holding at full
 charge never fires. Menus, focus loss, eating, respawn and weapon changes cancel charging/attacking
 and suppress an already held button.
 

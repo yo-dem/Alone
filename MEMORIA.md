@@ -117,6 +117,10 @@ non si ricava dal codice.
   massimo due volte, dietro un tronco lontano dal giocatore; nascosto guarisce 1,2 colpi al secondo e
   torna all'80% (o dopo 12 s, o subito se lo si trova); fuori dalla fuga 0,35 al secondo dopo 2,5 s
   senza colpi. Da giudicare.
+  Giudizio: **"ottimo"** (spada all'80% e fughe approvate per ora). Poi: **colpo critico più facile**;
+  tenendo premuto a volte la barra non si caricava (la pressione durante un fendente andava persa).
+  Ora la pressione tenuta durante un fendente carica, la barra si riempie in 0,6 s (era 1,1 s) e il
+  colpo che abbatte vuole la barra piena, che pulsa (prima bastava il 65%: scelta mia). Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,

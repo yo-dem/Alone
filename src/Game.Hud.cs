@@ -114,6 +114,8 @@ public sealed partial class Game
             float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 38 * s;
             float charge = _swordSwing.Charge;
             var color = Vector4.Lerp(new Vector4(0.95f, 0.8f, 0.3f, 1f), new Vector4(1f, 0.3f, 0.2f, 1f), charge);
+            // (Full: the blow that fells is ready, and the bar beats bright.)
+            if (charge >= SwordSwing.HeavyAt) color = Vector4.Lerp(color, new Vector4(1f, 0.95f, 0.85f, 1f), 0.5f + 0.5f * MathF.Sin((float)_time * 18f));
             _hud.Rect(x, y, w, h, new Vector4(0.06f, 0.04f, 0.1f, 0.85f));
             _hud.Rect(x + s, y + s, (w - 2 * s) * charge, h - 2 * s, color);
             _hud.Frame(x, y, w, h, s, white);

@@ -13,7 +13,8 @@
   noticing only near and in front (not behind, not at 12 m) or when struck.
   `clic rapido` checks that a click past 80% of a stroke restarts it in the same update, an earlier
   click is let go (nothing queued), and fast clicking is held to one blow per 80% of a stroke at
-  144/60/20/10 Hz. `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
+  144/60/20/10 Hz; a press during a stroke, early or late, and held, charges to the overhead cut.
+  `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
   thrown back under 40% health hides more than 9 m off and comes back mended, and only twice.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers
   nearest-target-only assistance, recoil/walls, fall/get-up and interrupted/missed attacks.

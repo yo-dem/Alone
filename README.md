@@ -6,7 +6,8 @@ I sentieri procedurali arrivano a radure vuote: le casette di prova e le rovine 
 
 **Clic sinistro**: un fendente orizzontale ampio. **Clicca di nuovo verso la fine del colpo** (oltre l'80%)
 e il fendente riparte subito da capo; un clic più anticipato si perde, quindi il clic a raffica non paga.
-**Tieni premuto**: la barra mostra la carica; **rilascia** per sferrare il colpo. I colpi
+**Tieni premuto**: la barra mostra la carica (anche se premi durante un fendente); **rilascia** per
+sferrare il colpo. A barra piena (pulsa, in poco più di mezzo secondo) parte il colpo dall'alto: i colpi
 forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
 I colpi leggeri lo fanno indietreggiare con reazioni diverse. Tenere premuto non produce raffiche.
 Un colpo a segno rende più rapido il successivo, se lo sferri subito. La lama lascia una scia di
