@@ -137,7 +137,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private readonly bool[] _rightArm; // the right arm down to the hand: it alone carries a tool upright
     private string? _carryClip;
     private float _carryBlend;
-    private readonly int _upperArmRight, _upperArmLeft, _lowerArmRight, _hips, _upperLegRight, _upperLegLeft, _lowerLegRight, _lowerLegLeft;
+    private readonly int _upperArmRight, _upperArmLeft, _lowerArmRight, _spine, _chest, _hips, _upperLegRight, _upperLegLeft, _lowerLegRight, _lowerLegLeft;
     private readonly bool[] _leftArm;
     // Swimming (SwimSpeed >= 0): a breaststroke of the arms made here (the packs have no swimming clip).
     private float _swimBlend, _swimPhase, _swimLean;
@@ -200,6 +200,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _upperArmRight = Array.IndexOf(_names, "upperarm.r");
         _upperArmLeft = Array.IndexOf(_names, "upperarm.l");
         _lowerArmRight = Array.IndexOf(_names, "lowerarm.r");
+        _spine = Array.IndexOf(_names, "spine");
+        _chest = Array.IndexOf(_names, "chest");
         _hips = Array.IndexOf(_names, "hips");
         _upperLegRight = Array.IndexOf(_names, "upperleg.r");
         _upperLegLeft = Array.IndexOf(_names, "upperleg.l");
@@ -539,10 +541,13 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 
     /// <summary>
     /// A blow with what the hand holds: the stretch of <paramref name="Clip"/> between two moments,
+    /// optionally bent on the way by turns of the right arm eased from <paramref name="TurnFrom"/> to
+    /// <paramref name="TurnTo"/> (upper arm round the shoulder's X, Y, Z; the elbow round X; radians),
     /// played in <paramref name="Seconds"/>. A stretch that ends before it starts goes round the end
     /// of a clip that loops every <paramref name="Wrap"/> seconds, or with no <paramref name="Wrap"/> is played backwards.
     /// </summary>
-    public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f, bool BroadSweep = false)
+    public readonly record struct Blow(string Clip, float From, float To, float Seconds, float Wrap = 0f, bool BroadSweep = false,
+        Vector4 TurnFrom = default, Vector4 TurnTo = default)
     {
         // Spend 32% of the gesture on the authored 15–25% side-to-side blade pass.
         public float ClipPhase(float p) => !BroadSweep ? p : p < 0.1f ? p * 1.5f
@@ -591,7 +596,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
 
     /// <summary>How far the character crouches, 0 to 1: thighs ahead, knees bent, the hips lowered with the feet kept on the ground.</summary>
     public float Crouch { get; set; }
-    private float _crouch;
+    /// <summary>How far the trunk leans ahead (radians, spine and chest), the head kept up to look ahead: on guard.</summary>
+    public float Lean { get; set; }
+    private float _crouch, _lean;
     // (Measured on the KayKit rig: thighs 0.6 rad ahead and knees 1.2 back raise the feet 0.085 under the hips.)
     private const float CrouchThigh = 0.6f, CrouchDrop = 0.085f;
 
@@ -669,6 +676,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _carryLift = float.Lerp(_carryLift, TestCarryLift is { } lift && CarryLift != 0f ? lift : CarryLift, 1f - MathF.Exp(-12f * dt));
         _leftLift = float.Lerp(_leftLift, LeftLift, 1f - MathF.Exp(-12f * dt));
         _crouch = float.Lerp(_crouch, Crouch, 1f - MathF.Exp(-12f * dt));
+        _lean = float.Lerp(_lean, Lean, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
         _idleTime = (_idleTime + dt) % Length(_profile.Idle);
         _airTime = (_airTime + dt) % Length(_profile.Leap);
@@ -798,6 +806,12 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             else if (node == _hips)
                 pose = pose with { Position = pose.Position - new Vector3(0f, CrouchDrop * (1f - MathF.Cos(thigh)) / (1f - MathF.Cos(CrouchThigh)), 0f) };
         }
+        if (MathF.Abs(_lean) > 0.001f && (node == _spine || node == _chest || node == _head))
+        {
+            // (Most of it in the spine, the rest in the chest; the head turned back up by most of it, to look ahead.)
+            float turn = _lean * (node == _spine ? 0.7f : node == _chest ? 0.3f : -0.75f);
+            pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn))) };
+        }
         if (node == _upperArmRight && MathF.Abs(_carryOut) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _carryOut * (1f - _swimBlend)))) };
         if (node == _upperArmLeft && MathF.Abs(_leftLift) > 0.001f)
@@ -874,6 +888,15 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
                 Pose blow = Sample(_strikeClip, node, StrikeClipSeconds(_strikeTime));
                 if (_crossClip is not null && _crossTime < _crossDuration) blow = Pose.Blend(Sample(_crossClip, node, _crossFrom), blow, _crossTime / _crossDuration);
                 pose = Pose.Blend(pose, blow, fade);
+                if ((node == _upperArmRight || node == _lowerArmRight) && (_currentBlow.TurnFrom != Vector4.Zero || _currentBlow.TurnTo != Vector4.Zero))
+                {
+                    float p = Math.Clamp(_strikeTime / _strikeSeconds, 0f, 1f);
+                    var turn = Vector4.Lerp(_currentBlow.TurnFrom, _currentBlow.TurnTo, p * p * (3f - 2f * p)) * fade;
+                    var q = node == _lowerArmRight ? Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn.W))
+                        : Quaternion.Concatenate(Quaternion.Concatenate(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn.X)),
+                            Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn.Y)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn.Z));
+                    pose = pose with { Rotation = Quaternion.Normalize(q) };
+                }
             }
         }
         if (_wholeClip is not null && _wholeBlend > 0.001f)

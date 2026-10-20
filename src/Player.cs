@@ -89,6 +89,16 @@ public sealed class Player
     /// <summary>The sword raised to guard (the right button): the character only walks, at <see cref="GuardSpeed"/>.</summary>
     public bool Guarding;
     public const float GuardSpeed = 2.2f;
+    private Vector3 _shove;
+    private const float ShoveDecay = 7f; // (a shove of v m/s carries the body v / ShoveDecay metres, most of it in a quarter of a second)
+
+    /// <summary>A blow throws the body <paramref name="distance"/> metres along <paramref name="way"/>, slowing down; collisions as walking.</summary>
+    public void Shove(Vector2 way, float distance)
+    {
+        if (way.LengthSquared() < 1e-6f || Flying) return;
+        way = Vector2.Normalize(way) * distance * ShoveDecay;
+        _shove += new Vector3(way.X, 0f, way.Y);
+    }
     public bool OnGround { get; private set; }
     public bool Sneaking { get; private set; }
     public bool Swimming { get; private set; }
@@ -241,7 +251,8 @@ public sealed class Player
             }
         }
 
-        Move(ground, Velocity * dt, dt);
+        Move(ground, (Velocity + _shove) * dt, dt);
+        _shove *= MathF.Exp(-ShoveDecay * dt);
         if (_autoHopping && (_hopTime += dt) >= StepHopAirTime)
         {
             // The arc ended without ground under the feet (stopped by something on the way): fall from here.

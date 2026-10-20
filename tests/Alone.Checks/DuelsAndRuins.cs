@@ -250,21 +250,31 @@ static partial class Checks
         // With no guard, the one in front hurts.
         var open = new Skeletons(terrain, ground, trees, 1337) { Rising = false };
         open.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX * 1.2f, spawn).State = Skeletons.State.Chasing;
-        float hurt = 0f;
-        for (float t = 0f; t < 3f; t += 0.02f) hurt += open.Update(player, true, true, 0.02f);
+        float hurt = 0f; Vector2 shoved = Vector2.Zero;
+        for (float t = 0f; t < 3f && hurt == 0f; t += 0.02f) { hurt += open.Update(player, true, true, 0.02f); shoved += open.PlayerShove; }
         Require(hurt > 0f, "senza parata il colpo non ferisce");
+        Require(MathF.Abs(shoved.Length() - Skeletons.HitShove) < 0.01f && shoved.X < -0.9f * Skeletons.HitShove, $"il colpo non spinge indietro: {shoved}");
+        // The shove carries the body back about that far, slowing down.
+        var body = new Player { Position = player };
+        body.Update(ground, 0f, Vector2.Zero, false, false, false);
+        var before = body.Position;
+        body.Shove(shoved, shoved.Length());
+        for (int i = 0; i < 90; i++) body.Update(ground, 1f / 60f, Vector2.Zero, false, false, false);
+        float went = Vector2.Distance(new(body.Position.X, body.Position.Z), new(before.X, before.Z));
+        Require(went > 0.75f * Skeletons.HitShove && went < 1.1f * Skeletons.HitShove && body.Position.X < before.X, $"spinta del corpo: {went:0.00} m");
 
         // On guard facing it, its blows are parried; held on, another goes round behind and strikes there.
         var skeletons = new Skeletons(terrain, ground, trees, 1337) { Rising = false, Guarding = true, GuardFacing = 0f };
         var front = skeletons.Summon(Skeletons.Kind.Warrior, player + Vector3.UnitX * 1.2f, spawn);
         var other = skeletons.Summon(Skeletons.Kind.Rogue, player + Vector3.UnitZ * 5f, spawn);
         front.State = other.State = Skeletons.State.Chasing;
-        float frontHurt = 0f, behindHurt = 0f, flankedAt = -1f, struckAt = -1f;
+        float frontHurt = 0f, behindHurt = 0f, flankedAt = -1f, struckAt = -1f, parryShove = 0f;
         for (float t = 0f; t < 10f && behindHurt == 0f; t += 0.02f)
         {
             int touches = front.Touches;
             float damage = skeletons.Update(player, true, true, 0.02f);
             if (front.Touches != touches) frontHurt += damage;
+            if (damage == 0f) parryShove = MathF.Max(parryShove, skeletons.PlayerShove.Length());
             else if (damage > 0f)
             {
                 behindHurt += damage; struckAt = t;
@@ -274,12 +284,13 @@ static partial class Checks
             Require(skeletons.Flanker is null || t >= Skeletons.GuardPatience - 0.03f, "aggirata prima del tempo");
         }
         Require(skeletons.Parries >= 1 && frontHurt == 0f, $"parata: {skeletons.Parries} colpi parati, {frontHurt} danni davanti");
+        Require(MathF.Abs(parryShove - Skeletons.ParryShove) < 0.01f, $"la parata non spinge un poco indietro: {parryShove:0.00}");
         Require(flankedAt >= 0f && behindHurt > 0f, "in parata a lungo nessuno arriva da dietro");
         // Lowering the guard, the one behind goes back to waiting.
         skeletons.Guarding = false;
         skeletons.Update(player, true, true, 0.02f);
         Require(skeletons.Flanker is null, "abbassata la guardia l'aggiramento continua");
-        Console.WriteLine($"        {skeletons.Parries} colpi parati davanti; dopo {flankedAt:0.0} s uno gira alle spalle e colpisce a {struckAt:0.0} s");
+        Console.WriteLine($"        colpo subito: spinta di {went:0.00} m; {skeletons.Parries} colpi parati davanti (spinta {Skeletons.ParryShove} m); dopo {flankedAt:0.0} s uno gira alle spalle e colpisce a {struckAt:0.0} s");
     }
 
     public static void SkeletonsHideAndMend()

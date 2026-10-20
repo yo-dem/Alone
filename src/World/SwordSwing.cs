@@ -9,7 +9,7 @@ public enum SwordCut { Diagonal, Horizontal, Overhead, Stab, Backhand }
 /// A press held there (made during the stroke or then) charges instead, so holding always charges.
 /// The overhead cut takes the full bar, which fills in <see cref="ChargeSeconds"/>. Light strokes one
 /// after another (a restart, or within <see cref="ChainGap"/> of the last one's end) go through the
-/// chain: broad horizontal (left to right), backhand (right to left), thrust, diagonal from high, and
+/// chain: broad horizontal (left to right), backhand (high right to low left), thrust, diagonal from high, and
 /// round again; after a pause it starts over.
 /// </summary>
 public sealed class SwordSwing
@@ -35,8 +35,8 @@ public sealed class SwordSwing
     public float Duration => Cut switch { SwordCut.Overhead => 1.05f, SwordCut.Diagonal => Seconds, SwordCut.Stab => 0.9f, SwordCut.Backhand => 0.7f, _ => 1f } / Rate;
     // The broad horizontal pass is retimed in Blow.ClipPhase, crossing the target at 26%; the
     // diagonal's edge crosses at 40% of its clip, the thrust is at its farthest at about a third, the
-    // backhand (the horizontal's pass played back) crosses at 43%.
-    public float ImpactSeconds => Cut switch { SwordCut.Overhead => 0.58f, SwordCut.Diagonal => ImpactAt, SwordCut.Stab => 0.3f, SwordCut.Backhand => 0.3f, _ => 0.26f } / Rate;
+    // backhand (high right to low left) comes down across at half its way.
+    public float ImpactSeconds => Cut switch { SwordCut.Overhead => 0.58f, SwordCut.Diagonal => ImpactAt, SwordCut.Stab => 0.3f, SwordCut.Backhand => 0.35f, _ => 0.26f } / Rate;
     /// <summary>Which of the chain's strokes this one is (0 to 3), or -1 for the overhead cut.</summary>
     public int Link => Heavy ? -1 : _link;
     public bool AcceptsPress => !Charging;

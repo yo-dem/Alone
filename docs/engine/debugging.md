@@ -15,7 +15,8 @@
   click is let go (nothing queued), and fast clicking is held to one blow per 80% of a stroke at
   144/60/20/10 Hz; a press during a stroke, early or late, and held, charges to the overhead cut.
   `catena di clic` checks horizontal, backhand, thrust, diagonal and round again, with the gap and the pause;
-  `parata` checks that blows in front do no harm on guard, that one goes round behind after 1.5 s
+  `parata` checks that a blow struck throws the body back about 1 m (`Player.Shove`) and a parried
+  one 0.45 m, that blows in front do no harm on guard, that one goes round behind after 1.5 s
   and strikes from there, and stops when the guard is lowered. `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one
   thrown back under 40% health hides more than 9 m off and comes back mended, and only twice.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers

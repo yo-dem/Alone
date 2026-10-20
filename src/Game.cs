@@ -797,7 +797,8 @@ public sealed partial class Game : IDisposable
         _cat.Carry = _guarding ? GuardPose : null;
         _cat.CarryAt = GuardPoseAt;
         _cat.CarryTurn = GuardTurn;
-        _cat.Crouch = _guarding ? 1f : 0f;
+        _cat.Crouch = _guarding ? GuardCrouch : 0f;
+        _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
@@ -964,9 +965,11 @@ public sealed partial class Game : IDisposable
         [new("Melee_1H_Attack_Slice_Horizontal", 0f, 1.3666667f, 1f, BroadSweep: true)],
         [new("Melee_1H_Attack_Chop", 0f, 1.0666667f, 1.05f)],
         [new("Melee_1H_Attack_Stab", 0f, 1.6f, 0.9f)],
-        // (Right to left: the pack has no such one-handed cut, so the horizontal's pass is played
-        // back, from where it ends on the right to its lift on the left.)
-        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.08f, 0.7f)],
+        // (High right to low left, the user's wish: the pack has no such one-handed cut, so the
+        // horizontal's pass is played back, from where it ends on the right to its lift on the left,
+        // the arm raised high at the start and brought down to the left by the end; turns found by a
+        // search over the rig: the hand from 1.44 high on the right to 0.79 on the left, blade up, then down-left.)
+        [new("Melee_1H_Attack_Slice_Horizontal", 0.36f, 0.14f, 0.7f, TurnFrom: new(-0.9f, 0.45f, -0.3f, 1.2f), TurnTo: new(-0.3f, 0.15f, 0.15f, 1.2f))],
     ];
     // On guard the right arm holds the sword level before the chin, point to the left: the
     // horizontal's lift (0.13 s) with the arm raised, turned in and the elbow bent (measured on the
@@ -974,6 +977,8 @@ public sealed partial class Game : IDisposable
     private const string GuardPose = "Melee_1H_Attack_Slice_Horizontal";
     private const float GuardPoseAt = 0.13f;
     private static readonly Vector3 GuardTurn = new(-1.1f, 0.3f, 0.8f);
+    // (Crouched alone it looked stiff, the user said: knees a little bent and the trunk leaned ahead, wary.)
+    private const float GuardCrouch = 0.6f, GuardLean = 0.4f;
     private float _guardShown; // (0 to 1: how far the sword is raised on guard, through the eyes)
     // (The pack's own "Pickaxing" clip, from 1.2 s round to 0.27 s of its 1.8667, was the pickaxe's
     // blow until 14 October 2026: beside the axe's it looked unnatural, and the pickaxe now swings as the axe does.)

@@ -240,6 +240,13 @@ public sealed partial class Game
             (_flashAt, _flashLeft) = (at, FlashSeconds);
             if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} parried");
         }
+        if (_skeletons.PlayerShove != Vector2.Zero)
+        {
+            _player.Shove(_skeletons.PlayerShove, _skeletons.PlayerShove.Length());
+            // (Struck off guard and not striking, the body takes the blow.)
+            if (damage > 0f && !_guarding && !_swordSwing.Active && !ThroughEyes)
+                _cat.Strike([new("Hit_A", 0f, 0.5f, 0.4f)], through: true, replace: true);
+        }
         if (damage > 0f)
         {
             _vitals.Damage(damage);

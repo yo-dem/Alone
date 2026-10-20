@@ -25,18 +25,23 @@ too continuous spam; until then any click restarted the stroke right after its i
 The chain (20 October 2026, the user's wish for more variety): a light stroke that restarts one, or
 is pressed within `ChainGap` 0.6 s of the last one's end (the charge's time not counted; 0.35 s at
 first, and spamming the user saw only two kinds), is the next of `Chain`: the broad horizontal left
-to right (`Melee_1H_Attack_Slice_Horizontal`, 1 s, impact 0.26), the backhand right to left (the
-same clip played back from 0.36 s, where its pass ends on the right, to 0.08 s, its lift on the
-left, in 0.7 s, impact 0.3: the pack has no one-handed cut that way, and mirroring a clip would put
-the sword in the left hand), the thrust (`Stab`, its 1.6 s clip in 0.9 s, impact 0.3), the diagonal
+to right (`Melee_1H_Attack_Slice_Horizontal`, 1 s, impact 0.26), the backhand from high right to
+low left (the user's wish; the same clip played back from 0.36 s, where its pass ends on the
+right, to 0.14 s, in 0.7 s, impact 0.35, bent by `Blow.TurnFrom`/`TurnTo`: the upper arm raised
+-0.9/0.45/-0.3 rad round X/Y/Z and the elbow 1.2 at the start, -0.3/0.15/0.15 and 1.2 at the end,
+eased; found by a search over the rig's bones: the hand from 1.44 high on the right, blade up, to
+0.79 on the left, blade down-left. The pack has no one-handed cut that way, and mirroring a clip
+would put the sword in the left hand), the thrust (`Stab`, its 1.6 s clip in 0.9 s, impact 0.3), the diagonal
 from high (`Slice_Diagonal`, 0.85 s, impact 0.34), and round again; after a pause, or the overhead
 cut, it starts from the first. Through the eyes the thrust goes straight ahead and the backhand
 sweeps the other way.
 
 The guard: holding the right button with the sword, once no stroke plays (`Game._guarding`), the
 left button does nothing, the character walks at `Player.GuardSpeed` 2.2 m/s at most and faces
-where the player looks, and crouches (`SkinnedAnimalRenderer.Crouch`: thighs 0.6 rad ahead, knees
-1.2 back, the hips 0.085 lower, measured so the feet stay on the ground). The right arm holds the
+where the player looks, knees a little bent (`SkinnedAnimalRenderer.Crouch` 0.6 of thighs 0.6 rad
+ahead, knees 1.2 back, the hips 0.085 lower, measured so the feet stay on the ground) and the trunk
+leaned ahead, wary (`Lean` `GuardLean` 0.4 rad: 70% in the spine, 30% in the chest, the head turned
+back up by 75% of it). Crouched upright alone it was "not realistic", the user said. The right arm holds the
 sword level before the chin with the point to the left (the user's wish): the moment `GuardPoseAt`
 0.13 s of the horizontal (its lift, `Carry`/`CarryAt`) with `GuardTurn` added (`CarryTurn`: upper
 arm -1.1 rad round the shoulder's X and 0.3 round Y, elbow 0.8; found by a search over the rig's
@@ -45,7 +50,10 @@ arm cannot reach farther ahead than 0.45, the face's front is at 0.53: so it is 
 not the eyes. The first try (the diagonal's lift at 0.22 s, no crouch) hid the blade behind the
 body. The pack's `Melee_Blocking` raises the left arm, a shield's, and leaves the sword hanging. Through the
 eyes the blade is raised across the view. What it parries is the skeletons' (creatures.md); a
-parried blow throws 14 sparks and the short flash between the two. Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
+parried blow throws 14 sparks and the short flash between the two. Their blows throw the player
+back (`Skeletons.PlayerShove` → `Player.Shove`: a velocity that decays at `ShoveDecay` 7 a second,
+with collisions as walking): `HitShove` 1 m struck (and, off guard and not striking, the body plays
+`Hit_A`), `ParryShove` 0.45 m parried. Rate is 1.2x base, 1.6x for the next stroke after a confirmed skeleton hit (within
 1.25 s, consumed once). Durations: horizontal 0.833/0.625 s, overhead 0.875/0.656 s; impacts at
 0.26/rate and 0.58/rate. The horizontal animation spends 32% of the gesture on its broad blade
 pass (rendering.md). Enemy timings and mining/eating are unchanged. (Tried and replaced on

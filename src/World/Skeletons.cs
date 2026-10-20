@@ -60,6 +60,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // ParryPush); held GuardPatience on end, another goes round behind and strikes there, its blows
     // apart from the attacker's (the one time two come at once). From behind there is no guard.
     public const float GuardCone = 1.2f, GuardPatience = 1.5f, ParryPush = 0.8f;
+    // (Their blows throw the player back too, as the sword throws them: metres.)
+    public const float HitShove = 1f, ParryShove = 0.45f;
     private const float FlankRing = 3.4f, FlankBehind = 0.6f;
 
     /// <summary>One skeleton: what it does, where it is, its wood; and counts of what happened to it, for whoever draws it.</summary>
@@ -114,6 +116,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public float GuardFacing { get; set; }
     /// <summary>How many blows the guard has parried; the one that struck the last.</summary>
     public int Parries { get; private set; }
+    /// <summary>Where and how far their blows this step throw the player (a direction times metres; zero for none).</summary>
+    public Vector2 PlayerShove { get; private set; }
     public Skeleton? LastParried { get; private set; }
 
     public IReadOnlyList<Skeleton> All => _all;
@@ -133,6 +137,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     {
         float damage = 0f;
         var to = new Vector2(player.X, player.Z);
+        PlayerShove = Vector2.Zero;
         _clock += dt;
         _dark = night ? _dark + dt : 0f;
         _touchRest = MathF.Max(0f, _touchRest - dt);
@@ -230,11 +235,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                         s.SwingHit = true;
                         if (distance <= 1.25f && MathF.Abs(player.Y - s.Position.Y) < 1.2f)
                         {
-                            if (Parried(s, to)) Parry(s, to);
+                            var back = to - at;
+                            back = back.LengthSquared() > 1e-6f ? Vector2.Normalize(back) : new Vector2(MathF.Cos(s.Heading), MathF.Sin(s.Heading));
+                            if (Parried(s, to)) { Parry(s, to); PlayerShove += back * ParryShove; }
                             else
                             {
                                 damage += BlowDamage;
                                 s.Touches++;
+                                PlayerShove += back * HitShove;
                             }
                         }
                     }

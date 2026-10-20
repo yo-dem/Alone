@@ -134,6 +134,12 @@ non si ricava dal codice.
   accovacciata e lama orizzontale verso sinistra (davanti al mento: il braccio del modello non arriva
   più avanti del viso); rovescio da destra a sinistra (l'orizzontale riprodotto al contrario), catena di
   quattro (orizzontale, rovescio, affondo, diagonale) e mezzo secondo in più per proseguirla. Da giudicare.
+  Giudizio: **posizione della spada rispetto al viso "perfetta"** (non toccarla); **la postura accovacciata
+  non è realistica: piegato in avanti, guardingo**; **ricevere colpi deve spingere indietro** come accade
+  agli scheletri; **il rovescio parte in alto a destra e finisce in basso a sinistra**; movimenti
+  **realistici e reattivi**. Fatto: busto in avanti di 0,4 rad con la testa che guarda avanti, ginocchia
+  meno piegate; spinta di 1 m a colpo preso (0,45 m se parato) con una reazione del corpo; rovescio
+  diagonale costruito sul passaggio orizzontale al contrario col braccio alzato all'inizio. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
