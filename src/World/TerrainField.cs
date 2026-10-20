@@ -39,10 +39,7 @@ public sealed class TerrainField
     private readonly PerlinNoise _detail;
     private readonly PerlinNoise _lakes;
     private readonly int _seed;
-    private MapGrid _edits = new(2f);
-    public MapGrid Edits => Volatile.Read(ref _edits);
     public AncientWorld? Antiquities { get; set; }
-    public void SetEdits(MapGrid edits) => Volatile.Write(ref _edits, edits);
     /// <summary>
     /// A place levelled for something built on it (a village, 16 October 2026): flat at
     /// <paramref name="Level"/> within <paramref name="Inner"/> metres of (X, Z), meeting the land
@@ -53,16 +50,14 @@ public sealed class TerrainField
     public IReadOnlyList<FlatSite> Sites => Volatile.Read(ref _sites);
     public void SetSites(IEnumerable<FlatSite> sites) => Volatile.Write(ref _sites, sites.ToArray());
 
-    /// <summary>A consistent view for a background build, independent of the next brush dab.</summary>
+    /// <summary>A consistent view for a background build, independent of the next change to the world.</summary>
     public TerrainField Capture() => new(this);
-    public TerrainField CaptureBase() => new(this) { _edits = new MapGrid(2f) };
     private TerrainField(TerrainField source)
     {
         _seed = source._seed;
         _continent = source._continent; _hills = source._hills; _warp = source._warp;
         _dunes = source._dunes; _detail = source._detail; _lakes = source._lakes;
         _lakeCells = source._lakeCells;
-        _edits = source.Edits;
         _sites = source._sites;
         Antiquities = source.Antiquities;
     }
@@ -93,7 +88,7 @@ public sealed class TerrainField
     /// </summary>
     public float SmoothHeight(float x, float z)
     {
-        float h = NaturalHeight(x, z) + Edits.Sample(x, z);
+        float h = NaturalHeight(x, z);
         foreach (var site in Volatile.Read(ref _sites))
         {
             float dx = x - site.X, dz = z - site.Z, d2 = dx * dx + dz * dz;
@@ -104,7 +99,7 @@ public sealed class TerrainField
         return h;
     }
 
-    /// <summary>The procedural surface including temple clearings, before the authored deltas.</summary>
+    /// <summary>The procedural surface, including the clearings of the antiquities.</summary>
     public float NaturalHeight(float x, float z)
     {
         float h = BaseHeight(x, z);

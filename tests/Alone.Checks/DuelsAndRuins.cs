@@ -36,13 +36,9 @@ static partial class Checks
                 Require(site.Trail.Points.Count >= 55 && site.Trail.Points[^1] == site.Center, "il sentiero non raggiunge la radura");
                 foreach (var p in site.Trail.Points)
                     Require(terrain.Height(p.X, p.Y) > TerrainField.WaterLevel + 0.7f, "sentiero in acqua");
-                var paths = new MapPaths(world.FirstTrail, new MapGrid(1f), world);
+                var paths = new MapPaths(world.FirstTrail, world);
                 var midpoint = site.Trail.Points[site.Trail.Points.Count / 2];
-                var erased = new MapEditor(new MapDocument { Seed = seed });
                 Require(paths.NaturalWear(midpoint.X, midpoint.Y) > 0.9f, "il sentiero regionale non colora il terreno");
-                erased.PaintPath(midpoint, new(5f, 0f, 1f), true, paths.NaturalWear);
-                var erasedPaths = new MapPaths(world.FirstTrail, erased.Snapshot.Paths, world);
-                Near(erasedPaths.Wear(midpoint.X, midpoint.Y), 0f, 0.001f, "la gomma ignora i sentieri regionali");
                 Require(paths.ClearTree(site.Center.X + 22f, site.Center.Y) && world.Covers(site.Center.X, site.Center.Y), "alberi o erba dentro il tempio");
                 Require(paths.Verge(site.Center.X + 17f, site.Center.Y) < 0.3f, "erba alta nella radura");
                 Near(terrain.Height(site.Center.X, site.Center.Y), site.Ground.Level, 0.001f, "basamento su terreno non piano");
@@ -53,21 +49,9 @@ static partial class Checks
                     "piattaforma invisibile rimasta nella radura");
                 Require(world.Near(site.Center, 10f).Contains(site), "il tempio non viene caricato quando ci si avvicina");
             }
-            // Concurrent readers share completed immutable regions; editing does not change identity.
+            // Concurrent readers share completed immutable regions.
             var chosen = sites[^1];
             Parallel.For(0, 24, _ => Require(ReferenceEquals(world.In(chosen.X, chosen.Z), chosen), "regione ricreata da un worker"));
-            var before = terrain.Capture();
-            var editor = new MapEditor(new MapDocument { Seed = seed });
-            editor.Sculpt(terrain, chosen.Center, new(5f, 0f, 5f), TerrainBrush.Raise, 1f, 0f);
-            terrain.SetEdits(editor.Snapshot.Terrain);
-            Require(terrain.Height(chosen.Center.X, chosen.Center.Y) > before.Height(chosen.Center.X, chosen.Center.Y) + 1f,
-                "la spianatura procedurale annulla l'editing");
-            Require(world.In(chosen.X, chosen.Z)!.Center == chosen.Center, "l'editing rigenera il tempio");
-            var flatten = new MapEditor(new MapDocument { Seed = seed });
-            terrain.SetEdits(flatten.Snapshot.Terrain);
-            flatten.Sculpt(terrain, chosen.Center, new(8f, 0f, 20f), TerrainBrush.Flatten, 1f, chosen.Ground.Level + 2f);
-            terrain.SetEdits(flatten.Snapshot.Terrain);
-            Near(terrain.Height(chosen.Center.X, chosen.Center.Y), chosen.Ground.Level + 2f, 0.005f, "Spiana ignora la quota visibile della radura");
             Console.WriteLine($"        seme {seed}: {sites.Count} radure senza rovine verificate; primo a {world.First.Center.X:0.0},{world.First.Center.Y:0.0}, quota {world.First.Ground.Level:0.0}");
         }
     }

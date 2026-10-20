@@ -12,16 +12,25 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
 
-  <!-- The game: the host round the shared engine (engine/Alone.Engine.csproj: src/World,
-       src/Rendering, Player, Interaction), which this project does not compile itself. The map
-       editor (editor/) and the headless checks (tests/Alone.Checks) are their own projects. -->
+  <!-- The headless checks are their own project (tests/Alone.Checks), not part of the game. -->
   <ItemGroup>
-    <Compile Remove="tests/**;engine/**;editor/**" />
-    <Compile Remove="src/World/**;src/Rendering/**;src/Player.cs;src/Interaction.cs;src/GpuPreference.cs" />
+    <Compile Remove="tests/**" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="engine/Alone.Engine.csproj" />
+    <PackageReference Include="Silk.NET.Input" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.OpenGL" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Windowing" Version="2.23.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="assets/kenney/cube-pets/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="assets/quaternius/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="assets/kaykit/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Alone.Checks" />
   </ItemGroup>
 
 </Project>

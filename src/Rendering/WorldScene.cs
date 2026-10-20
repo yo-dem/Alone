@@ -5,10 +5,10 @@ using Silk.NET.OpenGL;
 namespace Alone.Rendering;
 
 /// <summary>
-/// The world and its drawing, shared by the game and the map editor: everything built from a
-/// seed and its map (terrain, footpath, trees, grass, stones, blocks, creatures and herds, water,
+/// The world and its drawing: everything built from a
+/// seed (terrain, footpath, trees, grass, stones, blocks, creatures and herds, water,
 /// sky), the shaders and the passes of a frame (<see cref="Render"/>). It knows nothing of the
-/// window, the input or the player: a host (the game, the editor) owns those, updates the parts it
+/// window, the input or the player: the host (the game) owns those, updates the parts it
 /// needs and hands each frame its camera and what it adds to the scene (<see cref="Frame"/>).
 /// </summary>
 public sealed partial class WorldScene : IDisposable
@@ -56,9 +56,8 @@ public sealed partial class WorldScene : IDisposable
     public DayCycle DayCycle { get; } = new();
     public Weather Weather { get; } = new();
 
-    // What is built from the seed and its map (Build), and what changes as it is lived in (BuildState).
+    // What is built from the seed (Build), and what changes as it is lived in (BuildState).
     public int Seed { get; private set; }
-    public MapEditor Map { get; private set; } = null!;
     public TerrainField TerrainField { get; private set; } = null!;
     public Trail Path { get; private set; } = null!; // (the footpath)
     public MapPaths MapPaths { get; private set; } = null!;
@@ -123,28 +122,26 @@ public sealed partial class WorldScene : IDisposable
 
     private Vector2? _spawn; // (FindSpawn, found once a world)
 
-    /// <summary>Where this world's games start unless its map says otherwise: <see cref="FindSpawn"/>, found once.</summary>
+    /// <summary>Where the games of this world start: <see cref="FindSpawn"/>, found once.</summary>
     public Vector2 Spawn => _spawn ??= FindSpawn(TerrainField);
 
     /// <summary>
     /// Builds everything that depends on the shape of the world of <paramref name="seed"/> with its
-    /// <paramref name="map"/> (terrain, footpath, grass, trees, stones, blocks, creatures), dropping
+    /// (terrain, footpath, grass, trees, stones, blocks, creatures), dropping
     /// what was built before; then <see cref="BuildState"/>.
     /// </summary>
-    public void Build(int seed, MapEditor map)
+    public void Build(int seed)
     {
         DisposeWorld();
         Seed = seed;
-        Map = map;
         _spawn = null;
         TerrainField = new TerrainField(seed);
         Antiquities = new AncientWorld(TerrainField, Spawn, seed);
         Path = Antiquities.FirstTrail;
         TerrainField.Antiquities = Antiquities;
-        TerrainField.SetEdits(map.Snapshot.Terrain);
-        MapPaths = new MapPaths(Path, map.Snapshot.Paths, Antiquities);
-        TrailMap = new TrailMap(_gl, Path, map.Snapshot.Paths, Antiquities);
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Map = map.Snapshot, Paths = MapPaths, Excluded = Covered };
+        MapPaths = new MapPaths(Path, Antiquities);
+        TrailMap = new TrailMap(_gl, Path, Antiquities);
+        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = MapPaths, Excluded = Covered };
         Architecture.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
         Terrain = new TerrainRenderer(_gl, TerrainField);
@@ -162,7 +159,6 @@ public sealed partial class WorldScene : IDisposable
     {
         TreeField?.Dispose();
         TreeField = new TreeField(TerrainField, Seed);
-        TreeField.SetMap(Map.Snapshot);
         Blocks = new Blocks(TerrainField);
         Debris = new Debris();
         Fruits = new Fruits();
@@ -172,7 +168,6 @@ public sealed partial class WorldScene : IDisposable
         Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn };
         Rabbits = new Pigs(TerrainField, Ground, Seed, World.Pigs.Rabbit) { TrunkIn = TreeField.TrunkIn };
         Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn };
-        ApplyAnimalGroups();
         Walkers = new Walkers(Ground, Blocks);
 
         // Not a blade of grass on the path (the user's choice); from its edge the meadow starts as
@@ -194,48 +189,6 @@ public sealed partial class WorldScene : IDisposable
     }
 
     private bool Covered(float x, float z) => Antiquities.Covers(x, z);
-
-    /// <summary>The map's animal groups, given to the herds of their kind.</summary>
-    public void ApplyAnimalGroups()
-    {
-        var groups = Map.Snapshot.AnimalGroups.ToArray();
-        Pigs.SetAuthored(groups.Where(g => g.Variant == 0));
-        Chicks.SetAuthored(groups.Where(g => g.Variant == 1));
-        Rabbits.SetAuthored(groups.Where(g => g.Variant == 2));
-    }
-
-    /// <summary>
-    /// After the map changed (an edit, undo or redo): the terrain, the paths, the trees, the stones
-    /// and the herds take it, and what was drawn of the changed areas is rebuilt. Returns the area
-    /// whose ground changed (empty if none).
-    /// </summary>
-    public MapArea ApplyMap()
-    {
-        var previous = StoneField.Map;
-        var terrainArea = previous?.Terrain.Difference(Map.Snapshot.Terrain) ?? MapArea.Empty;
-        var pathArea = previous?.Paths.Difference(Map.Snapshot.Paths) ?? MapArea.Empty;
-        TerrainField.SetEdits(Map.Snapshot.Terrain);
-        MapPaths = new MapPaths(Path, Map.Snapshot.Paths, Antiquities);
-        TreeField.SetMap(Map.Snapshot);
-        StoneField.Map = Map.Snapshot;
-        StoneField.Paths = MapPaths;
-        Stones.MapChanged(previous, Map.Snapshot);
-        if (!terrainArea.IsEmpty)
-        {
-            Terrain.Invalidate(terrainArea);
-            SeaFloor.Invalidate();
-        }
-        var surfaceArea = terrainArea.Union(pathArea);
-        if (!surfaceArea.IsEmpty)
-        {
-            Grass.Invalidate(surfaceArea);
-            TreeField.Invalidate(surfaceArea);
-            Stones.Invalidate(surfaceArea);
-        }
-        if (!pathArea.IsEmpty) TrailMap.SetPaths(MapPaths, pathArea.Expand(2f));
-        ApplyAnimalGroups();
-        return terrainArea;
-    }
 
     /// <summary>Whether the land, the grass and the trees around have been built.</summary>
     public bool Ready => Terrain.Ready && Grass.Ready && TreeField.Ready;

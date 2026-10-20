@@ -1,31 +1,8 @@
 # Rendering: terrain, shaders, sky, light, shadows, post
 
-On `Editor`, free-camera eye/look and a 70° field of view drive the existing passes, with shadows
-centred on the editor camera, no player body/held items/lantern light or grass contact, and no
-ripple stepping. The editor HUD replaces the gameplay HUD. Tree model buffers and terrain maps
-survive mode switches; affected rock cells (plus neighbours) are evicted on map changes. See
-[editor.md](editor.md) for selection bounds and the authoring layer.
-
-Terrain edits invalidate local tiles with a 34 m border for normals/LOD; requests capture immutable
-terrain edits and tile identity/revision, so stale jobs cannot replace newer geometry. Old meshes
-remain visible until replacement. `Hud.Line` draws projected brush rings; `IconRenderer` caches
-existing tree/rock meshes and applies animal node transforms through `uModel` for catalog previews.
-`TrailMap` now follows the camera (1024² over 512 m, 64 m recenter), asynchronously rejecting stale
-revisions and uploading just changed rectangles while painting. It retains texture unit 14;
-palette/material shaders are unchanged. Grass/sea-floor invalidation follows the same edit area.
-
-Placement preview (user request, 16 October 2026): `EditorPreviewRenderer` draws one transient
-plant/rock with the ordinary object shader before water. It reuses the catalog's normalized rock
-vertices or the plant's LOD-1 mesh, baking scale/yaw/tilt and inverse-transpose normals only when
-the template changes, translating it each frame without touching world buffers. Rock tint matches
-`StoneRenderer`. Its one VAO/VBO pair is replaced on template changes and disposed at shutdown;
-no shader/texture unit or shadow caster is added. Animal previews use the existing pet renderer.
-See [editor.md](editor.md) for viewport visibility, wheel controls and persistence boundaries.
-
-
 ## The world scene (`WorldScene`, 16 October 2026)
 
-The world and its passes live in the engine, shared by the game and the map editor: `WorldScene` builds from a seed and its map (`Build`: terrain field, footpath, map paths, stones, terrain, grass, trees, sea floor, ground map, blocks, cubes; `BuildState`: tree field, blocks, fruit, creatures, herds, walkers, as generated), applies map edits (`ApplyMap`), owns the shaders, sky, water, ripples, shadows, post and profiler, and draws a frame (`Render`, `WorldScene.Frame`). A host updates the parts it needs (`UpdateWeather`, `UpdateRenderers`, `UpdateCreatures`, `UpdateRipples`) and hands each frame its camera and what it adds: shadow casters, actors drawn with the object shader after the herds, its own point light (first in the list), a wake in the water, what goes into the scene before the post (the opening's title, which sets `Black`). `PrepareFrame` updates the ground and footpath maps and runs `ALONE_CHECK=groundmap`. The game's `Game.Render.cs` keeps only its camera, the character and tools (behind and through the eyes) and screenshots; `Game` names the scene's parts with read-only properties (`_terrainField => _scene.TerrainField`...). The stones' shadows use the herds' shadow shader (the same object vertex shader with an empty fragment as the character's).
+The world and its passes live in `WorldScene`: it builds from a seed (`Build`: terrain field, footpath, map paths, stones, terrain, grass, trees, sea floor, ground map, blocks, cubes; `BuildState`: tree field, blocks, fruit, creatures, herds, walkers, as generated), owns the shaders, sky, water, ripples, shadows, post and profiler, and draws a frame (`Render`, `WorldScene.Frame`). A host updates the parts it needs (`UpdateWeather`, `UpdateRenderers`, `UpdateCreatures`, `UpdateRipples`) and hands each frame its camera and what it adds: shadow casters, actors drawn with the object shader after the herds, its own point light (first in the list), a wake in the water, what goes into the scene before the post (the opening's title, which sets `Black`). `PrepareFrame` updates the ground and footpath maps and runs `ALONE_CHECK=groundmap`. The game's `Game.Render.cs` keeps only its camera, the character and tools (behind and through the eyes) and screenshots; `Game` names the scene's parts with read-only properties (`_terrainField => _scene.TerrainField`...). The stones' shadows use the herds' shadow shader (the same object vertex shader with an empty fragment as the character's).
 ## Kenney kitten
 
 `KenneyPetRenderer` (one per model: the playable cat, and `animal-pig.glb` for the herds, drawn pose by pose with `DrawAt` and, in the shadow map, with the shader from `BeginShadow`; every animal of the pack shares the clips and the node names, so any of the 24 loads the same way) loads `assets/kenney/cube-pets/animal-cat.glb` and its CC0 colour atlas. The GLB has seven rigid mesh parts with node-transform clips (idle, walk, run and five others), rather than a skinned skeleton. The renderer samples the atlas into vertex colours at load time, blends idle/walk/run on the CPU, and draws the model through the existing lit-object and shadow shaders. Scale is 0.53 world units per model unit. The blocky, rounded silhouette is a prototype stand-in for a more natural cat rig.

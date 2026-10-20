@@ -4,11 +4,6 @@ The most delicate part for performance: measure every change (view and method at
 
 ## Sea floor map
 
-On `Editor`, terrain sculpting invalidates the map even without camera motion. Each worker uses
-a frozen `TerrainField.Capture` and revision; stale results are discarded and the latest surface
-rebuilt. Water remains at the global 14.8 m level: excavated basins/channels fill below it, but
-local/raised water and river currents are outside the current editor. See [editor.md](editor.md).
-
 `SeaFloorMap` (unit 6) holds `TerrainField.SmoothHeight` over 512 m round the camera (256², built on the thread pool when the camera moves 64 m), for the water's depth (swell, shore foam, absorption, milky shallows, bioluminescence offshore) and the terrain's glowing submerged rocks: depths read from the layered tiles would be blocky. (Breaking waves along its depth contours were tried and removed: their lines moving over the surface broke up the mirrored sky.)
 
 ## Water

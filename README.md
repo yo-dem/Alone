@@ -30,42 +30,6 @@ ti colpisce da dietro. Con gli altri attrezzi il destro muove la visuale libera.
 parte un flusso di colpi rapidi e assortiti (orizzontale da sinistra a destra, rovescio dall'alto a
 destra al basso a sinistra, affondo, diagonale dall'alto), mai due uguali di fila.
 
-## Editor di mappa (branch Editor)
-
-L'editor è un programma a parte: `dotnet run --project editor` (oppure `-- --seed N` per il mondo di
-un altro seme, `-- --map file.json` per una mappa precisa). Voli con **WASD** anche col mouse libero e sali con **Spazio**. Tieni il **tasto destro** per guardare e usa **destro + Q/E** per scendere/salire,
-**Shift** per andare più veloce. **Destro + rotellina** cambia la velocità della telecamera,
-indicata in basso; la rotellina usata durante l'editing non la modifica.
-
-Il pannello a sinistra contiene tre schede:
-
-- **Terreno**: solleva, abbassa, spiana e leviga, con raggio, intensità e sfumatura dei bordi.
-  Spiana alla quota del primo clic o a una quota fissa; i preset Bacino e Canale scavano sotto l'acqua.
-- **Oggetti**: alberi, fiori, canne, rocce e gruppi di maialini, pulcini o conigli, con anteprime.
-  Piazza le piante singolarmente o dipingi macchie uniformi/miste, scegliendo quantità e percentuali.
-  Le macchie partono da 8 piante e mantengono spazio anche fra passaggi vicini del pennello.
-  Per gli animali regoli numero e raggio di movimento. La rotellina sulla libreria scorre l'elenco.
-- **Sentieri**: disegna tenendo premuto il sinistro, con larghezza e sfumatura; la gomma cancella
-  anche il sentiero procedurale.
-
-Con **Seleziona / trascina**, clicca un oggetto e trascinalo; **Alt + trascina** cambia la quota.
-Scegliendo un oggetto dalla libreria lo vedi già sotto il mouse nel terreno, prima di piazzarlo:
-**Alt + rotellina** ingrandisce/rimpicciolisce, **Ctrl + rotellina** ruota, **clic** conferma.
-Le stesse combinazioni con la rotellina modificano anche un oggetto già selezionato nella mappa.
-In ogni categoria trovi **Cursore**, per liberare la mano e selezionare, e **Gomma**, per cancellare
-solo quel tipo di oggetti. Regola il raggio e trascina sul terreno; **Ctrl/Cmd+Z** annulla la passata.
-**Esc** annulla il gesto in corso. Puoi anche duplicare, eliminare, ruotare, ridimensionare e scegliere
-la partenza. **Ctrl/Cmd+Z** annulla l'intera pennellata, **Ctrl/Cmd+Y** ripristina, **Ctrl/Cmd+S** salva.
-**Prova / F5** salva la mappa e avvia il gioco in una finestra a parte, nel mondo della mappa e dalla sua
-partenza; la prova non tocca il salvataggio della partita. L'editor resta aperto.
-
-Le mappe vengono salvate automaticamente nella cartella dati dell'applicazione,
-`Alone/maps/mappa-<seme>.json`, separatamente dalla partita. Nel gioco, **Esc → Carica mappa** elenca
-le mappe di quella cartella e avvia una partita nel mondo di quella scelta. Oltre le zone modificate continua il mondo
-procedurale. L'acqua resta alla quota globale di 14,8 m: scavando sotto questa quota compaiono bacini
-e canali; non ci sono ancora laghi sopraelevati o corrente dei fiumi.
-[Documentazione tecnica dell'editor](docs/engine/editor.md).
-
 ---
 
 Un gioco di esplorazione in paesaggi morbidi e sognanti, in C# / .NET 10 con

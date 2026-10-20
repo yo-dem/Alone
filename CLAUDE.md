@@ -14,14 +14,13 @@ Where it is going (survival, creatures of light, ancient wrecks, co-op up to 8) 
 
 ## Projects
 
-`engine/Alone.Engine.csproj` is the shared library: it compiles `src/World/`, `src/Rendering/`, `Player.cs`, `Interaction.cs` and `GpuPreference.cs` in place and carries the assets. `Alone.csproj` (root) is the game, the host round it (`Game*.cs`, `Menu.cs`, `Program.cs`). `editor/Alone.Editor.csproj` is the map editor, its own program round the same engine (see `docs/engine/editor.md`); `tests/Alone.Checks` references the game and the editor. A new engine file goes under `src/World` or `src/Rendering`; a host-only file elsewhere in `src/`.
+`Alone.csproj` (root) is the game: the host round the world (`src/Game*.cs`, `Menu.cs`, `Program.cs`) and the world itself in `src/World/` (simulation, no GL, window or input) and `src/Rendering/` (drawing). `tests/Alone.Checks` references the game. A new file goes under `src/World` or `src/Rendering`.
 
 ## Commands
 
 ```
 dotnet build                               # debug build
 dotnet run -c Release                      # play
-dotnet run --project editor                # the map editor (-- --seed N | --map file.json)
 dotnet run --project tests/Alone.Checks    # headless checks (~6 s); run them before committing
 ALONE_SAVE=none ALONE_CHECK=groundmap dotnet bin/Debug/net10.0/Alone.dll   # GPU ground map vs its C# mirror
 dotnet publish -c Release -r <win-x64|linux-x64|osx-arm64> --self-contained -p:PublishSingleFile=true
@@ -34,11 +33,10 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Area | Code | Read first |
 |---|---|---|
 | Window, update order, input, saving (the game round the world) | `src/Game.cs` | `docs/engine/gameplay.md` |
-| The world built from seed and map, and the frame's passes, glass, lights, uniforms (shared by game and editor) | `Rendering/WorldScene.cs`, `WorldScene.Render.cs` | `docs/engine/rendering.md` |
+| The world built from the seed, and the frame's passes, glass, lights, uniforms | `Rendering/WorldScene.cs`, `WorldScene.Render.cs` | `docs/engine/rendering.md` |
 | The game's camera and what it adds to a frame (character, held tools) | `src/Game.Render.cs` | `rendering.md` |
 | Opening title and HUD | `src/Game.Hud.cs`, `Rendering/TitleCard.cs`, `Rendering/Hud.cs` | `gameplay.md` |
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
-| Map editor, sculpt/patch/path brushes, object library, gestures, isolated playtest | `src/Game.Editor*.cs`, `EditorCamera.cs`, `World/MapEditor.cs`, `MapBrushes.cs`, `MapGrid.cs`, `MapPaths.cs` | `docs/engine/editor.md` |
 | Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar), chips | `src/Interaction.cs`, `World/Fruits.cs`, `World/Debris.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU; `ALONE_FOX=1` for the fox tried before) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
@@ -70,7 +68,7 @@ Render (`Game.OnRender` asks `WorldScene.Render` with a `WorldScene.Frame`: came
 
 - **C# mirrors of GLSL must stay in sync**: `GroundMaterials` ↔ `Materials` in `TerrainShaders` (biomes, temperature, grass colour and its integer hashes, rock/sand, shore damp); the grass retention and LOD distances in `GrassRenderer` ↔ `GrassVertex`; the swell's height in `WaterSwell` ↔ `WaterRenderer.SwellHeight` (the swimmer rides it). After touching the first pair run `ALONE_CHECK=groundmap`.
 - **Texture units are shared between passes**: 0 shadow map, 2 cloud noise, 3 and 4 the water's colour and depth snapshot, 5 clouds, 6 sea floor, 7 indoor map, 8 ground map, 9 sky layers, 10 ripples, 11 ground hay, 12 block pictures, 14 path wear; 13 and 15 are free since temples/village were removed. A new texture takes a new unit (two on one unit has already caused bugs twice).
-- **Procedural architecture is inactive**: `AncientWorld` generates trails and empty clearings, with no temple pieces or platforms. `Structures`/`StructureRenderer` and the village helpers remain reusable; map edits still apply over procedural terrain.
+- **Procedural architecture is inactive**: `AncientWorld` generates trails and empty clearings, with no temple pieces or platforms. `Structures`/`StructureRenderer` and the village helpers remain reusable; 
 - **Simulation knows nothing of drawing or devices**: `Interaction`, `Menu`, `Vitals`, `Fruits`, and everything in `World/` take no GL, window, keyboard or mouse; world changes go through `Blocks`, `TreeField`, `Debris`, `Fruits` (what the save records, and one day the network's messages). No game state in renderers.
 - **Deterministic generation**: anything placed in the world comes from the seed and the position, with the project's own hashes and noises (never `HashCode` or an unseeded `Random`); only the player's changes are stored.
 - `System.Numerics` matrices are row-vector and uploaded untransposed: the combined matrix is `view * projection`, shaders compute `uViewProj * vec4(pos, 1)`. Projections map depth to [0, 1] in NDC (`ShadowMap.DepthBias` accounts for it).

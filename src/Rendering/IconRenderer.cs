@@ -21,17 +21,16 @@ public sealed unsafe class IconRenderer : IDisposable
         layout(location = 2) in vec3 aColor;
         layout(location = 3) in float aEmissive;
         uniform mat4 uTransform; // model to screen
-        uniform mat4 uModel;
         uniform mat4 uTurn;      // the model's rotation, for the normals (in screen space, y down)
         out vec3 vNormal;
         out vec3 vColor;
         out float vEmissive;
         void main()
         {
-            vNormal = mat3(uTurn) * mat3(uModel) * aNormal;
+            vNormal = mat3(uTurn) * aNormal;
             vColor = aColor;
             vEmissive = aEmissive;
-            gl_Position = uTransform * uModel * vec4(aPos, 1.0);
+            gl_Position = uTransform * vec4(aPos, 1.0);
         }
         """;
 
@@ -62,7 +61,6 @@ public sealed unsafe class IconRenderer : IDisposable
     private readonly Shader _shader;
     private readonly (uint Vao, uint Vbo, int Count)[] _models;
     private readonly (uint Vao, uint Vbo, int Count)?[] _glass; // see-through parts (ItemMeshes.GlassOf)
-    private readonly Dictionary<(MapObjectKind Kind, int Variant), (uint Vao, uint Vbo, int Count, Vector3 Low, Vector3 High)> _mapModels = new();
 
     public IconRenderer(GL gl)
     {
@@ -82,7 +80,6 @@ public sealed unsafe class IconRenderer : IDisposable
         _gl.Enable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace); // the screen's y points down: faces come out mirrored
         _shader.Use();
-        _shader.Set("uModel", Matrix4x4.Identity);
         _screen = Matrix4x4.CreateOrthographicOffCenter(0, width, height, 0, -1000, 1000);
     }
 
@@ -132,44 +129,6 @@ public sealed unsafe class IconRenderer : IDisposable
 
     public void End() => _gl.Enable(EnableCap.CullFace);
 
-    public void DrawMapObject(MapObjectKind kind, int variant, List<float>? stoneVertices, float x, float y, float size)
-    {
-        if (!_mapModels.TryGetValue((kind, variant), out var model))
-        {
-            var vertices = new List<float>();
-            if (kind == MapObjectKind.Tree)
-            {
-                var tree = TreeModels.Build(variant, 1);
-                for (int i = 0; i < tree.Length; i += TreeModels.FloatsPerVertex)
-                    for (int k = 0; k < FloatsPerVertex; k++) vertices.Add(tree[i + k]);
-            }
-            else vertices.AddRange(stoneVertices!);
-            Vector3 low = new(float.MaxValue), high = new(float.MinValue);
-            for (int i = 0; i < vertices.Count; i += FloatsPerVertex)
-            {
-                var p = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
-                low = Vector3.Min(low, p); high = Vector3.Max(high, p);
-            }
-            var mesh = Upload(vertices);
-            _mapModels[(kind, variant)] = model = (mesh.Item1, mesh.Item2, mesh.Item3, low, high);
-        }
-        float fit = size / MathF.Max(0.01f, MathF.Max(model.High.Y - model.Low.Y, MathF.Max(model.High.X - model.Low.X, model.High.Z - model.Low.Z)));
-        var turn = Matrix4x4.CreateRotationY(0.7f) * Matrix4x4.CreateRotationX(0.18f);
-        _shader.Set("uModel", Matrix4x4.Identity);
-        _shader.Set("uTransform", Matrix4x4.CreateTranslation(-(model.Low + model.High) / 2f) * turn * Matrix4x4.CreateScale(fit, -fit, fit) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
-        _shader.Set("uTurn", turn); _shader.Set("uGlass", 0f);
-        _gl.BindVertexArray(model.Vao); _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)model.Count);
-    }
-
-    public void DrawAnimal(KenneyPetRenderer model, float x, float y, float size)
-    {
-        var turn = Matrix4x4.CreateRotationY(0.6f) * Matrix4x4.CreateRotationX(0.25f);
-        _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size * 0.35f, -size * 0.35f, size * 0.35f) * Matrix4x4.CreateTranslation(x, y + size * 0.25f, 0) * _screen);
-        _shader.Set("uTurn", turn); _shader.Set("uGlass", 0f);
-        model.DrawAt(_shader, Vector3.Zero, 0f, 1f, 0f, 0f, 0f, 0f, 0f);
-        _shader.Set("uModel", Matrix4x4.Identity);
-    }
-
     private (uint, uint, int) Upload(List<float> vertices)
     {
         uint vao = _gl.GenVertexArray(), vbo = _gl.GenBuffer();
@@ -196,7 +155,6 @@ public sealed unsafe class IconRenderer : IDisposable
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);
         }
-        foreach (var mesh in _mapModels.Values) { _gl.DeleteBuffer(mesh.Vbo); _gl.DeleteVertexArray(mesh.Vao); }
         _shader.Dispose();
     }
 }

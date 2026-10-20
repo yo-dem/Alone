@@ -10,7 +10,7 @@ public sealed partial class WorldScene
     /// <summary>
     /// What a host asks of a frame: the camera, the clock, and what it adds to the scene (all
     /// optional): the casters of its own shadows, the things it draws with the object shader (the
-    /// character, what it holds, an editor's preview), a light of its own, what it draws into the
+    /// character, what it holds), a light of its own, what it draws into the
     /// scene before the post-processing (the opening's title), who walks through the grass and the
     /// plants and what pushes the water.
     /// </summary>
@@ -21,9 +21,9 @@ public sealed partial class WorldScene
         public float FieldOfView;
         public int Width, Height;
         public double Time, DeltaTime;
-        /// <summary>Whether the small waves move this frame (not in a paused menu, nor in the editor).</summary>
+        /// <summary>Whether the small waves move this frame (not in a paused menu).</summary>
         public bool Ripples = true;
-        /// <summary>Where the shadow map is centred (the player, or the editor's camera).</summary>
+        /// <summary>Where the shadow map is centred (the player).</summary>
         public Vector3 ShadowCenter;
         /// <summary>Who walks through the grass and bends the plants (far away: nobody).</summary>
         public Vector3 Walker = new(1e8f);
@@ -252,7 +252,7 @@ public sealed partial class WorldScene
         ChickenRenderer.Draw(ChickenShader);
 
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each; then what the
-        // host draws (the character and what it holds, an editor's preview), with the same lighting.
+        // host draws (the character and what it holds), with the same lighting.
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uGlass", 0f);
         ObjectShader.Set("uSnowless", 0f);

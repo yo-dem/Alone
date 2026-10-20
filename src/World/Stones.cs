@@ -21,8 +21,6 @@ public sealed class Stones
     private readonly TerrainField _terrain;
     private readonly Trail? _trail;
     private readonly int _seed, _variants;
-    private readonly MapGrid _initialHeights;
-    public MapSnapshot? Map { get; set; }
     public MapPaths? Paths { get; set; }
     /// <summary>Where no natural stone lies (under a building: Village.Covers).</summary>
     public Func<float, float, bool>? Excluded { get; set; }
@@ -34,7 +32,6 @@ public sealed class Stones
         _trail = trail;
         _seed = seed;
         _variants = variants;
-        _initialHeights = terrain.Edits;
         if (trail is null) return;
         // The stones in the path's border: candidates every BorderEvery metres along it on each
         // side, anywhere across the border, kept as the border is thick (fewer and fewer outward).
@@ -98,11 +95,10 @@ public sealed class Stones
                 if (Place(at, size, R(k + 4), R(k + 5), R(k + 6), R(k + 2)) is { } stone) stones.Add(stone);
             }
         }
-        if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge.Select(s => s with
-        { At = s.At + Vector3.UnitY * (_terrain.Edits.Sample(s.At.X, s.At.Z) - _initialHeights.Sample(s.At.X, s.At.Z)) }));
+        if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
         if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
         if (Excluded is { } excluded) stones.RemoveAll(s => excluded(s.At.X, s.At.Z));
-        return Map?.StonesIn(x, z, stones) ?? stones;
+        return stones;
     }
 
     // A stone about `size` metres across at `at`, flattened and tilted a little, sunk more on a slope.

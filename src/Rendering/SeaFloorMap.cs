@@ -23,9 +23,6 @@ public sealed unsafe class SeaFloorMap : IDisposable
     private Vector2 _origin = new(float.NaN);   // world xz of the texture's corner, once uploaded
     private Vector2 _building = new(float.NaN); // corner of the map being built
     private Task<float[]>? _task;
-    private int _revision, _buildingRevision;
-    private bool _invalid;
-    public void Invalidate() { _revision++; _invalid = true; }
 
     public SeaFloorMap(GL gl, TerrainField terrain)
     {
@@ -48,30 +45,24 @@ public sealed unsafe class SeaFloorMap : IDisposable
         if (_task is { IsCompleted: true } done)
         {
             var heights = done.Result;
-            if (_buildingRevision == _revision)
-            {
-                _gl.BindTexture(TextureTarget.Texture2D, _texture);
-                fixed (float* p = heights)
-                    _gl.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, Resolution, Resolution, PixelFormat.Red, PixelType.Float, p);
-                _origin = _building;
-            }
+            _gl.BindTexture(TextureTarget.Texture2D, _texture);
+            fixed (float* p = heights)
+                _gl.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, Resolution, Resolution, PixelFormat.Red, PixelType.Float, p);
+            _origin = _building;
             _task = null;
         }
         if (_task is not null) return;
 
         var corner = new Vector2(MathF.Round(camera.X / Recenter) * Recenter, MathF.Round(camera.Z / Recenter) * Recenter) - new Vector2(Extent / 2);
-        if (corner == _origin && !_invalid) return;
+        if (corner == _origin) return;
         _building = corner;
-        _buildingRevision = _revision;
-        _invalid = false;
-        var field = _terrain.Capture();
         _task = Task.Run(() =>
         {
             var heights = new float[Resolution * Resolution];
             float step = Extent / Resolution;
             for (int j = 0; j < Resolution; j++)
             for (int i = 0; i < Resolution; i++)
-                heights[j * Resolution + i] = field.SmoothHeight(corner.X + (i + 0.5f) * step, corner.Y + (j + 0.5f) * step);
+                heights[j * Resolution + i] = _terrain.SmoothHeight(corner.X + (i + 0.5f) * step, corner.Y + (j + 0.5f) * step);
             return heights;
         });
     }

@@ -24,7 +24,7 @@ public sealed partial class Game : IDisposable
     private GL _gl = null!;
     private IInputContext _input = null!;
     private IKeyboard _keyboard = null!;
-    // The world and its drawing (WorldScene, shared with the map editor); the names below are its
+    // The world and its drawing (WorldScene); the names below are its
     // parts, as the game has always called them.
     private WorldScene _scene = null!;
     private TerrainField _terrainField => _scene.TerrainField;
@@ -46,7 +46,6 @@ public sealed partial class Game : IDisposable
     private GpuProfiler _profiler => _scene.Profiler;
     private DayCycle _dayCycle => _scene.DayCycle;
     private Weather _weather => _scene.Weather;
-    private MapEditor _map => _scene.Map;
     private SkinnedAnimalRenderer _cat = null!;
     // What the character carries, the sword's model, and the view: from behind or through its eyes.
     private readonly Carried _carried = new();
@@ -242,19 +241,12 @@ public sealed partial class Game : IDisposable
     private string[] _info = [];
     private string _clock = "";
 
-    // A map tried from the map editor (--map file.json, its "Prova"): the game starts in that map's
-    // world, from its seed and spawn, and writes nothing of the player's save (a disposable run).
-    private readonly string? _mapFile;
-    private bool MapTest => _mapFile is not null;
-
-    public Game(string[]? args = null)
+    public Game()
     {
-        int at = Array.IndexOf(args ?? [], "--map");
-        if (at >= 0 && at + 1 < args!.Length) _mapFile = Path.GetFullPath(args[at + 1]);
         var options = WindowOptions.Default with
         {
             Size = WindowedSize,
-            Title = _mapFile is null ? "Alone" : "Alone (prova della mappa)",
+            Title = "Alone",
             VSync = Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1",
             // 3.3 core + forward compatible also runs on macOS (which caps at 4.1).
             API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(3, 3)),
@@ -291,8 +283,7 @@ public sealed partial class Game : IDisposable
         _hud = new Hud(_gl);
         _icons = new IconRenderer(_gl);
         // The saved game: the health now, each world's changes as it is built.
-        if (MapTest) _save = new SaveData { Seed = LoadMap(0).Seed, Options = { SaveWorld = false } };
-        else if (SaveGame.Load() is { } save) _save = save;
+        if (SaveGame.Load() is { } save) _save = save;
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Carried);
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
@@ -461,8 +452,6 @@ public sealed partial class Game : IDisposable
             _player.Position = new Vector3(temple.Center.X, _terrainField.Height(temple.Center.X, temple.Center.Y - 13f), temple.Center.Y - 13f);
             _player.Yaw = MathF.PI / 2f; _player.Pitch = -0.12f;
         }
-        if (SpawnAt is null && _map.Snapshot.Spawn is { } authoredSpawn)
-            _player.Position = authoredSpawn with { Y = _terrainField.Height(authoredSpawn.X, authoredSpawn.Z) };
         _player.Velocity = Vector3.Zero;
         _catHeading = _player.Yaw;
         _player.Flying = SpawnHeight > 0f && !afterDeath;
@@ -536,35 +525,15 @@ public sealed partial class Game : IDisposable
     }
 
     /// <summary>
-    /// Builds the world of the saved seed with its map (WorldScene.Build), then what the game adds:
+    /// Builds the world of the saved seed (WorldScene.Build), then what the game adds:
     /// the hands that eat and break, and the player's changes to that world.
     /// </summary>
     private void BuildWorld()
     {
-        _scene.Build(_save.Seed, LoadMap(_save.Seed));
+        _scene.Build(_save.Seed);
         _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals);
         BuildSkeletons();
         LoadWorldState();
-    }
-
-    /// <summary>
-    /// The map of the world of <paramref name="seed"/> (what the map editor authored over it), or
-    /// none if it cannot be read (reported; the world is then as generated).
-    /// </summary>
-    private MapEditor LoadMap(int seed)
-    {
-        try
-        {
-            if (_mapFile is not null) return MapStorage.LoadFile(_mapFile);
-            // The map chosen with Carica mappa (if it is still there and of this world), or the seed's own.
-            if (_save.MapFile is { } chosen && File.Exists(chosen) && MapStorage.LoadFile(chosen) is { } map && map.Seed == seed) return map;
-            return MapStorage.Load(seed, MapStorage.PathFor(seed));
-        }
-        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
-        {
-            Console.Error.WriteLine($"Mappa non caricata: {e.Message}");
-            return new MapEditor(new MapDocument { Seed = seed });
-        }
     }
 
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>
@@ -637,7 +606,6 @@ public sealed partial class Game : IDisposable
     /// <summary>Writes the health and the world's changes to the save file.</summary>
     private void SaveState()
     {
-        if (MapTest) return; // (trying a map: nothing is kept)
         _save.Vitals = _vitals.Save();
         _save.Carried = _carried.Save();
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
@@ -1167,13 +1135,9 @@ public sealed partial class Game : IDisposable
 
     private void OpenMenu()
     {
-        _mapFiles = MapStorage.All();
-        _menu.Maps = _mapFiles.Select(Path.GetFileNameWithoutExtension).Select(name => name ?? "").ToList();
         _menu.Show();
         SetMouseCaptured(false);
     }
-
-    private IReadOnlyList<string> _mapFiles = []; // (the maps listed in the menu, Carica mappa)
 
     /// <summary>What a choice in the menu does to the game.</summary>
     private void MenuDo(MenuAction action)
@@ -1189,7 +1153,7 @@ public sealed partial class Game : IDisposable
             case MenuAction.ToggleVSync:
                 _window.VSync = !_window.VSync;
                 _save.Options.VSync = _window.VSync;
-                if (!MapTest) SaveGame.Write(_save);
+                SaveGame.Write(_save);
                 break;
             case MenuAction.ToggleFullscreen:
                 SetFullscreen(_window.WindowState != WindowState.Fullscreen); // not saved: the game starts windowed (for now, debugging)
@@ -1201,16 +1165,6 @@ public sealed partial class Game : IDisposable
                 break;
             case MenuAction.NewGame:
                 StartNewGame(_menu.Seed);
-                break;
-            case MenuAction.LoadMap:
-                // A new game in the world of the map chosen, from its seed and spawn.
-                string file = _mapFiles[_menu.MapIndex];
-                try { StartNewGame(MapStorage.LoadFile(file).Seed, file); }
-                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
-                {
-                    Toast("Mappa illeggibile: " + Path.GetFileName(file), new Vector4(1f, 0.5f, 0.5f, 1f));
-                    SetMouseCaptured(true);
-                }
                 break;
         }
     }
@@ -1225,10 +1179,9 @@ public sealed partial class Game : IDisposable
     /// anew with nothing of the old world's changes (the health is reset), the player starts
     /// over in a prairie, and the opening plays again over the building.
     /// </summary>
-    private void StartNewGame(int seed, string? mapFile = null)
+    private void StartNewGame(int seed)
     {
         _save.Seed = seed;
-        _save.MapFile = mapFile;
         _save.World = null;
         _vitals.Reset();
         _carried.Load(null);
@@ -1284,7 +1237,7 @@ public sealed partial class Game : IDisposable
         string hint = _menu.Open
             ? (_menu.InputActive ? "" : " | clicca per usare il menu")
             : (_mouseCaptured ? "" : " | clicca per giocare");
-        _window.Title = $"Alone{(MapTest ? " (prova della mappa)" : "")} | {string.Join(" | ", _info)} | {_clock}{hint}";
+        _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
         if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | maiali {_pigs.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;

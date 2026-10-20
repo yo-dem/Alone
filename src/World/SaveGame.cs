@@ -9,8 +9,6 @@ public sealed class SaveData
     public const int DefaultSeed = 1337;
     /// <summary>The seed of the world being played.</summary>
     public int Seed { get; set; } = DefaultSeed;
-    /// <summary>The map the world is played with (Carica mappa); null: the map of the seed in Alone/maps, if there is one.</summary>
-    public string? MapFile { get; set; }
     public GameOptions Options { get; set; } = new();
     /// <summary>The player's health (null: a fresh start at full health).</summary>
     public VitalsSave? Vitals { get; set; }

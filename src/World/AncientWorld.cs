@@ -20,7 +20,7 @@ public sealed class AncientWorld
 
     public AncientWorld(TerrainField land, Vector2 spawn, int seed)
     {
-        _land = land.CaptureBase(); _seed = seed;
+        _land = land.Capture(); _seed = seed;
         var first = Trail.Lay(_land, spawn + new Vector2(4f, 0f), 0f, seed);
         First = Destination(first, int.MinValue, int.MinValue, seed);
         FirstTrail = First?.Trail ?? first;

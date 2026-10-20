@@ -8,17 +8,6 @@ natural trees stay 33 m from a temple centre, plants/grass stay off the 13.5 m f
 and surrounding meadow height rises smoothly from 18% to full height over 16–28 m.
 Authored objects are still explicit placements. The former village exclusion is inactive.
 
-On `Editor`, terrain/path brushes invalidate affected grass sectors through the existing revision
-queue. `TreeField` keeps base-terrain natural arrays, reanchors/filter habitats on composition,
-then applies authored plants; this preserves seeded XZ identities across sculpting. Tree jobs
-carry cell revisions, reject obsolete arrivals and stop accepting batches after disposal.
-`TreeModels.NameOf` covers every plant for the editor's mesh-preview library and mixed patches;
-manual placement does not restore removed luminous flowers to procedural generation.
-See [editor.md](editor.md) for brushes, percentages and persistence.
-`TreeField.InArea` queries loaded instances by horizontal roots for category erasers, including
-floating lotus and deliberately raised plants. It leaves the existing 3D `Near` query unchanged.
-Erased procedural plants are hidden in the authored layer rather than gathered in player state.
-
 ## Grass (`GrassRenderer`)
 
 8 m sectors within `Radius` (70 m), built on the thread pool at below-normal priority, with at most four completed jobs handled per frame. Each sector has an identity and revision: changes arriving during a job schedule its latest revision when that job finishes; obsolete results and results from evicted/recreated sectors are rejected before GL upload. Disposal stops new jobs. Grass receives precise `Blocks.GrassChanged` column events (including neighbouring clumps at sector edges); trees retain grouped 32 m `GroundChanged` events. Workers read the world's copy-on-write grass state; GL upload and disposal stay on the main thread.
@@ -30,12 +19,6 @@ Two complementary species are added without replacing or consuming the random st
 `GrassVertex` makes thin, broad and arching leaves with the same 7/5/3-vertex strip. Extra rows collapse continuously over 10-16 m and 26-34 m before the CPU switches topology at 16/34 m; keep these distances in sync. Sorted tuft keys still let `Draw` send only the surviving prefix, using the same retention formula in C# and GLSL. Tufts shrink over a small key interval before removal, and height/width decrease over the last 12% of the 70 m radius using ordered `smoothstep` bounds. Wind retains the shared spatial gusts, with individual flexibility and height responses. Each sector receives only touching actors: player plus up to four chickens, with radial displacement and a vertical contact check (no permanent trampling, no collision or gameplay changes). Conservative culling bounds include wind and contact displacement. Near-to-far drawing, double-sided opaque leaves, cheap lighting, sky/fog at vertices, receiving shadows without casting them, and terrain early-depth rejection remain.
 
 ## Trees
-
-On `Editor`, `TreeField.SetMap` recomposes only cells touched by the old/new authored layer,
-retaining immutable natural arrays separately from composed arrays; pending worker results use
-the latest layer on arrival. Both caches are evicted together. `TreeRenderer.Invalidate` forces
-a resort when a disposable playtest replaces the tree field without rebuilding model meshes.
-Names for all tree styles and decorations come from `TreeModels.NameOf`. See [editor.md](editor.md).
 
 `TreeField` (src/World) places trees per 32 m cell on the thread pool, within `Radius` (950 m): thick where a forest noise is above `WoodsThreshold` (by biome, see The world and its biomes; 8 to ~20 canopy trees per cell plus half as many shrubs and saplings as undergrowth), the odd lone tree elsewhere (`LoneTrees`, by biome), small dry shrubs in the desert, only on gentle ground above the sand and never in tall grass meadows; the biome picks the family (`Canopy`, `Undergrowth`), and within it each grove (Voronoi regions around points jittered on an 80 m grid, `GroveSpecies`) is dominated by one species, with `OtherSpeciesChance` of another. `ResolveCollision` pushes the player out of trunks. `TreeModels` builds 16 procedural styles (incl. a 15 m giant, a weeping willow, a tiered pine, a sapling, a shrub, and three bare dry ones for the deserts: `Bare` styles have no foliage, their branches forking twice into twigs via `AddTwigs`, and far away keep only the thicker branches) (tapering curved trunk, branches, crowns of noise-displaced ellipsoid blobs; two with glowing orbs) at 4 levels of detail from the same random structure, the last one a single-ellipsoid silhouette (a plain 20-triangle icosahedron crown: beyond 380 m there are ~10k trees). Palms are built likewise; from level 2 their fronds are flat, and the last level is a silhouette (three-sided trunk in three pieces, six fronds of two steps: ~200 vertices instead of ~800). Reeds vanish past 220 m (`MaxDistance`). This took the trees from 5.6 to ~3 M vertices a frame and ~1.8 to ~1.2 ms (classic spawn, RTX 2060); what is left is mostly levels 0–1, which also cast shadows. Vertex layout: position, normal, colour, emissive, sway (0 at the trunk foot, 1 on leaves). `TreeRenderer` draws one instanced batch per variant and level (instances: position, yaw, scale), re-sorting into levels when the tree set changes or the camera moves 8 m, on the thread pool from `TreeField.Snapshot` (the cells' arrays are only ever replaced; the sort took ~2–7 ms on the main thread, a hitch every few metres), the buffers uploaded once it is done; each batch's instances are grouped into the near ones (40 m) and 16 direction slices, and `Draw` skips the slices out of view (runs of visible slices are drawn by pointing the instance attributes at their first instance, GL 3.3 having no base instance); levels 0–1 (within 170 m) also cast shadows through the shadow map's instanced path (`SetInstanced`).
 

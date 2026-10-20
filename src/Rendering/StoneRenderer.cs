@@ -20,23 +20,6 @@ public sealed unsafe class StoneRenderer : IDisposable
     private const int BuildsPerFrame = 4;
 
     public static int VariantCount => Models.Length;
-    public bool Loaded(int x, int z) => _cells.ContainsKey((x, z));
-    public List<float> IconVertices(int variant) => _models[variant];
-    public void Invalidate(MapArea area)
-    {
-        foreach (var key in area.Expand(Stones.CellSize).Cells(Stones.CellSize))
-            if (_cells.Remove(key, out var cell)) Delete(cell);
-    }
-
-    /// <summary>Only the cells touched by either map need a new mesh. Natural clusters can cross a cell edge.</summary>
-    public void MapChanged(MapSnapshot? previous, MapSnapshot next)
-    {
-        var touched = next.TouchedCells(MapObjectKind.Stone).Concat(previous?.TouchedCells(MapObjectKind.Stone) ?? []).Distinct();
-        foreach (var key in touched)
-        for (int dz = -1; dz <= 1; dz++)
-        for (int dx = -1; dx <= 1; dx++)
-            if (_cells.Remove((key.X + dx, key.Z + dz), out var cell)) Delete(cell);
-    }
 
     private readonly GL _gl;
     private readonly Stones _stones;

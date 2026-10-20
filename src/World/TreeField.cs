@@ -57,50 +57,11 @@ public sealed class TreeField : IDisposable
     private readonly PerlinNoise _forest;
     private readonly int _seed;
     private readonly Dictionary<(int X, int Z), TreeInstance[]> _cells = new();
-    private readonly Dictionary<(int X, int Z), TreeInstance[]> _naturalCells = new();
-    private MapSnapshot? _map;
-
-    /// <summary>Recomposes affected loaded cells; pending workers are composed on arrival with the latest map.</summary>
-    public void SetMap(MapSnapshot map)
-    {
-        var touched = map.TouchedCells(MapObjectKind.Tree).Concat(_map?.TouchedCells(MapObjectKind.Tree) ?? []).Distinct();
-        _map = map;
-        foreach (var key in touched)
-            if (_naturalCells.TryGetValue(key, out var natural)) _cells[key] = Compose(key, natural);
-        Version++;
-    }
-
-    private TreeInstance[] Compose((int X, int Z) key, TreeInstance[] natural)
-    {
-        var edits = _terrain.Edits;
-        var area = new MapArea(new Vector2(key.X, key.Z) * CellSize, new Vector2(key.X + 1, key.Z + 1) * CellSize);
-        if (edits.Intersects(area.Expand(2f)))
-        {
-            // Keep procedural identities independent of terrain eligibility/random draw order.
-            // Only their roots and habitat follow the edited surface; authored roots are already stored there.
-            natural = natural.Where(t => !edits.HasSample(t.Position.X, t.Position.Z) || MapCatalog.CanPlace(_terrain, t.Variant, new(t.Position.X, t.Position.Z)))
-                .Select(t => TreeModels.Floats(t.Variant) ? t : t with { Position = t.Position + Vector3.UnitY * edits.Sample(t.Position.X, t.Position.Z) }).ToArray();
-        }
-        var trees = _map?.Trees(key.X, key.Z, natural) ?? natural;
-        return _gathered.IsEmpty ? trees : trees.Where(t => !_gathered.ContainsKey(t.Position)).ToArray();
-    }
     private readonly HashSet<(int X, int Z)> _pending = new();
-    private readonly HashSet<(int X, int Z)> _invalid = new();
-    private readonly Dictionary<(int X, int Z), int> _revisions = new();
-    private readonly ConcurrentQueue<((int X, int Z) Key, int Revision, TreeInstance[] Trees)> _done = new();
+    private readonly ConcurrentQueue<((int X, int Z) Key, TreeInstance[] Trees)> _done = new();
     private readonly List<(int X, int Z)> _batch = new();
     private readonly List<(int X, int Z)> _toDrop = new();
     private volatile bool _disposed;
-
-    public void Invalidate(MapArea area)
-    {
-        foreach (var key in area.Expand(2f).Cells(CellSize))
-        {
-            if (!_cells.ContainsKey(key) && !_pending.Contains(key)) continue;
-            _revisions[key] = _revisions.GetValueOrDefault(key) + 1;
-            _invalid.Add(key);
-        }
-    }
 
     public int Version { get; private set; }
 
@@ -114,7 +75,7 @@ public sealed class TreeField : IDisposable
         int z0 = (int)MathF.Floor((center.Z - radius) / CellSize), z1 = (int)MathF.Floor((center.Z + radius) / CellSize);
         for (int cz = z0; cz <= z1; cz++)
         for (int cx = x0; cx <= x1; cx++)
-            if (!_cells.ContainsKey((cx, cz)) || _invalid.Contains((cx, cz)) || _pending.Contains((cx, cz))) return false;
+            if (!_cells.ContainsKey((cx, cz))) return false;
         return true;
     }
 
@@ -136,7 +97,7 @@ public sealed class TreeField : IDisposable
     }
 
     /// <summary>Whether every cell around the player has been generated (none waiting on the thread pool).</summary>
-    public bool Ready => _cells.Count > 0 && _pending.Count == 0 && _invalid.Count == 0;
+    public bool Ready => _cells.Count > 0 && _pending.Count == 0;
 
     public IEnumerable<TreeInstance> All => _cells.Values.SelectMany(c => c);
 
@@ -204,9 +165,8 @@ public sealed class TreeField : IDisposable
         for (int cx = pcx - ring; cx <= pcx + ring; cx++)
         {
             if (Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) != ring) continue;
-            if (_cells.ContainsKey((cx, cz)) && !_invalid.Contains((cx, cz)) || _pending.Contains((cx, cz)) || CellDistance(player, cx, cz) > Radius) continue;
+            if (_cells.ContainsKey((cx, cz)) || _pending.Contains((cx, cz)) || CellDistance(player, cx, cz) > Radius) continue;
             _pending.Add((cx, cz));
-            _invalid.Remove((cx, cz));
             _batch.Add((cx, cz));
             if (_batch.Count == CellsPerTask) Dispatch();
         }
@@ -222,21 +182,15 @@ public sealed class TreeField : IDisposable
         while (_done.TryDequeue(out var result))
         {
             _pending.Remove(result.Key);
-            if (result.Revision != _revisions.GetValueOrDefault(result.Key)) { _invalid.Add(result.Key); continue; }
-            _naturalCells[result.Key] = result.Trees;
-            _cells[result.Key] = Compose(result.Key, result.Trees);
-            if (_cells[result.Key].Length > 0) Version++;
+            _cells[result.Key] = result.Trees;
+            if (result.Trees.Length > 0) Version++;
         }
 
         _toDrop.Clear();
         foreach (var key in _cells.Keys)
             if (CellDistance(player, key.X, key.Z) > Radius + 2 * CellSize) _toDrop.Add(key);
         foreach (var key in _toDrop)
-        {
-            _naturalCells.Remove(key);
-            _invalid.Remove(key);
             if (_cells.Remove(key, out var trees) && trees.Length > 0) Version++;
-        }
     }
 
     /// <summary>Regenerates the cell around (x, z) at once, if it is loaded (after a change there).</summary>
@@ -244,10 +198,7 @@ public sealed class TreeField : IDisposable
     {
         var key = ((int)MathF.Floor(x / CellSize), (int)MathF.Floor(z / CellSize));
         if (!_cells.ContainsKey(key)) return;
-        _revisions[key] = _revisions.GetValueOrDefault(key) + 1;
-        var generator = new TreeField(_terrain.CaptureBase(), _seed) { Covered = Covered, Cleared = Cleared };
-        _naturalCells[key] = generator.Generate(key.Item1, key.Item2);
-        _cells[key] = Compose(key, _naturalCells[key]);
+        _cells[key] = Generate(key.Item1, key.Item2);
         Version++;
     }
 
@@ -434,17 +385,6 @@ public sealed class TreeField : IDisposable
     /// the radius of what stands there and a phase of its own (negative for reed clumps).
     /// </summary>
     /// <summary>The trees and plants within <paramref name="radius"/> of a point (by the cells generated so far).</summary>
-    /// <summary>Loaded instances by their horizontal roots, including floating/raised plants.</summary>
-    public IEnumerable<TreeInstance> InArea(MapArea area)
-    {
-        foreach (var key in area.Cells(CellSize))
-        {
-            if (!_cells.TryGetValue(key, out var trees)) continue;
-            foreach (var tree in trees)
-                if (area.Contains(tree.Position.X, tree.Position.Z)) yield return tree;
-        }
-    }
-
     public void Near(Vector3 center, float radius, List<TreeInstance> into)
     {
         int reach = (int)MathF.Ceiling(radius / CellSize);
@@ -678,20 +618,19 @@ public sealed class TreeField : IDisposable
 
     private void Dispatch()
     {
-        var keys = _batch.Select(k => (Key: k, Revision: _revisions.GetValueOrDefault(k))).ToArray();
+        var keys = _batch.ToArray();
         _batch.Clear();
-        var generator = new TreeField(_terrain.CaptureBase(), _seed) { Covered = Covered, Cleared = Cleared };
         ThreadPool.QueueUserWorkItem(_ =>
         {
             var priority = Thread.CurrentThread.Priority;
             try
             {
-                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
-                foreach (var (key, revision) in keys)
+                Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; // below the main thread (see Game)
+                foreach (var key in keys)
                 {
                     if (_disposed) break;
-                    var trees = generator.Generate(key.X, key.Z);
-                    if (!_disposed) _done.Enqueue((key, revision, trees));
+                    var trees = Generate(key.X, key.Z);
+                    if (!_disposed) _done.Enqueue((key, trees));
                 }
             }
             finally { Thread.CurrentThread.Priority = priority; }
