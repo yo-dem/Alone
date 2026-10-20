@@ -67,11 +67,25 @@ it through walls or into deep water. Position follows ground, Lift offsets drawi
 `AssistTarget` replaces the rejected persistent lock: it only returns the nearest eligible foe
 within 2.7 m, queried when the player releases a stroke. No target history or camera control.
 
-Woodland behaviour stays: assorted groups of 2–3 minions/warriors/rogues/mages, maximum nine;
-a search every 2 s from 8 s after nightfall once trees are ready, woods of five trunks within
-14 m, 25–70 m away. Rise 1.6 s, sight 20 m, loss 50 m, dawn return 5 m/s then sink. Empty woods
-rest 60 s. Pace 0.8–1.2, chase 4.5 m/s, patrol 1 m/s; dry ground, tree/architecture collision and
-separation remain. Death lasts 4.5 s, sinking over the final 1.3 s. Pooled models, hand attachments,
+Turns (20 October 2026, the user's wish: "never together, but now and then one replaces the
+other"): when the attacker's blow ends, or a light hit's stagger ends, it gives way with chance
+`TurnChance` 0.35 (always after `TurnStrokes` 3 blows of its turn, and when knocked down) if another
+chaser waits within `TurnReach` 9 m. It goes back to the ring and cannot take the turn again for
+`TurnRest` 3 s; the next attacker is the nearest without that wait. The global `TouchInterval` still
+keeps all blows 1.25 s apart. Damage is thus shared among those that come (the check sees 3 handovers
+in 15 s of clicks).
+
+Spawning (20 October 2026; the woods are no longer where they rise): from 8 s after nightfall, every
+`SpawnEvery` 9 s once trees are ready, a group of 1–3 assorted kinds rises at a random spot
+`SpawnNear` 30 – `SpawnFar` 45 m from the player, on dry ground, 14 m from other groups' homes,
+while fewer than nine live and fewer than six are within 50 m. Each faces a random way and is
+unaware (`Aware` false): it wanders within 8 m of where it rose, walking to a point and lingering
+1.5–5 s while slowly turning. It notices the player only within `NoticeRange` 9 m and
+`NoticeCone` ±60° of its facing, or when struck; then it alerts its group (within 20 m) and, aware,
+sees omnidirectionally to 20 m as before. Losing the player past 50 m makes it unaware again and it
+walks back to its home; unaware ones farther than 90 m sink away. `Summon` (checks, `ALONE_SKELETON`,
+combat start) still makes aware ones. Rise 1.6 s, dawn return 5 m/s then sink. Pace 0.8–1.2, chase
+4.5 m/s, wander 1 m/s; dry ground, tree/architecture collision and separation remain. Death lasts 4.5 s, sinking over the final 1.3 s. Pooled models, hand attachments,
 glowing eyes, pale bones and the 9 m green-white light are retained.
 
 Checks cover charge/release through damage and knockdown/get-up/chasing, normal hits with survival,

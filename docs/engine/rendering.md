@@ -97,6 +97,18 @@ after the pass; `Strike` with `replace` crossfades from the actual current pose 
 span farther sideways with little downward rotation; overhead remains a distinct chop.
 The charge bar is only HUD rectangles, with no label/percentage or new pass.
 
+Light of the strokes (`SlashRenderer`, 20 October 2026): each frame in third person
+`Game.UpdateBlade` takes the drawn sword's blade (model Y 0.45–1.38 through `HeldPlaced`) into a
+0.14 s trail; each place glows by the tip's speed (from 2 to 7 m/s) and fades with age, so the fast
+pass shines and the slow return hardly shows. The ribbon is pale blue-white at the tip (HDR ~1.9),
+dark at the root. While the blade is fast a 4 m blue-white point light rides its middle; a hit adds a
+warm 5 m flash for 0.14 s (longer for charged blows), both put first in the frame's lights. The hit
+throws `Sparks` (`World/Sparks.cs`: 22–46 specks, gravity, drag, bounces, 0.25–1.3 s) from the
+struck skeleton's body toward the player, drawn as camera-facing streaks white-hot to orange. Both go
+in `Frame.BeforePost` (after motes/rain/snow), additive, no depth write, no culling; a few hundred
+CPU-built vertices. Through the eyes there is no trail or blade light (the sword is drawn apart).
+Seen in a frame sequence of the combat check: ~74 FPS in Debug, as the run before.
+
 Enemy attacks use the diagonal clip. Light hit reactions alternate Hit_A/Hit_B; heavy knockdown
 uses `PoseAt("Death_A", simulationTime)`: fall forward through the clip, hold its last pose, then
 sample backwards to stand up. Offline sampling confirmed that Death_A ends face up (head forward

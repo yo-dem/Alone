@@ -70,10 +70,79 @@ public sealed partial class Game
         }
         if (!_swordSwing.Landed) return;
         bool hit = SkeletonsOn && _skeletons.Strike(_player.Position, _swordHeading, SwordReach, _swordSwing.Damage, _swordSwing.Power);
-        if (hit) _swordSwing.ConfirmHit();
+        if (hit) { _swordSwing.ConfirmHit(); StrikeSparks(_skeletons.LastStruck!, _swordSwing.Power); }
         if (!hit) _hands.Blow(HandsNow(playing), Weapon.Sword, _swordSwing.Duration / PickaxeSeconds);
         if (CombatStart) Console.WriteLine($"COMBAT t={_time:0.000} impact hit={hit} pose={_cat.StrikeProgress:0.000} clock={_swordSwing.Progress:0.000}");
     }
+    // The light of the strokes (20 October 2026, the user's wish): the blade leaves a trail of
+    // light through the air and lights what is round it while it moves fast; a hit on a skeleton
+    // throws sparks and a short warm flash. Only in third person (through the eyes the sword is
+    // drawn apart, over everything: the sparks and the flash still show).
+    private readonly Sparks _sparks = new();
+    private SlashRenderer _slash = null!;
+    private readonly List<(double At, Vector3 Root, Vector3 Tip, float Speed)> _bladePath = new();
+    private readonly List<SlashRenderer.TrailPoint> _bladeTrail = new();
+    private readonly List<Spark> _sparkList = new();
+    private float _bladeGlow, _flashLeft;
+    private Vector3 _flashAt;
+    private const float BladeTrailSeconds = 0.14f;            // (how long a place of the blade stays lit behind it)
+    private const float BladeRoot = 0.45f, BladeTip = 1.38f; // (along the sword model's blade, its own units)
+    private const float GlowFrom = 2f, GlowFull = 7f;    // (metres a second of the tip: slower, no trail)
+    private const float FlashSeconds = 0.14f, FlashRadius = 5f, BladeLightRadius = 4f;
+    private static readonly Vector3 BladeLight = new(0.55f, 0.75f, 1.25f), FlashLight = new(3.2f, 2f, 1f);
+
+    /// <summary>Sparks and a flash where the sword met <paramref name="foe"/>: on its body, toward the player.</summary>
+    private void StrikeSparks(Skeletons.Skeleton foe, float power)
+    {
+        var toMe = new Vector3(_player.Position.X - foe.Position.X, 0f, _player.Position.Z - foe.Position.Z);
+        toMe = toMe.LengthSquared() > 1e-4f ? Vector3.Normalize(toMe) : Vector3.UnitX;
+        float height = _swordSwing.Cut == SwordCut.Overhead ? 1.05f : 0.8f;
+        var at = foe.Position + toMe * 0.3f + new Vector3(0f, height + foe.Lift, 0f);
+        _sparks.Burst(at, toMe, 22 + (int)(24f * power), power);
+        (_flashAt, _flashLeft) = (at, FlashSeconds * (1f + power));
+    }
+
+    /// <summary>
+    /// Where the blade is this frame (drawn), into its trail; the trail's glow follows the tip's
+    /// speed, so the fast pass of a stroke shines and its slow return hardly; and the lights of it.
+    /// </summary>
+    private void UpdateBlade(Vector3 feet, float dt, List<PointLight> lights)
+    {
+        _bladePath.RemoveAll(p => _time - p.At > BladeTrailSeconds);
+        float speed = 0f;
+        if (_swordSwing.Active && HeldModel == _sword && !ThroughEyes)
+        {
+            var m = HeldPlaced(feet);
+            Vector3 root = Vector3.Transform(new Vector3(0f, BladeRoot, 0f), m), tip = Vector3.Transform(new Vector3(0f, BladeTip, 0f), m);
+            if (_bladePath.Count == 0 || _time > _bladePath[^1].At + 1e-4)
+            {
+                if (_bladePath.Count > 0) speed = Vector3.Distance(tip, _bladePath[^1].Tip) / (float)(_time - _bladePath[^1].At);
+                _bladePath.Add((_time, root, tip, speed));
+            }
+        }
+        else if (!_swordSwing.Active) _bladePath.Clear();
+        float glow = Math.Clamp((speed - GlowFrom) / (GlowFull - GlowFrom), 0f, 1f);
+        _bladeGlow = MathF.Max(glow, _bladeGlow - dt * 6f);
+        _bladeTrail.Clear();
+        foreach (var (at, root, tip, s) in _bladePath)
+        {
+            float fade = 1f - (float)(_time - at) / BladeTrailSeconds;
+            float bright = Math.Clamp((s - GlowFrom) / (GlowFull - GlowFrom), 0f, 1f);
+            _bladeTrail.Add(new SlashRenderer.TrailPoint(root, tip, fade * fade * bright));
+        }
+        _flashLeft = MathF.Max(0f, _flashLeft - dt);
+        if (_flashLeft > 0f) lights.Insert(0, new PointLight(_flashAt, FlashLight * MathF.Min(1f, _flashLeft / FlashSeconds), FlashRadius));
+        if (_bladeGlow > 0.02f && _bladePath.Count > 0)
+            lights.Insert(0, new PointLight((_bladePath[^1].Root + _bladePath[^1].Tip) * 0.5f, BladeLight * _bladeGlow, BladeLightRadius));
+    }
+
+    /// <summary>The trail of the blade and the sparks, into the HDR scene (after everything else).</summary>
+    private void DrawSlash(Vector3 eye)
+    {
+        _sparks.Collect(_sparkList);
+        _slash.Draw(_viewProjection, eye, _bladeTrail, _sparkList);
+    }
+
     private static readonly string SkeletonFolder = Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "skeletons");
     private static readonly bool SkeletonsOn = Environment.GetEnvironmentVariable("ALONE_SKELETONS") != "0";
     // Each kind: its model, what it holds in the right hand and in the left (the axe turned round,
@@ -109,6 +178,7 @@ public sealed partial class Game
 
     private void LoadSkeletons()
     {
+        _slash = new SlashRenderer(_gl);
         foreach (var (kind, (model, right, left, _)) in SkeletonKinds)
         {
             foreach (var gear in new[] { right, left })
@@ -126,14 +196,16 @@ public sealed partial class Game
         _skeletonLooks.Clear();
         _swordSwing.Reset(); _swordPressed = false; _combatPlaced = _combatPreviewDone = false;
         _combatCheckStart = -1d; _combatCheckPulse = -1;
+        _sparks.Clear(); _bladePath.Clear(); _flashLeft = 0f;
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
-            $"Scheletri: {count} sorgono nel bosco a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
+            $"Scheletri: {count} sorgono a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
 
     /// <summary>A step of the night's skeletons: they move, hurt on contact, and their models follow.</summary>
     private void UpdateSkeletons(float dt)
     {
+        _sparks.Update(dt, _ground);
         if (!SkeletonsOn) return;
         if (CombatStart && (!CombatCheck || _combatPreviewDone) && !_combatPlaced && IntroOver)
         {
@@ -233,6 +305,7 @@ public sealed partial class Game
 
     private void DisposeSkeletons()
     {
+        _slash.Dispose();
         foreach (var look in _skeletonLooks.Values) look.Model.Dispose();
         foreach (var spare in _skeletonSpare.Values)
             foreach (var model in spare) model.Dispose();

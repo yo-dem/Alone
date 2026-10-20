@@ -29,10 +29,11 @@ var checks = new List<(string Name, Action Run)>
     ("spada: carica e rilascio, laterale al clic e dall'alto a carica piena", Checks.SwordSwingRules),
     ("ritmo spada: secondo colpo piu' rapido dopo un impatto, bonus che scade", Checks.SwordHitRhythm),
     ("clic rapido: riavvia subito il fendente dopo l'impatto, nessun colpo perso o doppio", Checks.SwordQuickRestart),
-    ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta", Checks.ContactCombatRules),
+    ("scintille dei colpi: volano, rimbalzano a terra e si spengono", Checks.StrikeSparks),
+    ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta, cambi di turno", Checks.ContactCombatRules),
     ("aiuto e contraccolpo: nessun aggancio persistente, colpi forti, caduta e rialzata", Checks.SkeletonLockAndRecoil),
     ("carica nel combattimento: pressione, impatto potente, caduta, rialzata e inseguimento", Checks.ChargedCombatSequence),
-    ("scheletri: boschi notturni, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
+    ("scheletri: sorgono attorno di notte, si accorgono solo vicini e di fronte, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("editor: composizione, annulla/ripristina, salvataggio e ricaricamento delle celle", Checks.EditorMaps),
     ("editor: raggi del mouse, terreno e selezione", Checks.EditorRays),
@@ -751,27 +752,29 @@ static partial class Checks
             for (float t = 0; t < seconds; t += dt) hurt += skeletons.Update(player, here, night, dt);
             return hurt;
         }
-        // At night the woods near the player each have a group of two or three, assorted, rise.
-        Run(center + new Vector3(0f, 200f, 0f), night: true, 12f, here: false);
-        var groups = skeletons.All.GroupBy(k => k.Home).ToList();
-        Require(groups.Count >= 1 && skeletons.All.Count <= 9, $"di notte {groups.Count} gruppi, {skeletons.All.Count} scheletri");
-        foreach (var g in groups)
+        // At night groups of one to three, assorted, rise round the player, 30-45 m away, unaware of it.
+        var risen = new List<(Vector2 Home, int Count)>();
+        skeletons.Risen = (home, count) => risen.Add((home, count));
+        var feet = new Vector2(center.X, center.Z);
+        Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
+        Require(risen.Count >= 2 && skeletons.All.Count <= 9, $"di notte {risen.Count} gruppi, {skeletons.All.Count} scheletri");
+        foreach (var (home, count) in risen)
         {
-            Require(g.Count() is 2 or 3 && g.Select(k => k.Kind).Distinct().Count() == g.Count(), $"un gruppo di {g.Count()} non assortito");
-            int woods = 0;
-            foreach (var tree in trees.All)
-                if (TreeModels.TrunkRadius(tree.Variant) > 0f && Vector2.Distance(new(tree.Position.X, tree.Position.Z), g.Key) < 14f) woods++;
-            Require(woods >= 5 && Vector2.Distance(g.Key, start) < 90f, $"un gruppo non sorge in un bosco vicino ({woods} alberi, a {Vector2.Distance(g.Key, start)} m)");
-            foreach (var other in groups)
-                if (other.Key != g.Key) Require(Vector2.Distance(other.Key, g.Key) > 20f, "due gruppi nello stesso bosco");
+            float away = Vector2.Distance(home, feet);
+            Require(away is >= Skeletons.SpawnNear - 0.1f and <= Skeletons.SpawnFar + 0.1f && count is >= 1 and <= 3,
+                $"un gruppo di {count} sorge a {away:0.0} m");
         }
-        // Not seeing the player, they walk round the edge of their wood (where they can be seen), not in its middle.
+        foreach (var g in skeletons.All.GroupBy(k => k.Home))
+            Require(g.Select(k => k.Kind).Distinct().Count() == g.Count(), $"un gruppo di {g.Count()} non assortito");
+        Require(skeletons.All.All(k => !k.Aware), "appena sorti sanno gia' del giocatore");
+        // Unaware, they wander about where they rose.
         Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
         foreach (var k in skeletons.All)
         {
             float off = Vector2.Distance(new(k.Position.X, k.Position.Z), k.Home);
-            Require(k.Edge is >= 6f and <= 18f && off > k.Edge - 3.5f && off < k.Edge + 3f, $"uno scheletro non sta sul bordo del bosco: a {off} m dal centro, il bordo a {k.Edge}");
+            Require(off < 8f + 3.5f, $"uno scheletro si allontana {off:0.0} m da dove e' sorto");
         }
+        skeletons.Risen = null;
         skeletons.Clear();
         skeletons.Rising = false; // (from here on only those summoned)
         // Three that see the player keep apart round it (they used to crowd), each at its own pace.
@@ -782,6 +785,30 @@ static partial class Checks
         for (int j = i + 1; j < 3; j++)
             Require(Vector2.Distance(new(three[i].Position.X, three[i].Position.Z), new(three[j].Position.X, three[j].Position.Z)) > 1.3f, "gli scheletri si ammassano");
         Require(three.Select(k => k.Pace).Distinct().Count() == 3, "gli scheletri hanno la stessa velocità");
+        skeletons.Clear();
+        // Unaware, one notices the player only near and in front of it (or struck).
+        Skeletons.Skeleton Unaware(float x, float heading)
+        {
+            var p = new Vector3(start.X + x, 0f, start.Y);
+            p.Y = terrain.Height(p.X, p.Z);
+            var k = skeletons.Summon(Skeletons.Kind.Rogue, p, new Vector2(p.X, p.Z));
+            (k.Aware, k.State, k.Heading) = (false, Skeletons.State.Idle, heading);
+            return k;
+        }
+        var turned = Unaware(5f, 0f); // (facing away)
+        Run(center, night: true, 0.8f);
+        Require(!turned.Aware && turned.State == Skeletons.State.Idle, "girato di spalle si accorge del giocatore");
+        skeletons.Clear();
+        var facing = Unaware(5f, MathF.PI);
+        Run(center, night: true, 0.2f);
+        Require(facing.Aware && facing.State == Skeletons.State.Chasing, "rivolto verso il giocatore vicino non se ne accorge");
+        skeletons.Clear();
+        var distant = Unaware(Skeletons.NoticeRange + 3f, MathF.PI);
+        Run(center, night: true, 0.2f);
+        Require(!distant.Aware, "si accorge del giocatore da lontano");
+        skeletons.Clear();
+        var struck = Unaware(1.2f, 0f);
+        Require(skeletons.Strike(center, 0f, 2.3f) && struck.Aware, "colpito non si accorge del giocatore");
         skeletons.Clear();
         // One that sees the player follows; at contact it swings: five blows take all the health.
         var s = skeletons.Summon(Skeletons.Kind.Warrior, at, new Vector2(at.X, at.Z));

@@ -202,6 +202,31 @@ static partial class Checks
         Console.WriteLine("        clic durante il colpo: riparte da capo subito dopo l'impatto; raffica senza colpi persi o doppi a 144/60/20/10 Hz");
     }
 
+    public static void StrikeSparks()
+    {
+        var terrain = new TerrainField(1337);
+        var start = WorldScene.FindSpawn(terrain);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        var at = new Vector3(start.X, terrain.Height(start.X, start.Y) + 0.9f, start.Y);
+        var sparks = new Sparks(); var list = new List<Spark>();
+        sparks.Burst(at, Vector3.UnitX, 36, 1f);
+        Require(sparks.Count == 36, "scintille non create");
+        float highest = 0f;
+        for (float t = 0f; t < 2f; t += 1f / 60f)
+        {
+            sparks.Update(1f / 60f, ground);
+            sparks.Collect(list);
+            foreach (var k in list)
+            {
+                Require(k.Life is > 0f and <= 1f, "vita della scintilla fuori scala");
+                Require(k.Position.Y >= ground.Height(k.Position.X, k.Position.Z, k.Position.Y + 0.3f) - 0.02f, "scintilla sotto terra");
+                highest = MathF.Max(highest, k.Position.Y - at.Y);
+            }
+        }
+        Require(sparks.Count == 0 && highest is > 0.05f and < 3f, $"scintille non si spengono o volano male ({sparks.Count}, {highest:0.00} m)");
+        Console.WriteLine($"        36 scintille: salgono fino a {highest:0.00} m, mai sotto terra, spente entro 2 s");
+    }
+
     public static void ContactCombatRules()
     {
         var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
@@ -246,10 +271,19 @@ static partial class Checks
             var enemy = skeletons.Summon((Skeletons.Kind)i, player + new Vector3(2f + i, 0f, (i - 1) * 2f), spawn);
             enemy.State = Skeletons.State.Chasing; return enemy;
         }).ToArray();
-        var slash = new SwordSwing(); int landed = 0; int contacts = 0; float lastContact = -10f;
+        var slash = new SwordSwing(); int landed = 0; int contacts = 0, handovers = 0; float lastContact = -10f;
+        Skeletons.Skeleton? fighter = null;
+        var fought = new Dictionary<Skeletons.Skeleton, float>();
         for (int i = 0; i < 1500; i++)
         {
             float t = i * 0.01f;
+            // (Who has the turn: one that gives way while still standing is a handover.)
+            if (skeletons.ActiveFighter is { } now && now != fighter)
+            {
+                if (fighter is { Alive: true }) handovers++;
+                fighter = now;
+            }
+            if (fighter is not null) fought[fighter] = t;
             slash.Update(0.01f, false, i % 110 == 0, true);
             if (slash.Landed && skeletons.ActiveFighter is { } target)
             {
@@ -263,13 +297,16 @@ static partial class Checks
                 Require(t - lastContact >= Skeletons.TouchInterval - 0.02f, "contatti troppo ravvicinati");
                 lastContact = t; contacts++;
             }
-            foreach (var waiting in skeletons.All.Where(k => k.Alive && k != skeletons.ActiveFighter))
+            // (One that has just given way walks back out to the ring.)
+            foreach (var waiting in skeletons.All.Where(k => k.Alive && k != skeletons.ActiveFighter && (!fought.TryGetValue(k, out var last) || t - last > 1.5f)))
                 if (t > 2f) Require(Vector2.Distance(new(waiting.Position.X, waiting.Position.Z), spawn) > 2.4f, "gli altri invadono lo scontro");
         }
-        Require(enemies.Any(e => !e.Alive) && landed >= 10, "clic normali non abbattono uno scheletro che si avvicina");
+        // (With turns handed over, the ten blows a skeleton takes are shared among those that come.)
+        Require(landed >= 10 && enemies.Sum(e => e.Hits) == landed, $"clic normali: {landed} colpi a segno in 15 s");
         Require(contacts * Skeletons.BlowDamage < Vitals.Max, "clic separati a ritmo normale uccidono il giocatore prima del nemico");
         Require(enemies.Count(e => e.Touches > 0) >= 2 || enemies.Count(e => e.Hits > 0) >= 2, "dopo il primo non arriva il prossimo");
-        Console.WriteLine($"        15 s di clic separati: {landed} impatti, {contacts} contatti dannosi; uno scheletro abbattuto");
+        Require(handovers >= 1, "gli scheletri non si danno mai il cambio");
+        Console.WriteLine($"        15 s di clic separati: {landed} impatti, {contacts} contatti dannosi, {handovers} cambi di turno; colpi per scheletro {string.Join("/", enemies.Select(e => e.Hits))}");
         skeletons.Clear(); Require(skeletons.ActiveFighter is null, "Clear lascia uno scheletro attivo");
     }
 

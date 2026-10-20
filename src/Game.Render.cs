@@ -63,12 +63,14 @@ public sealed partial class Game
         (f.PlantPath, f.PlantSwing) = (_plantPath, _plantSwing);
         f.Light = LanternLit();
         SkeletonLights(f.Lights);
+        UpdateBlade(CatFeet + new Vector3(0f, HeldHop is { Length: > 2 } ? HeldHop[2] : 0f, 0f), (float)deltaTime * (Paused ? 0f : 1f), f.Lights);
         f.Wake = _inWater ? (new Vector2(_player.Position.X, _player.Position.Z), new Vector2(_player.Velocity.X, _player.Velocity.Z)) : null;
         f.ShadowCasters = DrawCharacterShadow;
         f.Actors = shader => DrawCharacter(shader, view, size.X, size.Y);
         // (The opening's title goes into the scene, and says how black the frame is for the grade.)
         f.BeforePost = () =>
         {
+            DrawSlash(f.Eye);
             DrawLoadingFade(_post.SceneWidth, _post.SceneHeight);
             f.Black = _blackShown;
         };

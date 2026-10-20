@@ -9,12 +9,15 @@ riparte subito da capo, appena la lama è passata: cliccando in fretta si colpis
 **Tieni premuto**: la barra mostra la carica; **rilascia** per sferrare il colpo. I colpi
 forti fanno più danno, scagliano lo scheletro sulla schiena e gli lasciano il tempo di rialzarsi.
 I colpi leggeri lo fanno indietreggiare con reazioni diverse. Tenere premuto non produce raffiche.
-Un colpo a segno rende più rapido il successivo, se lo sferri subito; un clic leggermente
-anticipato durante il recupero viene conservato per un solo fendente.
+Un colpo a segno rende più rapido il successivo, se lo sferri subito. La lama lascia una scia di
+luce che illumina attorno, e ogni colpo a segno fa sprizzare scintille con un breve lampo.
 
 Il personaggio si gira verso uno scheletro abbastanza vicino solo quando sferri il fendente:
-nessun aggancio continuo, la telecamera e il movimento restano liberi. Gli scheletri attaccano
-uno alla volta con la spada. **Spazio** salta e il **destro** muove la visuale libera.
+nessun aggancio continuo, la telecamera e il movimento restano liberi. Di notte gli scheletri
+sorgono dal terreno qua e là attorno a te, a 30-45 m, e vagano senza sapere che ci sei: se ne
+accorgono solo se passi vicino a uno girato verso di te (o se lo colpisci), e allora chiama i suoi.
+Attaccano uno alla volta con la spada, mai insieme, e ogni tanto quello che combatte si fa da parte
+e un altro prende il suo posto. **Spazio** salta e il **destro** muove la visuale libera.
 
 ## Editor di mappa (branch Editor)
 

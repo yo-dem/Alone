@@ -7,6 +7,10 @@
   horizontal taps and overhead full charges, resets and exactly one impact per stroke at 144/60/20/10 Hz.
   `ritmo spada` checks hit-confirmed acceleration, expiry/misses and reset cancellation. Native
   stroke logs include the rate and copied renderer duration.
+  `scintille` bursts sparks at the start and checks they fly up, never under ground, and die within
+  2 s. `combattimento` also counts turn handovers (at least one in 15 s of clicks). `scheletri`
+  checks groups of 1–3 rising 30–45 m from the player unaware, wandering near where they rose, and
+  noticing only near and in front (not behind, not at 12 m) or when struck.
   `clic rapido` checks that a click late in a stroke restarts it in the same update, an early
   click waits for the impact, and fast clicking loses or doubles no blow at 144/60/20/10 Hz.
   `combattimento` checks animated enemy contact damage and normal-click survival; `aiuto` covers

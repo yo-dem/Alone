@@ -102,6 +102,14 @@ non si ricava dal codice.
   precedente e riprendendo il colpo da capo. Fatto: il clic riavvia il fendente orizzontale appena la
   lama è passata (scelta mia: un clic prima dell'impatto aspetta l'impatto, così nessun colpo va perso);
   la carica piena resta il colpo dall'alto. Da giudicare.
+  Poi, lo stesso giorno: **effetti di luce durante i fendenti e scintille della spada sul bersaglio**;
+  **gli scheletri si alternano: mai insieme, a volte uno sostituisce l'altro**; **di notte sorgono a
+  caso attorno al personaggio, a una certa distanza**, e **all'inizio non si accorgono del giocatore,
+  a meno che non ci passi vicino mentre sono girati verso di lui**. Fatto (numeri miei): scia azzurrina
+  della lama con luce che illumina attorno, scintille arancio e lampo caldo all'impatto; cambio di
+  turno con probabilità 35% dopo ogni colpo o respinta (sempre dopo 3 colpi o a terra); gruppi di 1-3
+  a 30-45 m, che vagano entro 8 m e si accorgono entro 9 m in un cono di ±60° o se colpiti. Non più
+  legati ai boschi. Da giudicare.
 
 
 - 16 ottobre 2026: avviata la sperimentazione di un editor di mappa nel branch **`Editor`**,
