@@ -129,15 +129,6 @@ public sealed unsafe class GrassRenderer : IDisposable
         }
     }
 
-    /// <summary>Rebuilds every grass tile in the square <paramref name="cell"/> metres wide holding (x, z).</summary>
-    public void InvalidateCell(float x, float z, float cell)
-    {
-        float x0 = MathF.Floor(x / cell) * cell, z0 = MathF.Floor(z / cell) * cell;
-        for (float tz = z0 + TileSize / 2; tz < z0 + cell; tz += TileSize)
-        for (float tx = x0 + TileSize / 2; tx < x0 + cell; tx += TileSize)
-            Invalidate(tx, tz);
-    }
-
     public void Update(Vector3 camera)
     {
         int radius = (int)MathF.Ceiling(Radius / TileSize);
@@ -180,18 +171,6 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     /// <summary>Whether every grass tile around the camera has its blades.</summary>
     public bool Ready => _tiles.Count > 0 && _tiles.Values.All(t => t.Ready);
-
-    /// <summary>
-    /// Whether blades grow in the 1 m column (x, z), as last built (so whatever grass is seen can
-    /// be mown); null where the grass is not built (beyond <see cref="Radius"/>).
-    /// </summary>
-    public bool? HasBlades(int x, int z)
-    {
-        int tx = (int)MathF.Floor(x / TileSize), tz = (int)MathF.Floor(z / TileSize);
-        if (!_tiles.TryGetValue((tx, tz), out var tile) || !tile.Ready) return null;
-        int i = x - tx * (int)TileSize, j = z - tz * (int)TileSize;
-        return (tile.Columns >> (j * (int)TileSize + i) & 1) != 0;
-    }
 
     /// <summary>How many blades the last <see cref="Draw"/> sent to the GPU (for measuring).</summary>
     public int DrawnBlades { get; private set; }

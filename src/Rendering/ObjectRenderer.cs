@@ -24,9 +24,6 @@ public sealed unsafe class ObjectRenderer : IDisposable
         _itemGlass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
     }
 
-    /// <summary>Whether a material's held model has a see-through part (drawn by <see cref="DrawItem"/> with <c>glass</c>).</summary>
-    public bool HasGlass(Resource resource) => _itemGlass[(int)resource] is not null;
-
     /// <summary>
     /// Draws the model of a material as held (one unit across, centred on the origin: see
     /// <see cref="ItemMeshes.Carried"/>; a jar of seeds as full as <paramref name="count"/> makes it):

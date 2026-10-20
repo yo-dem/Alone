@@ -32,10 +32,6 @@ public static class Resources
     /// <summary>Whether a material is built with: placed in the world as a block (seeds are sown, fruit is eaten).</summary>
     public static bool IsPlaceable(this Resource resource) => !resource.IsSeeds() && resource != Resource.Fruit;
 
-    /// <summary>How much of a material one slot holds: a jar of seeds holds <see cref="JarSize"/>; the rest has no limit.</summary>
-    public static int StackLimit(this Resource resource) => resource.IsSeeds() ? JarSize : int.MaxValue;
-
-    public const int JarSize = 100;
 }
 
 /// <summary>A quantity of one material: a line of a recipe or of a harvest.</summary>

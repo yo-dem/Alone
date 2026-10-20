@@ -229,9 +229,6 @@ public sealed class Blocks
     /// <summary>The shape of the block at <paramref name="p"/> (a whole cube, if nothing else was placed there).</summary>
     public BlockForm FormAt(BlockPos p) => _forms.Count > 0 && _forms.TryGetValue(p, out var form) ? form : default;
 
-    /// <summary>The boxes a block is made of (one, or two for a stair), into <paramref name="into"/> (room for two); how many.</summary>
-    public int BoxesOf(BlockPos at, Span<Box> into) => BoxesAt(at.X, at.Y, at.Z, into);
-
     private int BoxesAt(int x, int y, int z, Span<Box> into) => FormAt(new BlockPos(x, y, z)).Boxes(new BlockPos(x, y, z), into);
 
     /// <summary>

@@ -867,7 +867,6 @@ public sealed partial class Game : IDisposable
     private const float PickaxeRestLift = -0.35f, PickaxeLift = -0.15f; // (moving too, a little: its point almost brushed the ground) // (radians, up: the arm with the pickaxe, standing still)
     private const float PickaxeGrip = 0.25f; // (the model's units: how much higher up the handle the hand holds the pickaxe)
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
-    private const float StrikeHeight = 0.8f; // (over the feet: where a blow starts from, seen from behind)
 
     /// <summary>Where the tool in the right hand goes: on the bone of the hand (the pickaxe and the axe turned round, point and blade ahead).</summary>
     private Matrix4x4 HeldPlaced(Vector3 feet, bool shrink = true)

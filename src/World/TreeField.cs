@@ -68,17 +68,6 @@ public sealed class TreeField : IDisposable
     /// <summary>Changes whenever the player takes something out of the world (not as cells come and go).</summary>
     public int GatheredVersion { get; private set; }
 
-    /// <summary>Whether every cell within <paramref name="radius"/> of a point is generated.</summary>
-    public bool Loaded(Vector3 center, float radius)
-    {
-        int x0 = (int)MathF.Floor((center.X - radius) / CellSize), x1 = (int)MathF.Floor((center.X + radius) / CellSize);
-        int z0 = (int)MathF.Floor((center.Z - radius) / CellSize), z1 = (int)MathF.Floor((center.Z + radius) / CellSize);
-        for (int cz = z0; cz <= z1; cz++)
-        for (int cx = x0; cx <= x1; cx++)
-            if (!_cells.ContainsKey((cx, cz))) return false;
-        return true;
-    }
-
     // What the player broke, by position (generation is deterministic, so positions repeat
     // exactly): it is left out of the cells for good. Read by the worker threads.
     private readonly ConcurrentDictionary<Vector3, bool> _gathered = new();
@@ -291,25 +280,6 @@ public sealed class TreeField : IDisposable
             best = (tree, t);
         }
         return best;
-    }
-
-    /// <summary>The reed clumps standing in the square min..max (xz), torn up with the grass of a tile.</summary>
-    public List<TreeInstance> ReedsIn(Vector2 min, Vector2 max)
-    {
-        int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds);
-        var found = new List<TreeInstance>();
-        for (int cz = (int)MathF.Floor(min.Y / CellSize); cz <= (int)MathF.Floor(max.Y / CellSize); cz++)
-        for (int cx = (int)MathF.Floor(min.X / CellSize); cx <= (int)MathF.Floor(max.X / CellSize); cx++)
-        {
-            if (!_cells.TryGetValue((cx, cz), out var trees)) continue;
-            foreach (var tree in trees)
-                if (tree.Variant == reeds && tree.Position.X >= min.X && tree.Position.X < max.X && tree.Position.Z >= min.Y && tree.Position.Z < max.Y)
-                    found.Add(tree);
-        }
-        foreach (var tree in PlantedNow())
-            if (tree.Position.X >= min.X && tree.Position.X < max.X && tree.Position.Z >= min.Y && tree.Position.Z < max.Y)
-                found.Add(tree);
-        return found;
     }
 
     /// <summary>Where the things broken stood, for saving.</summary>
