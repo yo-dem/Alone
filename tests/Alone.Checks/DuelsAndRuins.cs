@@ -65,8 +65,20 @@ static partial class Checks
                     // No straight run across what lies between its points (a lake, say): every step is one step long.
                     for (int step = 1; step < trail.Points.Count; step++)
                         Require(Vector2.Distance(trail.Points[step], trail.Points[step - 1]) < 2.5f, $"seme {seed}: un sentiero attraversa un tratto senza punti (regione {x},{z})");
-                    var middle = trail.Points[trail.Points.Count / 2];
-                    Require(world.Wear(middle.X, middle.Y) > 0.8f, "il sentiero non consuma la terra dove passa");
+                    // Well inside a path (clear of its fading ends, 90 m) the earth is worn; a short one has no such place.
+                    float total = 0f;
+                    for (int step = 1; step < trail.Points.Count; step++) total += Vector2.Distance(trail.Points[step], trail.Points[step - 1]);
+                    if (total >= 200f)
+                    {
+                        float run = 0f;
+                        for (int step = 1; step < trail.Points.Count; step++)
+                        {
+                            run += Vector2.Distance(trail.Points[step], trail.Points[step - 1]);
+                            if (run < 90f || total - run < 90f) continue;
+                            Require(world.Wear(trail.Points[step].X, trail.Points[step].Y) > 0.8f, "il sentiero non consuma la terra dove passa");
+                            break;
+                        }
+                    }
                     widths.Add((int)(trail.Width * 10f));
                     paths++;
                 }

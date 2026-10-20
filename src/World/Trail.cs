@@ -45,7 +45,7 @@ public sealed class Trail
     private readonly int _seed;
     private readonly float _scale;             // how wide this path is, against the usual (1)
     private readonly bool _taperStart, _taperEnd; // whether each end fades into the grass (not for a path that joins others)
-    private readonly bool _fadeEnd;            // whether its far end fades out (a path that did not reach its joining point)
+    private readonly bool _fadeStart, _fadeEnd; // whether each end fades out over FadeOutLength (a path of the network, and the introductory one at its end)
     private const float FadeOutLength = 80f;
 
     /// <summary>How wide the path is, against the usual (1).</summary>
@@ -60,12 +60,12 @@ public sealed class Trail
     public Vector2 Min { get; }
     public Vector2 Max { get; }
 
-    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taperStart, bool taperEnd, bool fadeEnd = false)
+    private Trail(List<Vector2> main, List<(List<Vector2> Points, List<float> Along)> branches, int seed, float scale, bool taperStart, bool taperEnd, bool fadeEnd = false, bool fadeStart = false)
     {
         _seed = seed;
         _scale = scale;
         _taperStart = taperStart; _taperEnd = taperEnd;
-        _fadeEnd = fadeEnd;
+        _fadeEnd = fadeEnd; _fadeStart = fadeStart;
         Points = main;
         _points = new List<Vector2>(main);
         _mainCount = main.Count;
@@ -127,7 +127,7 @@ public sealed class Trail
             ? Lay(terrain, end, MathF.Atan2(to.Y - end.Y, to.X - end.X), seed, Vector2.Distance(end, to) * 1.6f + 40f, 0.25f, _scale, to, passable, 1f, reachesJoint: true)
             : Lay(terrain, end, heading, seed, 80f, 0f, _scale, end + way * 80f, passable, 1f, reachesJoint: false);
         var points = _points.Take(_mainCount).Concat(carry.Points.Skip(1)).ToList();
-        return new Trail(points, AllBranches(), _seed, _scale, taperStart: _taperStart, taperEnd: false, fadeEnd: !carry.Reached) { Reached = carry.Reached };
+        return new Trail(points, AllBranches(), _seed, _scale, taperStart: _taperStart, taperEnd: false, fadeEnd: true) { Reached = carry.Reached };
     }
 
     // The forks, each with its points and the metres along the main path to each.
@@ -281,7 +281,7 @@ public sealed class Trail
                 break;
             }
         }
-        return new Trail(points, branches, seed, scale, taperStart: joining is null, taperEnd: joining is null, fadeEnd: stopped) { Reached = !stopped };
+        return new Trail(points, branches, seed, scale, taperStart: joining is null, taperEnd: joining is null, fadeEnd: true, fadeStart: true) { Reached = !stopped };
     }
 
     /// <summary>How much of the path's earth colours the ground at (x, z): 1 in its middle, fading from <see cref="FadeStart"/> at its edge to 0 over about <see cref="FadeWidth"/>.</summary>
@@ -325,7 +325,9 @@ public sealed class Trail
         // (The fade shrinks with the tapering ends, so they leave no smudge.)
         float fade = FadeWidth * (0.7f + 0.6f * Noise2(x * 0.15f, z * 0.15f, _seed + 17));
         float border = Math.Clamp(half / ((HalfWidth - WidthWander) * _scale), 0f, 1f) * Smooth(edge + fade, edge, ragged);
-        return (Smooth(edge, half - 0.3f, ragged), border);
+        // Where the path has thinned out (its fading ends) the wear thins with it, to nothing.
+        float present = EndsAt(along);
+        return (Smooth(edge, half - 0.3f, ragged) * present, border * present);
     }
 
     // Half the main path's width a given way along it: it wanders slowly and flickers a little,
@@ -334,12 +336,19 @@ public sealed class Trail
     {
         float half = (HalfWidth + WidthWander * (ValueNoise(along * 0.06f, _seed + 7) * 2f - 1f)
                                + WidthFlicker * (ValueNoise(along * 0.3f, _seed + 9) * 2f - 1f)) * _scale;
-        // Each end tapers into the grass, unless it joins another path (then it keeps its full width). A path that
-        // could not reach its joining point fades out over its last FadeOutLength metres, into the ground.
+        return half * EndsAt(along);
+    }
+
+    // How much of the width an end keeps at a given way along: each end tapers into the grass, unless it joins
+    // another path (then it keeps its full width), and a path that could not reach its joining point, or the
+    // introductory one at its end, fades out over its last FadeOutLength metres, into the ground.
+    private float EndsAt(float along)
+    {
         float start = _taperStart ? Math.Clamp(along / 4f, 0f, 1f) : 1f;
+        if (_fadeStart) start *= Smooth(0f, 1f, Math.Clamp(along / FadeOutLength, 0f, 1f));
         float end = _taperEnd ? Math.Clamp((_total - along) / 4f, 0f, 1f) : 1f;
         if (_fadeEnd) end *= Smooth(0f, 1f, Math.Clamp((_total - along) / FadeOutLength, 0f, 1f));
-        return half * start * end;
+        return start * end;
     }
 
     /// <summary>How far (x, z) is from the line of the path (infinity far from it).</summary>
