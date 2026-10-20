@@ -35,10 +35,10 @@ non si ricava dal codice.
   `ALONE_SAVE=none ALONE_CHECK=groundmap dotnet bin/Debug/net10.0/Alone.dll`.
 - Lanciare il gioco sempre con un limite di tempo, così un blocco non resta appeso:
   `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16 perl -e 'alarm 50; exec @ARGV' dotnet bin/Debug/net10.0/Alone.dll`
-- **Un solo avvio del gioco per ogni modifica** (regola del 15 ottobre 2026: "ho dovuto chiudere tutto a
-  causa dei tuoi continui avvii del gioco"). Per verificare una modifica si lancia il gioco una volta sola
-  (uno screenshot, o una misura che raccolga tutto in quel lancio); un secondo avvio va chiesto all'utente
-  prima, e comunque evitato. Per il resto bastano `dotnet build` e le verifiche headless. Questa regola
+- **Fino a 5 avvii del gioco per ogni sessione di modifica** (aggiornamento del 20 ottobre 2026: prima la regola era
+  un solo avvio, per la frase del 15 ottobre "ho dovuto chiudere tutto a causa dei tuoi continui avvii del gioco").
+  Ogni avvio va motivato (uno screenshot, o una misura che raccolga tutto in quel lancio) e non va ripetuto
+  senza ragione. Il conteggio riparte a ogni nuova sessione di modifica. Per il resto bastano `dotnet build` e le verifiche headless. Questa regola
   prevale sui confronti prima/dopo con più lanci descritti sotto.
 - **Le prestazioni sono il centro di ogni verifica** (ribadito il 6 ottobre 2026). Ogni modifica
   va confrontata prima/dopo in Release sulle stesse viste (partenza, bosco, lago, riva, menu), con
