@@ -152,7 +152,7 @@ public sealed partial class Game : IDisposable
     {
         get
         {
-            Vector3 feet = _player.VisualPosition - new Vector3(0f, Skeletons.SinkDepth * DeathSink, 0f);
+            Vector3 feet = _player.VisualPosition;
             if (_afloat < 0.001f) return feet;
             float swell = WaterRenderer.SwellHeight(new Vector2(feet.X, feet.Z), (float)_time, TerrainField.WaterLevel - _terrainField.Height(feet.X, feet.Z));
             // (Diving, the swell and the lift that keeps the head out fade over the first SurfaceFade
@@ -323,8 +323,6 @@ public sealed partial class Game : IDisposable
     private double _diedAt = -1d; // (when the player fell; negative while alive)
     private bool Dying => _diedAt >= 0d;
     private float DeathTime => Dying ? (float)(_time - _diedAt) : 0f;
-    // (How far the dead body has sunk, 0 to 1, over the last Skeletons.SinkSeconds of its death.)
-    private float DeathSink => Dying ? Math.Clamp((DeathTime - Skeletons.DeathSeconds + Skeletons.SinkSeconds) / Skeletons.SinkSeconds, 0f, 1f) : 0f;
 
     private const float LanternSwingAhead = 0.28f, LanternSwingAside = 0.16f;
 

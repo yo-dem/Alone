@@ -50,20 +50,27 @@ public sealed partial class Game
     {
         if (Dying) return;
         if (LogHud) Console.WriteLine($"Morte a {_player.Position.X:0} {_player.Position.Y:0} {_player.Position.Z:0}");
-        // As the skeletons die (the user's wish, 20 October 2026): the body falls on its back, lies
-        // there, sinks into the ground; then the player wakes at the start (UpdateDeath).
+        // As the skeletons die (the user's wish, 20 October 2026): the body falls on its back and lies
+        // there; then the screen fades to black and the player wakes at the start (UpdateDeath).
         _diedAt = _time;
         _swordSwing.Reset(); _swordPressed = false; _guarding = false; _player.Guarding = false;
         _cat.CancelStrike();
         _player.Velocity = _player.Velocity with { X = 0f, Z = 0f };
     }
 
+    // After the fall (Skeletons.FallSeconds) the screen fades to black over DeathFadeSeconds; at
+    // the black the player wakes at the start, and the screen comes back (WakeSeconds).
+    private const float DeathFadeSeconds = 1.5f;
+    private static float DeathFadeEnd => Skeletons.FallSeconds + DeathFadeSeconds;
+    /// <summary>How dark the screen is from dying: 0 alive, 1 at the black it wakes from.</summary>
+    private float DeathBlack => Dying ? Math.Clamp((DeathTime - Skeletons.FallSeconds) / DeathFadeSeconds, 0f, 1f) : 0f;
+
     /// <summary>A step of dying: the fall's pose, and at its end waking at the start.</summary>
     private void UpdateDeath()
     {
         if (!Dying) return;
         _cat.PoseAt("Death_A", MathF.Min(DeathTime, Skeletons.FallSeconds));
-        if (DeathTime < Skeletons.DeathSeconds) return;
+        if (DeathTime < DeathFadeEnd) return;
         Respawn(afterDeath: true);
         _walkers.Clear();
         _vitals.Revive();
