@@ -466,7 +466,7 @@ static partial class Checks
             var flying = new List<ArrowView>();
             for (int i = 0; i < 300 && arrows.Hits.Count == 0 && arrows.Count > 0; i++)
             {
-                arrows.Update(1f / 60f, ground, trees, skeletons);
+                arrows.Update(1f / 60f, ground, trees, skeletons, null);
                 arrows.Collect(flying);
                 foreach (var v in flying)
                 {
@@ -479,7 +479,10 @@ static partial class Checks
             {
                 Require(arrows.Hits.Count == 1 && arrows.Hits[0].Struck == foe && foe.Health == Skeletons.Health - 1f && foe.Aware,
                     "la freccia scoccata forte non colpisce lo scheletro a 20 m");
-                Require(arrows.Count == 0, "la freccia resta dopo aver colpito");
+                Require(arrows.Count == 1 && arrows.Quiver == Arrows.QuiverSize - 1, "la freccia che colpisce non resta da raccogliere");
+                for (int i = 0; i < 180; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
+                arrows.Collect(flying);
+                Require(flying.Count == 1 && flying[0].Stuck && foe.Health == Skeletons.Health - 1f, "la freccia che ha colpito non cade a terra (o colpisce ancora)");
             }
             else Require(highest < 0.4f, $"la freccia debole vola in alto: {highest:0.00} m sopra la linea di mira");
             skeletons.Clear();
@@ -490,20 +493,27 @@ static partial class Checks
         arrows = new Arrows();
         var bowAt = player + new Vector3(0f, 1.1f, 0f);
         arrows.Loose(bowAt, Arrows.Aim(bowAt, guard.Position + new Vector3(0f, 0.9f, 0f), BowDraw.FastestArrow), 1f, 0f);
-        for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons);
+        for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
         Require(arrows.Hits.Count == 1 && arrows.Hits[0].Blocked && guard.Health == Skeletons.Health - Skeletons.BlockedShare, "la parata non dimezza la freccia");
         skeletons.Clear();
-        // Into the ground it sticks, and goes after a while.
+        // Into the ground it sticks, and stays; passing by, it comes back to the quiver.
         var down = new Vector3(spawn.X + 8f, terrain.Height(spawn.X + 8f, spawn.Y), spawn.Y);
         arrows = new Arrows();
         arrows.Loose(bowAt, Arrows.Aim(bowAt, down, 30f), 1f, 0f);
-        for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, skeletons);
+        for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
         var views = new List<ArrowView>(); arrows.Collect(views);
         Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)) < 0.6f,
             "la freccia non si pianta dove si mirava");
-        for (int i = 0; i < 13; i++) arrows.Update(1f, ground, trees, skeletons);
-        Require(arrows.Count == 0, "la freccia piantata non sparisce");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 20 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; piantata in terra e poi sparita");
+        for (int i = 0; i < 60; i++) arrows.Update(1f, ground, trees, skeletons, player + new Vector3(0f, 0.7f, 0f));
+        Require(arrows.Count == 1 && arrows.Quiver == Arrows.QuiverSize - 1, "la freccia piantata sparisce o torna da lontano");
+        var by = down + new Vector3(1.5f, 0.7f, 0f);
+        for (int i = 0; i < 60 && arrows.Count > 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons, by);
+        Require(arrows.Count == 0 && arrows.Quiver == Arrows.QuiverSize, "passandoci vicino la freccia non torna nella faretra");
+        // Ten and no more.
+        int loosed = 0;
+        while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
+        Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 20 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

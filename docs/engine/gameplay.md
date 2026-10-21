@@ -159,7 +159,16 @@ at most; the cross shows it), along the line to it, lifted for gravity by at mos
 given: weak shots flew up "in maniera innaturale", the user said.)
 `Arrows` flies them in steps of 0.3 m: the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
-halving it), the ground or a trunk holds them stuck for `StuckSeconds` 12 s; hits throw sparks.
+halving it), the ground or a trunk holds them stuck (for 12 s at first); hits throw sparks. The quiver (the
+user's wish, the same evening): `Arrows.Quiver`, `QuiverSize` 10, shown at the bottom right of the
+bow's box (red at 0; empty, the bow does not draw); an arrow stuck stays until the player passes
+within `GatherReach` 2 m (and `GatherHeight` 2.5 m up or down), then flies to the chest, ever
+faster from `GatherSpeed` 9 m/s, and back into the quiver, as the cubes of broken blocks once
+did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one still
+flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
+Not saved. Stuck, they glow so as to be found (they were dots in the grass): a ribbon along the
+shaft, a wisp of light rising `ArrowWisp` 1.1 m from the tail, breathing (`ArrowRestGlow` 0.85 ±
+0.15, 0.6 a second), and a warm light of 3 m round the tail (`Game.ArrowStreaks`).
 In flight each leaves a streak of light (the user's wish: "quasi fosse una freccia luminosa"; at
 first the arrow could not be seen leaving): `Game.ArrowStreaks` keeps where its point was for
 `ArrowTrailSeconds` 0.3 s (some 14 m at full draw), drawn by `SlashRenderer` as a camera-facing

@@ -182,6 +182,10 @@ non si ricava dal codice.
   la danno lo sguardo e la crocetta**. Fatto: arco di profilo lungo il fianco (pancia in basso, corda in
   alto), braccio aperto di 0,3 rad; frecce lungo la linea della crocetta con al più 3° di alzo (le forti
   arrivano al +, le deboli cadono prima). Da giudicare.
+  Poi: **frecce più visibili dopo aver toccato terra**, **faretra di 10** e **recupero passandoci vicino come coi
+  blocchi**. Fatto: piantate brillano lungo l'asta con un filo di luce che sale dalla coda e una luce calda attorno;
+  contatore nel riquadro dell'arco; a 2 m volano nella faretra; quella che colpisce uno scheletro cade a terra (scelte
+  mie: non si perde, e una persa in cielo torna da sola; niente salvataggio). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

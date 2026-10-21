@@ -164,6 +164,13 @@ public sealed partial class Game
         _hud.Begin(width, height);
         for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", barX + 2 * s, PlaceY(t) + 2 * s, s, soft);
         _hud.Text("F", barX + 2 * s, PlaceY(lanternPlace) + 2 * s, s, _carried.LanternLit ? white : soft);
+        // The arrows in the quiver, at the bow's box's bottom right (red when none is left).
+        for (int t = 0; t < tools; t++)
+            if (_carried.Tools[t] == Weapon.Bow)
+            {
+                string quiver = $"{_arrows.Quiver}";
+                _hud.Text(quiver, barX + slotSize - 2 * s - Hud.TextWidth(quiver, s), PlaceY(t) + slotSize - 9 * s, s, _arrows.Quiver == 0 ? red : white);
+            }
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
