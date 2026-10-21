@@ -191,6 +191,9 @@ non si ricava dal codice.
   al tiro pieno per cadere sulla crocetta (fino a 12°), i tiri deboli con lo stesso alzo cadono prima. Da giudicare.
   Giudizio: **"ancora troppo lontano. Un tiro piano si deve fermare a 5 metri circa"** (inteso: tiro debole, poco
   teso). Fatto: 9-30 m/s, aria più densa (0,02): debole 4-6 m, pieno in orizzontale 13 m, al massimo circa 45 m. Da giudicare.
+  Poi: **arco nella mano destra** e **frecce più lente**. Alle mie domande: arco nella destra **solo a riposo** (tendendo
+  passa nella sinistra, come vogliono le animazioni) e frecce **più lente e più corte**. Fatto: 7-24 m/s (debole circa
+  4 m, pieno al massimo circa 38 m); a riposo la lanterna resta nella sinistra insieme all'arco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

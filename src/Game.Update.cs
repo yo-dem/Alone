@@ -220,7 +220,7 @@ public sealed partial class Game
             _trail.Add((_player.Position, _time));
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
-        _cat.CarryOut = _shown.Tool is null or Weapon.Bow || _guarding ? 0f : HeldOut; // (the bow is in the left hand)
+        _cat.CarryOut = _shown.Tool is null || _guarding || _shown.Tool == Weapon.Bow && BowUp ? 0f : HeldOut; // (drawn, the bow is in the left hand)
         // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
         _cat.Carry = _guarding ? GuardPose : null;
         _cat.CarryAt = GuardPoseAt;
@@ -229,7 +229,6 @@ public sealed partial class Game
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f;
-        _cat.LeftOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
         _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : 0f;
@@ -305,8 +304,9 @@ public sealed partial class Game
         float size = shrink ? StowSize : 1f;
         // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
         var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
-        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : _shown.Tool == Weapon.Bow ? BowCarried : Matrix4x4.Identity)
-            * _cat.Bone(_shown.Tool == Weapon.Bow ? "handslot.l" : "handslot.r", feet, _catHeading);
+        if (_shown.Tool == Weapon.Bow) return BowPlaced(feet, size);
+        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity)
+            * _cat.Bone("handslot.r", feet, _catHeading);
     }
 
     /// <summary>

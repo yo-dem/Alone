@@ -445,11 +445,11 @@ static partial class Checks
         using var trees = new TreeField(terrain, 1337);
         var skeletons = new Skeletons(terrain, ground, trees, 1337) { Rising = false };
         var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
-        // An arrow aimed at a skeleton 20 m off reaches it, gravity allowed for, and wounds it as the sword does.
+        // An arrow aimed at a skeleton 15 m off reaches it, gravity allowed for, and wounds it as the sword does.
         var arrows = new Arrows();
         Skeletons.Skeleton Target(float heading)
         {
-            var at = new Vector2(spawn.X + 20f, spawn.Y);
+            var at = new Vector2(spawn.X + 15f, spawn.Y);
             var foe = skeletons.Summon(Skeletons.Kind.Warrior, new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y), at);
             foe.State = Skeletons.State.Idle; foe.Aware = false; foe.Heading = heading;
             return foe;
@@ -478,7 +478,7 @@ static partial class Checks
             if (speed == BowDraw.FastestArrow)
             {
                 Require(arrows.Hits.Count == 1 && arrows.Hits[0].Struck == foe && foe.Health == Skeletons.Health - 1f && foe.Aware,
-                    "la freccia scoccata forte non colpisce lo scheletro a 20 m");
+                    "la freccia scoccata forte non colpisce lo scheletro a 15 m");
                 Require(arrows.Count == 1 && arrows.Quiver == Arrows.QuiverSize - 1, "la freccia che colpisce non resta da raccogliere");
                 for (int i = 0; i < 180; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
                 arrows.Collect(flying);
@@ -514,19 +514,19 @@ static partial class Checks
         arrows.Loose(bowAt, new Vector3(MathF.Cos(0.61f), MathF.Sin(0.61f), 0f) * BowDraw.FastestArrow, 1f, 0f);
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float carried = views[0].Position.X - bowAt.X;
-        Require(views[0].Stuck && carried > 30f && carried < 50f, $"il tiro pieno a 35 gradi va a {carried:0} m");
+        Require(views[0].Stuck && carried > 22f && carried < 40f, $"il tiro pieno a 35 gradi va a {carried:0} m");
         // A gentle shot, level from the hand, stops at about 5 m.
         arrows = new Arrows();
         arrows.Loose(bowAt, Vector3.UnitX * BowDraw.SlowestArrow, 1f, 0f);
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float gentle = views[0].Position.X - bowAt.X;
-        Require(views[0].Stuck && gentle > 3f && gentle < 6.5f, $"il tiro piano va a {gentle:0.0} m");
+        Require(views[0].Stuck && gentle > 2f && gentle < 5f, $"il tiro piano va a {gentle:0.0} m");
         arrows = new Arrows();
         // Ten and no more.
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 20 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, piano in orizzontale a {gentle:0.0} m; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, piano in orizzontale a {gentle:0.0} m; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()
