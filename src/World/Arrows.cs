@@ -76,8 +76,8 @@ public sealed class Arrows
     }
 
     public const float MostLift = 12f * MathF.PI / 180f;
-    /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 55 m at most, 120 without it).</summary>
-    public const float Drag = 0.015f;
+    /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 45 m at most, 90 without it; a gentle one level about 4 m).</summary>
+    public const float Drag = 0.02f;
 
     // How high over its start an arrow loosed with velocity v is when it has gone `reach` metres
     // across (flown as Update flies it, without striking anything); far below if it never gets there.

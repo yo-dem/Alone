@@ -189,6 +189,8 @@ non si ricava dal codice.
   Poi: **"le frecce vanno troppo lontano, migliora la fisica del lancio parabolico"**. Fatto: resistenza dell'aria,
   velocità 12-34 m/s (erano 16-48), tiro pieno al massimo circa 60 m (erano oltre 200); la mira alza quanto serve
   al tiro pieno per cadere sulla crocetta (fino a 12°), i tiri deboli con lo stesso alzo cadono prima. Da giudicare.
+  Giudizio: **"ancora troppo lontano. Un tiro piano si deve fermare a 5 metri circa"** (inteso: tiro debole, poco
+  teso). Fatto: 9-30 m/s, aria più densa (0,02): debole 4-6 m, pieno in orizzontale 13 m, al massimo circa 45 m. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
