@@ -631,6 +631,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>How far the left arm is raised from the shoulder (radians, as <see cref="CarryLift"/>): the lantern in the left hand.</summary>
     public float LeftLift { get; set; }
 
+    /// <summary>How far the left arm is swung out to the side (radians, round the shoulder's ahead): the bow held away from the legs.</summary>
+    public float LeftOut { get; set; }
+    private float _leftOut;
+
     /// <summary>How fast the character swims (metres a second), negative out of the water.</summary>
     public float SwimSpeed { get; set; } = -1f;
 
@@ -689,6 +693,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _carryOut = float.Lerp(_carryOut, CarryOut, 1f - MathF.Exp(-12f * dt));
         _carryLift = float.Lerp(_carryLift, CarryLift, 1f - MathF.Exp(-12f * dt));
         _leftLift = float.Lerp(_leftLift, LeftLift, 1f - MathF.Exp(-12f * dt));
+        _leftOut = float.Lerp(_leftOut, LeftOut, 1f - MathF.Exp(-12f * dt));
         _crouch = float.Lerp(_crouch, Crouch, 1f - MathF.Exp(-12f * dt));
         _lean = float.Lerp(_lean, Lean, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
@@ -825,6 +830,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         }
         if (node == _upperArmRight && MathF.Abs(_carryOut) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _carryOut * (1f - _swimBlend)))) };
+        if (node == _upperArmLeft && MathF.Abs(_leftOut) > 0.001f)
+            pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, _leftOut * (1f - _swimBlend)))) };
         if (node == _upperArmLeft && MathF.Abs(_leftLift) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _leftLift * (1f - _swimBlend)))) };
         if (node == _upperArmRight && MathF.Abs(_carryLift) > 0.001f)

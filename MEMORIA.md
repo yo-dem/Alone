@@ -177,6 +177,11 @@ non si ricava dal codice.
   Giudizio: "ottimo"; ma **non si vede la freccia partire: il suo percorso deve essere ben evidente,
   quasi una freccia luminosa**. Fatto: scia di luce bianco-oro che sfuma in arancio (0,3 s) e una luce
   calda che viaggia con la freccia. Da giudicare.
+  Poi (con sue foto): **a riposo la corda dell'arco attraversa le gambe** (suggerito: braccio più largo o
+  arco ruotato, di profilo) e **una freccia scoccata debole vola in alto in modo innaturale: la direzione
+  la danno lo sguardo e la crocetta**. Fatto: arco di profilo lungo il fianco (pancia in basso, corda in
+  alto), braccio aperto di 0,3 rad; frecce lungo la linea della crocetta con al più 3° di alzo (le forti
+  arrivano al +, le deboli cadono prima). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

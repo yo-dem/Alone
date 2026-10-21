@@ -32,18 +32,30 @@ public sealed class Arrows
     }
 
     /// <summary>
-    /// The velocity that takes an arrow at <paramref name="speed"/> from <paramref name="from"/> to
-    /// <paramref name="target"/>, gravity allowed for (the flight's time from the distance; the lift
-    /// that time asks for added): so the arrow lands where the middle of the screen was.
+    /// The velocity that sends an arrow at <paramref name="speed"/> from <paramref name="from"/>
+    /// toward <paramref name="target"/>: along the line to it, lifted for gravity (the flight's time
+    /// from the distance) by at most <see cref="MostLift"/>, so a hard shot lands where the middle of
+    /// the screen was and a weak one falls short of it rather than flying up (the user's wish:
+    /// "la direzione deve essere data dal mio sguardo e dalla crocetta").
     /// </summary>
     public static Vector3 Aim(Vector3 from, Vector3 target, float speed)
     {
         var d = target - from;
         float distance = d.Length();
         if (distance < 1e-3f) return Vector3.UnitY * speed;
+        var straight = d / distance;
         float time = distance / speed;
-        return d / time + new Vector3(0f, 0.5f * Gravity * time, 0f);
+        var lifted = Vector3.Normalize(d / time + new Vector3(0f, 0.5f * Gravity * time, 0f));
+        float cos = Math.Clamp(Vector3.Dot(lifted, straight), -1f, 1f);
+        if (cos < MathF.Cos(MostLift))
+        {
+            var up = lifted - straight * cos;
+            lifted = up.LengthSquared() > 1e-8f ? straight * MathF.Cos(MostLift) + Vector3.Normalize(up) * MathF.Sin(MostLift) : straight;
+        }
+        return lifted * speed;
     }
+
+    public const float MostLift = 3f * MathF.PI / 180f;
 
     public void Update(float dt, Ground ground, TreeField trees, Skeletons? skeletons)
     {

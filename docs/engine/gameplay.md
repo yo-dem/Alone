@@ -154,7 +154,9 @@ character faces where the player looks while drawing; the clips: `Ranged_Bow_Dra
 0.55 s), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen
 meets (`BowAimPoint`: the ground or a skeleton along the view, from abreast of the character, 90 m
-at most; the cross shows it), with the lift gravity asks for (`Arrows.Aim`), so it lands there.
+at most; the cross shows it), along the line to it, lifted for gravity by at most `MostLift` 3°
+(`Arrows.Aim`): a hard shot lands there, a weak one falls short. (At first the whole lift was
+given: weak shots flew up "in maniera innaturale", the user said.)
 `Arrows` flies them in steps of 0.3 m: the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
 halving it), the ground or a trunk holds them stuck for `StuckSeconds` 12 s; hits throw sparks.
@@ -165,7 +167,10 @@ ribbon 0.06 m wide, white-gold at the arrow (`StreakHead`, HDR 9/7/3.6) burning 
 added into the scene before the bloom; and it carries a warm light (`ArrowLight`, 4 m) round it. On
 the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
 turned ahead and `BowTilt` 25° up (`BowAtRest`; its grip is its middle, upright it went into the
-ground, flat ahead its back half stuck out behind the legs), and upright as the pack holds it while
+ground, flat ahead its back half stuck out behind the legs), its plane upright along the side, the
+belly down, the string up, and the left arm out `BowArmOut` 0.3 rad (`SkinnedAnimalRenderer.LeftOut`,
+round the shoulder's ahead): with the belly out to the side the string went through the legs, the
+user saw; and upright as the pack holds it while
 drawing and loosing (`_bowRaised`, 0.2 s between), always turned half round its length first
 (`BowFacing`: the model's string is on its -X side, the belly on +X; at first the bow was held the
 wrong way round, string ahead, the user saw). Seen from behind, drawn, it is mostly hidden by

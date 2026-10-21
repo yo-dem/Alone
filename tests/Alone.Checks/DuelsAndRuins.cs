@@ -454,16 +454,34 @@ static partial class Checks
             foe.State = Skeletons.State.Idle; foe.Aware = false; foe.Heading = heading;
             return foe;
         }
-        foreach (float speed in new[] { BowDraw.SlowestArrow, BowDraw.FastestArrow })
+        // A hard shot goes to the cross; a weak one along the look too, falling short, never flying up.
+        float highest = 0f;
+        foreach (float speed in new[] { BowDraw.FastestArrow, BowDraw.SlowestArrow })
         {
             var foe = Target(0f);
             arrows = new Arrows();
             var from = player + new Vector3(0f, 1.1f, 0f);
-            arrows.Loose(from, Arrows.Aim(from, foe.Position + new Vector3(0f, 0.9f, 0f), speed), 1f, 0f);
-            for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons);
-            Require(arrows.Hits.Count == 1 && arrows.Hits[0].Struck == foe && foe.Health == Skeletons.Health - 1f && foe.Aware,
-                $"la freccia a {speed} m/s non colpisce lo scheletro a 20 m");
-            Require(arrows.Count == 0, "la freccia resta dopo aver colpito");
+            var aim = foe.Position + new Vector3(0f, 0.9f, 0f);
+            arrows.Loose(from, Arrows.Aim(from, aim, speed), 1f, 0f);
+            var flying = new List<ArrowView>();
+            for (int i = 0; i < 300 && arrows.Hits.Count == 0 && arrows.Count > 0; i++)
+            {
+                arrows.Update(1f / 60f, ground, trees, skeletons);
+                arrows.Collect(flying);
+                foreach (var v in flying)
+                {
+                    float along = Math.Clamp((v.Position.X - from.X) / (aim.X - from.X), 0f, 1f);
+                    if (speed == BowDraw.SlowestArrow) highest = MathF.Max(highest, v.Position.Y - float.Lerp(from.Y, aim.Y, along));
+                }
+                if (flying.All(v => v.Stuck)) break;
+            }
+            if (speed == BowDraw.FastestArrow)
+            {
+                Require(arrows.Hits.Count == 1 && arrows.Hits[0].Struck == foe && foe.Health == Skeletons.Health - 1f && foe.Aware,
+                    "la freccia scoccata forte non colpisce lo scheletro a 20 m");
+                Require(arrows.Count == 0, "la freccia resta dopo aver colpito");
+            }
+            else Require(highest < 0.4f, $"la freccia debole vola in alto: {highest:0.00} m sopra la linea di mira");
             skeletons.Clear();
         }
         // On guard facing it, the arrow does half.
@@ -485,7 +503,7 @@ static partial class Checks
             "la freccia non si pianta dove si mirava");
         for (int i = 0; i < 13; i++) arrows.Update(1f, ground, trees, skeletons);
         Require(arrows.Count == 0, "la freccia piantata non sparisce");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s, frecce da {BowDraw.SlowestArrow} a {BowDraw.FastestArrow} m/s a segno a 20 m; parata a meta'; piantata in terra e poi sparita");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 20 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; piantata in terra e poi sparita");
     }
 
     public static void SkeletonsHideAndMend()

@@ -45,12 +45,14 @@ public sealed partial class Game
     // length, the string comes to the archer; without it the bow was held the wrong way round, the user saw.)
     private static readonly Matrix4x4 BowFacing = Matrix4x4.CreateRotationZ(MathF.PI);
     // (Carried: the bow's length, its model's Z, ahead and BowTilt up in the hand's frame at rest (its X
-    // up, its Y ahead), the string to the body; the grip is the bow's middle, so the back half
-    // stays just off the ground.)
-    private const float BowTilt = 25f * MathF.PI / 180f;
+    // up, its Y ahead); the grip is the bow's middle, so the back half stays off the ground.)
+    // Its plane upright along the side, the belly down and ahead, the string up: seen in profile, clear
+    // of the legs (with the belly out to the side, the string went through them, the user saw), the
+    // arm a little out (BowArmOut, round the shoulder's ahead: the hand 0.15 farther from the body).
+    private const float BowTilt = 25f * MathF.PI / 180f, BowArmOut = 0.3f;
     private static readonly Quaternion BowAtRest = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+        MathF.Cos(BowTilt), -MathF.Sin(BowTilt), 0f, 0f,
         0f, 0f, -1f, 0f,
-        -MathF.Cos(BowTilt), MathF.Sin(BowTilt), 0f, 0f,
         MathF.Sin(BowTilt), MathF.Cos(BowTilt), 0f, 0f,
         0f, 0f, 0f, 1f));
 
