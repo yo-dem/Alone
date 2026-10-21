@@ -103,6 +103,7 @@ public sealed partial class Game
     {
         DrawSkeletons(objectShader, _player.Position, SkeletonDrawn);
         objectShader.Set("uModel", Matrix4x4.Identity);
+        DrawArrows(objectShader);
         var feet = CatFeet;
         if (!ThroughEyes)
         {

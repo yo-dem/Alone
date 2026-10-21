@@ -31,6 +31,7 @@ var checks = new List<(string Name, Action Run)>
     ("colpi assortiti: orizzontale, rovescio, affondo, diagonale", Checks.SwordChain),
     ("parata: davanti nessun danno, troppo a lungo uno arriva da dietro", Checks.GuardAndFlank),
     ("scheletri: parano (meta' danno), schivano, prendono di fianco o alle spalle", Checks.SkeletonTricks),
+    ("arco: tendere, scoccare, la freccia vola, colpisce e si pianta", Checks.BowAndArrows),
     ("scheletri in difficolta': fuggono, si nascondono dietro un albero, guariscono e tornano", Checks.SkeletonsHideAndMend),
     ("scintille dei colpi: volano, rimbalzano a terra e si spengono", Checks.StrikeSparks),
     ("combattimento: contatto avvia fendente, danno sincronizzato, uno alla volta, cambi di turno", Checks.ContactCombatRules),
@@ -480,17 +481,19 @@ static partial class Checks
 
     public static void CarriedWeapons()
     {
-        // The tools (1, 2, 3), then the empty hand; the lantern is not among them but in the left
+        // The tools (1, 2, 3, 4), then the empty hand; the lantern is not among them but in the left
         // hand (F), whatever the right one holds.
         var carried = new Carried();
-        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 4 && carried.Tools.SequenceEqual([Weapon.Sword, Weapon.Pickaxe, Weapon.Axe]) && !carried.LanternLit,
-            "non si parte con la spada in mano, il piccone, l'ascia e la lanterna spenta");
+        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 5 && carried.Tools.SequenceEqual([Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Bow]) && !carried.LanternLit,
+            "non si parte con la spada in mano, il piccone, l'ascia, l'arco e la lanterna spenta");
         carried.Scroll(1);
         Require(carried.Held == Weapon.Pickaxe, "la rotellina non passa dalla spada al piccone");
         carried.Scroll(1);
         Require(carried.Held == Weapon.Axe, "la rotellina non passa dal piccone all'ascia");
         carried.Scroll(1);
-        Require(carried.HeldIndex == -1, "la rotellina non svuota la mano dopo l'ascia");
+        Require(carried.Held == Weapon.Bow, "la rotellina non passa dall'ascia all'arco");
+        carried.Scroll(1);
+        Require(carried.HeldIndex == -1, "la rotellina non svuota la mano dopo l'arco");
         carried.Scroll(1);
         Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
         carried.Scroll(-1);
@@ -500,17 +503,19 @@ static partial class Checks
         carried.Hold(2);
         Require(carried.Held == Weapon.Axe, "il tasto 3 non prende l'ascia");
         carried.Hold(3);
-        Require(carried.Held == Weapon.Axe, "un tasto senza attrezzo cambia la mano");
+        Require(carried.Held == Weapon.Bow, "il tasto 4 non prende l'arco");
+        carried.Hold(4);
+        Require(carried.Held == Weapon.Bow, "un tasto senza attrezzo cambia la mano");
         carried.Hold(0);
         Require(carried.Held == Weapon.Sword, "il tasto 1 non prende la spada");
         carried.ToggleLantern();
         Require(carried.LanternLit && carried.Held == Weapon.Sword, "la lanterna non si prende nella mano sinistra, o toglie la spada");
-        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 4, "la stessa arma due volte");
+        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 5, "la stessa arma due volte");
         // What is held and the lantern are saved (a slot of the old inventory held reads as the empty hand); a save without weapons is a fresh start.
         carried.Hold(2);
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.Held == Weapon.Axe && again.LanternLit && again.Owned.Count == 4, "l'attrezzo in mano o la lanterna non si salvano");
+        Require(again.Held == Weapon.Axe && again.LanternLit && again.Owned.Count == 5, "l'attrezzo in mano o la lanterna non si salvano");
         again.Load(new CarriedSave { Owned = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe], Held = 7 });
         Require(again.HeldIndex == -1, "una casella dell'inventario di prima resta in mano");
         carried.Empty();

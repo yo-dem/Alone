@@ -14,7 +14,7 @@ public sealed partial class Game
     private void Respawn(bool afterDeath = false)
     {
         if (_diedAt >= 0d) { _diedAt = -1d; _cat?.ReleasePose(); }
-        _swordSwing.Reset(held: true); _swordPressed = false;
+        _swordSwing.Reset(held: true); _swordPressed = false; _bow.Reset(held: true);
         if (_cat is not null) _cat.CancelStrike();
         var spawn = SpawnAt ?? _scene.Spawn;
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);

@@ -1,0 +1,134 @@
+using System.Numerics;
+using Alone.Rendering;
+using Alone.World;
+using Silk.NET.Input;
+using Shader = Alone.Rendering.Shader;
+
+namespace Alone;
+
+/// <summary>
+/// The bow (21 October 2026, the user's wish to try one; key 4): held in the left hand, the left
+/// button draws it with the pack's clips (`Ranged_Bow_Draw`, then `Ranged_Bow_Aiming_Idle` held, then
+/// `Ranged_Bow_Release`), the character facing where the player looks; let go, the arrow flies to
+/// the point in the middle of the screen (gravity allowed for: <see cref="Arrows.Aim"/>), faster and
+/// harder the more it was drawn.
+/// </summary>
+public sealed partial class Game
+{
+    private readonly BowDraw _bow = new();
+    private readonly Arrows _arrows = new();
+    private readonly List<ArrowView> _arrowViews = new();
+    private Vector3 _bowAim; // (where an arrow loosed now would go: the cross)
+    private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
+    private const float AimFarthest = 90f; // (metres: past that the arrow aims at the sky's point that far)
+    private const float NockedAfter = 0.3f; // (seconds into the drawing: from then the arrow shows on the string)
+    private static readonly SkinnedAnimalRenderer.Blow BowDrawBlow = new("Ranged_Bow_Draw", 0f, 1f, 0.55f);
+    private static readonly SkinnedAnimalRenderer.Blow BowAimBlow = new("Ranged_Bow_Aiming_Idle", 0f, 1.83f, 1.83f);
+    private static readonly SkinnedAnimalRenderer.Blow BowReleaseBlow = new("Ranged_Bow_Release", 0f, 1.33f, 0.6f);
+
+    /// <summary>Whether the aim is held (the drawing's clip done, the button still down): its clip loops.</summary>
+    private bool BowAiming => _bow.Drawing && _bowAimHeld;
+
+    // How the bow sits in the left hand: as the pack holds it while drawing and loosing (upright,
+    // its belly ahead), otherwise carried ahead and a little up (the hand hangs a third of a metre
+    // off the ground: upright, the bow went into it), turned between the two in a moment.
+    private float _bowRaised;
+    private Matrix4x4 BowCarried => Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised)));
+    // (Carried: the bow's length, its model's Z, ahead and BowTilt up in the hand's frame at rest (its X
+    // up, its Y ahead), the belly out to the side; the grip is the bow's middle, so the back half
+    // stays just off the ground.)
+    private const float BowTilt = 25f * MathF.PI / 180f;
+    private static readonly Quaternion BowAtRest = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+        0f, 0f, -1f, 0f,
+        -MathF.Cos(BowTilt), MathF.Sin(BowTilt), 0f, 0f,
+        MathF.Sin(BowTilt), MathF.Cos(BowTilt), 0f, 0f,
+        0f, 0f, 0f, 1f));
+
+    private void UpdateBow(float dt, bool playing)
+    {
+        bool held = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left));
+        bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Bow && !Stowing && _shown == Chosen
+            && _hands.EatProgress is null && !_player.Swimming;
+        bool wasDrawing = _bow.Drawing;
+        _bow.Update(dt, held, enabled);
+        _bowAim = BowAimPoint();
+        if (_bow.Started)
+        {
+            _bowAimHeld = false;
+            _cat.ReleasePose();
+            _cat.StrikeSpeed = 1f;
+            _cat.Strike([BowDrawBlow], through: true, replace: true);
+        }
+        else if (_bow.Drawing && !_bowAimHeld && _bow.DrawnFor >= BowDrawBlow.Seconds)
+        {
+            _bowAimHeld = true;
+            _cat.StrikeHeld = true;
+            _cat.Strike([BowAimBlow], replace: true);
+        }
+        if (_bow.Loosed)
+        {
+            var from = BowHand();
+            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
+            _arrows.Loose(from, velocity, _bow.Damage, _bow.Power);
+            _bowAimHeld = false;
+            _cat.StrikeHeld = false;
+            _cat.Strike([BowReleaseBlow], through: true, replace: true);
+        }
+        else if (wasDrawing && !_bow.Drawing) { _bowAimHeld = false; _cat.StrikeHeld = false; _cat.CancelStrike(); }
+        _bowRaised = Math.Clamp(_bowRaised + (_bow.Drawing || _carried.Held == Weapon.Bow && _cat.StrikeProgress >= 0f ? dt : -dt) / 0.2f, 0f, 1f);
+        _arrows.Update(dt, _ground, _treeField, _skeletons);
+        foreach (var (struck, at, blocked) in _arrows.Hits)
+        {
+            var toMe = new Vector3(_player.Position.X - at.X, 0f, _player.Position.Z - at.Z);
+            toMe = toMe.LengthSquared() > 1e-4f ? Vector3.Normalize(toMe) : Vector3.UnitX;
+            _sparks.Burst(at, toMe, blocked ? 10 : 16, 0.4f);
+            (_flashAt, _flashLeft) = (at, FlashSeconds * 0.7f);
+        }
+    }
+
+    // Where the bow is held: the left hand.
+    private Vector3 BowHand() => _cat.Bone("handslot.l", CatFeet, _catHeading).Translation;
+
+    // What the middle of the screen looks at: the ground or a skeleton on the way, or the point
+    // that far along it (from abreast of the character: nothing between camera and character counts).
+    private Vector3 BowAimPoint()
+    {
+        Vector3 eye = ThroughEyes ? EyesAt : ViewEye(), look = ThroughEyes ? _player.LookDirection : ViewLook(eye);
+        float start = ThroughEyes ? 0.5f : MathF.Max(0f, Vector3.Dot(CameraTarget - eye, look));
+        for (float d = start; d < start + AimFarthest; d += 0.5f)
+        {
+            var p = eye + look * d;
+            if (p.Y <= _ground.Height(p.X, p.Z, p.Y + 1f)) return p;
+            if (_skeletons.Nearest(p - new Vector3(0f, 0.9f, 0f), 0.45f) is not null) return p;
+        }
+        return eye + look * (start + AimFarthest);
+    }
+
+    /// <summary>The arrows in flight and stuck, and the one on the string while the bow is drawn.</summary>
+    private void DrawArrows(Shader shader)
+    {
+        float size = _cat.UnitScale;
+        _arrows.Collect(_arrowViews);
+        foreach (var a in _arrowViews) _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size));
+        if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
+        {
+            // From the right hand on the string to the bow in the left: the arrow's tail at the string.
+            Vector3 right = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation, left = BowHand();
+            var along = left - right;
+            if (along.LengthSquared() > 1e-4f)
+            {
+                along = Vector3.Normalize(along);
+                _arrowModel.Draw(shader, ArrowPlaced(right + along * (ArrowHalf * size), along, size));
+            }
+        }
+    }
+
+    private const float ArrowHalf = 0.63f; // (the arrow model's half length, in its units; its point ahead along +Z)
+
+    private static Matrix4x4 ArrowPlaced(Vector3 at, Vector3 way, float size)
+    {
+        var up = MathF.Abs(way.Y) > 0.95f ? Vector3.UnitX : Vector3.UnitY;
+        // (CreateWorld sends the model's -Z along "forward": the point, +Z, goes along the way.)
+        return Matrix4x4.CreateScale(size) * Matrix4x4.CreateWorld(at, -way, up);
+    }
+}

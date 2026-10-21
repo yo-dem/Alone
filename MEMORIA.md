@@ -163,6 +163,15 @@ non si ricava dal codice.
   di fianco**. Fatto (numeri miei): al fendente quello davanti para nel 30% dei casi o schiva nel 20%
   (non più di una volta ogni 1,5 s); il colpo forte rompe la parata; l'attaccante nel 35% dei casi
   prima gira di fianco o alle spalle. Da giudicare.
+- 21 ottobre 2026: chiesto se esistesse un modello con più animazioni; scaricati da me (su sua richiesta:
+  "non puoi scaricare tu i pacchetti?") KayKit Character Animations 1.1 e Adventurers 2.0 Free, entrambi
+  CC0: 131 animazioni per il nostro scheletro, ma **nessun colpo di spada nuovo** (la mischia è quella che
+  avevamo); nuove l'arco e le magie, schivate e corsa laterale, animazioni da scheletro, sedersi e
+  sdraiarsi. Per altri colpi di spada resterebbe Mixamo o Quaternius da adattare in Blender (non
+  installato). Poi: **prova dell'arco** confermata: tasto 4, tieni premuto il sinistro per tendere
+  (barra), rilascia per scoccare verso il "+", frecce infinite che colpiscono gli scheletri e si piantano
+  in terra o negli alberi. Fatto; i tasti di prova scalano di uno (5 stella, 6 pioggia, 7 neve, 8 volo).
+  Da giudicare. Da dietro, in mira, l'arco si vede poco: proposta (non fatta) la visuale sopra la spalla.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

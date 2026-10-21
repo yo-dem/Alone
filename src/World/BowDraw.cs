@@ -1,0 +1,60 @@
+namespace Alone.World;
+
+/// <summary>
+/// The bow (21 October 2026, the user's wish to try one): holding the left button draws it, the
+/// tension growing over <see cref="FullSeconds"/> (the bar shows it); letting go looses the arrow,
+/// faster and harder the more it was drawn (<see cref="Power"/>, 0 to 1); after a shot it takes
+/// <see cref="RecoverSeconds"/> to nock the next. Pure: the game draws the gestures and flies the
+/// arrows (<see cref="Arrows"/>).
+/// </summary>
+public sealed class BowDraw
+{
+    public const float FullSeconds = 1f, RecoverSeconds = 0.4f;
+    // (Metres a second of an arrow loosed at no draw and at the full one; harm as the sword's, 1 to 3.)
+    public const float SlowestArrow = 16f, FastestArrow = 48f;
+    private float _drawing = -1f, _recover;
+    private bool _held, _pending;
+
+    /// <summary>Whether the bow is drawn (the button held).</summary>
+    public bool Drawing => _drawing >= 0f;
+    /// <summary>How long it has been drawn so far (seconds).</summary>
+    public float DrawnFor => MathF.Max(0f, _drawing);
+    /// <summary>How far it is drawn, 0 to 1.</summary>
+    public float Tension => Drawing ? Math.Clamp(_drawing / FullSeconds, 0f, 1f) : 0f;
+    /// <summary>This update the drawing began.</summary>
+    public bool Started { get; private set; }
+    /// <summary>This update an arrow was loosed, with <see cref="Power"/>.</summary>
+    public bool Loosed { get; private set; }
+    public float Power { get; private set; }
+    public float ArrowSpeed => float.Lerp(SlowestArrow, FastestArrow, Power);
+    public float Damage => 1f + 2f * Power;
+
+    public void Update(float dt, bool held, bool enabled)
+    {
+        Started = Loosed = false;
+        if (!enabled) { Reset(held); return; }
+        _recover = MathF.Max(0f, _recover - dt);
+        bool press = held && !_held;
+        _held = held;
+        if (Drawing)
+        {
+            _drawing += dt;
+            if (held) return;
+            Power = Tension;
+            Loosed = true;
+            _drawing = -1f;
+            _recover = RecoverSeconds;
+            return;
+        }
+        // (A press while the last shot is recovered from waits for it, as long as it is held.)
+        _pending = held && (_pending || press);
+        if (_pending && _recover <= 0f) { _drawing = 0f; _pending = false; Started = true; }
+    }
+
+    /// <summary>Put away, or the button pressed before the bow was taken: nothing drawn.</summary>
+    public void Reset(bool held = false)
+    {
+        _drawing = -1f; _recover = 0f; _held = held; _pending = false;
+        Started = Loosed = false;
+    }
+}

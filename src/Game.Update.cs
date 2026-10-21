@@ -163,9 +163,9 @@ public sealed partial class Game
         {
             _catHeading += MathF.IEEERemainder(_swordHeading - _catHeading, MathF.Tau) * (1f - MathF.Exp(-20f * dt));
         }
-        else if (_guarding)
+        else if (_guarding || _bow.Drawing)
         {
-            // On guard, it faces where the player looks (and walks sideways and back so).
+            // On guard, or drawing the bow, it faces where the player looks (and walks sideways and back so).
             float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-16f * dt));
         }
@@ -197,6 +197,7 @@ public sealed partial class Game
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateSword(dt, playing);
+        UpdateBow(dt, playing);
         UpdateSkeletons(dt);
         _scene.UpdateRipples(_player.Position, _time);
         // (A swimmer pushes the surface; one diving deep, the head well under, leaves it be.)
@@ -219,7 +220,7 @@ public sealed partial class Game
             _trail.Add((_player.Position, _time));
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
-        _cat.CarryOut = _shown.Tool is null || _guarding ? 0f : HeldOut;
+        _cat.CarryOut = _shown.Tool is null or Weapon.Bow || _guarding ? 0f : HeldOut; // (the bow is in the left hand)
         // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
         _cat.Carry = _guarding ? GuardPose : null;
         _cat.CarryAt = GuardPoseAt;
@@ -234,7 +235,7 @@ public sealed partial class Game
         bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
-        _cat.StrikeHeld = striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && _hands.EatProgress is null;
+        _cat.StrikeHeld = striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && _hands.EatProgress is null || BowAiming;
         // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.
         // From behind the pickaxe and the axe keep the same pace, so digging goes as it does under cover: the user's wish,
         // 15 October 2026. The sword's slashes and the gesture of putting away keep their own.)
@@ -248,8 +249,10 @@ public sealed partial class Game
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, 1f / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
-        _strikeReaches = _aimedBlock is not null || _hands.AimedTree(HandsNow(playing)) is not null;
-        _strikeMark = playing && Interaction.Breaks(_carried.Held) && _hands.EatProgress is null && !_player.Swimming ? _hands.SightPoint(HandsNow(playing)) : null;
+        bool bow = playing && _carried.Held == Weapon.Bow && _hands.EatProgress is null && !_player.Swimming;
+        _strikeReaches = bow || _aimedBlock is not null || _hands.AimedTree(HandsNow(playing)) is not null;
+        // (With the bow, where the arrow would go.)
+        _strikeMark = bow ? _bowAim : playing && Interaction.Breaks(_carried.Held) && _hands.EatProgress is null && !_player.Swimming ? _hands.SightPoint(HandsNow(playing)) : null;
         _strikeWas = strike;
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
@@ -301,7 +304,8 @@ public sealed partial class Game
         float size = shrink ? StowSize : 1f;
         // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
         var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
-        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * _cat.Bone("handslot.r", feet, _catHeading);
+        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : _shown.Tool == Weapon.Bow ? BowCarried : Matrix4x4.Identity)
+            * _cat.Bone(_shown.Tool == Weapon.Bow ? "handslot.l" : "handslot.r", feet, _catHeading);
     }
 
     /// <summary>
@@ -331,6 +335,7 @@ public sealed partial class Game
         Weapon.Pickaxe => _pickaxe,
         Weapon.Axe => _axe,
         Weapon.Lantern => _lantern,
+        Weapon.Bow => _bowModel,
         _ => null,
     };
 

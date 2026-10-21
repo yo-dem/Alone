@@ -52,8 +52,10 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 - **Frutta**: alcuni alberi portano frutti corallo sotto la chioma, che ondeggiano con le fronde.
   Mirando un frutto con il tasto **E** lo colgi e lo mangi; sull'albero bastano un paio di colpi per
   staccarlo. Ricrescono dopo una decina di minuti.
-- **Attrezzi**: in mano puoi tenere la spada, il piccone o l'ascia (tasti 1, 2, 3, oppure la
-  rotellina). L'ascia abbatte gli alberi, il piccone rompe i blocchi, la spada serve a combattere
+- **Attrezzi**: in mano puoi tenere la spada, il piccone, l'ascia o l'arco (tasti 1, 2, 3, 4, oppure la
+  rotellina). Con l'**arco** tieni premuto il sinistro per tenderlo (la barra mostra la tensione) e
+  rilascia per scoccare verso il "+": più è teso, più la freccia va veloce e fa male. Le frecce si
+  piantano in terra e negli alberi. L'ascia abbatte gli alberi, il piccone rompe i blocchi, la spada serve a combattere
   e abbatte gli alberi più lentamente. La **lanterna** (tasto F) si tiene nella mano sinistra e fa
   luce attorno a te, anche con un attrezzo in mano.
 - **Alberi e blocchi**: rompere un albero richiede qualche colpo; una barra sopra l'albero mostra
@@ -69,18 +71,18 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 | W due volte | Scatto, finché tieni premuto W |
 | Spazio | Salta (in volo: sali; in acqua: torna in superficie) |
 | Shift sinistro | Cammina furtivo, lento e con la visuale bassa (in volo o in acqua: scendi) |
-| Clic sinistro | Colpisci con l'attrezzo in mano; con la spada, tieni premuto per caricare |
+| Clic sinistro | Colpisci con l'attrezzo in mano; con la spada, tieni premuto per caricare; con l'arco, tieni premuto per tendere e rilascia per scoccare |
 | E | Cogli e mangi il frutto che hai davanti |
-| 1 · 2 · 3 | Spada · piccone · ascia |
+| 1 · 2 · 3 · 4 | Spada · piccone · ascia · arco |
 | Rotellina | Passa agli attrezzi, uno scatto alla volta |
 | F | Accendi o spegni la lanterna nella mano sinistra |
 | Ctrl + rotellina | Avvicina o allontana la telecamera; oltre lo zoom minimo passa alla prima persona |
 | T (tenuto) | Fai scorrere il tempo più veloce |
 | R (tenuto) | Fai scorrere il tempo all'indietro, alla stessa velocità di T |
-| 4 | Stella cadente davanti a te (debug) |
-| 5 | Pioggia on/off; premuto due volte di fila, temporale con fulmini |
-| 6 | Neve on/off; premuto due volte di fila, bufera |
-| 7 | Volo on/off (debug) |
+| 5 | Stella cadente davanti a te (debug) |
+| 6 | Pioggia on/off; premuto due volte di fila, temporale con fulmini |
+| 7 | Neve on/off; premuto due volte di fila, bufera |
+| 8 | Volo on/off (debug) |
 | Esc | Apre il menu e mette in pausa il mondo, l'orologio e le animazioni |
 | Frecce o Tab, Invio (menu) | Scegli e attiva le voci del menu. In finestra il mouse resta libero; dopo aver usato un'altra applicazione, un clic sulla finestra riattiva il menu |
 | Ctrl+S | Salva una foto dello schermo nella cartella Immagini/Alone |

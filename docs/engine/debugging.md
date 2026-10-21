@@ -18,6 +18,8 @@
   `parata` checks that a blow struck throws the body back about 1 m (`Player.Shove`) and a parried
   one 0.45 m, that blows in front do no harm on guard, that one goes round behind after 1.5 s
   and strikes from there, and stops when the guard is lowered.
+  `arco` checks drawing, loosing, the wait to nock, an arrow at either speed reaching a skeleton 20 m
+  off where it was aimed, a guard halving it, and one stuck in the ground and then gone.
   `scheletri: parano` checks that their guard halves a blow from in front, holds against a light one,
   breaks under a heavy one and does nothing from behind, that a dodge moves it and cannot be struck,
   and that some attacks come from the side or back. `scheletri in difficolta'` checks that an unhurt skeleton mends slowly, that one

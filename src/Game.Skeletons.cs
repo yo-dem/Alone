@@ -167,7 +167,7 @@ public sealed partial class Game
         foreach (var (skeleton, look) in _skeletonLooks) _skeletonSpare[skeleton.Kind].Push(look.Model);
         _skeletonLooks.Clear();
         _swordSwing.Reset(); _swordPressed = false;
-        _sparks.Clear(); _bladePath.Clear(); _flashLeft = 0f;
+        _sparks.Clear(); _bladePath.Clear(); _flashLeft = 0f; _arrows.Clear();
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
             $"Scheletri: {count} sorgono a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");

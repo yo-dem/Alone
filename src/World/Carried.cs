@@ -1,7 +1,7 @@
 namespace Alone.World;
 
 /// <summary>What can be held in the hand (more are to be found in the world later).</summary>
-public enum Weapon { Sword, Pickaxe, Axe, Lantern }
+public enum Weapon { Sword, Pickaxe, Axe, Lantern, Bow }
 
 /// <summary>What <see cref="Carried"/> keeps between games.</summary>
 public sealed class CarriedSave
@@ -14,7 +14,8 @@ public sealed class CarriedSave
 }
 
 /// <summary>
-/// What the player has and holds: the tools (<see cref="Tools"/>: the sword, the pickaxe, the axe),
+/// What the player has and holds: the tools (<see cref="Tools"/>: the sword, the pickaxe, the axe,
+/// the bow (21 October 2026), held in the left hand),
 /// then the empty hand; the wheel goes through them in turn, the number keys take the tools. The
 /// lantern is not among them: it is taken in the left hand and put away again
 /// (<see cref="ToggleLantern"/>), whatever the right hand holds. (Until 15 October 2026 the
@@ -22,9 +23,9 @@ public sealed class CarriedSave
 /// </summary>
 public sealed class Carried
 {
-    private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Lantern]; // owned from the first moment
+    private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Bow, Weapon.Lantern]; // owned from the first moment
     private readonly List<Weapon> _owned = [.. Start];
-    private readonly List<Weapon> _tools = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe];
+    private readonly List<Weapon> _tools = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Bow];
     private int _held;
 
     public IReadOnlyList<Weapon> Owned => _owned;

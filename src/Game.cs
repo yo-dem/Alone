@@ -181,7 +181,7 @@ public sealed partial class Game : IDisposable
     private Hand Chosen => new(_carried.Held);
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
-    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!;
+    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _bowModel = null!, _arrowModel = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
     private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
@@ -284,6 +284,8 @@ public sealed partial class Game : IDisposable
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
         _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
+        _bowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "bow_withString.gltf"));
+        _arrowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "arrow_bow.gltf"));
         LoadSkeletons();
         if (_save.Options.VSync is { } vsync && Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1") _window.VSync = vsync;
 
@@ -327,7 +329,7 @@ public sealed partial class Game : IDisposable
     private const float LanternSwingAhead = 0.28f, LanternSwingAside = 0.16f;
 
     /// <summary>Whether the lantern shows in the left hand (taken with F; put away in the water, while eating and when dead).</summary>
-    private bool LanternShown => _carried.LanternLit && !_player.Swimming && _hands.EatProgress is null && !_vitals.Dead && _cat.HasArm;
+    private bool LanternShown => _carried.LanternLit && _shown.Tool != Weapon.Bow && !_player.Swimming && _hands.EatProgress is null && !_vitals.Dead && _cat.HasArm;
 
     // The lantern: its size beside the pack's own, where on its handle the hand holds it and
     // where its flame is (in the model's units, from its foot), and the light it gives.
@@ -441,6 +443,8 @@ public sealed partial class Game : IDisposable
         _pickaxe?.Dispose();
         _axe?.Dispose();
         _lantern?.Dispose();
+        _bowModel?.Dispose();
+        _arrowModel?.Dispose();
         DisposeSkeletons();
         _input?.Dispose();
     }

@@ -663,6 +663,43 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             (struck, best) = (s, distance);
         }
         if (struck is null) return false;
+        return Wound(struck, from, ahead, damage, power);
+    }
+
+    /// <summary>
+    /// An arrow's step from <paramref name="a"/> to <paramref name="b"/>: the first skeleton whose
+    /// body (<see cref="ArrowBody"/> round, up to its height) the line passes through takes the shot,
+    /// as a blow of the sword from where the arrow came (its guard too). The one struck, or none.
+    /// </summary>
+    public Skeleton? Shot(Vector3 a, Vector3 b, float damage, float power)
+    {
+        Skeleton? struck = null;
+        float first = float.MaxValue;
+        var flat = new Vector2(b.X - a.X, b.Z - a.Z);
+        float length2 = flat.LengthSquared();
+        foreach (var s in _all)
+        {
+            if (!s.Alive || s.State is State.Vanishing or State.Rising or State.Dodging or State.KnockedDown) continue;
+            var to = new Vector2(s.Position.X - a.X, s.Position.Z - a.Z);
+            float t = length2 > 1e-8f ? Math.Clamp(Vector2.Dot(to, flat) / length2, 0f, 1f) : 0f;
+            if (Vector2.DistanceSquared(flat * t, to) > ArrowBody * ArrowBody) continue;
+            float y = float.Lerp(a.Y, b.Y, t) - (s.Position.Y + s.Lift);
+            if (y < 0f || y > ArrowHeight || t >= first) continue;
+            (struck, first) = (s, t);
+        }
+        if (struck is null) return null;
+        var along = flat.LengthSquared() > 1e-8f ? Vector2.Normalize(flat) : new Vector2(1f, 0f);
+        // (Wounded as by a blow from a little behind where the arrow met it.)
+        var from = new Vector3(struck.Position.X - along.X * 1.5f, struck.Position.Y, struck.Position.Z - along.Y * 1.5f);
+        Wound(struck, from, along, damage, power);
+        return struck;
+    }
+
+    private const float ArrowBody = 0.42f, ArrowHeight = 1.75f; // (metres: a skeleton's body, for arrows)
+
+    // What a blow does to the one it struck, from `from` (the striker), `ahead` its way.
+    private bool Wound(Skeleton struck, Vector3 from, Vector2 ahead, float damage, float power)
+    {
         LastStruck = struck;
         // On guard and struck from in front: half the harm, thrown back a little, still on guard
         // (a heavy blow breaks the guard: thrown back as ever, but not down).

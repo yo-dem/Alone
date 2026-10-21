@@ -41,10 +41,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>
     /// One of the KayKit adventurers (version 2.0 of the pack: every part is skinned, the weapons are
     /// separate files that are not used, and the clips are in files shared by all of them: two of the
-    /// pack, and the blows of sword and pickaxe from KayKit Character Animations 1.1).
+    /// pack, and the blows of sword and pickaxe, and the bow's, from KayKit Character Animations 1.1).
     /// </summary>
     public static Profile Adventurer(string model, string texture) => new(model + ".glb",
-        ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb", "Rig_Medium_CombatMelee.glb", "Rig_Medium_Tools.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
+        ["Rig_Medium_General.glb", "Rig_Medium_MovementBasic.glb", "Rig_Medium_CombatMelee.glb", "Rig_Medium_Tools.glb", "Rig_Medium_CombatRanged.glb"], texture + "_texture.png", 1.25f, [], "toes.l", "hips",
         "Idle_A", "Walking_A", "Running_A", "PickUp", 0f, "Use_Item", "_ArmRight", "Running_A", 0.32f, 0.4f, 0.46f, "Jump_Idle", null, "head", null, Vector3.UnitY);
     // (In the air of a jump on the run: the widest stride of the run, one leg ahead and one behind.
     // The pack's own jump clips keep the feet together: that is the jump from standing.)

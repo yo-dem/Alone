@@ -77,6 +77,10 @@ blow landing from within `GuardCone` 1.2 rad (about 70°) of the facing is parri
 there is no guard. Lowering it, the flanker goes back to the ring. The check sees 3 parries and a
 blow from behind 1.8 s after the flank began.
 
+Arrows (21 October 2026): `Shot` takes an arrow's step and wounds the first skeleton its line
+passes through as a blow of the sword from behind the arrow (`Wound`, shared with `Strike`): its
+guard halves it, a dodging or downed one is not struck.
+
 Their own guard, dodge and flank (20 October 2026, the user's wish: "as I do"; the parry and dodge
 system rejected on 17 October was another, the player's own): the host tells `PlayerSwings` each
 stroke the player starts; the nearest chasing one in front within `ReactReach` 3 m, not within

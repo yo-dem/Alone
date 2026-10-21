@@ -419,6 +419,75 @@ static partial class Checks
         Console.WriteLine($"        su {swings} fendenti {guards} parate (danno dimezzato, il colpo forte la rompe, da dietro nulla) e {dodges} schivate; {flanks} attacchi su {tries} di fianco o alle spalle");
     }
 
+    public static void BowAndArrows()
+    {
+        // Held, the bow draws over a second; let go, the arrow goes, as fast and hard as it was drawn.
+        var bow = new BowDraw();
+        bow.Update(0.01f, true, true);
+        Require(bow.Started && bow.Drawing, "tenere premuto non tende l'arco");
+        bow.Update(0.5f, true, true);
+        Near(bow.Tension, 0.51f, 0.011f, "tensione non proporzionale");
+        bow.Update(0.01f, false, true);
+        Require(bow.Loosed && !bow.Drawing && bow.Power > 0.4f && bow.Power < 0.6f, "rilasciare non scocca");
+        bow.Update(0.01f, true, true);
+        Require(!bow.Drawing, "si ritende subito, senza il tempo di incoccare");
+        bow.Update(BowDraw.RecoverSeconds, true, true);
+        Require(bow.Drawing, "una pressione durante la ricarica si perde");
+        bow.Update(BowDraw.FullSeconds + 0.5f, true, true);
+        bow.Update(0.01f, false, true);
+        Require(bow.Loosed && bow.Power == 1f && bow.Damage == 3f, "la tensione piena non da' il tiro pieno");
+        bow.Update(0.01f, true, false);
+        bow.Update(0.5f, true, true);
+        Require(!bow.Drawing, "un tasto gia' premuto prendendo l'arco lo tende");
+
+        var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        using var trees = new TreeField(terrain, 1337);
+        var skeletons = new Skeletons(terrain, ground, trees, 1337) { Rising = false };
+        var player = new Vector3(spawn.X, terrain.Height(spawn.X, spawn.Y), spawn.Y);
+        // An arrow aimed at a skeleton 20 m off reaches it, gravity allowed for, and wounds it as the sword does.
+        var arrows = new Arrows();
+        Skeletons.Skeleton Target(float heading)
+        {
+            var at = new Vector2(spawn.X + 20f, spawn.Y);
+            var foe = skeletons.Summon(Skeletons.Kind.Warrior, new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y), at);
+            foe.State = Skeletons.State.Idle; foe.Aware = false; foe.Heading = heading;
+            return foe;
+        }
+        foreach (float speed in new[] { BowDraw.SlowestArrow, BowDraw.FastestArrow })
+        {
+            var foe = Target(0f);
+            arrows = new Arrows();
+            var from = player + new Vector3(0f, 1.1f, 0f);
+            arrows.Loose(from, Arrows.Aim(from, foe.Position + new Vector3(0f, 0.9f, 0f), speed), 1f, 0f);
+            for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons);
+            Require(arrows.Hits.Count == 1 && arrows.Hits[0].Struck == foe && foe.Health == Skeletons.Health - 1f && foe.Aware,
+                $"la freccia a {speed} m/s non colpisce lo scheletro a 20 m");
+            Require(arrows.Count == 0, "la freccia resta dopo aver colpito");
+            skeletons.Clear();
+        }
+        // On guard facing it, the arrow does half.
+        var guard = Target(MathF.PI);
+        guard.State = Skeletons.State.Guarding; guard.GuardFor = 10f;
+        arrows = new Arrows();
+        var bowAt = player + new Vector3(0f, 1.1f, 0f);
+        arrows.Loose(bowAt, Arrows.Aim(bowAt, guard.Position + new Vector3(0f, 0.9f, 0f), BowDraw.FastestArrow), 1f, 0f);
+        for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons);
+        Require(arrows.Hits.Count == 1 && arrows.Hits[0].Blocked && guard.Health == Skeletons.Health - Skeletons.BlockedShare, "la parata non dimezza la freccia");
+        skeletons.Clear();
+        // Into the ground it sticks, and goes after a while.
+        var down = new Vector3(spawn.X + 8f, terrain.Height(spawn.X + 8f, spawn.Y), spawn.Y);
+        arrows = new Arrows();
+        arrows.Loose(bowAt, Arrows.Aim(bowAt, down, 30f), 1f, 0f);
+        for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, skeletons);
+        var views = new List<ArrowView>(); arrows.Collect(views);
+        Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)) < 0.6f,
+            "la freccia non si pianta dove si mirava");
+        for (int i = 0; i < 13; i++) arrows.Update(1f, ground, trees, skeletons);
+        Require(arrows.Count == 0, "la freccia piantata non sparisce");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s, frecce da {BowDraw.SlowestArrow} a {BowDraw.FastestArrow} m/s a segno a 20 m; parata a meta'; piantata in terra e poi sparita");
+    }
+
     public static void SkeletonsHideAndMend()
     {
         var terrain = new TerrainField(1337); var spawn = WorldScene.FindSpawn(terrain);

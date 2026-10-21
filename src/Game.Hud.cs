@@ -109,10 +109,11 @@ public sealed partial class Game
         }
 
         DrawSkeletonBars(width, height, s);
-        if (_swordSwing.Charging && !_menu.Open)
+        // (The sword's charge, or how far the bow is drawn: the same bar.)
+        if ((_swordSwing.Charging || _bow.Drawing) && !_menu.Open)
         {
             float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 38 * s;
-            float charge = _swordSwing.Charge;
+            float charge = _swordSwing.Charging ? _swordSwing.Charge : _bow.Tension;
             var color = Vector4.Lerp(new Vector4(0.95f, 0.8f, 0.3f, 1f), new Vector4(1f, 0.3f, 0.2f, 1f), charge);
             // (Full: the blow that fells is ready, and the bar beats bright.)
             if (charge >= SwordSwing.HeavyAt) color = Vector4.Lerp(color, new Vector4(1f, 0.95f, 0.85f, 1f), 0.5f + 0.5f * MathF.Sin((float)_time * 18f));
