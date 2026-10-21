@@ -148,7 +148,7 @@ The bow (21 October 2026, the user's wish to try one; models and clips CC0 from 
 key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flying), held in the
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
 left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
-the arrow flies at 7–24 m/s, linear in the draw as a bow's spring gives it (`SlowestArrow`, `FastestArrow`; 16–48 at first, without the air, then 12–34 and 9–30: too far, the user said; then slower and shorter, the user's choice) and harms 1 to 3, knocking down at
+the arrow flies at `FastestArrow` 24 m/s × the draw, in proportion as a bow's spring gives it, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, the user's wish; 16–48 at first, without the air, then 12–34, 9–30, 7–24: too far, the user said) and harms 1 to 3, knocking down at
 full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 0.55 s), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
@@ -158,15 +158,15 @@ at most; the cross shows it), along the line to it, lifted by what a full-draw a
 down there (`Arrows.Aim` flies it, `DropAt`, and halves the lift 16 times), at most `MostLift` 12°:
 a full shot lands there, a weaker one on the same rise falls short, and past the reach all fall
 short. The arrows fly under gravity and the air's drag, `Drag` 0.02 × speed² (`Slowed`): at full
-draw some 35–40 m at most (about 10 m loosed level), a gentle shot about 3–4 m, nose turning down as they fall. (At first the whole lift was given for
+draw some 35–40 m at most (about 10 m loosed level), a click (a tenth drawn) about 1 m, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)
 `Arrows` flies them in steps of 0.3 m: the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
 halving it), the ground or a trunk holds them stuck (for 12 s at first); hits throw sparks. The quiver (the
 user's wish, the same evening): `Arrows.Quiver`, `QuiverSize` 10, shown at the bottom right of the
-bow's box (red at 0; empty, the bow does not draw); an arrow stuck stays until the player passes
-within `GatherReach` 2 m (and `GatherHeight` 2.5 m up or down), then flies to the chest, ever
+bow's box (red at 0; empty, the bow does not draw); an arrow stuck stays until the player passes,
+after `GatherAfter` 1 s stuck, within `GatherReach` 2 m (and `GatherHeight` 2.5 m up or down), then flies to the chest, ever
 faster from `GatherSpeed` 9 m/s, and back into the quiver, as the cubes of broken blocks once
 did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one still
 flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
@@ -184,14 +184,8 @@ ground, flat ahead its back half stuck out behind the legs), its plane upright a
 belly down, the string up, and the left arm out `BowArmOut` 0.3 rad (`SkinnedAnimalRenderer.LeftOut`,
 round the shoulder's ahead): with the belly out to the side the string went through the legs, the
 user saw; and upright as the pack holds it while
-drawing and loosing (`_bowRaised`, 0.2 s between), always turned half round its length first.
-Since the evening of 21 October 2026 (the user's wish, "solo a riposo" his choice) it is carried in the
-right hand, the arm out by `HeldOut` as the other tools, and goes into the left only to be drawn and
-loosed (`BowPlaced`: the two places blended by `_bowRaised`; `BowUp` puts the lantern away
-meanwhile, otherwise the lantern stays in the left hand with the bow). `BowInRight` gives it in the
-right hand the world orientation `BowAtRest` gave it in the left (measured once in the game,
-`inverse(right hand) * left hand * BowAtRest` standing still; `BowArmOut` is gone). Before, in the left
-hand always
+drawing and loosing (`_bowRaised`, 0.2 s between), always turned half round its length first
+(carried in the right hand and passed to the left to draw was tried the same evening and taken back by the user)
 (`BowFacing`: the model's string is on its -X side, the belly on +X; at first the bow was held the
 wrong way round, string ahead, the user saw). Seen from behind, drawn, it is mostly hidden by
 the body (only its top over the hood): an over-the-shoulder camera while aiming is an idea not

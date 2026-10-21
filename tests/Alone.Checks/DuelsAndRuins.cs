@@ -515,18 +515,18 @@ static partial class Checks
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float carried = views[0].Position.X - bowAt.X;
         Require(views[0].Stuck && carried > 22f && carried < 40f, $"il tiro pieno a 35 gradi va a {carried:0} m");
-        // A gentle shot, level from the hand, stops at about 5 m.
+        // A click hardly drawn (a tenth), level from the hand, drops the arrow almost at the feet.
         arrows = new Arrows();
-        arrows.Loose(bowAt, Vector3.UnitX * BowDraw.SlowestArrow, 1f, 0f);
+        arrows.Loose(bowAt, Vector3.UnitX * MathF.Max(BowDraw.SlowestArrow, BowDraw.FastestArrow * 0.1f), 1f, 0f);
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float gentle = views[0].Position.X - bowAt.X;
-        Require(views[0].Stuck && gentle > 2f && gentle < 5f, $"il tiro piano va a {gentle:0.0} m");
+        Require(views[0].Stuck && gentle > 0.3f && gentle < 1.8f, $"il clic breve va a {gentle:0.0} m");
         arrows = new Arrows();
         // Ten and no more.
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, piano in orizzontale a {gentle:0.0} m; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

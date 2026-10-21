@@ -21,6 +21,7 @@ public sealed class Arrows
     public const float Gravity = 9.8f, FlyingSeconds = 20f;
     public const int QuiverSize = 10;
     public const float GatherReach = 2f, GatherSpeed = 9f, GatherHeight = 2.5f; // (metres round and up or down; metres a second, at the start of the flight back)
+    public const float GatherAfter = 1f; // (seconds stuck before it can be gathered: one dropped at the feet is seen there first)
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
     private const float Sink = 0.12f;  // (how far the point goes into what it strikes)
     private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering; public int Id; }
@@ -112,7 +113,7 @@ public sealed class Arrows
             var a = _arrows[i];
             a.Age += dt;
             if (!a.Stuck && a.Age > FlyingSeconds) { _arrows.RemoveAt(i); Quiver++; continue; }
-            if (a.Stuck && !a.Gathering && gatherer is { } near
+            if (a.Stuck && !a.Gathering && a.Age > GatherAfter && gatherer is { } near
                 && Vector2.DistanceSquared(new(a.Position.X, a.Position.Z), new(near.X, near.Z)) < GatherReach * GatherReach && MathF.Abs(a.Position.Y - near.Y) < GatherHeight)
                 (a.Gathering, a.Age) = (true, 0f);
             if (a.Gathering)

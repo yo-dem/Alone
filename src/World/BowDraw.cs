@@ -11,10 +11,10 @@ public sealed class BowDraw
 {
     public const float FullSeconds = 1f, RecoverSeconds = 0.4f;
     // (Metres a second of an arrow loosed at no draw and at the full one; harm as the sword's, 1 to 3.)
-    // (Linear in the draw, as a bow's spring gives it. 16 and 48 until the evening of 21 October 2026,
-    // without the air, then 12 and 34: still too far, the user said; a gentle shot should stop at about 5 m;
-    // then 9 and 30, and slower still, shorter too, the user chose.)
-    public const float SlowestArrow = 7f, FastestArrow = 24f;
+    // (In proportion to the draw, as a bow's spring gives it: a click hardly drawn drops the arrow
+    // almost at the feet, the user's wish; SlowestArrow only keeps it from hanging still. 16 to 48 until
+    // the evening of 21 October 2026, without the air, then 12–34, 9–30 and 7–24: too far, the user said.)
+    public const float SlowestArrow = 1.5f, FastestArrow = 24f;
     private float _drawing = -1f, _recover;
     private bool _held, _pending;
 
@@ -29,7 +29,7 @@ public sealed class BowDraw
     /// <summary>This update an arrow was loosed, with <see cref="Power"/>.</summary>
     public bool Loosed { get; private set; }
     public float Power { get; private set; }
-    public float ArrowSpeed => float.Lerp(SlowestArrow, FastestArrow, Power);
+    public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power);
     public float Damage => 1f + 2f * Power;
 
     public void Update(float dt, bool held, bool enabled)

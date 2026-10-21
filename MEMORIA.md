@@ -194,6 +194,9 @@ non si ricava dal codice.
   Poi: **arco nella mano destra** e **frecce più lente**. Alle mie domande: arco nella destra **solo a riposo** (tendendo
   passa nella sinistra, come vogliono le animazioni) e frecce **più lente e più corte**. Fatto: 7-24 m/s (debole circa
   4 m, pieno al massimo circa 38 m); a riposo la lanterna resta nella sinistra insieme all'arco. Da giudicare.
+  Subito dopo: **"no, torniamo all'arco a sinistra come prima"** (non riproporre l'arco nella destra) e **un clic
+  troppo breve deve far cadere la freccia quasi ai piedi**. Fatto: arco di nuovo sempre nella sinistra; velocità
+  proporzionale alla tensione (24 m/s × tensione, almeno 1,5): un clic a un decimo di tensione la posa a circa 1 m. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -43,37 +43,20 @@ public sealed partial class Game
     /// <summary>Whether the aim is held (the drawing's clip done, the button still down): its clip loops.</summary>
     private bool BowAiming => _bow.Drawing && _bowAimHeld;
 
-    // Where the bow is: in the left hand as the pack holds it while drawing and loosing (upright, its
-    // belly ahead); otherwise carried in the right hand (the user's wish, 21 October 2026: the left
-    // is free for the lantern), ahead and a little up (the hand hangs a third of a metre off the
-    // ground: upright, the bow went into it); it passes from one to the other in a moment (_bowRaised).
+    // How the bow sits in the left hand: as the pack holds it while drawing and loosing (upright,
+    // its belly ahead), otherwise carried ahead and a little up (the hand hangs a third of a metre
+    // off the ground: upright, the bow went into it), turned between the two in a moment.
     private float _bowRaised;
-    /// <summary>Whether the bow is drawn or being loosed: in the left hand, the lantern put away.</summary>
-    private bool BowUp => _bowRaised > 0f;
-    private Matrix4x4 BowPlaced(Vector3 feet, float size)
-    {
-        var scale = Matrix4x4.CreateScale(size);
-        var up = scale * BowFacing * _cat.Bone("handslot.l", feet, _catHeading);
-        var carried = scale * BowFacing * Matrix4x4.CreateFromQuaternion(BowInRight) * _cat.Bone("handslot.r", feet, _catHeading);
-        float t = _bowRaised * _bowRaised * (3f - 2f * _bowRaised);
-        if (t <= 0f) return carried;
-        if (t >= 1f) return up;
-        Matrix4x4.Decompose(carried, out var s0, out var q0, out var p0);
-        Matrix4x4.Decompose(up, out var s1, out var q1, out var p1);
-        return Matrix4x4.CreateScale(Vector3.Lerp(s0, s1, t)) * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(q0, q1, t)) * Matrix4x4.CreateTranslation(Vector3.Lerp(p0, p1, t));
-    }
+    private Matrix4x4 BowCarried => BowFacing * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised)));
     // (The model's string is on its -X side, the belly with the limbs on +X: turned half round its
     // length, the string comes to the archer; without it the bow was held the wrong way round, the user saw.)
     private static readonly Matrix4x4 BowFacing = Matrix4x4.CreateRotationZ(MathF.PI);
     // (Carried: the bow's length, its model's Z, ahead and BowTilt up in the hand's frame at rest (its X
     // up, its Y ahead); the grip is the bow's middle, so the back half stays off the ground.)
     // Its plane upright along the side, the belly down and ahead, the string up: seen in profile, clear
-    // of the legs (with the belly out to the side, the string went through them, the user saw).
-    // BowAtRest is how it was in the left hand; BowInRight sets it the same way in the world in the
-    // right hand (measured in the game: the right hand's rotation undone after the left's at rest,
-    // standing, the right arm out by HeldOut and the left by 0.3 as it was then).
-    private const float BowTilt = 25f * MathF.PI / 180f;
-    private static readonly Quaternion BowInRight = Quaternion.Normalize(new Quaternion(0.0880f, 0.9295f, 0.2401f, -0.2658f));
+    // of the legs (with the belly out to the side, the string went through them, the user saw), the
+    // arm a little out (BowArmOut, round the shoulder's ahead: the hand 0.15 farther from the body).
+    private const float BowTilt = 25f * MathF.PI / 180f, BowArmOut = 0.3f;
     private static readonly Quaternion BowAtRest = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
         MathF.Cos(BowTilt), -MathF.Sin(BowTilt), 0f, 0f,
         0f, 0f, -1f, 0f,
