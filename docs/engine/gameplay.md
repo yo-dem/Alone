@@ -157,7 +157,12 @@ meets (`BowAimPoint`: the ground or a skeleton along the view, from abreast of t
 at most; the cross shows it), with the lift gravity asks for (`Arrows.Aim`), so it lands there.
 `Arrows` flies them in steps of 0.3 m: the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
-halving it), the ground or a trunk holds them stuck for `StuckSeconds` 12 s; hits throw sparks. On
+halving it), the ground or a trunk holds them stuck for `StuckSeconds` 12 s; hits throw sparks.
+In flight each leaves a streak of light (the user's wish: "quasi fosse una freccia luminosa"; at
+first the arrow could not be seen leaving): `Game.ArrowStreaks` keeps where its point was for
+`ArrowTrailSeconds` 0.3 s (some 14 m at full draw), drawn by `SlashRenderer` as a camera-facing
+ribbon 0.06 m wide, white-gold at the arrow (`StreakHead`, HDR 9/7/3.6) burning to orange behind,
+added into the scene before the bloom; and it carries a warm light (`ArrowLight`, 4 m) round it. On
 the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
 turned ahead and `BowTilt` 25° up (`BowAtRest`; its grip is its middle, upright it went into the
 ground, flat ahead its back half stuck out behind the legs), and upright as the pack holds it while

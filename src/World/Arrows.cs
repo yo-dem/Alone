@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>An arrow to draw: where it is, the way it points, whether it has stuck.</summary>
-public readonly record struct ArrowView(Vector3 Position, Vector3 Direction, bool Stuck);
+public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck);
 
 /// <summary>
 /// The bow's arrows (21 October 2026): they fly under gravity, in short steps so none passes
@@ -16,7 +16,8 @@ public sealed class Arrows
     public const float Gravity = 9.8f, StuckSeconds = 12f, FlyingSeconds = 6f;
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
     private const float Sink = 0.12f;  // (how far the point goes into what it strikes)
-    private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck; }
+    private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck; public int Id; }
+    private int _serial;
     private readonly List<Arrow> _arrows = new();
 
     public int Count => _arrows.Count;
@@ -27,7 +28,7 @@ public sealed class Arrows
     public void Loose(Vector3 from, Vector3 velocity, float damage, float power)
     {
         if (velocity.LengthSquared() < 1e-4f) return;
-        _arrows.Add(new Arrow { Position = from, Velocity = velocity, Direction = Vector3.Normalize(velocity), Damage = damage, Power = power });
+        _arrows.Add(new Arrow { Position = from, Velocity = velocity, Direction = Vector3.Normalize(velocity), Damage = damage, Power = power, Id = ++_serial });
     }
 
     /// <summary>
@@ -87,7 +88,7 @@ public sealed class Arrows
     public void Collect(List<ArrowView> into)
     {
         into.Clear();
-        foreach (var a in _arrows) into.Add(new ArrowView(a.Position, a.Direction, a.Stuck));
+        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck));
     }
 
     public void Clear() => _arrows.Clear();

@@ -64,6 +64,7 @@ public sealed partial class Game
         f.Light = LanternLit();
         SkeletonLights(f.Lights);
         UpdateBlade(CatFeet, (float)deltaTime * (Paused ? 0f : 1f), f.Lights);
+        _arrowStreaksNow = ArrowStreaks(f.Lights);
         f.Wake = _inWater ? (new Vector2(_player.Position.X, _player.Position.Z), new Vector2(_player.Velocity.X, _player.Velocity.Z)) : null;
         f.ShadowCasters = DrawCharacterShadow;
         f.Actors = shader => DrawCharacter(shader, view, size.X, size.Y);

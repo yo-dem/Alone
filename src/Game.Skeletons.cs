@@ -114,7 +114,7 @@ public sealed partial class Game
     private void DrawSlash(Vector3 eye)
     {
         _sparks.Collect(_sparkList);
-        _slash.Draw(_viewProjection, eye, _bladeTrail, _sparkList);
+        _slash.Draw(_viewProjection, eye, _bladeTrail, _sparkList, _arrowStreaksNow);
     }
 
     private static readonly string SkeletonFolder = Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "skeletons");

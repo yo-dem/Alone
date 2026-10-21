@@ -19,6 +19,13 @@ public sealed partial class Game
     private readonly Arrows _arrows = new();
     private readonly List<ArrowView> _arrowViews = new();
     private Vector3 _bowAim; // (where an arrow loosed now would go: the cross)
+    // The arrows' streaks of light (the user's wish: "quasi fosse una freccia luminosa"): the places
+    // each arrow in flight went through, kept ArrowTrailSeconds; each also lights round it.
+    private readonly Dictionary<int, List<(double At, Vector3 Place)>> _arrowTrails = new();
+    private readonly List<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaks = new();
+    private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaksNow = [];
+    private const float ArrowTrailSeconds = 0.3f, ArrowLightRadius = 4f;
+    private static readonly Vector3 ArrowLight = new(1.6f, 1.1f, 0.5f);
     private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
     private const float AimFarthest = 90f; // (metres: past that the arrow aims at the sky's point that far)
     private const float NockedAfter = 0.3f; // (seconds into the drawing: from then the arrow shows on the string)
@@ -87,6 +94,30 @@ public sealed partial class Game
             _sparks.Burst(at, toMe, blocked ? 10 : 16, 0.4f);
             (_flashAt, _flashLeft) = (at, FlashSeconds * 0.7f);
         }
+    }
+
+    /// <summary>The streaks behind the arrows this frame (their glow fading with age), and the lights of those in flight.</summary>
+    private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> ArrowStreaks(List<PointLight> lights)
+    {
+        _arrows.Collect(_arrowViews);
+        foreach (var a in _arrowViews)
+        {
+            if (a.Stuck) continue;
+            if (!_arrowTrails.TryGetValue(a.Id, out var places)) _arrowTrails[a.Id] = places = new();
+            // (The streak starts at the arrow's point, ahead of its middle.)
+            var point = a.Position + a.Direction * (ArrowHalf * _cat.UnitScale);
+            if (places.Count == 0 || places[^1].At < _time) places.Add((_time, point));
+            if (lights.Count < 14) lights.Add(new PointLight(point, ArrowLight, ArrowLightRadius));
+        }
+        _arrowStreaks.Clear();
+        foreach (var id in _arrowTrails.Keys.ToList())
+        {
+            var places = _arrowTrails[id];
+            places.RemoveAll(p => _time - p.At > ArrowTrailSeconds);
+            if (places.Count < 2) { if (places.Count == 0) _arrowTrails.Remove(id); continue; }
+            _arrowStreaks.Add(places.Select(p => new SlashRenderer.GlowPoint(p.Place, 1f - (float)(_time - p.At) / ArrowTrailSeconds)).ToArray());
+        }
+        return _arrowStreaks;
     }
 
     // Where the bow is held: the left hand.
