@@ -148,15 +148,19 @@ The bow (21 October 2026, the user's wish to try one; models and clips CC0 from 
 key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flying), held in the
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
 left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
-the arrow flies at 16–48 m/s (`SlowestArrow`, `FastestArrow`) and harms 1 to 3, knocking down at
+the arrow flies at 12–34 m/s (`SlowestArrow`, `FastestArrow`; 16–48 at first, without the air: too far, the user said) and harms 1 to 3, knocking down at
 full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 0.55 s), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen
 meets (`BowAimPoint`: the ground or a skeleton along the view, from abreast of the character, 90 m
-at most; the cross shows it), along the line to it, lifted for gravity by at most `MostLift` 3°
-(`Arrows.Aim`): a hard shot lands there, a weak one falls short. (At first the whole lift was
-given: weak shots flew up "in maniera innaturale", the user said.)
+at most; the cross shows it), along the line to it, lifted by what a full-draw arrow needs to come
+down there (`Arrows.Aim` flies it, `DropAt`, and halves the lift 16 times), at most `MostLift` 12°:
+a full shot lands there, a weaker one on the same rise falls short, and past the reach all fall
+short. The arrows fly under gravity and the air's drag, `Drag` 0.015 × speed² (`Slowed`): at full
+draw some 55–60 m at most, nose turning down as they fall. (At first the whole lift was given for
+the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
+for gravity alone, with no air: the arrows went too far.)
 `Arrows` flies them in steps of 0.3 m: the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
 halving it), the ground or a trunk holds them stuck (for 12 s at first); hits throw sparks. The quiver (the

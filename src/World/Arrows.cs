@@ -6,7 +6,7 @@ namespace Alone.World;
 public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck);
 
 /// <summary>
-/// The bow's arrows (21 October 2026): they fly under gravity, in short steps so none passes
+/// The bow's arrows (21 October 2026): they fly under gravity and the air's drag (<see cref="Drag"/>), in short steps so none passes
 /// through a body; the first skeleton on the way takes the shot (<see cref="Skeletons.Shot"/>: harm,
 /// recoil, its guard, as the sword's), the ground or a trunk holds them, stuck (for 12 s at first).
 /// Pure; not saved (a gesture of the moment, as the sparks).
@@ -44,29 +44,64 @@ public sealed class Arrows
 
     /// <summary>
     /// The velocity that sends an arrow at <paramref name="speed"/> from <paramref name="from"/>
-    /// toward <paramref name="target"/>: along the line to it, lifted for gravity (the flight's time
-    /// from the distance) by at most <see cref="MostLift"/>, so a hard shot lands where the middle of
-    /// the screen was and a weak one falls short of it rather than flying up (the user's wish:
-    /// "la direzione deve essere data dal mio sguardo e dalla crocetta").
+    /// toward <paramref name="target"/>: along the line to it, lifted by what an arrow at
+    /// <paramref name="sighted"/> (the full draw's; by default the same) needs to come down there,
+    /// gravity and the air allowed for (found by flying it, <see cref="DropAt"/>), at most
+    /// <see cref="MostLift"/>. So a full shot lands where the middle of the screen was, a weaker one
+    /// on the same rise falls short of it rather than flying up (the user's wish: "la direzione deve
+    /// essere data dal mio sguardo e dalla crocetta"), and past its reach the arrow falls short too.
     /// </summary>
-    public static Vector3 Aim(Vector3 from, Vector3 target, float speed)
+    public static Vector3 Aim(Vector3 from, Vector3 target, float speed, float sighted = 0f)
     {
+        if (sighted <= 0f) sighted = speed;
         var d = target - from;
         float distance = d.Length();
         if (distance < 1e-3f) return Vector3.UnitY * speed;
         var straight = d / distance;
-        float time = distance / speed;
-        var lifted = Vector3.Normalize(d / time + new Vector3(0f, 0.5f * Gravity * time, 0f));
-        float cos = Math.Clamp(Vector3.Dot(lifted, straight), -1f, 1f);
-        if (cos < MathF.Cos(MostLift))
-        {
-            var up = lifted - straight * cos;
-            lifted = up.LengthSquared() > 1e-8f ? straight * MathF.Cos(MostLift) + Vector3.Normalize(up) * MathF.Sin(MostLift) : straight;
-        }
-        return lifted * speed;
+        // (Lifting turns the line toward the sky in its upright plane; straight up, nothing to lift.)
+        var flat = new Vector3(straight.X, 0f, straight.Z);
+        if (flat.LengthSquared() < 1e-6f) return straight * speed;
+        var up = Vector3.Normalize(Vector3.UnitY - straight * straight.Y);
+        Vector3 Lifted(float lift) => straight * MathF.Cos(lift) + up * MathF.Sin(lift);
+        float reach = MathF.Sqrt(d.X * d.X + d.Z * d.Z);
+        float low = 0f, high = MostLift;
+        if (DropAt(Lifted(high) * sighted, reach) < d.Y) low = high;
+        else
+            for (int k = 0; k < 16; k++)
+            {
+                float mid = 0.5f * (low + high);
+                if (DropAt(Lifted(mid) * sighted, reach) < d.Y) low = mid; else high = mid;
+            }
+        return Lifted(low) * speed;
     }
 
-    public const float MostLift = 3f * MathF.PI / 180f;
+    public const float MostLift = 12f * MathF.PI / 180f;
+    /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 55 m at most, 120 without it).</summary>
+    public const float Drag = 0.015f;
+
+    // How high over its start an arrow loosed with velocity v is when it has gone `reach` metres
+    // across (flown as Update flies it, without striking anything); far below if it never gets there.
+    private static float DropAt(Vector3 v, float reach)
+    {
+        var p = Vector3.Zero;
+        const float h = 1f / 120f;
+        for (int k = 0; k < 1200; k++)
+        {
+            var next = p + v * h;
+            if (next.X * next.X + next.Z * next.Z >= reach * reach)
+            {
+                float across = MathF.Sqrt(p.X * p.X + p.Z * p.Z), nextAcross = MathF.Sqrt(next.X * next.X + next.Z * next.Z);
+                return float.Lerp(p.Y, next.Y, nextAcross > across ? (reach - across) / (nextAcross - across) : 1f);
+            }
+            p = next;
+            v = Slowed(v, h);
+            if (v.X * v.X + v.Z * v.Z < 1e-4f) break;
+        }
+        return -1e6f;
+    }
+
+    // The velocity after h seconds of gravity and air.
+    private static Vector3 Slowed(Vector3 v, float h) => v - (new Vector3(0f, Gravity, 0f) + v * (Drag * v.Length())) * h;
 
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
     public void Update(float dt, Ground ground, TreeField trees, Skeletons? skeletons, Vector3? gatherer)
@@ -96,7 +131,7 @@ public sealed class Arrows
             for (int k = 0; k < steps && !a.Stuck; k++)
             {
                 var next = a.Position + a.Velocity * h;
-                a.Velocity.Y -= Gravity * h;
+                a.Velocity = Slowed(a.Velocity, h);
                 if (a.Velocity.LengthSquared() > 1e-6f) a.Direction = Vector3.Normalize(a.Velocity);
                 if (!a.Spent && skeletons?.Shot(a.Position, next, a.Damage, a.Power) is { } struck)
                 {

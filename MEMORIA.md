@@ -186,6 +186,9 @@ non si ricava dal codice.
   blocchi**. Fatto: piantate brillano lungo l'asta con un filo di luce che sale dalla coda e una luce calda attorno;
   contatore nel riquadro dell'arco; a 2 m volano nella faretra; quella che colpisce uno scheletro cade a terra (scelte
   mie: non si perde, e una persa in cielo torna da sola; niente salvataggio). Da giudicare.
+  Poi: **"le frecce vanno troppo lontano, migliora la fisica del lancio parabolico"**. Fatto: resistenza dell'aria,
+  velocità 12-34 m/s (erano 16-48), tiro pieno al massimo circa 60 m (erano oltre 200); la mira alza quanto serve
+  al tiro pieno per cadere sulla crocetta (fino a 12°), i tiri deboli con lo stesso alzo cadono prima. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

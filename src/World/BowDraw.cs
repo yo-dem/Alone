@@ -11,7 +11,8 @@ public sealed class BowDraw
 {
     public const float FullSeconds = 1f, RecoverSeconds = 0.4f;
     // (Metres a second of an arrow loosed at no draw and at the full one; harm as the sword's, 1 to 3.)
-    public const float SlowestArrow = 16f, FastestArrow = 48f;
+    // (16 and 48 until the evening of 21 October 2026, without the air: they went too far, the user said.)
+    public const float SlowestArrow = 12f, FastestArrow = 34f;
     private float _drawing = -1f, _recover;
     private bool _held, _pending;
 

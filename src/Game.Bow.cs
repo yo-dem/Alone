@@ -87,7 +87,7 @@ public sealed partial class Game
         if (_bow.Loosed)
         {
             var from = BowHand();
-            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
+            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed, BowDraw.FastestArrow);
             _arrows.Loose(from, velocity, _bow.Damage, _bow.Power);
             _bowAimHeld = false;
             _cat.StrikeHeld = false;

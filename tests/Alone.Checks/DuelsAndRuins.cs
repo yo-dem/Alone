@@ -462,7 +462,7 @@ static partial class Checks
             arrows = new Arrows();
             var from = player + new Vector3(0f, 1.1f, 0f);
             var aim = foe.Position + new Vector3(0f, 0.9f, 0f);
-            arrows.Loose(from, Arrows.Aim(from, aim, speed), 1f, 0f);
+            arrows.Loose(from, Arrows.Aim(from, aim, speed, BowDraw.FastestArrow), 1f, 0f);
             var flying = new List<ArrowView>();
             for (int i = 0; i < 300 && arrows.Hits.Count == 0 && arrows.Count > 0; i++)
             {
@@ -509,11 +509,18 @@ static partial class Checks
         var by = down + new Vector3(1.5f, 0.7f, 0f);
         for (int i = 0; i < 60 && arrows.Count > 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons, by);
         Require(arrows.Count == 0 && arrows.Quiver == Arrows.QuiverSize, "passandoci vicino la freccia non torna nella faretra");
+        // The air holds them: loosed at full draw 35 degrees up, an arrow comes down within some 60 m.
+        arrows = new Arrows();
+        arrows.Loose(bowAt, new Vector3(MathF.Cos(0.61f), MathF.Sin(0.61f), 0f) * BowDraw.FastestArrow, 1f, 0f);
+        for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
+        float carried = views[0].Position.X - bowAt.X;
+        Require(views[0].Stuck && carried > 30f && carried < 65f, $"il tiro pieno a 35 gradi va a {carried:0} m");
+        arrows = new Arrows();
         // Ten and no more.
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 20 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 20 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()
