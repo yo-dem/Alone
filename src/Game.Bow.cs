@@ -33,9 +33,12 @@ public sealed partial class Game
     // its belly ahead), otherwise carried ahead and a little up (the hand hangs a third of a metre
     // off the ground: upright, the bow went into it), turned between the two in a moment.
     private float _bowRaised;
-    private Matrix4x4 BowCarried => Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised)));
+    private Matrix4x4 BowCarried => BowFacing * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised)));
+    // (The model's string is on its -X side, the belly with the limbs on +X: turned half round its
+    // length, the string comes to the archer; without it the bow was held the wrong way round, the user saw.)
+    private static readonly Matrix4x4 BowFacing = Matrix4x4.CreateRotationZ(MathF.PI);
     // (Carried: the bow's length, its model's Z, ahead and BowTilt up in the hand's frame at rest (its X
-    // up, its Y ahead), the belly out to the side; the grip is the bow's middle, so the back half
+    // up, its Y ahead), the string to the body; the grip is the bow's middle, so the back half
     // stays just off the ground.)
     private const float BowTilt = 25f * MathF.PI / 180f;
     private static readonly Quaternion BowAtRest = Quaternion.CreateFromRotationMatrix(new Matrix4x4(

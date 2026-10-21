@@ -161,7 +161,9 @@ halving it), the ground or a trunk holds them stuck for `StuckSeconds` 12 s; hit
 the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
 turned ahead and `BowTilt` 25° up (`BowAtRest`; its grip is its middle, upright it went into the
 ground, flat ahead its back half stuck out behind the legs), and upright as the pack holds it while
-drawing and loosing (`_bowRaised`, 0.2 s between). Seen from behind, drawn, it is mostly hidden by
+drawing and loosing (`_bowRaised`, 0.2 s between), always turned half round its length first
+(`BowFacing`: the model's string is on its -X side, the belly on +X; at first the bow was held the
+wrong way round, string ahead, the user saw). Seen from behind, drawn, it is mostly hidden by
 the body (only its top over the hood): an over-the-shoulder camera while aiming is an idea not
 done. Through the eyes it is placed as the other tools, not tuned.
 
