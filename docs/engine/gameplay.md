@@ -208,6 +208,7 @@ was on (the user's wish: the zoom must not wander): the player is turned to look
 eyes, and while the view glides there `ViewLook` looks at the point `_scopeReach` along the player's
 look from the eyes (measured: the aimed point before and after within 0.2 m, the 0.5 m march of
 `BowAimPoint`). Round the middle the composite (`PostProcess.Finish`'s `scope`, `WorldScene.Frame.Scope`)
-blurs radially from a tenth of the screen's height out (ten taps toward the middle, 9% of the way at
-most) and darkens to black from 0.16 to 0.62 heights out; one tap as before outside the sight. Cost not measured.
+blurs radially from 0.15 of the screen's height out, fully at 0.68 (ten taps toward the middle, 9% of
+the way at most), and darkens to black from 0.24 to 0.93 heights out (half as wide again as the first,
+0.1–0.45 and 0.16–0.62, at the user's wish); one tap as before outside the sight. Cost not measured.
 

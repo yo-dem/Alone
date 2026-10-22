@@ -211,6 +211,9 @@ non si ricava dal codice.
   verso il nero** e **sfocatura radiale** attorno che focalizza sul centro. Fatto: entrando il personaggio si gira
   verso quel punto e la visuale lo tiene al centro anche durante il passaggio (scarto misurato circa 0,2 m); bordi
   sfocati verso il centro e scuri fino al nero (visto in uno screenshot). Da giudicare.
+  Giudizio: **"davvero un ottimo lavoro"** (mirino che tiene il punto, vignettatura e sfocatura approvati); solo
+  **chiudere meno sul nero: raggio di visione più grande del 50%**. Fatto: sfocatura e nero cominciano e finiscono
+  a una distanza 1,5 volte maggiore dal centro.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

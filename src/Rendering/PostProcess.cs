@@ -141,10 +141,10 @@ public sealed unsafe class PostProcess : IDisposable
         void main()
         {
             vec3 color;
-            // In the bow's sight a radial blur grows from a tenth of the screen's height out from the
+            // In the bow's sight a radial blur grows from 0.15 of the screen's height out from the
             // middle (ten taps toward it, over 9% of the way at the most): the edges lose their lines,
             // the middle stays sharp. Only while in the sight: elsewhere one tap, as before.
-            float smear = uScope > 0.001 ? uScope * smoothstep(0.1, 0.45, sightRadius()) : 0.0;
+            float smear = uScope > 0.001 ? uScope * smoothstep(0.15, 0.68, sightRadius()) : 0.0;
             if (smear > 0.001)
             {
                 color = vec3(0.0);
@@ -167,8 +167,9 @@ public sealed unsafe class PostProcess : IDisposable
             // Vignette and a touch of dither.
             vec2 centered = vUv - 0.5;
             color *= 1.0 - dot(centered, centered) * 0.45;
-            // The sight's darkness, toward black at the edges.
-            color *= 1.0 - uScope * smoothstep(0.16, 0.62, sightRadius());
+            // The sight's darkness, toward black at the edges (from 0.16 to 0.62 at first, with the blur
+            // from 0.1 to 0.45: the user wanted half as much again to see by).
+            color *= 1.0 - uScope * smoothstep(0.24, 0.93, sightRadius());
             float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
             color += (noise - 0.5) / 255.0;
             FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
