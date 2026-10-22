@@ -32,6 +32,7 @@ public sealed partial class Game
     private static readonly Vector3 ArrowTint = new(0.55f, 0.95f, 1f);
     private const float ArrowGlow = 0.9f, ArrowRestBright = 1.8f, ArrowLight = 0.6f, ArrowLightRadius = 3f, ArrowRestLight = 0.3f, ArrowRestLightRadius = 1.5f;
     private const float ArrowTrailSeconds = 0.25f;
+    private const float ArrowRestSize = 1.6f; // (how much larger a stuck arrow is drawn, about its point: "quando a terra falla vedere più grande la freccia. o su un maialino")
     private readonly Dictionary<int, List<(double At, Vector3 Place)>> _arrowTrails = new();
     private readonly List<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaks = new();
     private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaksNow = [];
@@ -205,7 +206,11 @@ public sealed partial class Game
         foreach (var a in _arrowViews)
         {
             shader.Set("uGlow", new Vector4(ArrowTint * (a.Stuck ? ArrowRestBright : 1f), ArrowGlow));
-            _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size));
+            if (!a.Stuck) { _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size)); continue; }
+            // Stuck, in the ground, a trunk or a pig, it is drawn ArrowRestSize larger about its point,
+            // which stays where it went in: only what stands out grows (the user's wish, 22 October 2026).
+            var point = a.Position + a.Direction * (ArrowHalf * size);
+            _arrowModel.Draw(shader, ArrowPlaced(point - a.Direction * (ArrowHalf * size * ArrowRestSize), a.Direction, size * ArrowRestSize));
         }
         if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
         {

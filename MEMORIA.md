@@ -276,6 +276,8 @@ non si ricava dal codice.
   di aspettare prima di poter scoccare la freccia. Fallo esattamente come in minecraft"** (supera il "prima la posa" e il
   "clic brevissimo non deve scoccare" di oggi). Fatto come Minecraft: si scocca quando si rilascia, sotto un decimo di
   carica (circa 0,14 s) non parte nulla, e niente attesa di 0,4 s fra un tiro e l'altro. Da giudicare.
+  Poi: **la freccia piantata a terra o su un maialino deve vedersi più grande**. Fatto: 1,6 volte (numero mio),
+  ingrandita attorno alla punta, che resta dov'è entrata. Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
