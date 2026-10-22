@@ -32,10 +32,6 @@ public sealed partial class Game
     private static readonly Vector3 ArrowTint = new(0.55f, 0.95f, 1f);
     private const float ArrowGlow = 0.9f, ArrowRestBright = 1.8f, ArrowLight = 0.6f, ArrowLightRadius = 3f, ArrowRestLight = 0.3f, ArrowRestLightRadius = 1.5f;
     private const float ArrowTrailSeconds = 0.25f;
-    // (How much longer and thicker an arrow stuck in the ground or a trunk is drawn, about its point:
-    // "a terra deve essere tutta più grossa e non solo più lunga", 22 October 2026; 1.6 every way, in
-    // pigs too, showed mostly a longer shaft, and in a pig "lasciala normale".)
-    private const float ArrowRestLength = 1.6f, ArrowRestThick = 2.8f;
     private readonly Dictionary<int, List<(double At, Vector3 Place)>> _arrowTrails = new();
     private readonly List<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaks = new();
     private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaksNow = [];
@@ -130,7 +126,7 @@ public sealed partial class Game
             }
             if (!_arrowTrails.TryGetValue(a.Id, out var places)) _arrowTrails[a.Id] = places = new();
             // (The streak starts at the arrow's point, ahead of its middle.)
-            var point = a.Position + a.Direction * (ArrowHalf * _cat.UnitScale);
+            var point = a.Position + a.Direction * McArrowAhead;
             if (places.Count == 0 || places[^1].At < _time) places.Add((_time, point));
             if (lights.Count < 14) lights.Add(new PointLight(point, ArrowTint * ArrowLight, ArrowLightRadius));
         }
@@ -209,11 +205,21 @@ public sealed partial class Game
         foreach (var a in _arrowViews)
         {
             shader.Set("uGlow", new Vector4(ArrowTint * (a.Stuck ? ArrowRestBright : 1f), ArrowGlow));
-            if (!a.Stuck || a.Pig != 0) { _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size)); continue; }
-            // Stuck in the ground or a trunk, it is drawn ArrowRestLength longer and ArrowRestThick
-            // thicker about its point, which stays where it went in; in a pig it stays as it is.
-            var point = a.Position + a.Direction * (ArrowHalf * size);
-            _arrowModel.Draw(shader, ArrowPlaced(point - a.Direction * (ArrowHalf * size * ArrowRestLength), a.Direction, size * ArrowRestLength, ArrowRestThick / ArrowRestLength));
+            // In a pig it stays as it was ("nel maialino lasciala normale").
+            if (a.Pig != 0) { _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size)); continue; }
+            // Flying, or stuck in the ground or a trunk: Minecraft's arrow (McArrow...), its place where
+            // the flight puts it (stuck, McArrowBack short of where it struck), shaking as it sticks.
+            var place = a.Stuck ? a.Position - a.Direction * (Arrows.Sink + McArrowBack) : a.Position;
+            var way = a.Direction;
+            float shake = McArrowShake - a.StuckFor * 20f; // (ticks of the shake left)
+            if (a.Stuck && shake > 0f)
+            {
+                // (About the arrow's place, across it in the upright plane through it, as Minecraft turns its model.)
+                var across = Vector3.Cross(way, Vector3.UnitY);
+                across = across.LengthSquared() > 1e-4f ? Vector3.Normalize(across) : Vector3.UnitX;
+                way = Vector3.Normalize(Vector3.Transform(way, Quaternion.CreateFromAxisAngle(across, -MathF.Sin(shake * 3f) * shake * MathF.PI / 180f)));
+            }
+            _arrowModel.Draw(shader, ArrowPlaced(place + way * (McArrowAhead - McArrowLength / 2f), way, McArrowLength / (2f * ArrowHalf), McArrowWide / McArrowLength * (2f * ArrowHalf) / ArrowModelWide));
         }
         if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
         {
@@ -231,7 +237,16 @@ public sealed partial class Game
         shader.Set("uGlow", Vector4.Zero);
     }
 
-    private const float ArrowHalf = 0.63f; // (the arrow model's half length, in its units; its point ahead along +Z)
+    private const float ArrowHalf = 0.63f, ArrowModelWide = 0.163f; // (the arrow model's half length and the breadth of its fins, in its units; its point ahead along +Z)
+    // Minecraft's arrow, a block being a metre (22 October 2026: "ho appena guardato in minecraft. La
+    // freccia è molto più grande e conficcandosi vibra. Riesci a farla IDENTICA?"): McArrowLength 0.9
+    // long (its 16 pixels at 0.05625), fins McArrowWide 0.225 across, its point McArrowAhead 0.225
+    // ahead of its place (the model moved 4 pixels back); stuck, its place is McArrowBack 0.05 short of
+    // where it struck, so some 0.18 of it is in and three quarters stand out; and it shakes for
+    // McArrowShake 7 ticks, turned -sin(3s)·s degrees with s the ticks left. Ours was some 0.73 m long
+    // and half as thick, centred on its place (half of it in the ground); then, stuck, 1.6 longer and
+    // 2.8 thicker about its point. The model stays KayKit's, not Minecraft's crossed pictures.
+    private const float McArrowLength = 0.9f, McArrowWide = 0.225f, McArrowAhead = 0.225f, McArrowBack = 0.05f, McArrowShake = 7f;
 
     // (thick: how much thicker than long it is drawn, across its shaft.)
     private static Matrix4x4 ArrowPlaced(Vector3 at, Vector3 way, float size, float thick = 1f)

@@ -281,6 +281,10 @@ non si ricava dal codice.
   Giudizio: **"non va bene. Nel maialino lasciala normale e a terra deve essere tutta più grossa e non solo più lunga"**.
   Fatto: nel maialino dimensione normale; a terra (e negli alberi, scelta mia) 1,6 più lunga e 2,8 più spessa, attorno
   alla punta. Non visto in gioco. Da giudicare.
+  Poi: **"ho appena guardato in minecraft. La freccia è molto più grande e conficcandosi vibra. Riesci a farla
+  IDENTICA?"**. Fatto con le misure di Minecraft, un blocco = un metro: 0,9 m di lunghezza, alette larghe 0,225, in volo e
+  piantata (tre quarti fuori dal terreno), vibrazione di 7 tick appena si pianta. Nel maialino resta normale. Il modello
+  resta quello KayKit (non le due immagini incrociate di Minecraft). Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace Alone.World;
 
-/// <summary>An arrow to draw: where it is, the way it points, whether it has stuck (and in which pig, 0 none).</summary>
-public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck, int Pig = 0);
+/// <summary>An arrow to draw: where it is, the way it points, whether it has stuck (and in which pig, 0 none; for how long, seconds).</summary>
+public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck, int Pig = 0, float StuckFor = 0f);
 
 /// <summary>
 /// The bow's arrows (21 October 2026): they fly under gravity and the air's drag (<see cref="Drag"/>), in short steps so none passes
@@ -27,7 +27,7 @@ public sealed class Arrows
     public const float GatherReach = 2f, GatherSpeed = 9f, GatherHeight = 2.5f; // (metres round and up or down; metres a second, at the start of the flight back)
     public const float GatherAfter = 1f; // (seconds stuck before it can be gathered: one dropped at the feet is seen there first)
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
-    private const float Sink = 0.12f;  // (how far the point goes into what it strikes)
+    public const float Sink = 0.12f;  // (how far past the place it strikes an arrow stuck there is kept)
     private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering, Aided; public int Id;
         public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame: Pigs.ArrowSpot)
     private int _serial;
@@ -241,7 +241,7 @@ public sealed class Arrows
     public void Collect(List<ArrowView> into)
     {
         into.Clear();
-        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering, a.Gathering ? 0 : a.Pig));
+        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering, a.Gathering ? 0 : a.Pig, a.Age));
     }
 
     /// <summary>No arrow in the world, the quiver full (a new world).</summary>
