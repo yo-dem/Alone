@@ -147,8 +147,8 @@ The bow (21 October 2026, the user's wish to try one; models and clips CC0 from 
 `Rig_Medium_CombatRanged.glb`, all in `assets/kaykit/adventurers`): the fourth tool (`Weapon.Bow`,
 key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flying), held in the
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
-left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
-the arrow flies at `FastestArrow` 42 m/s × the draw^1.5, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, a full draw is seen to fly fast: the user's wishes; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
+left button draws it, `Tension` growing as Minecraft's draw, (t² + 2t) / 3 of `FullSeconds` 1 s (the sword's bar shows it); let go,
+the arrow flies at `FastestArrow` 42 m/s × the draw (Minecraft's 60 blocks a second at full draw, our lengths being 0.7 of its: the character 1.25 m to Steve's 1.8), `SlowestArrow` 1.5 at least, a little off its line (`Arrows.Scattered`, `Spread` 0.0075 on each axis as Minecraft, by a hash of the arrow's number: some 14 cm at 15 m), up to 22 October 2026 × the draw^1.5; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
 full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). First the
 pose, `PoseSeconds` 0.55 s (the drawing's clip), while the tension grows from the press (it grew only from the pose until "la forza cosa c'entra? Quella parte subito senza ritardi", 22 October 2026): let go before
 it, nothing goes and the arrow is kept (22 October 2026: "se clicco un istante... prima si deve
@@ -168,13 +168,7 @@ attivi sempre, lasciamo ai giocatori l'idea di essere bravi"; at first every arr
 (`AssistChance`, `Arrows.Aids` hashing its number; 39 of the first 100), and then turns in flight,
 at `AssistTurn` 0.6 rad/s at most, toward the mark its line would miss by no more than `AssistMiss`
 0.6 m, `AssistNear` 1 to `AssistReach` 40 m ahead (`Skeletons.ArrowMarks`, the chest;
-`Pigs.ArrowMarks`, the body's middle): only near misses strike. The arrows fly under gravity (none at first: `Arrows.Weight`, the
-first `StraightSeconds` 0.3 × the draw straight along the line, then in over `StraightEase` 0.15 ×
-the draw: a full shot keeps to the cross some 9 m, then falls; "per un po' segue la crocetta POI
-scende per gravità", the user's wish of 22 October 2026, when it fell from the start) and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
-draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
-the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
-for gravity alone, with no air: the arrows went too far.)
+`Pigs.ArrowMarks`, the body's middle): only near misses strike. The arrows fly as Minecraft's (22 October 2026: "a che serve la barra della forza se... qualsiasi sia la forza impressa questa si conficca esattamente dove si trova la crocetta?", "prendi ispirazione totale da come avviene in minecraft"), on our scale: gravity `Arrows.Gravity` 14 m/s² from the first moment (its 20 blocks a second² × 0.7) and `Drag` 0.2 of the speed a second (its 1% a tick), `Slowed`. Measured in the checks, loosed level: a full shot has fallen 0.41 m at 10 m and 1.7 m at 20; one loosed as soon as the pose (a draw of 0.47, 20 m/s) 1.9 m at 10 m, and from the hand it is down at some 11 m; at full draw 35° up some 89 m. Before, gravity was off for the first 0.3 s × the draw (`Weight`, `StraightSeconds`, the wish "per un po' segue la crocetta POI scende") and the air slowed them by 0.04 × speed²: within some 10 m every shot went to the cross whatever its strength, about 40 m at most; earlier still the lift was given for the speed (weak shots flew up "in maniera innaturale") or 3° with no air (too far).
 `Arrows` flies them in steps of 0.3 m: a trunk (`TreeField.TrunkHit`: the step in pieces of
 `TrunkProbe` 5 cm against the trunk as drawn, `TreeModels.TrunkAxis`, the curve the meshes are built
 from (`StyleTrunk`, `PalmPoint`) under the instance's yaw and scale, tapering; an upright cylinder at

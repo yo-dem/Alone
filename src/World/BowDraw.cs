@@ -16,11 +16,11 @@ public sealed class BowDraw
 {
     public const float FullSeconds = 1f, RecoverSeconds = 0.4f, PoseSeconds = 0.55f;
     // (Metres a second of an arrow loosed at no draw and at the full one; harm as the sword's, 1 to 3.)
-    // (Growing with the draw to the power 1.5, a short draw giving least, as a bow's string and limbs
-    // keep more of a little energy: a click hardly drawn drops the arrow almost at the feet, a full draw
-    // flies fast, the user's wishes; SlowestArrow only keeps it from hanging still. 16 to 48 until the
-    // evening of 21 October 2026, without the air, then 12–34, 9–30, 7–24 and 24 × the draw: too far,
-    // then too slow to see a strong shot fly faster; now the air, Arrows.Drag, holds the fast ones back.)
+    // (As Minecraft's bow, on our scale (Arrows.Gravity): the speed goes as the draw, FastestArrow at
+    // the full one, and the draw rises fast at first and slower to the end, (t² + 2t) / 3 of the second
+    // FullSeconds; past the pose it is about half. Until 22 October 2026 the draw grew evenly and the
+    // speed as its power 1.5 (16 to 48 m/s, then 12–34, 9–30, 7–24, 24 × the draw, then 42 × it^1.5);
+    // SlowestArrow only keeps it from hanging still.)
     public const float SlowestArrow = 1.5f, FastestArrow = 42f;
     private float _drawing = -1f, _recover;
     private bool _held, _pending, _posed;
@@ -29,14 +29,15 @@ public sealed class BowDraw
     public bool Drawing => _drawing >= 0f;
     /// <summary>How far through the drawing's gesture (seconds; past <see cref="PoseSeconds"/> once in the pose, at once in the sight).</summary>
     public float DrawnFor => !Drawing ? 0f : _posed ? MathF.Max(_drawing, PoseSeconds) : _drawing;
-    /// <summary>How far it is drawn, 0 to 1 (from the press on).</summary>
-    public float Tension => Drawing ? Math.Clamp(_drawing / FullSeconds, 0f, 1f) : 0f;
+    /// <summary>How far it is drawn, 0 to 1 (from the press on, as Minecraft's bow: (t² + 2t) / 3, t the seconds over FullSeconds).</summary>
+    public float Tension => Drawing ? Draw(_drawing / FullSeconds) : 0f;
+    private static float Draw(float t) { t = Math.Clamp(t, 0f, 1f); return (t * t + 2f * t) / 3f; }
     /// <summary>This update the drawing began.</summary>
     public bool Started { get; private set; }
     /// <summary>This update an arrow was loosed, with <see cref="Power"/>.</summary>
     public bool Loosed { get; private set; }
     public float Power { get; private set; }
-    public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power * MathF.Sqrt(Power));
+    public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power);
     public float Damage => 1f + 2f * Power;
 
     /// <summary>A step; <paramref name="drawn"/>: in the sight, the bow is held up already (the user's

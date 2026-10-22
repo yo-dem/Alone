@@ -256,6 +256,12 @@ non si ricava dal codice.
   ("la forza cosa c'entra?"). Fatto: la tensione cresce dalla pressione (piena in 1 s), rilasciare prima della posa
   (0,55 s) continua a non scoccare. Conseguenza: fuori dal mirino il tiro più debole è a circa metà forza (la freccia
   che cadeva ai piedi non c'è più). Da giudicare.
+  Poi: **"a che serve la barra della forza se... qualsiasi sia la forza impressa questa si conficca esattamente dove si
+  trova la crocetta?"**, analisi seria della fisica, **"prendi ispirazione totale da come avviene in minecraft"**. Causa:
+  gravità spenta per 0,3 s × forza e aria fortissima: entro 10 m ogni tiro andava sulla crocetta. Fatto: frecce di
+  Minecraft in scala col personaggio (0,7): gravità 14 m/s² da subito, aria 1% a tick, velocità 42 m/s × carica, carica
+  (t²+2t)/3, dispersione dei tiri di Minecraft. Supera la richiesta "segue la crocetta per un po' poi scende". Gittata
+  massima ora circa 89 m (prima circa 40, dopo i suoi "troppo lontano"): da giudicare. Non visto in gioco.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

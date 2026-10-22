@@ -92,7 +92,7 @@ public sealed partial class Game
             // (In the sight, from just under the eyes along the view: the arrow goes down the middle of the screen.)
             var from = scoping ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : ArrowFrom();
             var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
-            _arrows.Loose(from, velocity, _bow.Damage, _bow.Power);
+            _arrows.Loose(from, velocity, _bow.Damage, _bow.Power, scattered: true);
             _bowAimHeld = false;
             _cat.StrikeHeld = false;
             _cat.Strike([BowReleaseBlow], through: true, replace: true);

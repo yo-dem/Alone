@@ -19,7 +19,10 @@ public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direct
 /// </summary>
 public sealed class Arrows
 {
-    public const float Gravity = 9.8f, FlyingSeconds = 20f;
+    // (Minecraft's arrows, as the character's size to Steve's, 1.25 m to 1.8: lengths × 0.7 at the
+    // same times, so its 20 blocks a second² of gravity are 14 m and its 60 a second at full draw 42,
+    // BowDraw.FastestArrow; they carry and fall as there, on our scale.)
+    public const float Gravity = 14f, FlyingSeconds = 20f;
     public const int QuiverSize = 10;
     public const float GatherReach = 2f, GatherSpeed = 9f, GatherHeight = 2.5f; // (metres round and up or down; metres a second, at the start of the flight back)
     public const float GatherAfter = 1f; // (seconds stuck before it can be gathered: one dropped at the feet is seen there first)
@@ -50,11 +53,12 @@ public sealed class Arrows
     /// <summary>Skeletons struck this update and where (for sparks).</summary>
     public List<(Skeletons.Skeleton Struck, Vector3 At, bool Blocked)> Hits { get; } = new();
 
-    /// <summary>An arrow loosed from <paramref name="from"/> with <paramref name="velocity"/>; it harms <paramref name="damage"/>, knocking down at full <paramref name="power"/>.</summary>
-    public bool Loose(Vector3 from, Vector3 velocity, float damage, float power, bool? aided = null)
+    /// <summary>An arrow loosed from <paramref name="from"/> with <paramref name="velocity"/> (a little off it if <paramref name="scattered"/>: <see cref="Scattered"/>); it harms <paramref name="damage"/>, knocking down at full <paramref name="power"/>.</summary>
+    public bool Loose(Vector3 from, Vector3 velocity, float damage, float power, bool? aided = null, bool scattered = false)
     {
         if (velocity.LengthSquared() < 1e-4f || Quiver <= 0) return false;
         Quiver--;
+        if (scattered) velocity = Scattered(velocity, _serial + 1);
         _arrows.Add(new Arrow { Position = from, Velocity = velocity, Direction = Vector3.Normalize(velocity), Damage = damage, Power = power, Id = ++_serial });
         var loosed = _arrows[^1];
         loosed.Aided = aided ?? Aids(loosed.Id, power);
@@ -76,8 +80,14 @@ public sealed class Arrows
         return d.LengthSquared() < 1e-6f ? Vector3.UnitY * speed : Vector3.Normalize(d) * speed;
     }
 
-    /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 40 m at most, 15 loosed level; a click under a metre).</summary>
-    public const float Drag = 0.04f;
+    /// <summary>
+    /// The air's hold on a flying arrow: it loses Drag of its speed a second (Minecraft's 1% a tick,
+    /// -ln 0.99 × 20). Until 22 October 2026 it slowed by 0.04 × speed², and gravity was off for the
+    /// first 0.3 s × the draw: any shot went straight to the cross within some 10 m, whatever its
+    /// strength ("a che serve la barra della forza se... si conficca esattamente dove si trova la
+    /// crocetta?"), and the user asked for Minecraft's arrows.
+    /// </summary>
+    public const float Drag = 0.2f;
 
     /// <summary>Whether arrow number <paramref name="id"/>, loosed <paramref name="power"/> drawn, is aided (by a hash of its number).</summary>
     public static bool Aids(int id, float power)
@@ -114,23 +124,30 @@ public sealed class Arrows
         return Vector3.Normalize(turned) * speed;
     }
 
-    // The velocity after h seconds of gravity (times weight) and air.
-    private static Vector3 Slowed(Vector3 v, float h, float weight = 1f) => v - (new Vector3(0f, Gravity * weight, 0f) + v * (Drag * v.Length())) * h;
+    // The velocity after h seconds of gravity and air.
+    private static Vector3 Slowed(Vector3 v, float h) => (v - new Vector3(0f, Gravity * h, 0f)) * MathF.Exp(-Drag * h);
 
     /// <summary>
-    /// How much gravity holds an arrow <paramref name="age"/> seconds in flight, loosed
-    /// <paramref name="power"/> drawn: none for the first StraightSeconds × power, then growing over
-    /// StraightEase × power to all of it (the user's wish, 22 October 2026: "la freccia quando parte deve sempre
-    /// seguire la crocetta... per un po' segue la crocetta POI scende per gravità"; it fell from the start).
-    /// A full shot goes straight some 10 m; a click barely drawn falls at once.
+    /// The velocity of an arrow loosed at <paramref name="velocity"/>, turned a little off its line
+    /// as a bow's shots are (Minecraft's 0.0075 × a normal draw on each axis: some 10 cm at 15 m),
+    /// by a hash of <paramref name="seed"/> (an arrow's number), so the same shot goes the same way.
     /// </summary>
-    public static float Weight(float age, float power)
+    public static Vector3 Scattered(Vector3 velocity, int seed)
     {
-        if (power <= 0f) return 1f;
-        float t = Math.Clamp((age - StraightSeconds * power) / (StraightEase * power), 0f, 1f);
-        return t * t * (3f - 2f * t);
+        float speed = velocity.Length();
+        if (speed < 1e-4f) return velocity;
+        unchecked
+        {
+            uint h = (uint)seed * 747796405u + 2891336453u;
+            float Next() { h ^= h >> 16; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16; return (h & 0xFFFFFF) / 16777216f; }
+            // (Box–Muller: two normal draws from two even ones, a third pair for the third axis.)
+            float r1 = MathF.Sqrt(-2f * MathF.Log(1f - Next())), a1 = MathF.Tau * Next();
+            float r2 = MathF.Sqrt(-2f * MathF.Log(1f - Next())), a2 = MathF.Tau * Next();
+            var off = new Vector3(r1 * MathF.Cos(a1), r1 * MathF.Sin(a1), r2 * MathF.Cos(a2)) * Spread;
+            return Vector3.Normalize(velocity / speed + off) * speed;
+        }
     }
-    private const float StraightSeconds = 0.3f, StraightEase = 0.15f;
+    public const float Spread = 0.0075f;
 
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
     public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, Pigs? pigs = null)
@@ -174,7 +191,7 @@ public sealed class Arrows
             for (int k = 0; k < steps && !a.Stuck; k++)
             {
                 var next = a.Position + a.Velocity * h;
-                a.Velocity = Slowed(a.Velocity, h, a.Spent ? 1f : Weight(a.Age - dt + k * h, a.Power));
+                a.Velocity = Slowed(a.Velocity, h);
                 if (a.Velocity.LengthSquared() > 1e-6f) a.Direction = Vector3.Normalize(a.Velocity);
                 if (!a.Spent && skeletons?.Shot(a.Position, next, a.Damage, a.Power) is { } struck)
                 {

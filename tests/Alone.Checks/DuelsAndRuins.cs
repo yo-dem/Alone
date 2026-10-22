@@ -426,12 +426,14 @@ static partial class Checks
         var bow = new BowDraw();
         bow.Update(0.01f, true, true);
         Require(bow.Started && bow.Drawing, "tenere premuto non tende l'arco");
+        // (Minecraft's draw: (t² + 2t) / 3, fast at first.)
+        static float Drawn(float t) => (t * t + 2f * t) / 3f;
         bow.Update(0.29f, true, true);
-        Near(bow.Tension, 0.3f, 0.011f, "la tensione non cresce subito dalla pressione");
+        Near(bow.Tension, Drawn(0.29f), 0.005f, "la tensione non cresce subito dalla pressione");
         bow.Update(0.4f, true, true);
-        Near(bow.Tension, 0.7f, 0.011f, "tensione non proporzionale");
+        Near(bow.Tension, Drawn(0.69f), 0.005f, "la tensione non cresce come quella di Minecraft");
         bow.Update(0.01f, false, true);
-        Require(bow.Loosed && !bow.Drawing && bow.Power > 0.6f && bow.Power < 0.8f, "rilasciare non scocca");
+        Require(bow.Loosed && !bow.Drawing && MathF.Abs(bow.Power - Drawn(0.7f)) < 0.005f && MathF.Abs(bow.ArrowSpeed - BowDraw.FastestArrow * bow.Power) < 0.01f, "rilasciare non scocca");
         bow.Update(0.01f, true, true);
         Require(!bow.Drawing, "si ritende subito, senza il tempo di incoccare");
         bow.Update(BowDraw.RecoverSeconds, true, true);
@@ -449,15 +451,15 @@ static partial class Checks
         bow.Update(0.01f, true, true);
         bow.Update(BowDraw.PoseSeconds + 0.05f, true, true);
         bow.Update(0.01f, false, true);
-        Require(bow.Loosed && MathF.Abs(bow.Power - (BowDraw.PoseSeconds + 0.07f) / BowDraw.FullSeconds) < 0.02f, $"appena in posa scocca con {bow.Power:0.00}");
+        Require(bow.Loosed && MathF.Abs(bow.Power - Drawn(BowDraw.PoseSeconds + 0.06f)) < 0.005f, $"appena in posa scocca con {bow.Power:0.00}");
         // In the sight the bow is up already: no pose, the tension grows from the press, and it must still be drawn.
         bow.Update(BowDraw.RecoverSeconds, false, true, drawn: true);
         bow.Update(0.01f, true, true, drawn: true);
         Require(bow.Started && !bow.Loosed && bow.Tension < 0.02f, "nel mirino il clic scocca come una pistola");
         bow.Update(0.5f, true, true, drawn: true);
-        Near(bow.Tension, 0.5f, 0.011f, "nel mirino la tensione non cresce subito");
+        Near(bow.Tension, Drawn(0.5f), 0.005f, "nel mirino la tensione non cresce subito");
         bow.Update(0.01f, false, true, drawn: true);
-        Require(bow.Loosed && bow.Power > 0.4f && bow.Power < 0.6f, "nel mirino rilasciare non scocca con la tensione raggiunta");
+        Require(bow.Loosed && MathF.Abs(bow.Power - Drawn(0.51f)) < 0.005f, "nel mirino rilasciare non scocca con la tensione raggiunta");
         bow.Update(0.01f, true, false);
         bow.Update(0.5f, true, true);
         Require(!bow.Drawing, "un tasto gia' premuto prendendo l'arco lo tende");
@@ -550,30 +552,42 @@ static partial class Checks
         var by = views[0].Position with { Y = down.Y } + new Vector3(1.5f, 0.7f, 0f);
         for (int i = 0; i < 60 && arrows.Count > 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, by);
         Require(arrows.Count == 0 && arrows.Quiver == Arrows.QuiverSize, "passandoci vicino la freccia non torna nella faretra");
-        // The air holds them: loosed at full draw 35 degrees up, an arrow comes down within some 45 m.
+        // Loosed at full draw 35 degrees up, an arrow comes down some 90 m off (Minecraft's some 125 blocks, on our scale).
         arrows = new Arrows();
         arrows.Loose(bowAt, new Vector3(MathF.Cos(0.61f), MathF.Sin(0.61f), 0f) * BowDraw.FastestArrow, 1f, 0f);
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float carried = views[0].Position.X - bowAt.X;
-        Require(views[0].Stuck && carried > 28f && carried < 50f, $"il tiro pieno a 35 gradi va a {carried:0} m");
-        // A full shot goes straight along the line some 10 m, then falls.
-        arrows = new Arrows();
-        arrows.Loose(bowAt, Vector3.UnitX * BowDraw.FastestArrow, 1f, 1f, aided: false);
-        float straightDrop = 0f, lateDrop = 0f;
-        for (int i = 0; i < 120 && arrows.Count > 0; i++)
+        Require(views[0].Stuck && carried > 70f && carried < 100f, $"il tiro pieno a 35 gradi va a {carried:0} m");
+        // The draw matters (Minecraft's arrows, on our scale): loosed level in the air, a full shot has
+        // fallen a little at 10 m, one loosed as soon as the pose much more, and gravity holds it from the first moment.
+        float DropAt(float power, float across)
         {
-            arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views);
-            if (views[0].Stuck) break;
-            float across = views[0].Position.X - bowAt.X, drop = bowAt.Y - views[0].Position.Y;
-            if (across < 9f) straightDrop = MathF.Max(straightDrop, drop); else if (across < 20f) lateDrop = MathF.Max(lateDrop, drop);
+            var high = bowAt + new Vector3(0f, 50f, 0f); // (over everything: only the fall counts)
+            var flier = new Arrows();
+            flier.Loose(high, Vector3.UnitX * MathF.Max(BowDraw.SlowestArrow, BowDraw.FastestArrow * power), 1f, power, aided: false);
+            var seen = new List<ArrowView>();
+            for (int i = 0; i < 1200; i++)
+            {
+                flier.Update(1f / 240f, ground, trees, null, skeletons, null); flier.Collect(seen);
+                if (seen[0].Position.X - high.X >= across) return high.Y - seen[0].Position.Y;
+            }
+            return float.MaxValue;
         }
-        Require(straightDrop < 0.01f && lateDrop > 0.1f, $"il tiro pieno non segue la linea e poi cade: {straightDrop:0.00} m entro 9 m, {lateDrop:0.00} m entro 20 m");
-        // A click hardly drawn (a tenth), level from the hand, drops the arrow almost at the feet.
+        float posed = (BowDraw.PoseSeconds * BowDraw.PoseSeconds + 2f * BowDraw.PoseSeconds) / 3f;
+        float fullAt10 = DropAt(1f, 10f), fullAt3 = DropAt(1f, 3f), posedAt10 = DropAt(posed, 10f), fullAt20 = DropAt(1f, 20f);
+        Require(fullAt3 > 0.02f && fullAt10 > 0.2f && fullAt10 < 0.8f && fullAt20 > 1.2f && posedAt10 > 3f * fullAt10,
+            $"la forza non conta: tiro pieno cala {fullAt3:0.00} m a 3 m, {fullAt10:0.00} a 10, {fullAt20:0.00} a 20; appena in posa {posedAt10:0.00} a 10");
+        // Loosed level from the hand, as soon as the pose: down within some 10 m.
         arrows = new Arrows();
-        arrows.Loose(bowAt, Vector3.UnitX * MathF.Max(BowDraw.SlowestArrow, BowDraw.FastestArrow * 0.1f * MathF.Sqrt(0.1f)), 1f, 0f);
+        arrows.Loose(bowAt, Vector3.UnitX * BowDraw.FastestArrow * posed, 1f, posed);
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float gentle = views[0].Position.X - bowAt.X;
-        Require(views[0].Stuck && gentle > 0.3f && gentle < 1.8f, $"il clic breve va a {gentle:0.0} m");
+        Require(views[0].Stuck && gentle > 3f && gentle < 14f, $"il tiro appena in posa, in piano, va a {gentle:0.0} m");
+        // A shot is a little off its line, as a bow's are: some centimetres at 15 m, the same each time for an arrow.
+        float scatter = 0f;
+        for (int id = 1; id <= 200; id++) scatter += Vector3.Distance(Vector3.Normalize(Arrows.Scattered(Vector3.UnitX * 30f, id)), Vector3.UnitX) * 15f;
+        scatter /= 200f;
+        Require(scatter > 0.05f && scatter < 0.25f && Arrows.Scattered(Vector3.UnitX, 7) == Arrows.Scattered(Vector3.UnitX, 7), $"la dispersione dei tiri e' {scatter:0.00} m a 15 m");
         arrows = new Arrows();
         // Into a trunk and into a block they stick where they meet them.
         using (var grove = new TreeField(terrain, 1337))
@@ -724,7 +738,7 @@ static partial class Checks
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno dritto per 9 m poi cala {lateDrop:0.0} m a 20 m; a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno in piano cala {fullAt10:0.00} m a 10 m e {fullAt20:0.00} a 20, appena in posa {posedAt10:0.00} a 10 e a terra a {gentle:0.0} m; dispersione {scatter:0.00} m a 15 m; a 35 gradi a {carried:0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()
