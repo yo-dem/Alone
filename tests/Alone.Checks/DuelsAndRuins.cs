@@ -434,26 +434,24 @@ static partial class Checks
         Near(bow.Tension, Drawn(0.69f), 0.005f, "la tensione non cresce come quella di Minecraft");
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && !bow.Drawing && MathF.Abs(bow.Power - Drawn(0.7f)) < 0.005f && MathF.Abs(bow.ArrowSpeed - BowDraw.FastestArrow * bow.Power) < 0.01f, "rilasciare non scocca");
+        // As in Minecraft, the next is drawn at once, with no time to nock it.
         bow.Update(0.01f, true, true);
-        Require(!bow.Drawing, "si ritende subito, senza il tempo di incoccare");
-        bow.Update(BowDraw.RecoverSeconds, true, true);
-        Require(bow.Drawing, "una pressione durante la ricarica si perde");
-        bow.Update(BowDraw.PoseSeconds + BowDraw.FullSeconds + 0.5f, true, true);
+        Require(bow.Started && bow.Drawing, "dopo un tiro non si ritende subito");
+        bow.Update(BowDraw.FullSeconds + 0.5f, true, true);
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && bow.Power == 1f && bow.Damage == 3f, "la tensione piena non da' il tiro pieno");
-        // A mere click, let go before the pose: nothing goes.
-        bow.Update(BowDraw.RecoverSeconds, false, true);
+        // A mere click, under a tenth drawn (Minecraft's least): nothing goes.
         bow.Update(0.01f, true, true);
-        bow.Update(0.02f, false, true);
-        for (int i = 0; i < 60; i++) { bow.Update(0.01f, false, true); Require(!bow.Loosed, "un clic brevissimo scocca la freccia"); }
-        Require(!bow.Drawing, "un clic brevissimo lascia l'arco teso");
-        // Let go just past the pose: as drawn so far, the tension having grown all along.
-        bow.Update(0.01f, true, true);
-        bow.Update(BowDraw.PoseSeconds + 0.05f, true, true);
+        bow.Update(0.05f, true, true);
         bow.Update(0.01f, false, true);
-        Require(bow.Loosed && MathF.Abs(bow.Power - Drawn(BowDraw.PoseSeconds + 0.06f)) < 0.005f, $"appena in posa scocca con {bow.Power:0.00}");
+        Require(!bow.Loosed && !bow.Drawing, "un clic brevissimo scocca la freccia o lascia l'arco teso");
+        // Let go any time past it, before the drawing's gesture is over too, it goes as drawn so far.
+        bow.Update(0.01f, true, true);
+        bow.Update(0.2f, true, true);
+        bow.Update(0.01f, false, true);
+        Require(bow.Loosed && 0.21f < BowDraw.PoseSeconds && MathF.Abs(bow.Power - Drawn(0.21f)) < 0.005f, $"prima della fine della posa non scocca come in Minecraft: {bow.Power:0.00}");
         // In the sight the bow is up already: no pose, the tension grows from the press, and it must still be drawn.
-        bow.Update(BowDraw.RecoverSeconds, false, true, drawn: true);
+        bow.Update(0.01f, false, true, drawn: true);
         bow.Update(0.01f, true, true, drawn: true);
         Require(bow.Started && !bow.Loosed && bow.Tension < 0.02f, "nel mirino il clic scocca come una pistola");
         bow.Update(0.5f, true, true, drawn: true);

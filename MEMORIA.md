@@ -272,6 +272,10 @@ non si ricava dal codice.
   a terra perché luminose**, **scia solo in volo** (niente fili di luce sulle frecce piantate, niente toni di fuoco).
   Fatto: tutte ciano chiaro bioluminescente (colore scelto da me), piantate più brillanti con alone, scia sottile dello
   stesso ciano in volo. Non visto in gioco. Da giudicare.
+  Giudizio: **"bene"** (frecce ciano uguali, luminose a terra, scia in volo approvate). Poi: **"elimina la regola che impone
+  di aspettare prima di poter scoccare la freccia. Fallo esattamente come in minecraft"** (supera il "prima la posa" e il
+  "clic brevissimo non deve scoccare" di oggi). Fatto come Minecraft: si scocca quando si rilascia, sotto un decimo di
+  carica (circa 0,14 s) non parte nulla, e niente attesa di 0,4 s fra un tiro e l'altro. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

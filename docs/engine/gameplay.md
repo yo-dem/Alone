@@ -149,11 +149,11 @@ key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flyin
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
 left button draws it, `Tension` growing as Minecraft's draw, (t² + 2t) / 3 of `FullSeconds` 1 s (the sword's bar shows it); let go,
 the arrow flies at `FastestArrow` 42 m/s × the draw (Minecraft's 60 blocks a second at full draw, our lengths being 0.7 of its: the character 1.25 m to Steve's 1.8), `SlowestArrow` 1.5 at least, a little off its line (`Arrows.Scattered`, `Spread` 0.0075 on each axis as Minecraft, by a hash of the arrow's number: some 14 cm at 15 m), up to 22 October 2026 × the draw^1.5; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
-full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). First the
-pose, `PoseSeconds` 0.55 s (the drawing's clip), while the tension grows from the press (it grew only from the pose until "la forza cosa c'entra? Quella parte subito senza ritardi", 22 October 2026): let go before
+full draw, as the sword. As Minecraft's bow (22 October 2026: "elimina la regola che impone di aspettare prima di poter scoccare la freccia. Fallo esattamente come in minecraft"), it goes whenever let go, drawn at least `LeastPower` 0.1 (some 0.14 s; under it nothing goes, the arrow kept), and the next is drawn at once. Before that: `RecoverSeconds` 0.4 s before the next, and the
+pose, `PoseSeconds` 0.55 s (the drawing's clip, still played), was waited for while the tension grew from the press (it grew only from the pose until "la forza cosa c'entra? Quella parte subito senza ritardi", 22 October 2026): let go before
 it, nothing goes and the arrow is kept (22 October 2026: "se clicco un istante... prima si deve
 mettere in posa da tiro", then "la freccia viene scoccata anche con un singolo brevissimo click. Non
-va bene": it went at once, then waited for the pose and went); let go just past it, a shot at 0.55 of the draw (no weaker shot is left than that). The
+va bene": it went at once, then waited for the pose and went); let go just past it, a shot at 0.47 of the draw. The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 `PoseSeconds`), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen

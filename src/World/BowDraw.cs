@@ -4,17 +4,17 @@ namespace Alone.World;
 /// The bow (21 October 2026, the user's wish to try one): holding the left button draws it: the
 /// tension grows from the press over <see cref="FullSeconds"/> (the bar shows it) while the pose
 /// (<see cref="PoseSeconds"/>, the drawing's gesture) nocks the arrow; letting go looses it,
-/// faster and harder the more it was drawn (<see cref="Power"/>, 0 to 1); after a shot it takes
-/// <see cref="RecoverSeconds"/> to nock the next. Let go before the pose, nothing goes: the bow is
-/// lowered, the arrow kept (the user's wish, 22 October 2026: "la freccia viene scoccata anche con un
-/// singolo brevissimo click. Non va bene"; a first answer, the same day, had the arrow wait for the
-/// pose and go then). The tension grew only from the pose on until the user asked, the same day,
-/// "la forza cosa c'entra? Quella parte subito senza ritardi": only the arrow waits for the pose.
-/// Pure: the game draws the gestures and flies the arrows (<see cref="Arrows"/>).
+/// faster and harder the more it was drawn (<see cref="Power"/>, 0 to 1), whenever it is let go, as
+/// Minecraft's bow: under <see cref="LeastPower"/> drawn (some 0.14 s) nothing goes and the arrow is
+/// kept, and the next can be drawn at once (22 October 2026, the user's wish: "elimina la regola che
+/// impone di aspettare prima di poter scoccare la freccia. Fallo esattamente come in minecraft").
+/// Until then the arrow waited for the pose (let go before it, nothing went: "la freccia viene
+/// scoccata anche con un singolo brevissimo click. Non va bene") and 0.4 s were taken to nock the
+/// next. Pure: the game draws the gestures and flies the arrows (<see cref="Arrows"/>).
 /// </summary>
 public sealed class BowDraw
 {
-    public const float FullSeconds = 1f, RecoverSeconds = 0.4f, PoseSeconds = 0.55f;
+    public const float FullSeconds = 1f, PoseSeconds = 0.55f, LeastPower = 0.1f;
     // (Metres a second of an arrow loosed at no draw and at the full one; harm as the sword's, 1 to 3.)
     // (As Minecraft's bow, on our scale (Arrows.Gravity): the speed goes as the draw, FastestArrow at
     // the full one, and the draw rises fast at first and slower to the end, (t² + 2t) / 3 of the second
@@ -22,8 +22,8 @@ public sealed class BowDraw
     // speed as its power 1.5 (16 to 48 m/s, then 12–34, 9–30, 7–24, 24 × the draw, then 42 × it^1.5);
     // SlowestArrow only keeps it from hanging still.)
     public const float SlowestArrow = 1.5f, FastestArrow = 42f;
-    private float _drawing = -1f, _recover;
-    private bool _held, _pending, _posed;
+    private float _drawing = -1f;
+    private bool _held, _posed;
 
     /// <summary>Whether the bow is drawn (the button held).</summary>
     public bool Drawing => _drawing >= 0f;
@@ -48,7 +48,6 @@ public sealed class BowDraw
     {
         Started = Loosed = false;
         if (!enabled) { Reset(held); return; }
-        _recover = MathF.Max(0f, _recover - dt);
         bool press = held && !_held;
         _held = held;
         if (Drawing)
@@ -56,26 +55,19 @@ public sealed class BowDraw
             _drawing += dt;
             _posed |= drawn || _drawing >= PoseSeconds;
             if (held) return;
-            if (!_posed) { _drawing = -1f; return; }
+            // (Minecraft: under a tenth drawn the bow is lowered and nothing goes.)
             Power = Tension;
-            Loosed = true;
+            Loosed = Power >= LeastPower;
             _drawing = -1f;
-            _recover = RecoverSeconds;
             return;
         }
-        // (A press while the last shot is recovered from waits for it, as long as it is held.)
-        _pending = held && (_pending || press);
-        if (_pending && _recover <= 0f)
-        {
-            _pending = false;
-            (_drawing, _posed, Started) = (0f, drawn, true);
-        }
+        if (press) (_drawing, _posed, Started) = (0f, drawn, true);
     }
 
     /// <summary>Put away, or the button pressed before the bow was taken: nothing drawn.</summary>
     public void Reset(bool held = false)
     {
-        _drawing = -1f; _recover = 0f; _held = held; _pending = _posed = false;
+        _drawing = -1f; _held = held; _posed = false;
         Started = Loosed = false;
     }
 }
