@@ -447,12 +447,14 @@ static partial class Checks
         bow.Update(BowDraw.PoseSeconds + 0.05f, true, true);
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && bow.Power < 0.1f, $"appena in posa non scocca debole: {bow.Power:0.00}");
-        // In the sight the bow is drawn already: a press looses at once, at the full draw.
+        // In the sight the bow is up already: no pose, the tension grows from the press, and it must still be drawn.
         bow.Update(BowDraw.RecoverSeconds, false, true, drawn: true);
         bow.Update(0.01f, true, true, drawn: true);
-        Require(bow.Loosed && bow.Power == 1f, "nel mirino il clic non scocca subito a piena tensione");
-        bow.Update(0.2f, true, true, drawn: true);
-        Require(!bow.Loosed && !bow.Drawing, "nel mirino tenere premuto scocca ancora");
+        Require(bow.Started && !bow.Loosed && bow.Tension < 0.02f, "nel mirino il clic scocca come una pistola");
+        bow.Update(0.5f, true, true, drawn: true);
+        Near(bow.Tension, 0.5f, 0.011f, "nel mirino la tensione non cresce subito");
+        bow.Update(0.01f, false, true, drawn: true);
+        Require(bow.Loosed && bow.Power > 0.4f && bow.Power < 0.6f, "nel mirino rilasciare non scocca con la tensione raggiunta");
         bow.Update(0.01f, true, false);
         bow.Update(0.5f, true, true);
         Require(!bow.Drawing, "un tasto gia' premuto prendendo l'arco lo tende");

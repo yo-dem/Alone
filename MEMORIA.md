@@ -238,6 +238,8 @@ non si ricava dal codice.
   nessun ritardo: l'arco è già teso, i colpi partono istantanei**. Fatto: per i primi 0,3 s × tensione niente gravità
   (tiro pieno dritto circa 9 m), poi entra in 0,15 s × tensione; nel mirino un clic scocca subito a piena tensione,
   dagli occhi lungo la visuale (fra due frecce restano 0,4 s per incoccare: scelta mia). Da giudicare.
+  Correzione: **nel mirino non si spara "come fosse una pistola": si tende sempre l'arco con la barra della forza, solo
+  senza il ritardo della posa**. Fatto: nel mirino la pressione salta la posa e la tensione cresce subito. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

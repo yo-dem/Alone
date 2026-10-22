@@ -223,9 +223,10 @@ wrong way round, string ahead, the user saw). Seen from behind, drawn, it is mos
 the body (only its top over the hood): an over-the-shoulder camera while aiming is an idea not
 done. Through the eyes it is placed as the other tools, not tuned.
 The sight (22 October 2026, the user's wish, to aim better): with the bow in hand the right button
-(`Game.Scoping`; no free look with the bow, as none with the sword) holds the bow drawn ("quando ho
-lo zoom non esiste nessun delay": `BowDraw.Update(drawn:)`, a press looses at once at the full draw,
-one arrow a press, `RecoverSeconds` between; the arrow goes from just under the eyes along the view)
+(`Game.Scoping`; no free look with the bow, as none with the sword) holds the bow up ("quando ho lo
+zoom non esiste nessun delay": `BowDraw.Update(drawn:)`, a press skips the pose and the tension grows
+at once, the bar showing it; it must still be drawn: a first try loosing at the full draw on the press
+was "come fosse una pistola"; the arrow goes from just under the eyes along the view)
 and takes the view to the eyes in
 `ScopeSeconds` 0.2 s both ways (not the chosen first person's slow glide back) and narrows it
 `_scopeZoom` times (`ViewAngle`: the eyes' 85° made 2 × atan(tan(42.5°) / zoom)), `ScopeZoomStart`

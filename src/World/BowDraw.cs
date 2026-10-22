@@ -37,8 +37,10 @@ public sealed class BowDraw
     public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power * MathF.Sqrt(Power));
     public float Damage => 1f + 2f * Power;
 
-    /// <summary>A step; <paramref name="drawn"/>: in the sight, the bow is held drawn already (the user's
-    /// wish, 22 October 2026: "quando ho lo zoom non esiste nessun delay"): a press looses at once, at the full draw.</summary>
+    /// <summary>A step; <paramref name="drawn"/>: in the sight, the bow is held up already (the user's
+    /// wish, 22 October 2026: "quando ho lo zoom non esiste nessun delay"): a press starts the tension at
+    /// once, with no pose, and still it must be drawn ("non significa che sparo le freccie come fosse
+    /// una pistola": a first try loosed at the full draw on the press).</summary>
     public void Update(float dt, bool held, bool enabled, bool drawn = false)
     {
         Started = Loosed = false;
@@ -49,7 +51,7 @@ public sealed class BowDraw
         if (Drawing)
         {
             _drawing += dt;
-            if (drawn) _drawing = MathF.Max(_drawing, PoseSeconds + FullSeconds);
+            if (drawn) _drawing = MathF.Max(_drawing, PoseSeconds);
             if (held) return;
             if (_drawing < PoseSeconds) { _drawing = -1f; return; }
             Power = Tension;
@@ -63,8 +65,7 @@ public sealed class BowDraw
         if (_pending && _recover <= 0f)
         {
             _pending = false;
-            if (drawn) (Power, Loosed, _recover) = (1f, true, RecoverSeconds);
-            else (_drawing, Started) = (0f, true);
+            (_drawing, Started) = (drawn ? PoseSeconds : 0f, true);
         }
     }
 
