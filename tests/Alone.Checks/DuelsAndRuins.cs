@@ -586,6 +586,20 @@ static partial class Checks
             arrows.Collect(views);
             Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(tree.Position.X, tree.Position.Z)) < r + 0.2f
                 && views[0].Position.Y > tree.Position.Y + 0.5f, "la freccia non si pianta nel tronco");
+            // Up close, shot hard up the trunk from the hand, it sticks up there, not at the foot.
+            {
+                var axis = TreeModels.TrunkAxis(tree.Variant);
+                var local = axis[axis.Length / 2].At * tree.Scale;
+                float tc = MathF.Cos(tree.Yaw), ts = MathF.Sin(tree.Yaw);
+                var high = tree.Position + new Vector3(tc * local.X - ts * local.Z, local.Y, ts * local.X + tc * local.Z);
+                var hand = high with { Y = tree.Position.Y + 0.7f } - Vector3.UnitX * (r + 0.4f);
+                arrows = new Arrows();
+                arrows.Loose(hand, Arrows.Aim(hand, high, BowDraw.FastestArrow), 1f, 1f);
+                for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, grove, null, skeletons, null);
+                arrows.Collect(views);
+                Require(high.Y > tree.Position.Y + 1.5f && views.Count == 1 && views[0].Stuck && views[0].Position.Y - tree.Position.Y > 0.7f * (high.Y - tree.Position.Y),
+                    $"a bruciapelo verso {high.Y - tree.Position.Y:0.0} m del tronco la freccia si pianta a {(views.Count > 0 ? views[0].Position.Y - tree.Position.Y : 0):0.0} m");
+            }
             // Nor through a leaning palm's trunk high up, however hard: it is met where it is drawn.
             int palmsTried = 0;
             foreach (var palm in grove.All.Where(t => TreeModels.TrunkAxis(t.Variant) is { Length: > 2 } axis && MathF.Abs(axis[^1].At.X) > 1f)

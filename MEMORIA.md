@@ -247,6 +247,11 @@ non si ricava dal codice.
   avanti) e **due o più frecce devono vedersi tali** (nello stesso punto sembravano una sola). Fatto: punta sempre in
   avanti nel corpo; le frecce successive si dispongono a spirale attorno al punto, con le code aperte a ventaglio
   (numeri miei). Non visto in gioco. Da giudicare.
+  Poi: **"la fisica delle frecce non mi piace per niente"**: tirando fortissimo in alto contro un albero quasi a
+  bruciapelo la freccia finiva alla base del tronco. Causa: la crocetta ignorava i tronchi e mirava oltre, e la
+  freccia, che parte dalla mano (più in basso della visuale), incontrava il tronco subito, all'altezza della mano.
+  Ora la mira si ferma sul tronco e la freccia va lì; con la mano dentro il tronco parte appena fuori. Volo invariato.
+  Non visto in gioco, solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

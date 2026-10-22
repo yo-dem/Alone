@@ -157,8 +157,8 @@ va bene": it went at once, then waited for the pose and went); let go just past 
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 `PoseSeconds`), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen
-meets (`BowAimPoint`: the ground or a skeleton along the view, from abreast of the character, 90 m
-at most; the cross shows it), straight along the line to it (`Arrows.Aim`): gravity and the air
+meets (`BowAimPoint`: the ground, a trunk or a skeleton along the view, from abreast of the character, 90 m
+at most; the cross shows it; the trunks are tested `AimTrunkStretch` 4 m at a time and only with the bow in hand, as the arrow leaves the hand, lower and aside of the view, and aimed past a trunk shot hard up it from close by stuck at its foot, 22 October 2026; `ArrowFrom` starts it short of a trunk the hand is in), straight along the line to it (`Arrows.Aim`): gravity and the air
 only bring it down from there, so it is never seen over the cross (22 October 2026: "non devo mai
 vedere la freccia salire oltre la croce. Al più scende"); far off the player aims higher. Until then
 it was lifted by what a full-draw arrow needed to come down on the cross (flown by `DropAt`, at most

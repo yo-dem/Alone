@@ -73,7 +73,7 @@ public sealed partial class Game
         bool wasDrawing = _bow.Drawing;
         bool scoping = Scoping;
         _bow.Update(dt, held, enabled, scoping);
-        _bowAim = BowAimPoint();
+        if (_carried.Held == Weapon.Bow) _bowAim = BowAimPoint(); // (only the bow uses it: it tests the trunks on the way)
         if (_bow.Started)
         {
             _bowAimHeld = false;
@@ -90,7 +90,7 @@ public sealed partial class Game
         if (_bow.Loosed)
         {
             // (In the sight, from just under the eyes along the view: the arrow goes down the middle of the screen.)
-            var from = scoping ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : BowHand();
+            var from = scoping ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : ArrowFrom();
             var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
             _arrows.Loose(from, velocity, _bow.Damage, _bow.Power);
             _bowAimHeld = false;
@@ -163,19 +163,42 @@ public sealed partial class Game
     // Where the bow is held: the left hand.
     private Vector3 BowHand() => _cat.Bone("handslot.l", CatFeet, _catHeading).Translation;
 
-    // What the middle of the screen looks at: the ground or a skeleton on the way, or the point
-    // that far along it (from abreast of the character: nothing between camera and character counts).
+    // What the middle of the screen looks at: the ground, a trunk or a skeleton on the way, or the
+    // point that far along it (from abreast of the character: nothing between camera and character
+    // counts). The arrow leaves the hand, lower and aside of the view, for that point: aimed past a
+    // trunk it met the trunk by the hand, at its foot when shot up close (22 October 2026).
     private Vector3 BowAimPoint()
     {
         Vector3 eye = ThroughEyes ? EyesAt : ViewEye(), look = ThroughEyes ? _player.LookDirection : ViewLook(eye);
-        float start = ThroughEyes ? 0.5f : MathF.Max(0f, Vector3.Dot(CameraTarget - eye, look));
-        for (float d = start; d < start + AimFarthest; d += 0.5f)
+        float start = ThroughEyes ? 0.5f : MathF.Max(0f, Vector3.Dot(CameraTarget - eye, look)), end = start + AimFarthest;
+        for (float d = start; d < end; d += AimTrunkStretch)
         {
-            var p = eye + look * d;
-            if (p.Y <= _ground.Height(p.X, p.Z, p.Y + 1f)) return p;
-            if (_skeletons.Nearest(p - new Vector3(0f, 0.9f, 0f), 0.45f) is not null) return p;
+            // (The trunks a stretch at a time, the ground and the skeletons every half metre of it.)
+            float stretchEnd = MathF.Min(d + AimTrunkStretch, end);
+            Vector3? trunk = _treeField.TrunkHit(eye + look * d, eye + look * stretchEnd);
+            float trunkAt = trunk is { } t ? Vector3.Dot(t - eye, look) : float.MaxValue;
+            for (float e = d; e < stretchEnd; e += 0.5f)
+            {
+                if (e >= trunkAt) return trunk!.Value;
+                var p = eye + look * e;
+                if (p.Y <= _ground.Height(p.X, p.Z, p.Y + 1f)) return p;
+                if (_skeletons.Nearest(p - new Vector3(0f, 0.9f, 0f), 0.45f) is not null) return p;
+            }
+            if (trunk is { } met) return met;
         }
-        return eye + look * (start + AimFarthest);
+        return eye + look * end;
+    }
+
+    private const float AimTrunkStretch = 4f; // (metres of the view tested against the trunks at once)
+
+    // Where the arrow leaves: the bow hand, or, the character pressed to a trunk with the hand in it,
+    // just short of the trunk on the way from the chest.
+    private Vector3 ArrowFrom()
+    {
+        Vector3 hand = BowHand(), chest = CameraTarget;
+        if (_treeField.TrunkHit(chest, hand) is not { } met) return hand;
+        var back = chest - met;
+        return back.LengthSquared() > 1e-6f ? met + Vector3.Normalize(back) * 0.05f : chest;
     }
 
     /// <summary>The arrows in flight and stuck, and the one on the string while the bow is drawn.</summary>
