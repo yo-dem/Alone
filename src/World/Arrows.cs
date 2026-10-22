@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Alone.World;
 
-/// <summary>An arrow to draw: where it is, the way it points, whether it has stuck (and in which pig, 0 none; for how long, seconds).</summary>
+/// <summary>An arrow to draw: where it is, the way it points, whether it has stuck (for how long, seconds), and in which pig it stuck (0 none; kept while it is gathered).</summary>
 public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck, int Pig = 0, float StuckFor = 0f);
 
 /// <summary>
@@ -159,10 +159,11 @@ public sealed class Arrows
             var a = _arrows[i];
             a.Age += dt;
             if (!a.Stuck && a.Age > FlyingSeconds) { _arrows.RemoveAt(i); Quiver++; continue; }
-            if (a.Stuck && a.Pig != 0)
+            if (a.Stuck && a.Pig != 0 && !a.Gathering)
             {
                 // Stuck in a pig, it goes where the pig goes; a pig gone from the world (its herd
-                // forgotten far behind) gives it back to the quiver.
+                // forgotten far behind) gives it back to the quiver. (Gathered, it leaves the pig: held
+                // there, it stayed on it until it was given back after 2 s.)
                 if (pigs?.Find(a.Pig) is not { } pig) { _arrows.RemoveAt(i); Quiver++; continue; }
                 a.Position = Pigs.OnBody(pig, a.OnPig);
                 a.Direction = Pigs.OnBodyWay(pig, a.PigWay);
@@ -241,7 +242,7 @@ public sealed class Arrows
     public void Collect(List<ArrowView> into)
     {
         into.Clear();
-        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering, a.Gathering ? 0 : a.Pig, a.Age));
+        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering, a.Pig, a.Age));
     }
 
     /// <summary>No arrow in the world, the quiver full (a new world).</summary>

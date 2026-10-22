@@ -138,7 +138,7 @@ public sealed partial class Game
         for (int i = 0; i < _arrowViews.Count; i++)
         {
             var a = _arrowViews[i];
-            if (a.Pig == 0 || _pigs.Find(a.Pig) is not { } pig) continue;
+            if (!a.Stuck || a.Pig == 0 || _pigs.Find(a.Pig) is not { } pig) continue;
             var placed = KenneyPetRenderer.Placed(pig.Position, pig.Heading, pig.Scale, pig.Tilt, pig.Hop);
             if (!Matrix4x4.Invert(placed, out var toModel)) continue;
             var ride = toModel * _scene.PigModel.TrunkSway(pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip) * placed;
@@ -194,7 +194,8 @@ public sealed partial class Game
         CollectArrows();
         foreach (var a in _arrowViews)
         {
-            // In a pig it stays as it was ("nel maialino lasciala normale").
+            // In a pig, and gathered from one, it stays as it was ("nel maialino lasciala normale"; gathered,
+            // it was drawn as from the ground, very large of a sudden).
             if (a.Pig != 0) { _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size)); continue; }
             // Flying, or stuck in the ground or a trunk: Minecraft's arrow (McArrow...), its place where
             // the flight puts it (stuck, McArrowBack short of where it struck), shaking as it sticks.

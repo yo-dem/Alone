@@ -288,6 +288,9 @@ non si ricava dal codice.
   Giudizio: **"sembra ok"** (misure di Minecraft e vibrazione approvate). Poi: **"Non serve sia luminescente. E'
   abbastanza grande da poterla vedere"**. Fatto: frecce coi colori del loro modello, senza luce propria né luce attorno;
   resta solo la scia in volo (ciano chiaro). Da giudicare.
+  Giudizio: **"quasi perfetto"**; bug: avvicinandosi al maialino per raccogliere la freccia, questa diventava di colpo
+  enorme sul maialino. Causa: raccolta, era disegnata con le misure da terra e restava agganciata al maialino fino a 2 s.
+  Corretto: lascia subito il maialino verso la faretra, con la sua dimensione normale (verifica che riproduce il caso).
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

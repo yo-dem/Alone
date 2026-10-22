@@ -691,6 +691,23 @@ static partial class Checks
                 "la freccia non resta conficcata nel maialino");
             fledFar = Vector2.Distance(new(now!.Value.Position.X, now.Value.Position.Z), start);
             Require(fledFar > 8f, $"il maialino colpito scappa solo {fledFar:0.0} m");
+            // Coming by, the arrow leaves the pig for the quiver, still known as from a pig (drawn at its size).
+            {
+                var pig = now.Value;
+                var gatherer = pig.Position + new Vector3(1.2f, 0.7f, 0f);
+                float leftPig = 0f, seconds = 0f;
+                bool fromPig = true;
+                for (int i = 0; i < 120 && arrows.Count > 0; i++, seconds += 1f / 60f)
+                {
+                    arrows.Update(1f / 60f, ground, trees, null, skeletons, gatherer, pigs);
+                    arrows.Collect(views);
+                    if (views.Count == 0) break;
+                    fromPig &= views[0].Pig == target.Id;
+                    if (pigs.Find(target.Id) is { } bolted) leftPig = MathF.Max(leftPig, Vector3.Distance(views[0].Position, bolted.Position));
+                }
+                Require(arrows.Count == 0 && arrows.Quiver == Arrows.QuiverSize && seconds < 1f && fromPig && leftPig > 0.5f,
+                    $"la freccia raccolta dal maialino non lo lascia per la faretra: {seconds:0.00} s, si allontana {leftPig:0.00} m, {(fromPig ? "" : "non ")}riconosciuta come del maialino");
+            }
             // The aid draws a full shot aimed half a metre beside a pig into it.
             var other = pigs.All.FirstOrDefault(q => q.Id != target.Id);
             Require(other.Id != 0, "un solo maialino nel branco per la prova dell'aiuto");
