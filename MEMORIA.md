@@ -225,6 +225,12 @@ non si ricava dal codice.
   da dietro sul gluteo esterno destro o sinistro, al corpo sul fianco destro o sinistro, in faccia o in testa sulla
   schiena. Fatto: quattro salti con scalciata e scarti a zigzag, punta appena dentro; corpo misurato sul modello (cubo).
   Visto in uno screenshot: freccia ritta sulla schiena, il maialino scappa con lei. Impennate viste solo nelle verifiche. Da giudicare.
+  Giudizio: **"la freccia viene scoccata anche con un singolo brevissimo click. Non va bene"**; **colpi ai glutei più
+  alti**; **aiuto alla mira quasi assistito** verso maialini e scheletri. Fatto: rilasciando prima della posa non parte
+  nulla (la freccia resta nella faretra) e la tensione cresce solo da posa raggiunta (tiro pieno a 1,55 s dalla
+  pressione: scelta mia, così appena in posa la freccia cade ai piedi); gluteo più in alto; la freccia tesa almeno al
+  20% curva in volo fino a 1,6 rad/s verso il petto dello scheletro o il corpo del maialino entro 9° (numeri miei). Non
+  visto in gioco, solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

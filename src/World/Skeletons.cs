@@ -679,7 +679,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float length2 = flat.LengthSquared();
         foreach (var s in _all)
         {
-            if (!s.Alive || s.State is State.Vanishing or State.Rising or State.Dodging or State.KnockedDown) continue;
+            if (!Shootable(s)) continue;
             var to = new Vector2(s.Position.X - a.X, s.Position.Z - a.Z);
             float t = length2 > 1e-8f ? Math.Clamp(Vector2.Dot(to, flat) / length2, 0f, 1f) : 0f;
             if (Vector2.DistanceSquared(flat * t, to) > ArrowBody * ArrowBody) continue;
@@ -696,6 +696,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     private const float ArrowBody = 0.42f, ArrowHeight = 1.75f; // (metres: a skeleton's body, for arrows)
+    private static bool Shootable(Skeleton s) => s.Alive && s.State is not (State.Vanishing or State.Rising or State.Dodging or State.KnockedDown);
+
+    /// <summary>Where the arrows' aid draws them (<see cref="Arrows"/>): the chest of each skeleton an arrow can strike.</summary>
+    public void ArrowMarks(List<Vector3> into)
+    {
+        foreach (var s in _all)
+            if (Shootable(s)) into.Add(s.Position + new Vector3(0f, s.Lift + 0.55f * ArrowHeight, 0f));
+    }
 
     // What a blow does to the one it struck, from `from` (the striker), `ahead` its way.
     private bool Wound(Skeleton struck, Vector3 from, Vector2 ahead, float damage, float power)

@@ -29,6 +29,14 @@ public sealed class Arrows
         public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame: Pigs.ArrowSpot)
     private int _serial;
     private readonly List<Arrow> _arrows = new();
+    // The aid to the aim (the user's wish, 22 October 2026: "un meccanismo di aiuto alla mira che
+    // permette alla freccia di conficcarsi meglio... su un maialino o su uno scheletro, in maniera quasi
+    // assistita"): an arrow loosed at least AssistLeast drawn turns, at AssistTurn radians a second at
+    // most, toward the skeleton's chest or the pig's middle nearest its way, if within AssistCone of
+    // it, AssistNear to AssistReach metres off: a near miss strikes, and the fall is made good on the way.
+    private const float AssistLeast = 0.2f, AssistTurn = 1.6f, AssistNear = 1f, AssistReach = 40f;
+    private static readonly float AssistCone = MathF.Cos(9f * MathF.PI / 180f);
+    private readonly List<Vector3> _marks = new();
 
     public int Count => _arrows.Count;
     /// <summary>How many arrows have struck a pig (for the checks).</summary>
@@ -67,6 +75,30 @@ public sealed class Arrows
     /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 40 m at most, 15 loosed level; a click under a metre).</summary>
     public const float Drag = 0.04f;
 
+    // The velocity turned toward the mark nearest its way (in the cone), as much as dt allows.
+    private Vector3 Assisted(Vector3 at, Vector3 velocity, float dt)
+    {
+        float speed = velocity.Length();
+        if (speed < 1e-3f) return velocity;
+        var way = velocity / speed;
+        Vector3? best = null;
+        float bestCos = AssistCone;
+        foreach (var mark in _marks)
+        {
+            var to = mark - at;
+            float d = to.Length();
+            if (d < AssistNear || d > AssistReach) continue;
+            float cos = Vector3.Dot(way, to / d);
+            if (cos > bestCos) (best, bestCos) = (to / d, cos);
+        }
+        if (best is not { } toward) return velocity;
+        float angle = MathF.Acos(Math.Clamp(bestCos, -1f, 1f));
+        if (angle < 1e-4f) return velocity;
+        float turn = MathF.Min(angle, AssistTurn * dt);
+        var turned = (way * MathF.Sin(angle - turn) + toward * MathF.Sin(turn)) / MathF.Sin(angle);
+        return Vector3.Normalize(turned) * speed;
+    }
+
     // The velocity after h seconds of gravity and air.
     private static Vector3 Slowed(Vector3 v, float h) => v - (new Vector3(0f, Gravity, 0f) + v * (Drag * v.Length())) * h;
 
@@ -74,6 +106,7 @@ public sealed class Arrows
     public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, Pigs? pigs = null)
     {
         Hits.Clear();
+        _marks.Clear();
         for (int i = _arrows.Count - 1; i >= 0; i--)
         {
             var a = _arrows[i];
@@ -101,6 +134,11 @@ public sealed class Arrows
                 continue;
             }
             if (a.Stuck) { _arrows[i] = a; continue; }
+            if (!a.Spent && a.Power >= AssistLeast)
+            {
+                if (_marks.Count == 0) { skeletons?.ArrowMarks(_marks); pigs?.ArrowMarks(_marks); }
+                a.Velocity = Assisted(a.Position, a.Velocity, dt);
+            }
             int steps = Math.Max(1, (int)MathF.Ceiling(a.Velocity.Length() * dt / Step));
             float h = dt / steps;
             for (int k = 0; k < steps && !a.Stuck; k++)

@@ -115,7 +115,7 @@ public sealed class Pigs
     // side; in the face or the head, the back. Points on the cube's faces (ahead, up, aside to the side
     // struck) and the way the arrow went in, its point ArrowDepth deep.
     private const float ArrowDepth = 0.25f;
-    private static readonly (Vector3 At, Vector3 Way) Rump = (new(BodyBack, 0.62f, 0.33f), Vector3.Normalize(new(0.8f, -0.3f, -0.35f))),
+    private static readonly (Vector3 At, Vector3 Way) Rump = (new(BodyBack, 1f, 0.33f), Vector3.Normalize(new(0.8f, -0.3f, -0.35f))),
         Flank = (new(-0.05f, 0.85f, BodySide), Vector3.Normalize(new(0.25f, -0.4f, -0.88f))),
         Back = (new(-0.2f, 1.43f, 0.1f), Vector3.Normalize(new(-0.5f, -0.85f, -0.15f)));
 
@@ -180,6 +180,14 @@ public sealed class Pigs
         var flip = new Vector3(1f, 1f, aside < 0f ? -1f : 1f);
         (spot, way) = (spot * flip * p.Scale, way * flip);
         return (spot + way * (ArrowDepth * p.Scale - half), way);
+    }
+
+    /// <summary>Where the arrows' aid draws them (<see cref="Arrows"/>): the middle of each pig's body.</summary>
+    public void ArrowMarks(List<Vector3> into)
+    {
+        foreach (var herd in _cells.Values)
+            if (herd is not null)
+                foreach (var p in herd.Pigs) into.Add(p.Position + new Vector3(0f, 0.5f * (BodyLow + BodyTop) * p.Scale + p.Hop, 0f));
     }
 
     /// <summary>

@@ -149,10 +149,11 @@ key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flyin
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
 left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
 the arrow flies at `FastestArrow` 42 m/s × the draw^1.5, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, a full draw is seen to fly fast: the user's wishes; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
-full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). Let go
-before `PoseSeconds` 0.55 s (the drawing's clip), the arrow waits for the pose and goes then, with
-the draw it had when let go (22 October 2026: "se clicco un istante... prima si deve mettere in posa
-da tiro"; it went at once). The
+full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). First the
+pose, `PoseSeconds` 0.55 s (the drawing's clip), and only from then the tension grows: let go before
+it, nothing goes and the arrow is kept (22 October 2026: "se clicco un istante... prima si deve
+mettere in posa da tiro", then "la freccia viene scoccata anche con un singolo brevissimo click. Non
+va bene": it went at once, then waited for the pose and went); let go just past it, the weakest shot. The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 `PoseSeconds`), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen
@@ -161,7 +162,11 @@ at most; the cross shows it), straight along the line to it (`Arrows.Aim`): grav
 only bring it down from there, so it is never seen over the cross (22 October 2026: "non devo mai
 vedere la freccia salire oltre la croce. Al più scende"); far off the player aims higher. Until then
 it was lifted by what a full-draw arrow needed to come down on the cross (flown by `DropAt`, at most
-12°), and rose over it. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
+12°), and rose over it. The aid to the aim (the same day: "quasi assistita"): an arrow loosed at
+least `AssistLeast` 0.2 drawn turns in flight, at `AssistTurn` 1.6 rad/s at most, toward the mark
+nearest its way within `AssistCone` 9° and `AssistNear` 1 to `AssistReach` 40 m
+(`Skeletons.ArrowMarks`, the chest; `Pigs.ArrowMarks`, the body's middle), so a near miss strikes and
+the fall is made good. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
 draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)
@@ -180,7 +185,7 @@ did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming n
 pig (`Pigs.Shot`: its body the model's rounded cube, `BodySide`, `BodyBack`, `BodyFront`, `BodyLow`,
 `BodyTop` × its size, measured on `animal-pig.glb`; a first guessed capsule was thinner and lower)
 sticks in it at a set place by the part struck (`Pigs.ArrowSpot`, 22 October 2026, against "strani
-infilzamenti"): from behind the outer rump on that side (`Rump`), on the body the flank on that side
+infilzamenti"): from behind the outer rump on that side, high on it (`Rump`; at 0.62 of the model's height it sat too low, the user said), on the body the flank on that side
 (`Flank`), in the face or on top the back (`Back`), its point `ArrowDepth` 0.25 × size in
 (`Arrows.HalfLength`, set by the game from the model); kept in the pig's frame (`Arrow.Pig`, `OnPig`,
 `PigWay`, through `Pigs.OnBody`) and carried as it bolts, until gathered (back to the quiver if the

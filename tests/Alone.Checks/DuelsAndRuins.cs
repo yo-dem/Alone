@@ -421,30 +421,32 @@ static partial class Checks
 
     public static void BowAndArrows()
     {
-        // Held, the bow draws over a second; let go, the arrow goes, as fast and hard as it was drawn.
+        // Held, the bow takes the pose, then draws over a second; let go, the arrow goes, as fast and hard as it was drawn.
         var bow = new BowDraw();
         bow.Update(0.01f, true, true);
         Require(bow.Started && bow.Drawing, "tenere premuto non tende l'arco");
-        bow.Update(0.5f, true, true);
-        Near(bow.Tension, 0.51f, 0.011f, "tensione non proporzionale");
+        bow.Update(BowDraw.PoseSeconds - 0.01f + 0.5f, true, true);
+        Near(bow.Tension, 0.5f, 0.011f, "tensione non proporzionale");
         bow.Update(0.01f, false, true);
-        Require(!bow.Loosed && bow.Drawing, "lasciato prima della posa scocca subito");
-        bow.Update(BowDraw.PoseSeconds - 0.5f, false, true);
         Require(bow.Loosed && !bow.Drawing && bow.Power > 0.4f && bow.Power < 0.6f, "rilasciare non scocca");
         bow.Update(0.01f, true, true);
         Require(!bow.Drawing, "si ritende subito, senza il tempo di incoccare");
         bow.Update(BowDraw.RecoverSeconds, true, true);
         Require(bow.Drawing, "una pressione durante la ricarica si perde");
-        bow.Update(BowDraw.FullSeconds + 0.5f, true, true);
+        bow.Update(BowDraw.PoseSeconds + BowDraw.FullSeconds + 0.5f, true, true);
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && bow.Power == 1f && bow.Damage == 3f, "la tensione piena non da' il tiro pieno");
-        // A mere click: the arrow waits for the pose, then goes as weak as the click.
+        // A mere click, let go before the pose: nothing goes.
         bow.Update(BowDraw.RecoverSeconds, false, true);
         bow.Update(0.01f, true, true);
         bow.Update(0.02f, false, true);
-        Require(!bow.Loosed && bow.Drawing, "un clic scocca prima della posa");
-        for (int i = 0; i < 60 && !bow.Loosed; i++) bow.Update(0.01f, false, true);
-        Require(bow.Loosed && bow.Power < 0.05f, $"il clic, in posa, non scocca debole: {bow.Power:0.00}");
+        for (int i = 0; i < 60; i++) { bow.Update(0.01f, false, true); Require(!bow.Loosed, "un clic brevissimo scocca la freccia"); }
+        Require(!bow.Drawing, "un clic brevissimo lascia l'arco teso");
+        // Let go just past the pose: the weakest shot.
+        bow.Update(0.01f, true, true);
+        bow.Update(BowDraw.PoseSeconds + 0.05f, true, true);
+        bow.Update(0.01f, false, true);
+        Require(bow.Loosed && bow.Power < 0.1f, $"appena in posa non scocca debole: {bow.Power:0.00}");
         bow.Update(0.01f, true, false);
         bow.Update(0.5f, true, true);
         Require(!bow.Drawing, "un tasto gia' premuto prendendo l'arco lo tende");
@@ -507,6 +509,16 @@ static partial class Checks
         for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         Require(arrows.Hits.Count == 1 && arrows.Hits[0].Blocked && guard.Health == Skeletons.Health - Skeletons.BlockedShare, "la parata non dimezza la freccia");
         skeletons.Clear();
+        // The aid: drawn enough, an arrow aimed a metre aside a skeleton 15 m off is drawn into it; without it, it misses.
+        foreach (float power in new[] { 0f, 1f })
+        {
+            var aside = Target(0f);
+            arrows = new Arrows();
+            arrows.Loose(bowAt, Arrows.Aim(bowAt, aside.Position + new Vector3(0f, 1.5f, 1.2f), BowDraw.FastestArrow), 1f, power);
+            for (int i = 0; i < 120 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
+            Require((arrows.Hits.Count == 1) == (power > 0f), power > 0f ? "l'aiuto alla mira non porta la freccia sullo scheletro" : "senza aiuto la freccia a un metro colpisce lo stesso");
+            skeletons.Clear();
+        }
         // Into the ground it sticks, and stays; passing by, it comes back to the quiver.
         var down = new Vector3(spawn.X + 8f, terrain.Height(spawn.X + 8f, spawn.Y), spawn.Y);
         arrows = new Arrows();
@@ -612,6 +624,16 @@ static partial class Checks
                 "la freccia non resta conficcata nel maialino");
             fledFar = Vector2.Distance(new(now!.Value.Position.X, now.Value.Position.Z), start);
             Require(fledFar > 8f, $"il maialino colpito scappa solo {fledFar:0.0} m");
+            // The aid draws a full shot aimed a metre beside a pig into it.
+            var other = pigs.All.FirstOrDefault(q => q.Id != target.Id);
+            Require(other.Id != 0, "un solo maialino nel branco per la prova dell'aiuto");
+            {
+                var beside = other.Position + new Vector3(0f, 0.45f * other.Scale, 1f);
+                arrows = new Arrows();
+                arrows.Loose(beside - Vector3.UnitX * 8f, Vector3.UnitX * BowDraw.FastestArrow, 1f, 1f);
+                for (int i = 0; i < 60 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
+                Require(arrows.PigsStruck == 1, "l'aiuto alla mira non porta la freccia sul maialino");
+            }
             // Wherever struck, the arrow stays at a set place, its point just in: from behind the rump on
             // that side, on the body the flank, in the face the back (frame: ahead, up, aside).
             var still = new Pig { Scale = 0.56f };
@@ -634,7 +656,7 @@ static partial class Checks
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira entro 9 gradi; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()
