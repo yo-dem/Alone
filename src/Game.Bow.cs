@@ -32,7 +32,10 @@ public sealed partial class Game
     private static readonly Vector3 ArrowTint = new(0.55f, 0.95f, 1f);
     private const float ArrowGlow = 0.9f, ArrowRestBright = 1.8f, ArrowLight = 0.6f, ArrowLightRadius = 3f, ArrowRestLight = 0.3f, ArrowRestLightRadius = 1.5f;
     private const float ArrowTrailSeconds = 0.25f;
-    private const float ArrowRestSize = 1.6f; // (how much larger a stuck arrow is drawn, about its point: "quando a terra falla vedere più grande la freccia. o su un maialino")
+    // (How much longer and thicker an arrow stuck in the ground or a trunk is drawn, about its point:
+    // "a terra deve essere tutta più grossa e non solo più lunga", 22 October 2026; 1.6 every way, in
+    // pigs too, showed mostly a longer shaft, and in a pig "lasciala normale".)
+    private const float ArrowRestLength = 1.6f, ArrowRestThick = 2.8f;
     private readonly Dictionary<int, List<(double At, Vector3 Place)>> _arrowTrails = new();
     private readonly List<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaks = new();
     private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaksNow = [];
@@ -206,11 +209,11 @@ public sealed partial class Game
         foreach (var a in _arrowViews)
         {
             shader.Set("uGlow", new Vector4(ArrowTint * (a.Stuck ? ArrowRestBright : 1f), ArrowGlow));
-            if (!a.Stuck) { _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size)); continue; }
-            // Stuck, in the ground, a trunk or a pig, it is drawn ArrowRestSize larger about its point,
-            // which stays where it went in: only what stands out grows (the user's wish, 22 October 2026).
+            if (!a.Stuck || a.Pig != 0) { _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size)); continue; }
+            // Stuck in the ground or a trunk, it is drawn ArrowRestLength longer and ArrowRestThick
+            // thicker about its point, which stays where it went in; in a pig it stays as it is.
             var point = a.Position + a.Direction * (ArrowHalf * size);
-            _arrowModel.Draw(shader, ArrowPlaced(point - a.Direction * (ArrowHalf * size * ArrowRestSize), a.Direction, size * ArrowRestSize));
+            _arrowModel.Draw(shader, ArrowPlaced(point - a.Direction * (ArrowHalf * size * ArrowRestLength), a.Direction, size * ArrowRestLength, ArrowRestThick / ArrowRestLength));
         }
         if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
         {
@@ -230,10 +233,11 @@ public sealed partial class Game
 
     private const float ArrowHalf = 0.63f; // (the arrow model's half length, in its units; its point ahead along +Z)
 
-    private static Matrix4x4 ArrowPlaced(Vector3 at, Vector3 way, float size)
+    // (thick: how much thicker than long it is drawn, across its shaft.)
+    private static Matrix4x4 ArrowPlaced(Vector3 at, Vector3 way, float size, float thick = 1f)
     {
         var up = MathF.Abs(way.Y) > 0.95f ? Vector3.UnitX : Vector3.UnitY;
         // (CreateWorld sends the model's -Z along "forward": the point, +Z, goes along the way.)
-        return Matrix4x4.CreateScale(size) * Matrix4x4.CreateWorld(at, -way, up);
+        return Matrix4x4.CreateScale(size * thick, size * thick, size) * Matrix4x4.CreateWorld(at, -way, up);
     }
 }

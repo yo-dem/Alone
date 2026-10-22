@@ -278,6 +278,9 @@ non si ricava dal codice.
   carica (circa 0,14 s) non parte nulla, e niente attesa di 0,4 s fra un tiro e l'altro. Da giudicare.
   Poi: **la freccia piantata a terra o su un maialino deve vedersi più grande**. Fatto: 1,6 volte (numero mio),
   ingrandita attorno alla punta, che resta dov'è entrata. Non visto in gioco. Da giudicare.
+  Giudizio: **"non va bene. Nel maialino lasciala normale e a terra deve essere tutta più grossa e non solo più lunga"**.
+  Fatto: nel maialino dimensione normale; a terra (e negli alberi, scelta mia) 1,6 più lunga e 2,8 più spessa, attorno
+  alla punta. Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
