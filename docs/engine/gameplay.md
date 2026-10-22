@@ -150,10 +150,10 @@ left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `B
 left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
 the arrow flies at `FastestArrow` 42 m/s × the draw^1.5, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, a full draw is seen to fly fast: the user's wishes; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
 full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). First the
-pose, `PoseSeconds` 0.55 s (the drawing's clip), and only from then the tension grows: let go before
+pose, `PoseSeconds` 0.55 s (the drawing's clip), while the tension grows from the press (it grew only from the pose until "la forza cosa c'entra? Quella parte subito senza ritardi", 22 October 2026): let go before
 it, nothing goes and the arrow is kept (22 October 2026: "se clicco un istante... prima si deve
 mettere in posa da tiro", then "la freccia viene scoccata anche con un singolo brevissimo click. Non
-va bene": it went at once, then waited for the pose and went); let go just past it, the weakest shot. The
+va bene": it went at once, then waited for the pose and went); let go just past it, a shot at 0.55 of the draw (no weaker shot is left than that). The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 `PoseSeconds`), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen

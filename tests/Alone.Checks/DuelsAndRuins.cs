@@ -421,14 +421,17 @@ static partial class Checks
 
     public static void BowAndArrows()
     {
-        // Held, the bow takes the pose, then draws over a second; let go, the arrow goes, as fast and hard as it was drawn.
+        // Held, the bow draws over a second from the press while it takes the pose; let go, the arrow
+        // goes, as fast and hard as it was drawn.
         var bow = new BowDraw();
         bow.Update(0.01f, true, true);
         Require(bow.Started && bow.Drawing, "tenere premuto non tende l'arco");
-        bow.Update(BowDraw.PoseSeconds - 0.01f + 0.5f, true, true);
-        Near(bow.Tension, 0.5f, 0.011f, "tensione non proporzionale");
+        bow.Update(0.29f, true, true);
+        Near(bow.Tension, 0.3f, 0.011f, "la tensione non cresce subito dalla pressione");
+        bow.Update(0.4f, true, true);
+        Near(bow.Tension, 0.7f, 0.011f, "tensione non proporzionale");
         bow.Update(0.01f, false, true);
-        Require(bow.Loosed && !bow.Drawing && bow.Power > 0.4f && bow.Power < 0.6f, "rilasciare non scocca");
+        Require(bow.Loosed && !bow.Drawing && bow.Power > 0.6f && bow.Power < 0.8f, "rilasciare non scocca");
         bow.Update(0.01f, true, true);
         Require(!bow.Drawing, "si ritende subito, senza il tempo di incoccare");
         bow.Update(BowDraw.RecoverSeconds, true, true);
@@ -442,11 +445,11 @@ static partial class Checks
         bow.Update(0.02f, false, true);
         for (int i = 0; i < 60; i++) { bow.Update(0.01f, false, true); Require(!bow.Loosed, "un clic brevissimo scocca la freccia"); }
         Require(!bow.Drawing, "un clic brevissimo lascia l'arco teso");
-        // Let go just past the pose: the weakest shot.
+        // Let go just past the pose: as drawn so far, the tension having grown all along.
         bow.Update(0.01f, true, true);
         bow.Update(BowDraw.PoseSeconds + 0.05f, true, true);
         bow.Update(0.01f, false, true);
-        Require(bow.Loosed && bow.Power < 0.1f, $"appena in posa non scocca debole: {bow.Power:0.00}");
+        Require(bow.Loosed && MathF.Abs(bow.Power - (BowDraw.PoseSeconds + 0.07f) / BowDraw.FullSeconds) < 0.02f, $"appena in posa scocca con {bow.Power:0.00}");
         // In the sight the bow is up already: no pose, the tension grows from the press, and it must still be drawn.
         bow.Update(BowDraw.RecoverSeconds, false, true, drawn: true);
         bow.Update(0.01f, true, true, drawn: true);

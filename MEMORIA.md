@@ -252,6 +252,10 @@ non si ricava dal codice.
   freccia, che parte dalla mano (più in basso della visuale), incontrava il tronco subito, all'altezza della mano.
   Ora la mira si ferma sul tronco e la freccia va lì; con la mano dentro il tronco parte appena fuori. Volo invariato.
   Non visto in gioco, solo nelle verifiche. Da giudicare.
+  Poi: **la barra della forza deve riempirsi subito dalla pressione, senza ritardi**; solo la freccia aspetta la posa
+  ("la forza cosa c'entra?"). Fatto: la tensione cresce dalla pressione (piena in 1 s), rilasciare prima della posa
+  (0,55 s) continua a non scoccare. Conseguenza: fuori dal mirino il tiro più debole è a circa metà forza (la freccia
+  che cadeva ai piedi non c'è più). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

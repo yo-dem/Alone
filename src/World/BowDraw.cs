@@ -1,14 +1,16 @@
 namespace Alone.World;
 
 /// <summary>
-/// The bow (21 October 2026, the user's wish to try one): holding the left button draws it: first
-/// the pose (<see cref="PoseSeconds"/>, the drawing's gesture), then the tension growing over
-/// <see cref="FullSeconds"/> (the bar shows it); letting go looses the arrow,
+/// The bow (21 October 2026, the user's wish to try one): holding the left button draws it: the
+/// tension grows from the press over <see cref="FullSeconds"/> (the bar shows it) while the pose
+/// (<see cref="PoseSeconds"/>, the drawing's gesture) nocks the arrow; letting go looses it,
 /// faster and harder the more it was drawn (<see cref="Power"/>, 0 to 1); after a shot it takes
 /// <see cref="RecoverSeconds"/> to nock the next. Let go before the pose, nothing goes: the bow is
 /// lowered, the arrow kept (the user's wish, 22 October 2026: "la freccia viene scoccata anche con un
 /// singolo brevissimo click. Non va bene"; a first answer, the same day, had the arrow wait for the
-/// pose and go then). Let go just past the pose, the arrow drops almost at the feet. Pure: the game draws the gestures and flies the arrows (<see cref="Arrows"/>).
+/// pose and go then). The tension grew only from the pose on until the user asked, the same day,
+/// "la forza cosa c'entra? Quella parte subito senza ritardi": only the arrow waits for the pose.
+/// Pure: the game draws the gestures and flies the arrows (<see cref="Arrows"/>).
 /// </summary>
 public sealed class BowDraw
 {
@@ -21,14 +23,14 @@ public sealed class BowDraw
     // then too slow to see a strong shot fly faster; now the air, Arrows.Drag, holds the fast ones back.)
     public const float SlowestArrow = 1.5f, FastestArrow = 42f;
     private float _drawing = -1f, _recover;
-    private bool _held, _pending;
+    private bool _held, _pending, _posed;
 
     /// <summary>Whether the bow is drawn (the button held).</summary>
     public bool Drawing => _drawing >= 0f;
-    /// <summary>How long it has been drawn so far (seconds).</summary>
-    public float DrawnFor => MathF.Max(0f, _drawing);
-    /// <summary>How far it is drawn, 0 to 1 (from the pose on).</summary>
-    public float Tension => Drawing ? Math.Clamp((_drawing - PoseSeconds) / FullSeconds, 0f, 1f) : 0f;
+    /// <summary>How far through the drawing's gesture (seconds; past <see cref="PoseSeconds"/> once in the pose, at once in the sight).</summary>
+    public float DrawnFor => !Drawing ? 0f : _posed ? MathF.Max(_drawing, PoseSeconds) : _drawing;
+    /// <summary>How far it is drawn, 0 to 1 (from the press on).</summary>
+    public float Tension => Drawing ? Math.Clamp(_drawing / FullSeconds, 0f, 1f) : 0f;
     /// <summary>This update the drawing began.</summary>
     public bool Started { get; private set; }
     /// <summary>This update an arrow was loosed, with <see cref="Power"/>.</summary>
@@ -51,9 +53,9 @@ public sealed class BowDraw
         if (Drawing)
         {
             _drawing += dt;
-            if (drawn) _drawing = MathF.Max(_drawing, PoseSeconds);
+            _posed |= drawn || _drawing >= PoseSeconds;
             if (held) return;
-            if (_drawing < PoseSeconds) { _drawing = -1f; return; }
+            if (!_posed) { _drawing = -1f; return; }
             Power = Tension;
             Loosed = true;
             _drawing = -1f;
@@ -65,14 +67,14 @@ public sealed class BowDraw
         if (_pending && _recover <= 0f)
         {
             _pending = false;
-            (_drawing, Started) = (drawn ? PoseSeconds : 0f, true);
+            (_drawing, _posed, Started) = (0f, drawn, true);
         }
     }
 
     /// <summary>Put away, or the button pressed before the bow was taken: nothing drawn.</summary>
     public void Reset(bool held = false)
     {
-        _drawing = -1f; _recover = 0f; _held = held; _pending = false;
+        _drawing = -1f; _recover = 0f; _held = held; _pending = _posed = false;
         Started = Loosed = false;
     }
 }
