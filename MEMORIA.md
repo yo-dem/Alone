@@ -240,6 +240,9 @@ non si ricava dal codice.
   dagli occhi lungo la visuale (fra due frecce restano 0,4 s per incoccare: scelta mia). Da giudicare.
   Correzione: **nel mirino non si spara "come fosse una pistola": si tende sempre l'arco con la barra della forza, solo
   senza il ritardo della posa**. Fatto: nel mirino la pressione salta la posa e la tensione cresce subito. Da giudicare.
+  Poi: **la freccia nel maialino che cammina deve restare ben orientata anche quando cambia direzione**. Causa trovata
+  (mia lettura): la freccia seguiva il maialino fermo e girato, ma non il corpo che le animazioni fanno ondeggiare
+  (camminata, trotto, brucare). Ora la freccia segue il corpo come è disegnato. Non visto in gioco, solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

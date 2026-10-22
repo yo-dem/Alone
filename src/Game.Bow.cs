@@ -114,7 +114,7 @@ public sealed partial class Game
     /// <summary>The streaks behind the arrows this frame (their glow fading with age), and the lights of those in flight.</summary>
     private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> ArrowStreaks(List<PointLight> lights)
     {
-        _arrows.Collect(_arrowViews);
+        CollectArrows();
         _arrowStreaks.Clear();
         foreach (var a in _arrowViews)
         {
@@ -144,6 +144,22 @@ public sealed partial class Game
         return _arrowStreaks;
     }
 
+    // The arrows as they are seen: one stuck in a pig rides its trunk as the clips roll, pitch and
+    // dip it (Pigs keeps it on the pig as it stands and turns; how its body sways is the model's).
+    private void CollectArrows()
+    {
+        _arrows.Collect(_arrowViews);
+        for (int i = 0; i < _arrowViews.Count; i++)
+        {
+            var a = _arrowViews[i];
+            if (a.Pig == 0 || _pigs.Find(a.Pig) is not { } pig) continue;
+            var placed = KenneyPetRenderer.Placed(pig.Position, pig.Heading, pig.Scale, pig.Tilt, pig.Hop);
+            if (!Matrix4x4.Invert(placed, out var toModel)) continue;
+            var ride = toModel * _scene.PigModel.TrunkSway(pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip) * placed;
+            _arrowViews[i] = a with { Position = Vector3.Transform(a.Position, ride), Direction = Vector3.Normalize(Vector3.TransformNormal(a.Direction, ride)) };
+        }
+    }
+
     // Where the bow is held: the left hand.
     private Vector3 BowHand() => _cat.Bone("handslot.l", CatFeet, _catHeading).Translation;
 
@@ -166,7 +182,7 @@ public sealed partial class Game
     private void DrawArrows(Shader shader)
     {
         float size = _cat.UnitScale;
-        _arrows.Collect(_arrowViews);
+        CollectArrows();
         foreach (var a in _arrowViews) _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size));
         if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
         {

@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace Alone.World;
 
-/// <summary>An arrow to draw: where it is, the way it points, whether it has stuck.</summary>
-public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck);
+/// <summary>An arrow to draw: where it is, the way it points, whether it has stuck (and in which pig, 0 none).</summary>
+public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direction, bool Stuck, int Pig = 0);
 
 /// <summary>
 /// The bow's arrows (21 October 2026): they fly under gravity and the air's drag (<see cref="Drag"/>), in short steps so none passes
@@ -221,7 +221,7 @@ public sealed class Arrows
     public void Collect(List<ArrowView> into)
     {
         into.Clear();
-        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering));
+        foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering, a.Gathering ? 0 : a.Pig));
     }
 
     /// <summary>No arrow in the world, the quiver full (a new world).</summary>

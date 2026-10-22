@@ -636,12 +636,25 @@ static partial class Checks
             for (int i = 0; i < 30 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
             Require(arrows.PigsStruck == 1, "la freccia non colpisce il maialino");
             var start = new Vector2(target.Position.X, target.Position.Z);
-            float hopped = 0f;
+            float hopped = 0f, slipped = 0f, turned = 0f;
+            Vector3? tipOnModel = null, tailOnModel = null;
             for (int i = 0; i < 360; i++)
             {
                 pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs);
-                if (pigs.Find(target.Id) is { } bucking) hopped = MathF.Max(hopped, bucking.Hop);
+                if (pigs.Find(target.Id) is not { } bucking) continue;
+                hopped = MathF.Max(hopped, bucking.Hop);
+                // Seen on the model as drawn (scale, turn, then the buck about the front feet), the
+                // arrow stays put however the pig turns, hops and tilts.
+                Matrix4x4.Invert(KenneyPetRenderer.Placed(bucking.Position, bucking.Heading, bucking.Scale, bucking.Tilt, bucking.Hop), out var toModel);
+                arrows.Collect(views);
+                if (views.Count != 1 || !views[0].Stuck) continue;
+                var tip = Vector3.Transform(views[0].Position + views[0].Direction * 0.3f, toModel);
+                var tail = Vector3.Transform(views[0].Position - views[0].Direction * 0.3f, toModel);
+                tipOnModel ??= tip; tailOnModel ??= tail;
+                slipped = MathF.Max(slipped, MathF.Max(Vector3.Distance(tip, tipOnModel.Value), Vector3.Distance(tail, tailOnModel.Value)));
+                turned = MathF.Max(turned, MathF.Abs(MathF.IEEERemainder(bucking.Heading - target.Heading, MathF.Tau)));
             }
+            Require(turned > 0.3f && slipped < 0.01f, $"la freccia nel maialino si sposta sul corpo mentre si gira (di {turned:0.0} rad): {slipped:0.000} unita' del modello");
             Require(hopped > 0.05f, $"il maialino colpito non si imbizzarrisce: salta {hopped:0.00} m");
             var now = pigs.Find(target.Id);
             arrows.Collect(views);

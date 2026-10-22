@@ -296,18 +296,40 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
         return _shadowShader;
     }
 
+    /// <summary>Where a model drawn by <see cref="DrawAt"/> stands: its frame before the clips move its parts.</summary>
+    public static Matrix4x4 Placed(Vector3 feet, float heading, float scale, float tilt = 0f, float hop = 0f)
+    {
+        var body = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet + new Vector3(0f, hop, 0f));
+        if (tilt == 0f) return body;
+        var pivot = new Vector3(0f, World.Pigs.BuckPivot.Y, World.Pigs.BuckPivot.X);
+        return Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationX(tilt) * Matrix4x4.CreateTranslation(pivot) * body;
+    }
+
+    /// <summary>
+    /// How the clips of a model drawn by <see cref="DrawAt"/> move its trunk (the "body" node), in
+    /// the model's frame: from where it is at rest to where it is now. What sits on the trunk (an
+    /// arrow stuck in a pig) goes the same way as it rolls in the walk, pitches in the trot and dips to graze.
+    /// </summary>
+    public Matrix4x4 TrunkSway(float walk, float run, float stride, float eat, float eatClip)
+    {
+        Matrix4x4 rest = Matrix4x4.Identity, now = Matrix4x4.Identity;
+        for (int i = Array.FindIndex(_nodes, n => n.Name == "body"); i >= 0; i = _nodes[i].Parent)
+        {
+            Pose pose = Pose.Blend(Pose.Blend(Sample("idle", i, stride), Sample("walk", i, stride), walk), Sample("run", i, stride), run);
+            if (eat > 0.001f && _nodes[i].Name == "body") pose = Pose.Blend(pose, Sample("eat", i, eatClip), eat);
+            rest *= _nodes[i].Rest.Matrix;
+            now *= pose.Matrix;
+        }
+        return Matrix4x4.Invert(rest, out var back) ? back * now : Matrix4x4.Identity;
+    }
+
     // (own: the playable cat, with its hops and gestures over the clips.)
     // (tilt, hop: a pig bucking, Pig.Tilt about its front feet, Pigs.BuckPivot, and Pig.Hop.)
     private void DrawParts(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip, bool own, float tilt = 0f, float hop = 0f)
     {
         if (_world.Length != _nodes.Length) _world = new Matrix4x4[_nodes.Length];
         var world = _world;
-        var body = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet + new Vector3(0f, hop, 0f));
-        if (tilt != 0f)
-        {
-            var pivot = new Vector3(0f, World.Pigs.BuckPivot.Y, World.Pigs.BuckPivot.X);
-            body = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationX(tilt) * Matrix4x4.CreateTranslation(pivot) * body;
-        }
+        var body = Placed(feet, heading, scale, tilt, hop);
         float gesture = 0f, gestureClip = 0f;
         if (own && _gesture is not null)
         {
