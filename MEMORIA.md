@@ -214,6 +214,9 @@ non si ricava dal codice.
   Giudizio: **"davvero un ottimo lavoro"** (mirino che tiene il punto, vignettatura e sfocatura approvati); solo
   **chiudere meno sul nero: raggio di visione più grande del 50%**. Fatto: sfocatura e nero cominciano e finiscono
   a una distanza 1,5 volte maggiore dal centro.
+  Poi: **i maialini si possono colpire con le frecce: la freccia resta conficcata e il maiale fugge più lontano del
+  solito**. Fatto: la freccia segue il maialino finché non la si raccoglie passandogli vicino; fuga di 14-20 m nella
+  direzione del tiro (di solito 3-5 m). Solo i maialini, non conigli e pulcini (scelta mia). Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

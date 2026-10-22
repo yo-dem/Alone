@@ -502,6 +502,7 @@ static partial class Checks
         arrows.Loose(bowAt, Arrows.Aim(bowAt, down, 30f), 1f, 0f);
         for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         var views = new List<ArrowView>(); arrows.Collect(views);
+        float fledFar = 0f;
         Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)) < 0.6f,
             "la freccia non si pianta dove si mirava");
         for (int i = 0; i < 60; i++) arrows.Update(1f, ground, trees, null, skeletons, player + new Vector3(0f, 0.7f, 0f));
@@ -568,12 +569,38 @@ static partial class Checks
         for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, wall, skeletons, null);
         arrows.Collect(views);
         Require(views.Count == 1 && views[0].Stuck && MathF.Abs(views[0].Position.X - wx) < 0.3f, $"la freccia non si pianta nel blocco: {(views.Count > 0 ? views[0].Position.X - wx : 0):0.00}");
+        // Into a pig it sticks and stays, and the pig bolts farther than from the player's feet.
+        {
+            var pigs = new Pigs(terrain, ground, 1337);
+            Vector2? home = null;
+            for (int z = -3; z <= 3 && home is null; z++)
+            for (int x = -3; x <= 3 && home is null; x++)
+                if (pigs.HerdAt((int)MathF.Floor(spawn.X / Pigs.Cell) + x, (int)MathF.Floor(spawn.Y / Pigs.Cell) + z, out var h, out _)) home = h;
+            Require(home is not null, "nessun branco di maialini vicino alla partenza per la prova");
+            var watcher = new Vector3(home!.Value.X + 30f, terrain.Height(home.Value.X + 30f, home.Value.Y), home.Value.Y);
+            for (int i = 0; i < 40; i++) pigs.Update(watcher, 1f / 60f);
+            Require(pigs.All.Count > 0, "il branco di maialini non si sveglia");
+            var target = pigs.All[0];
+            var middle = target.Position + new Vector3(0f, 0.45f * target.Scale, 0f);
+            arrows = new Arrows();
+            arrows.Loose(middle - Vector3.UnitX * 5f, Vector3.UnitX * BowDraw.FastestArrow, 1f, 0f);
+            for (int i = 0; i < 30 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
+            Require(arrows.PigsStruck == 1, "la freccia non colpisce il maialino");
+            var start = new Vector2(target.Position.X, target.Position.Z);
+            for (int i = 0; i < 360; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
+            var now = pigs.Find(target.Id);
+            arrows.Collect(views);
+            Require(now is { } fled && views.Count == 1 && views[0].Stuck && Vector3.Distance(views[0].Position, fled.Position) < 0.8f,
+                "la freccia non resta conficcata nel maialino");
+            fledFar = Vector2.Distance(new(now!.Value.Position.X, now.Value.Position.Z), start);
+            Require(fledFar > 8f, $"il maialino colpito scappa solo {fledFar:0.0} m");
+        }
         arrows = new Arrows();
         // Ten and no more.
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito fugge {fledFar:0} m in 6 s con la freccia; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

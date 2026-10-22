@@ -172,7 +172,12 @@ user's wish, the same evening): `Arrows.Quiver`, `QuiverSize` 10, shown at the b
 bow's box (red at 0; empty, the bow does not draw); an arrow stuck stays until the player passes,
 after `GatherAfter` 1 s stuck, within `GatherReach` 2 m (and `GatherHeight` 2.5 m up or down), then flies to the chest, ever
 faster from `GatherSpeed` 9 m/s, and back into the quiver, as the cubes of broken blocks once
-did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one still
+did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one that strikes a
+pig (`Pigs.Shot`: its body a capsule along its heading, `BodyHalf` 0.3, `BodyRadius` 0.42, `BodyHigh`
+0.45 × its size, guessed from the model, not measured on it) sticks in it, kept in the pig's frame
+(`Arrow.Pig`, `OnPig`, `PigWay`) and carried as it bolts, until gathered (back to the quiver if the
+herd is forgotten); the pig trots `BoltFar` 14 to 20 m away along the shot (`BoltSeconds` 9 at most;
+from the player's feet only 3 to 5 m); one still
 flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
 Not saved. Stuck, they glow so as to be found (they were dots in the grass): a ribbon along the
 shaft, a wisp of light rising `ArrowWisp` 0.8 m from the tail, breathing (`ArrowRestGlow` 0.55 ±

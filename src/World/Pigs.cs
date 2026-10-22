@@ -14,6 +14,8 @@ public struct Pig
     public float Scale;
     public float Walk, Run, Eat;
     public float Stride, EatClip;
+    /// <summary>Which pig this is, while its herd is awake (an arrow stuck in it follows it).</summary>
+    public int Id;
 }
 
 /// <summary>
@@ -90,6 +92,13 @@ public sealed class Pigs
     private readonly List<(int, int)> _gone = new();
     private readonly List<Pig> _shown = new();
     private float _time, _lookAt;
+    private int _serial;
+    // An arrow's hit (22 October 2026, the user's wish): the pig bolts away from the shot, farther
+    // than from the player's feet (BoltFar metres and up to BoltMore more, BoltSeconds at most).
+    private const float BoltFar = 14f, BoltMore = 6f, BoltSeconds = 9f;
+    // Its body for the arrows: a capsule along its heading, BodyHalf × size from its middle each way,
+    // BodyRadius × size round, its axis BodyHigh × size over the feet.
+    private const float BodyHalf = 0.3f, BodyRadius = 0.42f, BodyHigh = 0.45f;
 
     public Pigs(TerrainField terrain, Ground ground, int seed, Kind? kind = null)
     {
@@ -104,6 +113,52 @@ public sealed class Pigs
 
     /// <summary>The pigs about, this frame.</summary>
     public IReadOnlyList<Pig> All => _shown;
+
+    /// <summary>The pig <paramref name="id"/>, if its herd is still awake.</summary>
+    public Pig? Find(int id)
+    {
+        foreach (var herd in _cells.Values)
+            if (herd is not null)
+                foreach (var pig in herd.Pigs)
+                    if (pig.Id == id) return pig;
+        return null;
+    }
+
+    /// <summary>
+    /// The pig an arrow flying from <paramref name="from"/> to <paramref name="to"/> meets first (in
+    /// pieces of 5 cm against its body), and where; it bolts away along the shot, far. Null if none.
+    /// </summary>
+    public (int Id, Vector3 At)? Shot(Vector3 from, Vector3 to)
+    {
+        float length = Vector3.Distance(from, to);
+        int pieces = Math.Max(1, (int)MathF.Ceiling(length / 0.05f));
+        foreach (var herd in _cells.Values)
+        {
+            if (herd is null) continue;
+            for (int i = 0; i < herd.Pigs.Length; i++)
+            {
+                ref var p = ref herd.Pigs[i];
+                var middle = p.Position + new Vector3(0f, BodyHigh * p.Scale, 0f);
+                if (Vector3.DistanceSquared(middle, from) > (length + p.Scale + 1f) * (length + p.Scale + 1f)) continue;
+                var along = new Vector3(MathF.Cos(p.Heading), 0f, MathF.Sin(p.Heading)) * (BodyHalf * p.Scale);
+                float radius = BodyRadius * p.Scale;
+                for (int k = 0; k <= pieces; k++)
+                {
+                    var at = Vector3.Lerp(from, to, k / (float)pieces);
+                    var rel = at - (middle - along);
+                    float t = Math.Clamp(Vector3.Dot(rel, along * 2f) / (4f * along.LengthSquared()), 0f, 1f);
+                    if (Vector3.DistanceSquared(rel, along * 2f * t) > radius * radius) continue;
+                    var flight = new Vector2(to.X - from.X, to.Z - from.Z);
+                    flight = flight.LengthSquared() > 1e-8f ? Vector2.Normalize(flight) : new Vector2(MathF.Cos(p.Heading), MathF.Sin(p.Heading));
+                    float angle = MathF.Atan2(flight.Y, flight.X) + (herd.Random.NextSingle() - 0.5f) * 0.8f;
+                    var pos = new Vector2(p.Position.X, p.Position.Z);
+                    Begin(ref herd.Minds[i], Doing.Trot, BoltSeconds, pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (BoltFar + BoltMore * herd.Random.NextSingle()));
+                    return (p.Id, at);
+                }
+            }
+        }
+        return null;
+    }
 
     /// <summary>
     /// Whether a herd lives in the square (cellX, cellZ), where its home is and how many pigs it
@@ -211,7 +266,7 @@ public sealed class Pigs
             // (The first are grown; the rest of a herd are young ones of various sizes.)
             float scale = k < _kind.Grown ? _kind.GrownSize + _kind.GrownVary * random.NextSingle() : _kind.YoungSize + _kind.YoungVary * random.NextSingle();
             if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) continue;
-            pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride });
+            pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride, Id = ++_serial });
             minds.Add(new Mind { Doing = Doing.Idle, Until = _time + wait, GroundY = y });
         }
         herd.Pigs = pigs.ToArray();

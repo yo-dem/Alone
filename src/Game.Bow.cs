@@ -98,7 +98,7 @@ public sealed partial class Game
         else if (wasDrawing && !_bow.Drawing) { _bowAimHeld = false; _cat.StrikeHeld = false; _cat.CancelStrike(); }
         _bowRaised = Math.Clamp(_bowRaised + (_bow.Drawing || _carried.Held == Weapon.Bow && _cat.StrikeProgress >= 0f ? dt : -dt) / 0.2f, 0f, 1f);
         _arrows.Update(dt, _ground, _treeField, _blocks, _skeletons,
-            playing && !_vitals.Dead ? _player.Position + new Vector3(0f, ArrowGatherHeight, 0f) : null);
+            playing && !_vitals.Dead ? _player.Position + new Vector3(0f, ArrowGatherHeight, 0f) : null, _pigs);
         foreach (var (struck, at, blocked) in _arrows.Hits)
         {
             var toMe = new Vector3(_player.Position.X - at.X, 0f, _player.Position.Z - at.Z);

@@ -14,7 +14,8 @@ public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direct
 /// arrow loosed is one fewer, one stuck stays where it is until the player passes within
 /// <see cref="GatherReach"/>, when it flies to them and back into the quiver (as the cubes of the
 /// broken blocks once did); one that strikes a skeleton drops off it to the ground, one lost in
-/// the sky comes back on its own.
+/// the sky comes back on its own; one that strikes a pig sticks in it and goes with it as it
+/// bolts (<see cref="Pigs.Shot"/>) until gathered.
 /// </summary>
 public sealed class Arrows
 {
@@ -24,11 +25,18 @@ public sealed class Arrows
     public const float GatherAfter = 1f; // (seconds stuck before it can be gathered: one dropped at the feet is seen there first)
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
     private const float Sink = 0.12f;  // (how far the point goes into what it strikes)
-    private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering; public int Id; }
+    private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering; public int Id;
+        public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame)
     private int _serial;
     private readonly List<Arrow> _arrows = new();
 
     public int Count => _arrows.Count;
+    /// <summary>How many arrows have struck a pig (for the checks).</summary>
+    public int PigsStruck { get; private set; }
+
+    // A pig's frame: ahead along its heading, and to its side (with up, the three axes).
+    private static (Vector3 Ahead, Vector3 Side) PigFrame(float heading) =>
+        (new(MathF.Cos(heading), 0f, MathF.Sin(heading)), new(-MathF.Sin(heading), 0f, MathF.Cos(heading)));
     /// <summary>The arrows in the quiver, ready to loose.</summary>
     public int Quiver { get; private set; } = QuiverSize;
     /// <summary>Skeletons struck this update and where (for sparks).</summary>
@@ -105,7 +113,7 @@ public sealed class Arrows
     private static Vector3 Slowed(Vector3 v, float h) => v - (new Vector3(0f, Gravity, 0f) + v * (Drag * v.Length())) * h;
 
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
-    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer)
+    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, Pigs? pigs = null)
     {
         Hits.Clear();
         for (int i = _arrows.Count - 1; i >= 0; i--)
@@ -113,6 +121,15 @@ public sealed class Arrows
             var a = _arrows[i];
             a.Age += dt;
             if (!a.Stuck && a.Age > FlyingSeconds) { _arrows.RemoveAt(i); Quiver++; continue; }
+            if (a.Stuck && a.Pig != 0)
+            {
+                // Stuck in a pig, it goes where the pig goes; a pig gone from the world (its herd
+                // forgotten far behind) gives it back to the quiver.
+                if (pigs?.Find(a.Pig) is not { } pig) { _arrows.RemoveAt(i); Quiver++; continue; }
+                var (ahead, side) = PigFrame(pig.Heading);
+                a.Position = pig.Position + ahead * a.OnPig.X + Vector3.UnitY * a.OnPig.Y + side * a.OnPig.Z;
+                a.Direction = ahead * a.PigWay.X + Vector3.UnitY * a.PigWay.Y + side * a.PigWay.Z;
+            }
             if (a.Stuck && !a.Gathering && a.Age > GatherAfter && gatherer is { } near
                 && Vector2.DistanceSquared(new(a.Position.X, a.Position.Z), new(near.X, near.Z)) < GatherReach * GatherReach && MathF.Abs(a.Position.Y - near.Y) < GatherHeight)
                 (a.Gathering, a.Age) = (true, 0f);
@@ -140,6 +157,19 @@ public sealed class Arrows
                     Hits.Add((struck, next, skeletons.LastBlocked));
                     a.Spent = true;
                     a.Velocity = new Vector3(-a.Velocity.X, 0f, -a.Velocity.Z) * 0.04f + new Vector3(0f, 1.5f, 0f);
+                    break;
+                }
+                if (!a.Spent && pigs?.Shot(a.Position, next) is { } shot && pigs.Find(shot.Id) is { } struckPig)
+                {
+                    // Into a pig it sticks and stays, carried off as it bolts.
+                    var (ahead, side) = PigFrame(struckPig.Heading);
+                    var rel = shot.At + a.Direction * Sink - struckPig.Position;
+                    (a.Pig, a.OnPig, a.PigWay) = (shot.Id, new(Vector3.Dot(rel, ahead), rel.Y, Vector3.Dot(rel, side)),
+                        new(Vector3.Dot(a.Direction, ahead), a.Direction.Y, Vector3.Dot(a.Direction, side)));
+                    a.Position = shot.At + a.Direction * Sink;
+                    a.Stuck = true;
+                    a.Age = 0f;
+                    PigsStruck++;
                     break;
                 }
                 // A trunk or a block on the way holds it where it meets it (the user's wish: they must stick
