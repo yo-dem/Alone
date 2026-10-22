@@ -43,8 +43,6 @@ public sealed class Arrows
     private readonly List<Vector3> _marks = new();
 
     public int Count => _arrows.Count;
-    /// <summary>The number the next arrow loosed will have (the one on the string).</summary>
-    public int NextId => _serial + 1;
     /// <summary>How many arrows have struck a pig (for the checks).</summary>
     public int PigsStruck { get; private set; }
 

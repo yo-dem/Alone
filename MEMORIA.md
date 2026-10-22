@@ -266,9 +266,12 @@ non si ricava dal codice.
   bianco-oro e arancio né luci calde sulle frecce). Fatto: scia bianco argento che sfuma in azzurro pallido, più sottile e
   meno intensa, luce fredda e debole. Non visto in gioco. Da giudicare.
   Giudizio: **"sembra sempre ci sia un fuoco... voglio solo che la freccia sia luminosa. non con un filo di fuoco, di un
-  colore casuale"**. Regola: **niente scie dietro le frecce, di nessun colore** (né in volo né piantate). Fatto: tolte
-  scie e fili di luce; ogni freccia brilla tutta di un suo colore vivace a caso (in volo, piantata e già incoccata), con
-  una piccola luce dello stesso colore. Non visto in gioco (verificato solo che il gioco parte e disegna). Da giudicare.
+  colore casuale"**. Avevo capito male (tolte tutte le scie, un colore diverso per freccia). Correzione sua: **"le frecce
+  devono essere perfettamente visibili a terra essendo luminose. Non devono avere colori diversi tra loro ma sempre lo
+  stesso. E' ammessa la scia luminosa mentre viaggiano"**. Regole: **un solo colore per tutte le frecce**, **ben visibili
+  a terra perché luminose**, **scia solo in volo** (niente fili di luce sulle frecce piantate, niente toni di fuoco).
+  Fatto: tutte ciano chiaro bioluminescente (colore scelto da me), piantate più brillanti con alone, scia sottile dello
+  stesso ciano in volo. Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -74,7 +74,7 @@ after the pass; `Strike` with `replace` crossfades from the actual current pose 
 span farther sideways with little downward rotation; overhead remains a distinct chop.
 The charge bar is only HUD rectangles, with no label/percentage or new pass.
 
-Light of the strokes (`SlashRenderer`, 20 October 2026; from 21 to 22 October also the arrows' streaks, taken out: the arrows now glow whole in their own colour, gameplay.md): each frame in third person
+Light of the strokes (`SlashRenderer`, 20 October 2026; since 21 October also the arrows' streaks, `GlowPoint` ribbons in their cyan: gameplay.md): each frame in third person
 `Game.UpdateBlade` takes the drawn sword's blade (model Y 0.45–1.38 through `HeldPlaced`) into a
 0.14 s trail; each place glows by the tip's speed (from 2 to 7 m/s) and fades with age, so the fast
 pass shines and the slow return hardly shows. The ribbon is pale blue-white at the tip (HDR ~1.9),
