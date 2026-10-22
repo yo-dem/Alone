@@ -191,7 +191,7 @@ pig (`Pigs.Shot`: its body the model's rounded cube, `BodySide`, `BodyBack`, `Bo
 `BodyTop` × its size, measured on `animal-pig.glb`; a first guessed capsule was thinner and lower)
 sticks in it at a set place by the part struck (`Pigs.ArrowSpot`, 22 October 2026, against "strani
 infilzamenti"): from behind the outer rump on that side, high on it (`Rump`; at 0.62 of the model's height it sat too low, the user said), on the body the flank on that side
-(`Flank`), in the face or on top the back (`Back`), its point `ArrowDepth` 0.25 × size in
+(`Flank`), in the face or on top the back (`Back`), its point `ArrowDepth` 0.25 × size in and always going forward, the tail trailing behind ("sempre con la coda verso dietro": the back's first way had the tail forward; the flank's went straight across); the arrows after the first in a pig spread on a spiral round the place (`SpreadStep` 0.13, at most `SpreadMost` 0.26 of the model's units) with their tails fanned out (`SpreadFan` 0.22), as two at one place looked like one
 (`Arrows.HalfLength`, set by the game from the model); kept in the pig's frame (`Arrow.Pig`, `OnPig`,
 `PigWay`, through `Pigs.OnBody`) and carried as it bolts; drawn, it also rides the trunk as the clips sway it (`Game.CollectArrows` with `KenneyPetRenderer.TrunkSway`: the walk rolls the body about 4°, the trot pitches it about 6° and bobs it, grazing dips it 37°, and an arrow pinned to the standing frame alone looked out of place as the pig walked and turned, 22 October 2026; the checks hold it still on the drawn frame while the pig turns), until gathered (back to the quiver if the
 herd is forgotten); the pig trots `BoltFar` 14 to 20 m away along the shot (`BoltSeconds` 9 at most;

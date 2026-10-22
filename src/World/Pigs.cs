@@ -113,11 +113,15 @@ public sealed class Pigs
     // Where an arrow stays in it, whatever the point struck (the user's wish, 22 October 2026, against
     // strange skewerings): from behind, the outer rump on that side; on the body, the flank on that
     // side; in the face or the head, the back. Points on the cube's faces (ahead, up, aside to the side
-    // struck) and the way the arrow went in, its point ArrowDepth deep.
-    private const float ArrowDepth = 0.25f;
-    private static readonly (Vector3 At, Vector3 Way) Rump = (new(BodyBack, 1f, 0.33f), Vector3.Normalize(new(0.8f, -0.3f, -0.35f))),
-        Flank = (new(-0.05f, 0.85f, BodySide), Vector3.Normalize(new(0.25f, -0.4f, -0.88f))),
-        Back = (new(-0.2f, 1.43f, 0.1f), Vector3.Normalize(new(-0.5f, -0.85f, -0.15f)));
+    // struck) and the way the arrow went in, its point ArrowDepth deep: always forward into the body,
+    // the tail trailing behind as on an arrow in flight ("sempre con la coda verso dietro"; the back's
+    // first way, tail forward and up, looked wrong). U and V lie along the face: the arrows after the
+    // first in a pig spread on it (SpreadStep apart, at most SpreadMost) and fan out by SpreadFan, or
+    // two at one place looked like one.
+    private const float ArrowDepth = 0.25f, SpreadStep = 0.13f, SpreadMost = 0.26f, SpreadFan = 0.22f;
+    private static readonly (Vector3 At, Vector3 Way, Vector3 U, Vector3 V) Rump = (new(BodyBack, 1f, 0.33f), Vector3.Normalize(new(0.8f, -0.3f, -0.35f)), Vector3.UnitY, Vector3.UnitZ),
+        Flank = (new(-0.05f, 0.85f, BodySide), Vector3.Normalize(new(0.6f, -0.35f, -0.72f)), Vector3.UnitX, Vector3.UnitY),
+        Back = (new(-0.2f, 1.43f, 0.1f), Vector3.Normalize(new(0.55f, -0.8f, -0.15f)), Vector3.UnitX, Vector3.UnitZ);
 
     public Pigs(TerrainField terrain, Ground ground, int seed, Kind? kind = null)
     {
@@ -169,14 +173,22 @@ public sealed class Pigs
     /// Where an arrow that struck the pig <paramref name="p"/> at <paramref name="at"/> stays, in its
     /// frame (metres ahead, up, aside): its middle, for an arrow <paramref name="half"/> metres long
     /// each way of it, and its way, at one of the set places (<see cref="Rump"/>, <see cref="Flank"/>,
-    /// <see cref="Back"/>) by the part struck.
+    /// <see cref="Back"/>) by the part struck; <paramref name="already"/> arrows in it before this
+    /// one move it aside on a spiral round the place, its tail fanned out.
     /// </summary>
-    public static (Vector3 Middle, Vector3 Way) ArrowSpot(in Pig p, Vector3 at, float half)
+    public static (Vector3 Middle, Vector3 Way) ArrowSpot(in Pig p, Vector3 at, float half, int already = 0)
     {
         var (ahead, side) = Frame(p.Heading);
         var rel = (at - p.Position) / MathF.Max(p.Scale, 1e-3f);
         float along = Vector3.Dot(rel, ahead), aside = Vector3.Dot(rel, side);
-        var (spot, way) = rel.Y >= BodyTop ? Back : along < -0.35f ? Rump : along > 0.3f ? Back : Flank;
+        var (spot, way, u, v) = rel.Y >= BodyTop ? Back : along < -0.35f ? Rump : along > 0.3f ? Back : Flank;
+        if (already > 0)
+        {
+            // (The golden angle: each on its own side of those before.)
+            float turn = already * 2.4f, reach = MathF.Min(SpreadMost, SpreadStep * MathF.Sqrt(already));
+            var outward = u * MathF.Cos(turn) + v * MathF.Sin(turn);
+            (spot, way) = (spot + outward * reach, Vector3.Normalize(way - outward * SpreadFan));
+        }
         var flip = new Vector3(1f, 1f, aside < 0f ? -1f : 1f);
         (spot, way) = (spot * flip * p.Scale, way * flip);
         return (spot + way * (ArrowDepth * p.Scale - half), way);

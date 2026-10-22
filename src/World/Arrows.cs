@@ -186,8 +186,11 @@ public sealed class Arrows
                 }
                 if (!a.Spent && pigs?.Shot(a.Position, next) is { } shot && pigs.Find(shot.Id) is { } struckPig)
                 {
-                    // Into a pig it sticks and stays, at the set place for the part struck, carried off as it bolts.
-                    (a.OnPig, a.PigWay) = Pigs.ArrowSpot(struckPig, shot.At, HalfLength);
+                    // Into a pig it sticks and stays, at the set place for the part struck (beside those
+                    // already in it), carried off as it bolts.
+                    int already = 0;
+                    foreach (var other in _arrows) if (other.Pig == shot.Id && other.Stuck && !other.Gathering) already++;
+                    (a.OnPig, a.PigWay) = Pigs.ArrowSpot(struckPig, shot.At, HalfLength, already);
                     a.Pig = shot.Id;
                     a.Position = Pigs.OnBody(struckPig, a.OnPig);
                     a.Direction = Pigs.OnBodyWay(struckPig, a.PigWay);

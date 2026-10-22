@@ -243,6 +243,10 @@ non si ricava dal codice.
   Poi: **la freccia nel maialino che cammina deve restare ben orientata anche quando cambia direzione**. Causa trovata
   (mia lettura): la freccia seguiva il maialino fermo e girato, ma non il corpo che le animazioni fanno ondeggiare
   (camminata, trotto, brucare). Ora la freccia segue il corpo come è disegnato. Non visto in gioco, solo nelle verifiche. Da giudicare.
+  Poi: **frecce conficcate in modo aerodinamico, sempre con la coda verso dietro** (sulla schiena la coda guardava
+  avanti) e **due o più frecce devono vedersi tali** (nello stesso punto sembravano una sola). Fatto: punta sempre in
+  avanti nel corpo; le frecce successive si dispongono a spirale attorno al punto, con le code aperte a ventaglio
+  (numeri miei). Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

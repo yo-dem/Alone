@@ -682,8 +682,21 @@ static partial class Checks
             Require(rump.X < -0.6f * sc && rump.Z > 0f && rumpWay.X > 0.5f, "da dietro la freccia non va sul gluteo dal lato colpito");
             Require(flank.Z < -0.6f * sc && flankWay.Z > 0.5f && MathF.Abs(flank.X) < 0.3f, "di fianco la freccia non va sul fianco dal lato colpito");
             Require(back.Y > 1.3f * sc && backWay.Y < -0.5f, "in faccia la freccia non va sulla schiena");
-            foreach (var (mid, way) in new[] { (rump, rumpWay), (flank, flankWay), (back, backWay) })
+            // More in the same place spread on it, apart enough to be seen as so many.
+            var spots = new List<(Vector3 Mid, Vector3 Way)> { (rump, rumpWay), (flank, flankWay), (back, backWay) };
+            foreach (var hit in new[] { new Vector3(-0.6f, 0.7f, 0.2f), new Vector3(0.1f, 0.6f, -0.6f), new Vector3(0.7f, 0.7f, -0.1f) })
             {
+                var same = Enumerable.Range(0, 5).Select(k => Pigs.ArrowSpot(still, hit * sc, half, k)).ToList();
+                for (int k = 0; k < same.Count; k++)
+                for (int j = 0; j < k; j++)
+                    Require(Vector3.Distance(same[k].Middle + same[k].Way * (half - 0.25f * sc), same[j].Middle + same[j].Way * (half - 0.25f * sc)) > 0.05f
+                        && Vector3.Distance(same[k].Middle - same[k].Way * half, same[j].Middle - same[j].Way * half) > 0.08f,
+                        $"due frecce nello stesso punto del maialino si confondono ({j} e {k})");
+                spots.AddRange(same.Skip(1));
+            }
+            foreach (var (mid, way) in spots)
+            {
+                Require(way.X > 0.2f, "la freccia nel maialino non ha la coda verso dietro");
                 var tip = mid + way * half;
                 Require(MathF.Abs(tip.X) < 0.6f * sc && MathF.Abs(tip.Z) < 0.6f * sc && tip.Y < 1.43f * sc && tip.Y > 0.2f * sc
                     && (mid - way * half - tip).Length() > 0.5f, "la freccia nel maialino non ha la punta appena dentro e la coda fuori");
