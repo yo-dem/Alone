@@ -536,6 +536,27 @@ static partial class Checks
             arrows.Collect(views);
             Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(tree.Position.X, tree.Position.Z)) < r + 0.2f
                 && views[0].Position.Y > tree.Position.Y + 0.5f, "la freccia non si pianta nel tronco");
+            // Nor through a leaning palm's trunk high up, however hard: it is met where it is drawn.
+            int palmsTried = 0;
+            foreach (var palm in grove.All.Where(t => TreeModels.TrunkAxis(t.Variant) is { Length: > 2 } axis && MathF.Abs(axis[^1].At.X) > 1f)
+                .OrderBy(t => Vector2.Distance(new(t.Position.X, t.Position.Z), spawn)).Take(6))
+            {
+                var axis = TreeModels.TrunkAxis(palm.Variant);
+                var local = axis[axis.Length * 2 / 3].At * palm.Scale;
+                float pc = MathF.Cos(palm.Yaw), ps = MathF.Sin(palm.Yaw);
+                var aimAt = palm.Position + new Vector3(pc * local.X - ps * local.Z, local.Y, ps * local.X + pc * local.Z);
+                foreach (var way in new[] { Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitX })
+                {
+                    arrows = new Arrows();
+                    arrows.Loose(aimAt - way * 6f, way * BowDraw.FastestArrow, 1f, 0f);
+                    for (int i = 0; i < 60; i++) arrows.Update(1f / 60f, ground, grove, null, skeletons, null);
+                    arrows.Collect(views);
+                    Require(views.Count == 1 && views[0].Stuck && Vector3.Distance(views[0].Position, aimAt) < 0.6f,
+                        $"la freccia attraversa il tronco della palma a {local.Y:0.0} m: {(views.Count > 0 ? Vector3.Distance(views[0].Position, aimAt) : -1):0.0} m dal tronco");
+                }
+                palmsTried++;
+            }
+            Require(palmsTried > 0, "nessuna palma inclinata vicino alla partenza per la prova");
         }
         var wall = new Blocks(terrain);
         int wx = (int)MathF.Floor(spawn.X) + 5, wz = (int)MathF.Floor(spawn.Y);
@@ -552,7 +573,7 @@ static partial class Checks
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

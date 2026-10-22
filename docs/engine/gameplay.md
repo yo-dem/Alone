@@ -161,8 +161,10 @@ short. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (
 draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)
-`Arrows` flies them in steps of 0.3 m: a trunk (`TreeField.TrunkHit`, the segment against the
-trunk's upright cylinder up to `TrunkTop` 4 m × scale; testing the step's end inside it let thin
+`Arrows` flies them in steps of 0.3 m: a trunk (`TreeField.TrunkHit`: the step in pieces of
+`TrunkProbe` 5 cm against the trunk as drawn, `TreeModels.TrunkAxis`, the curve the meshes are built
+from (`StyleTrunk`, `PalmPoint`) under the instance's yaw and scale, tapering; an upright cylinder at
+the foot let arrows through the leaning palms, the user saw, and testing only the step's end let thin
 trunks slip by) or a block (`Blocks.Raycast`) on the step holds them where met; the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
 halving it), the ground or a trunk holds them stuck (for 12 s at first); hits throw sparks. The quiver (the

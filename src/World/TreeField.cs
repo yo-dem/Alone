@@ -561,15 +561,16 @@ public sealed class TreeField : IDisposable
 
     /// <summary>
     /// Where the segment from <paramref name="from"/> to <paramref name="to"/> first meets a tree's
-    /// trunk (an upright cylinder of the trunk's radius, as high as it blocks the way: see
-    /// <see cref="PushOut"/>), or null. For the arrows; the segment is short (a step of a flight).
+    /// trunk, as it is drawn (<see cref="TreeModels.TrunkAxis"/>: curved, leaning, tapering; the wind's
+    /// sway, a few centimetres, left out), or null. For the arrows: the segment is short (a step of a
+    /// flight), walked in pieces of <see cref="TrunkProbe"/>, thinner than any trunk.
     /// </summary>
     public Vector3? TrunkHit(Vector3 from, Vector3 to)
     {
+        float length = Vector3.Distance(from, to);
+        int pieces = Math.Max(1, (int)MathF.Ceiling(length / TrunkProbe));
         float nearest = float.MaxValue;
         Vector3? hit = null;
-        var d = new Vector2(to.X - from.X, to.Z - from.Z);
-        float dd = d.LengthSquared();
         int cx = (int)MathF.Floor(from.X / CellSize), cz = (int)MathF.Floor(from.Z / CellSize);
         for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++)
@@ -577,25 +578,47 @@ public sealed class TreeField : IDisposable
             if (!_cells.TryGetValue((cx + dx, cz + dz), out var trees)) continue;
             foreach (var tree in trees)
             {
-                float r = TreeModels.TrunkRadius(tree.Variant) * tree.Scale;
-                if (r <= 0) continue;
-                var f = new Vector2(from.X - tree.Position.X, from.Z - tree.Position.Z);
-                float c = f.LengthSquared() - r * r, t;
-                if (c <= 0) t = 0f; // (already in it)
-                else
+                var axis = TreeModels.TrunkAxis(tree.Variant);
+                if (axis.Length < 2) continue;
+                // Into the model's frame (the inverse of the shader's treeRotate, then the scale).
+                float c = MathF.Cos(tree.Yaw), s = MathF.Sin(tree.Yaw);
+                Vector3 Local(Vector3 p)
                 {
-                    if (dd < 1e-10f) continue;
-                    float b = Vector2.Dot(f, d), disc = b * b - dd * c;
-                    if (b >= 0 || disc < 0) continue;
-                    t = (-b - MathF.Sqrt(disc)) / dd;
-                    if (t > 1f) continue;
+                    var v = (p - tree.Position) / tree.Scale;
+                    return new Vector3(c * v.X + s * v.Z, v.Y, -s * v.X + c * v.Z);
                 }
-                var at = Vector3.Lerp(from, to, t);
-                if (at.Y > tree.Position.Y + TrunkTop * tree.Scale || at.Y < tree.Position.Y - 2f || t >= nearest) continue;
-                (nearest, hit) = (t, at);
+                Vector3 a = Local(from), b = Local(to);
+                var top = axis[^1].At;
+                float reach = MathF.Max(top.Y, MathF.Abs(top.X) + MathF.Abs(top.Z)) + 1f;
+                if (a.Y < -1f && b.Y < -1f || new Vector2(a.X, a.Z).Length() > reach && new Vector2(b.X, b.Z).Length() > reach) continue;
+                for (int k = 0; k <= pieces; k++)
+                {
+                    float t = k / (float)pieces;
+                    if (t >= nearest) break;
+                    var p = Vector3.Lerp(a, b, t);
+                    if (!InTrunk(axis, p)) continue;
+                    (nearest, hit) = (t, Vector3.Lerp(from, to, t));
+                    break;
+                }
             }
         }
         return hit;
+    }
+
+    private const float TrunkProbe = 0.05f; // (metres between the points of a step tested against the trunks)
+
+    private static bool InTrunk((Vector3 At, float Radius)[] axis, Vector3 p)
+    {
+        for (int i = 0; i + 1 < axis.Length; i++)
+        {
+            var (a, ra) = axis[i];
+            var (b, rb) = axis[i + 1];
+            var ab = b - a;
+            float t = Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f);
+            float r = float.Lerp(ra, rb, t);
+            if (Vector3.DistanceSquared(p, a + ab * t) <= r * r) return true;
+        }
+        return false;
     }
 
     private const float TrunkTop = 4f; // (metres of trunk, times the tree's scale, that block the way and hold arrows)

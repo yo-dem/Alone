@@ -201,6 +201,8 @@ non si ricava dal codice.
   conficcarsi negli alberi e negli eventuali blocchi**. Fatto: 42 m/s × tensione^1,5 con aria più densa (0,04: gittate
   quasi uguali, tiro pieno al massimo circa 40 m, clic sotto il metro); bagliore e luce delle piantate molto ridotti
   (visto in uno screenshot di notte); tronchi presi come cilindri lungo tutto il passo, e blocchi. Da giudicare.
+  Poi: **le frecce forti attraversavano il tronco di alcune palme (le piccole)**: "non deve succedere". Causa: il
+  tronco era un cilindro dritto alla base, le palme sono curve e inclinate. Ora si prova il tronco come è disegnato.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

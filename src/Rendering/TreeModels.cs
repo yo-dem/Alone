@@ -435,13 +435,7 @@ public static class TreeModels
         float Sway(float y) => MathF.Pow(Math.Clamp(y / h, 0, 1), 2) * 0.6f;
 
         // Trunk: a gentle curve, tapering toward the top.
-        var lean = new Vector3(random.NextSingle() - 0.5f, 0, random.NextSingle() - 0.5f) * 0.6f;
-        var trunk = new Vector3[6];
-        for (int i = 0; i < trunk.Length; i++)
-        {
-            float t = i / (float)(trunk.Length - 1);
-            trunk[i] = new Vector3(0, t * h, 0) + lean * t * t + new Vector3(MathF.Sin(t * 5 + variant), 0, MathF.Cos(t * 4 + variant)) * 0.12f * t;
-        }
+        var trunk = StyleTrunk(variant, h, random);
         for (int i = 0; i < trunk.Length - 1; i++)
         {
             float t0 = i / (float)(trunk.Length - 1), t1 = (i + 1) / (float)(trunk.Length - 1);
@@ -623,6 +617,51 @@ public static class TreeModels
         }
     }
 
+    // The trunks' shapes, shared by the meshes and by TrunkAxis (what an arrow strikes must be where
+    // the trunk is drawn: a straight post at the foot let arrows through the leaning palms).
+    private static Vector3[] StyleTrunk(int variant, float h, Random random)
+    {
+        var lean = new Vector3(random.NextSingle() - 0.5f, 0, random.NextSingle() - 0.5f) * 0.6f;
+        var trunk = new Vector3[6];
+        for (int i = 0; i < trunk.Length; i++)
+        {
+            float t = i / (float)(trunk.Length - 1);
+            trunk[i] = new Vector3(0, t * h, 0) + lean * t * t + new Vector3(MathF.Sin(t * 5 + variant), 0, MathF.Cos(t * 4 + variant)) * 0.12f * t;
+        }
+        return trunk;
+    }
+
+    private static float PalmLean(Random random, float bend) => (0.9f + 0.6f * random.NextSingle()) * bend;
+    private static Vector3 PalmPoint(float lean, float height, float t) => new(lean * t * t * 2.2f, t * height, 0.3f * MathF.Sin(t * 2.5f));
+    private static (float Height, float Radius, float Bend) PalmBuild(Decoration palm) => palm switch
+    {
+        Decoration.TallPalm => (13f, 0.22f, 1.5f),
+        Decoration.ShortPalm => (4.6f, 0.3f, 0.8f),
+        _ => (8.5f, 0.24f, 1f),
+    };
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, (Vector3 At, float Radius)[]> Axes = new();
+
+    /// <summary>
+    /// The trunk's axis in the model, from the foot up, with its radius at each point (as the mesh
+    /// is built, before the instance's yaw and scale); empty for what has no trunk (flowers, reeds).
+    /// </summary>
+    public static (Vector3 At, float Radius)[] TrunkAxis(int variant) => Axes.GetOrAdd(variant, v =>
+    {
+        if (v < Styles.Length)
+        {
+            var style = Styles[v];
+            var trunk = StyleTrunk(v, style.Height, new Random(v * 7919 + 11));
+            return trunk.Select((p, i) => (p, style.TrunkRadius * (1 - 0.65f * i / (trunk.Length - 1f)))).ToArray();
+        }
+        var kind = (Decoration)(v - Styles.Length);
+        if (kind is not (Decoration.Palm or Decoration.TallPalm or Decoration.ShortPalm)) return [];
+        var (height, radius, bend) = PalmBuild(kind);
+        float lean = PalmLean(new Random(9002 + (int)kind), bend);
+        const int Rings = 9;
+        return Enumerable.Range(0, Rings + 1).Select(i => (PalmPoint(lean, height, i / (float)Rings), radius * (1 - 0.35f * i / Rings))).ToArray();
+    });
+
     private static float[] BuildDecoration(Decoration decoration, int lod)
     {
         var mesh = new List<float>();
@@ -757,13 +796,14 @@ public static class TreeModels
                 // A slender trunk curving toward the water, crowned with long arching fronds: a dark
                 // silhouette against the glowing sky, as on a tropical shore at dusk. Three builds
                 // (with the instance scale on top) so a grove never looks like copies of one palm.
-                var (height, radius, bend, frondLength, fronds0) = decoration switch
+                var (height, radius, bend) = PalmBuild(decoration);
+                var (frondLength, fronds0) = decoration switch
                 {
-                    Decoration.TallPalm => (13f, 0.22f, 1.5f, 3.2f, 11),
-                    Decoration.ShortPalm => (4.6f, 0.3f, 0.8f, 3.4f, 12),
-                    _ => (8.5f, 0.24f, 1f, 2.8f, 10),
+                    Decoration.TallPalm => (3.2f, 11),
+                    Decoration.ShortPalm => (3.4f, 12),
+                    _ => (2.8f, 10),
                 };
-                float lean = (0.9f + 0.6f * random.NextSingle()) * bend;
+                float lean = PalmLean(random, bend);
                 // The last level (beyond ~380 m, thousands of palms) is a silhouette: a three-sided
                 // trunk in three pieces and six fronds of two steps, ~200 vertices instead of ~800.
                 bool silhouette = lod == LodCount - 1;
@@ -772,7 +812,7 @@ public static class TreeModels
                 for (int i = 0; i <= rings; i++)
                 {
                     float t = i / (float)rings;
-                    trunk[i] = new Vector3(lean * t * t * 2.2f, t * height, 0.3f * MathF.Sin(t * 2.5f));
+                    trunk[i] = PalmPoint(lean, height, t);
                 }
                 var bark = new Vector3(0.10f, 0.07f, 0.13f);
                 for (int i = 0; i < rings; i++)
