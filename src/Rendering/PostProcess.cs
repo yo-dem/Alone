@@ -114,6 +114,8 @@ public sealed unsafe class PostProcess : IDisposable
         uniform float uNight;
         uniform float uCold;      // snow: 0 = none .. 1 = a cold, pale, blue-grey world
         uniform float uPureBlack; // 1 while the opening's black covers the screen: no tint lifts it
+        uniform float uScope;     // the bow's sight, 0 .. 1: round the middle, blurred outward and dark to black
+        uniform float uAspect;    // width / height
         const float Saturation = 1.25; // the rich grade
         out vec4 FragColor;
 
@@ -124,13 +126,32 @@ public sealed unsafe class PostProcess : IDisposable
             return min(c, 0.7) + 0.3 * (1.0 - exp(-over / 0.3));
         }
 
+        vec3 sceneAt(vec2 uv)
+        {
+            vec3 color = texture(uScene, uv).rgb;
+            if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);
+            vec3 bloom = texture(uBloom, uv).rgb;
+            if (any(isnan(bloom)) || any(isinf(bloom))) bloom = vec3(0.0);
+            return color + bloom * uBloomStrength;
+        }
+
+        // The sight's radius: from the middle, in heights of the screen.
+        float sightRadius() { vec2 d = vUv - 0.5; d.x *= uAspect; return length(d); }
+
         void main()
         {
-            vec3 color = texture(uScene, vUv).rgb;
-            if (any(isnan(color)) || any(isinf(color))) color = vec3(0.0);
-            vec3 bloom = texture(uBloom, vUv).rgb;
-            if (any(isnan(bloom)) || any(isinf(bloom))) bloom = vec3(0.0);
-            color += bloom * uBloomStrength;
+            vec3 color;
+            // In the bow's sight a radial blur grows from a tenth of the screen's height out from the
+            // middle (ten taps toward it, over 9% of the way at the most): the edges lose their lines,
+            // the middle stays sharp. Only while in the sight: elsewhere one tap, as before.
+            float smear = uScope > 0.001 ? uScope * smoothstep(0.1, 0.45, sightRadius()) : 0.0;
+            if (smear > 0.001)
+            {
+                color = vec3(0.0);
+                for (int i = 0; i < 10; i++) color += sceneAt(mix(vUv, vec2(0.5), smear * 0.09 * float(i) / 9.0));
+                color /= 10.0;
+            }
+            else color = sceneAt(vUv);
             color = toneMap(color * uExposure);
 
             // Dreamy grade: richer colour, shadows drifting to teal-violet, highlights to gold.
@@ -146,6 +167,8 @@ public sealed unsafe class PostProcess : IDisposable
             // Vignette and a touch of dither.
             vec2 centered = vUv - 0.5;
             color *= 1.0 - dot(centered, centered) * 0.45;
+            // The sight's darkness, toward black at the edges.
+            color *= 1.0 - uScope * smoothstep(0.16, 0.62, sightRadius());
             float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
             color += (noise - 0.5) / 255.0;
             FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
@@ -244,7 +267,7 @@ public sealed unsafe class PostProcess : IDisposable
     /// </summary>
     /// <param name="cold">0..1: how cold the snow makes the world look.</param>
     /// <param name="pureBlack">0..1: how much the shadows' tint is left out (the opening's black stays black).</param>
-    public void Finish(float night, float cold = 0f, float pureBlack = 0f)
+    public void Finish(float night, float cold = 0f, float pureBlack = 0f, float scope = 0f)
     {
         _gl.Disable(EnableCap.DepthTest);
         _gl.DepthMask(false);
@@ -296,6 +319,8 @@ public sealed unsafe class PostProcess : IDisposable
         _composite.Set("uNight", night);
         _composite.Set("uCold", cold);
         _composite.Set("uPureBlack", pureBlack);
+        _composite.Set("uScope", scope);
+        _composite.Set("uAspect", (float)_width / _height);
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindTexture(TextureTarget.Texture2D, _sceneColor);
         _gl.ActiveTexture(TextureUnit.Texture1);

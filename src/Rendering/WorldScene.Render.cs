@@ -41,6 +41,8 @@ public sealed partial class WorldScene
         public Action? BeforePost;
         /// <summary>How opaque the black over everything is (the opening's), which the grade keeps black.</summary>
         public float Black;
+        /// <summary>How far into the bow's sight the view is (0 to 1): the edges dark and blurred.</summary>
+        public float Scope;
     }
 
     // The small waves on the water (RippleSim): every RipplerRefresh seconds the reed clumps,
@@ -362,7 +364,7 @@ public sealed partial class WorldScene
         frame.BeforePost?.Invoke();
 
         Profiler.Section("post");
-        if (On("post")) Post.Finish(atmosphere.Night, MathF.Min(MathF.Max(Weather.Snow, Weather.SnowCover * 0.6f) + 0.2f * Weather.Blizzard, 1f), frame.Black);
+        if (On("post")) Post.Finish(atmosphere.Night, MathF.Min(MathF.Max(Weather.Snow, Weather.SnowCover * 0.6f) + 0.2f * Weather.Blizzard, 1f), frame.Black, frame.Scope);
     }
 
     // See-through glass is blended (premultiplied) over what is behind it without writing depth,

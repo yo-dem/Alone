@@ -74,6 +74,7 @@ public sealed partial class Game
             DrawSlash(f.Eye);
             DrawLoadingFade(_post.SceneWidth, _post.SceneHeight);
             f.Black = _blackShown;
+            f.Scope = ScopeEased;
         };
         _scene.Render(f);
 
@@ -287,6 +288,12 @@ public sealed partial class Game
         }
         // Under cover the view glides to the eyes and looks the way the player does.
         if (_firstView > 0f) look = Vector3.Normalize(Vector3.Lerp(look, _player.LookDirection, FirstViewEased));
+        // Into the bow's sight: at the point that was under the cross, wherever the eye is on its way.
+        if (_wasScoping && _scopeReach > 0.3f)
+        {
+            var toward = EyesAt + _player.LookDirection * _scopeReach - eye;
+            if (toward.LengthSquared() > 1e-4f) look = Vector3.Normalize(toward);
+        }
         return look;
     }
 

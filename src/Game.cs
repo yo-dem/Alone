@@ -74,7 +74,12 @@ public sealed partial class Game : IDisposable
     // ScopeZoomStart at first, the wheel bringing it nearer or farther (ScopeZoomStep a notch, kept for
     // the next time) between ScopeZoomLeast and ScopeZoomMost; the mouse turns the view ScopeSlow /
     // _scopeZoom as fast, for precision. The bow is not drawn meanwhile: only the world and the cross.
-    private float _scope, _scopeZoom = ScopeZoomStart;
+    // Going in, the sight keeps on the point the cross was on (the user's wish: "deve puntare esattamente il
+    // punto della crocetta"): the player is turned to look at it from the eyes, and while the view glides
+    // there it looks at that point, ScopeReach along the player's look from the eyes (the mouse still moves it).
+    // Round the middle the view darkens to black and blurs outward (PostProcess.Scope).
+    private float _scope, _scopeZoom = ScopeZoomStart, _scopeReach;
+    private bool _wasScoping;
     private const float ScopeSeconds = 0.2f, ScopeZoomStart = 2f, ScopeZoomLeast = 1.5f, ScopeZoomMost = 6f, ScopeZoomStep = 0.2f, ScopeSlow = 0.5f;
     private float ScopeEased => _scope * _scope * (3f - 2f * _scope);
     private bool Scoping => _mouseCaptured && !_menu.Open && IntroOver && !_vitals.Dead && _carried.Held == Weapon.Bow && !_player.Swimming

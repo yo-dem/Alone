@@ -203,5 +203,11 @@ The sight (22 October 2026, the user's wish, to aim better): with the bow in han
 2 at first, the wheel bringing it nearer (up) or farther by `ScopeZoomStep` 0.2 (exponential) between
 `ScopeZoomLeast` 1.5 and `ScopeZoomMost` 6, kept for the next time; the mouse turns the view
 `ScopeSlow` 0.5 / zoom as fast; the bow is not drawn meanwhile, only the world and the cross (the
-arrow still leaves the left hand). Walking is not slowed.
+arrow still leaves the left hand). Walking is not slowed. Going in, it keeps on the point the cross
+was on (the user's wish: the zoom must not wander): the player is turned to look at `_bowAim` from the
+eyes, and while the view glides there `ViewLook` looks at the point `_scopeReach` along the player's
+look from the eyes (measured: the aimed point before and after within 0.2 m, the 0.5 m march of
+`BowAimPoint`). Round the middle the composite (`PostProcess.Finish`'s `scope`, `WorldScene.Frame.Scope`)
+blurs radially from a tenth of the screen's height out (ten taps toward the middle, 9% of the way at
+most) and darkens to black from 0.16 to 0.62 heights out; one tap as before outside the sight. Cost not measured.
 

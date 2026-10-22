@@ -207,6 +207,10 @@ non si ricava dal codice.
   avvicina o allontana; movimenti molto lenti per la precisione**. Fatto (numeri miei): entrata e uscita in 0,2 s,
   2× all'inizio, rotellina fra 1,5× e 6× (ricordato), mouse a 0,5/zoom della velocità, arco nascosto nel mirino. Ho
   inteso "movimenti" come quelli della visuale, non la camminata. Con l'arco il destro non è più visuale libera. Da giudicare.
+  Poi: **lo zoom deve puntare esattamente il punto della crocetta scelto al momento dello zoom**, con **vignettatura
+  verso il nero** e **sfocatura radiale** attorno che focalizza sul centro. Fatto: entrando il personaggio si gira
+  verso quel punto e la visuale lo tiene al centro anche durante il passaggio (scarto misurato circa 0,2 m); bordi
+  sfocati verso il centro e scuri fino al nero (visto in uno screenshot). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -106,6 +106,18 @@ public sealed partial class Game
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
         bool scoping = Scoping, atEyes = (_eyesChosen || scoping) && !_vitals.Dead;
+        if (scoping && !_wasScoping)
+        {
+            var toAim = _bowAim - EyesAt;
+            _scopeReach = toAim.Length();
+            if (_scopeReach > 0.3f)
+            {
+                toAim /= _scopeReach;
+                _player.Yaw = MathF.Atan2(toAim.Z, toAim.X);
+                _player.Pitch = MathF.Asin(Math.Clamp(toAim.Y, -1f, 1f));
+            }
+        }
+        _wasScoping = scoping;
         // (Into the bow's sight and out of it quickly: the slow glide back is for the chosen first person.)
         bool quickly = scoping || _scope > 0f;
         _firstView = Math.Clamp(_firstView + (atEyes ? dt / (quickly ? ScopeSeconds : FirstViewSeconds) : -dt / (quickly ? ScopeSeconds : FirstViewOutSeconds)), 0f, 1f);

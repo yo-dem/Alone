@@ -31,7 +31,7 @@ By day `litColor` warms the sky fill (half-way toward a warm tint of its brightn
 
 ## Post-processing (`PostProcess`)
 
-The scene renders into an RGBA16F colour + 24-bit depth texture framebuffer. Bloom: 13-tap downsample chain over 6 half-size levels (the first with a soft threshold, `BloomThreshold`), tent-filter upsample added back with additive blending. (Screen-space light shafts were removed: their radial blur stamped rows of blobs.) The bloom prefilter and the composite turn NaN/inf pixels black and cap the rest, since some GPUs produce NaNs where others do not (keep GLSL `pow` bases non-negative for the same reason). Composite: scene + bloom + shafts, exposure, the soft-shoulder tone map, saturation, split toning, vignette, dither.
+The scene renders into an RGBA16F colour + 24-bit depth texture framebuffer. Bloom: 13-tap downsample chain over 6 half-size levels (the first with a soft threshold, `BloomThreshold`), tent-filter upsample added back with additive blending. (Screen-space light shafts were removed: their radial blur stamped rows of blobs.) The bloom prefilter and the composite turn NaN/inf pixels black and cap the rest, since some GPUs produce NaNs where others do not (keep GLSL `pow` bases non-negative for the same reason). Composite: scene + bloom + shafts, exposure, the soft-shoulder tone map, saturation, split toning, vignette, dither; in the bow's sight (`Finish`'s `scope`) a radial blur and a darkening to black round the middle (see gameplay.md, the bow).
 
 ## Shadows (`ShadowMap`)
 
