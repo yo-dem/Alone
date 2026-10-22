@@ -114,8 +114,23 @@ public sealed class Arrows
         return Vector3.Normalize(turned) * speed;
     }
 
-    // The velocity after h seconds of gravity and air.
-    private static Vector3 Slowed(Vector3 v, float h) => v - (new Vector3(0f, Gravity, 0f) + v * (Drag * v.Length())) * h;
+    // The velocity after h seconds of gravity (times weight) and air.
+    private static Vector3 Slowed(Vector3 v, float h, float weight = 1f) => v - (new Vector3(0f, Gravity * weight, 0f) + v * (Drag * v.Length())) * h;
+
+    /// <summary>
+    /// How much gravity holds an arrow <paramref name="age"/> seconds in flight, loosed
+    /// <paramref name="power"/> drawn: none for the first StraightSeconds × power, then growing over
+    /// StraightEase × power to all of it (the user's wish, 22 October 2026: "la freccia quando parte deve sempre
+    /// seguire la crocetta... per un po' segue la crocetta POI scende per gravità"; it fell from the start).
+    /// A full shot goes straight some 10 m; a click barely drawn falls at once.
+    /// </summary>
+    public static float Weight(float age, float power)
+    {
+        if (power <= 0f) return 1f;
+        float t = Math.Clamp((age - StraightSeconds * power) / (StraightEase * power), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+    private const float StraightSeconds = 0.3f, StraightEase = 0.15f;
 
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
     public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, Pigs? pigs = null)
@@ -159,7 +174,7 @@ public sealed class Arrows
             for (int k = 0; k < steps && !a.Stuck; k++)
             {
                 var next = a.Position + a.Velocity * h;
-                a.Velocity = Slowed(a.Velocity, h);
+                a.Velocity = Slowed(a.Velocity, h, a.Spent ? 1f : Weight(a.Age - dt + k * h, a.Power));
                 if (a.Velocity.LengthSquared() > 1e-6f) a.Direction = Vector3.Normalize(a.Velocity);
                 if (!a.Spent && skeletons?.Shot(a.Position, next, a.Damage, a.Power) is { } struck)
                 {

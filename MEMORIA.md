@@ -234,6 +234,10 @@ non si ricava dal codice.
   Giudizio: **aiuto "troppo forte"**: **più discreto e non sempre attivo, "lasciamo ai giocatori l'idea di essere
   bravi"**. Fatto (numeri miei): solo tiri tesi almeno a metà, una freccia su due circa, corregge solo chi passerebbe
   entro 60 cm dal bersaglio, curva al massimo 0,6 rad/s. Da giudicare.
+  Poi: **la freccia deve seguire la crocetta per un po', POI scendere per gravità** (scendeva da subito); **nel mirino
+  nessun ritardo: l'arco è già teso, i colpi partono istantanei**. Fatto: per i primi 0,3 s × tensione niente gravità
+  (tiro pieno dritto circa 9 m), poi entra in 0,15 s × tensione; nel mirino un clic scocca subito a piena tensione,
+  dagli occhi lungo la visuale (fra due frecce restano 0,4 s per incoccare: scelta mia). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

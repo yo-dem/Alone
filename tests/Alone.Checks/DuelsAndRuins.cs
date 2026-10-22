@@ -447,6 +447,12 @@ static partial class Checks
         bow.Update(BowDraw.PoseSeconds + 0.05f, true, true);
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && bow.Power < 0.1f, $"appena in posa non scocca debole: {bow.Power:0.00}");
+        // In the sight the bow is drawn already: a press looses at once, at the full draw.
+        bow.Update(BowDraw.RecoverSeconds, false, true, drawn: true);
+        bow.Update(0.01f, true, true, drawn: true);
+        Require(bow.Loosed && bow.Power == 1f, "nel mirino il clic non scocca subito a piena tensione");
+        bow.Update(0.2f, true, true, drawn: true);
+        Require(!bow.Loosed && !bow.Drawing, "nel mirino tenere premuto scocca ancora");
         bow.Update(0.01f, true, false);
         bow.Update(0.5f, true, true);
         Require(!bow.Drawing, "un tasto gia' premuto prendendo l'arco lo tende");
@@ -515,7 +521,7 @@ static partial class Checks
         {
             var foe = Target(0f);
             arrows = new Arrows();
-            arrows.Loose(bowAt, Arrows.Aim(bowAt, foe.Position + new Vector3(0f, 1.3f, aside), BowDraw.FastestArrow), 1f, 1f, aided);
+            arrows.Loose(bowAt, Arrows.Aim(bowAt, foe.Position + new Vector3(0f, 1f, aside), BowDraw.FastestArrow), 1f, 1f, aided);
             for (int i = 0; i < 120 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
             Require((arrows.Hits.Count == 1) == hits, $"aiuto alla mira {(aided ? "attivo" : "spento")} a {aside} m: {(arrows.Hits.Count == 1 ? "colpisce" : "manca")}");
             skeletons.Clear();
@@ -545,6 +551,18 @@ static partial class Checks
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float carried = views[0].Position.X - bowAt.X;
         Require(views[0].Stuck && carried > 28f && carried < 50f, $"il tiro pieno a 35 gradi va a {carried:0} m");
+        // A full shot goes straight along the line some 10 m, then falls.
+        arrows = new Arrows();
+        arrows.Loose(bowAt, Vector3.UnitX * BowDraw.FastestArrow, 1f, 1f, aided: false);
+        float straightDrop = 0f, lateDrop = 0f;
+        for (int i = 0; i < 120 && arrows.Count > 0; i++)
+        {
+            arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views);
+            if (views[0].Stuck) break;
+            float across = views[0].Position.X - bowAt.X, drop = bowAt.Y - views[0].Position.Y;
+            if (across < 9f) straightDrop = MathF.Max(straightDrop, drop); else if (across < 20f) lateDrop = MathF.Max(lateDrop, drop);
+        }
+        Require(straightDrop < 0.01f && lateDrop > 0.1f, $"il tiro pieno non segue la linea e poi cade: {straightDrop:0.00} m entro 9 m, {lateDrop:0.00} m entro 20 m");
         // A click hardly drawn (a tenth), level from the hand, drops the arrow almost at the feet.
         arrows = new Arrows();
         arrows.Loose(bowAt, Vector3.UnitX * MathF.Max(BowDraw.SlowestArrow, BowDraw.FastestArrow * 0.1f * MathF.Sqrt(0.1f)), 1f, 0f);
@@ -661,7 +679,7 @@ static partial class Checks
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno dritto per 9 m poi cala {lateDrop:0.0} m a 20 m; a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

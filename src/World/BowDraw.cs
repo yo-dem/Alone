@@ -37,7 +37,9 @@ public sealed class BowDraw
     public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power * MathF.Sqrt(Power));
     public float Damage => 1f + 2f * Power;
 
-    public void Update(float dt, bool held, bool enabled)
+    /// <summary>A step; <paramref name="drawn"/>: in the sight, the bow is held drawn already (the user's
+    /// wish, 22 October 2026: "quando ho lo zoom non esiste nessun delay"): a press looses at once, at the full draw.</summary>
+    public void Update(float dt, bool held, bool enabled, bool drawn = false)
     {
         Started = Loosed = false;
         if (!enabled) { Reset(held); return; }
@@ -47,6 +49,7 @@ public sealed class BowDraw
         if (Drawing)
         {
             _drawing += dt;
+            if (drawn) _drawing = MathF.Max(_drawing, PoseSeconds + FullSeconds);
             if (held) return;
             if (_drawing < PoseSeconds) { _drawing = -1f; return; }
             Power = Tension;
@@ -57,7 +60,12 @@ public sealed class BowDraw
         }
         // (A press while the last shot is recovered from waits for it, as long as it is held.)
         _pending = held && (_pending || press);
-        if (_pending && _recover <= 0f) { _drawing = 0f; _pending = false; Started = true; }
+        if (_pending && _recover <= 0f)
+        {
+            _pending = false;
+            if (drawn) (Power, Loosed, _recover) = (1f, true, RecoverSeconds);
+            else (_drawing, Started) = (0f, true);
+        }
     }
 
     /// <summary>Put away, or the button pressed before the bow was taken: nothing drawn.</summary>

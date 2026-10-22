@@ -71,7 +71,8 @@ public sealed partial class Game
         bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Bow && !Stowing && _shown == Chosen
             && _hands.EatProgress is null && !_player.Swimming && _arrows.Quiver > 0;
         bool wasDrawing = _bow.Drawing;
-        _bow.Update(dt, held, enabled);
+        bool scoping = Scoping;
+        _bow.Update(dt, held, enabled, scoping);
         _bowAim = BowAimPoint();
         if (_bow.Started)
         {
@@ -88,7 +89,8 @@ public sealed partial class Game
         }
         if (_bow.Loosed)
         {
-            var from = BowHand();
+            // (In the sight, from just under the eyes along the view: the arrow goes down the middle of the screen.)
+            var from = scoping ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : BowHand();
             var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
             _arrows.Loose(from, velocity, _bow.Damage, _bow.Power);
             _bowAimHeld = false;

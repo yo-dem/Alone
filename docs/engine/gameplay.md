@@ -168,7 +168,10 @@ attivi sempre, lasciamo ai giocatori l'idea di essere bravi"; at first every arr
 (`AssistChance`, `Arrows.Aids` hashing its number; 39 of the first 100), and then turns in flight,
 at `AssistTurn` 0.6 rad/s at most, toward the mark its line would miss by no more than `AssistMiss`
 0.6 m, `AssistNear` 1 to `AssistReach` 40 m ahead (`Skeletons.ArrowMarks`, the chest;
-`Pigs.ArrowMarks`, the body's middle): only near misses strike. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
+`Pigs.ArrowMarks`, the body's middle): only near misses strike. The arrows fly under gravity (none at first: `Arrows.Weight`, the
+first `StraightSeconds` 0.3 × the draw straight along the line, then in over `StraightEase` 0.15 ×
+the draw: a full shot keeps to the cross some 9 m, then falls; "per un po' segue la crocetta POI
+scende per gravità", the user's wish of 22 October 2026, when it fell from the start) and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
 draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)
@@ -220,7 +223,10 @@ wrong way round, string ahead, the user saw). Seen from behind, drawn, it is mos
 the body (only its top over the hood): an over-the-shoulder camera while aiming is an idea not
 done. Through the eyes it is placed as the other tools, not tuned.
 The sight (22 October 2026, the user's wish, to aim better): with the bow in hand the right button
-(`Game.Scoping`; no free look with the bow, as none with the sword) takes the view to the eyes in
+(`Game.Scoping`; no free look with the bow, as none with the sword) holds the bow drawn ("quando ho
+lo zoom non esiste nessun delay": `BowDraw.Update(drawn:)`, a press looses at once at the full draw,
+one arrow a press, `RecoverSeconds` between; the arrow goes from just under the eyes along the view)
+and takes the view to the eyes in
 `ScopeSeconds` 0.2 s both ways (not the chosen first person's slow glide back) and narrows it
 `_scopeZoom` times (`ViewAngle`: the eyes' 85° made 2 × atan(tan(42.5°) / zoom)), `ScopeZoomStart`
 2 at first, the wheel bringing it nearer (up) or farther by `ScopeZoomStep` 0.2 (exponential) between
