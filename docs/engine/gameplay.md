@@ -194,17 +194,8 @@ hops, `BuckHop` 0.35 × size high with the nose up `BuckRear` 0.3 rad, each foll
 down `BuckKick` 0.45 rad about the front feet (`BuckPivot`, `Pig.Tilt`, `Pig.Hop`, drawn by
 `KenneyPetRenderer.DrawAt`), swerving `BuckSwerve` 0.7 rad one way and the other; one still
 flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
-Not saved. Stuck, they glow so as to be found (they were dots in the grass): a ribbon along the
-shaft, a wisp of light rising `ArrowWisp` 0.8 m from the tail, breathing (`ArrowRestGlow` 0.55 ±
-0.1, 0.6 a second), and a faint cool light of 1.5 m round the tail (`ArrowRestLight` 0.12 of the
-flying one's; `Game.ArrowStreaks`). The first, 0.85 ± 0.15 with a light of 0.6 over 3 m and a wisp of
-1.1 m, lit the ground too much, the user said.
-In flight each leaves a streak of light (the user's wish: "quasi fosse una freccia luminosa"; at
-first the arrow could not be seen leaving): `Game.ArrowStreaks` keeps where its point was for
-`ArrowTrailSeconds` 0.3 s (some 14 m at full draw), drawn by `SlashRenderer` as a camera-facing
-ribbon 0.04 m wide, a cool silvery white at the arrow (`StreakHead`, HDR 2.6/2.9/3.3) fading to a faint pale blue behind (at first 0.06 m, white-gold at HDR 9/7/3.6 burning to orange, with a warm light: "non mi piace che le frecce sembrino incendiate", 22 October 2026),
-added into the scene before the bloom; and it carries a faint cool light (`ArrowLight` 0.45/0.55/0.7, 4 m) round it. On
-the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
+Not saved. Each arrow glows whole in a colour of its own, flying, stuck and on the string (22 October 2026: "voglio solo che la freccia sia luminosa. non con un filo di fuoco, di un colore casuale"): `Game.ArrowColour`, a bright hue from a hash of its number (`Arrows.NextId` for the one on the string), laid over the model by the object shader's `uGlow` (rgb, how much: `ArrowGlow` 0.85; 0 for every other model), and a little light of that colour round it (`ArrowLight` 0.5 over 3 m in flight, a quarter of it over 1.5 m stuck; `Game.ArrowLights`). Tried before and taken out: a streak of light following each in flight (`SlashRenderer`, white-gold burning to orange, then silvery white to pale blue: "sembra sempre ci sia un fuoco") and, stuck, a glowing ribbon along the shaft with a wisp of light rising from the tail.
+On the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
 turned ahead and `BowTilt` 25° up (`BowAtRest`; its grip is its middle, upright it went into the
 ground, flat ahead its back half stuck out behind the legs), its plane upright along the side, the
 belly down, the string up, and the left arm out `BowArmOut` 0.3 rad (`SkinnedAnimalRenderer.LeftOut`,

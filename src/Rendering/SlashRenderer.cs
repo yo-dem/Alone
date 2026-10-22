@@ -17,9 +17,6 @@ public sealed unsafe class SlashRenderer : IDisposable
     /// <summary>One place of the blade: its root and its tip, and how bright the trail is there (0 to 1).</summary>
     public readonly record struct TrailPoint(Vector3 Root, Vector3 Tip, float Glow);
 
-    /// <summary>One place of a streak of light (an arrow's way): where, and how bright (0 to 1, the newest 1).</summary>
-    public readonly record struct GlowPoint(Vector3 At, float Glow);
-
     private const string VertexSource = """
         #version 330 core
         layout(location = 0) in vec3 aPosition;
@@ -44,12 +41,6 @@ public sealed unsafe class SlashRenderer : IDisposable
     private static readonly Vector3 TrailTip = new(1.0f, 1.35f, 1.9f), TrailRoot = new(0.15f, 0.2f, 0.35f);
     private static readonly Vector3 SparkHot = new(7f, 4.6f, 2.2f), SparkCool = new(2.2f, 0.7f, 0.15f);
     private const float SparkWidth = 0.022f, SparkStreak = 0.035f, SparkLongest = 0.22f;
-    // (The arrows' streaks: a cool silvery white at the arrow, fading to a faint pale blue behind it,
-    // bright enough to follow, not so bright the bloom spreads it. At first, 21 October 2026, white-gold
-    // burning down to orange (9, 7, 3.6 to 2.4, 0.8, 0.15, 0.06 m wide): the arrows looked on fire,
-    // "visibili ma non con fuoco", the user said on 22 October.)
-    private static readonly Vector3 StreakHead = new(2.6f, 2.9f, 3.3f), StreakTail = new(0.25f, 0.35f, 0.5f);
-    private const float StreakWidth = 0.04f;
 
     private readonly GL _gl;
     private readonly Shader _shader;
@@ -72,22 +63,9 @@ public sealed unsafe class SlashRenderer : IDisposable
     }
 
     /// <summary>The trail (oldest first) and the sparks, into the HDR scene being drawn.</summary>
-    public void Draw(Matrix4x4 viewProjection, Vector3 eye, IReadOnlyList<TrailPoint> trail, IReadOnlyList<Spark> sparks,
-        IReadOnlyList<IReadOnlyList<GlowPoint>>? streaks = null)
+    public void Draw(Matrix4x4 viewProjection, Vector3 eye, IReadOnlyList<TrailPoint> trail, IReadOnlyList<Spark> sparks)
     {
         _vertices.Clear();
-        // Streaks: camera-facing ribbons along each way, narrowing and dimming toward the tail.
-        if (streaks is not null)
-            foreach (var streak in streaks)
-                for (int i = 1; i < streak.Count; i++)
-                {
-                    var (a, b) = (streak[i - 1], streak[i]);
-                    var side = Vector3.Cross(b.At - a.At, eye - b.At);
-                    if (side.LengthSquared() < 1e-10f) continue;
-                    side = Vector3.Normalize(side) * StreakWidth;
-                    Vector3 ca = Vector3.Lerp(StreakTail, StreakHead, a.Glow * a.Glow) * a.Glow, cb = Vector3.Lerp(StreakTail, StreakHead, b.Glow * b.Glow) * b.Glow;
-                    Quad(a.At - side * a.Glow, ca, b.At - side * b.Glow, cb, b.At + side * b.Glow, cb, a.At + side * a.Glow, ca);
-                }
         for (int i = 1; i < trail.Count; i++)
         {
             var (a, b) = (trail[i - 1], trail[i]);

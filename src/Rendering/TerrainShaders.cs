@@ -1676,6 +1676,7 @@ public static class TerrainShaders
 
         uniform float uGlass;     // 1 for glass: see-through, premultiplied alpha (glassColor)
         uniform float uSnowless;  // 1 for what the player holds: no snow settles on it
+        uniform vec4 uGlow;       // a whole model glowing in one colour (rgb), this much (a; 0 for all but the arrows)
 
         out vec4 FragColor;
 
@@ -1691,7 +1692,8 @@ public static class TerrainShaders
             vec3 color = litColor(albedo, vWorldPos, n, 0.0);
             // Glowing parts shine with their own colour, brighter at night.
             color = mix(color, vColor * mix(1.4, 2.2, uNight), vEmissive);
-            FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * vEmissive);
+            color = mix(color, uGlow.rgb * mix(1.4, 2.2, uNight), uGlow.a);
+            FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * max(vEmissive, uGlow.a));
         }
         """;
 

@@ -20,21 +20,25 @@ public sealed partial class Game
     private readonly Arrows _arrows = new();
     private readonly List<ArrowView> _arrowViews = new();
     private Vector3 _bowAim; // (where an arrow loosed now would go: the cross)
-    // The arrows' streaks of light (the user's wish: "quasi fosse una freccia luminosa"): the places
-    // each arrow in flight went through, kept ArrowTrailSeconds; each also lights round it.
-    private readonly Dictionary<int, List<(double At, Vector3 Place)>> _arrowTrails = new();
-    private readonly List<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaks = new();
-    private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> _arrowStreaksNow = [];
-    private const float ArrowTrailSeconds = 0.3f, ArrowLightRadius = 4f;
-    // The arrows stuck in the ground or a trunk (the user's wish, 21 October 2026: they must be seen
-    // well, to be gathered again): a glowing shaft, a wisp of light rising ArrowWisp from its tail
-    // (seen over the grass), their light breathing (ArrowRestGlow, give or take ArrowRestBreath,
-    // ArrowRestPace a second), and a faint light round it (ArrowRestLight of the flying one's; the
-    // first, 0.85 ± 0.15 with 0.6 of the light over 3 m and a wisp of 1.1 m, lit the ground too much,
-    // the user said).
-    private const float ArrowRestGlow = 0.55f, ArrowRestBreath = 0.1f, ArrowRestPace = 0.6f, ArrowRestLight = 0.12f, ArrowRestLightRadius = 1.5f, ArrowWisp = 0.8f;
+    // The arrows are seen by their own light (22 October 2026, the user's wish: "voglio solo che la
+    // freccia sia luminosa. non con un filo di fuoco, di un colore casuale"): each glows whole in a
+    // colour of its own (ArrowColour, by its number), ArrowGlow of it over the model's own, and lights
+    // a little round it, ArrowLight over ArrowLightRadius in flight, ArrowRestLight of that stuck.
+    // Before, a streak of light followed each in flight (white-gold burning to orange, then silvery
+    // white to pale blue) and the stuck ones had a glowing shaft and a wisp of light over the tail:
+    // "sembra sempre ci sia un fuoco".
+    private const float ArrowGlow = 0.85f, ArrowLight = 0.5f, ArrowLightRadius = 3f, ArrowRestLight = 0.25f, ArrowRestLightRadius = 1.5f;
     private const float ArrowGatherHeight = 0.7f; // (metres over the feet: where the arrows gathered fly to)
-    private static readonly Vector3 ArrowLight = new(0.45f, 0.55f, 0.7f); // (cool and faint: a warm 1.6, 1.1, 0.5 made the arrows look on fire)
+
+    // A bright colour for arrow number id, its hue from a hash of the number.
+    private static Vector3 ArrowColour(int id)
+    {
+        uint h = unchecked((uint)id * 2654435761u);
+        h ^= h >> 15; h = unchecked(h * 2246822519u); h ^= h >> 13;
+        float hue = (h & 0xFFFF) / 65536f * 6f;
+        Vector3 pure = new(Math.Clamp(MathF.Abs(hue - 3f) - 1f, 0f, 1f), Math.Clamp(2f - MathF.Abs(hue - 2f), 0f, 1f), Math.Clamp(2f - MathF.Abs(hue - 4f), 0f, 1f));
+        return Vector3.Lerp(Vector3.One, pure, 0.8f); // (a little toward white: bright, not harsh)
+    }
     private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
     private const float AimFarthest = 90f; // (metres: past that the arrow aims at the sky's point that far)
     private const float NockedAfter = 0.3f; // (seconds into the drawing: from then the arrow shows on the string)
@@ -111,37 +115,14 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>The streaks behind the arrows this frame (their glow fading with age), and the lights of those in flight.</summary>
-    private IReadOnlyList<IReadOnlyList<SlashRenderer.GlowPoint>> ArrowStreaks(List<PointLight> lights)
+    /// <summary>The light each arrow sheds round it, in its colour (a little more in flight than stuck).</summary>
+    private void ArrowLights(List<PointLight> lights)
     {
         CollectArrows();
-        _arrowStreaks.Clear();
         foreach (var a in _arrowViews)
-        {
-            if (a.Stuck)
-            {
-                Vector3 tip = a.Position + a.Direction * (ArrowHalf * _cat.UnitScale), tail = a.Position - a.Direction * (ArrowHalf * _cat.UnitScale);
-                float glow = ArrowRestGlow + ArrowRestBreath * MathF.Sin((float)_time * ArrowRestPace * MathF.Tau + a.Id * 1.7f);
-                _arrowStreaks.Add([new SlashRenderer.GlowPoint(tip, glow * 0.6f), new SlashRenderer.GlowPoint(tail, glow)]);
-                _arrowStreaks.Add([new SlashRenderer.GlowPoint(tail, glow * 0.7f), new SlashRenderer.GlowPoint(tail + new Vector3(0f, ArrowWisp * 0.4f, 0f), glow * 0.4f),
-                    new SlashRenderer.GlowPoint(tail + new Vector3(0f, ArrowWisp, 0f), 0f)]);
-                if (lights.Count < 14) lights.Add(new PointLight(tail, ArrowLight * (glow * ArrowRestLight), ArrowRestLightRadius));
-                continue;
-            }
-            if (!_arrowTrails.TryGetValue(a.Id, out var places)) _arrowTrails[a.Id] = places = new();
-            // (The streak starts at the arrow's point, ahead of its middle.)
-            var point = a.Position + a.Direction * (ArrowHalf * _cat.UnitScale);
-            if (places.Count == 0 || places[^1].At < _time) places.Add((_time, point));
-            if (lights.Count < 14) lights.Add(new PointLight(point, ArrowLight, ArrowLightRadius));
-        }
-        foreach (var id in _arrowTrails.Keys.ToList())
-        {
-            var places = _arrowTrails[id];
-            places.RemoveAll(p => _time - p.At > ArrowTrailSeconds);
-            if (places.Count < 2) { if (places.Count == 0) _arrowTrails.Remove(id); continue; }
-            _arrowStreaks.Add(places.Select(p => new SlashRenderer.GlowPoint(p.Place, 1f - (float)(_time - p.At) / ArrowTrailSeconds)).ToArray());
-        }
-        return _arrowStreaks;
+            if (lights.Count < 14)
+                lights.Add(a.Stuck ? new PointLight(a.Position, ArrowColour(a.Id) * (ArrowLight * ArrowRestLight), ArrowRestLightRadius)
+                    : new PointLight(a.Position, ArrowColour(a.Id) * ArrowLight, ArrowLightRadius));
     }
 
     // The arrows as they are seen: one stuck in a pig rides its trunk as the clips roll, pitch and
@@ -206,18 +187,25 @@ public sealed partial class Game
     {
         float size = _cat.UnitScale;
         CollectArrows();
-        foreach (var a in _arrowViews) _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size));
+        foreach (var a in _arrowViews)
+        {
+            shader.Set("uGlow", new Vector4(ArrowColour(a.Id), ArrowGlow));
+            _arrowModel.Draw(shader, ArrowPlaced(a.Position, a.Direction, size));
+        }
         if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
         {
-            // From the right hand on the string to the bow in the left: the arrow's tail at the string.
+            // From the right hand on the string to the bow in the left: the arrow's tail at the string,
+            // already in the colour it will fly in.
             Vector3 right = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation, left = BowHand();
             var along = left - right;
             if (along.LengthSquared() > 1e-4f)
             {
                 along = Vector3.Normalize(along);
+                shader.Set("uGlow", new Vector4(ArrowColour(_arrows.NextId), ArrowGlow));
                 _arrowModel.Draw(shader, ArrowPlaced(right + along * (ArrowHalf * size), along, size));
             }
         }
+        shader.Set("uGlow", Vector4.Zero);
     }
 
     private const float ArrowHalf = 0.63f; // (the arrow model's half length, in its units; its point ahead along +Z)
