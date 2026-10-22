@@ -105,8 +105,11 @@ public sealed partial class Game
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        bool atEyes = _eyesChosen && !_vitals.Dead;
-        _firstView = Math.Clamp(_firstView + (atEyes ? dt / FirstViewSeconds : -dt / FirstViewOutSeconds), 0f, 1f);
+        bool scoping = Scoping, atEyes = (_eyesChosen || scoping) && !_vitals.Dead;
+        // (Into the bow's sight and out of it quickly: the slow glide back is for the chosen first person.)
+        bool quickly = scoping || _scope > 0f;
+        _firstView = Math.Clamp(_firstView + (atEyes ? dt / (quickly ? ScopeSeconds : FirstViewSeconds) : -dt / (quickly ? ScopeSeconds : FirstViewOutSeconds)), 0f, 1f);
+        _scope = Math.Clamp(_scope + (scoping ? dt : -dt) / ScopeSeconds, 0f, 1f);
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
         _bobPhase += stride * dt * BobPerMetre;

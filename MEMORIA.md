@@ -203,6 +203,10 @@ non si ricava dal codice.
   (visto in uno screenshot di notte); tronchi presi come cilindri lungo tutto il passo, e blocchi. Da giudicare.
   Poi: **le frecce forti attraversavano il tronco di alcune palme (le piccole)**: "non deve succedere". Causa: il
   tronco era un cilindro dritto alla base, le palme sono curve e inclinate. Ora si prova il tronco come è disegnato.
+  Poi, **funzione nuova: con l'arco in mano il tasto destro avvicina la visuale, in prima persona, e la rotellina
+  avvicina o allontana; movimenti molto lenti per la precisione**. Fatto (numeri miei): entrata e uscita in 0,2 s,
+  2× all'inizio, rotellina fra 1,5× e 6× (ricordato), mouse a 0,5/zoom della velocità, arco nascosto nel mirino. Ho
+  inteso "movimenti" come quelli della visuale, non la camminata. Con l'arco il destro non è più visuale libera. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

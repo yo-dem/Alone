@@ -196,4 +196,12 @@ drawing and loosing (`_bowRaised`, 0.2 s between), always turned half round its 
 wrong way round, string ahead, the user saw). Seen from behind, drawn, it is mostly hidden by
 the body (only its top over the hood): an over-the-shoulder camera while aiming is an idea not
 done. Through the eyes it is placed as the other tools, not tuned.
+The sight (22 October 2026, the user's wish, to aim better): with the bow in hand the right button
+(`Game.Scoping`; no free look with the bow, as none with the sword) takes the view to the eyes in
+`ScopeSeconds` 0.2 s both ways (not the chosen first person's slow glide back) and narrows it
+`_scopeZoom` times (`ViewAngle`: the eyes' 85° made 2 × atan(tan(42.5°) / zoom)), `ScopeZoomStart`
+2 at first, the wheel bringing it nearer (up) or farther by `ScopeZoomStep` 0.2 (exponential) between
+`ScopeZoomLeast` 1.5 and `ScopeZoomMost` 6, kept for the next time; the mouse turns the view
+`ScopeSlow` 0.5 / zoom as fast; the bow is not drawn meanwhile, only the world and the cross (the
+arrow still leaves the left hand). Walking is not slowed.
 

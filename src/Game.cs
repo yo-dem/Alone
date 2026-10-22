@@ -17,7 +17,8 @@ public sealed partial class Game : IDisposable
     private const float FieldOfView = 70f * MathF.PI / 180f;
     private const float EyesFieldOfView = 85f * MathF.PI / 180f; // (through the eyes a wider view: the user's wish, 14 October 2026)
     /// <summary>The vertical angle of the view now: wider through the eyes.</summary>
-    private float ViewAngle => float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased);
+    private float ViewAngle => float.Lerp(float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased),
+        2f * MathF.Atan(MathF.Tan(EyesFieldOfView / 2f) / _scopeZoom), ScopeEased);
     private const float NearPlane = WorldScene.NearPlane, FarPlane = WorldScene.FarPlane;
 
     private readonly IWindow _window;
@@ -68,6 +69,16 @@ public sealed partial class Game : IDisposable
     private const float AimClearHead = 1.45f, AimClearAngle = 0.07f; // (the top of the head over the feet, and how far over it the middle of the screen stays: radians)
     private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
     private bool _eyesChosen; // (Ctrl + wheel past the nearest: the first person, under cover or not)
+    // The bow's sight (22 October 2026, the user's wish, to aim better): with the bow in hand the right
+    // button looks through the eyes (in ScopeSeconds), nearer: the view _scopeZoom times narrower,
+    // ScopeZoomStart at first, the wheel bringing it nearer or farther (ScopeZoomStep a notch, kept for
+    // the next time) between ScopeZoomLeast and ScopeZoomMost; the mouse turns the view ScopeSlow /
+    // _scopeZoom as fast, for precision. The bow is not drawn meanwhile: only the world and the cross.
+    private float _scope, _scopeZoom = ScopeZoomStart;
+    private const float ScopeSeconds = 0.2f, ScopeZoomStart = 2f, ScopeZoomLeast = 1.5f, ScopeZoomMost = 6f, ScopeZoomStep = 0.2f, ScopeSlow = 0.5f;
+    private float ScopeEased => _scope * _scope * (3f - 2f * _scope);
+    private bool Scoping => _mouseCaptured && !_menu.Open && IntroOver && !_vitals.Dead && _carried.Held == Weapon.Bow && !_player.Swimming
+        && _hands.EatProgress is null && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     // Through the eyes what is held sways with the character: a bob with the steps (_bobPhase, as
     // much as it walks: _bobWeight), a slow breath, and a lag behind the turns of the view (_lagYaw,
     // _lagPitch follow the player's own a little late).
@@ -90,8 +101,8 @@ public sealed partial class Game : IDisposable
             return new(-MathF.Sin(yaw), 0f, MathF.Cos(yaw));
         }
     }
-    // (With the sword in hand the right button guards instead: UpdateSword.)
-    private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held != Weapon.Sword && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    // (With the sword in hand the right button guards instead: UpdateSword; with the bow it looks through the sight.)
+    private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held is not (Weapon.Sword or Weapon.Bow) && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
     {

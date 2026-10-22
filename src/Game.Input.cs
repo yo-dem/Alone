@@ -87,7 +87,8 @@ public sealed partial class Game
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
         if (_lastMouse is { } last && IntroOver && !_menu.Open)
         {
-            var delta = position - last;
+            // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
+            var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);
             if (FreeLook)
             {
                 _orbitYaw += delta.X * MouseSensitivity;
@@ -119,6 +120,12 @@ public sealed partial class Game
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
+        if (Scoping)
+        {
+            // In the bow's sight the wheel brings the view nearer (up) or farther.
+            _scopeZoom = Math.Clamp(_scopeZoom * MathF.Exp(ScopeZoomStep * wheel.Y), ScopeZoomLeast, ScopeZoomMost);
+            return;
+        }
         if (Ctrl)
         {
             // With Ctrl the wheel moves the camera nearer (wheel up) or farther, an eighth a notch;
