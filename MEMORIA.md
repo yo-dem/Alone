@@ -240,6 +240,13 @@ non si ricava dal codice.
   dagli occhi lungo la visuale (fra due frecce restano 0,4 s per incoccare: scelta mia). Da giudicare.
   Correzione: **nel mirino non si spara "come fosse una pistola": si tende sempre l'arco con la barra della forza, solo
   senza il ritardo della posa**. Fatto: nel mirino la pressione salta la posa e la tensione cresce subito. Da giudicare.
+  Poi: **"verifica che lo spawn degli scheletri avvenga in maniera del tutto simile a come avviene in minecraft"**.
+  Confronto con la Minecraft Wiki: era diverso quasi in tutto. Ha scelto la mia proposta ("procedi come hai proposto
+  tu"): copiati distanza (24-64 m, Minecraft arriva a 128), branchi fino a 4 sparsi di ±5 m, tentativi frequenti fino al
+  tetto (che resta 9), niente nascite nella luce (la lanterna in mano: a 24 m e oltre non incide quasi mai; le frecce
+  non sono più luminose), scomparsa subito oltre 64 m e a caso (2,5% al secondo) oltre 32 m dopo 30 s, di giorno nascite
+  all'ombra fitta (circa il 2% del terreno: dove restano). **Tenuti**: fuga e sprofondamento al sole (niente fuoco),
+  uscita dalla terra, tetto basso. Da giudicare.
   Poi: **la freccia nel maialino che cammina deve restare ben orientata anche quando cambia direzione**. Causa trovata
   (mia lettura): la freccia seguiva il maialino fermo e girato, ma non il corpo che le animazioni fanno ondeggiare
   (camminata, trotto, brucare). Ora la freccia segue il corpo come è disegnato. Non visto in gioco, solo nelle verifiche. Da giudicare.

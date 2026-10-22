@@ -9,8 +9,9 @@
   stroke logs include the rate and copied renderer duration.
   `scintille` bursts sparks at the start and checks they fly up, never under ground, and die within
   2 s. `combattimento` also counts turn handovers (at least one in 15 s of clicks). `scheletri`
-  checks groups of 1–3 rising 30–45 m from the player unaware, wandering near where they rose, and
-  noticing only near and in front (not behind, not at 12 m) or when struck.
+  checks packs of 1–4 rising 24–64 m from the player unaware, wandering near where they rose, and
+  noticing only near and in front (not behind, not at 12 m) or when struck; none by a light, by day
+  only in the shade (staying there); gone past 64 m at once and, alone past 32 m, by chance after 30 s.
   `clic rapido` checks that a click past 80% of a stroke restarts it in the same update, an earlier
   one is kept for 80%, and clicking on and on gives a steady, assorted flow at 144/60/20/10 Hz;
   the bar shows only after half a second held, and a shorter hold is a light blow; a press during a stroke, early or late, and held, charges to the overhead cut.

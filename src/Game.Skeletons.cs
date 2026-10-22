@@ -180,6 +180,9 @@ public sealed partial class Game
         bool here = IntroOver && !_vitals.Dead && !_player.Flying;
         (_skeletons.Guarding, _skeletons.GuardFacing, _skeletons.PlayerFacing) = (_guarding, _catHeading, _catHeading);
         int parried = _skeletons.Parries;
+        // (The lights no skeleton rises by: the lantern in the hand; the arrows no longer glow.)
+        _skeletons.Lights.Clear();
+        if (LanternShown) _skeletons.Lights.Add((new(_player.Position.X, _player.Position.Z), LanternRadius));
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
         if (_skeletons.Parries != parried && _skeletons.LastParried is { } striker)
         {

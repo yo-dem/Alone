@@ -619,7 +619,7 @@ static partial class Checks
             for (float t = 0; t < seconds; t += dt) hurt += skeletons.Update(player, here, night, dt);
             return hurt;
         }
-        // At night groups of one to three, assorted, rise round the player, 30-45 m away, unaware of it.
+        // At night packs of one to four, assorted, rise round the player, 24-64 m away (as Minecraft's), unaware of it.
         var risen = new List<(Vector2 Home, int Count)>();
         skeletons.Risen = (home, count) => risen.Add((home, count));
         var feet = new Vector2(center.X, center.Z);
@@ -628,7 +628,7 @@ static partial class Checks
         foreach (var (home, count) in risen)
         {
             float away = Vector2.Distance(home, feet);
-            Require(away is >= Skeletons.SpawnNear - 0.1f and <= Skeletons.SpawnFar + 0.1f && count is >= 1 and <= 3,
+            Require(away is >= Skeletons.SpawnNear - 0.1f and <= Skeletons.SpawnFar + 0.1f && count is >= 1 and <= Skeletons.PackMost,
                 $"un gruppo di {count} sorge a {away:0.0} m");
         }
         foreach (var g in skeletons.All.GroupBy(k => k.Home))
@@ -641,6 +641,40 @@ static partial class Checks
             float off = Vector2.Distance(new(k.Position.X, k.Position.Z), k.Home);
             Require(off < 8f + 3.5f, $"uno scheletro si allontana {off:0.0} m da dove e' sorto");
         }
+        // As Minecraft's: none rises by a light; by day only in the shade of thick boughs, and stays there.
+        skeletons.Clear(); risen.Clear();
+        skeletons.Lights.Add((feet, Skeletons.SpawnFar + 10f));
+        Run(center + new Vector3(0f, 200f, 0f), night: true, 20f, here: false);
+        Require(risen.Count == 0, $"{risen.Count} gruppi sorgono nella luce");
+        skeletons.Lights.Clear();
+        Run(center + new Vector3(0f, 200f, 0f), night: false, 60f, here: false);
+        Require(risen.All(r => skeletons.Shaded(r.Home)), "di giorno sorgono al sole");
+        Require(skeletons.All.Where(k => k.Alive).All(k => k.State is not (Skeletons.State.Fleeing or Skeletons.State.Vanishing)
+            || !skeletons.Shaded(new(k.Position.X, k.Position.Z))), "di giorno all'ombra fuggono o sprofondano");
+        int dayPacks = risen.Count;
+        // Gone as Minecraft's: past SpawnFar at once; far off and alone for long, by chance.
+        skeletons.Clear(); risen.Clear();
+        skeletons.Lights.Add((feet, Skeletons.SpawnFar + 10f)); // (no new ones meanwhile)
+        Skeletons.Skeleton Placed(float x)
+        {
+            var p = new Vector3(feet.X + x, terrain.Height(feet.X + x, feet.Y), feet.Y);
+            var k = skeletons.Summon(Skeletons.Kind.Minion, p, new Vector2(p.X, p.Z));
+            k.State = Skeletons.State.Idle; k.Aware = false;
+            return k;
+        }
+        var farOff = Placed(Skeletons.SpawnFar + 6f);
+        var alone = Placed(40f);
+        var near = Placed(-20f);
+        Run(center, night: true, 0.2f, here: false);
+        Require(farOff.State is Skeletons.State.Vanishing or Skeletons.State.Gone && alone.Alive && alone.State != Skeletons.State.Vanishing,
+            "oltre la distanza massima non sparisce subito (o sparisce chi e' piu' vicino)");
+        float lonelyFor = 0f;
+        for (; lonelyFor < 300f && alone.State is not (Skeletons.State.Vanishing or Skeletons.State.Gone); lonelyFor += dt)
+            skeletons.Update(center, false, true, dt);
+        Require(lonelyFor > 30f && lonelyFor < 300f && near.State is not (Skeletons.State.Vanishing or Skeletons.State.Gone),
+            $"lontano e solo sparisce dopo {lonelyFor:0} s (o sparisce anche quello vicino)");
+        skeletons.Lights.Clear();
+        Console.WriteLine($"        come in Minecraft: da {Skeletons.SpawnNear} a {Skeletons.SpawnFar} m, branchi fino a {Skeletons.PackMost}; mai nella luce; di giorno {dayPacks} branchi all'ombra; solo e lontano sparito dopo {lonelyFor:0} s");
         skeletons.Risen = null;
         skeletons.Clear();
         skeletons.Rising = false; // (from here on only those summoned)

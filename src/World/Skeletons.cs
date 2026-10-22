@@ -3,9 +3,11 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// The skeletons of the night (16 October 2026, the user's rules; since 20 October they rise anywhere):
-/// at night groups of one to three, of assorted kinds, rise from the ground at random round the
-/// player, <see cref="SpawnNear"/> to <see cref="SpawnFar"/> away, and wander about where they rose.
+/// The skeletons of the night (16 October 2026, the user's rules; since 20 October they rise anywhere;
+/// since 22 October as Minecraft's monsters spawn, the user's wish, <see cref="Rise"/>): in the dark
+/// (at night, or by day under thick boughs: <see cref="Shaded"/>) packs of one to four, of assorted
+/// kinds, rise from the ground at random round the player, <see cref="SpawnNear"/> to
+/// <see cref="SpawnFar"/> away, never by a light (<see cref="Lights"/>), and wander about where they rose.
 /// They do not know the player is there: one notices only when the player comes within
 /// <see cref="NoticeRange"/> in front of it (<see cref="NoticeCone"/>), or strikes it, and then calls
 /// its group. Aware, it follows (it sees within <see cref="SightRange"/>) and hurts on contact until one
@@ -27,7 +29,16 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
     public const float SightRange = 20f, LoseRange = 50f;
     public const float NoticeRange = 9f, NoticeCone = 1.05f; // (metres; radians either side of where it faces: about 60°)
-    public const float SpawnNear = 30f, SpawnFar = 45f;
+    // Spawning as Minecraft's (22 October 2026, "verifica che lo spawn degli scheletri avvenga in maniera
+    // del tutto simile a come avviene in minecraft", then the plan the user chose): never within
+    // SpawnNear of the player (Minecraft's 24 blocks), at most SpawnFar (Minecraft's 128 is past our
+    // sight); a try every SpawnEvery (Minecraft tries each tick: the cap fills at once) up to MostAlive
+    // (Minecraft's 70 for all monsters: ours stays low, one fights at a time); packs of up to PackMost,
+    // each spread up to PackSpread from the pack's centre (Minecraft's ±5 blocks, a triangular spread).
+    // Until then: 30–45 m, a group of one to three every 9 s from 8 s after nightfall, close together.
+    public const float SpawnNear = 24f, SpawnFar = 64f;
+    public const int PackMost = 4;
+    private const float PackSpread = 5f;
     private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5.5 with a tool, 7.5 empty-handed)
     public const float TouchRange = 0.8f, TouchInterval = 1.25f;
     public const float RecoilDistance = 2.4f, RecoilSeconds = 0.5f, RecoilHeight = 0.65f;
@@ -40,9 +51,18 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public const float RiseSeconds = 1.6f, StaggerSeconds = 0.65f, DeathSeconds = 4.5f, SinkSeconds = 1.3f, SinkDepth = 1.6f;
     private const float Body = 0.35f;                    // (its radius, against trees, walls and the others)
     private const float WanderRadius = 8f;               // (metres round where it rose that it wanders, unaware)
-    private const float FirstWait = 8f, SpawnEvery = 9f; // (seconds after nightfall before the first group; between groups)
+    private const float SpawnEvery = 0.5f;               // (seconds between tries)
     private const float GroupsApart = 14f;               // (metres between where two groups rise)
-    private const float FadeAway = 90f;                  // (metres: an unaware one farther off sinks away)
+    // Despawning as Minecraft's: past SpawnFar of the player, at once (Minecraft's 128 blocks); farther
+    // than LonelyFar (32 blocks) for more than LonelySeconds (30 s; the count starts again when the
+    // player comes near or strikes it), one chance in LonelyChance each twentieth of a second (a tick).
+    // They sink into the ground (Vanishing). Until then: only unaware ones farther than 90 m.
+    private const float LonelyFar = 32f, LonelySeconds = 30f, LonelyChance = 800f;
+    // The dark by day (Minecraft's monsters spawn wherever the light is low, dense woods too): at least
+    // ShadeTrees trees that cast a shadow within ShadeRadius. In the sun they flee to where they rose,
+    // to sink there; one that rose in the shade stays there.
+    private const float ShadeRadius = 6f;
+    private const int ShadeTrees = 7;
     private const int MostAlive = 9, MostNear = 6;       // (at most, all groups together; within LoseRange of the player)
     // Turns: after each of its blows the attacker may give way (TurnChance, always after TurnStrokes
     // blows, and when knocked down) to one waiting within TurnReach; it waits TurnRest before its next turn.
@@ -113,12 +133,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         /// <summary>How many times it has broken off the fight to hide and mend.</summary>
         public int Escapes;
         internal int Group, Id, Steps;
+        internal float Lonely;        // (seconds farther than LonelyFar from the player, unstruck)
+        internal bool InDark;         // (at night, or in the shade by day: this step)
         public bool Alive => State is not (State.Dying or State.Gone);
     }
 
     private readonly List<Skeleton> _all = new();
     private readonly List<TreeInstance> _near = new();
-    private float _dark, _look, _clock;
+    private float _look, _clock;
     private int _groups, _serial;
     private Skeleton? _attacker;
     private float _touchRest;
@@ -143,6 +165,27 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public Action<Vector2, int>? Risen { get; set; }
     /// <summary>Whether groups rise at night (off: only those summoned; for checks).</summary>
     public bool Rising { get; set; } = true;
+    /// <summary>The lights about (where, and how far they reach): none rises within one (Minecraft's block light 0). The game fills it.</summary>
+    public List<(Vector2 At, float Reach)> Lights { get; } = new();
+
+    /// <summary>Whether a point is in the shade of thick boughs, dark enough by day for them.</summary>
+    public bool Shaded(Vector2 at)
+    {
+        _shade.Clear();
+        trees.Near(new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y), ShadeRadius + 3f, _shade); // (Near measures in 3D: margin for the slopes)
+        int boughs = 0;
+        foreach (var tree in _shade)
+            if (Vector2.DistanceSquared(new(tree.Position.X, tree.Position.Z), at) < ShadeRadius * ShadeRadius && Rendering.TreeModels.CastsShadow(tree.Variant) && ++boughs >= ShadeTrees) return true;
+        return false;
+    }
+    private readonly List<TreeInstance> _shade = new();
+
+    // Where a skeleton of a pack may rise: dry, not too near the player, by no light, in the dark.
+    private bool CanRise(Vector2 at, Vector2 player, bool night) =>
+        terrain.Height(at.X, at.Y) >= TerrainField.WaterLevel + 0.3f
+        && Vector2.Distance(at, player) >= SpawnNear
+        && !Lights.Any(l => Vector2.DistanceSquared(l.At, at) < l.Reach * l.Reach)
+        && (night || Shaded(at));
     /// <summary>Temple walls/columns they cannot walk through, if any.</summary>
     public Structures? Architecture { get; set; }
 
@@ -157,35 +200,37 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         var to = new Vector2(player.X, player.Z);
         PlayerShove = Vector2.Zero;
         _clock += dt;
-        _dark = night ? _dark + dt : 0f;
+        // (By day those in the shade are as at night.)
+        foreach (var k in _all) k.InDark = night || k.Alive && Shaded(new(k.Position.X, k.Position.Z));
+        bool dark = night || _all.Any(k => k.InDark);
         _touchRest = MathF.Max(0f, _touchRest - dt);
-        if (!night || !playerHere || _attacker is { } current && (!current.Alive
+        if (!dark || !playerHere || _attacker is { } current && (!current.Alive || !current.InDark
             || current.State is not (State.Chasing or State.Attacking or State.Staggered or State.KnockedDown or State.GettingUp or State.Guarding or State.Dodging)
             || Vector2.Distance(new(current.Position.X, current.Position.Z), to) > LoseRange)) ReleaseTurn();
-        if (_attacker is null && night && playerHere)
+        if (_attacker is null && dark && playerHere)
             // (The nearest that has not just given way; one that has, if nobody else is there.)
         {
-            _attacker = _all.Where(s => s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
+            _attacker = _all.Where(s => s.State == State.Chasing && s.InDark && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
                 .OrderBy(s => s.TurnWait > 0f).ThenBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
             // (Already at the player, it strikes; from farther it may come round first.)
             if (_attacker is { } next && Vector2.Distance(new(next.Position.X, next.Position.Z), to) > 2f * TouchRange) MayFlank(next);
         }
         // Too long on guard: one of those waiting goes round behind.
-        _guardTime = Guarding && night && playerHere ? _guardTime + dt : 0f;
+        _guardTime = Guarding && dark && playerHere ? _guardTime + dt : 0f;
         if (_flanker is { } flank && (_guardTime < GuardPatience || flank == _attacker
             || flank.State is not (State.Chasing or State.Attacking))) _flanker = null;
         if (_flanker is null && _guardTime >= GuardPatience)
             _flanker = _all.Where(s => s != _attacker && s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < TurnReach)
                 .OrderBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
-        // Now and then a group rises somewhere round the player (not before the trees round the
-        // player are there: they would rise inside trunks).
-        if (Rising && night && _dark >= FirstWait && (_look -= dt) <= 0f && trees.Ready)
+        // Often a pack tries to rise somewhere round the player (not before the trees round the
+        // player are there: they would rise inside trunks), by night anywhere, by day in the shade.
+        if (Rising && (_look -= dt) <= 0f && trees.Ready)
         {
             _look = SpawnEvery;
             int before = _all.Count;
             if (_all.Count(k => k.Alive) < MostAlive
                 && _all.Count(k => k.Alive && Vector2.Distance(new(k.Position.X, k.Position.Z), to) < LoseRange) < MostNear
-                && Rise(to)) Risen?.Invoke(_all[^1].Home, _all.Count - before);
+                && Rise(to, night)) Risen?.Invoke(_all[^1].Home, _all.Count - before);
         }
         foreach (var s in _all)
         {
@@ -198,10 +243,18 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             var at = new Vector2(s.Position.X, s.Position.Z);
             float distance = Vector2.Distance(at, to);
             bool sees = playerHere && distance < SightRange;
+            // Gone as Minecraft's monsters go: at once past SpawnFar, by chance when long alone.
+            s.Lonely = distance > LonelyFar ? s.Lonely + dt : 0f;
+            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising)
+                && (distance > SpawnFar || s.Lonely > LonelySeconds && Hash(s.Id, 900_000 + (int)(_clock * 20f)) < 1f - MathF.Pow(1f - 1f / LonelyChance, 20f * dt)))
+            {
+                Enter(s, State.Vanishing);
+                continue;
+            }
             bool notices = s.Aware ? sees : Notices(s, to, distance, playerHere);
             // The sun: back to the middle of the wood, running, to sink there.
             s.ReactWait = MathF.Max(0f, s.ReactWait - dt);
-            if (!night && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising or State.Hiding or State.Guarding or State.Dodging)
+            if (!s.InDark && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising or State.Hiding or State.Guarding or State.Dodging)
                 Enter(s, State.Fleeing);
             switch (s.State)
             {
@@ -214,9 +267,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     break;
                 case State.Idle:
                     // Unaware, they wander about where they rose: walk somewhere near, stand a while
-                    // looking round, walk on. Far off, they sink away (others rise nearer).
+                    // looking round, walk on.
                     if (notices) { Alert(s); break; }
-                    if (Rising && distance > FadeAway) { Enter(s, State.Vanishing); break; }
                     if (s.Linger > 0f)
                     {
                         s.Linger -= dt;
@@ -230,7 +282,6 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                 case State.Returning:
                     // (Back to where it rose, unaware again, and about there.)
                     if (notices) { Alert(s); break; }
-                    if (Rising && distance > FadeAway) { Enter(s, State.Vanishing); break; }
                     if (Vector2.Distance(at, s.Home) < 1.5f) { Enter(s, State.Idle); Linger(s); }
                     else Steer(s, s.Home, WalkSpeed * s.Pace, dt);
                     break;
@@ -302,7 +353,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     if (s.StateTime >= FallSeconds - s.FallFrom + DownSeconds) Enter(s, State.GettingUp);
                     break;
                 case State.GettingUp:
-                    if (s.StateTime >= GetUpSeconds && !(night && MayHide(s, to))) Enter(s, night ? State.Chasing : State.Fleeing);
+                    if (s.StateTime >= GetUpSeconds && !(s.InDark && MayHide(s, to))) Enter(s, s.InDark ? State.Chasing : State.Fleeing);
                     break;
                 case State.Hiding:
                     // Off to its hiding place, there to mend facing the player's way; back to the fight
@@ -319,7 +370,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     break;
                 case State.Fleeing:
                     if (s.RecoilLeft > 0f) break;
-                    if (Vector2.Distance(at, s.Home) < 1.5f) Enter(s, State.Vanishing);
+                    // (In the shade again, by day, it stays there, as Minecraft's skeletons; else it sinks where it rose.)
+                    if (s.InDark && !night) { Enter(s, State.Idle); Linger(s); }
+                    else if (Vector2.Distance(at, s.Home) < 1.5f) Enter(s, State.Vanishing);
                     else Steer(s, s.Home, FleeSpeed * s.Pace, dt);
                     break;
                 case State.Vanishing:
@@ -718,7 +771,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         {
             struck.Health -= damage * BlockedShare;
             struck.Blocks++;
-            struck.SinceHit = 0f;
+            struck.SinceHit = struck.Lonely = 0f;
             var pushed = -toPlayer;
             struck.RecoilDirection = pushed.LengthSquared() > 1e-6f ? Vector2.Normalize(pushed) : ahead;
             bool breaks = power >= SwordSwing.HeavyAt;
@@ -730,7 +783,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         }
         struck.Health -= damage;
         struck.Hits++;
-        struck.SinceHit = 0f;
+        struck.SinceHit = struck.Lonely = 0f;
         power = Math.Clamp(power, 0f, 1f);
         bool heavy = power >= SwordSwing.HeavyAt;
         float fallFrom = struck.State is State.KnockedDown or State.GettingUp ? struck.FallPose : 0f;
@@ -805,27 +858,29 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     /// <summary>All of them gone at once (a new game, the player waking up far away).</summary>
     public void Clear() { _all.Clear(); _attacker = _flanker = null; _touchRest = _guardTime = 0f; LastStruck = LastParried = null; }
 
-    // A group rises somewhere round the player: one to three, of assorted kinds, each at its own
-    // pace, facing anywhere, on dry ground away from the other groups. Whether one rose.
-    private bool Rise(Vector2 player)
+    // A pack rises somewhere round the player, as Minecraft's: a centre SpawnNear to SpawnFar away,
+    // one to PackMost of assorted kinds each up to PackSpread from it (a triangular spread), each
+    // where it may rise (CanRise: dry, by no light, in the dark), at its own pace, facing anywhere,
+    // away from the other packs. Whether one rose.
+    private bool Rise(Vector2 player, bool night)
     {
         int group = ++_groups;
         for (int k = 0; k < 12; k++)
         {
             float a = Hash(group, k) * MathF.Tau, r = float.Lerp(SpawnNear, SpawnFar, Hash(group, k + 50));
             var home = player + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
-            if (terrain.Height(home.X, home.Y) < TerrainField.WaterLevel + 0.3f) continue;
+            if (!CanRise(home, player, night)) continue;
             if (_all.Any(o => o.Alive && Vector2.Distance(o.Home, home) < GroupsApart)) continue;
-            int many = Math.Min(1 + (int)(Hash(group, 200) * 2.999f), MostAlive - _all.Count(o => o.Alive));
+            int many = Math.Min(1 + (int)(Hash(group, 200) * (PackMost - 0.001f)), MostAlive - _all.Count(o => o.Alive)), risen = 0;
             for (int i = 0; i < many; i++)
             {
-                float around = Hash(group, 300 + i) * MathF.Tau;
-                var at = home + (i == 0 ? Vector2.Zero : new Vector2(MathF.Cos(around), MathF.Sin(around)) * Apart * 1.3f);
-                if (terrain.Height(at.X, at.Y) < TerrainField.WaterLevel + 0.3f) at = home;
+                var at = home + (i == 0 ? Vector2.Zero
+                    : new Vector2(Hash(group, 300 + i) - Hash(group, 320 + i), Hash(group, 340 + i) - Hash(group, 360 + i)) * PackSpread);
+                if (i > 0 && (!CanRise(at, player, night) || _all.Any(o => o.Group == group && Vector2.Distance(new(o.Position.X, o.Position.Z), at) < Apart))) continue;
                 var p = new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y);
                 trees.ResolveCollision(ref p, Body);
                 p.Y = ground.Height(p.X, p.Z, terrain.Height(p.X, p.Z) + 2f);
-                // (Assorted: the kinds in turn from one picked at random, so a group never has two of one kind.)
+                // (Assorted: the kinds in turn from one picked at random, so a pack has two of one kind only when four.)
                 var kind = (Kind)(((int)(Hash(group, 400) * 4f) + i) % 4);
                 var s = new Skeleton
                 {
@@ -833,8 +888,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     Id = ++_serial, Wander = at, Aware = false, Pace = float.Lerp(PaceLeast, PaceMost, Hash(group, 510 + i)),
                 };
                 _all.Add(s);
+                risen++;
             }
-            return many > 0;
+            return risen > 0;
         }
         return false;
     }

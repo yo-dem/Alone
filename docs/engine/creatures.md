@@ -109,15 +109,30 @@ while down), `HideHealRate` 1.2 standing hidden; the bar over them shows it. The
 flee at 3.9 to 13.4 m and come back after 6.3 s. With the global turn the others go on attacking
 meanwhile.
 
-Spawning (20 October 2026; the woods are no longer where they rise): from 8 s after nightfall, every
-`SpawnEvery` 9 s once trees are ready, a group of 1–3 assorted kinds rises at a random spot
-`SpawnNear` 30 – `SpawnFar` 45 m from the player, on dry ground, 14 m from other groups' homes,
-while fewer than nine live and fewer than six are within 50 m. Each faces a random way and is
+Spawning (20 October 2026, the woods no longer where they rise; since 22 October as Minecraft's
+monsters spawn, the user's wish and the plan they chose, `Skeletons.Rise`): every `SpawnEvery` 0.5 s
+once trees are ready (Minecraft tries each tick), while fewer than nine live and fewer than six are
+within 50 m (Minecraft's cap is 70 monsters of all kinds: ours stays low, one fights at a time), a
+pack of 1 to `PackMost` 4 assorted kinds tries to rise round a centre `SpawnNear` 24 – `SpawnFar`
+64 m from the player (Minecraft: never within 24 blocks, up to 128, past our sight), 14 m from other
+packs' homes, each member up to `PackSpread` 5 m from the centre (triangular, as Minecraft's ±5
+blocks) where it may rise (`CanRise`: dry, at least 24 m from the player, outside every one of
+`Skeletons.Lights`, the game's lantern in the hand over `LanternRadius` 12 m, as Minecraft's block
+light 0; and in the dark). The dark is the night, or by day the shade of thick boughs (`Shaded`: at
+least `ShadeTrees` 7 trees that cast a shadow within `ShadeRadius` 6 m, about 2% of the ground round
+the start: Minecraft's monsters spawn in dense woods by day too); `Skeleton.InDark` is worked out each
+step, and only those in the dark fight: in the sun they flee to where they rose and sink, but one that
+reaches the shade by day stays there (Minecraft's skeletons seek shade; burning was not copied).
+Gone as Minecraft's (`Rising` on): past `SpawnFar` at once; farther than `LonelyFar` 32 m for more
+than `LonelySeconds` 30 s (`Lonely`, cleared when struck) one chance in `LonelyChance` 800 a
+twentieth of a second (2.5% a second; the check saw one go after 91 s); they sink (`Vanishing`).
+Until then: from 8 s after nightfall a group of 1–3 every 9 s at 30–45 m, close together, and only
+unaware ones past 90 m sank away. Each faces a random way and is
 unaware (`Aware` false): it wanders within 8 m of where it rose, walking to a point and lingering
 1.5–5 s while slowly turning. It notices the player only within `NoticeRange` 9 m and
 `NoticeCone` ±60° of its facing, or when struck; then it alerts its group (within 20 m) and, aware,
 sees omnidirectionally to 20 m as before. Losing the player past 50 m makes it unaware again and it
-walks back to its home; unaware ones farther than 90 m sink away. `Summon` (checks,
+walks back to its home. `Summon` (checks,
 combat start) still makes aware ones. Rise 1.6 s, dawn return 5 m/s then sink. Pace 0.8–1.2, chase
 4.5 m/s, wander 1 m/s; dry ground, tree/architecture collision and separation remain. Death lasts 4.5 s, sinking over the final 1.3 s. Pooled models, hand attachments,
 glowing eyes, pale bones and the 9 m green-white light are retained.
