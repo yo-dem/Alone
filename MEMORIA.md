@@ -231,6 +231,9 @@ non si ricava dal codice.
   pressione: scelta mia, così appena in posa la freccia cade ai piedi); gluteo più in alto; la freccia tesa almeno al
   20% curva in volo fino a 1,6 rad/s verso il petto dello scheletro o il corpo del maialino entro 9° (numeri miei). Non
   visto in gioco, solo nelle verifiche. Da giudicare.
+  Giudizio: **aiuto "troppo forte"**: **più discreto e non sempre attivo, "lasciamo ai giocatori l'idea di essere
+  bravi"**. Fatto (numeri miei): solo tiri tesi almeno a metà, una freccia su due circa, corregge solo chi passerebbe
+  entro 60 cm dal bersaglio, curva al massimo 0,6 rad/s. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

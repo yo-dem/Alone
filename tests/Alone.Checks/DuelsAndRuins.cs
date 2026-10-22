@@ -509,16 +509,21 @@ static partial class Checks
         for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         Require(arrows.Hits.Count == 1 && arrows.Hits[0].Blocked && guard.Health == Skeletons.Health - Skeletons.BlockedShare, "la parata non dimezza la freccia");
         skeletons.Clear();
-        // The aid: drawn enough, an arrow aimed a metre aside a skeleton 15 m off is drawn into it; without it, it misses.
-        foreach (float power in new[] { 0f, 1f })
+        // The aid, when it comes: an arrow aimed half a metre aside a skeleton 15 m off is drawn into it;
+        // without it, it misses; aimed a metre and a half aside, never.
+        foreach (var (aided, aside, hits) in new[] { (false, 0.55f, false), (true, 0.55f, true), (true, 1.5f, false) })
         {
-            var aside = Target(0f);
+            var foe = Target(0f);
             arrows = new Arrows();
-            arrows.Loose(bowAt, Arrows.Aim(bowAt, aside.Position + new Vector3(0f, 1.5f, 1.2f), BowDraw.FastestArrow), 1f, power);
+            arrows.Loose(bowAt, Arrows.Aim(bowAt, foe.Position + new Vector3(0f, 1.3f, aside), BowDraw.FastestArrow), 1f, 1f, aided);
             for (int i = 0; i < 120 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
-            Require((arrows.Hits.Count == 1) == (power > 0f), power > 0f ? "l'aiuto alla mira non porta la freccia sullo scheletro" : "senza aiuto la freccia a un metro colpisce lo stesso");
+            Require((arrows.Hits.Count == 1) == hits, $"aiuto alla mira {(aided ? "attivo" : "spento")} a {aside} m: {(arrows.Hits.Count == 1 ? "colpisce" : "manca")}");
             skeletons.Clear();
         }
+        // It comes for about one shot in two drawn at least halfway, never for a weak one.
+        int aidedShots = Enumerable.Range(1, 100).Count(id => Arrows.Aids(id, 1f));
+        Require(aidedShots > 35 && aidedShots < 65 && !Enumerable.Range(1, 100).Any(id => Arrows.Aids(id, 0.4f)),
+            $"l'aiuto alla mira arriva in {aidedShots} tiri pieni su 100, o anche ai deboli");
         // Into the ground it sticks, and stays; passing by, it comes back to the quiver.
         var down = new Vector3(spawn.X + 8f, terrain.Height(spawn.X + 8f, spawn.Y), spawn.Y);
         arrows = new Arrows();
@@ -624,13 +629,13 @@ static partial class Checks
                 "la freccia non resta conficcata nel maialino");
             fledFar = Vector2.Distance(new(now!.Value.Position.X, now.Value.Position.Z), start);
             Require(fledFar > 8f, $"il maialino colpito scappa solo {fledFar:0.0} m");
-            // The aid draws a full shot aimed a metre beside a pig into it.
+            // The aid draws a full shot aimed half a metre beside a pig into it.
             var other = pigs.All.FirstOrDefault(q => q.Id != target.Id);
             Require(other.Id != 0, "un solo maialino nel branco per la prova dell'aiuto");
             {
-                var beside = other.Position + new Vector3(0f, 0.45f * other.Scale, 1f);
+                var beside = other.Position + new Vector3(0f, 0.8f * other.Scale, 0.3f + 0.625f * other.Scale);
                 arrows = new Arrows();
-                arrows.Loose(beside - Vector3.UnitX * 8f, Vector3.UnitX * BowDraw.FastestArrow, 1f, 1f);
+                arrows.Loose(beside - Vector3.UnitX * 8f, Vector3.UnitX * BowDraw.FastestArrow, 1f, 1f, true);
                 for (int i = 0; i < 60 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
                 Require(arrows.PigsStruck == 1, "l'aiuto alla mira non porta la freccia sul maialino");
             }
@@ -656,7 +661,7 @@ static partial class Checks
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira entro 9 gradi; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

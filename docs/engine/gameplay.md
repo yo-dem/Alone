@@ -162,11 +162,13 @@ at most; the cross shows it), straight along the line to it (`Arrows.Aim`): grav
 only bring it down from there, so it is never seen over the cross (22 October 2026: "non devo mai
 vedere la freccia salire oltre la croce. Al più scende"); far off the player aims higher. Until then
 it was lifted by what a full-draw arrow needed to come down on the cross (flown by `DropAt`, at most
-12°), and rose over it. The aid to the aim (the same day: "quasi assistita"): an arrow loosed at
-least `AssistLeast` 0.2 drawn turns in flight, at `AssistTurn` 1.6 rad/s at most, toward the mark
-nearest its way within `AssistCone` 9° and `AssistNear` 1 to `AssistReach` 40 m
-(`Skeletons.ArrowMarks`, the chest; `Pigs.ArrowMarks`, the body's middle), so a near miss strikes and
-the fall is made good. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
+12°), and rose over it. The aid to the aim (the same day: "quasi assistita", then "troppo forte... più discreto... che non si
+attivi sempre, lasciamo ai giocatori l'idea di essere bravi"; at first every arrow a fifth drawn,
+1.6 rad/s within 9°): an arrow loosed at least `AssistLeast` 0.5 drawn is aided one time in two
+(`AssistChance`, `Arrows.Aids` hashing its number; 39 of the first 100), and then turns in flight,
+at `AssistTurn` 0.6 rad/s at most, toward the mark its line would miss by no more than `AssistMiss`
+0.6 m, `AssistNear` 1 to `AssistReach` 40 m ahead (`Skeletons.ArrowMarks`, the chest;
+`Pigs.ArrowMarks`, the body's middle): only near misses strike. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
 draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)

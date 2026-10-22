@@ -25,17 +25,18 @@ public sealed class Arrows
     public const float GatherAfter = 1f; // (seconds stuck before it can be gathered: one dropped at the feet is seen there first)
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
     private const float Sink = 0.12f;  // (how far the point goes into what it strikes)
-    private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering; public int Id;
+    private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering, Aided; public int Id;
         public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame: Pigs.ArrowSpot)
     private int _serial;
     private readonly List<Arrow> _arrows = new();
     // The aid to the aim (the user's wish, 22 October 2026: "un meccanismo di aiuto alla mira che
     // permette alla freccia di conficcarsi meglio... su un maialino o su uno scheletro, in maniera quasi
-    // assistita"): an arrow loosed at least AssistLeast drawn turns, at AssistTurn radians a second at
-    // most, toward the skeleton's chest or the pig's middle nearest its way, if within AssistCone of
-    // it, AssistNear to AssistReach metres off: a near miss strikes, and the fall is made good on the way.
-    private const float AssistLeast = 0.2f, AssistTurn = 1.6f, AssistNear = 1f, AssistReach = 40f;
-    private static readonly float AssistCone = MathF.Cos(9f * MathF.PI / 180f);
+    // assistita"), discreet and not always ("troppo forte... lasciamo ai giocatori l'idea di essere
+    // bravi": at first 1.6 rad/s within 9 degrees, every arrow drawn a fifth): an arrow loosed at least
+    // AssistLeast drawn is aided one time in two (AssistChance, by its number), and then turns, at
+    // AssistTurn radians a second at most, toward the skeleton's chest or the pig's middle it would miss
+    // by no more than AssistMiss (its line passing that near), AssistNear to AssistReach metres ahead.
+    private const float AssistLeast = 0.5f, AssistChance = 0.5f, AssistTurn = 0.6f, AssistMiss = 0.6f, AssistNear = 1f, AssistReach = 40f;
     private readonly List<Vector3> _marks = new();
 
     public int Count => _arrows.Count;
@@ -50,11 +51,14 @@ public sealed class Arrows
     public List<(Skeletons.Skeleton Struck, Vector3 At, bool Blocked)> Hits { get; } = new();
 
     /// <summary>An arrow loosed from <paramref name="from"/> with <paramref name="velocity"/>; it harms <paramref name="damage"/>, knocking down at full <paramref name="power"/>.</summary>
-    public bool Loose(Vector3 from, Vector3 velocity, float damage, float power)
+    public bool Loose(Vector3 from, Vector3 velocity, float damage, float power, bool? aided = null)
     {
         if (velocity.LengthSquared() < 1e-4f || Quiver <= 0) return false;
         Quiver--;
         _arrows.Add(new Arrow { Position = from, Velocity = velocity, Direction = Vector3.Normalize(velocity), Damage = damage, Power = power, Id = ++_serial });
+        var loosed = _arrows[^1];
+        loosed.Aided = aided ?? Aids(loosed.Id, power);
+        _arrows[^1] = loosed;
         return true;
     }
 
@@ -75,24 +79,35 @@ public sealed class Arrows
     /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 40 m at most, 15 loosed level; a click under a metre).</summary>
     public const float Drag = 0.04f;
 
-    // The velocity turned toward the mark nearest its way (in the cone), as much as dt allows.
+    /// <summary>Whether arrow number <paramref name="id"/>, loosed <paramref name="power"/> drawn, is aided (by a hash of its number).</summary>
+    public static bool Aids(int id, float power)
+    {
+        unchecked
+        {
+            uint h = (uint)id * 2654435761u;
+            h = (h ^ (h >> 15)) * 2246822519u;
+            return power >= AssistLeast && ((h ^ (h >> 13)) & 0xFFFF) / 65536f < AssistChance;
+        }
+    }
+
+    // The velocity turned toward the mark its line passes nearest (within AssistMiss), as much as dt allows.
     private Vector3 Assisted(Vector3 at, Vector3 velocity, float dt)
     {
         float speed = velocity.Length();
         if (speed < 1e-3f) return velocity;
         var way = velocity / speed;
         Vector3? best = null;
-        float bestCos = AssistCone;
+        float nearest = AssistMiss;
         foreach (var mark in _marks)
         {
             var to = mark - at;
-            float d = to.Length();
-            if (d < AssistNear || d > AssistReach) continue;
-            float cos = Vector3.Dot(way, to / d);
-            if (cos > bestCos) (best, bestCos) = (to / d, cos);
+            float ahead = Vector3.Dot(to, way), d = to.Length();
+            if (ahead <= 0f || d < AssistNear || d > AssistReach) continue;
+            float miss = (to - way * ahead).Length();
+            if (miss < nearest) (best, nearest) = (to / d, miss);
         }
         if (best is not { } toward) return velocity;
-        float angle = MathF.Acos(Math.Clamp(bestCos, -1f, 1f));
+        float angle = MathF.Acos(Math.Clamp(Vector3.Dot(way, toward), -1f, 1f));
         if (angle < 1e-4f) return velocity;
         float turn = MathF.Min(angle, AssistTurn * dt);
         var turned = (way * MathF.Sin(angle - turn) + toward * MathF.Sin(turn)) / MathF.Sin(angle);
@@ -134,7 +149,7 @@ public sealed class Arrows
                 continue;
             }
             if (a.Stuck) { _arrows[i] = a; continue; }
-            if (!a.Spent && a.Power >= AssistLeast)
+            if (!a.Spent && a.Aided)
             {
                 if (_marks.Count == 0) { skeletons?.ArrowMarks(_marks); pigs?.ArrowMarks(_marks); }
                 a.Velocity = Assisted(a.Position, a.Velocity, dt);
