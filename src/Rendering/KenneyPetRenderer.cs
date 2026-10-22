@@ -285,8 +285,8 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     /// Any animal of this model: its feet, heading and size, how much it walks, runs and eats
     /// (0..1 each) and how far through a stride and through the eat clip it is (0..1 each).
     /// </summary>
-    public void DrawAt(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip) =>
-        DrawParts(shader, feet, heading, scale, walk, run, stride, eat, eatClip, own: false);
+    public void DrawAt(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip, float tilt = 0f, float hop = 0f) =>
+        DrawParts(shader, feet, heading, scale, walk, run, stride, eat, eatClip, own: false, tilt, hop);
 
     /// <summary>The shader to hand to <see cref="DrawAt"/> for the shadow map, bound and set.</summary>
     public Shader BeginShadow(Matrix4x4 lightViewProjection)
@@ -297,11 +297,17 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     }
 
     // (own: the playable cat, with its hops and gestures over the clips.)
-    private void DrawParts(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip, bool own)
+    // (tilt, hop: a pig bucking, Pig.Tilt about its front feet, Pigs.BuckPivot, and Pig.Hop.)
+    private void DrawParts(Shader shader, Vector3 feet, float heading, float scale, float walk, float run, float stride, float eat, float eatClip, bool own, float tilt = 0f, float hop = 0f)
     {
         if (_world.Length != _nodes.Length) _world = new Matrix4x4[_nodes.Length];
         var world = _world;
-        var body = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet);
+        var body = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(MathF.PI / 2f - heading) * Matrix4x4.CreateTranslation(feet + new Vector3(0f, hop, 0f));
+        if (tilt != 0f)
+        {
+            var pivot = new Vector3(0f, World.Pigs.BuckPivot.Y, World.Pigs.BuckPivot.X);
+            body = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationX(tilt) * Matrix4x4.CreateTranslation(pivot) * body;
+        }
         float gesture = 0f, gestureClip = 0f;
         if (own && _gesture is not null)
         {

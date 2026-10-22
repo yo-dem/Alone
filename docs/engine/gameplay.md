@@ -149,15 +149,19 @@ key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flyin
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
 left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
 the arrow flies at `FastestArrow` 42 m/s × the draw^1.5, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, a full draw is seen to fly fast: the user's wishes; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
-full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). The
+full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). Let go
+before `PoseSeconds` 0.55 s (the drawing's clip), the arrow waits for the pose and goes then, with
+the draw it had when let go (22 October 2026: "se clicco un istante... prima si deve mettere in posa
+da tiro"; it went at once). The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
-0.55 s), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
+`PoseSeconds`), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
 (in 0.6 s), upper body only so the legs walk. The arrow aims at the point the middle of the screen
 meets (`BowAimPoint`: the ground or a skeleton along the view, from abreast of the character, 90 m
-at most; the cross shows it), along the line to it, lifted by what a full-draw arrow needs to come
-down there (`Arrows.Aim` flies it, `DropAt`, and halves the lift 16 times), at most `MostLift` 12°:
-a full shot lands there, a weaker one on the same rise falls short, and past the reach all fall
-short. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
+at most; the cross shows it), straight along the line to it (`Arrows.Aim`): gravity and the air
+only bring it down from there, so it is never seen over the cross (22 October 2026: "non devo mai
+vedere la freccia salire oltre la croce. Al più scende"); far off the player aims higher. Until then
+it was lifted by what a full-draw arrow needed to come down on the cross (flown by `DropAt`, at most
+12°), and rose over it. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
 draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)
@@ -173,11 +177,18 @@ bow's box (red at 0; empty, the bow does not draw); an arrow stuck stays until t
 after `GatherAfter` 1 s stuck, within `GatherReach` 2 m (and `GatherHeight` 2.5 m up or down), then flies to the chest, ever
 faster from `GatherSpeed` 9 m/s, and back into the quiver, as the cubes of broken blocks once
 did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one that strikes a
-pig (`Pigs.Shot`: its body a capsule along its heading, `BodyHalf` 0.3, `BodyRadius` 0.42, `BodyHigh`
-0.45 × its size, guessed from the model, not measured on it) sticks in it, kept in the pig's frame
-(`Arrow.Pig`, `OnPig`, `PigWay`) and carried as it bolts, until gathered (back to the quiver if the
+pig (`Pigs.Shot`: its body the model's rounded cube, `BodySide`, `BodyBack`, `BodyFront`, `BodyLow`,
+`BodyTop` × its size, measured on `animal-pig.glb`; a first guessed capsule was thinner and lower)
+sticks in it at a set place by the part struck (`Pigs.ArrowSpot`, 22 October 2026, against "strani
+infilzamenti"): from behind the outer rump on that side (`Rump`), on the body the flank on that side
+(`Flank`), in the face or on top the back (`Back`), its point `ArrowDepth` 0.25 × size in
+(`Arrows.HalfLength`, set by the game from the model); kept in the pig's frame (`Arrow.Pig`, `OnPig`,
+`PigWay`, through `Pigs.OnBody`) and carried as it bolts, until gathered (back to the quiver if the
 herd is forgotten); the pig trots `BoltFar` 14 to 20 m away along the shot (`BoltSeconds` 9 at most;
-from the player's feet only 3 to 5 m); one still
+from the player's feet only 3 to 5 m), bucking ("fallo imbizzarrire un po'"): `BuckSeconds` of four
+hops, `BuckHop` 0.35 × size high with the nose up `BuckRear` 0.3 rad, each followed by a kick, nose
+down `BuckKick` 0.45 rad about the front feet (`BuckPivot`, `Pig.Tilt`, `Pig.Hop`, drawn by
+`KenneyPetRenderer.DrawAt`), swerving `BuckSwerve` 0.7 rad one way and the other; one still
 flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
 Not saved. Stuck, they glow so as to be found (they were dots in the grass): a ribbon along the
 shaft, a wisp of light rising `ArrowWisp` 0.8 m from the tail, breathing (`ArrowRestGlow` 0.55 ±

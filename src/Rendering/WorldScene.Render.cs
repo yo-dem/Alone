@@ -170,7 +170,7 @@ public sealed partial class WorldScene
                 var herdShadow = model.BeginShadow(ShadowMap.LightViewProjection);
                 foreach (var pig in herds.All)
                     if (Vector3.DistanceSquared(pig.Position, shadowCenter) < ShadowMap.Radius * ShadowMap.Radius)
-                        model.DrawAt(herdShadow, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
+                        model.DrawAt(herdShadow, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip, pig.Tilt, pig.Hop);
             }
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
@@ -248,7 +248,7 @@ public sealed partial class WorldScene
         ObjectShader.Set("uSnowless", 0f);
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
-            model.DrawAt(ObjectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip);
+            model.DrawAt(ObjectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip, pig.Tilt, pig.Hop);
         if (frame.Actors is { } actors)
         {
             ObjectShader.Use();

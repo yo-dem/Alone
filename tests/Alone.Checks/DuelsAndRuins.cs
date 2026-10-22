@@ -428,6 +428,8 @@ static partial class Checks
         bow.Update(0.5f, true, true);
         Near(bow.Tension, 0.51f, 0.011f, "tensione non proporzionale");
         bow.Update(0.01f, false, true);
+        Require(!bow.Loosed && bow.Drawing, "lasciato prima della posa scocca subito");
+        bow.Update(BowDraw.PoseSeconds - 0.5f, false, true);
         Require(bow.Loosed && !bow.Drawing && bow.Power > 0.4f && bow.Power < 0.6f, "rilasciare non scocca");
         bow.Update(0.01f, true, true);
         Require(!bow.Drawing, "si ritende subito, senza il tempo di incoccare");
@@ -436,6 +438,13 @@ static partial class Checks
         bow.Update(BowDraw.FullSeconds + 0.5f, true, true);
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && bow.Power == 1f && bow.Damage == 3f, "la tensione piena non da' il tiro pieno");
+        // A mere click: the arrow waits for the pose, then goes as weak as the click.
+        bow.Update(BowDraw.RecoverSeconds, false, true);
+        bow.Update(0.01f, true, true);
+        bow.Update(0.02f, false, true);
+        Require(!bow.Loosed && bow.Drawing, "un clic scocca prima della posa");
+        for (int i = 0; i < 60 && !bow.Loosed; i++) bow.Update(0.01f, false, true);
+        Require(bow.Loosed && bow.Power < 0.05f, $"il clic, in posa, non scocca debole: {bow.Power:0.00}");
         bow.Update(0.01f, true, false);
         bow.Update(0.5f, true, true);
         Require(!bow.Drawing, "un tasto gia' premuto prendendo l'arco lo tende");
@@ -454,15 +463,15 @@ static partial class Checks
             foe.State = Skeletons.State.Idle; foe.Aware = false; foe.Heading = heading;
             return foe;
         }
-        // A hard shot goes to the cross; a weak one along the look too, falling short, never flying up.
-        float highest = 0f;
+        // A hard shot goes to the cross; a weak one along the look too, falling short: neither ever over the line to the cross.
+        float highest = 0f, highestHard = 0f;
         foreach (float speed in new[] { BowDraw.FastestArrow, BowDraw.SlowestArrow })
         {
             var foe = Target(0f);
             arrows = new Arrows();
             var from = player + new Vector3(0f, 1.1f, 0f);
-            var aim = foe.Position + new Vector3(0f, 0.9f, 0f);
-            arrows.Loose(from, Arrows.Aim(from, aim, speed, BowDraw.FastestArrow), 1f, 0f);
+            var aim = foe.Position + new Vector3(0f, 1.5f, 0f); // (at the head: at 15 m it comes down half a metre or more)
+            arrows.Loose(from, Arrows.Aim(from, aim, speed), 1f, 0f);
             var flying = new List<ArrowView>();
             for (int i = 0; i < 300 && arrows.Hits.Count == 0 && arrows.Count > 0; i++)
             {
@@ -471,7 +480,8 @@ static partial class Checks
                 foreach (var v in flying)
                 {
                     float along = Math.Clamp((v.Position.X - from.X) / (aim.X - from.X), 0f, 1f);
-                    if (speed == BowDraw.SlowestArrow) highest = MathF.Max(highest, v.Position.Y - float.Lerp(from.Y, aim.Y, along));
+                    float over = v.Position.Y - float.Lerp(from.Y, aim.Y, along);
+                    if (speed == BowDraw.SlowestArrow) highest = MathF.Max(highest, over); else highestHard = MathF.Max(highestHard, over);
                 }
                 if (flying.All(v => v.Stuck)) break;
             }
@@ -484,7 +494,8 @@ static partial class Checks
                 arrows.Collect(flying);
                 Require(flying.Count == 1 && flying[0].Stuck && foe.Health == Skeletons.Health - 1f, "la freccia che ha colpito non cade a terra (o colpisce ancora)");
             }
-            else Require(highest < 0.4f, $"la freccia debole vola in alto: {highest:0.00} m sopra la linea di mira");
+            else Require(highest < 0.01f, $"la freccia debole vola in alto: {highest:0.00} m sopra la linea di mira");
+            if (speed == BowDraw.FastestArrow) Require(highestHard < 0.01f, $"la freccia forte sale sopra la linea della croce: {highestHard:0.00} m");
             skeletons.Clear();
         }
         // On guard facing it, the arrow does half.
@@ -492,7 +503,7 @@ static partial class Checks
         guard.State = Skeletons.State.Guarding; guard.GuardFor = 10f;
         arrows = new Arrows();
         var bowAt = player + new Vector3(0f, 1.1f, 0f);
-        arrows.Loose(bowAt, Arrows.Aim(bowAt, guard.Position + new Vector3(0f, 0.9f, 0f), BowDraw.FastestArrow), 1f, 0f);
+        arrows.Loose(bowAt, Arrows.Aim(bowAt, guard.Position + new Vector3(0f, 1.5f, 0f), BowDraw.FastestArrow), 1f, 0f);
         for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         Require(arrows.Hits.Count == 1 && arrows.Hits[0].Blocked && guard.Health == Skeletons.Health - Skeletons.BlockedShare, "la parata non dimezza la freccia");
         skeletons.Clear();
@@ -503,11 +514,12 @@ static partial class Checks
         for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         var views = new List<ArrowView>(); arrows.Collect(views);
         float fledFar = 0f;
-        Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)) < 0.6f,
-            "la freccia non si pianta dove si mirava");
+        // (Loosed straight at it, gravity brings it down a little short: aimed low across the ground, 1.7 m at 8 m.)
+        Require(views.Count == 1 && views[0].Stuck && views[0].Position.X < down.X && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)) < 2.5f,
+            $"la freccia non si pianta dove si mirava: {Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)):0.00} m");
         for (int i = 0; i < 60; i++) arrows.Update(1f, ground, trees, null, skeletons, player + new Vector3(0f, 0.7f, 0f));
         Require(arrows.Count == 1 && arrows.Quiver == Arrows.QuiverSize - 1, "la freccia piantata sparisce o torna da lontano");
-        var by = down + new Vector3(1.5f, 0.7f, 0f);
+        var by = views[0].Position with { Y = down.Y } + new Vector3(1.5f, 0.7f, 0f);
         for (int i = 0; i < 60 && arrows.Count > 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, by);
         Require(arrows.Count == 0 && arrows.Quiver == Arrows.QuiverSize, "passandoci vicino la freccia non torna nella faretra");
         // The air holds them: loosed at full draw 35 degrees up, an arrow comes down within some 45 m.
@@ -587,20 +599,42 @@ static partial class Checks
             for (int i = 0; i < 30 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
             Require(arrows.PigsStruck == 1, "la freccia non colpisce il maialino");
             var start = new Vector2(target.Position.X, target.Position.Z);
-            for (int i = 0; i < 360; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
+            float hopped = 0f;
+            for (int i = 0; i < 360; i++)
+            {
+                pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs);
+                if (pigs.Find(target.Id) is { } bucking) hopped = MathF.Max(hopped, bucking.Hop);
+            }
+            Require(hopped > 0.05f, $"il maialino colpito non si imbizzarrisce: salta {hopped:0.00} m");
             var now = pigs.Find(target.Id);
             arrows.Collect(views);
             Require(now is { } fled && views.Count == 1 && views[0].Stuck && Vector3.Distance(views[0].Position, fled.Position) < 0.8f,
                 "la freccia non resta conficcata nel maialino");
             fledFar = Vector2.Distance(new(now!.Value.Position.X, now.Value.Position.Z), start);
             Require(fledFar > 8f, $"il maialino colpito scappa solo {fledFar:0.0} m");
+            // Wherever struck, the arrow stays at a set place, its point just in: from behind the rump on
+            // that side, on the body the flank, in the face the back (frame: ahead, up, aside).
+            var still = new Pig { Scale = 0.56f };
+            float half = 0.3f, sc = still.Scale;
+            var (rump, rumpWay) = Pigs.ArrowSpot(still, new Vector3(-0.6f, 0.7f, 0.2f) * sc, half);
+            var (flank, flankWay) = Pigs.ArrowSpot(still, new Vector3(0.1f, 0.6f, -0.6f) * sc, half);
+            var (back, backWay) = Pigs.ArrowSpot(still, new Vector3(0.7f, 0.7f, -0.1f) * sc, half);
+            Require(rump.X < -0.6f * sc && rump.Z > 0f && rumpWay.X > 0.5f, "da dietro la freccia non va sul gluteo dal lato colpito");
+            Require(flank.Z < -0.6f * sc && flankWay.Z > 0.5f && MathF.Abs(flank.X) < 0.3f, "di fianco la freccia non va sul fianco dal lato colpito");
+            Require(back.Y > 1.3f * sc && backWay.Y < -0.5f, "in faccia la freccia non va sulla schiena");
+            foreach (var (mid, way) in new[] { (rump, rumpWay), (flank, flankWay), (back, backWay) })
+            {
+                var tip = mid + way * half;
+                Require(MathF.Abs(tip.X) < 0.6f * sc && MathF.Abs(tip.Z) < 0.6f * sc && tip.Y < 1.43f * sc && tip.Y > 0.2f * sc
+                    && (mid - way * half - tip).Length() > 0.5f, "la freccia nel maialino non ha la punta appena dentro e la coda fuori");
+            }
         }
         arrows = new Arrows();
         // Ten and no more.
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito fugge {fledFar:0} m in 6 s con la freccia; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; tiro pieno a 35 gradi a {carried:0} m, clic a un decimo a {gentle:0.0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
     }
 
     public static void SkeletonsHideAndMend()

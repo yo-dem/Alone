@@ -10,7 +10,7 @@ namespace Alone;
 /// The bow (21 October 2026, the user's wish to try one; key 4): held in the left hand, the left
 /// button draws it with the pack's clips (`Ranged_Bow_Draw`, then `Ranged_Bow_Aiming_Idle` held, then
 /// `Ranged_Bow_Release`), the character facing where the player looks; let go, the arrow flies to
-/// the point in the middle of the screen (gravity allowed for: <see cref="Arrows.Aim"/>), faster and
+/// the point in the middle of the screen, straight (gravity only brings it down: <see cref="Arrows.Aim"/>), faster and
 /// harder the more it was drawn. The quiver holds <see cref="Arrows.QuiverSize"/>: with it empty the
 /// bow does not draw; the arrows stuck about glow and are gathered back passing by them.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed partial class Game
     private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
     private const float AimFarthest = 90f; // (metres: past that the arrow aims at the sky's point that far)
     private const float NockedAfter = 0.3f; // (seconds into the drawing: from then the arrow shows on the string)
-    private static readonly SkinnedAnimalRenderer.Blow BowDrawBlow = new("Ranged_Bow_Draw", 0f, 1f, 0.55f);
+    private static readonly SkinnedAnimalRenderer.Blow BowDrawBlow = new("Ranged_Bow_Draw", 0f, 1f, BowDraw.PoseSeconds);
     private static readonly SkinnedAnimalRenderer.Blow BowAimBlow = new("Ranged_Bow_Aiming_Idle", 0f, 1.83f, 1.83f);
     private static readonly SkinnedAnimalRenderer.Blow BowReleaseBlow = new("Ranged_Bow_Release", 0f, 1.33f, 0.6f);
 
@@ -89,7 +89,7 @@ public sealed partial class Game
         if (_bow.Loosed)
         {
             var from = BowHand();
-            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed, BowDraw.FastestArrow);
+            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
             _arrows.Loose(from, velocity, _bow.Damage, _bow.Power);
             _bowAimHeld = false;
             _cat.StrikeHeld = false;
@@ -97,6 +97,7 @@ public sealed partial class Game
         }
         else if (wasDrawing && !_bow.Drawing) { _bowAimHeld = false; _cat.StrikeHeld = false; _cat.CancelStrike(); }
         _bowRaised = Math.Clamp(_bowRaised + (_bow.Drawing || _carried.Held == Weapon.Bow && _cat.StrikeProgress >= 0f ? dt : -dt) / 0.2f, 0f, 1f);
+        _arrows.HalfLength = ArrowHalf * _cat.UnitScale;
         _arrows.Update(dt, _ground, _treeField, _blocks, _skeletons,
             playing && !_vitals.Dead ? _player.Position + new Vector3(0f, ArrowGatherHeight, 0f) : null, _pigs);
         foreach (var (struck, at, blocked) in _arrows.Hits)

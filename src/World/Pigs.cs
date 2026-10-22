@@ -16,6 +16,8 @@ public struct Pig
     public float Stride, EatClip;
     /// <summary>Which pig this is, while its herd is awake (an arrow stuck in it follows it).</summary>
     public int Id;
+    /// <summary>Bucking, struck by an arrow: how far its nose is turned down (radians; up when less than 0, about its front feet) and how high it hops (metres).</summary>
+    public float Tilt, Hop;
 }
 
 /// <summary>
@@ -73,6 +75,7 @@ public sealed class Pigs
         public Vector2 Target; // where it walks (or trots) to
         public float GroundY;  // the height of the ground under it (the pig seen eases onto it)
         public float Speed;
+        public float Buck;     // seconds of bucking left (struck by an arrow)
     }
 
     private sealed class Herd
@@ -96,9 +99,25 @@ public sealed class Pigs
     // An arrow's hit (22 October 2026, the user's wish): the pig bolts away from the shot, farther
     // than from the player's feet (BoltFar metres and up to BoltMore more, BoltSeconds at most).
     private const float BoltFar = 14f, BoltMore = 6f, BoltSeconds = 9f;
-    // Its body for the arrows: a capsule along its heading, BodyHalf × size from its middle each way,
-    // BodyRadius × size round, its axis BodyHigh × size over the feet.
-    private const float BodyHalf = 0.3f, BodyRadius = 0.42f, BodyHigh = 0.45f;
+    // Bucking as it bolts ("fallo imbizzarrire un po'"): BuckSeconds of hops, one every BuckCycle, each
+    // BuckHop × size high with the nose up BuckRear, then a kick, the rump up as the nose goes down
+    // BuckKick about the front feet (BuckPivot, the model's units ahead and up); at each hop it swerves
+    // BuckSwerve to one side and the other.
+    private const float BuckCycle = 0.45f, BuckSeconds = 4f * BuckCycle, BuckHop = 0.35f, BuckRear = 0.3f, BuckKick = 0.45f, BuckSwerve = 0.7f;
+    public static readonly Vector2 BuckPivot = new(0.45f, 0.2f);
+    // Its body for the arrows, as the Kenney pig is (one rounded cube with the face on its front, in the
+    // model's units, times the size): BodySide each way across, BodyBack behind to BodyFront ahead
+    // (the snout), BodyLow (the legs below are left out) to BodyTop (the ears above too). The first
+    // guess, a capsule thinner and lower than the cube, missed the arrows aimed at its back.
+    private const float BodySide = 0.625f, BodyBack = -0.625f, BodyFront = 0.72f, BodyLow = 0.2f, BodyTop = 1.3f;
+    // Where an arrow stays in it, whatever the point struck (the user's wish, 22 October 2026, against
+    // strange skewerings): from behind, the outer rump on that side; on the body, the flank on that
+    // side; in the face or the head, the back. Points on the cube's faces (ahead, up, aside to the side
+    // struck) and the way the arrow went in, its point ArrowDepth deep.
+    private const float ArrowDepth = 0.25f;
+    private static readonly (Vector3 At, Vector3 Way) Rump = (new(BodyBack, 0.62f, 0.33f), Vector3.Normalize(new(0.8f, -0.3f, -0.35f))),
+        Flank = (new(-0.05f, 0.85f, BodySide), Vector3.Normalize(new(0.25f, -0.4f, -0.88f))),
+        Back = (new(-0.2f, 1.43f, 0.1f), Vector3.Normalize(new(-0.5f, -0.85f, -0.15f)));
 
     public Pigs(TerrainField terrain, Ground ground, int seed, Kind? kind = null)
     {
@@ -124,9 +143,48 @@ public sealed class Pigs
         return null;
     }
 
+    // A pig's frame: ahead along its heading, and to its side (with up, the three axes).
+    private static (Vector3 Ahead, Vector3 Side) Frame(float heading) =>
+        (new(MathF.Cos(heading), 0f, MathF.Sin(heading)), new(-MathF.Sin(heading), 0f, MathF.Cos(heading)));
+
+    /// <summary>A point in a pig's frame (metres ahead, up from the feet, aside) where it stands now, bucking as it bucks.</summary>
+    public static Vector3 OnBody(in Pig p, Vector3 local)
+    {
+        var pivot = Pivot(p);
+        return p.Position + Frame(p.Heading).Ahead * pivot.X + Vector3.UnitY * (pivot.Y + p.Hop) + Turned(p, local - pivot);
+    }
+    /// <summary>A way in a pig's frame, as the pig is turned now.</summary>
+    public static Vector3 OnBodyWay(in Pig p, Vector3 local) => Turned(p, local);
+
+    private static Vector3 Pivot(in Pig p) => new(BuckPivot.X * p.Scale, BuckPivot.Y * p.Scale, 0f);
+    // (Nose down by Tilt about the side axis, as the renderer turns the model; then into the world.)
+    private static Vector3 Turned(in Pig p, Vector3 v)
+    {
+        float c = MathF.Cos(p.Tilt), s = MathF.Sin(p.Tilt);
+        var (ahead, side) = Frame(p.Heading);
+        return ahead * (v.X * c + v.Y * s) + Vector3.UnitY * (v.Y * c - v.X * s) + side * v.Z;
+    }
+
+    /// <summary>
+    /// Where an arrow that struck the pig <paramref name="p"/> at <paramref name="at"/> stays, in its
+    /// frame (metres ahead, up, aside): its middle, for an arrow <paramref name="half"/> metres long
+    /// each way of it, and its way, at one of the set places (<see cref="Rump"/>, <see cref="Flank"/>,
+    /// <see cref="Back"/>) by the part struck.
+    /// </summary>
+    public static (Vector3 Middle, Vector3 Way) ArrowSpot(in Pig p, Vector3 at, float half)
+    {
+        var (ahead, side) = Frame(p.Heading);
+        var rel = (at - p.Position) / MathF.Max(p.Scale, 1e-3f);
+        float along = Vector3.Dot(rel, ahead), aside = Vector3.Dot(rel, side);
+        var (spot, way) = rel.Y >= BodyTop ? Back : along < -0.35f ? Rump : along > 0.3f ? Back : Flank;
+        var flip = new Vector3(1f, 1f, aside < 0f ? -1f : 1f);
+        (spot, way) = (spot * flip * p.Scale, way * flip);
+        return (spot + way * (ArrowDepth * p.Scale - half), way);
+    }
+
     /// <summary>
     /// The pig an arrow flying from <paramref name="from"/> to <paramref name="to"/> meets first (in
-    /// pieces of 5 cm against its body), and where; it bolts away along the shot, far. Null if none.
+    /// pieces of 5 cm against its body), and where; it bolts away along the shot, far, bucking. Null if none.
     /// </summary>
     public (int Id, Vector3 At)? Shot(Vector3 from, Vector3 to)
     {
@@ -138,21 +196,20 @@ public sealed class Pigs
             for (int i = 0; i < herd.Pigs.Length; i++)
             {
                 ref var p = ref herd.Pigs[i];
-                var middle = p.Position + new Vector3(0f, BodyHigh * p.Scale, 0f);
-                if (Vector3.DistanceSquared(middle, from) > (length + p.Scale + 1f) * (length + p.Scale + 1f)) continue;
-                var along = new Vector3(MathF.Cos(p.Heading), 0f, MathF.Sin(p.Heading)) * (BodyHalf * p.Scale);
-                float radius = BodyRadius * p.Scale;
+                if (Vector3.DistanceSquared(p.Position, from) > (length + 2f * p.Scale + 1f) * (length + 2f * p.Scale + 1f)) continue;
+                var (ahead, side) = Frame(p.Heading);
                 for (int k = 0; k <= pieces; k++)
                 {
                     var at = Vector3.Lerp(from, to, k / (float)pieces);
-                    var rel = at - (middle - along);
-                    float t = Math.Clamp(Vector3.Dot(rel, along * 2f) / (4f * along.LengthSquared()), 0f, 1f);
-                    if (Vector3.DistanceSquared(rel, along * 2f * t) > radius * radius) continue;
+                    var rel = (at - p.Position - Vector3.UnitY * p.Hop) / p.Scale;
+                    float along = Vector3.Dot(rel, ahead);
+                    if (rel.Y < BodyLow || rel.Y > BodyTop || along < BodyBack || along > BodyFront || MathF.Abs(Vector3.Dot(rel, side)) > BodySide) continue;
                     var flight = new Vector2(to.X - from.X, to.Z - from.Z);
                     flight = flight.LengthSquared() > 1e-8f ? Vector2.Normalize(flight) : new Vector2(MathF.Cos(p.Heading), MathF.Sin(p.Heading));
                     float angle = MathF.Atan2(flight.Y, flight.X) + (herd.Random.NextSingle() - 0.5f) * 0.8f;
                     var pos = new Vector2(p.Position.X, p.Position.Z);
                     Begin(ref herd.Minds[i], Doing.Trot, BoltSeconds, pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (BoltFar + BoltMore * herd.Random.NextSingle()));
+                    herd.Minds[i].Buck = BuckSeconds;
                     return (p.Id, at);
                 }
             }
@@ -321,6 +378,23 @@ public sealed class Pigs
             else pos = next;
         }
         m.Speed = speed;
+        if (m.Buck > 0f)
+        {
+            // Hop with the nose up, then kick the rump up; at each hop a swerve, one side then the other.
+            int hops = (int)((BuckSeconds - m.Buck) / BuckCycle);
+            m.Buck = MathF.Max(0f, m.Buck - dt);
+            float through = (BuckSeconds - m.Buck) / BuckCycle;
+            if ((int)through != hops && m.Buck > 0f)
+            {
+                float swerve = ((int)through % 2 == 0 ? 1f : -1f) * BuckSwerve, c = MathF.Cos(swerve), s = MathF.Sin(swerve);
+                var off = m.Target - pos;
+                m.Target = pos + new Vector2(off.X * c - off.Y * s, off.X * s + off.Y * c);
+            }
+            float wave = MathF.Sin(through % 1f * MathF.Tau);
+            p.Hop = BuckHop * p.Scale * MathF.Max(0f, wave);
+            p.Tilt = -(wave > 0f ? BuckRear : BuckKick) * wave;
+        }
+        else p.Hop = p.Tilt = 0f;
         m.GroundY = GroundAt(pos, m.GroundY);
         float y = float.Lerp(p.Position.Y, m.GroundY, 1f - MathF.Exp(-14f * dt));
         p.Position = new Vector3(pos.X, y, pos.Y);

@@ -217,6 +217,14 @@ non si ricava dal codice.
   Poi: **i maialini si possono colpire con le frecce: la freccia resta conficcata e il maiale fugge più lontano del
   solito**. Fatto: la freccia segue il maialino finché non la si raccoglie passandogli vicino; fuga di 14-20 m nella
   direzione del tiro (di solito 3-5 m). Solo i maialini, non conigli e pulcini (scelta mia). Non visto in gioco. Da giudicare.
+  22 ottobre 2026: **un clic istantaneo non deve scoccare subito: prima la posa da tiro**; e **la freccia non deve mai
+  salire oltre la crocetta**: niente spinta sopra la croce, la gravità la fa solo scendere (gliel'ho spiegato e ha
+  confermato: "sì mi torna"). Fatto: rilasciando prima della posa (0,55 s) la freccia aspetta la posa e parte con la
+  tensione del rilascio; la freccia parte dritta verso il punto della crocetta, senza alzo (lontano cade sotto: si mira
+  più in alto, come con un arco vero). Poi, sui maialini: **imbizzarrirlo un po'** e **freccia sempre in punti stabiliti**:
+  da dietro sul gluteo esterno destro o sinistro, al corpo sul fianco destro o sinistro, in faccia o in testa sulla
+  schiena. Fatto: quattro salti con scalciata e scarti a zigzag, punta appena dentro; corpo misurato sul modello (cubo).
+  Visto in uno screenshot: freccia ritta sulla schiena, il maialino scappa con lei. Impennate viste solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

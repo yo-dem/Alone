@@ -14,8 +14,8 @@ public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direct
 /// arrow loosed is one fewer, one stuck stays where it is until the player passes within
 /// <see cref="GatherReach"/>, when it flies to them and back into the quiver (as the cubes of the
 /// broken blocks once did); one that strikes a skeleton drops off it to the ground, one lost in
-/// the sky comes back on its own; one that strikes a pig sticks in it and goes with it as it
-/// bolts (<see cref="Pigs.Shot"/>) until gathered.
+/// the sky comes back on its own; one that strikes a pig sticks in it, at a set place by the part
+/// struck (<see cref="Pigs.ArrowSpot"/>), and goes with it as it bolts (<see cref="Pigs.Shot"/>) until gathered.
 /// </summary>
 public sealed class Arrows
 {
@@ -26,7 +26,7 @@ public sealed class Arrows
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
     private const float Sink = 0.12f;  // (how far the point goes into what it strikes)
     private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering; public int Id;
-        public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame)
+        public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame: Pigs.ArrowSpot)
     private int _serial;
     private readonly List<Arrow> _arrows = new();
 
@@ -34,9 +34,8 @@ public sealed class Arrows
     /// <summary>How many arrows have struck a pig (for the checks).</summary>
     public int PigsStruck { get; private set; }
 
-    // A pig's frame: ahead along its heading, and to its side (with up, the three axes).
-    private static (Vector3 Ahead, Vector3 Side) PigFrame(float heading) =>
-        (new(MathF.Cos(heading), 0f, MathF.Sin(heading)), new(-MathF.Sin(heading), 0f, MathF.Cos(heading)));
+    /// <summary>Half an arrow's length, metres (the game sets it from the model): one stuck in a pig stays with its point just in.</summary>
+    public float HalfLength { get; set; } = 0.3f;
     /// <summary>The arrows in the quiver, ready to loose.</summary>
     public int Quiver { get; private set; } = QuiverSize;
     /// <summary>Skeletons struck this update and where (for sparks).</summary>
@@ -53,61 +52,20 @@ public sealed class Arrows
 
     /// <summary>
     /// The velocity that sends an arrow at <paramref name="speed"/> from <paramref name="from"/>
-    /// toward <paramref name="target"/>: along the line to it, lifted by what an arrow at
-    /// <paramref name="sighted"/> (the full draw's; by default the same) needs to come down there,
-    /// gravity and the air allowed for (found by flying it, <see cref="DropAt"/>), at most
-    /// <see cref="MostLift"/>. So a full shot lands where the middle of the screen was, a weaker one
-    /// on the same rise falls short of it rather than flying up (the user's wish: "la direzione deve
-    /// essere data dal mio sguardo e dalla crocetta"), and past its reach the arrow falls short too.
+    /// straight at <paramref name="target"/>, the point under the cross: gravity and the air can only
+    /// bring it down from that line, never lift it over the cross (the user's wish, 22 October 2026:
+    /// "se la croce è esattamente su un bersaglio, non devo mai vedere la freccia salire oltre la
+    /// croce"). Until then it was lifted, up to 12 degrees, so that a full shot came down on the cross:
+    /// it was seen to rise over it. Far off, the archer aims higher.
     /// </summary>
-    public static Vector3 Aim(Vector3 from, Vector3 target, float speed, float sighted = 0f)
+    public static Vector3 Aim(Vector3 from, Vector3 target, float speed)
     {
-        if (sighted <= 0f) sighted = speed;
         var d = target - from;
-        float distance = d.Length();
-        if (distance < 1e-3f) return Vector3.UnitY * speed;
-        var straight = d / distance;
-        // (Lifting turns the line toward the sky in its upright plane; straight up, nothing to lift.)
-        var flat = new Vector3(straight.X, 0f, straight.Z);
-        if (flat.LengthSquared() < 1e-6f) return straight * speed;
-        var up = Vector3.Normalize(Vector3.UnitY - straight * straight.Y);
-        Vector3 Lifted(float lift) => straight * MathF.Cos(lift) + up * MathF.Sin(lift);
-        float reach = MathF.Sqrt(d.X * d.X + d.Z * d.Z);
-        float low = 0f, high = MostLift;
-        if (DropAt(Lifted(high) * sighted, reach) < d.Y) low = high;
-        else
-            for (int k = 0; k < 16; k++)
-            {
-                float mid = 0.5f * (low + high);
-                if (DropAt(Lifted(mid) * sighted, reach) < d.Y) low = mid; else high = mid;
-            }
-        return Lifted(low) * speed;
+        return d.LengthSquared() < 1e-6f ? Vector3.UnitY * speed : Vector3.Normalize(d) * speed;
     }
 
-    public const float MostLift = 12f * MathF.PI / 180f;
     /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 40 m at most, 15 loosed level; a click under a metre).</summary>
     public const float Drag = 0.04f;
-
-    // How high over its start an arrow loosed with velocity v is when it has gone `reach` metres
-    // across (flown as Update flies it, without striking anything); far below if it never gets there.
-    private static float DropAt(Vector3 v, float reach)
-    {
-        var p = Vector3.Zero;
-        const float h = 1f / 120f;
-        for (int k = 0; k < 1200; k++)
-        {
-            var next = p + v * h;
-            if (next.X * next.X + next.Z * next.Z >= reach * reach)
-            {
-                float across = MathF.Sqrt(p.X * p.X + p.Z * p.Z), nextAcross = MathF.Sqrt(next.X * next.X + next.Z * next.Z);
-                return float.Lerp(p.Y, next.Y, nextAcross > across ? (reach - across) / (nextAcross - across) : 1f);
-            }
-            p = next;
-            v = Slowed(v, h);
-            if (v.X * v.X + v.Z * v.Z < 1e-4f) break;
-        }
-        return -1e6f;
-    }
 
     // The velocity after h seconds of gravity and air.
     private static Vector3 Slowed(Vector3 v, float h) => v - (new Vector3(0f, Gravity, 0f) + v * (Drag * v.Length())) * h;
@@ -126,9 +84,8 @@ public sealed class Arrows
                 // Stuck in a pig, it goes where the pig goes; a pig gone from the world (its herd
                 // forgotten far behind) gives it back to the quiver.
                 if (pigs?.Find(a.Pig) is not { } pig) { _arrows.RemoveAt(i); Quiver++; continue; }
-                var (ahead, side) = PigFrame(pig.Heading);
-                a.Position = pig.Position + ahead * a.OnPig.X + Vector3.UnitY * a.OnPig.Y + side * a.OnPig.Z;
-                a.Direction = ahead * a.PigWay.X + Vector3.UnitY * a.PigWay.Y + side * a.PigWay.Z;
+                a.Position = Pigs.OnBody(pig, a.OnPig);
+                a.Direction = Pigs.OnBodyWay(pig, a.PigWay);
             }
             if (a.Stuck && !a.Gathering && a.Age > GatherAfter && gatherer is { } near
                 && Vector2.DistanceSquared(new(a.Position.X, a.Position.Z), new(near.X, near.Z)) < GatherReach * GatherReach && MathF.Abs(a.Position.Y - near.Y) < GatherHeight)
@@ -161,12 +118,11 @@ public sealed class Arrows
                 }
                 if (!a.Spent && pigs?.Shot(a.Position, next) is { } shot && pigs.Find(shot.Id) is { } struckPig)
                 {
-                    // Into a pig it sticks and stays, carried off as it bolts.
-                    var (ahead, side) = PigFrame(struckPig.Heading);
-                    var rel = shot.At + a.Direction * Sink - struckPig.Position;
-                    (a.Pig, a.OnPig, a.PigWay) = (shot.Id, new(Vector3.Dot(rel, ahead), rel.Y, Vector3.Dot(rel, side)),
-                        new(Vector3.Dot(a.Direction, ahead), a.Direction.Y, Vector3.Dot(a.Direction, side)));
-                    a.Position = shot.At + a.Direction * Sink;
+                    // Into a pig it sticks and stays, at the set place for the part struck, carried off as it bolts.
+                    (a.OnPig, a.PigWay) = Pigs.ArrowSpot(struckPig, shot.At, HalfLength);
+                    a.Pig = shot.Id;
+                    a.Position = Pigs.OnBody(struckPig, a.OnPig);
+                    a.Direction = Pigs.OnBodyWay(struckPig, a.PigWay);
                     a.Stuck = true;
                     a.Age = 0f;
                     PigsStruck++;
