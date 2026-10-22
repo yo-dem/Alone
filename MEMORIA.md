@@ -262,6 +262,9 @@ non si ricava dal codice.
   Minecraft in scala col personaggio (0,7): gravità 14 m/s² da subito, aria 1% a tick, velocità 42 m/s × carica, carica
   (t²+2t)/3, dispersione dei tiri di Minecraft. Supera la richiesta "segue la crocetta per un po' poi scende". Gittata
   massima ora circa 89 m (prima circa 40, dopo i suoi "troppo lontano"): da giudicare. Non visto in gioco.
+  Poi: **"non mi piace che le frecce sembrino incendiate. Devono essere visibili ma non con fuoco"** (non riproporre scie
+  bianco-oro e arancio né luci calde sulle frecce). Fatto: scia bianco argento che sfuma in azzurro pallido, più sottile e
+  meno intensa, luce fredda e debole. Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

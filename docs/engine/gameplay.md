@@ -196,14 +196,14 @@ down `BuckKick` 0.45 rad about the front feet (`BuckPivot`, `Pig.Tilt`, `Pig.Hop
 flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
 Not saved. Stuck, they glow so as to be found (they were dots in the grass): a ribbon along the
 shaft, a wisp of light rising `ArrowWisp` 0.8 m from the tail, breathing (`ArrowRestGlow` 0.55 ±
-0.1, 0.6 a second), and a faint warm light of 1.5 m round the tail (`ArrowRestLight` 0.12 of the
+0.1, 0.6 a second), and a faint cool light of 1.5 m round the tail (`ArrowRestLight` 0.12 of the
 flying one's; `Game.ArrowStreaks`). The first, 0.85 ± 0.15 with a light of 0.6 over 3 m and a wisp of
 1.1 m, lit the ground too much, the user said.
 In flight each leaves a streak of light (the user's wish: "quasi fosse una freccia luminosa"; at
 first the arrow could not be seen leaving): `Game.ArrowStreaks` keeps where its point was for
 `ArrowTrailSeconds` 0.3 s (some 14 m at full draw), drawn by `SlashRenderer` as a camera-facing
-ribbon 0.06 m wide, white-gold at the arrow (`StreakHead`, HDR 9/7/3.6) burning to orange behind,
-added into the scene before the bloom; and it carries a warm light (`ArrowLight`, 4 m) round it. On
+ribbon 0.04 m wide, a cool silvery white at the arrow (`StreakHead`, HDR 2.6/2.9/3.3) fading to a faint pale blue behind (at first 0.06 m, white-gold at HDR 9/7/3.6 burning to orange, with a warm light: "non mi piace che le frecce sembrino incendiate", 22 October 2026),
+added into the scene before the bloom; and it carries a faint cool light (`ArrowLight` 0.45/0.55/0.7, 4 m) round it. On
 the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
 turned ahead and `BowTilt` 25° up (`BowAtRest`; its grip is its middle, upright it went into the
 ground, flat ahead its back half stuck out behind the legs), its plane upright along the side, the

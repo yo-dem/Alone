@@ -34,7 +34,7 @@ public sealed partial class Game
     // the user said).
     private const float ArrowRestGlow = 0.55f, ArrowRestBreath = 0.1f, ArrowRestPace = 0.6f, ArrowRestLight = 0.12f, ArrowRestLightRadius = 1.5f, ArrowWisp = 0.8f;
     private const float ArrowGatherHeight = 0.7f; // (metres over the feet: where the arrows gathered fly to)
-    private static readonly Vector3 ArrowLight = new(1.6f, 1.1f, 0.5f);
+    private static readonly Vector3 ArrowLight = new(0.45f, 0.55f, 0.7f); // (cool and faint: a warm 1.6, 1.1, 0.5 made the arrows look on fire)
     private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
     private const float AimFarthest = 90f; // (metres: past that the arrow aims at the sky's point that far)
     private const float NockedAfter = 0.3f; // (seconds into the drawing: from then the arrow shows on the string)

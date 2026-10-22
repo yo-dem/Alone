@@ -44,9 +44,12 @@ public sealed unsafe class SlashRenderer : IDisposable
     private static readonly Vector3 TrailTip = new(1.0f, 1.35f, 1.9f), TrailRoot = new(0.15f, 0.2f, 0.35f);
     private static readonly Vector3 SparkHot = new(7f, 4.6f, 2.2f), SparkCool = new(2.2f, 0.7f, 0.15f);
     private const float SparkWidth = 0.022f, SparkStreak = 0.035f, SparkLongest = 0.22f;
-    // (The arrows' streaks, 21 October 2026: white-gold at the arrow, burning down to orange behind it.)
-    private static readonly Vector3 StreakHead = new(9f, 7f, 3.6f), StreakTail = new(2.4f, 0.8f, 0.15f);
-    private const float StreakWidth = 0.06f;
+    // (The arrows' streaks: a cool silvery white at the arrow, fading to a faint pale blue behind it,
+    // bright enough to follow, not so bright the bloom spreads it. At first, 21 October 2026, white-gold
+    // burning down to orange (9, 7, 3.6 to 2.4, 0.8, 0.15, 0.06 m wide): the arrows looked on fire,
+    // "visibili ma non con fuoco", the user said on 22 October.)
+    private static readonly Vector3 StreakHead = new(2.6f, 2.9f, 3.3f), StreakTail = new(0.25f, 0.35f, 0.5f);
+    private const float StreakWidth = 0.04f;
 
     private readonly GL _gl;
     private readonly Shader _shader;
