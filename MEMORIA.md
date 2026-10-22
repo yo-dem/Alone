@@ -197,6 +197,10 @@ non si ricava dal codice.
   Subito dopo: **"no, torniamo all'arco a sinistra come prima"** (non riproporre l'arco nella destra) e **un clic
   troppo breve deve far cadere la freccia quasi ai piedi**. Fatto: arco di nuovo sempre nella sinistra; velocità
   proporzionale alla tensione (24 m/s × tensione, almeno 1,5): un clic a un decimo di tensione la posa a circa 1 m. Da giudicare.
+  Poi: **scagliata con più forza deve vedersi più veloce**; **luminosità a terra esagerata, meno evidente**; **deve
+  conficcarsi negli alberi e negli eventuali blocchi**. Fatto: 42 m/s × tensione^1,5 con aria più densa (0,04: gittate
+  quasi uguali, tiro pieno al massimo circa 40 m, clic sotto il metro); bagliore e luce delle piantate molto ridotti
+  (visto in uno screenshot di notte); tronchi presi come cilindri lungo tutto il passo, e blocchi. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

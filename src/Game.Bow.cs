@@ -29,8 +29,10 @@ public sealed partial class Game
     // The arrows stuck in the ground or a trunk (the user's wish, 21 October 2026: they must be seen
     // well, to be gathered again): a glowing shaft, a wisp of light rising ArrowWisp from its tail
     // (seen over the grass), their light breathing (ArrowRestGlow, give or take ArrowRestBreath,
-    // ArrowRestPace a second), and a light round it.
-    private const float ArrowRestGlow = 0.85f, ArrowRestBreath = 0.15f, ArrowRestPace = 0.6f, ArrowRestLightRadius = 3f, ArrowWisp = 1.1f;
+    // ArrowRestPace a second), and a faint light round it (ArrowRestLight of the flying one's; the
+    // first, 0.85 ± 0.15 with 0.6 of the light over 3 m and a wisp of 1.1 m, lit the ground too much,
+    // the user said).
+    private const float ArrowRestGlow = 0.55f, ArrowRestBreath = 0.1f, ArrowRestPace = 0.6f, ArrowRestLight = 0.12f, ArrowRestLightRadius = 1.5f, ArrowWisp = 0.8f;
     private const float ArrowGatherHeight = 0.7f; // (metres over the feet: where the arrows gathered fly to)
     private static readonly Vector3 ArrowLight = new(1.6f, 1.1f, 0.5f);
     private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
@@ -95,7 +97,7 @@ public sealed partial class Game
         }
         else if (wasDrawing && !_bow.Drawing) { _bowAimHeld = false; _cat.StrikeHeld = false; _cat.CancelStrike(); }
         _bowRaised = Math.Clamp(_bowRaised + (_bow.Drawing || _carried.Held == Weapon.Bow && _cat.StrikeProgress >= 0f ? dt : -dt) / 0.2f, 0f, 1f);
-        _arrows.Update(dt, _ground, _treeField, _skeletons,
+        _arrows.Update(dt, _ground, _treeField, _blocks, _skeletons,
             playing && !_vitals.Dead ? _player.Position + new Vector3(0f, ArrowGatherHeight, 0f) : null);
         foreach (var (struck, at, blocked) in _arrows.Hits)
         {
@@ -120,7 +122,7 @@ public sealed partial class Game
                 _arrowStreaks.Add([new SlashRenderer.GlowPoint(tip, glow * 0.6f), new SlashRenderer.GlowPoint(tail, glow)]);
                 _arrowStreaks.Add([new SlashRenderer.GlowPoint(tail, glow * 0.7f), new SlashRenderer.GlowPoint(tail + new Vector3(0f, ArrowWisp * 0.4f, 0f), glow * 0.4f),
                     new SlashRenderer.GlowPoint(tail + new Vector3(0f, ArrowWisp, 0f), 0f)]);
-                if (lights.Count < 14) lights.Add(new PointLight(tail, ArrowLight * (glow * 0.6f), ArrowRestLightRadius));
+                if (lights.Count < 14) lights.Add(new PointLight(tail, ArrowLight * (glow * ArrowRestLight), ArrowRestLightRadius));
                 continue;
             }
             if (!_arrowTrails.TryGetValue(a.Id, out var places)) _arrowTrails[a.Id] = places = new();

@@ -148,7 +148,7 @@ The bow (21 October 2026, the user's wish to try one; models and clips CC0 from 
 key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flying), held in the
 left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
 left button draws it, `Tension` growing over `FullSeconds` 1 s (the sword's bar shows it); let go,
-the arrow flies at `FastestArrow` 24 m/s × the draw, in proportion as a bow's spring gives it, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, the user's wish; 16–48 at first, without the air, then 12–34, 9–30, 7–24: too far, the user said) and harms 1 to 3, knocking down at
+the arrow flies at `FastestArrow` 42 m/s × the draw^1.5, `SlowestArrow` 1.5 at least (a click hardly drawn drops it almost at the feet, a full draw is seen to fly fast: the user's wishes; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
 full draw, as the sword; `RecoverSeconds` 0.4 s before the next (a press meanwhile waits). The
 character faces where the player looks while drawing; the clips: `Ranged_Bow_Draw` (0 to 1 s in
 0.55 s), `Ranged_Bow_Aiming_Idle` looped while held (`BowAiming`, `StrikeHeld`), `Ranged_Bow_Release`
@@ -157,11 +157,13 @@ meets (`BowAimPoint`: the ground or a skeleton along the view, from abreast of t
 at most; the cross shows it), along the line to it, lifted by what a full-draw arrow needs to come
 down there (`Arrows.Aim` flies it, `DropAt`, and halves the lift 16 times), at most `MostLift` 12°:
 a full shot lands there, a weaker one on the same rise falls short, and past the reach all fall
-short. The arrows fly under gravity and the air's drag, `Drag` 0.02 × speed² (`Slowed`): at full
-draw some 35–40 m at most (about 10 m loosed level), a click (a tenth drawn) about 1 m, nose turning down as they fall. (At first the whole lift was given for
+short. The arrows fly under gravity and the air's drag, `Drag` 0.04 × speed² (`Slowed`): at full
+draw some 40 m at most (about 15 m loosed level), a click (a tenth drawn) under a metre, nose turning down as they fall. (At first the whole lift was given for
 the arrow's own speed: weak shots flew up "in maniera innaturale", the user said; then 3° at most
 for gravity alone, with no air: the arrows went too far.)
-`Arrows` flies them in steps of 0.3 m: the first skeleton on the way takes the shot
+`Arrows` flies them in steps of 0.3 m: a trunk (`TreeField.TrunkHit`, the segment against the
+trunk's upright cylinder up to `TrunkTop` 4 m × scale; testing the step's end inside it let thin
+trunks slip by) or a block (`Blocks.Raycast`) on the step holds them where met; the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
 halving it), the ground or a trunk holds them stuck (for 12 s at first); hits throw sparks. The quiver (the
 user's wish, the same evening): `Arrows.Quiver`, `QuiverSize` 10, shown at the bottom right of the
@@ -171,8 +173,10 @@ faster from `GatherSpeed` 9 m/s, and back into the quiver, as the cubes of broke
 did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one still
 flying after `FlyingSeconds` 20 s comes back by itself; `Clear` (a new world) fills the quiver.
 Not saved. Stuck, they glow so as to be found (they were dots in the grass): a ribbon along the
-shaft, a wisp of light rising `ArrowWisp` 1.1 m from the tail, breathing (`ArrowRestGlow` 0.85 ±
-0.15, 0.6 a second), and a warm light of 3 m round the tail (`Game.ArrowStreaks`).
+shaft, a wisp of light rising `ArrowWisp` 0.8 m from the tail, breathing (`ArrowRestGlow` 0.55 ±
+0.1, 0.6 a second), and a faint warm light of 1.5 m round the tail (`ArrowRestLight` 0.12 of the
+flying one's; `Game.ArrowStreaks`). The first, 0.85 ± 0.15 with a light of 0.6 over 3 m and a wisp of
+1.1 m, lit the ground too much, the user said.
 In flight each leaves a streak of light (the user's wish: "quasi fosse una freccia luminosa"; at
 first the arrow could not be seen leaving): `Game.ArrowStreaks` keeps where its point was for
 `ArrowTrailSeconds` 0.3 s (some 14 m at full draw), drawn by `SlashRenderer` as a camera-facing

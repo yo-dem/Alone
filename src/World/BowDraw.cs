@@ -11,10 +11,12 @@ public sealed class BowDraw
 {
     public const float FullSeconds = 1f, RecoverSeconds = 0.4f;
     // (Metres a second of an arrow loosed at no draw and at the full one; harm as the sword's, 1 to 3.)
-    // (In proportion to the draw, as a bow's spring gives it: a click hardly drawn drops the arrow
-    // almost at the feet, the user's wish; SlowestArrow only keeps it from hanging still. 16 to 48 until
-    // the evening of 21 October 2026, without the air, then 12–34, 9–30 and 7–24: too far, the user said.)
-    public const float SlowestArrow = 1.5f, FastestArrow = 24f;
+    // (Growing with the draw to the power 1.5, a short draw giving least, as a bow's string and limbs
+    // keep more of a little energy: a click hardly drawn drops the arrow almost at the feet, a full draw
+    // flies fast, the user's wishes; SlowestArrow only keeps it from hanging still. 16 to 48 until the
+    // evening of 21 October 2026, without the air, then 12–34, 9–30, 7–24 and 24 × the draw: too far,
+    // then too slow to see a strong shot fly faster; now the air, Arrows.Drag, holds the fast ones back.)
+    public const float SlowestArrow = 1.5f, FastestArrow = 42f;
     private float _drawing = -1f, _recover;
     private bool _held, _pending;
 
@@ -29,7 +31,7 @@ public sealed class BowDraw
     /// <summary>This update an arrow was loosed, with <see cref="Power"/>.</summary>
     public bool Loosed { get; private set; }
     public float Power { get; private set; }
-    public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power);
+    public float ArrowSpeed => MathF.Max(SlowestArrow, FastestArrow * Power * MathF.Sqrt(Power));
     public float Damage => 1f + 2f * Power;
 
     public void Update(float dt, bool held, bool enabled)

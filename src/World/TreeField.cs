@@ -559,6 +559,47 @@ public sealed class TreeField : IDisposable
         return family[(int)((bestHash >> 16) % (uint)family.Length)];
     }
 
+    /// <summary>
+    /// Where the segment from <paramref name="from"/> to <paramref name="to"/> first meets a tree's
+    /// trunk (an upright cylinder of the trunk's radius, as high as it blocks the way: see
+    /// <see cref="PushOut"/>), or null. For the arrows; the segment is short (a step of a flight).
+    /// </summary>
+    public Vector3? TrunkHit(Vector3 from, Vector3 to)
+    {
+        float nearest = float.MaxValue;
+        Vector3? hit = null;
+        var d = new Vector2(to.X - from.X, to.Z - from.Z);
+        float dd = d.LengthSquared();
+        int cx = (int)MathF.Floor(from.X / CellSize), cz = (int)MathF.Floor(from.Z / CellSize);
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            if (!_cells.TryGetValue((cx + dx, cz + dz), out var trees)) continue;
+            foreach (var tree in trees)
+            {
+                float r = TreeModels.TrunkRadius(tree.Variant) * tree.Scale;
+                if (r <= 0) continue;
+                var f = new Vector2(from.X - tree.Position.X, from.Z - tree.Position.Z);
+                float c = f.LengthSquared() - r * r, t;
+                if (c <= 0) t = 0f; // (already in it)
+                else
+                {
+                    if (dd < 1e-10f) continue;
+                    float b = Vector2.Dot(f, d), disc = b * b - dd * c;
+                    if (b >= 0 || disc < 0) continue;
+                    t = (-b - MathF.Sqrt(disc)) / dd;
+                    if (t > 1f) continue;
+                }
+                var at = Vector3.Lerp(from, to, t);
+                if (at.Y > tree.Position.Y + TrunkTop * tree.Scale || at.Y < tree.Position.Y - 2f || t >= nearest) continue;
+                (nearest, hit) = (t, at);
+            }
+        }
+        return hit;
+    }
+
+    private const float TrunkTop = 4f; // (metres of trunk, times the tree's scale, that block the way and hold arrows)
+
     /// <summary>Pushes a point (the player's feet) out of any tree trunk it overlaps.</summary>
     public void ResolveCollision(ref Vector3 position, float radius)
     {
@@ -574,7 +615,7 @@ public sealed class TreeField : IDisposable
     private static void PushOut(ref Vector3 position, float radius, in TreeInstance tree)
     {
         // Only the lower trunk blocks the way; flying over the crowns (or under them) is fine.
-        if (position.Y > tree.Position.Y + 4f * tree.Scale || position.Y < tree.Position.Y - 2f) return;
+        if (position.Y > tree.Position.Y + TrunkTop * tree.Scale || position.Y < tree.Position.Y - 2f) return;
         float trunk = TreeModels.TrunkRadius(tree.Variant);
         if (trunk <= 0) return; // flowers do not block the way
         float reach = trunk * tree.Scale + radius;

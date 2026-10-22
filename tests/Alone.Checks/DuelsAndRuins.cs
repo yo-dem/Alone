@@ -466,7 +466,7 @@ static partial class Checks
             var flying = new List<ArrowView>();
             for (int i = 0; i < 300 && arrows.Hits.Count == 0 && arrows.Count > 0; i++)
             {
-                arrows.Update(1f / 60f, ground, trees, skeletons, null);
+                arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
                 arrows.Collect(flying);
                 foreach (var v in flying)
                 {
@@ -480,7 +480,7 @@ static partial class Checks
                 Require(arrows.Hits.Count == 1 && arrows.Hits[0].Struck == foe && foe.Health == Skeletons.Health - 1f && foe.Aware,
                     "la freccia scoccata forte non colpisce lo scheletro a 15 m");
                 Require(arrows.Count == 1 && arrows.Quiver == Arrows.QuiverSize - 1, "la freccia che colpisce non resta da raccogliere");
-                for (int i = 0; i < 180; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
+                for (int i = 0; i < 180; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
                 arrows.Collect(flying);
                 Require(flying.Count == 1 && flying[0].Stuck && foe.Health == Skeletons.Health - 1f, "la freccia che ha colpito non cade a terra (o colpisce ancora)");
             }
@@ -493,34 +493,60 @@ static partial class Checks
         arrows = new Arrows();
         var bowAt = player + new Vector3(0f, 1.1f, 0f);
         arrows.Loose(bowAt, Arrows.Aim(bowAt, guard.Position + new Vector3(0f, 0.9f, 0f), BowDraw.FastestArrow), 1f, 0f);
-        for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
+        for (int i = 0; i < 300 && arrows.Hits.Count == 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         Require(arrows.Hits.Count == 1 && arrows.Hits[0].Blocked && guard.Health == Skeletons.Health - Skeletons.BlockedShare, "la parata non dimezza la freccia");
         skeletons.Clear();
         // Into the ground it sticks, and stays; passing by, it comes back to the quiver.
         var down = new Vector3(spawn.X + 8f, terrain.Height(spawn.X + 8f, spawn.Y), spawn.Y);
         arrows = new Arrows();
         arrows.Loose(bowAt, Arrows.Aim(bowAt, down, 30f), 1f, 0f);
-        for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, skeletons, null);
+        for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, null);
         var views = new List<ArrowView>(); arrows.Collect(views);
         Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(down.X, down.Z)) < 0.6f,
             "la freccia non si pianta dove si mirava");
-        for (int i = 0; i < 60; i++) arrows.Update(1f, ground, trees, skeletons, player + new Vector3(0f, 0.7f, 0f));
+        for (int i = 0; i < 60; i++) arrows.Update(1f, ground, trees, null, skeletons, player + new Vector3(0f, 0.7f, 0f));
         Require(arrows.Count == 1 && arrows.Quiver == Arrows.QuiverSize - 1, "la freccia piantata sparisce o torna da lontano");
         var by = down + new Vector3(1.5f, 0.7f, 0f);
-        for (int i = 0; i < 60 && arrows.Count > 0; i++) arrows.Update(1f / 60f, ground, trees, skeletons, by);
+        for (int i = 0; i < 60 && arrows.Count > 0; i++) arrows.Update(1f / 60f, ground, trees, null, skeletons, by);
         Require(arrows.Count == 0 && arrows.Quiver == Arrows.QuiverSize, "passandoci vicino la freccia non torna nella faretra");
         // The air holds them: loosed at full draw 35 degrees up, an arrow comes down within some 45 m.
         arrows = new Arrows();
         arrows.Loose(bowAt, new Vector3(MathF.Cos(0.61f), MathF.Sin(0.61f), 0f) * BowDraw.FastestArrow, 1f, 0f);
-        for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
+        for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float carried = views[0].Position.X - bowAt.X;
-        Require(views[0].Stuck && carried > 22f && carried < 40f, $"il tiro pieno a 35 gradi va a {carried:0} m");
+        Require(views[0].Stuck && carried > 28f && carried < 50f, $"il tiro pieno a 35 gradi va a {carried:0} m");
         // A click hardly drawn (a tenth), level from the hand, drops the arrow almost at the feet.
         arrows = new Arrows();
-        arrows.Loose(bowAt, Vector3.UnitX * MathF.Max(BowDraw.SlowestArrow, BowDraw.FastestArrow * 0.1f), 1f, 0f);
-        for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
+        arrows.Loose(bowAt, Vector3.UnitX * MathF.Max(BowDraw.SlowestArrow, BowDraw.FastestArrow * 0.1f * MathF.Sqrt(0.1f)), 1f, 0f);
+        for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float gentle = views[0].Position.X - bowAt.X;
         Require(views[0].Stuck && gentle > 0.3f && gentle < 1.8f, $"il clic breve va a {gentle:0.0} m");
+        arrows = new Arrows();
+        // Into a trunk and into a block they stick where they meet them.
+        using (var grove = new TreeField(terrain, 1337))
+        {
+            while (!grove.Ready) { grove.Update(player); Thread.Sleep(5); }
+            var tree = grove.All.Where(t => TreeModels.TrunkRadius(t.Variant) * t.Scale > 0.05f)
+                .MinBy(t => Vector2.Distance(new(t.Position.X, t.Position.Z), spawn));
+            float r = TreeModels.TrunkRadius(tree.Variant) * tree.Scale;
+            var shotFrom = tree.Position + new Vector3(-6f, 1f, 0.05f);
+            arrows = new Arrows();
+            arrows.Loose(shotFrom, Vector3.UnitX * BowDraw.FastestArrow, 1f, 0f);
+            for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, grove, null, skeletons, null);
+            arrows.Collect(views);
+            Require(views.Count == 1 && views[0].Stuck && Vector2.Distance(new(views[0].Position.X, views[0].Position.Z), new(tree.Position.X, tree.Position.Z)) < r + 0.2f
+                && views[0].Position.Y > tree.Position.Y + 0.5f, "la freccia non si pianta nel tronco");
+        }
+        var wall = new Blocks(terrain);
+        int wx = (int)MathF.Floor(spawn.X) + 5, wz = (int)MathF.Floor(spawn.Y);
+        var brick = new BlockPos(wx, (int)MathF.Floor(terrain.Height(wx + 0.5f, wz + 0.5f) / Blocks.Step) + 2, wz);
+        wall.Add(brick, Resource.Stone);
+        var atBlock = new Vector3(wx - 4f, brick.Y * Blocks.Step + Blocks.Size / 2f, wz + 0.5f);
+        arrows = new Arrows();
+        arrows.Loose(atBlock, Vector3.UnitX * BowDraw.FastestArrow, 1f, 0f);
+        for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, wall, skeletons, null);
+        arrows.Collect(views);
+        Require(views.Count == 1 && views[0].Stuck && MathF.Abs(views[0].Position.X - wx) < 0.3f, $"la freccia non si pianta nel blocco: {(views.Count > 0 ? views[0].Position.X - wx : 0):0.00}");
         arrows = new Arrows();
         // Ten and no more.
         int loosed = 0;

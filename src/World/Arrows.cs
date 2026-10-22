@@ -8,7 +8,7 @@ public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direct
 /// <summary>
 /// The bow's arrows (21 October 2026): they fly under gravity and the air's drag (<see cref="Drag"/>), in short steps so none passes
 /// through a body; the first skeleton on the way takes the shot (<see cref="Skeletons.Shot"/>: harm,
-/// recoil, its guard, as the sword's), the ground or a trunk holds them, stuck (for 12 s at first).
+/// recoil, its guard, as the sword's), the ground, a trunk or a block holds them, stuck (for 12 s at first).
 /// Pure; not saved (a gesture of the moment, as the sparks).
 /// Since the same day's evening (the user's wish) the quiver holds <see cref="QuiverSize"/> 10: an
 /// arrow loosed is one fewer, one stuck stays where it is until the player passes within
@@ -77,8 +77,8 @@ public sealed class Arrows
     }
 
     public const float MostLift = 12f * MathF.PI / 180f;
-    /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 35 m at most; a gentle one level about 3 m).</summary>
-    public const float Drag = 0.02f;
+    /// <summary>The air's hold on a flying arrow: it slows by Drag × speed² (a full shot carries some 40 m at most, 15 loosed level; a click under a metre).</summary>
+    public const float Drag = 0.04f;
 
     // How high over its start an arrow loosed with velocity v is when it has gone `reach` metres
     // across (flown as Update flies it, without striking anything); far below if it never gets there.
@@ -105,7 +105,7 @@ public sealed class Arrows
     private static Vector3 Slowed(Vector3 v, float h) => v - (new Vector3(0f, Gravity, 0f) + v * (Drag * v.Length())) * h;
 
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
-    public void Update(float dt, Ground ground, TreeField trees, Skeletons? skeletons, Vector3? gatherer)
+    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer)
     {
         Hits.Clear();
         for (int i = _arrows.Count - 1; i >= 0; i--)
@@ -142,12 +142,18 @@ public sealed class Arrows
                     a.Velocity = new Vector3(-a.Velocity.X, 0f, -a.Velocity.Z) * 0.04f + new Vector3(0f, 1.5f, 0f);
                     break;
                 }
+                // A trunk or a block on the way holds it where it meets it (the user's wish: they must stick
+                // in trees too; testing whether the end of the step was inside a trunk let thin trunks
+                // slip between two steps); else the ground under the step's end.
+                Vector3? met = trees.TrunkHit(a.Position, next);
+                if (blocks?.Raycast(a.Position, a.Direction, Vector3.Distance(a.Position, next)) is { } block
+                    && (met is null || Vector3.DistanceSquared(a.Position, block.Point) < Vector3.DistanceSquared(a.Position, met.Value)))
+                    met = block.Point;
                 float floor = ground.Height(next.X, next.Z, a.Position.Y + 0.5f);
-                var inTrunk = next;
-                trees.ResolveCollision(ref inTrunk, 0.02f);
-                if (next.Y <= floor || Vector2.DistanceSquared(new(inTrunk.X, inTrunk.Z), new(next.X, next.Z)) > 1e-8f)
+                if (met is null && next.Y <= floor) met = next with { Y = floor };
+                if (met is { } at)
                 {
-                    a.Position = next.Y <= floor ? next with { Y = floor } + a.Direction * Sink : next + a.Direction * Sink;
+                    a.Position = at + a.Direction * Sink;
                     a.Stuck = true;
                     a.Age = 0f;
                     break;
