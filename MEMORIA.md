@@ -285,6 +285,9 @@ non si ricava dal codice.
   IDENTICA?"**. Fatto con le misure di Minecraft, un blocco = un metro: 0,9 m di lunghezza, alette larghe 0,225, in volo e
   piantata (tre quarti fuori dal terreno), vibrazione di 7 tick appena si pianta. Nel maialino resta normale. Il modello
   resta quello KayKit (non le due immagini incrociate di Minecraft). Non visto in gioco. Da giudicare.
+  Giudizio: **"sembra ok"** (misure di Minecraft e vibrazione approvate). Poi: **"Non serve sia luminescente. E'
+  abbastanza grande da poterla vedere"**. Fatto: frecce coi colori del loro modello, senza luce propria né luce attorno;
+  resta solo la scia in volo (ciano chiaro). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

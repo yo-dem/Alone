@@ -44,7 +44,7 @@ public sealed unsafe class SlashRenderer : IDisposable
     private static readonly Vector3 TrailTip = new(1.0f, 1.35f, 1.9f), TrailRoot = new(0.15f, 0.2f, 0.35f);
     private static readonly Vector3 SparkHot = new(7f, 4.6f, 2.2f), SparkCool = new(2.2f, 0.7f, 0.15f);
     private const float SparkWidth = 0.022f, SparkStreak = 0.035f, SparkLongest = 0.22f;
-    // (The arrows' streaks: the arrows' own pale cyan, Game.ArrowTint, bright at the arrow and fading
+    // (The arrows' streaks: a pale cyan, bright at the arrow and fading
     // behind it. White-gold burning to orange, 0.06 m wide, looked like fire: "visibili ma non con fuoco".)
     private static readonly Vector3 StreakHead = new(1.4f, 2.4f, 2.6f), StreakTail = new(0.08f, 0.25f, 0.35f);
     private const float StreakWidth = 0.035f;
