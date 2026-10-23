@@ -611,7 +611,8 @@ static partial class Checks
         var watch = System.Diagnostics.Stopwatch.StartNew();
         trees.Update(center);
         while (!trees.Ready && watch.Elapsed.TotalSeconds < 20) { Thread.Sleep(10); trees.Update(center); }
-        var skeletons = new Skeletons(terrain, ground, trees, 1337);
+        var paths = new AncientWorld(terrain, start, 1337);
+        var skeletons = new Skeletons(terrain, ground, trees, 1337) { Paths = paths };
         const float dt = 0.05f;
         float Run(Vector3 player, bool night, float seconds, bool here = true)
         {
@@ -619,42 +620,73 @@ static partial class Checks
             for (float t = 0; t < seconds; t += dt) hurt += skeletons.Update(player, here, night, dt);
             return hurt;
         }
-        // At night packs of one to four, assorted, rise round the player, 24-64 m away (as Minecraft's), unaware of it.
+        // At night packs of one to four, assorted, come onto the old paths round the player, out of
+        // sight 30-80 m away, already walking, unaware of it (none rises from the ground).
         var risen = new List<(Vector2 Home, int Count)>();
         skeletons.Risen = (home, count) => risen.Add((home, count));
         var feet = new Vector2(center.X, center.Z);
+        static float OffPath(Skeletons.Skeleton k)
+        {
+            var at = new Vector2(k.Position.X, k.Position.Z);
+            return k.Path!.Points.Min(p => Vector2.Distance(p, at));
+        }
         Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
         Require(risen.Count >= 2 && skeletons.All.Count <= 9, $"di notte {risen.Count} gruppi, {skeletons.All.Count} scheletri");
         foreach (var (home, count) in risen)
         {
             float away = Vector2.Distance(home, feet);
-            Require(away is >= Skeletons.SpawnNear - 0.1f and <= Skeletons.SpawnFar + 0.1f && count is >= 1 and <= Skeletons.PackMost,
-                $"un gruppo di {count} sorge a {away:0.0} m");
+            Require(away is >= Skeletons.MarchNear - 0.1f and <= Skeletons.MarchFar + 0.1f && count is >= 1 and <= Skeletons.PackMost,
+                $"un gruppo di {count} arriva a {away:0.0} m");
         }
         foreach (var g in skeletons.All.GroupBy(k => k.Home))
             Require(g.Select(k => k.Kind).Distinct().Count() == g.Count(), $"un gruppo di {g.Count()} non assortito");
-        Require(skeletons.All.All(k => !k.Aware), "appena sorti sanno gia' del giocatore");
-        // Unaware, they wander about where they rose.
-        Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
-        foreach (var k in skeletons.All)
+        Require(skeletons.All.All(k => !k.Aware && k.Path is not null && k.State is Skeletons.State.Marching or Skeletons.State.Vanishing),
+            "arrivano sapendo del giocatore, fuori dai sentieri o sorgendo da terra");
+        // Unaware, they walk their paths slowly, keeping to them, the packs together.
+        var was = skeletons.All.ToDictionary(k => k, k => 0f);
+        skeletons.Rising = false;
+        for (float t = 0; t < 30f; t += dt)
         {
-            float off = Vector2.Distance(new(k.Position.X, k.Position.Z), k.Home);
-            Require(off < 8f + 3.5f, $"uno scheletro si allontana {off:0.0} m da dove e' sorto");
+            skeletons.Update(center + new Vector3(0f, 200f, 0f), false, true, dt);
+            foreach (var k in skeletons.All) if (was.ContainsKey(k)) was[k] += k.Speed * dt;
         }
-        // As Minecraft's: none rises by a light; by day only in the shade of thick boughs, and stays there.
+        skeletons.Rising = true;
+        float walked = 0f, worst = 0f;
+        int walkers = 0;
+        foreach (var k in skeletons.All.Where(k => k.State == Skeletons.State.Marching && was.ContainsKey(k)))
+        {
+            walked += was[k];
+            walkers++;
+            worst = MathF.Max(worst, OffPath(k));
+        }
+        Require(walkers > 0 && walked / walkers > 12f && worst < 4f, $"in 30 s camminano {walked / MathF.Max(1, walkers):0.0} m, fino a {worst:0.0} m dal sentiero");
+        foreach (var g in skeletons.All.Where(k => k.State == Skeletons.State.Marching).GroupBy(k => k.Group))
+            foreach (var a in g)
+                Require(g.All(b => Vector2.Distance(new(a.Position.X, a.Position.Z), new(b.Position.X, b.Position.Z)) < 9f), "un gruppo si sparpaglia lungo il sentiero");
+        float pace = walked / MathF.Max(1, walkers) / 30f;
+        // How much of the land is within their reach of a path (where nights have them at all).
+        int covered = 0, land = 0;
+        var trailsNear = new List<Trail>();
+        for (int i = 0; i < 400; i++)
+        {
+            var q = feet + new Vector2((i % 20 - 10) * 100f + 37f, (i / 20 - 10) * 100f + 11f);
+            if (terrain.Height(q.X, q.Y) < TerrainField.WaterLevel + 0.3f) continue;
+            land++;
+            paths.TrailsNear(q, Skeletons.MarchFar, trailsNear);
+            if (trailsNear.Any(t => t.Points.Any(p => Vector2.Distance(p, q) < Skeletons.MarchFar))) covered++;
+        }
+        // None comes by a light, nor by day (not even in the shade).
         skeletons.Clear(); risen.Clear();
-        skeletons.Lights.Add((feet, Skeletons.SpawnFar + 10f));
+        skeletons.Lights.Add((feet, Skeletons.MarchFar + 10f));
         Run(center + new Vector3(0f, 200f, 0f), night: true, 20f, here: false);
-        Require(risen.Count == 0, $"{risen.Count} gruppi sorgono nella luce");
+        Require(risen.Count == 0, $"{risen.Count} gruppi arrivano nella luce");
         skeletons.Lights.Clear();
         Run(center + new Vector3(0f, 200f, 0f), night: false, 60f, here: false);
-        Require(risen.All(r => skeletons.Shaded(r.Home)), "di giorno sorgono al sole");
-        Require(skeletons.All.Where(k => k.Alive).All(k => k.State is not (Skeletons.State.Fleeing or Skeletons.State.Vanishing)
-            || !skeletons.Shaded(new(k.Position.X, k.Position.Z))), "di giorno all'ombra fuggono o sprofondano");
-        int dayPacks = risen.Count;
+        Require(risen.Count == 0, $"di giorno arrivano {risen.Count} gruppi");
+        Console.WriteLine($"        sui sentieri: {skeletons.All.Count} di giorno, passo {pace:0.00} m/s; terra entro {Skeletons.MarchFar} m da un sentiero {100f * covered / MathF.Max(1, land):0}%");
         // Gone as Minecraft's: past SpawnFar at once; far off and alone for long, by chance.
         skeletons.Clear(); risen.Clear();
-        skeletons.Lights.Add((feet, Skeletons.SpawnFar + 10f)); // (no new ones meanwhile)
+        skeletons.Lights.Add((feet, Skeletons.MarchFar + 10f)); // (no new ones meanwhile)
         Skeletons.Skeleton Placed(float x)
         {
             var p = new Vector3(feet.X + x, terrain.Height(feet.X + x, feet.Y), feet.Y);
@@ -674,7 +706,7 @@ static partial class Checks
         Require(lonelyFor > 30f && lonelyFor < 300f && near.State is not (Skeletons.State.Vanishing or Skeletons.State.Gone),
             $"lontano e solo sparisce dopo {lonelyFor:0} s (o sparisce anche quello vicino)");
         skeletons.Lights.Clear();
-        Console.WriteLine($"        come in Minecraft: da {Skeletons.SpawnNear} a {Skeletons.SpawnFar} m, branchi fino a {Skeletons.PackMost}; mai nella luce; di giorno {dayPacks} branchi all'ombra; solo e lontano sparito dopo {lonelyFor:0} s");
+        Console.WriteLine($"        come in Minecraft: via oltre {Skeletons.SpawnFar} m; solo e lontano sparito dopo {lonelyFor:0} s");
         // Out of sight: none rises or goes where the view looks (they were seen coming and going all night).
         skeletons.Clear(); risen.Clear();
         skeletons.ViewFacing = 0f;
@@ -682,12 +714,12 @@ static partial class Checks
         Require(risen.Count > 0 && risen.All(r => Vector2.Normalize(r.Home - feet).X < MathF.Cos(1.4f) + 0.01f),
             $"sorgono davanti alla visuale ({risen.Count} gruppi)");
         skeletons.Clear();
-        skeletons.Lights.Add((feet, Skeletons.SpawnFar + 10f));
+        skeletons.Lights.Add((feet, Skeletons.MarchFar + 10f));
         var seen = Placed(40f);
         Run(center, night: true, 150f, here: false);
         Require(seen.State is not (Skeletons.State.Vanishing or Skeletons.State.Gone), "sparisce sotto gli occhi");
         skeletons.ViewFacing = MathF.PI;
-        Run(center, night: true, 60f, here: false);
+        Run(center, night: true, 200f, here: false); // (by chance, 2.5% a second: 99.9% within 200 s)
         Require(seen.State is Skeletons.State.Vanishing or Skeletons.State.Gone, "fuori dalla visuale non sparisce piu'");
         skeletons.ViewFacing = float.NaN;
         skeletons.Lights.Clear();
@@ -709,16 +741,28 @@ static partial class Checks
         var lurker = skeletons.Summon(Skeletons.Kind.Rogue, new Vector3(shade!.Value.X, terrain.Height(shade.Value.X, shade.Value.Y), shade.Value.Y), shade.Value);
         lurker.State = Skeletons.State.Chasing;
         var sunAt = new Vector3(sun!.Value.X, terrain.Height(sun.Value.X, sun.Value.Y), sun.Value.Y);
-        int fled = 0;
-                for (float t = 0f; t < 15f; t += dt)
-        {
-            var before = lurker.State;
-            skeletons.Update(sunAt, true, false, dt);
-            if (lurker.State != before && lurker.State == Skeletons.State.Fleeing) fled++;
-        }
+        for (float t = 0f; t < 15f; t += dt) skeletons.Update(sunAt, true, false, dt);
         float edgeGap = Vector2.Distance(new(lurker.Position.X, lurker.Position.Z), sun.Value);
-        Require(fled == 0 && lurker.Alive && skeletons.Shaded(new(lurker.Position.X, lurker.Position.Z)) && lurker.State == Skeletons.State.Chasing,
-            $"di giorno al limite dell'ombra: {fled} fughe, a {edgeGap:0.0} m dal giocatore al sole");
+        Require(lurker.Alive && lurker.Burn == 0f && skeletons.Shaded(new(lurker.Position.X, lurker.Position.Z)) && lurker.State == Skeletons.State.Chasing,
+            $"di giorno al limite dell'ombra: brucia {lurker.Burn:0.00}, a {edgeGap:0.0} m dal giocatore al sole");
+        skeletons.Clear();
+        // In the sun they burn: the health goes down slowly while they glow and char, they fight on,
+        // then they burst (earth and bones, where they stood).
+        var burner = skeletons.Summon(Skeletons.Kind.Warrior, sunAt + new Vector3(6f, 0f, 0f), sun.Value);
+        burner.State = Skeletons.State.Chasing;
+        var crumbled = new List<Vector3>();
+        float halfway = 0f, glowAtHalf = 0f;
+        bool foughtOn = true;
+        float burnFor = 0f;
+        for (; burnFor < 30f && burner.State != Skeletons.State.Gone; burnFor += dt)
+        {
+            skeletons.Update(sunAt, true, false, dt);
+            crumbled.AddRange(skeletons.Crumbled);
+            if (halfway == 0f && burner.Health <= Skeletons.Health / 2f) (halfway, glowAtHalf) = (burnFor, burner.Burn);
+            if (burner.State is not (Skeletons.State.Chasing or Skeletons.State.Attacking or Skeletons.State.Burnt or Skeletons.State.Gone)) foughtOn = false;
+        }
+        Require(burner.State == Skeletons.State.Gone && crumbled.Count == 1 && foughtOn && halfway is > 4f and < 8f && burnFor > 10f,
+            $"al sole: meta' salute dopo {halfway:0.0} s (brucia {glowAtHalf:0.00}), scoppia dopo {burnFor:0.0} s ({crumbled.Count}), insegue: {foughtOn}");
         skeletons.Clear();
         // Round a trunk in its way, and through a thick wood (they stuck among the trunks).
         var wood = new List<TreeInstance>();
@@ -738,7 +782,7 @@ static partial class Checks
             skeletons.Clear();
         }
         Require(through == 8, $"bloccati da un tronco: passano {through} su 8");
-        Console.WriteLine($"        fuori dalla visuale nascono e spariscono; di giorno fermi al limite dell'ombra a {edgeGap:0.0} m; attorno ai tronchi {through}/8");
+        Console.WriteLine($"        fuori dalla visuale nascono e spariscono; di giorno fermi al limite dell'ombra a {edgeGap:0.0} m; al sole meta' salute in {halfway:0.0} s, scoppio dopo {burnFor:0.0} s; attorno ai tronchi {through}/8");
         skeletons.Risen = null;
         skeletons.Clear();
         skeletons.Rising = false; // (from here on only those summoned)
@@ -803,9 +847,9 @@ static partial class Checks
         var far = center + new Vector3(-60f, 0f, 0f);
         Run(far with { Y = terrain.Height(far.X, far.Z) }, night: true, 1f);
         Require(s.State is Skeletons.State.Returning or Skeletons.State.Idle, $"a 60 m non perde il giocatore ({s.State})"); // (back on its wood's edge already, or on its way)
-        // At dawn it runs to the middle of its wood and sinks there.
+        // At dawn, in the sun, it burns out.
         Run(far, night: false, 20f);
-        Require(skeletons.All.Count == 0, "all'alba non spariscono");
+        Require(skeletons.All.Count == 0, "all'alba non bruciano");
     }
 
     public static void MenuNavigates()

@@ -269,6 +269,20 @@ public sealed class AncientWorld
         return MathF.Min(verge, float.Lerp(0.18f, 1f, t * t * (3f - 2f * t)));
     }
 
+    /// <summary>The paths (the introductory one too) that come within <paramref name="radius"/> of a point, by their boxes, into <paramref name="into"/>.</summary>
+    public void TrailsNear(Vector2 p, float radius, List<Trail> into)
+    {
+        into.Clear();
+        if (Reaches(FirstTrail)) into.Add(FirstTrail);
+        // (A path reaches at most one region past its ends: the regions round the box are enough.)
+        for (int z = Cell(p.Y - radius) - 1; z <= Cell(p.Y + radius) + 1; z++)
+        for (int x = Cell(p.X - radius) - 1; x <= Cell(p.X + radius) + 1; x++)
+            foreach (var trail in RegionAt(x, z).Trails)
+                if (Reaches(trail) && !into.Contains(trail)) into.Add(trail);
+
+        bool Reaches(Trail t) => p.X >= t.Min.X - radius && p.X <= t.Max.X + radius && p.Y >= t.Min.Y - radius && p.Y <= t.Max.Y + radius;
+    }
+
     private static bool Inside(Trail t, float x, float z) => x >= t.Min.X && x <= t.Max.X && z >= t.Min.Y && z <= t.Max.Y;
 
     /// <summary>The clearings whose centre is within <paramref name="radius"/> of a point.</summary>

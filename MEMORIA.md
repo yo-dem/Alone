@@ -303,6 +303,17 @@ non si ricava dal codice.
   nascono e spariscono solo fuori dalla visuale (oltre circa 80° da dove si guarda; visti restano); di giorno non
   escono mai dall'ombra, si fermano al limite rivolti verso di lui (prima uscivano, fuggivano dentro e si rigiravano);
   bloccati da un tronco, un muro o l'acqua lo aggirano tenendo un lato. Non visto in gioco, solo nelle verifiche. Da giudicare.
+  Poi: **al sole gli scheletri subiscono danni, la barra della salute scende lentamente, diventano incandescenti, poi
+  neri, ed esplodono in una nuvoletta di terra e ossa**; **di giorno non nascono affatto, nemmeno sotto gli alberi**;
+  **di notte non devono apparire: li si vede percorrere lentamente i sentieri**, da soli, in due o in gruppi più
+  numerosi, "come se avessero uno scopo", e **la nostra vista li rende ciechi di rabbia**. "Il resto per ora resta
+  uguale"; chiede di **dare sempre riscontri durante il lavoro e dire cosa sembra poco bello o utile: collaborare**.
+  Fatto (numeri e scelte mie): da salute piena bruciano in 12 s (barra arancio), arancio sempre più vivo poi nero,
+  tremano 1,3 s e scoppiano in cubetti d'osso, carbone e terra con polvere; **bruciando continuano a inseguire**
+  (non fuggono più all'alba; proposta l'alternativa di cercare l'ombra); **l'ombra fitta li protegge ancora** di
+  giorno; di notte gruppi da 1 (40%), 2 affiancati (35%), 3-4 a file di due, a 30-80 m fuori dalla visuale, a circa
+  0,64 m/s; a fine sentiero ne prendono un altro o tornano indietro. Visto in screenshot (giorno e notte). Problema
+  detto all'utente: **solo il 36% della terra è entro 80 m da un sentiero**, altrove le notti sono vuote. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

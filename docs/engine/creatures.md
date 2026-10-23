@@ -109,7 +109,7 @@ while down), `HideHealRate` 1.2 standing hidden; the bar over them shows it. The
 flee at 3.9 to 13.4 m and come back after 6.3 s. With the global turn the others go on attacking
 meanwhile.
 
-Spawning (20 October 2026, the woods no longer where they rise; since 22 October as Minecraft's
+Spawning (superseded on 23 October by the paths and the sun, below; 20 October 2026, the woods no longer where they rise; since 22 October as Minecraft's
 monsters spawn, the user's wish and the plan they chose, `Skeletons.Rise`): every `SpawnEvery` 0.5 s
 once trees are ready (Minecraft tries each tick), while fewer than nine live and fewer than six are
 within 50 m (Minecraft's cap is 70 monsters of all kinds: ours stays low, one fights at a time), a
@@ -135,7 +135,29 @@ trembling at the wood's edge. Wander points by day are in the shade too. Blocked
 or the water (a step that gets less than 0.4 of its length on), `Steer` goes round by a side kept
 `DetourHold` 1.2 s, turning 0.5 to 2 rad until a step gets on (they stuck against trunks among dense
 trees: the check walks one past a thick trunk from 8 sides, 2 of 8 got by before).
-Until then: from 8 s after nightfall a group of 1–3 every 9 s at 30–45 m, close together, and only
+On the old paths and burnt by the sun (23 October 2026, the user's wish: none by day, not even in the
+shade; at night not seen rising but walking the paths slowly, alone, in twos or more, as if they had
+somewhere to go, the sight of the player blinding them with rage; in the sun hurt, the bar going down
+slowly, glowing, then black, bursting into earth and bones). `Rise` now only at night: a pack comes on
+a path (`AncientWorld.TrailsNear`, the introductory one too) `MarchNear` 30 – `MarchFar` 80 m away, out
+of sight, by no light, already `Marching` one way or the other: 1 (40%), 2 abreast (35%), 3 or 4 in rows
+of two (`RowGap` 2.2 m, `Abreast` ±0.85 m), one pace for the pack (`MarchSpeed` 0.85 m/s times 0.8–1.2;
+keeping the rows they make about 0.64 m/s), each steering `MarchAhead` 2 points ahead and hurrying or
+slowing to its place. At a path's end (`TurnAtEnds`) the pack goes on along a path that ends within 10
+m, by chance, else turns back with the rows reversed. Noticing is as before (9 m, ±60°, or struck); lost,
+one goes back to the nearest point of its path and walks on. Gone only past `MarchGone` 100 m, unseen
+(no lonely chance). Only 36% of the land is within 80 m of a path (the network has a joint every 512 m):
+elsewhere nights are empty. No `Spawn_Ground` for them. The sun (`!InDark`) burns any of them whatever it
+does (they fight on; the dawn flight and `Fleeing` are gone): `Burn` += 1/`BurnSeconds` 12 s, the health
+as much of ten, no mending; in the shade it cools as slowly. Burnt out, `Burnt` for `CharSeconds` 1.3 s
+(charring to 1, trembling 3.5 cm, untouchable), then `Crumbled` and gone; the host throws bone, charred and
+earth chips (`Debris.Burst`) and a cloud (`Debris.Dust` at three times the grain). Drawn with the object
+shader's `uScorch` (Heat: most about two thirds through, Charred from halfway; reset after the skeletons):
+an orange in place of the lit colour, flickering, and the albedo to black; added to the sunlit bone at
+(4, 2.3, 0.9) it bloomed into a white blot that hid the shape (seen, rejected by me). The ghostly light
+turns to (1, 0.45, 0.14) (2.4 yellowed the path by day), embers (`Sparks`) rise, the bar turns orange.
+Seen in screenshots by day (`ALONE_SKELETONS=1`) and a pack of four walking a path at night (`=2`).
+Before (22 October): from 8 s after nightfall a group of 1–3 every 9 s at 30–45 m, close together, and only
 unaware ones past 90 m sank away. Each faces a random way and is
 unaware (`Aware` false): it wanders within 8 m of where it rose, walking to a point and lingering
 1.5–5 s while slowly turning. It notices the player only within `NoticeRange` 9 m and

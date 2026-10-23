@@ -1676,6 +1676,7 @@ public static class TerrainShaders
 
         uniform float uGlass;     // 1 for glass: see-through, premultiplied alpha (glassColor)
         uniform float uSnowless;  // 1 for what the player holds: no snow settles on it
+        uniform vec2 uScorch;     // a skeleton in the sun: how hot it glows (x), how charred black (y); 0 for all else
 
         out vec4 FragColor;
 
@@ -1688,10 +1689,20 @@ public static class TerrainShaders
                 return;
             }
             vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - vEmissive) * (1.0 - uSnowless));
+            albedo = mix(albedo, vec3(0.02, 0.018, 0.016), uScorch.y);
+            float emissive = vEmissive * (1.0 - uScorch.y);
             vec3 color = litColor(albedo, vWorldPos, n, 0.0);
             // Glowing parts shine with their own colour, brighter at night.
-            color = mix(color, vColor * mix(1.4, 2.2, uNight), vEmissive);
-            FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * vEmissive);
+            color = mix(color, vColor * mix(1.4, 2.2, uNight), emissive);
+            // Burning: from deep red to orange as it heats, flickering, hotter on the side the sun strikes;
+            // in place of its lit colour, so its shape still shows (added to the sunlit bone it bloomed into a white blot).
+            if (uScorch.x > 0.0)
+            {
+                float flicker = 0.7 + 0.3 * sin(uTime * 11.0 + vWorldPos.y * 9.0 + vWorldPos.x * 5.0 + vWorldPos.z * 3.0);
+                vec3 hot = mix(vec3(1.0, 0.12, 0.02), vec3(2.4, 0.95, 0.25), uScorch.x) * flicker * (0.75 + 0.25 * max(n.y, 0.0));
+                color = mix(color, hot, 0.8 * uScorch.x);
+            }
+            FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * emissive);
         }
         """;
 

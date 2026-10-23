@@ -144,7 +144,8 @@ public sealed partial class Game
         into.Clear();
         foreach (var s in _skeletons.All.OrderBy(s => Vector3.DistanceSquared(s.Position, _player.Position)))
             if (s.Alive && Vector3.Distance(s.Position, _player.Position) < SkeletonDrawn)
-                into.Add(new PointLight(SkeletonFeet(s) + new Vector3(0f, SkeletonLightHeight, 0f), SkeletonLight * (1f - s.Sink), SkeletonLightRadius));
+                into.Add(new PointLight(SkeletonFeet(s) + new Vector3(0f, SkeletonLightHeight, 0f),
+                    Vector3.Lerp(SkeletonLight, BurningLight * (1f - Charred(s.Burn)), Smooth(0f, 0.3f, s.Burn)) * (1f - s.Sink), SkeletonLightRadius));
     }
     private const float SwordReach = 2.3f;   // (how far the sword reaches a skeleton from the character's feet)
 
@@ -168,7 +169,7 @@ public sealed partial class Game
         _skeletonLooks.Clear();
         _swordSwing.Reset(); _swordPressed = false;
         _sparks.Clear(); _bladePath.Clear(); _flashLeft = 0f; _arrows.Clear();
-        _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture };
+        _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture, Paths = _scene.Antiquities };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
             $"Scheletri: {count} sorgono a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
@@ -185,6 +186,7 @@ public sealed partial class Game
         // (The lights no skeleton rises by: the lantern in the hand; the arrows no longer glow.)
         _skeletons.Lights.Clear();
         if (LanternShown) _skeletons.Lights.Add((new(_player.Position.X, _player.Position.Z), LanternRadius));
+        if (TestSkeletons is "1" or "2" && !_testSkeletonsPlaced && IntroOver) PlaceTestSkeletons();
         float damage = _skeletons.Update(_player.Position, here, _dayCycle.Dark, dt);
         if (_skeletons.Parries != parried && _skeletons.LastParried is { } striker)
         {
@@ -209,6 +211,23 @@ public sealed partial class Game
             if (_vitals.Dead) Die();
         }
         _skeletons.ResolveCollision(ref _player.Position, Player.BodyRadius);
+        // Burnt out by the sun: a puff of earth and bones where it stood.
+        foreach (var at in _skeletons.Crumbled)
+        {
+            _debris.Burst(at, 1.6f, 0.35f, 60, BoneColor, CharredColor);
+            _debris.Burst(at, 0.5f, 0.5f, 40, EarthColor, EarthColor * 0.7f);
+            for (int i = 0; i < 6; i++)
+                _debris.Dust(at + new Vector3(0f, 0.25f + 0.28f * i, 0f), Vector3.UnitY, 1.2f, 30, i % 2 == 0 ? EarthColor : BoneColor * 0.8f, scale: 3f);
+        }
+        // Embers off those burning (more the hotter).
+        _emberWait -= dt;
+        if (_emberWait <= 0f)
+        {
+            _emberWait = 0.12f;
+            foreach (var s in _skeletons.All)
+                if (s.Burn > 0.05f && s.Alive && Vector3.DistanceSquared(s.Position, _player.Position) < 60f * 60f)
+                    _sparks.Burst(SkeletonFeet(s) + new Vector3(0f, 0.6f + 0.9f * Random.Shared.NextSingle(), 0f), Vector3.UnitY, 1 + (int)(4f * Heat(s.Burn)), 0f);
+        }
         // Their models: one taken for each that rose, given back for each gone.
         foreach (var gone in _skeletonLooks.Keys.Where(s => !_skeletons.All.Contains(s)).ToList())
         {
@@ -221,9 +240,11 @@ public sealed partial class Game
             {
                 var model = _skeletonSpare[s.Kind].Count > 0 ? _skeletonSpare[s.Kind].Pop()
                     : new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(SkeletonKinds[s.Kind].Model));
-                model.Play("Spawn_Ground");
+                // (Only those summoned rise from the ground; those of the paths are found already walking.)
+                if (s.State == Skeletons.State.Rising) model.Play("Spawn_Ground");
+                else model.ReleasePose();
                 model.CancelStrike();
-                look = (model, 0, 0, 0, Skeletons.State.Rising);
+                look = (model, 0, 0, 0, s.State);
             }
             bool attack = s.Attacks != look.Attacks && s.State == Skeletons.State.Attacking;
             if (attack)
@@ -255,8 +276,50 @@ public sealed partial class Game
         }
     }
 
-    // Where a skeleton is drawn: its feet, sunk into the ground as it vanishes.
-    private static Vector3 SkeletonFeet(Skeletons.Skeleton s) => s.Position + new Vector3(0f, s.Lift - Skeletons.SinkDepth * s.Sink, 0f);
+    // Test views (ALONE_SKELETONS), once the opening is over: 1, four standing 9.5 m ahead, facing
+    // the view, the sun's burn at four stages; 2, a pack of four walking the path nearest 14 m ahead.
+    private static readonly string? TestSkeletons = Environment.GetEnvironmentVariable("ALONE_SKELETONS");
+    private bool _testSkeletonsPlaced;
+
+    private void PlaceTestSkeletons()
+    {
+        _testSkeletonsPlaced = true;
+        var look = Vector2.Normalize(new Vector2(_player.LookDirection.X, _player.LookDirection.Z));
+        var feet = new Vector2(_player.Position.X, _player.Position.Z);
+        if (TestSkeletons == "2")
+        {
+            if (!_skeletons.OnPath(feet + look * 14f, feet, 4)) Console.WriteLine("Scheletri di prova: nessun sentiero vicino");
+            return;
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            var at = feet + look * 9.5f + new Vector2(-look.Y, look.X) * ((i - 1.5f) * 1.9f);
+            var s = _skeletons.Summon((Skeletons.Kind)i, new Vector3(at.X, _terrainField.Height(at.X, at.Y), at.Y), at);
+            (s.State, s.Aware, s.Heading) = (Skeletons.State.Idle, false, MathF.Atan2(feet.Y - at.Y, feet.X - at.X));
+            s.Burn = 0.15f + 0.27f * i;
+            s.Health = Skeletons.Health * (1f - s.Burn);
+        }
+    }
+
+    // Where a skeleton is drawn: its feet, sunk into the ground as it vanishes; trembling, charred, before it bursts.
+    private Vector3 SkeletonFeet(Skeletons.Skeleton s)
+    {
+        var feet = s.Position + new Vector3(0f, s.Lift - Skeletons.SinkDepth * s.Sink, 0f);
+        if (s.State != Skeletons.State.Burnt) return feet;
+        float shake = 0.035f * MathF.Min(1f, s.StateTime / Skeletons.CharSeconds);
+        return feet + new Vector3(MathF.Sin((float)_time * 47f), 0f, MathF.Cos((float)_time * 41f)) * shake;
+    }
+
+    // The sun's burn as it shows (SkeletonBurn, 0 to 1): how hot it glows (most about two thirds
+    // through), and how charred black (from halfway on).
+    private static float Heat(float burn) => Smooth(0f, 0.55f, burn) * (1f - 0.95f * Smooth(0.6f, 0.95f, burn));
+    private static float Charred(float burn) => Smooth(0.5f, 0.95f, burn);
+    private static float Smooth(float a, float b, float x) { float t = Math.Clamp((x - a) / (b - a), 0f, 1f); return t * t * (3f - 2f * t); }
+    private float _emberWait;
+    private static readonly Vector3 BoneColor = new(0.82f, 0.78f, 0.68f), CharredColor = new(0.12f, 0.1f, 0.09f), EarthColor = new(0.36f, 0.27f, 0.18f);
+    // (The light of one burning turns from the ghostly green to the fire's.)
+    // (Softer than it looks: at 2.4 its own skull burnt white and it yellowed the path round it by day.)
+    private static readonly Vector3 BurningLight = new(1f, 0.45f, 0.14f);
 
     private Matrix4x4 SkeletonGearPlaced(Skeletons.Skeleton s, SkinnedAnimalRenderer model, bool left) =>
         (!left && SkeletonKinds[s.Kind].Turned ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * model.Bone(left ? "handslot.l" : "handslot.r", SkeletonFeet(s), s.Heading);
@@ -267,11 +330,14 @@ public sealed partial class Game
         foreach (var (s, look) in _skeletonLooks)
         {
             if (Vector3.DistanceSquared(s.Position, near) > reach * reach) continue;
+            // (Glowing and charring in the sun, its weapons with it.)
+            shader.Set("uScorch", new Vector2(Heat(s.Burn), Charred(s.Burn)));
             look.Model.Draw(shader, SkeletonFeet(s), s.Heading);
             var (_, right, left, _) = SkeletonKinds[s.Kind];
             _skeletonGear[right].Draw(shader, SkeletonGearPlaced(s, look.Model, false));
             if (left is not null) _skeletonGear[left].Draw(shader, SkeletonGearPlaced(s, look.Model, true));
         }
+        shader.Set("uScorch", Vector2.Zero);
     }
 
     /// <summary>Over the skeletons struck: a small bar of what is left of them.</summary>
@@ -285,8 +351,9 @@ public sealed partial class Game
             float barW = 30 * s, barH = 3 * s;
             float x = (clip.X / clip.W * 0.5f + 0.5f) * width - barW / 2f, y = (0.5f - clip.Y / clip.W * 0.5f) * height;
             _hud.Rect(x - s, y - s, barW + 2 * s, barH + 2 * s, new Vector4(0.08f, 0.05f, 0.14f, 0.7f));
-            _hud.Rect(x, y, barW * skeleton.Health / Skeletons.Health, barH, new Vector4(0.95f, 0.85f, 0.7f, 0.95f));
-
+            // (Burning, the bar turns the fire's colour.)
+            var fill = Vector4.Lerp(new Vector4(0.95f, 0.85f, 0.7f, 0.95f), new Vector4(1f, 0.45f, 0.12f, 0.95f), Smooth(0f, 0.15f, skeleton.Burn));
+            _hud.Rect(x, y, barW * skeleton.Health / Skeletons.Health, barH, fill);
         }
     }
 

@@ -66,13 +66,14 @@ public sealed class Debris
     }
 
     /// <summary>A puff of dust from where a blow lands: many tiny grains drifting out over a face (<paramref name="across"/> wide) and soon gone.</summary>
-    public void Dust(Vector3 at, Vector3 toward, float across, int count, Vector3 color)
+    /// <param name="scale">How big the grains are, beside the usual (a skeleton bursting throws a cloud).</param>
+    public void Dust(Vector3 at, Vector3 toward, float across, int count, Vector3 color, float scale = 1f)
     {
         for (int i = 0; i < count; i++)
         {
             var spread = RandomUnit() * across * 0.5f;
             var velocity = toward * (0.6f + 1.2f * _random.NextSingle()) + RandomUnit() * 0.6f + Vector3.UnitY * (0.6f + 0.8f * _random.NextSingle());
-            AddChip(at + spread - Vector3.Dot(spread, toward) * toward, velocity, 0.012f + 0.016f * _random.NextSingle(), 0.35f + 0.35f * _random.NextSingle(),
+            AddChip(at + spread - Vector3.Dot(spread, toward) * toward, velocity, (0.012f + 0.016f * _random.NextSingle()) * scale, 0.35f + 0.35f * _random.NextSingle(),
                 Vector3.Lerp(color, Vector3.One, 0.35f));
         }
     }

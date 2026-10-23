@@ -3,11 +3,11 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// The skeletons of the night (16 October 2026, the user's rules; since 20 October they rise anywhere;
-/// since 22 October as Minecraft's monsters spawn, the user's wish, <see cref="Rise"/>): in the dark
-/// (at night, or by day under thick boughs: <see cref="Shaded"/>) packs of one to four, of assorted
-/// kinds, rise from the ground at random round the player, <see cref="SpawnNear"/> to
-/// <see cref="SpawnFar"/> away, never by a light (<see cref="Lights"/>), and wander about where they rose.
+/// The skeletons of the night (16 October 2026, the user's rules; since 22 October they come and go
+/// as Minecraft's monsters; since 23 October they walk the old paths, <see cref="Rise"/>): only at
+/// night, packs of one to four, of assorted kinds, come out of sight onto a path round the player,
+/// <see cref="MarchNear"/> to <see cref="MarchFar"/> away, never by a light (<see cref="Lights"/>), and
+/// walk it slowly, as if they had somewhere to go (<see cref="State.Marching"/>).
 /// They do not know the player is there: one notices only when the player comes within
 /// <see cref="NoticeRange"/> in front of it (<see cref="NoticeCone"/>), or strikes it, and then calls
 /// its group. Aware, it follows (it sees within <see cref="SightRange"/>) and hurts on contact until one
@@ -17,13 +17,14 @@ namespace Alone.World;
 /// blows together). Sword hits always hurt and visibly knock it back; one in trouble breaks off to
 /// hide behind a tree and mend, then comes back. Each moves at its own pace and
 /// keeps apart. Left behind by more than <see cref="LoseRange"/> it loses the player and goes back to
-/// where it rose; far off and unaware, it sinks away. At dawn they run there and sink into the
-/// ground. Pure: the game draws them (SkinnedAnimalRenderer, a model of the KayKit Skeletons pack each).
+/// its path; far off, out of sight, it is gone. In the sun they burn, glow, char and burst
+/// (<see cref="BurnSeconds"/>); the shade of thick boughs (<see cref="Shaded"/>) keeps them by day.
+/// Pure: the game draws them (SkinnedAnimalRenderer, a model of the KayKit Skeletons pack each).
 /// </summary>
 public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
 {
     public enum Kind { Minion, Warrior, Rogue, Mage }
-    public enum State { Rising, Idle, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Guarding, Dodging, Fleeing, Vanishing, Dying, Gone }
+    public enum State { Rising, Idle, Marching, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Guarding, Dodging, Burnt, Vanishing, Dying, Gone }
 
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
@@ -33,12 +34,10 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // del tutto simile a come avviene in minecraft", then the plan the user chose): never within
     // SpawnNear of the player (Minecraft's 24 blocks), at most SpawnFar (Minecraft's 128 is past our
     // sight); a try every SpawnEvery (Minecraft tries each tick: the cap fills at once) up to MostAlive
-    // (Minecraft's 70 for all monsters: ours stays low, one fights at a time); packs of up to PackMost,
-    // each spread up to PackSpread from the pack's centre (Minecraft's ±5 blocks, a triangular spread).
-    // Until then: 30–45 m, a group of one to three every 9 s from 8 s after nightfall, close together.
+    // (Minecraft's 70 for all monsters: ours stays low, one fights at a time); packs of up to PackMost.
+    // (Since 23 October on the paths, below: SpawnFar is left for those summoned, wandering.)
     public const float SpawnNear = 24f, SpawnFar = 64f;
     public const int PackMost = 4;
-    private const float PackSpread = 5f;
     private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5.5 with a tool, 7.5 empty-handed)
     public const float TouchRange = 0.8f, TouchInterval = 1.25f;
     public const float RecoilDistance = 2.4f, RecoilSeconds = 0.5f, RecoilHeight = 0.65f;
@@ -70,7 +69,20 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Round what blocks the way (a trunk, a wall, the water): turned to one side, wider until it gets
     // on, keeping that side DetourHold seconds after the last block (they used to stick among trunks).
     private const float DetourHold = 1.2f;
-    private const int MostAlive = 9, MostNear = 6;       // (at most, all groups together; within LoseRange of the player)
+    private const int MostAlive = 9, MostNear = 6;
+    // On the old paths (23 October 2026, the user's wish: at night they do not rise before the eyes;
+    // they are seen walking the paths slowly, alone, in twos or more, as if they had somewhere to go,
+    // and the sight of the player blinds them with rage): a pack comes into the world out of sight on
+    // a path MarchNear to MarchFar from the player, already walking (Marching) at MarchSpeed, side by
+    // side in rows of two RowGap apart; at a path's end it goes on along another path met there, or
+    // turns back. One is lost only past MarchGone (no lonely chance: it is going somewhere).
+    public const float MarchNear = 30f, MarchFar = 80f, MarchSpeed = 0.85f;
+    private const float MarchGone = 100f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f;
+    // The sun (23 October 2026, the user's wish): in it they burn, their health going down in
+    // BurnSeconds from full, glowing hotter and then charring black (Burn, 0 to 1); burnt out, they
+    // stand charred CharSeconds and burst into a puff of earth and bones (Crumbled). In the shade
+    // they cool, as slowly. None comes by day.
+    public const float BurnSeconds = 12f, CharSeconds = 1.3f;       // (at most, all groups together; within LoseRange of the player)
     // Turns: after each of its blows the attacker may give way (TurnChance, always after TurnStrokes
     // blows, and when knocked down) to one waiting within TurnReach; it waits TurnRest before its next turn.
     private const float TurnChance = 0.35f, TurnReach = 9f, TurnRest = 3f;
@@ -143,6 +155,13 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         internal float Lonely;        // (seconds farther than LonelyFar from the player, unstruck)
         internal bool InDark;         // (at night, or in the shade by day: this step)
         internal float DetourSide, DetourLeft; // (the side it goes round by, and how long it keeps it)
+        /// <summary>How burnt by the sun it is: 0 untouched, about 0.6 glowing hottest, 1 charred black.</summary>
+        public float Burn;
+        internal float CharFrom;
+        /// <summary>The path it walks (none: it rose as before and wanders where it rose).</summary>
+        public Trail? Path;
+        internal float Along, Slot, Aside, MarchPace = 1f; // (where on its path, in points; its row behind the head, in points; how far aside of the line)
+        internal int Dir = 1;        // (which way along the path: +1 toward its last point)
         public bool Alive => State is not (State.Dying or State.Gone);
     }
 
@@ -199,13 +218,18 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
     private readonly List<TreeInstance> _shade = new();
 
-    // Where a skeleton of a pack may rise: dry, not too near the player, by no light, unseen, in the dark.
+    // Where one of a pack may come: dry, not too near the player, by no light, unseen; never by day
+    // (not even in the shade: 23 October 2026).
     private bool CanRise(Vector2 at, Vector2 player, bool night) =>
-        terrain.Height(at.X, at.Y) >= TerrainField.WaterLevel + 0.3f
+        night
+        && terrain.Height(at.X, at.Y) >= TerrainField.WaterLevel + 0.3f
         && Vector2.Distance(at, player) >= SpawnNear
         && !Lights.Any(l => Vector2.DistanceSquared(l.At, at) < l.Reach * l.Reach)
-        && OutOfSight(at, player)
-        && (night || Shaded(at));
+        && OutOfSight(at, player);
+    /// <summary>The old paths they walk at night (none: none comes).</summary>
+    public AncientWorld? Paths { get; set; }
+    /// <summary>Where those burnt out by the sun burst this step (the host throws the earth and bones).</summary>
+    public List<Vector3> Crumbled { get; } = new();
     /// <summary>Temple walls/columns they cannot walk through, if any.</summary>
     public Structures? Architecture { get; set; }
 
@@ -219,33 +243,34 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float damage = 0f;
         var to = new Vector2(player.X, player.Z);
         PlayerShove = Vector2.Zero;
+        Crumbled.Clear();
         _clock += dt;
         _day = !night;
         // (By day those in the shade are as at night.)
         foreach (var k in _all) k.InDark = night || k.Alive && Shaded(new(k.Position.X, k.Position.Z));
-        bool dark = night || _all.Any(k => k.InDark);
         _touchRest = MathF.Max(0f, _touchRest - dt);
-        if (!dark || !playerHere || _attacker is { } current && (!current.Alive || !current.InDark
+        // (Burning, they fight on: blind with rage.)
+        if (!playerHere || _attacker is { } current && (!current.Alive
             || current.State is not (State.Chasing or State.Attacking or State.Staggered or State.KnockedDown or State.GettingUp or State.Guarding or State.Dodging)
             || Vector2.Distance(new(current.Position.X, current.Position.Z), to) > LoseRange)) ReleaseTurn();
-        if (_attacker is null && dark && playerHere)
+        if (_attacker is null && playerHere)
             // (The nearest that has not just given way; one that has, if nobody else is there.)
         {
-            _attacker = _all.Where(s => s.State == State.Chasing && s.InDark && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
+            _attacker = _all.Where(s => s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < LoseRange)
                 .OrderBy(s => s.TurnWait > 0f).ThenBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
             // (Already at the player, it strikes; from farther it may come round first.)
             if (_attacker is { } next && Vector2.Distance(new(next.Position.X, next.Position.Z), to) > 2f * TouchRange) MayFlank(next);
         }
         // Too long on guard: one of those waiting goes round behind.
-        _guardTime = Guarding && dark && playerHere ? _guardTime + dt : 0f;
+        _guardTime = Guarding && playerHere ? _guardTime + dt : 0f;
         if (_flanker is { } flank && (_guardTime < GuardPatience || flank == _attacker
             || flank.State is not (State.Chasing or State.Attacking))) _flanker = null;
         if (_flanker is null && _guardTime >= GuardPatience)
             _flanker = _all.Where(s => s != _attacker && s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < TurnReach)
                 .OrderBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
-        // Often a pack tries to rise somewhere round the player (not before the trees round the
-        // player are there: they would rise inside trunks), by night anywhere, by day in the shade.
-        if (Rising && (_look -= dt) <= 0f && trees.Ready)
+        // Often a pack tries to come onto a path somewhere round the player (not before the trees
+        // round the player are there: they would stand inside trunks), only at night.
+        if (Rising && night && (_look -= dt) <= 0f && trees.Ready)
         {
             _look = SpawnEvery;
             int before = _all.Count;
@@ -253,6 +278,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                 && _all.Count(k => k.Alive && Vector2.Distance(new(k.Position.X, k.Position.Z), to) < LoseRange) < MostNear
                 && Rise(to, night)) Risen?.Invoke(_all[^1].Home, _all.Count - before);
         }
+        TurnAtEnds();
         foreach (var s in _all)
         {
             s.StateTime += dt;
@@ -265,18 +291,30 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             float distance = Vector2.Distance(at, to);
             bool sees = playerHere && distance < SightRange;
             // Gone as Minecraft's monsters go: at once past SpawnFar, by chance when long alone; unseen.
-            s.Lonely = distance > LonelyFar ? s.Lonely + dt : 0f;
-            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising) && OutOfSight(at, to)
-                && (distance > SpawnFar || s.Lonely > LonelySeconds && Hash(s.Id, 900_000 + (int)(_clock * 20f)) < 1f - MathF.Pow(1f - 1f / LonelyChance, 20f * dt)))
+            // (Those walking a path go only far off: they are going somewhere.)
+            s.Lonely = distance > LonelyFar && s.Path is null ? s.Lonely + dt : 0f;
+            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising or State.Burnt) && OutOfSight(at, to)
+                && (distance > (s.Path is null ? SpawnFar : MarchGone) || s.Lonely > LonelySeconds && Hash(s.Id, 900_000 + (int)(_clock * 20f)) < 1f - MathF.Pow(1f - 1f / LonelyChance, 20f * dt)))
             {
                 Enter(s, State.Vanishing);
                 continue;
             }
             bool notices = s.Aware ? sees : Notices(s, to, distance, playerHere);
-            // The sun: back to the middle of the wood, running, to sink there.
             s.ReactWait = MathF.Max(0f, s.ReactWait - dt);
-            if (!s.InDark && s.State is State.Idle or State.Chasing or State.Attacking or State.Returning or State.Staggered or State.Rising or State.Hiding or State.Guarding or State.Dodging)
-                Enter(s, State.Fleeing);
+            // The sun burns them where they are, whatever they do; the shade cools them.
+            if (!s.InDark && s.Alive && s.State is not (State.Vanishing or State.Burnt))
+            {
+                s.Burn = MathF.Min(1f, s.Burn + dt / BurnSeconds);
+                s.Health -= Health / BurnSeconds * dt;
+                s.SinceHit = 0f; // (no mending in the sun)
+                if (s.Health <= 0f)
+                {
+                    (s.Health, s.CharFrom) = (0f, s.Burn);
+                    if (s == _attacker) ReleaseTurn();
+                    Enter(s, State.Burnt);
+                }
+            }
+            else if (s.State != State.Burnt) s.Burn = MathF.Max(0f, s.Burn - dt / BurnSeconds);
             switch (s.State)
             {
                 case State.Rising:
@@ -300,10 +338,18 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     if (s.StateTime > 14f || Vector2.Distance(at, s.Wander) < 0.8f) { Linger(s); break; }
                     Steer(s, s.Wander, PatrolSpeed * s.Pace, dt);
                     break;
-                case State.Returning:
-                    // (Back to where it rose, unaware again, and about there.)
+                case State.Marching:
                     if (notices) { Alert(s); break; }
-                    if (Vector2.Distance(at, s.Home) < 1.5f) { Enter(s, State.Idle); Linger(s); }
+                    March(s, dt);
+                    break;
+                case State.Returning:
+                    // (Back to where it rose, or to its path, unaware again, and about there.)
+                    if (notices) { Alert(s); break; }
+                    if (Vector2.Distance(at, s.Home) < 1.5f)
+                    {
+                        if (s.Path is not null) Enter(s, State.Marching);
+                        else { Enter(s, State.Idle); Linger(s); }
+                    }
                     else Steer(s, s.Home, WalkSpeed * s.Pace, dt);
                     break;
                 case State.Chasing:
@@ -374,7 +420,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     if (s.StateTime >= FallSeconds - s.FallFrom + DownSeconds) Enter(s, State.GettingUp);
                     break;
                 case State.GettingUp:
-                    if (s.StateTime >= GetUpSeconds && !(s.InDark && MayHide(s, to))) Enter(s, s.InDark ? State.Chasing : State.Fleeing);
+                    if (s.StateTime >= GetUpSeconds && !MayHide(s, to)) Enter(s, State.Chasing);
                     break;
                 case State.Hiding:
                     // Off to its hiding place, there to mend facing the player's way; back to the fight
@@ -389,12 +435,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     if (Vector2.Distance(at, s.Hideout) > 0.6f) Steer(s, s.Hideout, FleeSpeed * s.Pace, dt);
                     else { s.Hidden += dt; Face(s, to, dt); }
                     break;
-                case State.Fleeing:
-                    if (s.RecoilLeft > 0f) break;
-                    // (In the shade again, by day, it stays there, as Minecraft's skeletons; else it sinks where it rose.)
-                    if (s.InDark && !night) { Enter(s, State.Idle); Linger(s); }
-                    else if (Vector2.Distance(at, s.Home) < 1.5f) Enter(s, State.Vanishing);
-                    else Steer(s, s.Home, FleeSpeed * s.Pace, dt);
+                case State.Burnt:
+                    // Charring black where it stands, then a burst of earth and bones.
+                    s.Burn = MathF.Max(s.Burn, float.Lerp(s.CharFrom, 1f, MathF.Min(1f, s.StateTime / (0.6f * CharSeconds))));
+                    if (s.StateTime >= CharSeconds)
+                    {
+                        Crumbled.Add(s.Position);
+                        Enter(s, State.Gone);
+                    }
                     break;
                 case State.Vanishing:
                     s.Sink = MathF.Min(1f, s.StateTime / SinkSeconds);
@@ -602,6 +650,15 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private static void Lose(Skeleton s)
     {
         s.Aware = false;
+        // (One of a path goes back to the nearest point of it, to walk on from there.)
+        if (s.Path is { } path)
+        {
+            var at = new Vector2(s.Position.X, s.Position.Z);
+            int nearest = 0;
+            for (int i = 1; i < path.Points.Count; i++)
+                if (Vector2.DistanceSquared(path.Points[i], at) < Vector2.DistanceSquared(path.Points[nearest], at)) nearest = i;
+            (s.Along, s.Home) = (nearest, path.Points[nearest]);
+        }
         Enter(s, State.Returning);
     }
 
@@ -670,7 +727,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private void Alert(Skeleton seen)
     {
         foreach (var s in _all)
-            if (s.Group == seen.Group && s.State is State.Idle or State.Returning
+            if (s.Group == seen.Group && s.State is State.Idle or State.Returning or State.Marching
                 && Vector2.Distance(new(s.Position.X, s.Position.Z), new(seen.Position.X, seen.Position.Z)) < SightRange)
             {
                 s.Aware = true; s.Linger = 0f;
@@ -763,7 +820,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float best = reach;
         foreach (var s in _all)
         {
-            if (!s.Alive || s.State is State.Vanishing or State.Rising or State.Dodging || MathF.Abs(s.Position.Y - from.Y) > 1.7f) continue;
+            if (!s.Alive || s.State is State.Vanishing or State.Rising or State.Dodging or State.Burnt || MathF.Abs(s.Position.Y - from.Y) > 1.7f) continue;
             var d = new Vector2(s.Position.X - from.X, s.Position.Z - from.Z);
             float distance = d.Length();
             if (distance > best || distance > 1e-4f && Vector2.Dot(d / distance, ahead) < 0.35f) continue;
@@ -803,7 +860,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     private const float ArrowBody = 0.42f, ArrowHeight = 1.75f; // (metres: a skeleton's body, for arrows)
-    private static bool Shootable(Skeleton s) => s.Alive && s.State is not (State.Vanishing or State.Rising or State.Dodging or State.KnockedDown);
+    private static bool Shootable(Skeleton s) => s.Alive && s.State is not (State.Vanishing or State.Rising or State.Dodging or State.KnockedDown or State.Burnt);
 
     /// <summary>Where the arrows' aid draws them (<see cref="Arrows"/>): the chest of each skeleton an arrow can strike.</summary>
     public void ArrowMarks(List<Vector3> into)
@@ -850,7 +907,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         struck.RecoilTravel = float.Lerp(0.6f, RecoilDistance, power);
         struck.RecoilLift = heavy ? RecoilHeight : 0f;
         // (Struck unaware, it knows now, and so does its group.)
-        if (!struck.Aware && struck.Health > 0f && struck.State is State.Idle or State.Returning) Alert(struck);
+        if (!struck.Aware && struck.Health > 0f && struck.State is State.Idle or State.Returning or State.Marching) Alert(struck);
         struck.Aware = true;
         if (struck.Health <= 0f) { struck.FallFrom = fallFrom; Enter(struck, State.Dying); }
         else if (heavy)
@@ -860,7 +917,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             // (Knocked down, it lets another come on, if one waits near.)
             GiveWay(struck, new(from.X, from.Z));
         }
-        else if (struck.State is not (State.Fleeing or State.KnockedDown or State.GettingUp)) Enter(struck, State.Staggered);
+        else if (struck.State is not (State.KnockedDown or State.GettingUp)) Enter(struck, State.Staggered);
         struck.ContactRest = HitPause;
         return true;
     }
@@ -879,7 +936,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float best = reach * reach;
         foreach (var s in _all)
         {
-            if (!s.Alive || s.State is State.Vanishing or State.Rising || MathF.Abs(s.Position.Y - at.Y) > 1.7f) continue;
+            if (!s.Alive || s.State is State.Vanishing or State.Rising or State.Burnt || MathF.Abs(s.Position.Y - at.Y) > 1.7f) continue;
             float d = Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), new(at.X, at.Z));
             if (d < best) (nearest, best) = (s, d);
         }
@@ -912,41 +969,151 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     /// <summary>All of them gone at once (a new game, the player waking up far away).</summary>
     public void Clear() { _all.Clear(); _attacker = _flanker = null; _touchRest = _guardTime = 0f; LastStruck = LastParried = null; }
 
-    // A pack rises somewhere round the player, as Minecraft's: a centre SpawnNear to SpawnFar away,
-    // one to PackMost of assorted kinds each up to PackSpread from it (a triangular spread), each
-    // where it may rise (CanRise: dry, by no light, in the dark), at its own pace, facing anywhere,
-    // away from the other packs. Whether one rose.
+    // A pack comes onto an old path somewhere round the player, MarchNear to MarchFar away, out of
+    // sight (CanRise: dry, by no light, unseen, at night), already walking it one way or the other:
+    // alone (PackShares), in twos side by side, or three or four in rows of two; of assorted kinds,
+    // one pace for the pack, unaware; away from the other packs. Whether one came.
     private bool Rise(Vector2 player, bool night)
     {
+        if (Paths is null) return false;
+        Paths.TrailsNear(player, MarchFar, _paths);
+        if (_paths.Count == 0) return false;
         int group = ++_groups;
         for (int k = 0; k < 12; k++)
         {
-            float a = Hash(group, k) * MathF.Tau, r = float.Lerp(SpawnNear, SpawnFar, Hash(group, k + 50));
-            var home = player + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
-            if (!CanRise(home, player, night)) continue;
-            if (_all.Any(o => o.Alive && Vector2.Distance(o.Home, home) < GroupsApart)) continue;
-            int many = Math.Min(1 + (int)(Hash(group, 200) * (PackMost - 0.001f)), MostAlive - _all.Count(o => o.Alive)), risen = 0;
-            for (int i = 0; i < many; i++)
-            {
-                var at = home + (i == 0 ? Vector2.Zero
-                    : new Vector2(Hash(group, 300 + i) - Hash(group, 320 + i), Hash(group, 340 + i) - Hash(group, 360 + i)) * PackSpread);
-                if (i > 0 && (!CanRise(at, player, night) || _all.Any(o => o.Group == group && Vector2.Distance(new(o.Position.X, o.Position.Z), at) < Apart))) continue;
-                var p = new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y);
-                trees.ResolveCollision(ref p, Body);
-                p.Y = ground.Height(p.X, p.Z, terrain.Height(p.X, p.Z) + 2f);
-                // (Assorted: the kinds in turn from one picked at random, so a pack has two of one kind only when four.)
-                var kind = (Kind)(((int)(Hash(group, 400) * 4f) + i) % 4);
-                var s = new Skeleton
-                {
-                    Kind = kind, Home = home, Position = p, Heading = Hash(group, 600 + i) * MathF.Tau, Group = group,
-                    Id = ++_serial, Wander = at, Aware = false, Pace = float.Lerp(PaceLeast, PaceMost, Hash(group, 510 + i)),
-                };
-                _all.Add(s);
-                risen++;
-            }
-            return risen > 0;
+            var path = _paths[(int)(Hash(group, k) * _paths.Count) % _paths.Count];
+            int last = path.Points.Count - 1;
+            if (last < 4) continue;
+            float along = Hash(group, k + 50) * last;
+            var home = PointOn(path, along);
+            float r = Vector2.Distance(home, player);
+            if (r < MarchNear || r > MarchFar || !CanRise(home, player, night)) continue;
+            if (_all.Any(o => o.Alive && Vector2.Distance(new(o.Position.X, o.Position.Z), home) < GroupsApart)) continue;
+            float roll = Hash(group, 200);
+            int many = roll < PackShares[0] ? 1 : roll < PackShares[1] ? 2 : roll < PackShares[2] ? 3 : 4;
+            return Place(path, along, Math.Min(many, MostAlive - _all.Count(o => o.Alive)), Hash(group, 210) < 0.5f ? 1 : -1, group, player, night) > 0;
         }
         return false;
+    }
+
+    /// <summary>A pack of <paramref name="many"/> walking the path nearest <paramref name="near"/>, its head there, toward <paramref name="toward"/> (a test view: ALONE_SKELETONS=2). Whether there was a path.</summary>
+    public bool OnPath(Vector2 near, Vector2 toward, int many)
+    {
+        if (Paths is null) return false;
+        Paths.TrailsNear(near, 40f, _paths);
+        Trail? best = null;
+        float along = 0f, closest = float.MaxValue;
+        foreach (var t in _paths)
+            for (int i = 0; i < t.Points.Count; i++)
+                if (Vector2.Distance(t.Points[i], near) < closest) (best, along, closest) = (t, i, Vector2.Distance(t.Points[i], near));
+        if (best is null) return false;
+        int dir = Vector2.Distance(PointOn(best, along + 1f), toward) < Vector2.Distance(PointOn(best, along - 1f), toward) ? 1 : -1;
+        return Place(best, along, many, dir, ++_groups, toward, true, check: false) > 0;
+    }
+
+    // A pack's members on a path, its head at `along` going `dir`: rows of two from the head back,
+    // the odd last one in the middle of the path; each where it may come (unless not `check`ed). How many.
+    private int Place(Trail path, float along, int many, int dir, int group, Vector2 player, bool night, bool check = true)
+    {
+        int risen = 0;
+        var home = PointOn(path, along);
+        float pace = float.Lerp(PaceLeast, PaceMost, Hash(group, 220));
+        for (int i = 0; i < many; i++)
+        {
+            float slot = i / 2 * RowGap / Trail.Step, mine = along - dir * slot;
+            float aside = many == 1 || i % 2 == 0 && i == many - 1 ? 0f : i % 2 == 0 ? -Abreast : Abreast;
+            var at = PointOn(path, mine) + Across(path, mine) * aside;
+            if (check && i > 0 && !CanRise(at, player, night)) continue;
+            var p = new Vector3(at.X, terrain.Height(at.X, at.Y), at.Y);
+            trees.ResolveCollision(ref p, Body);
+            p.Y = ground.Height(p.X, p.Z, terrain.Height(p.X, p.Z) + 2f);
+            var way = PointOn(path, mine + dir) - PointOn(path, mine);
+            // (Assorted: the kinds in turn from one picked at random, so a pack has two of one kind only when four.)
+            var kind = (Kind)(((int)(Hash(group, 400) * 4f) + i) % 4);
+            _all.Add(new Skeleton
+            {
+                Kind = kind, Home = home, Position = p, Heading = MathF.Atan2(way.Y, way.X), Group = group,
+                Id = ++_serial, Wander = at, Aware = false, Pace = float.Lerp(PaceLeast, PaceMost, Hash(group, 510 + i)),
+                State = State.Marching, Path = path, Along = mine, Slot = slot, Aside = aside, Dir = dir, MarchPace = pace,
+            });
+            risen++;
+        }
+        return risen;
+    }
+
+    // How often a pack is of one, of up to two, of up to three (the rest four).
+    private static readonly float[] PackShares = [0.4f, 0.75f, 0.92f];
+    private readonly List<Trail> _paths = new();
+    private readonly List<Trail> _ways = new();
+    private int _turns;
+
+    // A point of a path, between its points (`along` counts them; past the ends, the end).
+    private static Vector2 PointOn(Trail path, float along)
+    {
+        var points = path.Points;
+        along = Math.Clamp(along, 0f, points.Count - 1);
+        int i = Math.Min((int)along, points.Count - 2);
+        return Vector2.Lerp(points[i], points[i + 1], along - i);
+    }
+
+    // Across a path there (to the left of its way toward the last point).
+    private static Vector2 Across(Trail path, float along)
+    {
+        var points = path.Points;
+        int i = Math.Clamp((int)along, 0, points.Count - 2);
+        var d = points[i + 1] - points[i];
+        d = d.LengthSquared() > 1e-6f ? Vector2.Normalize(d) : Vector2.UnitX;
+        return new Vector2(-d.Y, d.X);
+    }
+
+    // Along its path at the pack's pace, each in its place in the rows: behind its place it hurries
+    // a little, ahead of it it slows.
+    private void March(Skeleton s, float dt)
+    {
+        var path = s.Path!;
+        float head = 0f;
+        int n = 0;
+        foreach (var o in _all)
+            if (o.Group == s.Group && o.State == State.Marching && o.Path == path && o.Dir == s.Dir) { head += o.Along + o.Dir * o.Slot; n++; }
+        float behind = (head / n - s.Dir * s.Slot - s.Along) * s.Dir * Trail.Step;
+        float speed = MarchSpeed * s.MarchPace * Math.Clamp(1f + 0.35f * behind, 0.4f, 1.6f);
+        float ahead = s.Along + s.Dir * MarchAhead;
+        var was = new Vector2(s.Position.X, s.Position.Z);
+        Steer(s, PointOn(path, ahead) + Across(path, ahead) * s.Aside, speed, dt);
+        s.Along += s.Dir * Vector2.Distance(new(s.Position.X, s.Position.Z), was) / Trail.Step;
+    }
+
+    // At its path's end a pack goes on along another path that ends there (one of them, by chance),
+    // or, with none, turns back (the rows reversed: the last now lead).
+    private void TurnAtEnds()
+    {
+        foreach (var s in _all)
+        {
+            if (s.State != State.Marching || s.Path is not { } path) continue;
+            int last = path.Points.Count - 1;
+            float head = s.Along + s.Dir * s.Slot;
+            if (s.Dir > 0 ? head < last - 1f : head > 1f) continue;
+            var end = path.Points[s.Dir > 0 ? last : 0];
+            _ways.Clear();
+            if (Paths is { } paths)
+            {
+                paths.TrailsNear(end, 10f, _ways);
+                _ways.RemoveAll(t => t == path || Vector2.Distance(t.Points[0], end) > 10f && Vector2.Distance(t.Points[^1], end) > 10f);
+            }
+            var next = _ways.Count > 0 ? _ways[(int)(Hash(s.Group, 700 + ++_turns) * _ways.Count) % _ways.Count] : null;
+            bool fromStart = next is not null && Vector2.Distance(next.Points[0], end) <= Vector2.Distance(next.Points[^1], end);
+            int dir = s.Dir;
+            float most = _all.Where(o => o.Group == s.Group && o.State == State.Marching && o.Path == path && o.Dir == dir).Max(o => o.Slot);
+            foreach (var o in _all)
+            {
+                if (o.Group != s.Group || o.State != State.Marching || o.Path != path || o.Dir != dir) continue;
+                if (next is null) { o.Dir = -dir; o.Slot = most - o.Slot; continue; }
+                // (As far behind the new path's start as it was behind the old one's end: it walks there first.)
+                float back = ((dir > 0 ? last : 0) - o.Along) * dir;
+                (o.Path, o.Dir) = (next, fromStart ? 1 : -1);
+                o.Along = (fromStart ? 0f : next.Points.Count - 1) - o.Dir * back;
+            }
+        }
     }
 
     // The project's own hash (seeded: what rises where comes from the world's seed and the count of groups).
