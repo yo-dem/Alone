@@ -343,6 +343,11 @@ non si ricava dal codice.
   toccare fiamme, panico, scurimento e scoppio). Fatto: primo gruppo entro 9-60 s di notte, poi uno ogni 1-2,5 minuti
   (erano 2,5-5,5), al massimo 7 vivi (erano 5); agonia da 6 s (erano 12), scoppio a circa 7,4 s. Simulato: 9 gruppi in
   una notte, 6 incontrati correndo i sentieri. Non visto in gioco. Da giudicare.
+  Poi: **"quando sono in prima persona l'arco non è gestito. Devo vederlo"** (finiva fuori schermo). Fatto, come in
+  Minecraft: a riposo in basso a sinistra, quasi verticale, curva e corda in vista; teso sale a sinistra del mirino con la
+  freccia incoccata verso il centro dello schermo, la coda che arretra con la tensione, un tremito a tensione piena; in
+  prima persona la freccia parte dagli occhi. Visto in screenshot (a riposo e teso). Limite: la corda del modello è rigida.
+  Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

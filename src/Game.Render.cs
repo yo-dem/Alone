@@ -120,7 +120,11 @@ public sealed partial class Game
         var handView = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)width / height, NearPlane, FarPlane);
         _gl.DepthRange(0.0, 0.02);
         objectShader.Set("uViewProj", handView);
-        if (HeldModel is { } held && !(_shown.Tool == Weapon.Bow && _scope > 0f)) held.Draw(objectShader, HeldThroughEyes(held));
+        if (HeldModel is { } held && !(_shown.Tool == Weapon.Bow && _scope > 0f))
+        {
+            if (held == _bowModel) DrawBowThroughEyes(objectShader);
+            else held.Draw(objectShader, HeldThroughEyes(held));
+        }
         if (LanternShown)
         {
             // The lantern on the left, in the character's own left hand: the right arm's mesh mirrored.

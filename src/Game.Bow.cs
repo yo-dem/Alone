@@ -61,9 +61,15 @@ public sealed partial class Game
         MathF.Sin(BowTilt), MathF.Cos(BowTilt), 0f, 0f,
         0f, 0f, 0f, 1f));
 
+    private static readonly string? TestBow = Environment.GetEnvironmentVariable("ALONE_BOW");
+    private bool _testBowSet;
+
     private void UpdateBow(float dt, bool playing)
     {
-        bool held = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left));
+        // (Test view, ALONE_BOW: once the opening is over, through the eyes with the bow in hand; 2, drawn and held.)
+        if (TestBow is not null && !_testBowSet && IntroOver) { _testBowSet = _eyesChosen = true; _carried.Hold(Weapon.Bow); }
+        bool held = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || TestBow == "2" && _testBowSet && _shown == Chosen && !Stowing; // (pressed once the bow is in hand: pressed before, it is not drawn)
+        playing |= TestBow == "2" && _testBowSet; // (shot from a window without the mouse)
         bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Bow && !Stowing && _shown == Chosen
             && _hands.EatProgress is null && !_player.Swimming && _arrows.Quiver > 0;
         bool wasDrawing = _bow.Drawing;
@@ -85,8 +91,9 @@ public sealed partial class Game
         }
         if (_bow.Loosed)
         {
-            // (In the sight, from just under the eyes along the view: the arrow goes down the middle of the screen.)
-            var from = scoping ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : ArrowFrom();
+            // (In the sight or through the eyes, from just under the eyes along the view: the arrow goes
+            // down the middle of the screen; the hand from behind is not where the bow is seen then.)
+            var from = scoping || ThroughEyes ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : ArrowFrom();
             var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
             _arrows.Loose(from, velocity, _bow.Damage, _bow.Power, scattered: true);
             _bowAimHeld = false;
@@ -223,6 +230,48 @@ public sealed partial class Game
             }
         }
     }
+
+    /// <summary>
+    /// The bow through the eyes (24 October 2026, the user: "quando sono in prima persona l'arco non è
+    /// gestito. Devo vederlo": it went through the tools' placing, made for a handle along Y, and was
+    /// lost aside), as Minecraft holds it: in the left hand low on the left, nearly upright, leaning
+    /// in at the top and seen three quarters on (its curve and string in sight); drawn, it comes up
+    /// toward the middle (as the pose from behind, over 0.2 s), the arrow on it aimed at the middle of
+    /// the screen, its tail back from the string as far as the draw, the bow trembling a little when
+    /// fully drawn. (The model's string is rigid: it does not bend back with the arrow.)
+    /// </summary>
+    private void DrawBowThroughEyes(Shader shader)
+    {
+        float up = _bowRaised * _bowRaised * (3f - 2f * _bowRaised), pull = _bow.Tension;
+        float shake = pull > 0.95f ? 0.004f : 0f;
+        var at = Vector3.Lerp(BowInEyes, BowDrawnInEyes, up) + HeldSway
+            + new Vector3(MathF.Sin((float)_time * 37f), MathF.Sin((float)_time * 29f + 1f), 0f) * shake;
+        float scale = BowInEyesLength / BowModelLength;
+        // (The model's length, its Z, upright; its string, -X, toward the eye; then turned to show its
+        // curve to the left, and leaning in at the top.)
+        var bow = Matrix4x4.CreateScale(scale) * BowUpright * Matrix4x4.CreateRotationY(float.Lerp(BowInEyesTurn, BowDrawnTurn, up))
+            * Matrix4x4.CreateRotationZ(-float.Lerp(BowInEyesLean, BowDrawnLean, up)) * Matrix4x4.CreateTranslation(at);
+        _bowModel.Draw(shader, bow * _viewWorld);
+        if (!_bow.Drawing || up < 0.5f) return;
+        // The arrow on it, from behind the string toward the middle of the screen, its tail drawn back.
+        var way = Vector3.Normalize(new Vector3(-at.X, -at.Y, -ArrowAimAhead));
+        var tail = at + new Vector3(0.015f, 0.01f, StringBehind + ArrowDrawBack * pull);
+        float size = ArrowInEyesLength / (2f * ArrowHalf);
+        _arrowModel.Draw(shader, ArrowPlaced(tail + way * ArrowInEyesLength / 2f, way, size) * _viewWorld);
+    }
+
+    // Through the eyes (the eye's frame: X right, Y up, looking down -Z; metres): where the bow's grip is
+    // at rest and drawn, how long it is seen, how it turns and leans; the arrow on it.
+    private static readonly Vector3 BowInEyes = new(-0.3f, -0.32f, -0.62f), BowDrawnInEyes = new(-0.2f, -0.17f, -0.6f);
+    private const float BowInEyesLength = 0.62f, BowModelLength = 1.98f;
+    private const float BowInEyesTurn = 0.8f, BowDrawnTurn = 0.45f, BowInEyesLean = 0.45f, BowDrawnLean = 0.2f;
+    // (The string is StringBehind behind the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
+    private const float ArrowInEyesLength = 0.44f, ArrowDrawBack = 0.12f, ArrowAimAhead = 6f, StringBehind = 0.115f;
+    private static readonly Matrix4x4 BowUpright = new(
+        0f, 0f, -1f, 0f,
+        -1f, 0f, 0f, 0f,
+        0f, 1f, 0f, 0f,
+        0f, 0f, 0f, 1f);
 
     private const float ArrowHalf = 0.63f, ArrowModelWide = 0.163f; // (the arrow model's half length and the breadth of its fins, in its units; its point ahead along +Z)
     // Minecraft's arrow, a block being a metre (22 October 2026: "ho appena guardato in minecraft. La
