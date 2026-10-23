@@ -142,8 +142,10 @@ slowly, glowing, then black, bursting into earth and bones). `Rise` now only at 
 a path (`AncientWorld.TrailsNear`, the introductory one too) `MarchNear` 50 (30 until the user found them
 too near) – `MarchFar` 120 m away, by no light, unseen (`Unseen`, 24 October 2026: out of the view, or past `FarUnseen` 95 m, or hidden from the eyes by the land, sampled every 3 m; their light comes on over `SkeletonLightIn` 3 s), where the trees are built (`TreeField.Built`, not the whole 950 m `Ready`), the most ahead of where the player goes (smoothed `_motion`, or the view standing) of `PlaceTries` 40, `TowardShare` 70% walking toward the player. The user ran many paths at night and met none: only out of the view, at 50–80 m, going either way and gone past 100 m, they came behind a player on the run and stayed there; a check now runs the paths all night at 6 m/s and meets 3 of the 4 packs (6 seen ahead within 40 m), and in the game, standing at the start, one came at 80 m within 3 minutes. Already `Marching`. A
 rare meeting (the user: "un incontro raro", other creatures will people the world, skeletons will keep to
-paths, ghost villages and towers): the first pack of a night after 9–60 s, the others `PackWait`
-60–150 s apart (150–330 until the user wanted the rounds more often; the checks set 0), at most `MostAlive` 7 (was 9, then 5) and `MostNear` 5 within 50 m; the check
+paths, ghost villages and towers): the first pack of a night after 6–40 s, the others `PackWait`
+40–100 s apart (150–330 until the user wanted the rounds more often, then 60–150 until 24 October 2026:
+"Non riesco mai a trovare uno scheletro. Aumentiamo la probabilità che questi si palesino del 50%", half
+as many packs again; the checks set 0), at most `MostAlive` 7 (was 9, then 5) and `MostNear` 5 within 50 m; the check
 sees 9 packs in a night of 15 minutes, 6 of them met running the paths (3 of 4 before). Packs: 1 (40%), 2 abreast (35%), 3 or 4 in rows
 of two (`RowGap` 2.2 m, `Abreast` ±0.85 m), one pace for the pack (`MarchSpeed` 0.85 m/s times 0.8–1.2;
 about 0.87 m/s kept), each steering `MarchAhead` 2 points ahead and hurrying or slowing to its place.

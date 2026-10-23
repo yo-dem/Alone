@@ -386,6 +386,9 @@ non si ricava dal codice.
   Giudizio: **"ottimo lavoro"** (arco nello zoom approvato). Poi: **la spada in prima persona mostra il manico e non nasconde
   che manca la mano**. Fatto come per l'arco: più grande (1,15 invece di 0,8) e più bassa, la guardia sotto il bordo dello
   schermo, sale solo la lama. Visto a riposo; fendenti e parata non visti. Da giudicare.
+  Giudizio: **"bene ottimo"** (spada approvata). Poi: **"Non riesco mai a trovare uno scheletro. Aumentiamo la probabilità
+  che questi si palesino del 50%"**. Fatto: di notte gruppi una volta e mezza più frequenti (uno ogni 40-100 s invece di
+  60-150, il primo entro 6-40 s); tetto invariato (7, 5 entro 50 m). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

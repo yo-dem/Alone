@@ -184,7 +184,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // How long between the packs of a night (seconds; the first after FirstPackShare of the least to
     // the least): rare, as the user wants them (23 October 2026: "un incontro raro", other creatures
     // will people the world). The checks shorten it.
-    public (float Least, float Most) PackWait { get; set; } = (60f, 150f); // (150 to 330 s until the user wanted the rounds more often)
+    public (float Least, float Most) PackWait { get; set; } = (40f, 100f); // (150 to 330 s until the user wanted the rounds more often; then 60 to 150 until "aumentiamo la probabilità che questi si palesino del 50%", 24 October 2026: half as many again)
     private const float FirstPackShare = 0.15f;
     private float _packWait;
     private bool _wasNight;
