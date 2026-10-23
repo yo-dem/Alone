@@ -244,7 +244,7 @@ public sealed partial class Game
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
         _cat.LeftLift = LanternShown ? LanternLeftLift : 0f;
-        _cat.LeftOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the lantern in the left hand: the arm raised, or running it would dip into the ground)
+        _cat.RightOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the bow in the right hand held off the legs)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
         _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : 0f;
@@ -321,7 +321,7 @@ public sealed partial class Game
         // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
         var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
         return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : _shown.Tool == Weapon.Bow ? BowCarried : Matrix4x4.Identity)
-            * _cat.Bone(_shown.Tool == Weapon.Bow ? "handslot.l" : "handslot.r", feet, _catHeading);
+            * _cat.Bone("handslot.r", feet, _catHeading);
     }
 
     /// <summary>

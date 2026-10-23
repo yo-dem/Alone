@@ -146,7 +146,12 @@ The bow (21 October 2026, the user's wish to try one; models and clips CC0 from 
 2.0 Free, `bow_withString.gltf`, `arrow_bow.gltf`, and KayKit Character Animations 1.1,
 `Rig_Medium_CombatRanged.glb`, all in `assets/kaykit/adventurers`): the fourth tool (`Weapon.Bow`,
 key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flying), held in the
-left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile). `BowDraw`: holding the
+left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile); since 24 October 2026 in the right
+(`handslot.r`), the clips played mirrored (`SkinnedAnimalRenderer.Mirror`: "Era meglio a destra ma a questo punto
+dovremmo specchiare l'animazione quando non si è in prima persona", the bow through the eyes being liked on the
+right): `BowCarried` is the left hand's placing mirrored (`AcrossHand`, the hand's X, and `AcrossThickness`, the
+bow's Y, where it is symmetric: a turn, no mirrored model), the arm out `RightOut`, the arrow on the string from
+`handslot.l`; seen at rest from behind and drawn from the side (`ALONE_BOW=1b`, `2s`). `BowDraw`: holding the
 left button draws it, `Tension` growing as Minecraft's draw, (t² + 2t) / 3 of `FullSeconds` 1 s (the sword's bar shows it); let go,
 the arrow flies at `FastestArrow` 42 m/s × the draw (Minecraft's 60 blocks a second at full draw, our lengths being 0.7 of its: the character 1.25 m to Steve's 1.8), `SlowestArrow` 1.5 at least, a little off its line (`Arrows.Scattered`, `Spread` 0.0075 on each axis as Minecraft, by a hash of the arrow's number: some 14 cm at 15 m), up to 22 October 2026 × the draw^1.5; 16–48 at first, without the air, then 12–34, 9–30, 7–24, 24 × the draw: too far, then a strong shot too slow) and harms 1 to 3, knocking down at
 full draw, as the sword. As Minecraft's bow (22 October 2026: "elimina la regola che impone di aspettare prima di poter scoccare la freccia. Fallo esattamente come in minecraft"), it goes whenever let go, drawn at least `LeastPower` 0.1 (some 0.14 s; under it nothing goes, the arrow kept), and the next is drawn at once. Before that: `RecoverSeconds` 0.4 s before the next, and the
@@ -198,7 +203,7 @@ Not saved. The arrows keep the model's own colours, with no light of their own (
 On the string from 0.3 s of drawing an arrow lies from the right hand to the bow. Carried, the bow is
 turned ahead and `BowTilt` 25° up (`BowAtRest`; its grip is its middle, upright it went into the
 ground, flat ahead its back half stuck out behind the legs), its plane upright along the side, the
-belly down, the string up, and the left arm out `BowArmOut` 0.3 rad (`SkinnedAnimalRenderer.LeftOut`,
+belly down, the string up, and the left arm out `BowArmOut` 0.3 rad (`SkinnedAnimalRenderer.LeftOut`; now the right, `RightOut`,
 round the shoulder's ahead): with the belly out to the side the string went through the legs, the
 user saw; and upright as the pack holds it while
 drawing and loosing (`_bowRaised`, 0.2 s between), always turned half round its length first

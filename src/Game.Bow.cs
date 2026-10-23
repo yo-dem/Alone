@@ -7,7 +7,7 @@ using Shader = Alone.Rendering.Shader;
 namespace Alone;
 
 /// <summary>
-/// The bow (21 October 2026, the user's wish to try one; key 4): held in the left hand, the left
+/// The bow (21 October 2026, the user's wish to try one; key 4): held in the right hand (the left until 24 October), the left
 /// button draws it with the pack's clips (`Ranged_Bow_Draw`, then `Ranged_Bow_Aiming_Idle` held, then
 /// `Ranged_Bow_Release`), the character facing where the player looks; let go, the arrow flies to
 /// the point in the middle of the screen, straight (gravity only brings it down: <see cref="Arrows.Aim"/>), faster and
@@ -34,9 +34,14 @@ public sealed partial class Game
     private bool _bowAimHeld; // (the drawing's clip played through: the aim is held)
     private const float AimFarthest = 90f; // (metres: past that the arrow aims at the sky's point that far)
     private const float NockedAfter = 0.3f; // (seconds into the drawing: from then the arrow shows on the string)
-    private static readonly SkinnedAnimalRenderer.Blow BowDrawBlow = new("Ranged_Bow_Draw", 0f, 1f, BowDraw.PoseSeconds);
-    private static readonly SkinnedAnimalRenderer.Blow BowAimBlow = new("Ranged_Bow_Aiming_Idle", 0f, 1.83f, 1.83f);
-    private static readonly SkinnedAnimalRenderer.Blow BowReleaseBlow = new("Ranged_Bow_Release", 0f, 1.33f, 0.6f);
+    // (The pack's clips mirrored: the bow in the right hand, the left drawing the string; 24 October
+    // 2026, "l'arco deve essere nella mano sinistra e non nella destra... Era meglio a destra ma a questo
+    // punto dovremmo specchiare l'animazione quando non si è in prima persona": the bow through the eyes
+    // was liked on the right, so the character holds it there too. Until then the clips as they come,
+    // the bow in the left hand.)
+    private static readonly SkinnedAnimalRenderer.Blow BowDrawBlow = new("Ranged_Bow_Draw" + SkinnedAnimalRenderer.Mirror, 0f, 1f, BowDraw.PoseSeconds);
+    private static readonly SkinnedAnimalRenderer.Blow BowAimBlow = new("Ranged_Bow_Aiming_Idle" + SkinnedAnimalRenderer.Mirror, 0f, 1.83f, 1.83f);
+    private static readonly SkinnedAnimalRenderer.Blow BowReleaseBlow = new("Ranged_Bow_Release" + SkinnedAnimalRenderer.Mirror, 0f, 1.33f, 0.6f);
 
     /// <summary>Whether the aim is held (the drawing's clip done, the button still down): its clip loops.</summary>
     private bool BowAiming => _bow.Drawing && _bowAimHeld;
@@ -45,7 +50,12 @@ public sealed partial class Game
     // its belly ahead), otherwise carried ahead and a little up (the hand hangs a third of a metre
     // off the ground: upright, the bow went into it), turned between the two in a moment.
     private float _bowRaised;
-    private Matrix4x4 BowCarried => BowFacing * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised)));
+    // (Worked out for the left hand; in the right, its mirror: the hand's frame turned across its X as the
+    // mirrored clips turn it, and the bow across its own thickness, its Y, where it is symmetric: so the
+    // bow in the right hand is the left one's seen in a mirror, a turn and no mirrored model.)
+    private Matrix4x4 BowCarried => AcrossThickness * BowFacing * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised))) * AcrossHand;
+    private static readonly Matrix4x4 AcrossThickness = Matrix4x4.CreateScale(1f, -1f, 1f), AcrossHand = Matrix4x4.CreateScale(-1f, 1f, 1f);
+    private const string BowHandBone = "handslot.r", StringHandBone = "handslot.l";
     // (The model's string is on its -X side, the belly with the limbs on +X: turned half round its
     // length, the string comes to the archer; without it the bow was held the wrong way round, the user saw.)
     private static readonly Matrix4x4 BowFacing = Matrix4x4.CreateRotationZ(MathF.PI);
@@ -63,13 +73,15 @@ public sealed partial class Game
 
     private static readonly string? TestBow = Environment.GetEnvironmentVariable("ALONE_BOW");
     private bool _testBowSet;
+    private const float TestBowSide = 1.35f; // (radians the camera is turned round the character for ALONE_BOW=1s, 2s)
 
     private void UpdateBow(float dt, bool playing)
     {
-        // (Test view, ALONE_BOW: once the opening is over, through the eyes with the bow in hand; 2, drawn and held.)
-        if (TestBow is not null && !_testBowSet && IntroOver) { _testBowSet = _eyesChosen = true; _carried.Hold(Weapon.Bow); }
-        bool held = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || TestBow == "2" && _testBowSet && _shown == Chosen && !Stowing; // (pressed once the bow is in hand: pressed before, it is not drawn)
-        playing |= TestBow == "2" && _testBowSet; // (shot from a window without the mouse)
+        // (Test view, ALONE_BOW: once the opening is over, through the eyes with the bow in hand; 2, drawn and held; 1b, 2b, from behind; 1s, 2s, from the right side.)
+        if (TestBow is not null && !_testBowSet && IntroOver) { _testBowSet = true; _eyesChosen = !TestBow.EndsWith('b') && !TestBow.EndsWith('s'); _carried.Hold(Weapon.Bow); }
+        if (TestBow?.EndsWith('s') == true && _testBowSet) _orbitYaw = TestBowSide;
+        bool held = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || TestBow?.StartsWith('2') == true && _testBowSet && _shown == Chosen && !Stowing; // (pressed once the bow is in hand: pressed before, it is not drawn)
+        playing |= TestBow?.StartsWith('2') == true && _testBowSet; // (shot from a window without the mouse)
         bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Bow && !Stowing && _shown == Chosen
             && _hands.EatProgress is null && !_player.Swimming && _arrows.Quiver > 0;
         bool wasDrawing = _bow.Drawing;
@@ -153,8 +165,8 @@ public sealed partial class Game
         }
     }
 
-    // Where the bow is held: the left hand.
-    private Vector3 BowHand() => _cat.Bone("handslot.l", CatFeet, _catHeading).Translation;
+    // Where the bow is held: the right hand.
+    private Vector3 BowHand() => _cat.Bone(BowHandBone, CatFeet, _catHeading).Translation;
 
     // What the middle of the screen looks at: the ground, a trunk or a skeleton on the way, or the
     // point that far along it (from abreast of the character: nothing between camera and character
@@ -220,13 +232,13 @@ public sealed partial class Game
         }
         if (_bow.Drawing && _bow.DrawnFor >= NockedAfter && HeldModel == _bowModel && !ThroughEyes)
         {
-            // From the right hand on the string to the bow in the left: the arrow's tail at the string.
-            Vector3 right = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation, left = BowHand();
-            var along = left - right;
+            // From the left hand on the string to the bow in the right: the arrow's tail at the string.
+            Vector3 nock = _cat.Bone(StringHandBone, CatFeet, _catHeading).Translation, bow = BowHand();
+            var along = bow - nock;
             if (along.LengthSquared() > 1e-4f)
             {
                 along = Vector3.Normalize(along);
-                _arrowModel.Draw(shader, ArrowPlaced(right + along * (ArrowHalf * size), along, size));
+                _arrowModel.Draw(shader, ArrowPlaced(nock + along * (ArrowHalf * size), along, size));
             }
         }
     }
@@ -260,8 +272,8 @@ public sealed partial class Game
         // The arrow on it, from the middle of the string (where the bow, turned, has it: the tail was put
         // straight back of the grip, on the far side of the bow from the string) toward the middle of
         // the screen, its tail drawn back along it.
-        // (On the bow's side toward the middle, its rest: straight on the string it was hidden behind the lower limb.)
-        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow) + Vector3.UnitX * ArrowAside;
+        // (On the bow's left, its rest: straight on the string it was hidden behind the lower limb.)
+        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow) - Vector3.UnitX * ArrowAside;
         var way = Vector3.Normalize(new Vector3(0f, 0f, -ArrowAimAhead) - nock);
         var tail = nock - way * (ArrowDrawBack * pull);
         float size = ArrowInEyesLength / (2f * ArrowHalf);
@@ -284,13 +296,9 @@ public sealed partial class Game
     // ("l'arco deve essere con la corda verso dietro e il legno in avanti"): no longer seen flat, across
     // the body, but upright as an archer holds it, the string toward the eye and the wood ahead, turned
     // a little (BowInEyesTurn) to show its curve, the top leaning in; drawn, leaning in more.
-    // Then mirrored to the left of the screen, all of it ("l'arco deve essere nella mano sinistra e non
-    // nella destra... specchiare perfettamente tutto, dato che era perfetto"): X, the turn and the lean
-    // change sign, the pitch stays, and the arrow lies on the bow's right, toward the middle. (The
-    // mirror across the eye's X is, on the model, across its thickness, where the bow is symmetric.)
-    private static readonly Vector3 BowInEyes = new(-0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(-0.3f, -0.54f, -0.6f);
+    private static readonly Vector3 BowInEyes = new(0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(0.3f, -0.54f, -0.6f);
     private const float BowInEyesLength = 1.4f, BowModelLength = 1.98f;
-    private const float BowInEyesTurn = -0.25f, BowDrawnTurn = -0.15f, BowInEyesLean = 0.12f, BowDrawnLean = 0.3f;
+    private const float BowInEyesTurn = 0.25f, BowDrawnTurn = 0.15f, BowInEyesLean = -0.12f, BowDrawnLean = -0.3f;
     // (Drawn, it points up 10° about its grip, the top back toward the eye: the user's idea for the arrow
     // that stood out of the middle of the limb, "inclinare l'arco verso l'alto di un 10 gradi".)
     private const float BowDrawnPitch = 0.1745f;

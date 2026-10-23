@@ -124,7 +124,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private byte[] _buffer = [];
     private JsonElement[] _views = [], _accessors = [];
     private readonly string[] _names;
-    private readonly int[] _parents, _order;
+    private readonly int[] _parents, _order, _twin;
     private readonly Pose[] _rest;
     private readonly Dictionary<string, Clip> _clips = new();
     private readonly int[] _joints;
@@ -209,6 +209,15 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _rightArm = new bool[nodes.Length];
         for (int i = 0; i < nodes.Length; i++)
         for (int at = i; at >= 0 && !_rightArm[i]; at = _parents[at]) _rightArm[i] = _names[at] == "upperarm.r";
+        // (Each node's twin across the body, ".l" and ".r", for the mirrored clips; the others their own.)
+        _twin = new int[nodes.Length];
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            string name = _names[i];
+            string other = name.EndsWith(".l") ? name[..^2] + ".r" : name.EndsWith(".r") ? name[..^2] + ".l" : name;
+            int twin = Array.IndexOf(_names, other);
+            _twin[i] = twin >= 0 ? twin : i;
+        }
         _neck = profile.Neck is null ? -1 : Array.IndexOf(_names, profile.Neck);
         _lifted = profile.Lifted is null ? -1 : Array.IndexOf(_names, profile.Lifted);
         int front = Array.IndexOf(_names, profile.Front);
@@ -465,6 +474,39 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         return values;
     }
 
+    /// <summary>
+    /// A clip's name with this after it plays it mirrored, left for right (24 October 2026: the bow in
+    /// the right hand, "specchiare l'animazione"): made the first time it is asked for. Each node takes
+    /// its twin's track (".l" for ".r"), turned across its X: the rig is symmetric so (every twin's rest
+    /// is its twin's with X and the rotation's Y and Z the other way, to 2e-7), so the posed mesh is the
+    /// clip's posed mesh seen in a mirror, exactly, and its own details (the eye patch) stay where they are.
+    /// </summary>
+    public const string Mirror = " mirrored";
+
+    // The clip of that name, or its mirror made now; none if the character has no such clip.
+    private Clip? Find(string name)
+    {
+        if (_clips.TryGetValue(name, out var clip)) return clip;
+        if (!name.EndsWith(Mirror) || !_clips.TryGetValue(name[..^Mirror.Length], out var source)) return null;
+        int n = _names.Length;
+        var mirrored = new Clip { Duration = source.Duration, Translation = new Track?[n], Rotation = new Track?[n], Scale = new Track?[n] };
+        static Track? Turned(Track? track, Vector4 signs) => track is null ? null : new Track
+        {
+            Times = track.Times, Components = track.Components,
+            Values = track.Values.Select((v, k) => v * signs[k % track.Components]).ToArray(),
+        };
+        for (int i = 0; i < n; i++)
+        {
+            int twin = _twin[i];
+            mirrored.Translation[i] = Turned(source.Translation[twin], new Vector4(-1f, 1f, 1f, 1f));
+            mirrored.Rotation[i] = Turned(source.Rotation[twin], new Vector4(1f, -1f, -1f, 1f));
+            mirrored.Scale[i] = source.Scale[twin];
+        }
+        return _clips[name] = mirrored;
+    }
+
+    private bool Has(string name) => Find(name) is not null;
+
     private Pose Sample(string name, int node, float seconds)
     {
         var clip = _clips[name];
@@ -511,7 +553,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public void Play(string clip, bool hold = false)
     {
-        if (!_clips.ContainsKey(clip)) return;
+        if (!Has(clip)) return;
         _wholeFixed = _wholeReleased = false;
         (_wholeClip, _wholeTime, _wholeHold) = (clip, 0f, hold);
     }
@@ -519,7 +561,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// <summary>A whole-body pose at a simulation-owned clip time (fall, wait on back, get up).</summary>
     public void PoseAt(string clip, float seconds)
     {
-        if (!_clips.ContainsKey(clip)) return;
+        if (!Has(clip)) return;
         _wholeClip = clip; _wholeTime = Math.Clamp(seconds, 0f, Length(clip));
         _wholeHold = _wholeFixed = true;
         _wholeReleased = false;
@@ -560,7 +602,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// </summary>
     public void Strike(Blow[] blows, bool through = false, bool replace = false)
     {
-        if (_striking && !replace || blows.Length == 0 || !blows.All(b => _clips.ContainsKey(b.Clip))) return;
+        if (_striking && !replace || blows.Length == 0 || !blows.All(b => Has(b.Clip))) return;
         if (replace && _strikeClip is not null)
         {
             (_crossClip, _crossFrom, _crossTime) = (_strikeClip, StrikeClipSeconds(_strikeTime), 0f);
@@ -635,6 +677,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public float LeftOut { get; set; }
     private float _leftOut;
 
+    /// <summary>The same for the right arm (the bow in the right hand), out to the other side.</summary>
+    public float RightOut { get; set; }
+    private float _rightOut;
+
     /// <summary>How fast the character swims (metres a second), negative out of the water.</summary>
     public float SwimSpeed { get; set; } = -1f;
 
@@ -687,13 +733,14 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         float lean = float.Lerp(float.Lerp(SwimLeanStill, SwimLeanMoving, pace), float.Lerp(DiveLeanStill, DiveLeanMoving, pace), Math.Clamp(Submerged, 0f, 1f));
         _swimLean = float.Lerp(_swimLean, swimming ? lean : 0f, 1f - MathF.Exp(-5f * dt));
         if (swimming) _swimPhase = (_swimPhase + dt * float.Lerp(0.45f, 1.15f, pace)) % 1f; // (strokes a second: treading water, swimming)
-        bool carrying = Carry is not null && _clips.ContainsKey(Carry);
+        bool carrying = Carry is not null && Has(Carry);
         if (carrying) _carryClip = Carry;
         _carryBlend = float.Lerp(_carryBlend, carrying ? 1f : 0f, 1f - MathF.Exp(-12f * dt));
         _carryOut = float.Lerp(_carryOut, CarryOut, 1f - MathF.Exp(-12f * dt));
         _carryLift = float.Lerp(_carryLift, CarryLift, 1f - MathF.Exp(-12f * dt));
         _leftLift = float.Lerp(_leftLift, LeftLift, 1f - MathF.Exp(-12f * dt));
         _leftOut = float.Lerp(_leftOut, LeftOut, 1f - MathF.Exp(-12f * dt));
+        _rightOut = float.Lerp(_rightOut, RightOut, 1f - MathF.Exp(-12f * dt));
         _crouch = float.Lerp(_crouch, Crouch, 1f - MathF.Exp(-12f * dt));
         _lean = float.Lerp(_lean, Lean, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
@@ -820,7 +867,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     private float MeasureGround(string clip)
     {
         int foot = Array.IndexOf(_names, _profile.Front);
-        if (foot < 0 || !_clips.ContainsKey(clip)) return 1f;
+        if (foot < 0 || !Has(clip)) return 1f;
         const int Samples = 120;
         float length = Length(clip);
         var at = new Vector3[Samples];
@@ -881,6 +928,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, _carryOut * (1f - _swimBlend)))) };
         if (node == _upperArmLeft && MathF.Abs(_leftOut) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, _leftOut * (1f - _swimBlend)))) };
+        if (node == _upperArmRight && MathF.Abs(_rightOut) > 0.001f) // (the left's turn mirrored: about Z the other way)
+            pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -_rightOut * (1f - _swimBlend)))) };
         if (node == _upperArmLeft && MathF.Abs(_leftLift) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _leftLift * (1f - _swimBlend)))) };
         if (node == _upperArmRight && MathF.Abs(_carryLift) > 0.001f)

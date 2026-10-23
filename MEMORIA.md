@@ -374,6 +374,11 @@ non si ricava dal codice.
   **"l'arco deve essere nella mano sinistra e non nella destra... specchiare perfettamente tutto, dato che era
   perfetto"**. Fatto: tutto specchiato sul lato sinistro dello schermo, freccia sul lato dell'arco verso il centro.
   Visto a riposo e teso (a riposo la cima passa dietro la colonna degli attrezzi). Da giudicare.
+  Giudizio: **"è tutto corretto ma... Era meglio a destra ma a questo punto dovremmo specchiare l'animazione quando non
+  si è in prima persona"**; piano approvato ("si puoi procedere"). Fatto: in prima persona l'arco torna a destra; in terza
+  persona l'arco sta nella mano destra (posizione di prima specchiata) e tendere, mirare e scoccare sono le animazioni del
+  pacchetto specchiate esattamente (lo scheletro del personaggio è simmetrico), la sinistra tira la corda. Supera il "torniamo
+  all'arco a sinistra" del 21 ottobre. Visto a riposo da dietro e teso di lato. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
