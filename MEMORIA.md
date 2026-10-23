@@ -348,6 +348,10 @@ non si ricava dal codice.
   freccia incoccata verso il centro dello schermo, la coda che arretra con la tensione, un tremito a tensione piena; in
   prima persona la freccia parte dagli occhi. Visto in screenshot (a riposo e teso). Limite: la corda del modello è rigida.
   Da giudicare.
+  Poi: **"mostra l'arco dalla parte opposta e mostralo più grande in modo che possa essere nascosto il fatto che non si
+  vedono le mani"**. Ho inteso "parte opposta" come il lato destro dello schermo (come in Minecraft). Fatto: a destra,
+  specchiato, lungo 1,2 m, l'impugnatura sempre sotto il bordo dello schermo; teso, la freccia entra dal basso verso il
+  mirino. Visto teso; a riposo visto solo a 0,95 m. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -234,11 +234,14 @@ public sealed partial class Game
     /// <summary>
     /// The bow through the eyes (24 October 2026, the user: "quando sono in prima persona l'arco non è
     /// gestito. Devo vederlo": it went through the tools' placing, made for a handle along Y, and was
-    /// lost aside), as Minecraft holds it: in the left hand low on the left, nearly upright, leaning
-    /// in at the top and seen three quarters on (its curve and string in sight); drawn, it comes up
-    /// toward the middle (as the pose from behind, over 0.2 s), the arrow on it aimed at the middle of
-    /// the screen, its tail back from the string as far as the draw, the bow trembling a little when
-    /// fully drawn. (The model's string is rigid: it does not bend back with the arrow.)
+    /// lost aside), as Minecraft holds it: low on the right, nearly upright, leaning in at the top and
+    /// seen three quarters on (its curve and string in sight); drawn, it comes up toward the middle (as
+    /// the pose from behind, over 0.2 s), the arrow on it aimed at the middle of the screen, its tail back
+    /// from the string as far as the draw, the bow trembling a little when fully drawn. Large, its grip
+    /// under the edge of the screen, at rest and drawn: no hands are drawn, and there they would be (the
+    /// user's wish the same day: "mostralo più grande in modo che possa essere nascosto il fatto che non
+    /// si vedono le mani"; and on the other side: on the left, 0.62 m long, the grip in sight). (The
+    /// model's string is rigid: it does not bend back with the arrow.)
     /// </summary>
     private void DrawBowThroughEyes(Shader shader)
     {
@@ -248,7 +251,7 @@ public sealed partial class Game
             + new Vector3(MathF.Sin((float)_time * 37f), MathF.Sin((float)_time * 29f + 1f), 0f) * shake;
         float scale = BowInEyesLength / BowModelLength;
         // (The model's length, its Z, upright; its string, -X, toward the eye; then turned to show its
-        // curve to the left, and leaning in at the top.)
+        // curve to the right, and leaning in at the top, toward the middle.)
         var bow = Matrix4x4.CreateScale(scale) * BowUpright * Matrix4x4.CreateRotationY(float.Lerp(BowInEyesTurn, BowDrawnTurn, up))
             * Matrix4x4.CreateRotationZ(-float.Lerp(BowInEyesLean, BowDrawnLean, up)) * Matrix4x4.CreateTranslation(at);
         _bowModel.Draw(shader, bow * _viewWorld);
@@ -265,11 +268,13 @@ public sealed partial class Game
 
     // Through the eyes (the eye's frame: X right, Y up, looking down -Z; metres): where the bow's grip is
     // at rest and drawn, how long it is seen, how it turns and leans; the arrow on it.
-    private static readonly Vector3 BowInEyes = new(-0.3f, -0.32f, -0.62f), BowDrawnInEyes = new(-0.2f, -0.17f, -0.6f);
-    private const float BowInEyesLength = 0.62f, BowModelLength = 1.98f;
-    private const float BowInEyesTurn = 0.8f, BowDrawnTurn = 0.45f, BowInEyesLean = 0.45f, BowDrawnLean = 0.2f;
+    // (At 0.62 m from the eye the screen's lower edge is some 0.43 m down: the grip stays under it.)
+    private static readonly Vector3 BowInEyes = new(0.42f, -0.56f, -0.62f), BowDrawnInEyes = new(0.32f, -0.52f, -0.6f);
+    private const float BowInEyesLength = 1.2f, BowModelLength = 1.98f;
+    // (Turned and leaning the other way from the left hand's: the curve to the right, the top in.)
+    private const float BowInEyesTurn = -0.8f, BowDrawnTurn = -0.45f, BowInEyesLean = -0.3f, BowDrawnLean = -0.2f;
     // (The string joins the tips, BowStringX of the model's units on its -X side of the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
-    private const float ArrowInEyesLength = 0.44f, ArrowDrawBack = 0.12f, ArrowAimAhead = 6f, BowStringX = 0.366f;
+    private const float ArrowInEyesLength = 1f, ArrowDrawBack = 0.18f, ArrowAimAhead = 3f, BowStringX = 0.366f;
     private static readonly Matrix4x4 BowUpright = new(
         0f, 0f, -1f, 0f,
         -1f, 0f, 0f, 0f,
