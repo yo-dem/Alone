@@ -260,8 +260,8 @@ public sealed partial class Game
         // The arrow on it, from the middle of the string (where the bow, turned, has it: the tail was put
         // straight back of the grip, on the far side of the bow from the string) toward the middle of
         // the screen, its tail drawn back along it.
-        // (On the bow's left, its rest: straight on the string it was hidden behind the lower limb.)
-        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow) - Vector3.UnitX * ArrowAside;
+        // (On the bow's side toward the middle, its rest: straight on the string it was hidden behind the lower limb.)
+        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow) + Vector3.UnitX * ArrowAside;
         var way = Vector3.Normalize(new Vector3(0f, 0f, -ArrowAimAhead) - nock);
         var tail = nock - way * (ArrowDrawBack * pull);
         float size = ArrowInEyesLength / (2f * ArrowHalf);
@@ -284,9 +284,13 @@ public sealed partial class Game
     // ("l'arco deve essere con la corda verso dietro e il legno in avanti"): no longer seen flat, across
     // the body, but upright as an archer holds it, the string toward the eye and the wood ahead, turned
     // a little (BowInEyesTurn) to show its curve, the top leaning in; drawn, leaning in more.
-    private static readonly Vector3 BowInEyes = new(0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(0.3f, -0.54f, -0.6f);
+    // Then mirrored to the left of the screen, all of it ("l'arco deve essere nella mano sinistra e non
+    // nella destra... specchiare perfettamente tutto, dato che era perfetto"): X, the turn and the lean
+    // change sign, the pitch stays, and the arrow lies on the bow's right, toward the middle. (The
+    // mirror across the eye's X is, on the model, across its thickness, where the bow is symmetric.)
+    private static readonly Vector3 BowInEyes = new(-0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(-0.3f, -0.54f, -0.6f);
     private const float BowInEyesLength = 1.4f, BowModelLength = 1.98f;
-    private const float BowInEyesTurn = 0.25f, BowDrawnTurn = 0.15f, BowInEyesLean = -0.12f, BowDrawnLean = -0.3f;
+    private const float BowInEyesTurn = -0.25f, BowDrawnTurn = -0.15f, BowInEyesLean = 0.12f, BowDrawnLean = 0.3f;
     // (Drawn, it points up 10° about its grip, the top back toward the eye: the user's idea for the arrow
     // that stood out of the middle of the limb, "inclinare l'arco verso l'alto di un 10 gradi".)
     private const float BowDrawnPitch = 0.1745f;

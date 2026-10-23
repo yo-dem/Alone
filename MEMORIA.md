@@ -369,7 +369,11 @@ non si ricava dal codice.
   Giudizio (con screenshot): la freccia "ha qualcosa che non va" (la punta usciva da metà flettente). Gli ho proposto
   tre strade (freccia corta quasi invisibile, arco teso più in alto, la mano vera del modello); ha scelto una sua idea:
   **"inclinare l'arco verso l'alto di un 10 gradi e lasciare la freccia come è"**. Fatto da teso (cima verso gli occhi,
-  attorno all'impugnatura): ora si vede più asta che sale dal basso accanto al legno. Visto teso. Da giudicare.
+  attorno all'impugnatura): ora si vede più asta che sale dal basso accanto al legno. Visto teso.
+  Giudizio: **"mi piace molto"** (arco dritto, corda verso gli occhi, inclinazione di 10° da teso approvati). Poi:
+  **"l'arco deve essere nella mano sinistra e non nella destra... specchiare perfettamente tutto, dato che era
+  perfetto"**. Fatto: tutto specchiato sul lato sinistro dello schermo, freccia sul lato dell'arco verso il centro.
+  Visto a riposo e teso (a riposo la cima passa dietro la colonna degli attrezzi). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
