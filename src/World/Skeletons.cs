@@ -76,8 +76,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // a path MarchNear to MarchFar from the player, already walking (Marching) at MarchSpeed, side by
     // side in rows of two RowGap apart; at a path's end it goes on along another path met there, or
     // turns back. One is lost only past MarchGone (no lonely chance: it is going somewhere).
-    public const float MarchNear = 50f, MarchFar = 80f, MarchSpeed = 0.85f; // (never nearer than MarchNear: 30 until the user found them too near)
-    private const float MarchGone = 100f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f, PackApart = 1f, HeldInFile = 0.6f;
+    public const float MarchNear = 50f, MarchFar = 120f, MarchSpeed = 0.85f; // (never nearer than MarchNear: 30 until the user found them too near; MarchFar 80 until the far and the hidden counted as unseen)
+    private const float MarchGone = 140f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f, PackApart = 1f, HeldInFile = 0.6f;
     // The sun (23 October 2026, the user's wish): caught in it, one catches fire (Burning) and burns
     // to the end, even in the shade: its health goes down in BurnSeconds from full, it darkens (Burn,
     // 0 to 1) wrapped in flames, forgets the player and runs about wildly (23 October 2026, "caotica,
@@ -173,6 +173,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         public int PanicMode;
         internal float Whip;         // (seconds before its next lurch the other way)
         internal float Held;         // (seconds it has been held up walking its path)
+        /// <summary>Seconds since it came into the world.</summary>
+        public float Age;
         public bool Alive => State is not (State.Dying or State.Gone);
     }
 
@@ -243,7 +245,31 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         && terrain.Height(at.X, at.Y) >= TerrainField.WaterLevel + 0.3f
         && Vector2.Distance(at, player) >= SpawnNear
         && !Lights.Any(l => Vector2.DistanceSquared(l.At, at) < l.Reach * l.Reach)
-        && OutOfSight(at, player);
+        && Unseen(at, player)
+        && trees.Built(at); // (the trees there are there: it would stand inside a trunk)
+
+    /// <summary>
+    /// Whether one there cannot be seen coming or going (24 October 2026: the paths ahead are in the view,
+    /// and those that came only behind were never met): out of the view, or past <see cref="FarUnseen"/>
+    /// (a speck of a few pixels at night), or behind the lie of the land from the eyes.
+    /// </summary>
+    public bool Unseen(Vector2 at, Vector2 player)
+    {
+        if (OutOfSight(at, player) || Vector2.Distance(at, player) >= FarUnseen) return true;
+        // The land between the eyes and its head, every few metres, short of it.
+        var top = new Vector3(at.X, terrain.Height(at.X, at.Y) + 1.3f, at.Y);
+        var line = top - _eye;
+        float length = new Vector2(line.X, line.Z).Length();
+        for (float d = 3f; d < length - 3f; d += 3f)
+        {
+            var q = _eye + line * (d / length);
+            if (terrain.Height(q.X, q.Z) > q.Y + 0.2f) return true;
+        }
+        return false;
+    }
+    public const float FarUnseen = 95f;
+    private Vector3 _eye;
+    private Vector2 _motion, _lastPlayer = new(float.NaN); // (the player's way, metres a second, smoothed)
     /// <summary>The old paths they walk at night (none: none comes).</summary>
     public AncientWorld? Paths { get; set; }
     /// <summary>Where those burnt out by the sun burst this step (the host throws the earth and bones).</summary>
@@ -264,6 +290,10 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         Crumbled.Clear();
         _clock += dt;
         _day = !night;
+        _eye = player + new Vector3(0f, 1.6f, 0f);
+        if (!float.IsNaN(_lastPlayer.X) && dt > 0f)
+            _motion = Vector2.Lerp(_motion, (to - _lastPlayer) / dt, 1f - MathF.Exp(-2f * dt));
+        _lastPlayer = to;
         // (By day those in the shade are as at night: worked out for each in its step, the newcomers too.)
         _touchRest = MathF.Max(0f, _touchRest - dt);
         // (Burning, they fight on: blind with rage.)
@@ -291,7 +321,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         if (night && !_wasNight) _packWait = PackWait.Least * float.Lerp(FirstPackShare, 1f, Hash(_groups + 1, 240));
         _wasNight = night;
         if (night) _packWait -= dt;
-        if (Rising && night && _packWait <= 0f && (_look -= dt) <= 0f && trees.Ready)
+        if (Rising && night && _packWait <= 0f && (_look -= dt) <= 0f)
         {
             _look = SpawnEvery;
             int before = _all.Count;
@@ -307,6 +337,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         foreach (var s in _all)
         {
             s.StateTime += dt;
+            s.Age += dt;
             s.TurnWait = MathF.Max(0f, s.TurnWait - dt);
             s.Speed = 0f;
             s.ContactRest = MathF.Max(0f, s.ContactRest - dt);
@@ -318,7 +349,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             // Gone as Minecraft's monsters go: at once past SpawnFar, by chance when long alone; unseen.
             // (Those walking a path go only far off: they are going somewhere.)
             s.Lonely = distance > LonelyFar && s.Path is null ? s.Lonely + dt : 0f;
-            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising or State.Burnt) && OutOfSight(at, to)
+            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising or State.Burnt) && (s.Path is null ? OutOfSight(at, to) : Unseen(at, to))
                 && (distance > (s.Path is null ? SpawnFar : MarchGone) || s.Lonely > LonelySeconds && Hash(s.Id, 900_000 + (int)(_clock * 20f)) < 1f - MathF.Pow(1f - 1f / LonelyChance, 20f * dt)))
             {
                 Enter(s, State.Vanishing);
@@ -709,9 +740,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         {
             var at = new Vector2(s.Position.X, s.Position.Z);
             int nearest = 0;
-            for (int i = 1; i < Line(path).Count; i++)
-                if (Vector2.DistanceSquared(Line(path)[i], at) < Vector2.DistanceSquared(Line(path)[nearest], at)) nearest = i;
-            (s.Along, s.Home) = (nearest, Line(path)[nearest]);
+            for (int i = 1; i < path.Points.Count; i++)
+                if (Vector2.DistanceSquared(path.Points[i], at) < Vector2.DistanceSquared(path.Points[nearest], at)) nearest = i;
+            (s.Along, s.Home) = (nearest, path.Points[nearest]);
         }
         Enter(s, State.Returning);
     }
@@ -1037,22 +1068,36 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         Paths.TrailsNear(player, MarchFar, _paths);
         if (_paths.Count == 0) return false;
         int group = ++_groups;
-        for (int k = 0; k < 12; k++)
+        // Of the places it may come, the one most ahead of where the player goes (or looks, standing):
+        // those that came anywhere round were mostly left behind by a player on the run, never met.
+        var way = _motion.Length() > 0.5f ? Vector2.Normalize(_motion)
+            : float.IsNaN(ViewFacing) ? Vector2.Zero : new Vector2(MathF.Cos(ViewFacing), MathF.Sin(ViewFacing));
+        Trail? best = null;
+        float bestAlong = 0f, bestAhead = float.MinValue;
+        for (int k = 0; k < PlaceTries; k++)
         {
             var path = _paths[(int)(Hash(group, k) * _paths.Count) % _paths.Count];
-            int last = Line(path).Count - 1;
+            int last = path.Points.Count - 1;
             if (last < 4) continue;
-            float along = Hash(group, k + 50) * last;
+            float along = Hash(group, k + 500) * last;
             var home = PointOn(path, along);
             float r = Vector2.Distance(home, player);
             if (r < MarchNear || r > MarchFar || !CanRise(home, player, night)) continue;
             if (_all.Any(o => o.Alive && Vector2.Distance(new(o.Position.X, o.Position.Z), home) < GroupsApart)) continue;
-            float roll = Hash(group, 200);
-            int many = roll < PackShares[0] ? 1 : roll < PackShares[1] ? 2 : roll < PackShares[2] ? 3 : 4;
-            return Place(path, along, Math.Min(many, MostAlive - _all.Count(o => o.Alive)), Hash(group, 210) < 0.5f ? 1 : -1, group, player, night) > 0;
+            float ahead = Vector2.Dot((home - player) / r, way);
+            if (ahead > bestAhead) (best, bestAlong, bestAhead) = (path, along, ahead);
         }
-        return false;
+        if (best is null) return false;
+        float roll = Hash(group, 200);
+        int many = roll < PackShares[0] ? 1 : roll < PackShares[1] ? 2 : roll < PackShares[2] ? 3 : 4;
+        // (Mostly on the way toward the player: going somewhere, and that way lies the meeting.)
+        int toward = Vector2.Distance(PointOn(best, bestAlong + 1f), player) < Vector2.Distance(PointOn(best, bestAlong - 1f), player) ? 1 : -1;
+        int dir = Hash(group, 210) < TowardShare ? toward : -toward;
+        return Place(best, bestAlong, Math.Min(many, MostAlive - _all.Count(o => o.Alive)), dir, group, player, night) > 0;
     }
+
+    private const int PlaceTries = 40;
+    private const float TowardShare = 0.7f;
 
     /// <summary>A pack of <paramref name="many"/> walking the path nearest <paramref name="near"/>, its head there, toward <paramref name="toward"/> (a test view: ALONE_SKELETONS=2). Whether there was a path.</summary>
     public bool OnPath(Vector2 near, Vector2 toward, int many)
@@ -1062,8 +1107,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         Trail? best = null;
         float along = 0f, closest = float.MaxValue;
         foreach (var t in _paths)
-            for (int i = 0; i < Line(t).Count; i++)
-                if (Vector2.Distance(Line(t)[i], near) < closest) (best, along, closest) = (t, i, Vector2.Distance(Line(t)[i], near));
+            for (int i = 0; i < t.Points.Count; i++)
+                if (Vector2.Distance(t.Points[i], near) < closest) (best, along, closest) = (t, i, Vector2.Distance(t.Points[i], near));
         if (best is null) return false;
         int dir = Vector2.Distance(PointOn(best, along + 1f), toward) < Vector2.Distance(PointOn(best, along - 1f), toward) ? 1 : -1;
         return Place(best, along, many, dir, ++_groups, toward, true, check: false) > 0;
@@ -1105,27 +1150,10 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private readonly List<Trail> _ways = new();
     private int _turns;
 
-    // The line they walk along a path: its points without the spikes where it goes back on itself
-    // (6 paths in 10 have some, 15 on the introductory one: a point, the one before, the point again;
-    // a pack born there walked on the spot). Kept for each path.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Trail, Vector2[]> Lines = new();
-
-    private static IReadOnlyList<Vector2> Line(Trail path) => Lines.GetValue(path, static t =>
-    {
-        var line = new List<Vector2>();
-        foreach (var p in t.Points)
-        {
-            if (line.Count >= 2 && Vector2.Distance(p, line[^2]) < 0.75f * Trail.Step) { line.RemoveAt(line.Count - 1); continue; }
-            if (line.Count == 0 || Vector2.Distance(p, line[^1]) > 0.3f) line.Add(p);
-        }
-        if (line.Count < 2) line.Add(t.Points[^1] + Vector2.UnitX * 0.01f);
-        return line.ToArray();
-    });
-
     // A point of a path, between its points (`along` counts them; past the ends, the end).
     private static Vector2 PointOn(Trail path, float along)
     {
-        var points = Line(path);
+        var points = path.Points;
         along = Math.Clamp(along, 0f, points.Count - 1);
         int i = Math.Min((int)along, points.Count - 2);
         return Vector2.Lerp(points[i], points[i + 1], along - i);
@@ -1134,7 +1162,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Across a path there (to the left of its way toward the last point).
     private static Vector2 Across(Trail path, float along)
     {
-        var points = Line(path);
+        var points = path.Points;
         int i = Math.Clamp((int)along, 0, points.Count - 2);
         var d = points[i + 1] - points[i];
         d = d.LengthSquared() > 1e-6f ? Vector2.Normalize(d) : Vector2.UnitX;
@@ -1169,18 +1197,20 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         foreach (var s in _all)
         {
             if (s.State != State.Marching || s.Path is not { } path) continue;
-            int last = Line(path).Count - 1;
+            int last = path.Points.Count - 1;
             float head = s.Along + s.Dir * s.Slot;
-            if (s.Dir > 0 ? head < last - 1f : head > 1f) continue;
-            var end = Line(path)[s.Dir > 0 ? last : 0];
+            var end = path.Points[s.Dir > 0 ? last : 0];
+            // (At the end by its count along the path, or there in fact: the count, kept from the way it
+            // went, can fall short, and one standing on the last point waited for it for ever.)
+            if ((s.Dir > 0 ? head < last - 1f : head > 1f) && Vector2.Distance(new(s.Position.X, s.Position.Z), end) > 2.5f) continue;
             _ways.Clear();
             if (Paths is { } paths)
             {
                 paths.TrailsNear(end, 10f, _ways);
-                _ways.RemoveAll(t => t == path || Vector2.Distance(Line(t)[0], end) > 10f && Vector2.Distance(Line(t)[^1], end) > 10f);
+                _ways.RemoveAll(t => t == path || Vector2.Distance(t.Points[0], end) > 10f && Vector2.Distance(t.Points[^1], end) > 10f);
             }
             var next = _ways.Count > 0 ? _ways[(int)(Hash(s.Group, 700 + ++_turns) * _ways.Count) % _ways.Count] : null;
-            bool fromStart = next is not null && Vector2.Distance(Line(next)[0], end) <= Vector2.Distance(Line(next)[^1], end);
+            bool fromStart = next is not null && Vector2.Distance(next.Points[0], end) <= Vector2.Distance(next.Points[^1], end);
             int dir = s.Dir;
             float most = _all.Where(o => o.Group == s.Group && o.State == State.Marching && o.Path == path && o.Dir == dir).Max(o => o.Slot);
             foreach (var o in _all)
@@ -1190,7 +1220,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                 // (As far behind the new path's start as it was behind the old one's end: it walks there first.)
                 float back = ((dir > 0 ? last : 0) - o.Along) * dir;
                 (o.Path, o.Dir) = (next, fromStart ? 1 : -1);
-                o.Along = (fromStart ? 0f : Line(next).Count - 1) - o.Dir * back;
+                o.Along = (fromStart ? 0f : next.Points.Count - 1) - o.Dir * back;
             }
         }
     }

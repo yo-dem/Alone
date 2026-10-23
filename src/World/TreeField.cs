@@ -88,6 +88,9 @@ public sealed class TreeField : IDisposable
     /// <summary>Whether every cell around the player has been generated (none waiting on the thread pool).</summary>
     public bool Ready => _cells.Count > 0 && _pending.Count == 0;
 
+    /// <summary>Whether the trees of the cell round a point are there (generated), whatever is still waiting elsewhere.</summary>
+    public bool Built(Vector2 at) => _cells.ContainsKey(((int)MathF.Floor(at.X / CellSize), (int)MathF.Floor(at.Y / CellSize)));
+
     public IEnumerable<TreeInstance> All => _cells.Values.SelectMany(c => c);
 
     /// <summary>

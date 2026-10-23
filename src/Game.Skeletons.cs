@@ -138,6 +138,8 @@ public sealed partial class Game
     // "così, ma visibili"), and its eyes shine (SkinnedAnimalRenderer.Profile.Glow).
     private static readonly Vector3 SkeletonLight = new(0.7f, 1.4f, 0.95f);
     private const float SkeletonLightRadius = 9f, SkeletonLightHeight = 1.6f;
+    // (Those come onto the paths far off in the view light up slowly: a light the size of a meadow coming on at once would show them.)
+    private const float SkeletonLightIn = 3f;
 
     /// <summary>The lights of the skeletons still standing (the nearest first: those far off are lost among the lights' places).</summary>
     private void SkeletonLights(List<PointLight> into)
@@ -146,7 +148,7 @@ public sealed partial class Game
         foreach (var s in _skeletons.All.OrderBy(s => Vector3.DistanceSquared(s.Position, _player.Position)))
             if (s.Alive && Vector3.Distance(s.Position, _player.Position) < SkeletonDrawn)
                 into.Add(new PointLight(SkeletonFeet(s) + new Vector3(0f, SkeletonLightHeight, 0f),
-                    (OnFire(s) ? BurningLight * (0.8f + 0.2f * MathF.Sin((float)_time * 17f + s.Position.X)) : SkeletonLight) * (1f - s.Sink), SkeletonLightRadius));
+                    (OnFire(s) ? BurningLight * (0.8f + 0.2f * MathF.Sin((float)_time * 17f + s.Position.X)) : SkeletonLight) * (1f - s.Sink) * (s.Path is null ? 1f : MathF.Min(1f, s.Age / SkeletonLightIn)), SkeletonLightRadius));
     }
     private const float SwordReach = 2.3f;   // (how far the sword reaches a skeleton from the character's feet)
 
@@ -180,7 +182,7 @@ public sealed partial class Game
         _sparks.Clear(); _flames.Clear(); _bladePath.Clear(); _flashLeft = 0f; _arrows.Clear();
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture, Paths = _scene.Antiquities };
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
-            $"Scheletri: {count} sorgono a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
+            $"Scheletri: {count} arrivano sul sentiero a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
 
     /// <summary>A step of the night's skeletons: they move, hurt on contact, and their models follow.</summary>

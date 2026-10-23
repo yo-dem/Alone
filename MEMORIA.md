@@ -331,6 +331,14 @@ non si ricava dal codice.
   22-150 s di notte, poi uno ogni 2,5-5,5 minuti, al massimo 5 vivi, mai sotto i 50 m. Trovato e aggirato un difetto dei
   sentieri (6 su 10 hanno tratti che tornano su sé stessi: invisibili sul terreno, ma un gruppo ci restava fermo).
   Visto in screenshot (marcia di notte, panico all'alba); il ritmo dei piedi visto solo di fronte. Da giudicare.
+  24 ottobre 2026: **correggere alla fonte il difetto dei sentieri** e **"ho percorso moltissimi sentieri di notte e non ho
+  trovato un singolo scheletro"**. Fatto: un sentiero non può più tornare quasi su sé stesso (curva massima 115° fra un
+  passo e l'altro): da circa 80 sentieri su 120 a 0, e più sentieri arrivano a destinazione. Scheletri: nascevano solo
+  fuori dalla visuale (dietro o ai lati) e chi corre li lasciava indietro senza vederli. Ora nascono più avanti possibile
+  nella direzione in cui si va, anche nella visuale se lontani (oltre 95 m) o nascosti dal terreno, con la luce che si
+  accende piano, diretti verso il giocatore 7 volte su 10; rarità invariata (circa 4 gruppi a notte). Simulato: correndo
+  i sentieri una notte intera se ne incontrano 3 gruppi su 4; nel gioco vero, fermi alla partenza, uno è arrivato a 80 m
+  entro 3 minuti. Non provato correndo nel gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

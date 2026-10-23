@@ -35,6 +35,19 @@ static partial class Checks
                     $"seme {seed}: {which} finisce di netto (usura {trail.Wear(first.X, first.Y):0.00} all'inizio, {trail.Wear(last.X, last.Y):0.00} alla fine)");
             }
             Fades(world.FirstTrail, "il sentiero iniziale");
+            // No path goes back on itself (a step, then one nearly straight back: they bounced to and fro
+            // where they were blocked, and the skeletons walking them stood on the spot).
+            static int Reversals(Trail trail)
+            {
+                int back = 0;
+                for (int i = 1; i + 1 < trail.Points.Count; i++)
+                {
+                    Vector2 a = trail.Points[i] - trail.Points[i - 1], b = trail.Points[i + 1] - trail.Points[i];
+                    if (a.LengthSquared() > 1e-6f && b.LengthSquared() > 1e-6f && Vector2.Dot(Vector2.Normalize(a), Vector2.Normalize(b)) < MathF.Cos(2f)) back++;
+                }
+                return back;
+            }
+            int reversals = Reversals(world.FirstTrail), reversing = reversals > 0 ? 1 : 0;
             int paths = 0, clearings = 0, joints = 0, lonely = 0, lost = 0;
             var widths = new HashSet<int>();
             for (int z = -3; z <= 3; z++)
@@ -90,12 +103,15 @@ static partial class Checks
                         }
                     }
                     widths.Add((int)(trail.Width * 10f));
+                    int back = Reversals(trail);
+                    if (back > 0) { reversals += back; reversing++; }
                     paths++;
                 }
                 if (world.GroundAt(world.Joint(x, z).X, world.Joint(x, z).Y) is not null) clearings++;
             }
             Require(widths.Count >= 3, $"seme {seed}: sentieri tutti della stessa larghezza");
-            Console.WriteLine($"        seme {seed}: {joints} punti di giunzione su 49, {lonely} vicoli ciechi (un solo sentiero completo); {lost} tratti che sfumano; {paths} tratti; {clearings} radure; primo a {world.FirstTrail.Points[0].X:0.0},{world.FirstTrail.Points[0].Y:0.0}");
+            Require(reversals == 0, $"seme {seed}: {reversing} sentieri tornano su se' stessi ({reversals} volte)");
+            Console.WriteLine($"        seme {seed}: {joints} punti di giunzione su 49, {lonely} vicoli ciechi (un solo sentiero completo); {lost} tratti che sfumano; {paths} tratti; {clearings} radure; {reversing} sentieri tornano su se' stessi ({reversals} volte); primo a {world.FirstTrail.Points[0].X:0.0},{world.FirstTrail.Points[0].Y:0.0}");
         }
     }
 

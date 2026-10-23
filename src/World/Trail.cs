@@ -139,7 +139,7 @@ public sealed class Trail
         float heading = MathF.Atan2(outward.Y, outward.X);
         var way = new Vector2(MathF.Cos(heading), MathF.Sin(heading));
         return joint is { } to
-            ? Lay(terrain, from, MathF.Atan2(to.Y - from.Y, to.X - from.X), seed, Vector2.Distance(from, to) * 1.6f + 40f, 0.25f, _scale, to, passable, 1f, reachesJoint: true)
+            ? Lay(terrain, from, heading, seed, Vector2.Distance(from, to) * 1.6f + 40f, 0.25f, _scale, to, passable, 1f, reachesJoint: true)
             : Lay(terrain, from, heading, seed, FadeOutLength, 0f, _scale, from + way * FadeOutLength, passable, 1f, reachesJoint: false);
     }
 
@@ -176,6 +176,8 @@ public sealed class Trail
     /// </summary>
     // The ways a path to a joining point may turn from its aim, the nearest first.
     private static readonly float[] JoiningTurns = [0f, 0.1f, -0.1f, 0.2f, -0.2f, 0.35f, -0.35f, 0.5f, -0.5f, 0.7f, -0.7f, 0.9f, -0.9f, 1.2f, -1.2f, 1.5f, -1.5f, 1.9f, -1.9f, 2.4f, -2.4f];
+    // The most a path to a joining point turns from one step to the next (radians, about 115 degrees).
+    private const float MostBend = 2f;
 
     /// <param name="passable">Where a path to a joining point may go (null: anywhere). It never steps onto ground that is not passable.</param>
     public static Trail Lay(TerrainField terrain, Vector2 start, float heading, int seed, float length = Length, float drift = GoalDrift, float scale = 1f, Vector2? joining = null, Func<Vector2, bool>? passable = null, float bowScale = 1f, bool reachesJoint = true)
@@ -230,8 +232,11 @@ public sealed class Trail
                 // lake's shore) for the next few metres; none clear: the path stops here, unfinished.
                 float wanted = MathF.Atan2(toAim.Y, toAim.X);
                 float? clear = null;
+                // (Never nearly straight back over its last step, MostBend at most: blocked, it used to go to
+                // and fro over its last steps, which are left free, until they were not, 1,700 times round the
+                // start; the skeletons walking it stood on the spot.)
                 foreach (float turn in JoiningTurns)
-                    if (Clear(p, wanted + turn)) { clear = wanted + turn; break; }
+                    if (MathF.Abs(MathF.IEEERemainder(wanted + turn - a, MathF.Tau)) <= MostBend && Clear(p, wanted + turn)) { clear = wanted + turn; break; }
                 if (clear is not { } clearWay) { stopped = true; break; }
                 a = clearWay;
                 p += Way(a) * Step;

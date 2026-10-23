@@ -683,6 +683,46 @@ static partial class Checks
         rare.Risen = (_, _) => rareRisen.Add(clock);
         for (; clock < 900f; clock += dt) rare.Update(center + new Vector3(0f, 200f, 0f), false, true, dt);
         Require(rareRisen.Count is >= 2 and <= 6 && rareRisen[0] > 20f, $"in una notte {rareRisen.Count} gruppi, il primo dopo {(rareRisen.Count > 0 ? rareRisen[0] : 0f):0} s");
+        // And met: a player running the paths all night (6 m/s, looking ahead, on along another path at
+        // each end) sees some in front of it (the user ran many paths and met none: they came behind).
+        var roam = new Skeletons(terrain, ground, trees, 1337) { Paths = paths };
+        var seenOnes = new HashSet<Skeletons.Skeleton>();
+        var onPath = paths.FirstTrail;
+        float roamAlong = 0f;
+        int roamDir = 1;
+        var ends = new List<Trail>();
+        for (float t = 0f; t < 900f; t += dt)
+        {
+            var pts = onPath.Points;
+            roamAlong += roamDir * 6f * dt / Trail.Step;
+            if (roamAlong <= 0f || roamAlong >= pts.Count - 1)
+            {
+                var end = pts[roamAlong <= 0f ? 0 : pts.Count - 1];
+                paths.TrailsNear(end, 10f, ends);
+                var next = ends.FirstOrDefault(x => x != onPath && (Vector2.Distance(x.Points[0], end) < 10f || Vector2.Distance(x.Points[^1], end) < 10f));
+                if (next is null) roamDir = -roamDir;
+                else
+                {
+                    bool fromStart = Vector2.Distance(next.Points[0], end) <= Vector2.Distance(next.Points[^1], end);
+                    (onPath, roamDir, roamAlong) = (next, fromStart ? 1 : -1, fromStart ? 0f : next.Points.Count - 1);
+                }
+                roamAlong = Math.Clamp(roamAlong, 0f, onPath.Points.Count - 1);
+                pts = onPath.Points;
+            }
+            int i0 = Math.Clamp((int)roamAlong, 0, pts.Count - 2);
+            var here2 = Vector2.Lerp(pts[i0], pts[i0 + 1], roamAlong - i0);
+            var ahead = Vector2.Normalize((pts[i0 + 1] - pts[i0]) * roamDir + new Vector2(1e-4f, 0f));
+            roam.ViewFacing = MathF.Atan2(ahead.Y, ahead.X);
+            var me = new Vector3(here2.X, terrain.Height(here2.X, here2.Y), here2.Y);
+            roam.Update(me, false, true, dt); // (unseen by them: they keep to their paths, as when one goes by)
+            foreach (var k in roam.All)
+            {
+                var d = new Vector2(k.Position.X, k.Position.Z) - here2;
+                if (d.Length() < 40f && Vector2.Dot(Vector2.Normalize(d), ahead) > 0.5f) seenOnes.Add(k);
+            }
+        }
+        int packsMet = seenOnes.Select(k => k.Group).Distinct().Count();
+        Require(packsMet >= 3, $"correndo per i sentieri tutta la notte se ne vedono {seenOnes.Count} davanti, di {packsMet} gruppi");
         // None comes by a light, nor by day (not even in the shade).
         skeletons.Clear(); risen.Clear();
         skeletons.Lights.Add((feet, Skeletons.MarchFar + 10f));
@@ -691,7 +731,7 @@ static partial class Checks
         skeletons.Lights.Clear();
         Run(center + new Vector3(0f, 200f, 0f), night: false, 60f, here: false);
         Require(risen.Count == 0, $"di giorno arrivano {risen.Count} gruppi");
-        Console.WriteLine($"        sui sentieri: in una notte {rareRisen.Count} gruppi (a {string.Join(", ", rareRisen.Select(t => $"{t:0}"))} s); {skeletons.All.Count} di giorno, passo {pace:0.00} m/s; terra entro {Skeletons.MarchFar} m da un sentiero {100f * covered / MathF.Max(1, land):0}%");
+        Console.WriteLine($"        sui sentieri: correndo tutta la notte {seenOnes.Count} visti davanti, di {packsMet} gruppi; fermo in una notte {rareRisen.Count} gruppi (a {string.Join(", ", rareRisen.Select(t => $"{t:0}"))} s); {skeletons.All.Count} di giorno, passo {pace:0.00} m/s; terra entro {Skeletons.MarchFar} m da un sentiero {100f * covered / MathF.Max(1, land):0}%");
         // Gone as Minecraft's: past SpawnFar at once; far off and alone for long, by chance.
         skeletons.Clear(); risen.Clear();
         skeletons.Lights.Add((feet, Skeletons.MarchFar + 10f)); // (no new ones meanwhile)
@@ -719,7 +759,7 @@ static partial class Checks
         skeletons.Clear(); risen.Clear();
         skeletons.ViewFacing = 0f;
         Run(center + new Vector3(0f, 200f, 0f), night: true, 30f, here: false);
-        Require(risen.Count > 0 && risen.All(r => Vector2.Normalize(r.Home - feet).X < MathF.Cos(1.4f) + 0.01f),
+        Require(risen.Count > 0 && risen.All(r => skeletons.Unseen(r.Home, feet)),
             $"sorgono davanti alla visuale ({risen.Count} gruppi)");
         skeletons.Clear();
         skeletons.Lights.Add((feet, Skeletons.MarchFar + 10f));

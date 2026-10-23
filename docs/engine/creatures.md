@@ -140,22 +140,22 @@ shade; at night not seen rising but walking the paths slowly, alone, in twos or 
 somewhere to go, the sight of the player blinding them with rage; in the sun hurt, the bar going down
 slowly, glowing, then black, bursting into earth and bones). `Rise` now only at night: a pack comes on
 a path (`AncientWorld.TrailsNear`, the introductory one too) `MarchNear` 50 (30 until the user found them
-too near) – `MarchFar` 80 m away, out of sight, by no light, already `Marching` one way or the other. A
+too near) – `MarchFar` 120 m away, by no light, unseen (`Unseen`, 24 October 2026: out of the view, or past `FarUnseen` 95 m, or hidden from the eyes by the land, sampled every 3 m; their light comes on over `SkeletonLightIn` 3 s), where the trees are built (`TreeField.Built`, not the whole 950 m `Ready`), the most ahead of where the player goes (smoothed `_motion`, or the view standing) of `PlaceTries` 40, `TowardShare` 70% walking toward the player. The user ran many paths at night and met none: only out of the view, at 50–80 m, going either way and gone past 100 m, they came behind a player on the run and stayed there; a check now runs the paths all night at 6 m/s and meets 3 of the 4 packs (6 seen ahead within 40 m), and in the game, standing at the start, one came at 80 m within 3 minutes. Already `Marching`. A
 rare meeting (the user: "un incontro raro", other creatures will people the world, skeletons will keep to
 paths, ghost villages and towers): the first pack of a night after 22–150 s, the others `PackWait`
 150–330 s apart (the checks set 0), at most `MostAlive` 5 (was 9) and `MostNear` 4 within 50 m; the check
 sees 3–4 packs in a night of 15 minutes. Packs: 1 (40%), 2 abreast (35%), 3 or 4 in rows
 of two (`RowGap` 2.2 m, `Abreast` ±0.85 m), one pace for the pack (`MarchSpeed` 0.85 m/s times 0.8–1.2;
 about 0.87 m/s kept), each steering `MarchAhead` 2 points ahead and hurrying or slowing to its place.
-They walk `Line`, each path's points without the spikes where it goes back on itself (6 paths in 10 have
-some, 15 on the introductory one: a point, the one before, the point again; invisible on the ground, but a
-pack born there walked on the spot, and the average pace read 0.44). Packmates keep only `PackApart` 1 m
+A pack born where a path went to and fro on itself walked on the spot (the average pace read 0.44): the
+paths were mended at the source (`Trail.MostBend`, world.md); a cleaned copy of their points, used for a day, is gone.
+Packmates keep only `PackApart` 1 m
 apart (1.6 wedged one against a trunk by the path), and one held up (`Held`) closes in to the middle of the
 path over `HeldInFile` 0.6 s, in file, until it is past; the check wants each one 15 m on in 30 s. Their
 legs keep to the pace: `SkinnedAnimalRenderer.MatchWalk` (rendering.md). At a path's end (`TurnAtEnds`) the pack goes on along a path that ends within 10
 m, by chance, else turns back with the rows reversed. Noticing is as before (9 m, ±60°, or struck); lost,
-one goes back to the nearest point of its path and walks on. Gone only past `MarchGone` 100 m, unseen
-(no lonely chance). Only 36% of the land is within 80 m of a path (the network has a joint every 512 m):
+one goes back to the nearest point of its path and walks on. At a path's end also when it stands within 2.5 m of the last point (its count along the path, kept from the way it went, fell short and one waited there for ever). Gone only past `MarchGone` 140 m, unseen
+(no lonely chance). 56% of the land is within 120 m of a path (36% within 80 m before; the network has a joint every 512 m):
 elsewhere nights are empty. No `Spawn_Ground` for them. The sun (`!InDark`, worked out in each one's own
 step: done before the step, newcomers counted as in the sun for a moment) sets any of them on fire
 (`Burning`; the dawn flight and `Fleeing` are gone): it drops its turn, forgets the player (`Aware` off) and,
