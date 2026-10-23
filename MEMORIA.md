@@ -379,6 +379,10 @@ non si ricava dal codice.
   persona l'arco sta nella mano destra (posizione di prima specchiata) e tendere, mirare e scoccare sono le animazioni del
   pacchetto specchiate esattamente (lo scheletro del personaggio è simmetrico), la sinistra tira la corda. Supera il "torniamo
   all'arco a sinistra" del 21 ottobre. Visto a riposo da dietro e teso di lato. Da giudicare.
+  Poi: **nello zoom col destro "voglio vedere anche la mano"** e uscendo tornare alla vista di prima (fra le due proposte:
+  l'arco della prima persona, non la visuale sopra la spalla, che gli ho sconsigliato perché copre la mira). Fatto: nello
+  zoom si vede l'arco come in prima persona, sotto la vignettatura e la sfocatura del mirino; il ritorno alla vista scelta
+  c'era già. Visto a riposo e teso. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

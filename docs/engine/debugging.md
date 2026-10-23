@@ -58,7 +58,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_HEIGHT=70` | starts flying that many metres above the ground (it counts from the ground: over a deep lake that is under water) |
 | `ALONE_YAW=3.14`, `ALONE_PITCH=0.3` | the view's heading and pitch (radians) |
 | `ALONE_TIME=0.9` | time of day (0 midnight, 0.5 noon) |
-| `ALONE_BOW=1` / `2` | once the opening is over: through the eyes with the bow in hand; 2 also drawn and held (the press waits for the bow in hand; `playing` forced, the window has no mouse); `1b`, `2b` from behind, `1s`, `2s` from the right side (the camera turned `TestBowSide` round the character) |
+| `ALONE_BOW=1` / `2` | once the opening is over: through the eyes with the bow in hand; 2 also drawn and held (the press waits for the bow in hand; `playing` forced, the window has no mouse); `1b`, `2b` from behind, `1s`, `2s` from the right side (the camera turned `TestBowSide` round the character); `1z`, `2z` in the bow's sight (as the right button held, `TestBowSight`) |
 | `ALONE_SKELETONS=1` / `2` | once the opening is over: four skeletons 9.5 m ahead, on fire at four stages of the burn (shoot by day or at dawn, ALONE_TIME=0.23); a pack of four walking the path nearest 14 m ahead (shoot at night). The opening can last ~12 s on Windows: shoot a sequence |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_FULLSCREEN=1` | starts full screen at the monitor's own resolution (F11 or Alt+Enter toggles, F10 next monitor) |

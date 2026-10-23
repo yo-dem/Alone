@@ -120,7 +120,9 @@ public sealed partial class Game
         var handView = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)width / height, NearPlane, FarPlane);
         _gl.DepthRange(0.0, 0.02);
         objectShader.Set("uViewProj", handView);
-        if (HeldModel is { } held && !(_shown.Tool == Weapon.Bow && _scope > 0f))
+        // (In the bow's sight too, since 24 October 2026: "quando... premo il tasto destro che zooma,
+        // voglio vedere anche la mano"; until then the bow was hidden there.)
+        if (HeldModel is { } held)
         {
             if (held == _bowModel) DrawBowThroughEyes(objectShader);
             else held.Draw(objectShader, HeldThroughEyes(held));

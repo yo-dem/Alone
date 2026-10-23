@@ -222,8 +222,11 @@ and takes the view to the eyes in
 `_scopeZoom` times (`ViewAngle`: the eyes' 85° made 2 × atan(tan(42.5°) / zoom)), `ScopeZoomStart`
 2 at first, the wheel bringing it nearer (up) or farther by `ScopeZoomStep` 0.2 (exponential) between
 `ScopeZoomLeast` 1.5 and `ScopeZoomMost` 6, kept for the next time; the mouse turns the view
-`ScopeSlow` 0.5 / zoom as fast; the bow is not drawn meanwhile, only the world and the cross (the
-arrow still leaves the left hand). Walking is not slowed. Going in, it keeps on the point the cross
+`ScopeSlow` 0.5 / zoom as fast; the bow was not drawn meanwhile, only the world and the cross (the
+arrow still leaves the left hand); since 24 October 2026 the bow through the eyes is drawn there too
+("voglio vedere anche la mano", the choice of two: the first person's bow, not over the shoulder),
+with its own view, not narrowed, under the sight's darkening and blur (seen at rest and drawn,
+`ALONE_BOW=1z`, `2z`); let go, the view goes back to the one chosen before. Walking is not slowed. Going in, it keeps on the point the cross
 was on (the user's wish: the zoom must not wander): the player is turned to look at `_bowAim` from the
 eyes, and while the view glides there `ViewLook` looks at the point `_scopeReach` along the player's
 look from the eyes (measured: the aimed point before and after within 0.2 m, the 0.5 m march of

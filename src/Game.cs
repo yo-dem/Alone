@@ -82,8 +82,8 @@ public sealed partial class Game : IDisposable
     private bool _wasScoping;
     private const float ScopeSeconds = 0.2f, ScopeZoomStart = 2f, ScopeZoomLeast = 1.5f, ScopeZoomMost = 6f, ScopeZoomStep = 0.2f, ScopeSlow = 0.5f;
     private float ScopeEased => _scope * _scope * (3f - 2f * _scope);
-    private bool Scoping => _mouseCaptured && !_menu.Open && IntroOver && !_vitals.Dead && _carried.Held == Weapon.Bow && !_player.Swimming
-        && _hands.EatProgress is null && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    private bool Scoping => (_mouseCaptured || TestBowSight) && !_menu.Open && IntroOver && !_vitals.Dead && _carried.Held == Weapon.Bow && !_player.Swimming
+        && _hands.EatProgress is null && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)) || TestBowSight);
     // Through the eyes what is held sways with the character: a bob with the steps (_bobPhase, as
     // much as it walks: _bobWeight), a slow breath, and a lag behind the turns of the view (_lagYaw,
     // _lagPitch follow the player's own a little late).
