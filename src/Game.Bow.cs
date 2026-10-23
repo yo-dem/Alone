@@ -253,9 +253,12 @@ public sealed partial class Game
             * Matrix4x4.CreateRotationZ(-float.Lerp(BowInEyesLean, BowDrawnLean, up)) * Matrix4x4.CreateTranslation(at);
         _bowModel.Draw(shader, bow * _viewWorld);
         if (!_bow.Drawing || up < 0.5f) return;
-        // The arrow on it, from behind the string toward the middle of the screen, its tail drawn back.
-        var way = Vector3.Normalize(new Vector3(-at.X, -at.Y, -ArrowAimAhead));
-        var tail = at + new Vector3(0.015f, 0.01f, StringBehind + ArrowDrawBack * pull);
+        // The arrow on it, from the middle of the string (where the bow, turned, has it: the tail was put
+        // straight back of the grip, on the far side of the bow from the string) toward the middle of
+        // the screen, its tail drawn back along it.
+        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow);
+        var way = Vector3.Normalize(new Vector3(0f, 0f, -ArrowAimAhead) - nock);
+        var tail = nock - way * (ArrowDrawBack * pull);
         float size = ArrowInEyesLength / (2f * ArrowHalf);
         _arrowModel.Draw(shader, ArrowPlaced(tail + way * ArrowInEyesLength / 2f, way, size) * _viewWorld);
     }
@@ -265,8 +268,8 @@ public sealed partial class Game
     private static readonly Vector3 BowInEyes = new(-0.3f, -0.32f, -0.62f), BowDrawnInEyes = new(-0.2f, -0.17f, -0.6f);
     private const float BowInEyesLength = 0.62f, BowModelLength = 1.98f;
     private const float BowInEyesTurn = 0.8f, BowDrawnTurn = 0.45f, BowInEyesLean = 0.45f, BowDrawnLean = 0.2f;
-    // (The string is StringBehind behind the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
-    private const float ArrowInEyesLength = 0.44f, ArrowDrawBack = 0.12f, ArrowAimAhead = 6f, StringBehind = 0.115f;
+    // (The string joins the tips, BowStringX of the model's units on its -X side of the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
+    private const float ArrowInEyesLength = 0.44f, ArrowDrawBack = 0.12f, ArrowAimAhead = 6f, BowStringX = 0.366f;
     private static readonly Matrix4x4 BowUpright = new(
         0f, 0f, -1f, 0f,
         -1f, 0f, 0f, 0f,
