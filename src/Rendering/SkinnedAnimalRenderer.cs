@@ -730,13 +730,14 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _stillTime += dt;
         _air = float.Lerp(_air, leaping ? 1f : 0f, 1f - MathF.Exp(-(leaping ? 26f : 12f) * dt));
 
-        float desiredWalk = grounded || hopping ? Math.Clamp(horizontalSpeed / 1.2f, 0f, 1f) : 0f;
+        float desiredWalk = grounded || hopping ? Math.Clamp(horizontalSpeed / (MatchWalk ? 0.25f : 1.2f), 0f, 1f) : 0f;
         float desiredRun = grounded || hopping ? Math.Clamp((horizontalSpeed - 1.4f) / 2.5f, 0f, 1f) : 0f;
         float rate = 1f - MathF.Exp(-8f * dt);
         _walkBlend = float.Lerp(_walkBlend, desiredWalk, rate);
         _runBlend = float.Lerp(_runBlend, desiredRun, rate);
         // (Faster than the run clip was made for, as with the hands empty, the legs turn over faster.)
-        float turnover = float.Lerp(1f / Length(_profile.Walk), 1f / Length(_profile.Run), _runBlend) * MathF.Max(horizontalSpeed / RunClipSpeed, 1f);
+        float walkTurnover = 1f / Length(_profile.Walk) * (MatchWalk ? MathF.Max(horizontalSpeed, 0.2f) / WalkGroundSpeed : 1f);
+        float turnover = float.Lerp(walkTurnover, 1f / Length(_profile.Run), _runBlend) * MathF.Max(horizontalSpeed / RunClipSpeed, 1f);
         // The three short steps between two jumps (Player.JumpRest long, with the key held) end where
         // the next leap, led by the other leg, leaves the ground.
         if (runLeap && _landed < Player.JumpRest)
@@ -797,6 +798,54 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     }
 
     private const float RunClipSpeed = 5.5f; // (metres a second: the sprint with something in the hand)
+
+    /// <summary>
+    /// Whether the walk's steps keep to the speed (the skeletons walking a path, 23 October 2026: "muovono
+    /// i piedi troppo lentamente"): the stride stays whole from a slow pace on, and the clip turns over
+    /// as fast as the body goes against <see cref="WalkGroundSpeed"/>. Off, below 1.2 m/s the walk was
+    /// blended with standing: a shorter stride at the clip's own pace, the feet sliding.
+    /// </summary>
+    public bool MatchWalk { get; set; }
+
+    /// <summary>
+    /// How fast the ground goes by under the planted foot of the walk clip at its own pace (metres a
+    /// second, in the world): the foot's longest steady slide one way (the stance: the swing back is the
+    /// shorter), measured once from the clip.
+    /// </summary>
+    public float WalkGroundSpeed => _walkGround ??= MeasureGround(_profile.Walk);
+    private float? _walkGround;
+    /// <summary>What <see cref="WalkGroundSpeed"/> was worked out from (for a log).</summary>
+    public string WalkMeasure { get; private set; } = "";
+
+    private float MeasureGround(string clip)
+    {
+        int foot = Array.IndexOf(_names, _profile.Front);
+        if (foot < 0 || !_clips.ContainsKey(clip)) return 1f;
+        const int Samples = 120;
+        float length = Length(clip);
+        var at = new Vector3[Samples];
+        for (int i = 0; i < Samples; i++)
+        {
+            var m = Matrix4x4.Identity;
+            for (int k = foot; k >= 0; k = _parents[k]) m *= Sample(clip, k, length * i / Samples).Matrix;
+            at[i] = m.Translation;
+        }
+        // (Along whichever level axis the foot swings the wider.)
+        float rangeX = at.Max(p => p.X) - at.Min(p => p.X), rangeZ = at.Max(p => p.Z) - at.Min(p => p.Z);
+        float Along(int i) => rangeX > rangeZ ? at[i % Samples].X : at[i % Samples].Z;
+        WalkMeasure = $"clip {length:0.00} s, piede avanti e indietro per {MathF.Max(rangeX, rangeZ) * UnitScale:0.00} m";
+        float best = 0f, speed = 1f;
+        foreach (float sign in new[] { 1f, -1f })
+            for (int start = 0; start < Samples; start++)
+            {
+                int run = 0;
+                while (run < Samples - 1 && sign * (Along(start + run + 1) - Along(start + run)) > 0f) run++;
+                if (run <= best) continue;
+                best = run;
+                speed = MathF.Abs(Along(start + run) - Along(start)) / (length * run / Samples);
+            }
+        return MathF.Max(0.1f, speed * UnitScale);
+    }
 
     private Pose Posed(int node)
     {

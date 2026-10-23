@@ -69,23 +69,27 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Round what blocks the way (a trunk, a wall, the water): turned to one side, wider until it gets
     // on, keeping that side DetourHold seconds after the last block (they used to stick among trunks).
     private const float DetourHold = 1.2f;
-    private const int MostAlive = 9, MostNear = 6;       // (at most, all groups together; within LoseRange of the player)
+    private const int MostAlive = 5, MostNear = 4;       // (at most, all groups together; within LoseRange of the player: 9 and 6 until the paths made them rare)
     // On the old paths (23 October 2026, the user's wish: at night they do not rise before the eyes;
     // they are seen walking the paths slowly, alone, in twos or more, as if they had somewhere to go,
     // and the sight of the player blinds them with rage): a pack comes into the world out of sight on
     // a path MarchNear to MarchFar from the player, already walking (Marching) at MarchSpeed, side by
     // side in rows of two RowGap apart; at a path's end it goes on along another path met there, or
     // turns back. One is lost only past MarchGone (no lonely chance: it is going somewhere).
-    public const float MarchNear = 30f, MarchFar = 80f, MarchSpeed = 0.85f;
-    private const float MarchGone = 100f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f;
+    public const float MarchNear = 50f, MarchFar = 80f, MarchSpeed = 0.85f; // (never nearer than MarchNear: 30 until the user found them too near)
+    private const float MarchGone = 100f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f, PackApart = 1f, HeldInFile = 0.6f;
     // The sun (23 October 2026, the user's wish): caught in it, one catches fire (Burning) and burns
     // to the end, even in the shade: its health goes down in BurnSeconds from full, it darkens (Burn,
-    // 0 to 1) wrapped in flames, forgets the player and runs round in circles, now one way, now the
-    // other (PanicSpeed, turning PanicTurnLeast to PanicTurnMost, each way for 0.7 to 2 s); burnt
-    // out, it stands trembling CharSeconds and bursts into a puff of earth and bones (Crumbled). None
-    // comes by day.
+    // 0 to 1) wrapped in flames, forgets the player and runs about wildly (23 October 2026, "caotica,
+    // con momenti in cui scappano, altri in cui girano in un senso, altri in cui sembra che si girino a
+    // destra e poi a sinistra"): spells chosen by chance one after another, bolting nearly straight
+    // (BoltSpeed, BoltShare of the spells), running round one way or the other (CircleSpeed, turning
+    // CircleTurn, CircleShare), or lurching right and left (WhipSpeed, the turn WhipTurn flipping every
+    // 0.18 to 0.4 s); burnt out, it stands trembling CharSeconds and bursts into a puff of earth and
+    // bones (Crumbled). None comes by day.
     public const float BurnSeconds = 12f, CharSeconds = 1.3f;
-    private const float PanicSpeed = 2.6f, PanicTurnLeast = 1.2f, PanicTurnMost = 3f;
+    private const float BoltSpeed = 7f, CircleSpeed = 5.5f, WhipSpeed = 5f, WhipTurn = 7f, BoltShare = 0.35f, CircleShare = 0.35f;
+    private static readonly (float Least, float Most) CircleTurn = (2.5f, 4.5f);
     // Turns: after each of its blows the attacker may give way (TurnChance, always after TurnStrokes
     // blows, and when knocked down) to one waiting within TurnReach; it waits TurnRest before its next turn.
     private const float TurnChance = 0.35f, TurnReach = 9f, TurnRest = 3f;
@@ -165,12 +169,23 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         public Trail? Path;
         internal float Along, Slot, Aside, MarchPace = 1f; // (where on its path, in points; its row behind the head, in points; how far aside of the line)
         internal int Dir = 1;        // (which way along the path: +1 toward its last point)
+        /// <summary>On fire, what it is doing: 0 bolting, 1 running round, 2 lurching right and left.</summary>
+        public int PanicMode;
+        internal float Whip;         // (seconds before its next lurch the other way)
+        internal float Held;         // (seconds it has been held up walking its path)
         public bool Alive => State is not (State.Dying or State.Gone);
     }
 
     private readonly List<Skeleton> _all = new();
     private readonly List<TreeInstance> _near = new();
     private float _look, _clock;
+    // How long between the packs of a night (seconds; the first after FirstPackShare of the least to
+    // the least): rare, as the user wants them (23 October 2026: "un incontro raro", other creatures
+    // will people the world). The checks shorten it.
+    public (float Least, float Most) PackWait { get; set; } = (150f, 330f);
+    private const float FirstPackShare = 0.15f;
+    private float _packWait;
+    private bool _wasNight;
     private int _groups, _serial;
     private Skeleton? _attacker;
     private float _touchRest;
@@ -270,15 +285,23 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         if (_flanker is null && _guardTime >= GuardPatience)
             _flanker = _all.Where(s => s != _attacker && s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < TurnReach)
                 .OrderBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
-        // Often a pack tries to come onto a path somewhere round the player (not before the trees
-        // round the player are there: they would stand inside trunks), only at night.
-        if (Rising && night && (_look -= dt) <= 0f && trees.Ready)
+        // Now and then, at night, a pack comes onto a path somewhere round the player (a rare meeting:
+        // the first of a night after FirstPackShare of the least wait or more, the others PackWait
+        // apart; not before the trees round the player are there: they would stand inside trunks).
+        if (night && !_wasNight) _packWait = PackWait.Least * float.Lerp(FirstPackShare, 1f, Hash(_groups + 1, 240));
+        _wasNight = night;
+        if (night) _packWait -= dt;
+        if (Rising && night && _packWait <= 0f && (_look -= dt) <= 0f && trees.Ready)
         {
             _look = SpawnEvery;
             int before = _all.Count;
             if (_all.Count(k => k.Alive) < MostAlive
                 && _all.Count(k => k.Alive && Vector2.Distance(new(k.Position.X, k.Position.Z), to) < LoseRange) < MostNear
-                && Rise(to, night)) Risen?.Invoke(_all[^1].Home, _all.Count - before);
+                && Rise(to, night))
+            {
+                Risen?.Invoke(_all[^1].Home, _all.Count - before);
+                _packWait = float.Lerp(PackWait.Least, PackWait.Most, Hash(_groups, 230));
+            }
         }
         TurnAtEnds();
         foreach (var s in _all)
@@ -324,15 +347,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                         Enter(s, State.Burnt);
                         break;
                     }
-                    // Round and round, now one way, now the other.
-                    if ((s.Linger -= dt) <= 0f)
-                    {
-                        s.Steps++;
-                        s.Linger = 0.7f + 1.3f * Hash(s.Id, 6000 + s.Steps);
-                        s.Turning = (Hash(s.Id, 6100 + s.Steps) < 0.5f ? -1f : 1f) * float.Lerp(PanicTurnLeast, PanicTurnMost, Hash(s.Id, 6200 + s.Steps));
-                    }
-                    s.Heading += s.Turning * dt;
-                    Steer(s, at + new Vector2(MathF.Cos(s.Heading), MathF.Sin(s.Heading)) * 1.5f, PanicSpeed * s.Pace, dt);
+                    Panic(s, at, dt);
                     break;
                 case State.Rising:
                     if (s.StateTime >= RiseSeconds)
@@ -476,6 +491,28 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     private const float PatrolSpeed = 1f; // (metres a second, wandering)
+
+    // On fire: a spell of bolting, of running round, or of lurching right and left, then another.
+    private void Panic(Skeleton s, Vector2 at, float dt)
+    {
+        if ((s.Linger -= dt) <= 0f)
+        {
+            s.Steps++;
+            float roll = Hash(s.Id, 6000 + s.Steps), side = Hash(s.Id, 6100 + s.Steps) < 0.5f ? -1f : 1f, more = Hash(s.Id, 6200 + s.Steps);
+            (s.PanicMode, s.Linger, s.Turning) = roll < BoltShare ? (0, 0.5f + 0.8f * more, side * 0.4f * more)
+                : roll < BoltShare + CircleShare ? (1, 0.8f + 1f * more, side * float.Lerp(CircleTurn.Least, CircleTurn.Most, more))
+                : (2, 0.7f + 0.8f * more, side * WhipTurn);
+            s.Whip = 0.09f + 0.1f * more; // (the first lurch half as long: it swings about where it was going)
+        }
+        if (s.PanicMode == 2 && (s.Whip -= dt) <= 0f)
+        {
+            s.Steps++;
+            (s.Whip, s.Turning) = (0.18f + 0.22f * Hash(s.Id, 6300 + s.Steps), -s.Turning);
+        }
+        s.Heading += s.Turning * dt;
+        float speed = s.PanicMode switch { 0 => BoltSpeed, 1 => CircleSpeed, _ => WhipSpeed };
+        Steer(s, at + new Vector2(MathF.Cos(s.Heading), MathF.Sin(s.Heading)) * 2f, speed * s.Pace, dt);
+    }
     private bool _day;
 
     // Whether the guard stops this one's blow: on guard, and it strikes from in front.
@@ -672,9 +709,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         {
             var at = new Vector2(s.Position.X, s.Position.Z);
             int nearest = 0;
-            for (int i = 1; i < path.Points.Count; i++)
-                if (Vector2.DistanceSquared(path.Points[i], at) < Vector2.DistanceSquared(path.Points[nearest], at)) nearest = i;
-            (s.Along, s.Home) = (nearest, path.Points[nearest]);
+            for (int i = 1; i < Line(path).Count; i++)
+                if (Vector2.DistanceSquared(Line(path)[i], at) < Vector2.DistanceSquared(Line(path)[nearest], at)) nearest = i;
+            (s.Along, s.Home) = (nearest, Line(path)[nearest]);
         }
         Enter(s, State.Returning);
     }
@@ -798,9 +835,11 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             if (other == s || !other.Alive) continue;
             var apart = new Vector2(p.X - other.Position.X, p.Z - other.Position.Z);
             float gap = apart.Length();
-            if (gap < Apart && gap > 1e-4f)
+            // (Walking together, closer: abreast by a trunk, 1.6 m between them wedged one against it.)
+            float least = s.State == State.Marching && other.State == State.Marching && other.Group == s.Group ? PackApart : Apart;
+            if (gap < least && gap > 1e-4f)
             {
-                var pushed = new Vector2(other.Position.X, other.Position.Z) + apart / gap * Apart;
+                var pushed = new Vector2(other.Position.X, other.Position.Z) + apart / gap * least;
                 (p.X, p.Z) = (pushed.X, pushed.Y);
             }
         }
@@ -1001,7 +1040,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         for (int k = 0; k < 12; k++)
         {
             var path = _paths[(int)(Hash(group, k) * _paths.Count) % _paths.Count];
-            int last = path.Points.Count - 1;
+            int last = Line(path).Count - 1;
             if (last < 4) continue;
             float along = Hash(group, k + 50) * last;
             var home = PointOn(path, along);
@@ -1023,8 +1062,8 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         Trail? best = null;
         float along = 0f, closest = float.MaxValue;
         foreach (var t in _paths)
-            for (int i = 0; i < t.Points.Count; i++)
-                if (Vector2.Distance(t.Points[i], near) < closest) (best, along, closest) = (t, i, Vector2.Distance(t.Points[i], near));
+            for (int i = 0; i < Line(t).Count; i++)
+                if (Vector2.Distance(Line(t)[i], near) < closest) (best, along, closest) = (t, i, Vector2.Distance(Line(t)[i], near));
         if (best is null) return false;
         int dir = Vector2.Distance(PointOn(best, along + 1f), toward) < Vector2.Distance(PointOn(best, along - 1f), toward) ? 1 : -1;
         return Place(best, along, many, dir, ++_groups, toward, true, check: false) > 0;
@@ -1066,10 +1105,27 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private readonly List<Trail> _ways = new();
     private int _turns;
 
+    // The line they walk along a path: its points without the spikes where it goes back on itself
+    // (6 paths in 10 have some, 15 on the introductory one: a point, the one before, the point again;
+    // a pack born there walked on the spot). Kept for each path.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Trail, Vector2[]> Lines = new();
+
+    private static IReadOnlyList<Vector2> Line(Trail path) => Lines.GetValue(path, static t =>
+    {
+        var line = new List<Vector2>();
+        foreach (var p in t.Points)
+        {
+            if (line.Count >= 2 && Vector2.Distance(p, line[^2]) < 0.75f * Trail.Step) { line.RemoveAt(line.Count - 1); continue; }
+            if (line.Count == 0 || Vector2.Distance(p, line[^1]) > 0.3f) line.Add(p);
+        }
+        if (line.Count < 2) line.Add(t.Points[^1] + Vector2.UnitX * 0.01f);
+        return line.ToArray();
+    });
+
     // A point of a path, between its points (`along` counts them; past the ends, the end).
     private static Vector2 PointOn(Trail path, float along)
     {
-        var points = path.Points;
+        var points = Line(path);
         along = Math.Clamp(along, 0f, points.Count - 1);
         int i = Math.Min((int)along, points.Count - 2);
         return Vector2.Lerp(points[i], points[i + 1], along - i);
@@ -1078,7 +1134,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Across a path there (to the left of its way toward the last point).
     private static Vector2 Across(Trail path, float along)
     {
-        var points = path.Points;
+        var points = Line(path);
         int i = Math.Clamp((int)along, 0, points.Count - 2);
         var d = points[i + 1] - points[i];
         d = d.LengthSquared() > 1e-6f ? Vector2.Normalize(d) : Vector2.UnitX;
@@ -1098,8 +1154,12 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         float speed = MarchSpeed * s.MarchPace * Math.Clamp(1f + 0.35f * behind, 0.4f, 1.6f);
         float ahead = s.Along + s.Dir * MarchAhead;
         var was = new Vector2(s.Position.X, s.Position.Z);
-        Steer(s, PointOn(path, ahead) + Across(path, ahead) * s.Aside, speed, dt);
-        s.Along += s.Dir * Vector2.Distance(new(s.Position.X, s.Position.Z), was) / Trail.Step;
+        // (Held up, it closes in to the middle of the path, in file, until it is past.)
+        float aside = s.Aside * (1f - Math.Clamp(s.Held / HeldInFile, 0f, 1f));
+        Steer(s, PointOn(path, ahead) + Across(path, ahead) * aside, speed, dt);
+        float moved = Vector2.Distance(new(s.Position.X, s.Position.Z), was);
+        s.Held = moved < 0.3f * speed * dt ? s.Held + dt : MathF.Max(0f, s.Held - 0.5f * dt);
+        s.Along += s.Dir * moved / Trail.Step;
     }
 
     // At its path's end a pack goes on along another path that ends there (one of them, by chance),
@@ -1109,18 +1169,18 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         foreach (var s in _all)
         {
             if (s.State != State.Marching || s.Path is not { } path) continue;
-            int last = path.Points.Count - 1;
+            int last = Line(path).Count - 1;
             float head = s.Along + s.Dir * s.Slot;
             if (s.Dir > 0 ? head < last - 1f : head > 1f) continue;
-            var end = path.Points[s.Dir > 0 ? last : 0];
+            var end = Line(path)[s.Dir > 0 ? last : 0];
             _ways.Clear();
             if (Paths is { } paths)
             {
                 paths.TrailsNear(end, 10f, _ways);
-                _ways.RemoveAll(t => t == path || Vector2.Distance(t.Points[0], end) > 10f && Vector2.Distance(t.Points[^1], end) > 10f);
+                _ways.RemoveAll(t => t == path || Vector2.Distance(Line(t)[0], end) > 10f && Vector2.Distance(Line(t)[^1], end) > 10f);
             }
             var next = _ways.Count > 0 ? _ways[(int)(Hash(s.Group, 700 + ++_turns) * _ways.Count) % _ways.Count] : null;
-            bool fromStart = next is not null && Vector2.Distance(next.Points[0], end) <= Vector2.Distance(next.Points[^1], end);
+            bool fromStart = next is not null && Vector2.Distance(Line(next)[0], end) <= Vector2.Distance(Line(next)[^1], end);
             int dir = s.Dir;
             float most = _all.Where(o => o.Group == s.Group && o.State == State.Marching && o.Path == path && o.Dir == dir).Max(o => o.Slot);
             foreach (var o in _all)
@@ -1130,7 +1190,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                 // (As far behind the new path's start as it was behind the old one's end: it walks there first.)
                 float back = ((dir > 0 ? last : 0) - o.Along) * dir;
                 (o.Path, o.Dir) = (next, fromStart ? 1 : -1);
-                o.Along = (fromStart ? 0f : next.Points.Count - 1) - o.Dir * back;
+                o.Along = (fromStart ? 0f : Line(next).Count - 1) - o.Dir * back;
             }
         }
     }

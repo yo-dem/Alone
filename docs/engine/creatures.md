@@ -139,19 +139,32 @@ On the old paths and burnt by the sun (23 October 2026, the user's wish: none by
 shade; at night not seen rising but walking the paths slowly, alone, in twos or more, as if they had
 somewhere to go, the sight of the player blinding them with rage; in the sun hurt, the bar going down
 slowly, glowing, then black, bursting into earth and bones). `Rise` now only at night: a pack comes on
-a path (`AncientWorld.TrailsNear`, the introductory one too) `MarchNear` 30 – `MarchFar` 80 m away, out
-of sight, by no light, already `Marching` one way or the other: 1 (40%), 2 abreast (35%), 3 or 4 in rows
+a path (`AncientWorld.TrailsNear`, the introductory one too) `MarchNear` 50 (30 until the user found them
+too near) – `MarchFar` 80 m away, out of sight, by no light, already `Marching` one way or the other. A
+rare meeting (the user: "un incontro raro", other creatures will people the world, skeletons will keep to
+paths, ghost villages and towers): the first pack of a night after 22–150 s, the others `PackWait`
+150–330 s apart (the checks set 0), at most `MostAlive` 5 (was 9) and `MostNear` 4 within 50 m; the check
+sees 3–4 packs in a night of 15 minutes. Packs: 1 (40%), 2 abreast (35%), 3 or 4 in rows
 of two (`RowGap` 2.2 m, `Abreast` ±0.85 m), one pace for the pack (`MarchSpeed` 0.85 m/s times 0.8–1.2;
-keeping the rows they make about 0.64 m/s), each steering `MarchAhead` 2 points ahead and hurrying or
-slowing to its place. At a path's end (`TurnAtEnds`) the pack goes on along a path that ends within 10
+about 0.87 m/s kept), each steering `MarchAhead` 2 points ahead and hurrying or slowing to its place.
+They walk `Line`, each path's points without the spikes where it goes back on itself (6 paths in 10 have
+some, 15 on the introductory one: a point, the one before, the point again; invisible on the ground, but a
+pack born there walked on the spot, and the average pace read 0.44). Packmates keep only `PackApart` 1 m
+apart (1.6 wedged one against a trunk by the path), and one held up (`Held`) closes in to the middle of the
+path over `HeldInFile` 0.6 s, in file, until it is past; the check wants each one 15 m on in 30 s. Their
+legs keep to the pace: `SkinnedAnimalRenderer.MatchWalk` (rendering.md). At a path's end (`TurnAtEnds`) the pack goes on along a path that ends within 10
 m, by chance, else turns back with the rows reversed. Noticing is as before (9 m, ±60°, or struck); lost,
 one goes back to the nearest point of its path and walks on. Gone only past `MarchGone` 100 m, unseen
 (no lonely chance). Only 36% of the land is within 80 m of a path (the network has a joint every 512 m):
 elsewhere nights are empty. No `Spawn_Ground` for them. The sun (`!InDark`, worked out in each one's own
 step: done before the step, newcomers counted as in the sun for a moment) sets any of them on fire
 (`Burning`; the dawn flight and `Fleeing` are gone): it drops its turn, forgets the player (`Aware` off) and,
-the user's wish, runs round in circles (`PanicSpeed` 2.6 m/s, turning 1.2–3 rad/s, the way changing every
-0.7–2 s; the check sees 27 m run within 5.2 m, 4 ways); sword blows hurt and throw it back but do not stop
+the user's wish, runs about wildly (`Panic`; "caotica... momenti in cui scappano, altri in cui girano in un
+senso, altri in cui sembra che si girino a destra e poi a sinistra"): spells by chance of bolting nearly
+straight (`BoltSpeed` 7 m/s, 35%, 0.5–1.3 s), running round (`CircleSpeed` 5.5 m/s, 2.5–4.5 rad/s either way,
+35%, 0.8–1.8 s) or lurching (`WhipSpeed` 5 m/s, `WhipTurn` 7 rad/s flipping every 0.18–0.4 s, 0.7–1.5 s);
+first round circles at 2.6 m/s were too slow for the user. The check sees 63 m in 12 s (5.3 m/s), 15
+turns of way, all three spells, up to 24 m off. Sword blows hurt and throw it back but do not stop
 it. It burns to the end, even in the shade (my choice): `Burn` += 1/`BurnSeconds` 12 s, the health as much
 of ten, no mending. Burnt out, `Burnt` for `CharSeconds` 1.3 s (trembling 3.5 cm, untouchable), then
 `Crumbled` and gone; the host throws darkened bone, charred and earth chips (`Debris.Burst`) and a cloud

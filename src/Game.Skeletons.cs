@@ -159,8 +159,16 @@ public sealed partial class Game
                 if (gear is not null && !_skeletonGear.ContainsKey(gear))
                     _skeletonGear[gear] = new StaticModel(_gl, Path.Combine(SkeletonFolder, gear + ".gltf"));
             _skeletonSpare[kind] = new Stack<SkinnedAnimalRenderer>();
-            _skeletonSpare[kind].Push(new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(model)));
+            _skeletonSpare[kind].Push(SkeletonModel(kind));
         }
+    }
+
+    // A skeleton's model, its steps kept to its speed (walking a path slowly its feet slid).
+    private SkinnedAnimalRenderer SkeletonModel(Skeletons.Kind kind)
+    {
+        var model = new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(SkeletonKinds[kind].Model)) { MatchWalk = true };
+        if (TestSkeletons is not null) Console.WriteLine($"Scheletro {kind}: la camminata va a {model.WalkGroundSpeed:0.00} m/s ({model.WalkMeasure})");
+        return model;
     }
 
     /// <summary>The skeletons of the world being built.</summary>
@@ -244,7 +252,7 @@ public sealed partial class Game
             if (!_skeletonLooks.TryGetValue(s, out var look))
             {
                 var model = _skeletonSpare[s.Kind].Count > 0 ? _skeletonSpare[s.Kind].Pop()
-                    : new SkinnedAnimalRenderer(_gl, SkeletonFolder, SkinnedAnimalRenderer.Skeleton(SkeletonKinds[s.Kind].Model));
+                    : SkeletonModel(s.Kind);
                 // (Only those summoned rise from the ground; those of the paths are found already walking.)
                 if (s.State == Skeletons.State.Rising) model.Play("Spawn_Ground");
                 else model.ReleasePose();

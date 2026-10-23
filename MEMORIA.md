@@ -321,6 +321,16 @@ non si ricava dal codice.
   fuoco che restano indietro mentre corrono; si scuriscono fino a un quarto della luce (mai neri), gli occhi restano
   accesi; una volta presi fuoco non si spengono più, nemmeno all'ombra (scelta mia). Visto in screenshot di giorno e
   all'alba. La domanda sulle notti vuote lontano dai sentieri è ancora aperta. Da giudicare.
+  Giudizio: **"ok"**. Poi: **gli scheletri che camminano senza averlo visto muovono i piedi troppo lentamente** per la
+  loro velocità (fixare); **il panico deve essere molto più veloce e caotico** (fughe, giri in un senso, scarti a destra e
+  a sinistra). Sulle notti vuote, **decisione sua: gli scheletri sono un incontro raro**, anche sui sentieri; il mondo
+  avrà altre creature, e gli scheletri staranno sempre **vicino a strutture: sentieri, villaggi fantasma, torri** (da
+  costruire). Quindi **meno frequenti anche sui sentieri e mai troppo vicini a lui**. Non proporre più di riempire
+  le notti lontano dai sentieri. Fatto (numeri miei): passo intero e ritmo dei piedi proporzionato alla velocità
+  (misurato dalla clip); panico a fasi casuali di fuga a 7 m/s, giri a 5,5 m/s, scarti a 5 m/s; il primo gruppo dopo
+  22-150 s di notte, poi uno ogni 2,5-5,5 minuti, al massimo 5 vivi, mai sotto i 50 m. Trovato e aggirato un difetto dei
+  sentieri (6 su 10 hanno tratti che tornano su sé stessi: invisibili sul terreno, ma un gruppo ci restava fermo).
+  Visto in screenshot (marcia di notte, panico all'alba); il ritmo dei piedi visto solo di fronte. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
