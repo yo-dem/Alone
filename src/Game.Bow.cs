@@ -253,7 +253,8 @@ public sealed partial class Game
         // (The model's length, its Z, upright; its string, -X, toward the eye; then turned to show its
         // curve in the screen's plane, the belly toward the middle, and leaning out at the top.)
         var bow = Matrix4x4.CreateScale(scale) * BowUpright * Matrix4x4.CreateRotationY(float.Lerp(BowInEyesTurn, BowDrawnTurn, up))
-            * Matrix4x4.CreateRotationZ(-float.Lerp(BowInEyesLean, BowDrawnLean, up)) * Matrix4x4.CreateTranslation(at);
+            * Matrix4x4.CreateRotationZ(-float.Lerp(BowInEyesLean, BowDrawnLean, up)) * Matrix4x4.CreateRotationX(BowDrawnPitch * up)
+            * Matrix4x4.CreateTranslation(at);
         _bowModel.Draw(shader, bow * _viewWorld);
         if (!_bow.Drawing || up < 0.5f) return;
         // The arrow on it, from the middle of the string (where the bow, turned, has it: the tail was put
@@ -286,6 +287,9 @@ public sealed partial class Game
     private static readonly Vector3 BowInEyes = new(0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(0.3f, -0.54f, -0.6f);
     private const float BowInEyesLength = 1.4f, BowModelLength = 1.98f;
     private const float BowInEyesTurn = 0.25f, BowDrawnTurn = 0.15f, BowInEyesLean = -0.12f, BowDrawnLean = -0.3f;
+    // (Drawn, it points up 10° about its grip, the top back toward the eye: the user's idea for the arrow
+    // that stood out of the middle of the limb, "inclinare l'arco verso l'alto di un 10 gradi".)
+    private const float BowDrawnPitch = 0.1745f;
     // (The string joins the tips, BowStringX of the model's units on its -X side of the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
     private const float ArrowAside = 0.05f, ArrowInEyesLength = 1f, ArrowDrawBack = 0.12f, ArrowAimAhead = 4f, BowStringX = 0.366f;
     private static readonly Matrix4x4 BowUpright = new(

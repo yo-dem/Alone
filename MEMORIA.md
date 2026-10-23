@@ -366,6 +366,10 @@ non si ricava dal codice.
   verso gli occhi e legno in avanti, appena girato per vederne la curva e con la cima inclinata verso l'interno; teso si
   inclina di più e la freccia sta a sinistra dell'arco (sulla corda finiva dietro il flettente e non si vedeva). Visto a
   riposo e teso. Da giudicare.
+  Giudizio (con screenshot): la freccia "ha qualcosa che non va" (la punta usciva da metà flettente). Gli ho proposto
+  tre strade (freccia corta quasi invisibile, arco teso più in alto, la mano vera del modello); ha scelto una sua idea:
+  **"inclinare l'arco verso l'alto di un 10 gradi e lasciare la freccia come è"**. Fatto da teso (cima verso gli occhi,
+  attorno all'impugnatura): ora si vede più asta che sale dal basso accanto al legno. Visto teso. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
