@@ -360,7 +360,7 @@ non si ricava dal codice.
   mano. Rendendolo più grande possiamo nascondere il fatto che non c'è una mano"**. Fatto: stessa angolazione di piatto,
   lungo più del doppio (1,4 m) e quasi dritto, impugnatura sempre appena sotto il bordo dello schermo: dall'angolo in
   basso a destra sale il flettente fino alla punta, con la corda accanto. Visto a riposo; teso l'ho visto troppo
-  inclinato (flettente quasi orizzontale) e l'ho raddrizzato, ma questa versione non l'ho vista (avvii finiti). Da giudicare.
+  inclinato (flettente quasi orizzontale) e l'ho raddrizzato: visto in diagonale, la punta della freccia sporge dalla pancia verso il mirino. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
