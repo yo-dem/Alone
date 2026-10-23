@@ -147,7 +147,9 @@ public sealed partial class Game
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
     private const float FirstViewLow = -0.98f, FirstViewLowAxe = -0.5f;
     // The sword is long: smaller through the eyes, lower and farther aside, its point in sight.
-    private const float FirstViewSword = 0.8f, FirstViewLowSword = -0.62f, FirstViewSwordAside = 0.4f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
+    // (24 October 2026, "si vede il manico e non si riesce... a nascondere il fatto che non ho una mano": as the
+    // bow, larger, 1.15 for 0.8, and lower, -0.9 for -0.62: the guard under the screen's lower edge, only the blade rises.)
+    private const float FirstViewSword = 1.15f, FirstViewLowSword = -0.9f, FirstViewSwordAside = 0.4f; // (how low the hand is in the eye's frame: Minecraft's -0.52 showed too much handle, the user said)
     private Matrix4x4 _viewWorld = Matrix4x4.Identity; // from the eye's own frame (X right, Y up, looking down -Z; metres) to the world
 
     /// <summary>

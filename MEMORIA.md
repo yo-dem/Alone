@@ -383,6 +383,9 @@ non si ricava dal codice.
   l'arco della prima persona, non la visuale sopra la spalla, che gli ho sconsigliato perché copre la mira). Fatto: nello
   zoom si vede l'arco come in prima persona, sotto la vignettatura e la sfocatura del mirino; il ritorno alla vista scelta
   c'era già. Visto a riposo e teso. Da giudicare.
+  Giudizio: **"ottimo lavoro"** (arco nello zoom approvato). Poi: **la spada in prima persona mostra il manico e non nasconde
+  che manca la mano**. Fatto come per l'arco: più grande (1,15 invece di 0,8) e più bassa, la guardia sotto il bordo dello
+  schermo, sale solo la lama. Visto a riposo; fendenti e parata non visti. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

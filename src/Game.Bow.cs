@@ -73,6 +73,8 @@ public sealed partial class Game
 
     private static readonly string? TestBow = Environment.GetEnvironmentVariable("ALONE_BOW");
     private bool _testBowSet;
+    private static readonly string? TestSword = Environment.GetEnvironmentVariable("ALONE_SWORD");
+    private bool _testSwordSet;
     private bool TestBowSight => TestBow?.EndsWith('z') == true && _testBowSet; // (ALONE_BOW=1z, 2z: in the bow's sight, as the right button held)
     private const float TestBowSide = 1.35f; // (radians the camera is turned round the character for ALONE_BOW=1s, 2s)
 
@@ -81,6 +83,8 @@ public sealed partial class Game
         // (Test view, ALONE_BOW: once the opening is over, through the eyes with the bow in hand; 2, drawn and held; 1b, 2b, from behind; 1s, 2s, from the right side.)
         if (TestBow is not null && !_testBowSet && IntroOver) { _testBowSet = true; _eyesChosen = !TestBow.EndsWith('b') && !TestBow.EndsWith('s') && !TestBow.EndsWith('z'); _carried.Hold(Weapon.Bow); }
         if (TestBow?.EndsWith('s') == true && _testBowSet) _orbitYaw = TestBowSide;
+        // (ALONE_SWORD: through the eyes with the sword in hand, once the opening is over.)
+        if (TestSword is not null && !_testSwordSet && IntroOver) { _testSwordSet = _eyesChosen = true; _carried.Hold(Weapon.Sword); }
         bool held = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)) || TestBow?.StartsWith('2') == true && _testBowSet && _shown == Chosen && !Stowing; // (pressed once the bow is in hand: pressed before, it is not drawn)
         playing |= TestBow?.StartsWith('2') == true && _testBowSet; // (shot from a window without the mouse)
         bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Bow && !Stowing && _shown == Chosen
