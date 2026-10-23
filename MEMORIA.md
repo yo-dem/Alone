@@ -356,6 +356,11 @@ non si ricava dal codice.
   riferimento (l'arco di piatto, la pancia verso il centro, la punta che pende a destra ed esce dal bordo destro poco sopra
   il centro). Rifatto su quelle misure (0,62 m, impugnatura in vista come in Minecraft, senza mano); teso si inclina in
   diagonale con la freccia sull'impugnatura verso il mirino. Visto a riposo e teso. Da giudicare.
+  Giudizio: **"l'arco in prima persona non ha una posizione naturale. In più è troppo piccolo e si nota l'assenza della
+  mano. Rendendolo più grande possiamo nascondere il fatto che non c'è una mano"**. Fatto: stessa angolazione di piatto,
+  lungo più del doppio (1,4 m) e quasi dritto, impugnatura sempre appena sotto il bordo dello schermo: dall'angolo in
+  basso a destra sale il flettente fino alla punta, con la corda accanto. Visto a riposo; teso l'ho visto troppo
+  inclinato (flettente quasi orizzontale) e l'ho raddrizzato, ma questa versione non l'ho vista (avvii finiti). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
