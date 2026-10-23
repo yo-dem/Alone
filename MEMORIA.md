@@ -339,6 +339,10 @@ non si ricava dal codice.
   accende piano, diretti verso il giocatore 7 volte su 10; rarità invariata (circa 4 gruppi a notte). Simulato: correndo
   i sentieri una notte intera se ne incontrano 3 gruppi su 4; nel gioco vero, fermi alla partenza, uno è arrivato a 80 m
   entro 3 minuti. Non provato correndo nel gioco. Da giudicare.
+  Poi: **ronde notturne più frequenti** e **bruciare più rapido: "era tutto perfetto", solo l'agonia dura la metà** (non
+  toccare fiamme, panico, scurimento e scoppio). Fatto: primo gruppo entro 9-60 s di notte, poi uno ogni 1-2,5 minuti
+  (erano 2,5-5,5), al massimo 7 vivi (erano 5); agonia da 6 s (erano 12), scoppio a circa 7,4 s. Simulato: 9 gruppi in
+  una notte, 6 incontrati correndo i sentieri. Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

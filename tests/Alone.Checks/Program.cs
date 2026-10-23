@@ -631,7 +631,7 @@ static partial class Checks
             return k.Path!.Points.Min(p => Vector2.Distance(p, at));
         }
         Run(center + new Vector3(0f, 200f, 0f), night: true, 40f, here: false);
-        Require(risen.Count >= 2 && skeletons.All.Count <= 5, $"di notte {risen.Count} gruppi, {skeletons.All.Count} scheletri");
+        Require(risen.Count >= 2 && skeletons.All.Count <= 7, $"di notte {risen.Count} gruppi, {skeletons.All.Count} scheletri");
         foreach (var (home, count) in risen)
         {
             float away = Vector2.Distance(home, feet);
@@ -676,13 +676,13 @@ static partial class Checks
             paths.TrailsNear(q, Skeletons.MarchFar, trailsNear);
             if (trailsNear.Any(t => t.Points.Any(p => Vector2.Distance(p, q) < Skeletons.MarchFar))) covered++;
         }
-        // In the game a rare meeting: over a whole night (15 minutes) a few packs, the first not at once.
+        // In the game a round now and then: over a whole night (15 minutes) several packs, the first within a minute.
         var rare = new Skeletons(terrain, ground, trees, 1337) { Paths = paths };
         var rareRisen = new List<float>();
         float clock = 0f;
         rare.Risen = (_, _) => rareRisen.Add(clock);
         for (; clock < 900f; clock += dt) rare.Update(center + new Vector3(0f, 200f, 0f), false, true, dt);
-        Require(rareRisen.Count is >= 2 and <= 6 && rareRisen[0] > 20f, $"in una notte {rareRisen.Count} gruppi, il primo dopo {(rareRisen.Count > 0 ? rareRisen[0] : 0f):0} s");
+        Require(rareRisen.Count is >= 4 and <= 14 && rareRisen[0] is > 5f and < 65f, $"in una notte {rareRisen.Count} gruppi, il primo dopo {(rareRisen.Count > 0 ? rareRisen[0] : 0f):0} s");
         // And met: a player running the paths all night (6 m/s, looking ahead, on along another path at
         // each end) sees some in front of it (the user ran many paths and met none: they came behind).
         var roam = new Skeletons(terrain, ground, trees, 1337) { Paths = paths };
@@ -821,8 +821,8 @@ static partial class Checks
             }
             if (burnFor > 0.1f && burner.State is not (Skeletons.State.Burning or Skeletons.State.Burnt or Skeletons.State.Gone) || burner.Aware) panicked = false;
         }
-        Require(burner.State == Skeletons.State.Gone && crumbled.Count == 1 && panicked && burnHurt == 0f && halfway is > 4f and < 8f && burnFor > 10f
-            && ran > 45f && ways >= 6 && modes.Count == 3,
+        Require(burner.State == Skeletons.State.Gone && crumbled.Count == 1 && panicked && burnHurt == 0f && halfway is > 2f and < 4f && burnFor is > 6f and < 9f
+            && ran > 22f && ways >= 3 && modes.Count >= 2, // (6 s of agony: two or three of its spells)
             $"al sole: meta' salute dopo {halfway:0.0} s, scoppia dopo {burnFor:0.0} s ({crumbled.Count}); in preda al fuoco {panicked}, danno {burnHurt}, corre {ran:0} m fino a {farthest:0.0} m, {ways} versi, {modes.Count} modi");
         skeletons.Clear();
         // Round a trunk in its way, and through a thick wood (they stuck among the trunks).

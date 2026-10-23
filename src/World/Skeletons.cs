@@ -69,7 +69,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Round what blocks the way (a trunk, a wall, the water): turned to one side, wider until it gets
     // on, keeping that side DetourHold seconds after the last block (they used to stick among trunks).
     private const float DetourHold = 1.2f;
-    private const int MostAlive = 5, MostNear = 4;       // (at most, all groups together; within LoseRange of the player: 9 and 6 until the paths made them rare)
+    private const int MostAlive = 7, MostNear = 5;       // (at most, all groups together; within LoseRange of the player: 9 and 6 until the paths made them rare, then 5 and 4 until the rounds came more often)
     // On the old paths (23 October 2026, the user's wish: at night they do not rise before the eyes;
     // they are seen walking the paths slowly, alone, in twos or more, as if they had somewhere to go,
     // and the sight of the player blinds them with rage): a pack comes into the world out of sight on
@@ -87,7 +87,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // CircleTurn, CircleShare), or lurching right and left (WhipSpeed, the turn WhipTurn flipping every
     // 0.18 to 0.4 s); burnt out, it stands trembling CharSeconds and bursts into a puff of earth and
     // bones (Crumbled). None comes by day.
-    public const float BurnSeconds = 12f, CharSeconds = 1.3f;
+    public const float BurnSeconds = 6f, CharSeconds = 1.3f; // (12 s of agony until the user halved it)
     private const float BoltSpeed = 7f, CircleSpeed = 5.5f, WhipSpeed = 5f, WhipTurn = 7f, BoltShare = 0.35f, CircleShare = 0.35f;
     private static readonly (float Least, float Most) CircleTurn = (2.5f, 4.5f);
     // Turns: after each of its blows the attacker may give way (TurnChance, always after TurnStrokes
@@ -184,7 +184,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // How long between the packs of a night (seconds; the first after FirstPackShare of the least to
     // the least): rare, as the user wants them (23 October 2026: "un incontro raro", other creatures
     // will people the world). The checks shorten it.
-    public (float Least, float Most) PackWait { get; set; } = (150f, 330f);
+    public (float Least, float Most) PackWait { get; set; } = (60f, 150f); // (150 to 330 s until the user wanted the rounds more often)
     private const float FirstPackShare = 0.15f;
     private float _packWait;
     private bool _wasNight;
