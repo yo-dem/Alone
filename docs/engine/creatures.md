@@ -147,16 +147,25 @@ slowing to its place. At a path's end (`TurnAtEnds`) the pack goes on along a pa
 m, by chance, else turns back with the rows reversed. Noticing is as before (9 m, ±60°, or struck); lost,
 one goes back to the nearest point of its path and walks on. Gone only past `MarchGone` 100 m, unseen
 (no lonely chance). Only 36% of the land is within 80 m of a path (the network has a joint every 512 m):
-elsewhere nights are empty. No `Spawn_Ground` for them. The sun (`!InDark`) burns any of them whatever it
-does (they fight on; the dawn flight and `Fleeing` are gone): `Burn` += 1/`BurnSeconds` 12 s, the health
-as much of ten, no mending; in the shade it cools as slowly. Burnt out, `Burnt` for `CharSeconds` 1.3 s
-(charring to 1, trembling 3.5 cm, untouchable), then `Crumbled` and gone; the host throws bone, charred and
-earth chips (`Debris.Burst`) and a cloud (`Debris.Dust` at three times the grain). Drawn with the object
-shader's `uScorch` (Heat: most about two thirds through, Charred from halfway; reset after the skeletons):
-an orange in place of the lit colour, flickering, and the albedo to black; added to the sunlit bone at
-(4, 2.3, 0.9) it bloomed into a white blot that hid the shape (seen, rejected by me). The ghostly light
-turns to (1, 0.45, 0.14) (2.4 yellowed the path by day), embers (`Sparks`) rise, the bar turns orange.
-Seen in screenshots by day (`ALONE_SKELETONS=1`) and a pack of four walking a path at night (`=2`).
+elsewhere nights are empty. No `Spawn_Ground` for them. The sun (`!InDark`, worked out in each one's own
+step: done before the step, newcomers counted as in the sun for a moment) sets any of them on fire
+(`Burning`; the dawn flight and `Fleeing` are gone): it drops its turn, forgets the player (`Aware` off) and,
+the user's wish, runs round in circles (`PanicSpeed` 2.6 m/s, turning 1.2–3 rad/s, the way changing every
+0.7–2 s; the check sees 27 m run within 5.2 m, 4 ways); sword blows hurt and throw it back but do not stop
+it. It burns to the end, even in the shade (my choice): `Burn` += 1/`BurnSeconds` 12 s, the health as much
+of ten, no mending. Burnt out, `Burnt` for `CharSeconds` 1.3 s (trembling 3.5 cm, untouchable), then
+`Crumbled` and gone; the host throws darkened bone, charred and earth chips (`Debris.Burst`) and a cloud
+(`Debris.Dust` at three times the grain). Looks: wrapped in flames (`World/Flames`, drawn by
+`SlashRenderer`: `FlameRate` 180 tongues a second per skeleton, 0.5 m tall, born over its body up to 1.15 m
+and left behind as it runs, rising and dying in 0.3–0.65 s; a fan of 12 triangles from a bright heart to a
+black rim, added in, yellow to orange to dim red), and darkened (object shader's `uCharred`, `Charred` from
+the burn: the albedo down to (0.27, 0.24, 0.22) of itself, the bones' pale glow gone, the eyes still
+shining). Rejected by the user ("non mi piace"): an orange glow of the bones and a char to black. Softer
+flames (110 a second, rounder, paler) read as puffs of light in full sun. The ghostly light turns to a
+flickering (1.2, 0.55, 0.16) (2.4 yellowed the path by day), a few embers (`Sparks`) fly, the bar turns
+orange. Seen in screenshots by day and at dawn (`ALONE_SKELETONS=1`); at dawn in Release with 2–4 on fire,
+350 FPS against 347 without (vsync off, Windows).
+Seen in screenshots: a pack of four walking a path at night (`ALONE_SKELETONS=2`).
 Before (22 October): from 8 s after nightfall a group of 1–3 every 9 s at 30–45 m, close together, and only
 unaware ones past 90 m sank away. Each faces a random way and is
 unaware (`Aware` false): it wanders within 8 m of where it rose, walking to a point and lingering

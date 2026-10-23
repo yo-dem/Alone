@@ -314,6 +314,13 @@ non si ricava dal codice.
   giorno; di notte gruppi da 1 (40%), 2 affiancati (35%), 3-4 a file di due, a 30-80 m fuori dalla visuale, a circa
   0,64 m/s; a fine sentiero ne prendono un altro o tornano indietro. Visto in screenshot (giorno e notte). Problema
   detto all'utente: **solo il 36% della terra è entro 80 m da un sentiero**, altrove le notti sono vuote. Da giudicare.
+  Giudizio: **"non mi piace l'effetto del colore negli scheletri morenti al sole"** (via l'incandescenza arancio e la
+  carbonizzazione nera: non riproporle); **mentre bruciano smettono di pensare a lui e girano in tondo, in varie
+  direzioni, prima di fermarsi ed esplodere**; **avvolgerli tra fiamme, poi scurirli mantenendo sempre la
+  leggibilità**. Fatto: presi dal sole corrono in cerchi stretti cambiando verso ogni 0,7-2 s, avvolti da lingue di
+  fuoco che restano indietro mentre corrono; si scuriscono fino a un quarto della luce (mai neri), gli occhi restano
+  accesi; una volta presi fuoco non si spengono più, nemmeno all'ombra (scelta mia). Visto in screenshot di giorno e
+  all'alba. La domanda sulle notti vuote lontano dai sentieri è ancora aperta. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -9,8 +9,8 @@ namespace Alone.Rendering;
 /// (a ribbon through the last places of its edge, bright at the tip and fading with age, given by
 /// the host as <see cref="TrailPoint"/>s) and the sparks of its hits (<see cref="Spark"/>s, streaks
 /// along their flight). Both are added into the HDR scene after everything else, so the bloom makes
-/// them glow; they write no depth and hide behind what is in front. Built on the CPU each frame:
-/// a few hundred vertices at most.
+/// them glow; they write no depth and hide behind what is in front. And the flames of skeletons
+/// burning in the sun (<see cref="Flame"/>s). Built on the CPU each frame: a few thousand vertices at most.
 /// </summary>
 public sealed unsafe class SlashRenderer : IDisposable
 {
@@ -48,6 +48,17 @@ public sealed unsafe class SlashRenderer : IDisposable
     // behind it. White-gold burning to orange, 0.06 m wide, looked like fire: "visibili ma non con fuoco".)
     private static readonly Vector3 StreakHead = new(1.4f, 2.4f, 2.6f), StreakTail = new(0.08f, 0.25f, 0.35f);
     private const float StreakWidth = 0.035f;
+    // (The flames of a skeleton burning: yellow at birth, orange, then a dim red as they die out.)
+    // (Saturated, so they read as fire in full sun too: softer, they looked like puffs of light.)
+    private static readonly Vector3 FlameYoung = new(3.4f, 2f, 0.45f), FlameMiddle = new(3f, 0.9f, 0.08f), FlameOld = new(0.9f, 0.14f, 0.01f);
+    // The outline of a tongue (across, up: its height is 1), round at the foot and drawn out to a
+    // point at the top; its heart, the bright middle, a quarter of the way up.
+    private static readonly Vector2[] FlameRim =
+    [
+        new(0f, 1.25f), new(0.09f, 0.85f), new(0.18f, 0.5f), new(0.23f, 0.24f), new(0.19f, 0.06f), new(0.1f, -0.02f),
+        new(0f, -0.04f), new(-0.1f, -0.02f), new(-0.19f, 0.06f), new(-0.23f, 0.24f), new(-0.18f, 0.5f), new(-0.09f, 0.85f),
+    ];
+    private static readonly Vector2 FlameHeart = new(0f, 0.24f);
 
     private readonly GL _gl;
     private readonly Shader _shader;
@@ -71,9 +82,27 @@ public sealed unsafe class SlashRenderer : IDisposable
 
     /// <summary>The trail (oldest first) and the sparks, into the HDR scene being drawn.</summary>
     public void Draw(Matrix4x4 viewProjection, Vector3 eye, IReadOnlyList<TrailPoint> trail, IReadOnlyList<Spark> sparks,
-        IReadOnlyList<IReadOnlyList<GlowPoint>>? streaks = null)
+        IReadOnlyList<IReadOnlyList<GlowPoint>>? streaks = null, IReadOnlyList<Flame>? flames = null)
     {
         _vertices.Clear();
+        // Flames: upright tongues turned to the eye, a fan from the bright heart to a dark rim (added
+        // into the scene, so they fade softly at their edges and glow through the bloom).
+        if (flames is not null)
+            foreach (var f in flames)
+            {
+                var side = Vector3.Cross(Vector3.UnitY, eye - f.Position);
+                if (side.LengthSquared() < 1e-8f) continue;
+                side = Vector3.Normalize(side) * f.Size;
+                var up = Vector3.UnitY * f.Size;
+                var heart = f.Life > 0.6f ? Vector3.Lerp(FlameMiddle, FlameYoung, (f.Life - 0.6f) / 0.4f) : Vector3.Lerp(FlameOld, FlameMiddle, f.Life / 0.6f);
+                heart *= MathF.Min(1f, f.Life * 3f);
+                var centre = f.Position + side * FlameHeart.X + up * FlameHeart.Y;
+                for (int i = 0; i < FlameRim.Length; i++)
+                {
+                    Vector2 a = FlameRim[i], b = FlameRim[(i + 1) % FlameRim.Length];
+                    Vertex(centre, heart); Vertex(f.Position + side * a.X + up * a.Y, Vector3.Zero); Vertex(f.Position + side * b.X + up * b.Y, Vector3.Zero);
+                }
+            }
         // Streaks: camera-facing ribbons along each way, narrowing and dimming toward the tail.
         if (streaks is not null)
             foreach (var streak in streaks)

@@ -24,7 +24,7 @@ namespace Alone.World;
 public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField trees, int seed)
 {
     public enum Kind { Minion, Warrior, Rogue, Mage }
-    public enum State { Rising, Idle, Marching, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Guarding, Dodging, Burnt, Vanishing, Dying, Gone }
+    public enum State { Rising, Idle, Marching, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Guarding, Dodging, Burning, Burnt, Vanishing, Dying, Gone }
 
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
@@ -69,7 +69,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // Round what blocks the way (a trunk, a wall, the water): turned to one side, wider until it gets
     // on, keeping that side DetourHold seconds after the last block (they used to stick among trunks).
     private const float DetourHold = 1.2f;
-    private const int MostAlive = 9, MostNear = 6;
+    private const int MostAlive = 9, MostNear = 6;       // (at most, all groups together; within LoseRange of the player)
     // On the old paths (23 October 2026, the user's wish: at night they do not rise before the eyes;
     // they are seen walking the paths slowly, alone, in twos or more, as if they had somewhere to go,
     // and the sight of the player blinds them with rage): a pack comes into the world out of sight on
@@ -78,11 +78,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // turns back. One is lost only past MarchGone (no lonely chance: it is going somewhere).
     public const float MarchNear = 30f, MarchFar = 80f, MarchSpeed = 0.85f;
     private const float MarchGone = 100f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f;
-    // The sun (23 October 2026, the user's wish): in it they burn, their health going down in
-    // BurnSeconds from full, glowing hotter and then charring black (Burn, 0 to 1); burnt out, they
-    // stand charred CharSeconds and burst into a puff of earth and bones (Crumbled). In the shade
-    // they cool, as slowly. None comes by day.
-    public const float BurnSeconds = 12f, CharSeconds = 1.3f;       // (at most, all groups together; within LoseRange of the player)
+    // The sun (23 October 2026, the user's wish): caught in it, one catches fire (Burning) and burns
+    // to the end, even in the shade: its health goes down in BurnSeconds from full, it darkens (Burn,
+    // 0 to 1) wrapped in flames, forgets the player and runs round in circles, now one way, now the
+    // other (PanicSpeed, turning PanicTurnLeast to PanicTurnMost, each way for 0.7 to 2 s); burnt
+    // out, it stands trembling CharSeconds and bursts into a puff of earth and bones (Crumbled). None
+    // comes by day.
+    public const float BurnSeconds = 12f, CharSeconds = 1.3f;
+    private const float PanicSpeed = 2.6f, PanicTurnLeast = 1.2f, PanicTurnMost = 3f;
     // Turns: after each of its blows the attacker may give way (TurnChance, always after TurnStrokes
     // blows, and when knocked down) to one waiting within TurnReach; it waits TurnRest before its next turn.
     private const float TurnChance = 0.35f, TurnReach = 9f, TurnRest = 3f;
@@ -155,7 +158,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         internal float Lonely;        // (seconds farther than LonelyFar from the player, unstruck)
         internal bool InDark;         // (at night, or in the shade by day: this step)
         internal float DetourSide, DetourLeft; // (the side it goes round by, and how long it keeps it)
-        /// <summary>How burnt by the sun it is: 0 untouched, about 0.6 glowing hottest, 1 charred black.</summary>
+        /// <summary>How burnt by the sun it is: 0 untouched, 1 as dark as it gets (still to be made out), when it bursts.</summary>
         public float Burn;
         internal float CharFrom;
         /// <summary>The path it walks (none: it rose as before and wanders where it rose).</summary>
@@ -246,8 +249,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         Crumbled.Clear();
         _clock += dt;
         _day = !night;
-        // (By day those in the shade are as at night.)
-        foreach (var k in _all) k.InDark = night || k.Alive && Shaded(new(k.Position.X, k.Position.Z));
+        // (By day those in the shade are as at night: worked out for each in its step, the newcomers too.)
         _touchRest = MathF.Max(0f, _touchRest - dt);
         // (Burning, they fight on: blind with rage.)
         if (!playerHere || _attacker is { } current && (!current.Alive
@@ -301,22 +303,37 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             }
             bool notices = s.Aware ? sees : Notices(s, to, distance, playerHere);
             s.ReactWait = MathF.Max(0f, s.ReactWait - dt);
-            // The sun burns them where they are, whatever they do; the shade cools them.
-            if (!s.InDark && s.Alive && s.State is not (State.Vanishing or State.Burnt))
+            s.InDark = night || s.Alive && Shaded(at);
+            // The sun sets them on fire, whatever they were doing: they forget the player.
+            if (!s.InDark && s.Alive && s.State is not (State.Vanishing or State.Burning or State.Burnt))
             {
-                s.Burn = MathF.Min(1f, s.Burn + dt / BurnSeconds);
-                s.Health -= Health / BurnSeconds * dt;
-                s.SinceHit = 0f; // (no mending in the sun)
-                if (s.Health <= 0f)
-                {
-                    (s.Health, s.CharFrom) = (0f, s.Burn);
-                    if (s == _attacker) ReleaseTurn();
-                    Enter(s, State.Burnt);
-                }
+                if (s == _attacker) ReleaseTurn();
+                if (s == _flanker) _flanker = null;
+                (s.Aware, s.Linger, s.RecoilLeft) = (false, 0f, 0f);
+                Enter(s, State.Burning);
             }
-            else if (s.State != State.Burnt) s.Burn = MathF.Max(0f, s.Burn - dt / BurnSeconds);
             switch (s.State)
             {
+                case State.Burning:
+                    s.Burn = MathF.Min(1f, s.Burn + dt / BurnSeconds);
+                    s.Health -= Health / BurnSeconds * dt;
+                    s.SinceHit = 0f; // (no mending on fire)
+                    if (s.Health <= 0f)
+                    {
+                        (s.Health, s.CharFrom) = (0f, s.Burn);
+                        Enter(s, State.Burnt);
+                        break;
+                    }
+                    // Round and round, now one way, now the other.
+                    if ((s.Linger -= dt) <= 0f)
+                    {
+                        s.Steps++;
+                        s.Linger = 0.7f + 1.3f * Hash(s.Id, 6000 + s.Steps);
+                        s.Turning = (Hash(s.Id, 6100 + s.Steps) < 0.5f ? -1f : 1f) * float.Lerp(PanicTurnLeast, PanicTurnMost, Hash(s.Id, 6200 + s.Steps));
+                    }
+                    s.Heading += s.Turning * dt;
+                    Steer(s, at + new Vector2(MathF.Cos(s.Heading), MathF.Sin(s.Heading)) * 1.5f, PanicSpeed * s.Pace, dt);
+                    break;
                 case State.Rising:
                     if (s.StateTime >= RiseSeconds)
                     {
@@ -436,7 +453,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
                     else { s.Hidden += dt; Face(s, to, dt); }
                     break;
                 case State.Burnt:
-                    // Charring black where it stands, then a burst of earth and bones.
+                    // Darkening to the end where it stands, trembling, then a burst of earth and bones.
                     s.Burn = MathF.Max(s.Burn, float.Lerp(s.CharFrom, 1f, MathF.Min(1f, s.StateTime / (0.6f * CharSeconds))));
                     if (s.StateTime >= CharSeconds)
                     {
@@ -908,8 +925,10 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         struck.RecoilLift = heavy ? RecoilHeight : 0f;
         // (Struck unaware, it knows now, and so does its group.)
         if (!struck.Aware && struck.Health > 0f && struck.State is State.Idle or State.Returning or State.Marching) Alert(struck);
-        struck.Aware = true;
+        // (On fire it heeds nothing: thrown back, it runs on round.)
+        if (struck.State != State.Burning) struck.Aware = true;
         if (struck.Health <= 0f) { struck.FallFrom = fallFrom; Enter(struck, State.Dying); }
+        else if (struck.State == State.Burning) { }
         else if (heavy)
         {
             struck.FallFrom = fallFrom;

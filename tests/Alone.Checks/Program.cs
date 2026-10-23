@@ -746,23 +746,34 @@ static partial class Checks
         Require(lurker.Alive && lurker.Burn == 0f && skeletons.Shaded(new(lurker.Position.X, lurker.Position.Z)) && lurker.State == Skeletons.State.Chasing,
             $"di giorno al limite dell'ombra: brucia {lurker.Burn:0.00}, a {edgeGap:0.0} m dal giocatore al sole");
         skeletons.Clear();
-        // In the sun they burn: the health goes down slowly while they glow and char, they fight on,
-        // then they burst (earth and bones, where they stood).
-        var burner = skeletons.Summon(Skeletons.Kind.Warrior, sunAt + new Vector3(6f, 0f, 0f), sun.Value);
+        // In the sun they catch fire: they forget the player and run round in circles, now one way,
+        // now the other, the health going down slowly; burnt out, they stop and burst.
+        var burner = skeletons.Summon(Skeletons.Kind.Warrior, sunAt + new Vector3(1.5f, 0f, 0f), sun.Value);
         burner.State = Skeletons.State.Chasing;
         var crumbled = new List<Vector3>();
-        float halfway = 0f, glowAtHalf = 0f;
-        bool foughtOn = true;
-        float burnFor = 0f;
+        var lit = new Vector2(burner.Position.X, burner.Position.Z);
+        float halfway = 0f, ran = 0f, farthest = 0f, burnHurt = 0f, burnFor = 0f;
+        bool panicked = true;
+        int ways = 0;
+        float lastTurn = 0f;
         for (; burnFor < 30f && burner.State != Skeletons.State.Gone; burnFor += dt)
         {
-            skeletons.Update(sunAt, true, false, dt);
+            float heading = burner.Heading;
+            burnHurt += skeletons.Update(sunAt, true, false, dt);
             crumbled.AddRange(skeletons.Crumbled);
-            if (halfway == 0f && burner.Health <= Skeletons.Health / 2f) (halfway, glowAtHalf) = (burnFor, burner.Burn);
-            if (burner.State is not (Skeletons.State.Chasing or Skeletons.State.Attacking or Skeletons.State.Burnt or Skeletons.State.Gone)) foughtOn = false;
+            if (halfway == 0f && burner.Health <= Skeletons.Health / 2f) halfway = burnFor;
+            if (burner.State == Skeletons.State.Burning)
+            {
+                ran += burner.Speed * dt;
+                farthest = MathF.Max(farthest, Vector2.Distance(new(burner.Position.X, burner.Position.Z), lit));
+                float turn = MathF.IEEERemainder(burner.Heading - heading, MathF.Tau);
+                if (MathF.Abs(turn) > 1e-4f && MathF.Sign(turn) != MathF.Sign(lastTurn)) { ways++; lastTurn = turn; }
+            }
+            if (burnFor > 0.1f && burner.State is not (Skeletons.State.Burning or Skeletons.State.Burnt or Skeletons.State.Gone) || burner.Aware) panicked = false;
         }
-        Require(burner.State == Skeletons.State.Gone && crumbled.Count == 1 && foughtOn && halfway is > 4f and < 8f && burnFor > 10f,
-            $"al sole: meta' salute dopo {halfway:0.0} s (brucia {glowAtHalf:0.00}), scoppia dopo {burnFor:0.0} s ({crumbled.Count}), insegue: {foughtOn}");
+        Require(burner.State == Skeletons.State.Gone && crumbled.Count == 1 && panicked && burnHurt == 0f && halfway is > 4f and < 8f && burnFor > 10f
+            && ran > 15f && farthest < 15f && ways >= 3,
+            $"al sole: meta' salute dopo {halfway:0.0} s, scoppia dopo {burnFor:0.0} s ({crumbled.Count}); in preda al fuoco {panicked}, danno {burnHurt}, corre {ran:0} m senza allontanarsi oltre {farthest:0.0} m, {ways} versi");
         skeletons.Clear();
         // Round a trunk in its way, and through a thick wood (they stuck among the trunks).
         var wood = new List<TreeInstance>();
@@ -782,7 +793,7 @@ static partial class Checks
             skeletons.Clear();
         }
         Require(through == 8, $"bloccati da un tronco: passano {through} su 8");
-        Console.WriteLine($"        fuori dalla visuale nascono e spariscono; di giorno fermi al limite dell'ombra a {edgeGap:0.0} m; al sole meta' salute in {halfway:0.0} s, scoppio dopo {burnFor:0.0} s; attorno ai tronchi {through}/8");
+        Console.WriteLine($"        fuori dalla visuale nascono e spariscono; di giorno fermi al limite dell'ombra a {edgeGap:0.0} m; al sole in tondo per {ran:0} m (entro {farthest:0.0} m, {ways} versi), meta' salute in {halfway:0.0} s, scoppio dopo {burnFor:0.0} s; attorno ai tronchi {through}/8");
         skeletons.Risen = null;
         skeletons.Clear();
         skeletons.Rising = false; // (from here on only those summoned)
