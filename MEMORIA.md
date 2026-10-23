@@ -361,6 +361,11 @@ non si ricava dal codice.
   lungo più del doppio (1,4 m) e quasi dritto, impugnatura sempre appena sotto il bordo dello schermo: dall'angolo in
   basso a destra sale il flettente fino alla punta, con la corda accanto. Visto a riposo; teso l'ho visto troppo
   inclinato (flettente quasi orizzontale) e l'ho raddrizzato: visto in diagonale, la punta della freccia sporge dalla pancia verso il mirino. Da giudicare.
+  Giudizio: **"l'arco è ancora orizzontale rispetto al corpo... Non è naturale. L'arco deve essere con la corda verso
+  dietro e il legno in avanti"** (supera l'arco di piatto alla Minecraft). Fatto: dritto come lo tiene un arciere, corda
+  verso gli occhi e legno in avanti, appena girato per vederne la curva e con la cima inclinata verso l'interno; teso si
+  inclina di più e la freccia sta a sinistra dell'arco (sulla corda finiva dietro il flettente e non si vedeva). Visto a
+  riposo e teso. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

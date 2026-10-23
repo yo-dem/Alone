@@ -259,7 +259,8 @@ public sealed partial class Game
         // The arrow on it, from the middle of the string (where the bow, turned, has it: the tail was put
         // straight back of the grip, on the far side of the bow from the string) toward the middle of
         // the screen, its tail drawn back along it.
-        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow);
+        // (On the bow's left, its rest: straight on the string it was hidden behind the lower limb.)
+        var nock = Vector3.Transform(new Vector3(-BowStringX, 0f, 0f), bow) - Vector3.UnitX * ArrowAside;
         var way = Vector3.Normalize(new Vector3(0f, 0f, -ArrowAimAhead) - nock);
         var tail = nock - way * (ArrowDrawBack * pull);
         float size = ArrowInEyesLength / (2f * ArrowHalf);
@@ -278,12 +279,15 @@ public sealed partial class Game
     // Then (24 October 2026: "non ha una posizione naturale... troppo piccolo e si nota l'assenza della
     // mano"): seen flat as before, more than twice as long and nearly upright, the grip under the
     // screen's lower edge (some 0.43 m down at 0.62 m from the eye), at rest and drawn: the upper limb
-    // rises from the lower right toward the right edge over the middle; drawn, in and leaning.
-    private static readonly Vector3 BowInEyes = new(0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(0.22f, -0.56f, -0.6f);
+    // rises from the lower right toward the right edge over the middle; drawn, in and leaning. Then
+    // ("l'arco deve essere con la corda verso dietro e il legno in avanti"): no longer seen flat, across
+    // the body, but upright as an archer holds it, the string toward the eye and the wood ahead, turned
+    // a little (BowInEyesTurn) to show its curve, the top leaning in; drawn, leaning in more.
+    private static readonly Vector3 BowInEyes = new(0.4f, -0.56f, -0.62f), BowDrawnInEyes = new(0.3f, -0.54f, -0.6f);
     private const float BowInEyesLength = 1.4f, BowModelLength = 1.98f;
-    private const float BowInEyesTurn = 1.35f, BowDrawnTurn = 1.2f, BowInEyesLean = 0.05f, BowDrawnLean = 0.25f;
+    private const float BowInEyesTurn = 0.25f, BowDrawnTurn = 0.15f, BowInEyesLean = -0.12f, BowDrawnLean = -0.3f;
     // (The string joins the tips, BowStringX of the model's units on its -X side of the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
-    private const float ArrowInEyesLength = 1f, ArrowDrawBack = 0.12f, ArrowAimAhead = 4f, BowStringX = 0.366f;
+    private const float ArrowAside = 0.05f, ArrowInEyesLength = 1f, ArrowDrawBack = 0.12f, ArrowAimAhead = 4f, BowStringX = 0.366f;
     private static readonly Matrix4x4 BowUpright = new(
         0f, 0f, -1f, 0f,
         -1f, 0f, 0f, 0f,
