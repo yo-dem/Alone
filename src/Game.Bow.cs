@@ -251,7 +251,7 @@ public sealed partial class Game
             + new Vector3(MathF.Sin((float)_time * 37f), MathF.Sin((float)_time * 29f + 1f), 0f) * shake;
         float scale = BowInEyesLength / BowModelLength;
         // (The model's length, its Z, upright; its string, -X, toward the eye; then turned to show its
-        // curve to the right, and leaning in at the top, toward the middle.)
+        // curve in the screen's plane, the belly toward the middle, and leaning out at the top.)
         var bow = Matrix4x4.CreateScale(scale) * BowUpright * Matrix4x4.CreateRotationY(float.Lerp(BowInEyesTurn, BowDrawnTurn, up))
             * Matrix4x4.CreateRotationZ(-float.Lerp(BowInEyesLean, BowDrawnLean, up)) * Matrix4x4.CreateTranslation(at);
         _bowModel.Draw(shader, bow * _viewWorld);
@@ -268,13 +268,18 @@ public sealed partial class Game
 
     // Through the eyes (the eye's frame: X right, Y up, looking down -Z; metres): where the bow's grip is
     // at rest and drawn, how long it is seen, how it turns and leans; the arrow on it.
-    // (At 0.62 m from the eye the screen's lower edge is some 0.43 m down: the grip stays under it.)
-    private static readonly Vector3 BowInEyes = new(0.42f, -0.56f, -0.62f), BowDrawnInEyes = new(0.32f, -0.52f, -0.6f);
-    private const float BowInEyesLength = 1.2f, BowModelLength = 1.98f;
-    // (Turned and leaning the other way from the left hand's: the curve to the right, the top in.)
-    private const float BowInEyesTurn = -0.8f, BowDrawnTurn = -0.45f, BowInEyesLean = -0.3f, BowDrawnLean = -0.2f;
+    // As Minecraft's bow through the eyes (24 October 2026, the user's screenshot: "l'angolazione è
+    // sbagliata"): seen flat, its curve in the screen's plane (turned BowInEyesTurn, nearly a right
+    // angle, from the string toward the eye), the belly toward the middle, string and tips off to the
+    // right, the top leaning out to the right (BowInEyesLean) and leaving the right edge a little over
+    // the middle, the bottom the lower edge; the grip, the curve's leftmost, 0.7 of the way to the right
+    // edge and a little under the middle. Seen three quarters on, 1.2 m long with the grip under the
+    // lower edge and the top leaning in, the angle was wrong. Drawn: in toward the middle, leaning more.
+    private static readonly Vector3 BowInEyes = new(0.54f, -0.2f, -0.62f), BowDrawnInEyes = new(0.34f, -0.16f, -0.6f);
+    private const float BowInEyesLength = 0.62f, BowModelLength = 1.98f;
+    private const float BowInEyesTurn = 1.35f, BowDrawnTurn = 1.2f, BowInEyesLean = 0.35f, BowDrawnLean = 0.6f;
     // (The string joins the tips, BowStringX of the model's units on its -X side of the grip; the arrow's tail starts on it. 0.06 + 0.22 × the draw behind the grip, it hung off the straight string.)
-    private const float ArrowInEyesLength = 1f, ArrowDrawBack = 0.18f, ArrowAimAhead = 3f, BowStringX = 0.366f;
+    private const float ArrowInEyesLength = 0.5f, ArrowDrawBack = 0.12f, ArrowAimAhead = 4f, BowStringX = 0.366f;
     private static readonly Matrix4x4 BowUpright = new(
         0f, 0f, -1f, 0f,
         -1f, 0f, 0f, 0f,

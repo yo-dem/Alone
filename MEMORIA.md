@@ -352,6 +352,10 @@ non si ricava dal codice.
   vedono le mani"**. Ho inteso "parte opposta" come il lato destro dello schermo (come in Minecraft). Fatto: a destra,
   specchiato, lungo 1,2 m, l'impugnatura sempre sotto il bordo dello schermo; teso, la freccia entra dal basso verso il
   mirino. Visto teso; a riposo visto solo a 0,95 m. Da giudicare.
+  Giudizio: **"ok ma l'angolazione è sbagliata"**, con uno screenshot dell'arco di Minecraft in prima persona come
+  riferimento (l'arco di piatto, la pancia verso il centro, la punta che pende a destra ed esce dal bordo destro poco sopra
+  il centro). Rifatto su quelle misure (0,62 m, impugnatura in vista come in Minecraft, senza mano); teso si inclina in
+  diagonale con la freccia sull'impugnatura verso il mirino. Visto a riposo e teso. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
