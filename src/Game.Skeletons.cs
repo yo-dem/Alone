@@ -179,6 +179,8 @@ public sealed partial class Game
         _sparks.Update(dt, _ground);
         bool here = IntroOver && !_vitals.Dead && !_player.Flying;
         (_skeletons.Guarding, _skeletons.GuardFacing, _skeletons.PlayerFacing) = (_guarding, _catHeading, _catHeading);
+        // (Where the view looks: none rises or goes there.)
+        _skeletons.ViewFacing = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
         int parried = _skeletons.Parries;
         // (The lights no skeleton rises by: the lantern in the hand; the arrows no longer glow.)
         _skeletons.Lights.Clear();

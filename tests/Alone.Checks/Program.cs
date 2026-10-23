@@ -675,6 +675,70 @@ static partial class Checks
             $"lontano e solo sparisce dopo {lonelyFor:0} s (o sparisce anche quello vicino)");
         skeletons.Lights.Clear();
         Console.WriteLine($"        come in Minecraft: da {Skeletons.SpawnNear} a {Skeletons.SpawnFar} m, branchi fino a {Skeletons.PackMost}; mai nella luce; di giorno {dayPacks} branchi all'ombra; solo e lontano sparito dopo {lonelyFor:0} s");
+        // Out of sight: none rises or goes where the view looks (they were seen coming and going all night).
+        skeletons.Clear(); risen.Clear();
+        skeletons.ViewFacing = 0f;
+        Run(center + new Vector3(0f, 200f, 0f), night: true, 30f, here: false);
+        Require(risen.Count > 0 && risen.All(r => Vector2.Normalize(r.Home - feet).X < MathF.Cos(1.4f) + 0.01f),
+            $"sorgono davanti alla visuale ({risen.Count} gruppi)");
+        skeletons.Clear();
+        skeletons.Lights.Add((feet, Skeletons.SpawnFar + 10f));
+        var seen = Placed(40f);
+        Run(center, night: true, 150f, here: false);
+        Require(seen.State is not (Skeletons.State.Vanishing or Skeletons.State.Gone), "sparisce sotto gli occhi");
+        skeletons.ViewFacing = MathF.PI;
+        Run(center, night: true, 60f, here: false);
+        Require(seen.State is Skeletons.State.Vanishing or Skeletons.State.Gone, "fuori dalla visuale non sparisce piu'");
+        skeletons.ViewFacing = float.NaN;
+        skeletons.Lights.Clear();
+        skeletons.Rising = false;
+        // By day, one in the shade chasing a player in the sun stands at the shade's edge: it never
+        // steps out and flees back (it trembled there).
+        Vector2? shade = null, sun = null;
+        for (int i = 0; i < 4000 && sun is null; i++)
+        {
+            var q = feet + new Vector2((i % 80 - 40) * 4f, (i / 80 - 25) * 4f);
+            if (terrain.Height(q.X, q.Y) < TerrainField.WaterLevel + 0.5f || !skeletons.Shaded(q)) continue;
+            for (int a = 0; a < 16 && sun is null; a++)
+            {
+                var o = q + new Vector2(MathF.Cos(a * 0.39f), MathF.Sin(a * 0.39f)) * 12f;
+                if (terrain.Height(o.X, o.Y) > TerrainField.WaterLevel + 0.5f && !skeletons.Shaded(o)) (shade, sun) = (q, o);
+            }
+        }
+        Require(shade is not null, "nessuna ombra fitta con un prato accanto");
+        var lurker = skeletons.Summon(Skeletons.Kind.Rogue, new Vector3(shade!.Value.X, terrain.Height(shade.Value.X, shade.Value.Y), shade.Value.Y), shade.Value);
+        lurker.State = Skeletons.State.Chasing;
+        var sunAt = new Vector3(sun!.Value.X, terrain.Height(sun.Value.X, sun.Value.Y), sun.Value.Y);
+        int fled = 0;
+                for (float t = 0f; t < 15f; t += dt)
+        {
+            var before = lurker.State;
+            skeletons.Update(sunAt, true, false, dt);
+            if (lurker.State != before && lurker.State == Skeletons.State.Fleeing) fled++;
+        }
+        float edgeGap = Vector2.Distance(new(lurker.Position.X, lurker.Position.Z), sun.Value);
+        Require(fled == 0 && lurker.Alive && skeletons.Shaded(new(lurker.Position.X, lurker.Position.Z)) && lurker.State == Skeletons.State.Chasing,
+            $"di giorno al limite dell'ombra: {fled} fughe, a {edgeGap:0.0} m dal giocatore al sole");
+        skeletons.Clear();
+        // Round a trunk in its way, and through a thick wood (they stuck among the trunks).
+        var wood = new List<TreeInstance>();
+        trees.Near(new Vector3(shade.Value.X, terrain.Height(shade.Value.X, shade.Value.Y), shade.Value.Y), 12f, wood);
+        var trunk = wood.Where(tr => TreeModels.TrunkRadius(tr.Variant) * tr.Scale > 0.15f).OrderByDescending(tr => TreeModels.TrunkRadius(tr.Variant) * tr.Scale).First();
+        var trunkAt = new Vector2(trunk.Position.X, trunk.Position.Z);
+        float thick = TreeModels.TrunkRadius(trunk.Variant) * trunk.Scale;
+        int through = 0;
+        for (int a = 0; a < 8; a++)
+        {
+            var w = new Vector2(MathF.Cos(a * 0.785f), MathF.Sin(a * 0.785f));
+            var from = trunkAt - w * (thick + 1f);
+            var walker = skeletons.Summon(Skeletons.Kind.Minion, new Vector3(from.X, terrain.Height(from.X, from.Y), from.Y), trunkAt + w * 10f);
+            walker.State = Skeletons.State.Returning; walker.Aware = false;
+            Run(center + new Vector3(0f, 200f, 0f), night: true, 12f, here: false);
+            if (walker.State == Skeletons.State.Idle) through++;
+            skeletons.Clear();
+        }
+        Require(through == 8, $"bloccati da un tronco: passano {through} su 8");
+        Console.WriteLine($"        fuori dalla visuale nascono e spariscono; di giorno fermi al limite dell'ombra a {edgeGap:0.0} m; attorno ai tronchi {through}/8");
         skeletons.Risen = null;
         skeletons.Clear();
         skeletons.Rising = false; // (from here on only those summoned)

@@ -298,6 +298,11 @@ non si ricava dal codice.
   Giudizio: **"quasi perfetto"**; bug: avvicinandosi al maialino per raccogliere la freccia, questa diventava di colpo
   enorme sul maialino. Causa: raccolta, era disegnata con le misure da terra e restava agganciata al maialino fino a 2 s.
   Corretto: lascia subito il maialino verso la faretra, con la sua dimensione normale (verifica che riproduce il caso).
+  23 ottobre 2026: **"la notte vedo gli scheletri nascere e sparire continuamente"**; di giorno nel bosco **al limite
+  dell'ombra tremano** (volevano venire verso di lui e tornare indietro) e **si bloccano tra gli alberi fitti**. Fatto:
+  nascono e spariscono solo fuori dalla visuale (oltre circa 80° da dove si guarda; visti restano); di giorno non
+  escono mai dall'ombra, si fermano al limite rivolti verso di lui (prima uscivano, fuggivano dentro e si rigiravano);
+  bloccati da un tronco, un muro o l'acqua lo aggirano tenendo un lato. Non visto in gioco, solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

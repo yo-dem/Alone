@@ -126,6 +126,15 @@ reaches the shade by day stays there (Minecraft's skeletons seek shade; burning 
 Gone as Minecraft's (`Rising` on): past `SpawnFar` at once; farther than `LonelyFar` 32 m for more
 than `LonelySeconds` 30 s (`Lonely`, cleared when struck) one chance in `LonelyChance` 800 a
 twentieth of a second (2.5% a second; the check saw one go after 91 s); they sink (`Vanishing`).
+Out of sight (23 October 2026, "la notte vedo gli scheletri nascere e sparire continuamente"): packs
+rise, and skeletons go, only farther than `ViewCone` 1.4 rad from where the view looks
+(`Skeletons.ViewFacing`, the game's `LookDirection`; NaN in the checks: all unseen); seen, they
+stay. By day one in the shade never steps into the sun (`Moved` refuses the step: it stands at the
+edge facing the player); it used to step out, flee back in, notice the player and turn again,
+trembling at the wood's edge. Wander points by day are in the shade too. Blocked by a trunk, a wall
+or the water (a step that gets less than 0.4 of its length on), `Steer` goes round by a side kept
+`DetourHold` 1.2 s, turning 0.5 to 2 rad until a step gets on (they stuck against trunks among dense
+trees: the check walks one past a thick trunk from 8 sides, 2 of 8 got by before).
 Until then: from 8 s after nightfall a group of 1–3 every 9 s at 30–45 m, close together, and only
 unaware ones past 90 m sank away. Each faces a random way and is
 unaware (`Aware` false): it wanders within 8 m of where it rose, walking to a point and lingering

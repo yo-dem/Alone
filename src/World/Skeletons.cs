@@ -63,6 +63,13 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // to sink there; one that rose in the shade stays there.
     private const float ShadeRadius = 6f;
     private const int ShadeTrees = 7;
+    // Out of sight (23 October 2026, "la notte vedo gli scheletri nascere e sparire continuamente"):
+    // they rise and go only where the view does not look, farther than ViewCone either side of it, as
+    // Minecraft's monsters come and go mostly unseen in the dark. Seen, they stay.
+    private const float ViewCone = 1.4f;
+    // Round what blocks the way (a trunk, a wall, the water): turned to one side, wider until it gets
+    // on, keeping that side DetourHold seconds after the last block (they used to stick among trunks).
+    private const float DetourHold = 1.2f;
     private const int MostAlive = 9, MostNear = 6;       // (at most, all groups together; within LoseRange of the player)
     // Turns: after each of its blows the attacker may give way (TurnChance, always after TurnStrokes
     // blows, and when knocked down) to one waiting within TurnReach; it waits TurnRest before its next turn.
@@ -135,6 +142,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         internal int Group, Id, Steps;
         internal float Lonely;        // (seconds farther than LonelyFar from the player, unstruck)
         internal bool InDark;         // (at night, or in the shade by day: this step)
+        internal float DetourSide, DetourLeft; // (the side it goes round by, and how long it keeps it)
         public bool Alive => State is not (State.Dying or State.Gone);
     }
 
@@ -167,6 +175,17 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public bool Rising { get; set; } = true;
     /// <summary>The lights about (where, and how far they reach): none rises within one (Minecraft's block light 0). The game fills it.</summary>
     public List<(Vector2 At, float Reach)> Lights { get; } = new();
+    /// <summary>Where the view looks (radians, as the headings); NaN: nowhere, all out of sight (checks).</summary>
+    public float ViewFacing { get; set; } = float.NaN;
+
+    // Whether a point is out of the view: behind it, beyond ViewCone either side.
+    private bool OutOfSight(Vector2 at, Vector2 player)
+    {
+        if (float.IsNaN(ViewFacing)) return true;
+        var d = at - player;
+        float far = d.Length();
+        return far > 1e-3f && Vector2.Dot(d / far, new Vector2(MathF.Cos(ViewFacing), MathF.Sin(ViewFacing))) < MathF.Cos(ViewCone);
+    }
 
     /// <summary>Whether a point is in the shade of thick boughs, dark enough by day for them.</summary>
     public bool Shaded(Vector2 at)
@@ -180,11 +199,12 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
     private readonly List<TreeInstance> _shade = new();
 
-    // Where a skeleton of a pack may rise: dry, not too near the player, by no light, in the dark.
+    // Where a skeleton of a pack may rise: dry, not too near the player, by no light, unseen, in the dark.
     private bool CanRise(Vector2 at, Vector2 player, bool night) =>
         terrain.Height(at.X, at.Y) >= TerrainField.WaterLevel + 0.3f
         && Vector2.Distance(at, player) >= SpawnNear
         && !Lights.Any(l => Vector2.DistanceSquared(l.At, at) < l.Reach * l.Reach)
+        && OutOfSight(at, player)
         && (night || Shaded(at));
     /// <summary>Temple walls/columns they cannot walk through, if any.</summary>
     public Structures? Architecture { get; set; }
@@ -200,6 +220,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         var to = new Vector2(player.X, player.Z);
         PlayerShove = Vector2.Zero;
         _clock += dt;
+        _day = !night;
         // (By day those in the shade are as at night.)
         foreach (var k in _all) k.InDark = night || k.Alive && Shaded(new(k.Position.X, k.Position.Z));
         bool dark = night || _all.Any(k => k.InDark);
@@ -243,9 +264,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             var at = new Vector2(s.Position.X, s.Position.Z);
             float distance = Vector2.Distance(at, to);
             bool sees = playerHere && distance < SightRange;
-            // Gone as Minecraft's monsters go: at once past SpawnFar, by chance when long alone.
+            // Gone as Minecraft's monsters go: at once past SpawnFar, by chance when long alone; unseen.
             s.Lonely = distance > LonelyFar ? s.Lonely + dt : 0f;
-            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising)
+            if (Rising && s.Alive && s.State is not (State.Vanishing or State.Rising) && OutOfSight(at, to)
                 && (distance > SpawnFar || s.Lonely > LonelySeconds && Hash(s.Id, 900_000 + (int)(_clock * 20f)) < 1f - MathF.Pow(1f - 1f / LonelyChance, 20f * dt)))
             {
                 Enter(s, State.Vanishing);
@@ -390,6 +411,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     private const float PatrolSpeed = 1f; // (metres a second, wandering)
+    private bool _day;
 
     // Whether the guard stops this one's blow: on guard, and it strikes from in front.
     private bool Parried(Skeleton s, Vector2 player)
@@ -591,7 +613,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         s.Turning = (Hash(s.Id, 3000 + s.Steps) - 0.5f) * 1.2f;
     }
 
-    // Somewhere to walk to round where it rose, on dry ground.
+    // Somewhere to walk to round where it rose, on dry ground (by day in the shade).
     private Vector2 WanderPoint(Skeleton s)
     {
         for (int k = 0; k < 6; k++)
@@ -599,7 +621,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             s.Steps++;
             float a = Hash(s.Id, 4000 + s.Steps) * MathF.Tau, r = WanderRadius * MathF.Sqrt(Hash(s.Id, 5000 + s.Steps));
             var at = s.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
-            if (terrain.Height(at.X, at.Y) > TerrainField.WaterLevel + 0.3f) return at;
+            if (terrain.Height(at.X, at.Y) > TerrainField.WaterLevel + 0.3f && (!_day || Shaded(at))) return at;
         }
         return s.Home;
     }
@@ -666,20 +688,37 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     }
 
     // A step toward `target` (stopping `keepAway` short of it), round the trees and walls, never
-    // into the water, kept apart from the others; its feet on the ground.
+    // into the water, kept apart from the others; its feet on the ground. By day, in the shade, it
+    // never steps out into the sun: it stands at the edge facing its way (it used to step out, flee
+    // back in and turn again, trembling there).
     private void Steer(Skeleton s, Vector2 target, float speed, float dt, float keepAway = 0f, Vector2? avoid = null)
     {
         var at = new Vector2(s.Position.X, s.Position.Z);
         var d = target - at;
         float distance = d.Length();
+        s.DetourLeft = MathF.Max(0f, s.DetourLeft - dt);
         if (distance <= keepAway + 0.05f) return;
         Face(s, target, dt);
-        var next = at + d / distance * MathF.Min(speed * dt, distance - keepAway);
-        if (terrain.Height(next.X, next.Y) < TerrainField.WaterLevel - 0.3f) return; // (they do not swim)
-        var p = new Vector3(next.X, s.Position.Y, next.Y);
-        trees.ResolveCollision(ref p, Body);
-        var velocity = Vector3.Zero;
-        Architecture?.ResolveCollision(ref p, ref velocity, Body, 1.35f, 0.55f);
+        float step = MathF.Min(speed * dt, distance - keepAway);
+        var way = d / distance;
+        var p = Moved(s, at, way, step, out bool edge);
+        if (!edge && Vector2.Dot(new Vector2(p.X, p.Z) - at, way) < 0.4f * step)
+        {
+            // Blocked: round it by the side it keeps, else a new one; wider until it gets on.
+            if (s.DetourLeft <= 0f) s.DetourSide = Hash(s.Id, 9000 + (int)(_clock * 10f)) < 0.5f ? 1f : -1f;
+            s.DetourLeft = DetourHold;
+            foreach (float side in new[] { s.DetourSide, -s.DetourSide })
+            {
+                bool got = false;
+                for (float turn = 0.5f; turn < 2.3f && !got; turn += 0.5f)
+                {
+                    float c = MathF.Cos(turn * side), n = MathF.Sin(turn * side);
+                    var round = Moved(s, at, new Vector2(way.X * c - way.Y * n, way.X * n + way.Y * c), step, out bool sun);
+                    if (!sun && Vector2.Distance(new(round.X, round.Z), at) >= 0.5f * step) (p, got) = (round, true);
+                }
+                if (got) { s.DetourSide = side; break; }
+            }
+        }
         foreach (var other in _all)
         {
             if (other == s || !other.Alive) continue;
@@ -696,6 +735,21 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
         s.Speed = Vector2.Distance(new(p.X, p.Z), at) / MathF.Max(dt, 1e-4f);
         p.Y = ground.Height(p.X, p.Z, s.Position.Y + 0.6f);
         s.Position = p;
+    }
+
+    // Where a step `way` would take it, out of the trunks and walls; where it is if that is water, or
+    // (`edge`) the sun by day for one in the shade.
+    private Vector3 Moved(Skeleton s, Vector2 at, Vector2 way, float step, out bool edge)
+    {
+        var next = at + way * step;
+        var p = new Vector3(next.X, s.Position.Y, next.Y);
+        edge = false;
+        if (terrain.Height(next.X, next.Y) < TerrainField.WaterLevel - 0.3f) return s.Position; // (they do not swim)
+        trees.ResolveCollision(ref p, Body);
+        var velocity = Vector3.Zero;
+        Architecture?.ResolveCollision(ref p, ref velocity, Body, 1.35f, 0.55f);
+        if (_day && s.InDark && !Shaded(new(p.X, p.Z))) { edge = true; return s.Position; }
+        return p;
     }
 
     /// <summary>
