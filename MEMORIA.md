@@ -401,6 +401,9 @@ non si ricava dal codice.
   Poi: **piccone da fermo in terza persona inclinato un po' più in alto**, perché in un dislivello toccava terra. Fatto:
   da fermo il piccone ruota di 0,35 rad attorno alla mano e la testa sale (la punta bassa ora sta a metà stinco: vista in
   uno screenshot di fronte); il braccio resta com'era. Da giudicare.
+  Giudizio: **"ottimo, funziona"** (piccone approvato). Poi (con screenshot): **a riposo la corda dell'arco attraversa il braccio**:
+  angolarlo quanto basta per farla passare da una parte o dall'altra. Fatto: a riposo l'arco ruota di 0,7 rad sul suo asse
+  lungo e la corda passa all'esterno del braccio e della mano (vista da dietro; a 0,5 rasentava ancora il polsino). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

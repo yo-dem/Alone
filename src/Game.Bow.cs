@@ -53,7 +53,18 @@ public sealed partial class Game
     // (Worked out for the left hand; in the right, its mirror: the hand's frame turned across its X as the
     // mirrored clips turn it, and the bow across its own thickness, its Y, where it is symmetric: so the
     // bow in the right hand is the left one's seen in a mirror, a turn and no mirrored model.)
-    private Matrix4x4 BowCarried => AcrossThickness * BowFacing * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, _bowRaised * _bowRaised * (3f - 2f * _bowRaised))) * AcrossHand;
+    private Matrix4x4 BowCarried
+    {
+        get
+        {
+            float raised = _bowRaised * _bowRaised * (3f - 2f * _bowRaised);
+            return Matrix4x4.CreateRotationZ(BowRoll * (1f - raised)) * AcrossThickness * BowFacing
+                * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(BowAtRest, Quaternion.Identity, raised)) * AcrossHand;
+        }
+    }
+    // (At rest the bow also turned round its length, its plane leaning off the arm: upright, the string
+    // went through the forearm above the hand, the user saw (24 October 2026).)
+    private const float BowRoll = 0.7f;
     private static readonly Matrix4x4 AcrossThickness = Matrix4x4.CreateScale(1f, -1f, 1f), AcrossHand = Matrix4x4.CreateScale(-1f, 1f, 1f);
     private const string BowHandBone = "handslot.r", StringHandBone = "handslot.l";
     // (The model's string is on its -X side, the belly with the limbs on +X: turned half round its
