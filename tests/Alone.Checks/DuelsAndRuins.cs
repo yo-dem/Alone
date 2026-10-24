@@ -456,6 +456,19 @@ static partial class Checks
         bow.Update(BowDraw.FullSeconds + 0.5f, true, true);
         bow.Update(0.01f, false, true);
         Require(bow.Loosed && bow.Power == 1f && bow.Damage == 3f, "la tensione piena non da' il tiro pieno");
+        // Held on past the full draw, the extra draw grows to ExtraSpeed × the full speed (twice the
+        // longest shot), and no further; under the full draw there is none.
+        bow.Update(0.01f, true, true);
+        bow.Update(BowDraw.FullSeconds + BowDraw.ExtraSeconds * 0.5f, true, true);
+        Near(bow.Extra, 0.5f, 0.02f, "l'extra forza non cresce oltre la tensione piena");
+        bow.Update(BowDraw.ExtraSeconds, true, true);
+        bow.Update(0.01f, false, true);
+        Require(bow.Loosed && bow.ExtraPower == 1f && MathF.Abs(bow.ArrowSpeed - BowDraw.FastestArrow * BowDraw.ExtraSpeed) < 0.01f && bow.Damage == 3f, $"l'extra forza piena non da' la velocita' giusta: {bow.ArrowSpeed:0.0}");
+        bow.Update(0.01f, true, true);
+        bow.Update(0.9f, true, true);
+        Require(bow.Extra == 0f, "c'e' extra forza prima della tensione piena");
+        bow.Update(0.01f, false, true);
+        Require(bow.ExtraPower == 0f, "un tiro sotto la tensione piena ha extra forza");
         // A mere click, under a tenth drawn (Minecraft's least): nothing goes.
         bow.Update(0.01f, true, true);
         bow.Update(0.05f, true, true);
@@ -572,6 +585,12 @@ static partial class Checks
         for (int i = 0; i < 600 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
         float carried = views[0].Position.X - bowAt.X;
         Require(views[0].Stuck && carried > 70f && carried < 100f, $"il tiro pieno a 35 gradi va a {carried:0} m");
+        // With all the extra draw, the same shot goes about twice as far.
+        arrows = new Arrows();
+        arrows.Loose(bowAt, new Vector3(MathF.Cos(0.61f), MathF.Sin(0.61f), 0f) * BowDraw.FastestArrow * BowDraw.ExtraSpeed, 1f, 0f);
+        for (int i = 0; i < 1200 && arrows.Count > 0; i++) { arrows.Update(1f / 60f, ground, trees, null, skeletons, null); arrows.Collect(views); if (views[0].Stuck) break; }
+        float extraCarried = views[0].Position.X - bowAt.X;
+        Require(views[0].Stuck && extraCarried > 1.7f * carried && extraCarried < 2.3f * carried, $"l'extra forza piena a 35 gradi va a {extraCarried:0} m (il tiro pieno {carried:0})");
         // The draw matters (Minecraft's arrows, on our scale): loosed level in the air, a full shot has
         // fallen a little at 10 m, one loosed as soon as the pose much more, and gravity holds it from the first moment.
         float DropAt(float power, float across)

@@ -394,6 +394,10 @@ non si ricava dal codice.
   il calar della notte (anche con R; prima 6-40 s), e quando nessuno è entro 110 m l'attesa del gruppo seguente corre tre
   volte più in fretta; tetto invariato. Simulato: fermo, 11 gruppi a notte; correndo i sentieri, 14 incontrati (erano 6).
   Non visto in gioco. Da giudicare.
+  Poi, prova sua: **un'"extra forza" oltre la tensione piena, che arrivi a raddoppiare la gittata**. Fatto (numeri miei):
+  continuando a tenere premuto dopo la tensione piena, in 1,5 s la barra si riempie una seconda volta in azzurro
+  (pulsa quando è piena) e la freccia parte fino a 66 m/s invece di 42: gittata massima circa 165 m invece di 81
+  (simulata); danno e spinta come il tiro pieno. Vista la barra in uno screenshot; il tiro lungo non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

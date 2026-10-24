@@ -119,6 +119,14 @@ public sealed partial class Game
             if (charge >= SwordSwing.HeavyAt) color = Vector4.Lerp(color, new Vector4(1f, 0.95f, 0.85f, 1f), 0.5f + 0.5f * MathF.Sin((float)_time * 18f));
             _hud.Rect(x, y, w, h, new Vector4(0.06f, 0.04f, 0.1f, 0.85f));
             _hud.Rect(x + s, y + s, (w - 2 * s) * charge, h - 2 * s, color);
+            // (The bow held on past the full draw: the extra draw fills the bar again, pale blue over the
+            // red, and beats once it is all there.)
+            if (!_swordSwing.Charging && _bow.Extra > 0f)
+            {
+                var extra = new Vector4(0.35f, 0.75f, 1f, 1f);
+                if (_bow.Extra >= 1f) extra = Vector4.Lerp(extra, new Vector4(1f, 1f, 1f, 1f), 0.5f + 0.5f * MathF.Sin((float)_time * 24f));
+                _hud.Rect(x + s, y + s, (w - 2 * s) * _bow.Extra, h - 2 * s, extra);
+            }
             _hud.Frame(x, y, w, h, s, white);
         }
 
