@@ -682,9 +682,10 @@ static partial class Checks
         for (int i = 0; i < 120; i++) arrows.Update(1f / 60f, ground, trees, wall, skeletons, null);
         arrows.Collect(views);
         Require(views.Count == 1 && views[0].Stuck && MathF.Abs(views[0].Position.X - wx) < 0.3f, $"la freccia non si pianta nel blocco: {(views.Count > 0 ? views[0].Position.X - wx : 0):0.00}");
-        // Into a pig it sticks and stays, and the pig bolts farther than from the player's feet.
+        // Into a pig it sticks and stays, and the pig bolts farther than from the player's feet; a rabbit as a pig.
+        foreach (var kind in new[] { Pigs.Pig, Pigs.Rabbit })
         {
-            var pigs = new Pigs(terrain, ground, 1337);
+            var pigs = new Pigs(terrain, ground, 1337, kind);
             Vector2? home = null;
             for (int z = -3; z <= 3 && home is null; z++)
             for (int x = -3; x <= 3 && home is null; x++)
@@ -694,17 +695,17 @@ static partial class Checks
             for (int i = 0; i < 40; i++) pigs.Update(watcher, 1f / 60f);
             Require(pigs.All.Count > 0, "il branco di maialini non si sveglia");
             var target = pigs.All[0];
-            var middle = target.Position + new Vector3(0f, 0.45f * target.Scale, 0f);
+            var middle = target.Position + new Vector3(0f, 0.75f * target.Scale, 0f);
             arrows = new Arrows();
             arrows.Loose(middle - Vector3.UnitX * 5f, Vector3.UnitX * BowDraw.FastestArrow, 1f, 0f);
-            for (int i = 0; i < 30 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
-            Require(arrows.PigsStruck == 1, "la freccia non colpisce il maialino");
+            for (int i = 0; i < 30 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, [pigs]); }
+            Require(arrows.PigsStruck == 1, $"la freccia non colpisce il {(kind == Pigs.Pig ? "maialino" : "coniglio")}");
             var start = new Vector2(target.Position.X, target.Position.Z);
             float hopped = 0f, slipped = 0f, turned = 0f;
             Vector3? tipOnModel = null, tailOnModel = null;
             for (int i = 0; i < 360; i++)
             {
-                pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs);
+                pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, [pigs]);
                 if (pigs.Find(target.Id) is not { } bucking) continue;
                 hopped = MathF.Max(hopped, bucking.Hop);
                 // Seen on the model as drawn (scale, turn, then the buck about the front feet), the
@@ -734,7 +735,7 @@ static partial class Checks
                 bool fromPig = true;
                 for (int i = 0; i < 120 && arrows.Count > 0; i++, seconds += 1f / 60f)
                 {
-                    arrows.Update(1f / 60f, ground, trees, null, skeletons, gatherer, pigs);
+                    arrows.Update(1f / 60f, ground, trees, null, skeletons, gatherer, [pigs]);
                     arrows.Collect(views);
                     if (views.Count == 0) break;
                     fromPig &= views[0].Pig == target.Id;
@@ -750,9 +751,11 @@ static partial class Checks
                 var beside = other.Position + new Vector3(0f, 0.8f * other.Scale, 0.3f + 0.625f * other.Scale);
                 arrows = new Arrows();
                 arrows.Loose(beside - Vector3.UnitX * 8f, Vector3.UnitX * BowDraw.FastestArrow, 1f, 1f, true);
-                for (int i = 0; i < 60 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, pigs); }
+                for (int i = 0; i < 60 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, [pigs]); }
                 Require(arrows.PigsStruck == 1, "l'aiuto alla mira non porta la freccia sul maialino");
             }
+        }
+        {
             // Wherever struck, the arrow stays at a set place, its point just in: from behind the rump on
             // that side, on the body the flank, in the face the back (frame: ahead, up, aside).
             var still = new Pig { Scale = 0.56f };

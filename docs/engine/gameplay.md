@@ -186,8 +186,8 @@ bow's box (red at 0; empty, the bow does not draw); an arrow stuck stays until t
 after `GatherAfter` 1 s stuck, within `GatherReach` 2 m (and `GatherHeight` 2.5 m up or down), then flies to the chest, ever
 faster from `GatherSpeed` 9 m/s, and back into the quiver, as the cubes of broken blocks once
 did; one that strikes a skeleton (`Spent`) drops off it to the ground, harming no more; one that strikes a
-pig (`Pigs.Shot`: its body the model's rounded cube, `BodySide`, `BodyBack`, `BodyFront`, `BodyLow`,
-`BodyTop` × its size, measured on `animal-pig.glb`; a first guessed capsule was thinner and lower)
+pig, or a rabbit (since 24 October 2026, "fai ciò che è stato fatto per il maialino anche per i conigli": all of it the same, the herds given as `WorldScene.Shootable`, their ids apart by the kind's `Salt` millions; `Pigs.Shot`: its body the model's rounded cube, `BodySide`, `BodyBack`, `BodyFront`, `BodyLow`,
+`BodyTop` × its size, measured on `animal-pig.glb`, the same cube in `animal-bunny.glb` but for its ears; a first guessed capsule was thinner and lower)
 sticks in it at a set place by the part struck (`Pigs.ArrowSpot`, 22 October 2026, against "strani
 infilzamenti"): from behind the outer rump on that side, high on it (`Rump`; at 0.62 of the model's height it sat too low, the user said), on the body the flank on that side
 (`Flank`), in the face or on top the back (`Back`), its point `ArrowDepth` 0.25 × size in and always going forward, the tail trailing behind ("sempre con la coda verso dietro": the back's first way had the tail forward; the flank's went straight across); the arrows after the first in a pig spread on a spiral round the place (`SpreadStep` 0.13, at most `SpreadMost` 0.26 of the model's units) with their tails fanned out (`SpreadFan` 0.22), as two at one place looked like one

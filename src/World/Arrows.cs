@@ -14,7 +14,7 @@ public readonly record struct ArrowView(int Id, Vector3 Position, Vector3 Direct
 /// arrow loosed is one fewer, one stuck stays where it is until the player passes within
 /// <see cref="GatherReach"/>, when it flies to them and back into the quiver (as the cubes of the
 /// broken blocks once did); one that strikes a skeleton drops off it to the ground, one lost in
-/// the sky comes back on its own; one that strikes a pig sticks in it, at a set place by the part
+/// the sky comes back on its own; one that strikes a pig (or a rabbit: any of the herds given) sticks in it, at a set place by the part
 /// struck (<see cref="Pigs.ArrowSpot"/>), and goes with it as it bolts (<see cref="Pigs.Shot"/>) until gathered.
 /// </summary>
 public sealed class Arrows
@@ -149,8 +149,21 @@ public sealed class Arrows
     }
     public const float Spread = 0.0075f;
 
+    // The animal of that id in any of the herds (their ids never meet: Pigs numbers each kind apart),
+    // and the first an arrow's step meets.
+    private static Pig? FindIn(IReadOnlyList<Pigs>? herds, int id)
+    {
+        if (herds is not null) foreach (var h in herds) if (h.Find(id) is { } p) return p;
+        return null;
+    }
+    private static (int Id, Vector3 At)? ShotIn(IReadOnlyList<Pigs>? herds, Vector3 from, Vector3 to)
+    {
+        if (herds is not null) foreach (var h in herds) if (h.Shot(from, to) is { } shot) return shot;
+        return null;
+    }
+
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
-    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, Pigs? pigs = null)
+    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, IReadOnlyList<Pigs>? herds = null)
     {
         Hits.Clear();
         _marks.Clear();
@@ -164,7 +177,7 @@ public sealed class Arrows
                 // Stuck in a pig, it goes where the pig goes; a pig gone from the world (its herd
                 // forgotten far behind) gives it back to the quiver. (Gathered, it leaves the pig: held
                 // there, it stayed on it until it was given back after 2 s.)
-                if (pigs?.Find(a.Pig) is not { } pig) { _arrows.RemoveAt(i); Quiver++; continue; }
+                if (FindIn(herds, a.Pig) is not { } pig) { _arrows.RemoveAt(i); Quiver++; continue; }
                 a.Position = Pigs.OnBody(pig, a.OnPig);
                 a.Direction = Pigs.OnBodyWay(pig, a.PigWay);
             }
@@ -184,7 +197,7 @@ public sealed class Arrows
             if (a.Stuck) { _arrows[i] = a; continue; }
             if (!a.Spent && a.Aided)
             {
-                if (_marks.Count == 0) { skeletons?.ArrowMarks(_marks); pigs?.ArrowMarks(_marks); }
+                if (_marks.Count == 0) { skeletons?.ArrowMarks(_marks); if (herds is not null) foreach (var herd in herds) herd.ArrowMarks(_marks); }
                 a.Velocity = Assisted(a.Position, a.Velocity, dt);
             }
             int steps = Math.Max(1, (int)MathF.Ceiling(a.Velocity.Length() * dt / Step));
@@ -202,7 +215,7 @@ public sealed class Arrows
                     a.Velocity = new Vector3(-a.Velocity.X, 0f, -a.Velocity.Z) * 0.04f + new Vector3(0f, 1.5f, 0f);
                     break;
                 }
-                if (!a.Spent && pigs?.Shot(a.Position, next) is { } shot && pigs.Find(shot.Id) is { } struckPig)
+                if (!a.Spent && ShotIn(herds, a.Position, next) is { } shot && FindIn(herds, shot.Id) is { } struckPig)
                 {
                     // Into a pig it sticks and stays, at the set place for the part struck (beside those
                     // already in it), carried off as it bolts.

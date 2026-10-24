@@ -132,7 +132,7 @@ public sealed partial class Game
         _bowRaised = Math.Clamp(_bowRaised + (_bow.Drawing || _carried.Held == Weapon.Bow && _cat.StrikeProgress >= 0f ? dt : -dt) / 0.2f, 0f, 1f);
         _arrows.HalfLength = ArrowHalf * _cat.UnitScale;
         _arrows.Update(dt, _ground, _treeField, _blocks, _skeletons,
-            playing && !_vitals.Dead ? _player.Position + new Vector3(0f, ArrowGatherHeight, 0f) : null, _pigs);
+            playing && !_vitals.Dead ? _player.Position + new Vector3(0f, ArrowGatherHeight, 0f) : null, _scene.Shootable);
         foreach (var (struck, at, blocked) in _arrows.Hits)
         {
             var toMe = new Vector3(_player.Position.X - at.X, 0f, _player.Position.Z - at.Z);
@@ -165,18 +165,23 @@ public sealed partial class Game
         return _arrowStreaks;
     }
 
-    // The arrows as they are seen: one stuck in a pig rides its trunk as the clips roll, pitch and
-    // dip it (Pigs keeps it on the pig as it stands and turns; how its body sways is the model's).
+    // The arrows as they are seen: one stuck in a pig (or a rabbit) rides its trunk as the clips roll, pitch and
+    // dip it (Pigs keeps it on the pig as it stands and turns; how its body sways is its model's).
     private void CollectArrows()
     {
         _arrows.Collect(_arrowViews);
         for (int i = 0; i < _arrowViews.Count; i++)
         {
             var a = _arrowViews[i];
-            if (!a.Stuck || a.Pig == 0 || _pigs.Find(a.Pig) is not { } pig) continue;
+            if (!a.Stuck || a.Pig == 0) continue;
+            Pig? found = null;
+            KenneyPetRenderer? model = null;
+            foreach (var (herds, its) in _scene.Herds)
+                if (herds.Find(a.Pig) is { } p) { (found, model) = (p, its); break; }
+            if (found is not { } pig) continue;
             var placed = KenneyPetRenderer.Placed(pig.Position, pig.Heading, pig.Scale, pig.Tilt, pig.Hop);
             if (!Matrix4x4.Invert(placed, out var toModel)) continue;
-            var ride = toModel * _scene.PigModel.TrunkSway(pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip) * placed;
+            var ride = toModel * model!.TrunkSway(pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip) * placed;
             _arrowViews[i] = a with { Position = Vector3.Transform(a.Position, ride), Direction = Vector3.Normalize(Vector3.TransformNormal(a.Direction, ride)) };
         }
     }

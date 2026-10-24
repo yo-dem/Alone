@@ -95,7 +95,7 @@ public sealed class Pigs
     private readonly List<(int, int)> _gone = new();
     private readonly List<Pig> _shown = new();
     private float _time, _lookAt;
-    private int _serial;
+    private int _serial; // (from the kind's Salt millions: an arrow stuck in one knows it among all the herds)
     // An arrow's hit (22 October 2026, the user's wish): the pig bolts away from the shot, farther
     // than from the player's feet (BoltFar metres and up to BoltMore more, BoltSeconds at most).
     private const float BoltFar = 14f, BoltMore = 6f, BoltSeconds = 9f;
@@ -126,6 +126,7 @@ public sealed class Pigs
     public Pigs(TerrainField terrain, Ground ground, int seed, Kind? kind = null)
     {
         _kind = kind ?? Pig;
+        _serial = _kind.Salt * 1_000_000;
         _terrain = terrain;
         _ground = ground;
         _seed = seed;

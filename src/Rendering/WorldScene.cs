@@ -22,6 +22,9 @@ public sealed partial class WorldScene : IDisposable
     // The kraft rooster and his hens are out of the game since 12 October 2026 (the chicks took
     // their place; "we may put it back"): true brings the flocks back.
     public static readonly bool KraftOn = false;
+    // The chicks are out of the world for now (24 October 2026, "elimina momentaneamente le galline dal
+    // mondo, lascia il codice"): true brings their broods back.
+    public static readonly bool ChicksOn = false;
 
     private readonly GL _gl;
 
@@ -84,8 +87,11 @@ public sealed partial class WorldScene : IDisposable
     public Walkers Walkers { get; private set; } = null!;
     public AncientWorld Antiquities { get; private set; } = null!;
     public Structures Architecture { get; } = new();
-    /// <summary>The herds (pigs, rabbits, chicks), each with its model.</summary>
-    public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)];
+    /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
+    public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
+        ? [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)] : [(Pigs, PigModel), (Rabbits, RabbitModel)];
+    /// <summary>The herds an arrow sticks in (pigs and rabbits: "fai ciò che è stato fatto per il maialino anche per i conigli", 24 October 2026).</summary>
+    public IReadOnlyList<Pigs> Shootable { get; private set; } = [];
 
     public WorldScene(GL gl)
     {
@@ -168,6 +174,7 @@ public sealed partial class WorldScene : IDisposable
         Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn };
         Rabbits = new Pigs(TerrainField, Ground, Seed, World.Pigs.Rabbit) { TrunkIn = TreeField.TrunkIn };
         Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn };
+        Shootable = [Pigs, Rabbits];
         Walkers = new Walkers(Ground, Blocks);
 
         // Not a blade of grass on the path (the user's choice); from its edge the meadow starts as
@@ -250,7 +257,7 @@ public sealed partial class WorldScene : IDisposable
         ChickenRenderer.Update(Chickens.All);
         Pigs.Update(focus, dt);
         Rabbits.Update(focus, dt);
-        Chicks.Update(focus, dt);
+        if (ChicksOn) Chicks.Update(focus, dt);
     }
 
     /// <summary>Drops what was built from the seed (GL buffers and workers), before building another world or closing.</summary>

@@ -416,6 +416,10 @@ non si ricava dal codice.
   gambe e piedi del modello, o limitare lo sguardo in basso) ha scelto **limitare lo sguardo**. Fatto: in prima persona il bordo
   basso dello schermo non arriva sotto i piedi (circa 36° sotto l'orizzonte, di più nello zoom dell'arco); entrando con lo
   sguardo più in basso la visuale risale morbida. Visto in uno screenshot. Da giudicare.
+  Poi: **ai conigli quello che è stato fatto per il maialino** (freccia conficcata nei punti stabiliti, fuga lontana
+  imbizzarrita, freccia che segue il corpo, raccolta passandoci vicino) e **via le galline dal mondo per ora, codice
+  lasciato** (sono i pulcini: il pollo kraft era già spento). Fatto: stesso codice per i due (il corpo del coniglio è
+  lo stesso cubo del maialino, misurato); pulcini spenti con `WorldScene.ChicksOn`. Solo nelle verifiche, non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
