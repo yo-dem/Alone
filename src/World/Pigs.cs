@@ -66,7 +66,8 @@ public sealed class Pigs
     private const float MaxUp = 0.55f, MaxDown = 1.05f;
     private const float DipSeconds = 0.9f;
 
-    private enum Doing { Idle, Walk, Graze, Trot }
+    private enum Doing { Idle, Walk, Graze, Trot, Look, Creep }
+    private enum Startle { None, Leap, Glance, Skitter }
 
     private struct Mind
     {
@@ -76,6 +77,13 @@ public sealed class Pigs
         public float GroundY;  // the height of the ground under it (the pig seen eases onto it)
         public float Speed;
         public float Buck;     // seconds of bucking left (struck by an arrow)
+        public Startle Startle; // an arrow fell near: how it will start (at StartleAt), looking at Arrow
+        public float StartleAt;
+        public Vector2 Arrow;
+        public float Leap;      // seconds of the jump back left, at LeapWay metres a second
+        public Vector2 LeapWay;
+        public int Then;        // what follows (Follow): 3 a look at the arrow, 2 creeping up to it, 1 sniffing it
+        public bool Curious;    // after the look, it goes up to the arrow
     }
 
     private sealed class Herd
@@ -105,6 +113,14 @@ public sealed class Pigs
     // BuckSwerve to one side and the other.
     private const float BuckCycle = 0.45f, BuckSeconds = 4f * BuckCycle, BuckHop = 0.35f, BuckRear = 0.3f, BuckKick = 0.45f, BuckSwerve = 0.7f;
     public static readonly Vector2 BuckPivot = new(0.45f, 0.2f);
+    // An arrow that falls near without striking (the user's wish, 24 October 2026: "un salto indietro e
+    // uno sguardo curioso alla freccia a terra", not all of a herd alike, "altrimenti sembra finto"):
+    // within NearMiss metres plus the kind's ShyDistance, each of its own mind after a moment of its own
+    // (the farther, the later). Near ones mostly jump back (LeapSeconds, LeapReach x size away with a hop
+    // of LeapHop x size, the nose up LeapRear, turning to face it) and stare; farther ones mostly turn to
+    // look, and some take no notice; now and then one trots a few metres off first and looks back; one of
+    // a herd at most then creeps up to the arrow and sniffs it.
+    private const float NearMiss = 2f, LeapSeconds = 0.38f, LeapReach = 1.3f, LeapHop = 0.5f, LeapRear = 0.35f;
     // Its body for the arrows, as the Kenney pig is (one rounded cube with the face on its front, in the
     // model's units, times the size): BodySide each way across, BodyBack behind to BodyFront ahead
     // (the snout), BodyLow (the legs below are left out) to BodyTop (the ears above too). The first
@@ -231,11 +247,51 @@ public sealed class Pigs
                     var pos = new Vector2(p.Position.X, p.Position.Z);
                     Begin(ref herd.Minds[i], Doing.Trot, BoltSeconds, pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (BoltFar + BoltMore * herd.Random.NextSingle()));
                     herd.Minds[i].Buck = BuckSeconds;
+                    (herd.Minds[i].Startle, herd.Minds[i].Leap, herd.Minds[i].Then) = (Startle.None, 0f, 0);
                     return (p.Id, at);
                 }
             }
         }
         return null;
+    }
+
+    /// <summary>An arrow came down at <paramref name="at"/> without striking: those near start and look at it.</summary>
+    public void Startled(Vector3 at)
+    {
+        var spot = new Vector2(at.X, at.Z);
+        float reach = NearMiss + ShyDistance;
+        foreach (var herd in _cells.Values)
+        {
+            if (herd is null) continue;
+            var random = herd.Random;
+            int reacting = 0, first = -1;
+            bool alike = true, curious = false;
+            for (int i = 0; i < herd.Pigs.Length; i++)
+            {
+                ref var m = ref herd.Minds[i];
+                var pos = new Vector2(herd.Pigs[i].Position.X, herd.Pigs[i].Position.Z);
+                float distance = Vector2.Distance(pos, spot);
+                if (distance > reach || m.Buck > 0f || (m.Doing == Doing.Trot && m.Then == 0)) continue;
+                float near = 1f - distance / reach;
+                if (random.NextSingle() < 0.35f * (1f - near)) continue; // (it takes no notice)
+                float roll = random.NextSingle();
+                m.Startle = near > 0.45f ? (roll < 0.7f ? Startle.Leap : roll < 0.85f ? Startle.Skitter : Startle.Glance)
+                    : (roll < 0.55f ? Startle.Glance : roll < 0.85f ? Startle.Leap : Startle.Skitter);
+                m.StartleAt = _time + 0.04f + 0.3f * random.NextSingle() + 0.4f * (1f - near);
+                m.Arrow = spot;
+                m.Curious = !curious && random.NextSingle() < 0.45f;
+                curious |= m.Curious;
+                if (first < 0) first = i;
+                else alike &= m.Startle == herd.Minds[first].Startle;
+                reacting++;
+            }
+            // (Never all of them the same way.)
+            if (reacting > 1 && alike)
+            {
+                ref var m = ref herd.Minds[first];
+                m.Startle = m.Startle == Startle.Leap ? Startle.Glance : Startle.Leap;
+            }
+        }
     }
 
     /// <summary>
@@ -365,21 +421,34 @@ public sealed class Pigs
             // Nearly stepped on: a short trot aside, each to its own side.
             float angle = MathF.Atan2(away.Y, away.X) + (random.NextSingle() - 0.5f) * 1.4f;
             Begin(ref m, Doing.Trot, 1.2f + 0.8f * random.NextSingle(), pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (3f + 2f * random.NextSingle()));
+            (m.Startle, m.Then) = (Startle.None, 0);
         }
-        if (_time >= m.Until) Choose(herd, ref m, pos);
+        if (m.Startle != Startle.None && _time >= m.StartleAt) React(herd, ref p, ref m, pos);
+        if (_time >= m.Until) Choose(herd, ref m, pos, p);
 
         // Walking or trotting toward the target: turning as it goes.
         float speed = 0f;
-        if (m.Doing is Doing.Walk or Doing.Trot)
+        if (m.Doing is Doing.Walk or Doing.Trot or Doing.Creep)
         {
             var to = m.Target - pos;
-            if (to.LengthSquared() < 0.2f * 0.2f) Choose(herd, ref m, pos);
+            if (to.LengthSquared() < 0.2f * 0.2f) Choose(herd, ref m, pos, p);
             else
             {
                 float turn = MathF.IEEERemainder(MathF.Atan2(to.Y, to.X) - p.Heading, MathF.Tau);
                 float rate = m.Doing == Doing.Trot ? 6f : 2.5f;
                 p.Heading += Math.Clamp(turn, -rate * dt, rate * dt);
-                speed = (m.Doing == Doing.Trot ? TrotSpeed : WalkSpeed * (0.6f + 0.8f * p.Scale)) * MathF.Max(0f, MathF.Cos(turn));
+                speed = (m.Doing == Doing.Trot ? TrotSpeed : WalkSpeed * (0.6f + 0.8f * p.Scale) * (m.Doing == Doing.Creep ? 0.55f : 1f)) * MathF.Max(0f, MathF.Cos(turn));
+            }
+        }
+        else if (m.Doing == Doing.Look || m.Leap > 0f)
+        {
+            // Turning to face the arrow (quick in the jump, then slower, each at its own pace).
+            var to = m.Arrow - pos;
+            if (to.LengthSquared() > 1e-4f)
+            {
+                float turn = MathF.IEEERemainder(MathF.Atan2(to.Y, to.X) - p.Heading, MathF.Tau);
+                float rate = m.Leap > 0f ? 9f : 3f + 2f * p.Scale;
+                p.Heading += Math.Clamp(turn, -rate * dt, rate * dt);
             }
         }
         speed = m.Speed + Math.Clamp(speed - m.Speed, -8f * dt, (m.Doing == Doing.Trot ? 10f : 2.5f) * dt);
@@ -399,6 +468,16 @@ public sealed class Pigs
             else pos = next;
         }
         m.Speed = speed;
+        float leapt = 0f;
+        if (m.Leap > 0f)
+        {
+            // The jump back, away from the arrow, if the ground lets it.
+            m.Leap = MathF.Max(0f, m.Leap - dt);
+            leapt = MathF.Sin(MathF.PI * (1f - m.Leap / LeapSeconds));
+            var next = pos + m.LeapWay * dt;
+            float landing = GroundAt(next, m.GroundY);
+            if (MathF.Abs(landing - m.GroundY) < MaxUp && Standable(next, landing)) pos = next;
+        }
         if (m.Buck > 0f)
         {
             // Hop with the nose up, then kick the rump up; at each hop a swerve, one side then the other.
@@ -415,6 +494,11 @@ public sealed class Pigs
             p.Hop = BuckHop * p.Scale * MathF.Max(0f, wave);
             p.Tilt = -(wave > 0f ? BuckRear : BuckKick) * wave;
         }
+        else if (leapt > 0f)
+        {
+            p.Hop = LeapHop * p.Scale * leapt;
+            p.Tilt = -LeapRear * leapt;
+        }
         else p.Hop = p.Tilt = 0f;
         m.GroundY = GroundAt(pos, m.GroundY);
         float y = float.Lerp(p.Position.Y, m.GroundY, 1f - MathF.Exp(-14f * dt));
@@ -430,9 +514,60 @@ public sealed class Pigs
         else p.EatClip = 0f;
     }
 
-    // What next: walk to a spot near the herd's centre, graze, or stand.
-    private void Choose(Herd herd, ref Mind m, Vector2 pos)
+    // An arrow fell near: it starts as it was set to (Startled).
+    private void React(Herd herd, ref Pig p, ref Mind m, Vector2 pos)
     {
+        var random = herd.Random;
+        var away = pos - m.Arrow;
+        away = away.LengthSquared() > 1e-4f ? Vector2.Normalize(away) : -new Vector2(MathF.Cos(p.Heading), MathF.Sin(p.Heading));
+        var startle = m.Startle;
+        m.Startle = Startle.None;
+        m.Speed = 0f;
+        if (startle == Startle.Skitter)
+        {
+            // A few metres off at a trot, then a look back.
+            float angle = MathF.Atan2(away.Y, away.X) + (random.NextSingle() - 0.5f) * 1.2f;
+            Begin(ref m, Doing.Trot, 1.6f, pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (2f + 2.5f * random.NextSingle()));
+            m.Then = 3;
+            return;
+        }
+        if (startle == Startle.Leap)
+        {
+            float swerve = (random.NextSingle() - 0.5f) * 0.9f, c = MathF.Cos(swerve), s = MathF.Sin(swerve);
+            m.Leap = LeapSeconds;
+            m.LeapWay = new Vector2(away.X * c - away.Y * s, away.X * s + away.Y * c) * (LeapReach * p.Scale * (0.8f + 0.5f * random.NextSingle()) / LeapSeconds);
+        }
+        Begin(ref m, Doing.Look, m.Leap + 1.2f + 2.6f * random.NextSingle(), pos);
+        m.Then = m.Curious ? 2 : 0;
+    }
+
+    // What follows a start: a look at the arrow, creeping up to it, sniffing it.
+    private void Follow(Herd herd, ref Mind m, in Pig p, Vector2 pos)
+    {
+        var random = herd.Random;
+        int then = m.Then;
+        m.Then = 0;
+        if (then == 3)
+        {
+            Begin(ref m, Doing.Look, 1f + 2.4f * random.NextSingle(), pos);
+            m.Then = m.Curious ? 2 : 0;
+            return;
+        }
+        var to = m.Arrow - pos;
+        float stop = 0.25f + 0.9f * p.Scale;
+        if (then == 2 && to.Length() > stop + 0.2f)
+        {
+            Begin(ref m, Doing.Creep, 8f, m.Arrow - Vector2.Normalize(to) * stop);
+            m.Then = 1;
+            return;
+        }
+        Begin(ref m, Doing.Graze, 1.5f + 1.8f * random.NextSingle(), pos);
+    }
+
+    // What next (after a start, what follows it): walk to a spot near the herd's centre, graze, or stand.
+    private void Choose(Herd herd, ref Mind m, Vector2 pos, in Pig p)
+    {
+        if (m.Then > 0) { Follow(herd, ref m, p, pos); return; }
         var random = herd.Random;
         float roll = random.NextSingle();
         // (A pig left behind by its herd's centre goes after it rather than grazing on.)

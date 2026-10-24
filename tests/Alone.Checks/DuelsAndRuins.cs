@@ -683,6 +683,7 @@ static partial class Checks
         arrows.Collect(views);
         Require(views.Count == 1 && views[0].Stuck && MathF.Abs(views[0].Position.X - wx) < 0.3f, $"la freccia non si pianta nel blocco: {(views.Count > 0 ? views[0].Position.X - wx : 0):0.00}");
         // Into a pig it sticks and stays, and the pig bolts farther than from the player's feet; a rabbit as a pig.
+        string startled = "";
         foreach (var kind in new[] { Pigs.Pig, Pigs.Rabbit })
         {
             var pigs = new Pigs(terrain, ground, 1337, kind);
@@ -754,6 +755,40 @@ static partial class Checks
                 for (int i = 0; i < 60 && arrows.PigsStruck == 0; i++) { pigs.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, [pigs]); }
                 Require(arrows.PigsStruck == 1, "l'aiuto alla mira non porta la freccia sul maialino");
             }
+            // An arrow come down beside a herd without striking: the near ones jump back and look at it,
+            // not all of them alike, and none bolts far. (A fresh herd, the same seed: calm again.)
+            {
+                var calm = new Pigs(terrain, ground, 1337, kind);
+                for (int i = 0; i < 40; i++) calm.Update(watcher, 1f / 60f);
+                var before = calm.All.ToDictionary(q => q.Id);
+                var first = calm.All[0];
+                var drop = first.Position + new Vector3(0.5f + first.Scale, 3f, 0.3f);
+                arrows = new Arrows();
+                arrows.Loose(drop, new Vector3(0f, -10f, 0f), 1f, 0f);
+                for (int i = 0; i < 30; i++) { calm.Update(watcher, 1f / 60f); arrows.Update(1f / 60f, ground, trees, null, skeletons, null, [calm]); }
+                Require(arrows.PigsStruck == 0, "la freccia di prova colpisce l'animale invece di cadergli accanto");
+                var spot = new Vector2(drop.X, drop.Z);
+                var hop = new Dictionary<int, float>();
+                var facing = new Dictionary<int, float>();
+                for (int i = 0; i < 150; i++)
+                {
+                    calm.Update(watcher, 1f / 60f);
+                    foreach (var q in calm.All)
+                    {
+                        hop[q.Id] = MathF.Max(hop.GetValueOrDefault(q.Id), q.Hop);
+                        var to = spot - new Vector2(q.Position.X, q.Position.Z);
+                        facing[q.Id] = MathF.Max(facing.GetValueOrDefault(q.Id), Vector2.Dot(Vector2.Normalize(to), new Vector2(MathF.Cos(q.Heading), MathF.Sin(q.Heading))));
+                    }
+                }
+                var near = before.Values.Where(q => Vector2.Distance(new(q.Position.X, q.Position.Z), spot) < 2f + (kind == Pigs.Pig ? 1.5f : 3f)).ToList();
+                int leapt = near.Count(q => hop.GetValueOrDefault(q.Id) > 0.05f), looked = near.Count(q => facing.GetValueOrDefault(q.Id) > 0.95f);
+                var firstNow = calm.Find(first.Id)!.Value;
+                float backed = Vector2.Distance(new(firstNow.Position.X, firstNow.Position.Z), spot) - Vector2.Distance(new(first.Position.X, first.Position.Z), spot);
+                float farthest = calm.All.Max(q => before.TryGetValue(q.Id, out var b) ? Vector2.Distance(new(q.Position.X, q.Position.Z), new(b.Position.X, b.Position.Z)) : 0f);
+                Require(leapt >= 1 && looked >= 1 && farthest < 7f, $"la freccia caduta accanto: {leapt} saltano, {looked} la guardano su {near.Count} vicini, il piu' lontano va a {farthest:0.0} m");
+                Require(near.Count < 2 || leapt < near.Count, "tutti gli animali vicini reagiscono saltando allo stesso modo");
+                startled += $" {(kind == Pigs.Pig ? "maialini" : "conigli")} {leapt}/{near.Count} saltano, {looked} guardano, il primo indietreggia {backed:0.0} m;";
+            }
         }
         {
             // Wherever struck, the arrow stays at a set place, its point just in: from behind the rump on
@@ -791,7 +826,7 @@ static partial class Checks
         int loosed = 0;
         while (arrows.Loose(bowAt, Vector3.UnitX * 20f, 1f, 0f)) loosed++;
         Require(loosed == Arrows.QuiverSize && arrows.Quiver == 0, $"la faretra non ne tiene {Arrows.QuiverSize}: {loosed}");
-        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno in piano cala {fullAt10:0.00} m a 10 m e {fullAt20:0.00} a 20, appena in posa {posedAt10:0.00} a 10 e a terra a {gentle:0.0} m; dispersione {scatter:0.00} m a 15 m; a 35 gradi a {carried:0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize}");
+        Console.WriteLine($"        tensione in {BowDraw.FullSeconds} s; a {BowDraw.FastestArrow} m/s a segno a 15 m, a {BowDraw.SlowestArrow} m/s al piu' {highest:0.00} m sopra la mira; parata a meta'; aiuto alla mira in {aidedShots} tiri su 100; tiro pieno in piano cala {fullAt10:0.00} m a 10 m e {fullAt20:0.00} a 20, appena in posa {posedAt10:0.00} a 10 e a terra a {gentle:0.0} m; dispersione {scatter:0.00} m a 15 m; a 35 gradi a {carried:0} m; tronchi e palme inclinate tengono; maialino colpito si imbizzarrisce e fugge {fledFar:0} m in 6 s con la freccia al suo posto; piantata in terra, raccolta a {Arrows.GatherReach} m; faretra da {Arrows.QuiverSize};{startled}");
     }
 
     public static void SkeletonsHideAndMend()

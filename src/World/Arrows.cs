@@ -248,6 +248,8 @@ public sealed class Arrows
                 {
                     a.Position = at + a.Direction * Sink;
                     a.Stuck = true;
+                    // (Come down near animals, it startles them: Pigs.Startled.)
+                    if (herds is not null) foreach (var herd in herds) herd.Startled(at);
                     a.Age = 0f;
                     break;
                 }

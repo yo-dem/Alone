@@ -445,6 +445,12 @@ non si ricava dal codice.
   **quadrati più piccoli e più in basso** e **la terza persona che mostri meglio il personaggio, senza che la barra lo
   copra**. Fatto: caselle 21 invece di 26, a 4 px dal bordo; telecamera più indietro (2,8 invece di 2,2 per lo zoom), con
   la stessa distanza minima e massima di Ctrl + rotellina. Visto in uno screenshot: il personaggio intero sopra la barra. Da giudicare.
+  Poi: **elementi della barra "troppo piccoli e si vedono male"**, **lanterna grande quanto gli altri**. Fatto: caselle 25 (erano 21), lanterna 25 (era 15). Visto in uno screenshot. Da giudicare.
+  Poi: **una freccia che cade vicino a un animaletto senza colpirlo deve farlo reagire: un salto indietro e uno sguardo
+  curioso alla freccia; in un gruppo non tutti uguali, "altrimenti sembra finto"**. Fatto (numeri miei), per maialini e
+  conigli: ognuno col suo ritardo e a modo suo (i vicini per lo più saltano indietro e la fissano, i più lontani si girano
+  a guardarla, qualcuno non ci bada, qualcuno trotta via di qualche metro e si volta); mai tutti allo stesso modo; al più
+  uno per gruppo, a volte, si avvicina piano e la annusa. Solo nelle verifiche, non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
