@@ -75,7 +75,7 @@ public sealed partial class Game
     // Its plane upright along the side, the belly down and ahead, the string up: seen in profile, clear
     // of the legs (with the belly out to the side, the string went through them, the user saw), the
     // arm a little out (BowArmOut, round the shoulder's ahead: the hand 0.15 farther from the body).
-    private const float BowTilt = 18f * MathF.PI / 180f, BowArmOut = 0.3f;
+    private const float BowTilt = 5f * MathF.PI / 180f, BowArmOut = 0.3f;
     private static readonly Quaternion BowAtRest = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
         MathF.Cos(BowTilt), -MathF.Sin(BowTilt), 0f, 0f,
         0f, 0f, -1f, 0f,
