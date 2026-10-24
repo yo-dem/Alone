@@ -177,15 +177,25 @@ public static class TerrainShaders
             return snowWeight(xz);
         }
 
-        // How much snow lies on a surface facing `up`: what snowfall has laid (snowOn), and in the
-        // snowy lands always, in drifts, on everything facing up.
+        // How much snow lies on a surface facing `up`: what snowfall has laid (snowOn), in the
+        // snowy lands always, in drifts, on everything facing up, and on the mountains from SnowLine up
+        // (24 October 2026: "in cima alle montagne più alte deve essere innevato"), with a ragged edge
+        // SnowRagged high, fuller over SnowDepth metres, on all but the steepest faces (bare rock).
+        const float SnowLine = 150.0, SnowRagged = 25.0, SnowDepth = 30.0;
         float snowCover(vec3 pos, float up)
         {
             float lands = groundSnow(pos.xz);
             float fallen = snowOn(pos, up);
-            if (lands <= 0.001) return fallen;
+            float peaks = 0.0;
+            if (pos.y > SnowLine - SnowRagged)
+            {
+                float ragged = texture(uCloudNoise, pos * vec3(0.004, 0.01, 0.004)).r;
+                peaks = smoothstep(SnowLine + (ragged - 0.5) * SnowRagged * 2.0, SnowLine + SnowDepth + (ragged - 0.5) * SnowRagged * 2.0, pos.y)
+                    * smoothstep(0.5, 0.75, up);
+            }
+            if (lands <= 0.001) return max(fallen, peaks);
             float drift = texture(uCloudNoise, pos * 0.02).r;
-            return max(fallen, smoothstep(0.3, 0.7, lands + (drift - 0.5) * 0.35) * smoothstep(0.45, 0.8, up));
+            return max(max(fallen, peaks), smoothstep(0.3, 0.7, lands + (drift - 0.5) * 0.35) * smoothstep(0.45, 0.8, up));
         }
 
         uniform vec3 uCameraPos;

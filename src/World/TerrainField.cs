@@ -38,6 +38,7 @@ public sealed class TerrainField
     private readonly PerlinNoise _dunes;
     private readonly PerlinNoise _detail;
     private readonly PerlinNoise _lakes;
+    private readonly PerlinNoise _mountains;
     private readonly int _seed;
     public AncientWorld? Antiquities { get; set; }
     /// <summary>
@@ -56,7 +57,7 @@ public sealed class TerrainField
     {
         _seed = source._seed;
         _continent = source._continent; _hills = source._hills; _warp = source._warp;
-        _dunes = source._dunes; _detail = source._detail; _lakes = source._lakes;
+        _dunes = source._dunes; _detail = source._detail; _lakes = source._lakes; _mountains = source._mountains;
         _lakeCells = source._lakeCells;
         _sites = source._sites;
         Antiquities = source.Antiquities;
@@ -70,6 +71,7 @@ public sealed class TerrainField
         _dunes = new PerlinNoise(seed + 3);
         _detail = new PerlinNoise(seed + 4);
         _lakes = new PerlinNoise(seed + 5);
+        _mountains = new PerlinNoise(seed + 6);
     }
 
     /// <summary>Height of the land at (x, z).</summary>
@@ -132,11 +134,51 @@ public sealed class TerrainField
         if (b.Hills > 0f) h += b.Hills * (28f + continent * 28f + hills * 36f);
         if (b.Snow > 0f) h += b.Snow * (31f + continent * 26f + hills * 36f);
         if (b.Islands > 0f) h += b.Islands * IslandShape(x, z, hills, dune);
+        h += MountainLift(x, z, wx, wz);
         h = Lakes(x, z, h);
 
         h += _detail.Fractal(x * 0.05f, z * 0.05f, 2) * 0.4f;
         if (h < WaterLevel) h = WaterLevel - (WaterLevel - h) * DepthScale;
         return h;
+    }
+
+    // Mountains (24 October 2026, the user's wish: "delle vere e proprie montagne che rendano il paesaggio
+    // più naturale", snow on the highest): ranges where a slow noise (MountainScale) rises over
+    // MountainFrom, full by MountainFull, whatever the biome (out of the sea they are mountain islands:
+    // tied to the biomes' borders, a few tens of metres wide, they rose in walls). Inside, the land climbs
+    // MountainFoot plus up to MountainHeight of ridges: ridged noise (1 − |noise|, rounded by RidgeRound,
+    // squared; RidgeOctaves of RidgeScale, each RidgeGain of the one before, bent a little by the hills'
+    // warp) makes crests and valleys between them; the share squared gives long foothills. Steeper than
+    // that (four octaves, narrower ridges, 230 m) the flanks were walls. Snow on the peaks is the
+    // shader's (snowCover, from SnowLine up): nothing in the simulation knows of it.
+    private const float MountainScale = 0.00032f, MountainFrom = 0.04f, MountainFull = 0.4f;
+    private const float MountainFoot = 25f, MountainHeight = 430f, RidgeScale = 0.001f, RidgeRound = 0.03f, RidgeWarp = 0.35f, RidgeGain = 0.4f, PeakSharpness = 1.4f;
+    private const int RidgeOctaves = 3;
+
+    /// <summary>How much of a mountain range (x, z) is in, 0 to 1.</summary>
+    public float MountainShare(float x, float z) =>
+        Smooth(MountainFrom, MountainFull, _mountains.Fractal(x * MountainScale + 71.3f, z * MountainScale - 38.9f, 2));
+
+    private float MountainLift(float x, float z, float wx, float wz)
+    {
+        float share = MountainShare(x, z);
+        if (share <= 0f) return 0f;
+        float ridges = 0f, amplitude = 1f, frequency = RidgeScale, norm = 0f, weight = 1f;
+        for (int i = 0; i < RidgeOctaves; i++)
+        {
+            float n = _mountains.Noise((x + RidgeWarp * wx) * frequency - 13.7f, (z + RidgeWarp * wz) * frequency + 51.2f);
+            float r = 1f - MathF.Sqrt(n * n + RidgeRound); // (a rounded crest: a bare |n| made a knife edge steeper than any slope)
+            r = MathF.Max(r, 0f);
+            r *= r;
+            // (The finer crests ride on the higher ground of the coarser: the peaks are sharp, the valleys smooth.)
+            ridges += r * amplitude * weight;
+            weight = Math.Clamp(r * 1.3f, 0f, 1f);
+            norm += amplitude;
+            amplitude *= RidgeGain;
+            frequency *= 2.1f;
+        }
+        ridges = MathF.Pow(ridges / norm, PeakSharpness); // (the peaks stand out of the ranges; the valleys stay gentle)
+        return share * share * (MountainFoot + ridges * MountainHeight);
     }
 
     /// <summary>
@@ -148,7 +190,7 @@ public sealed class TerrainField
         float inland = GroundMaterials.Inland(x, z);
         if (inland < 0f) return WaterLevel - 0.6f + inland * 4f; // the shelf, then deep water (DepthScale below)
         float shore = 1f - Smooth(0.2f, 0.8f, inland);
-        return WaterLevel - 0.6f + inland * 3.5f + (hills + 0.4f) * 7f * Smooth(0.2f, 1.2f, inland) + dune * 2.5f * shore;
+        return WaterLevel - 0.6f + inland * 3.5f + (hills + 0.4f) * 7f * Smooth(0.2f, 1.2f, inland) + dune * 2.5f * shore * Smooth(0f, 0.15f, inland); // (the dunes grow from the coast line: whole there, they made a step of up to 2.5 m)
     }
 
     /// <summary>
@@ -236,11 +278,22 @@ public sealed class TerrainField
         float pz = (key.Z + 0.2f + 0.6f * ((hash >> 16) & 0xFF) / 255f) * LakeCell;
         var b = GroundMaterials.Biomes(px, pz);
         float chance = 0.6f * b.Prairie + 0.55f * b.Hills + 0.35f * b.Snow + 0.02f * b.Desert;
-        if ((hash & 0xFFFF) / 65536f > chance || field._continent.Fractal(px * 0.0006f, pz * 0.0006f, 3) > 0.2f) return null;
+        if ((hash & 0xFFFF) / 65536f > chance || field._continent.Fractal(px * 0.0006f, pz * 0.0006f, 3) > 0.2f
+            || field.NearMountains(px, pz)) return null; // (nor where its banks would cut into a mountain)
         return (px, pz, hash);
     }, this);
 
     private readonly ConcurrentDictionary<(int X, int Z), (float X, float Z, uint Hash)?> _lakeCells = new();
+
+    // Whether any mountain is within a lake's reach of (x, z): its banks would cut cliffs into the slopes.
+    private bool NearMountains(float x, float z)
+    {
+        if (MountainShare(x, z) > 0f) return true;
+        for (int k = 0; k < 12; k++)
+        for (float r = LakeReach / 3f; r <= LakeReach + 1f; r += LakeReach / 3f)
+            if (MountainShare(x + MathF.Cos(k * MathF.Tau / 12f) * r, z + MathF.Sin(k * MathF.Tau / 12f) * r) > 0f) return true;
+        return false;
+    }
 
     // The farthest a lake (its banks) reaches from its centre.
     private const float LakeReach = (LakeMaxRadius + LakeBank) * 1.4f;

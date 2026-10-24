@@ -14,6 +14,7 @@ using Silk.NET.Input;
 var checks = new List<(string Name, Action Run)>
 {
     ("terreno: stesso seme, stesso mondo, pendii senza gradini", Checks.TerrainIsDeterministic),
+    ("montagne: catene dal seme, creste alte, pendici ripide ma senza pareti, niente laghi, cime oltre la neve", Checks.MountainRanges),
     ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
     ("prato: fieno per circa il 60%, verde il resto, nessuna macchia cosmica per ora", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
@@ -99,12 +100,46 @@ static partial class Checks
             Require(a.SmoothHeight(x, z) == b.SmoothHeight(x, z), $"superficie diversa in {x},{z} con lo stesso seme");
             if (a.Height(x, z) != other.Height(x, z)) different++;
             // Soft slopes, no steps: ten centimetres aside the land rises or falls by a few at most
-            // (above the water: under it the land drops three times faster).
+            // (above the water: under it the land drops three times faster; in the mountains the slopes
+            // are steeper, rock, but never a wall).
             if (a.Height(x, z) < TerrainField.WaterLevel) continue;
             float rise = MathF.Max(MathF.Abs(a.Height(x + 0.1f, z) - a.Height(x, z)), MathF.Abs(a.Height(x, z + 0.1f) - a.Height(x, z)));
-            Require(rise < 0.1f, $"il terreno fa un gradino in {x},{z}: {rise} m in 10 cm, a {a.Height(x, z)} m");
+            Require(rise < (a.MountainShare(x, z) > 0f ? 0.25f : 0.1f), $"il terreno fa un gradino in {x},{z}: {rise} m in 10 cm, a {a.Height(x, z)} m");
         }
         Require(different > 100, "un altro seme dà lo stesso mondo");
+    }
+
+    public static void MountainRanges()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        var slopes = new List<float>();
+        int points = 0, ranges = 0, snowy = 0, wet = 0;
+        float top = 0f, nearest = float.MaxValue;
+        (float Slope, float X, float Z, float H) steepest = default;
+        foreach (var (x, z) in Grid(6000f, 23.7f))
+        {
+            points++;
+            float share = terrain.MountainShare(x, z), h = terrain.Height(x, z);
+            if (share > 0.3f) ranges++;
+            if (share <= 0.1f) continue;
+            if (share > 0.5f && h < TerrainField.WaterLevel && GroundMaterials.Biomes(x, z).Islands < 0.5f) wet++; // (out of the sea they are islands)
+            top = MathF.Max(top, h);
+            if (h > 150f) { snowy++; nearest = MathF.Min(nearest, Vector2.Distance(new(x, z), spawn)); }
+            if (h < 25f) continue;
+            float gx = (terrain.Height(x + 0.1f, z) - terrain.Height(x - 0.1f, z)) / 0.2f, gz = (terrain.Height(x, z + 0.1f) - terrain.Height(x, z - 0.1f)) / 0.2f;
+            slopes.Add(MathF.Sqrt(gx * gx + gz * gz));
+            if (slopes[^1] > steepest.Slope) steepest = (slopes[^1], x, z, h);
+        }
+        slopes.Sort();
+        float Part(float q) => slopes[(int)(q * (slopes.Count - 1))];
+        float covered = 100f * ranges / points, high = 100f * snowy / points;
+        Console.WriteLine($"        montagne sul {covered:0.0}% della terra, cima {top:0} m, sopra 150 m il {high:0.00}% (il piu' vicino alla partenza a {nearest:0} m); pendenza mediana {Part(0.5f):0.00}, 90% {Part(0.9f):0.00}, 99% {Part(0.99f):0.00}, massima {slopes[^1]:0.00} in {steepest.X:0},{steepest.Z:0} a {steepest.H:0} m");
+        Require(covered is > 8f and < 30f, $"montagne sul {covered:0.0}% della terra");
+        Require(top > 220f && high > 0.5f, $"cime troppo basse per la neve: {top:0} m, {high:0.00}% sopra 150 m");
+        Require(nearest < 2500f, $"nessuna cima innevata entro 2,5 km dalla partenza: {nearest:0} m");
+        Require(Part(0.99f) < 1.2f && slopes[^1] < 2.5f, $"pendici a parete: 99% {Part(0.99f):0.00}, massima {slopes[^1]:0.00}");
+        Require(wet == 0, $"{wet} punti sott'acqua dentro le montagne (un lago le scava)");
     }
 
     public static void BiomesBlend()

@@ -459,6 +459,12 @@ non si ricava dal codice.
   durante la sessione (scelta mia). Non visto in gioco: stava giocando. Da giudicare.
   Poi: **a mezzogiorno sentieri e neve accecanti: scurirli leggermente per la leggibilità**. Fatto: bianco della neve circa 20% più
   scuro (vale per terreno, erba, alberi e oggetti innevati), sentiero 15% più scuro. Visto in screenshot prima/dopo a mezzogiorno. Da giudicare.
+  Poi: **"delle vere e proprie montagne che rendano il paesaggio più naturale. In cima alle montagne più alte deve essere innevato"**.
+  Fatto (numeri miei): catene montuose su circa il 23% della terra, in ogni bioma (dal mare emergono come isole montuose),
+  cime fino a circa 295 m, morbide nello stile del mondo, roccia viola sulle pendici più ripide; neve sopra circa 150 m con
+  bordo irregolare, non sulle pareti ripide; niente laghi fra le montagne. La cima innevata più vicina è a circa 1,25 km dalla
+  partenza (al limite della distanza visibile del terreno, 1300 m). Prima versione scartata da me: colline erbose con un velo
+  bianco. Corretto anche un vecchio gradino fino a 2,5 m sulle coste delle isole. Visto in uno screenshot da 700 m. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

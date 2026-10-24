@@ -724,8 +724,8 @@ static partial class Checks
             Require(hopped > 0.05f, $"il maialino colpito non si imbizzarrisce: salta {hopped:0.00} m");
             var now = pigs.Find(target.Id);
             arrows.Collect(views);
-            Require(now is { } fled && views.Count == 1 && views[0].Stuck && Vector3.Distance(views[0].Position, fled.Position) < 0.8f,
-                "la freccia non resta conficcata nel maialino");
+            Require(now is { } fled && views.Count == 1 && views[0].Stuck && Vector3.Distance(views[0].Position, fled.Position) < 1.2f, // (on the back of a grown one, about a metre over its feet)
+                $"la freccia non resta conficcata nel maialino ({kind == Pigs.Pig}: trovato {now is not null}, frecce {views.Count}, piantata {(views.Count > 0 && views[0].Stuck)}, distanza {(now is { } nn && views.Count > 0 ? Vector3.Distance(views[0].Position, nn.Position) : -1f):0.00}, a {start})");
             fledFar = Vector2.Distance(new(now!.Value.Position.X, now.Value.Position.Z), start);
             Require(fledFar > 8f, $"il maialino colpito scappa solo {fledFar:0.0} m");
             // Coming by, the arrow leaves the pig for the quiver, still known as from a pig (drawn at its size).
