@@ -147,7 +147,7 @@ public sealed partial class Game
         // One bar at the bottom (the user's wish, 24 October 2026, after the column on the left and a
         // row at the top: what the hand takes all in one place, as in Minecraft): the tools in the
         // order sword, bow, axe, pickaxe, each with its key (1 to 4), after a parting the belt of what
-        // is collected (Game.Bag), and after another the lantern's smaller box (F), lit when it is in
+        // is collected (Game.Bag), and after another the lantern's box (F), lit when it is in
         // the left hand; what is held is framed in pink. Each turns slowly in its box (IconSpin
         // radians a second, each a little ahead of the one before).
         int tools = _carried.Tools.Count;

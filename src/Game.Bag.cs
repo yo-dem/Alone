@@ -80,12 +80,13 @@ public sealed partial class Game
 
     // The bag's places, and the bar's at the bottom (smaller, low: 24 October 2026, "rendi i quadrati
     // un po' più piccoli, mettili leggermente più in basso"): the tools, a parting, the belt, a parting,
-    // the lantern's smaller box, the whole bar in the middle.
+    // the lantern's box, the whole bar in the middle; then a little larger, the lantern as large as the
+    // others (24 October 2026, "elementi troppo piccoli e si vedono male").
     private int SlotSize(int s) => (int)(26 * s);
     private int SlotGap(int s) => (int)MathF.Max(1, 4 * s);
-    private int BarSlot(int s) => (int)(21 * s);
+    private int BarSlot(int s) => (int)(25 * s);
     private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
-    private int LanternBox(int s) => (int)(15 * s);
+    private int LanternBox(int s) => BarSlot(s);
     private float BarParting(int s) => 7 * s;
     private float BarBottom(int height, int s) => height - 4 * s;
 
