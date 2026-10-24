@@ -63,6 +63,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_BAG=1` | once the opening is over: the bag open (TAB), the apples taken up and the cursor over a place of it |
 | `ALONE_SKELETONS=1` / `2` | once the opening is over: four skeletons 9.5 m ahead, on fire at four stages of the burn (shoot by day or at dawn, ALONE_TIME=0.23); a pack of four walking the path nearest 14 m ahead (shoot at night). The opening can last ~12 s on Windows: shoot a sequence |
 | `ALONE_PRINTS=1` | once the opening is over: footprints laid ahead as if walked (the player's boots straight on, a pig's hooves on the right, a rabbit's paws curving on the left); shown only on snow (`ALONE_POS=-25,850` is snowy) |
+| `ALONE_SKY=clear` | the weather's clock starts in a break between the snowy lands' spells of snow: the sky is clear there for 80 s (`Weather.StartInBreak`) |
 | `ALONE_MENU=1` | starts with the menu open (the game paused) |
 | `ALONE_FULLSCREEN=1` | starts full screen at the monitor's own resolution (F11 or Alt+Enter toggles, F10 next monitor) |
 | `ALONE_CHECK=groundmap` | see Checks |

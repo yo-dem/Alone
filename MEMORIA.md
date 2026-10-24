@@ -470,6 +470,10 @@ non si ricava dal codice.
   (terre innevate, neve caduta, cime); restano 90 s, svanendo negli ultimi 30; azzurro d'ombra sulla neve. Vista in uno
   screenshot una traccia di prova (`ALONE_PRINTS=1`): si leggono, l'erba innevata ne copre una parte. Scheletri esclusi
   (non chiesti). Camminata vera non vista in gioco. Da giudicare.
+  Poi: **"quando la neve finisce e c'è il sole, il colore a terra è così chiaro che non si distingue nulla"**. Causa: durante la
+  nevicata la luce è velata (fino al 36%), nella pausa torna piena. Fatto: al sole pieno senza nevicata la neve è più scura (fino
+  al 62% del suo colore), quanto il velo toglieva; di notte e mentre nevica resta com'era. Visto prima/dopo con `ALONE_SKY=clear`:
+  ora si leggono rilievi, erba e ombre; il tono resta un po' caldo (luce ambrata del giorno). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

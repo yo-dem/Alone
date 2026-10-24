@@ -1573,7 +1573,7 @@ static partial class Checks
         Require(prints.All.Count == before && Footprints.Fresh(prints.All[0]) is > 0.4f and < 0.6f, $"a meta' dello svanire: {Footprints.Fresh(prints.All[0]):0.00}");
         prints.Update(Footprints.Fading);
         Require(prints.All.Count == 0, $"{prints.All.Count} impronte restano oltre la loro vita");
-        // Never more than the most kept.
+        // Never more than the most that are kept.
         for (float x = 0f; x <= 2000f; x += 0.1f) prints.Walk(3, new Vector3(x % 40f, 0f, MathF.Floor(x / 40f)), 0f, 0.5f, 0.09f, Footprints.Kind.Paw, 0.2f, 0.2f, true);
         Require(prints.All.Count <= Footprints.Most, $"{prints.All.Count} impronte, oltre {Footprints.Most}");
     }

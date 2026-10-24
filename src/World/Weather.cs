@@ -96,6 +96,9 @@ public sealed class Weather
         SnowCover = 1f;
     }
 
+    /// <summary>Debug (ALONE_SKY=clear): the snowy lands' clock in a break between spells, so the sky starts clear there.</summary>
+    public void StartInBreak() => _clock = SnowSpell;
+
     /// <summary>
     /// Moves the weather on; <paramref name="snowyLands"/> and <paramref name="desert"/> are how much
     /// the player stands in the snowy lands and in the desert (0..1). In the snowy lands it snows by

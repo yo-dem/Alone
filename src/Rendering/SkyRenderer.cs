@@ -101,7 +101,11 @@ public sealed class SkyRenderer : IDisposable
         uniform vec2 uLightningBolt; // azimuth of the bolt (radians), seed of its shape
 
         // (0.9, 0.93, 1.0 until 24 October 2026: by day the snowy lands were blinding, "più leggibile")
-        const vec3 SnowColor = vec3(0.72, 0.75, 0.82);
+        const vec3 SnowWhite = vec3(0.72, 0.75, 0.82);
+        // In full sun the snow takes uSnowShade of it (SnowSunShade at noon with no snow falling): the
+        // sun unveiled after a spell of snow washed the snowy lands into one cream (24 October 2026).
+        uniform float uSnowShade;
+        #define SnowColor (SnowWhite * uSnowShade)
 
         // How much snow lies at a point on a surface facing up by `up` (its normal's y): it settles
         // first on the heights and creeps down to the shores as the cover grows, only on surfaces
@@ -740,6 +744,10 @@ public sealed class SkyRenderer : IDisposable
     public const int CloudNoiseUnit = 2;
 
     /// <summary>Sets the uniforms declared in <see cref="Glsl"/>.</summary>
+    // How much darker the snow is in the full sun with nothing falling: what the snowfall's veil took
+    // from the light (WorldScene: 0.45 × 0.8), so the snowy lands look as bright as while it snows.
+    private const float SnowSunShade = 0.38f;
+
     public static void SetUniforms(Shader shader, in Atmosphere atmosphere, float time, float cloudTime)
     {
         shader.Set("uCloudNoise", CloudNoiseUnit);
@@ -761,6 +769,7 @@ public sealed class SkyRenderer : IDisposable
         shader.Set("uRain", Rain);
         shader.Set("uSnow", Snow);
         shader.Set("uSnowCover", SnowCover);
+        shader.Set("uSnowShade", 1f - SnowSunShade * (1f - Math.Clamp(Snow, 0f, 1f)) * (1f - atmosphere.Night) * Math.Clamp(atmosphere.SunDirection.Y * 2f, 0f, 1f));
         shader.Set("uStorm", Storm);
         shader.Set("uBlizzard", Blizzard);
         shader.Set("uLightning", Lightning);
