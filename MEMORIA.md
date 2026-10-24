@@ -433,6 +433,13 @@ non si ricava dal codice.
   dopo gli attrezzi (sue risposte). Il TAB per ora non serve. Fatto: tasto E tolto (scelta mia: la raccolta lo
   sostituisce); la mela in mano si vede nella mano destra. Visto il HUD in uno screenshot; raccolta e mangiare solo nelle
   verifiche. Da giudicare.
+  Giudizio: **"non mi piace ancora la gestione del menu"**. Nuovo disegno suo (supera i due precedenti): **attrezzi a sinistra
+  come prima, nell'ordine spada, arco, accetta, piccone** (tasti 1-4), **staccata la lanterna**; **in basso 4 caselle in
+  orizzontale per gli oggetti raccolti, all'inizio 10 frecce e 5 mele**; **TAB apre una finestra con 20 posti vuoti, gioco in
+  pausa**, si spostano gli oggetti fra le caselle in basso e la sacca **col mouse, che compare solo lì, con un cursore in
+  stile del gioco** (non quello del sistema). Fatto: cursore a freccetta di pixel; un clic prende, posa, unisce o scambia; la
+  rotellina dopo gli attrezzi passa alle caselle piene in basso (scelta mia, come deciso prima per le mele); l'arco usa le
+  frecce ovunque siano (come Minecraft, scelta mia). Vista la sacca aperta in uno screenshot (`ALONE_BAG=1`). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

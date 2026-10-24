@@ -48,8 +48,13 @@ public sealed class Arrows
 
     /// <summary>Half an arrow's length, metres (the game sets it from the model): one stuck in a pig stays with its point just in.</summary>
     public float HalfLength { get; set; } = 0.3f;
-    /// <summary>The arrows in the quiver, ready to loose.</summary>
-    public int Quiver { get; private set; } = QuiverSize;
+    /// <summary>The arrows in the quiver, ready to loose (those collected, when there is a <see cref="Store"/>).</summary>
+    public int Quiver => Store?.Total(Item.Arrow) ?? _quiver;
+    private int _quiver = QuiverSize;
+    /// <summary>Where the arrows are kept (24 October 2026: with what is collected, the belt and the bag); none: a quiver of its own.</summary>
+    public Belongings? Store { get; set; }
+    private void Spend() { if (Store is { } store) store.Take(Item.Arrow); else _quiver--; }
+    private void GiveBack() { if (Store is { } store) store.Add(Item.Arrow); else _quiver++; }
     /// <summary>Skeletons struck this update and where (for sparks).</summary>
     public List<(Skeletons.Skeleton Struck, Vector3 At, bool Blocked)> Hits { get; } = new();
 
@@ -57,7 +62,7 @@ public sealed class Arrows
     public bool Loose(Vector3 from, Vector3 velocity, float damage, float power, bool? aided = null, bool scattered = false)
     {
         if (velocity.LengthSquared() < 1e-4f || Quiver <= 0) return false;
-        Quiver--;
+        Spend();
         if (scattered) velocity = Scattered(velocity, _serial + 1);
         _arrows.Add(new Arrow { Position = from, Velocity = velocity, Direction = Vector3.Normalize(velocity), Damage = damage, Power = power, Id = ++_serial });
         var loosed = _arrows[^1];
@@ -171,13 +176,13 @@ public sealed class Arrows
         {
             var a = _arrows[i];
             a.Age += dt;
-            if (!a.Stuck && a.Age > FlyingSeconds) { _arrows.RemoveAt(i); Quiver++; continue; }
+            if (!a.Stuck && a.Age > FlyingSeconds) { _arrows.RemoveAt(i); GiveBack(); continue; }
             if (a.Stuck && a.Pig != 0 && !a.Gathering)
             {
                 // Stuck in a pig, it goes where the pig goes; a pig gone from the world (its herd
                 // forgotten far behind) gives it back to the quiver. (Gathered, it leaves the pig: held
                 // there, it stayed on it until it was given back after 2 s.)
-                if (FindIn(herds, a.Pig) is not { } pig) { _arrows.RemoveAt(i); Quiver++; continue; }
+                if (FindIn(herds, a.Pig) is not { } pig) { _arrows.RemoveAt(i); GiveBack(); continue; }
                 a.Position = Pigs.OnBody(pig, a.OnPig);
                 a.Direction = Pigs.OnBodyWay(pig, a.PigWay);
             }
@@ -189,7 +194,7 @@ public sealed class Arrows
                 // To the chest ever faster; there, into the quiver (lost sight of, it is back anyway).
                 var to = (gatherer ?? a.Position) - a.Position;
                 float step = (GatherSpeed + 20f * a.Age) * dt;
-                if (gatherer is null || to.LengthSquared() <= step * step || a.Age > 2f) { _arrows.RemoveAt(i); Quiver++; continue; }
+                if (gatherer is null || to.LengthSquared() <= step * step || a.Age > 2f) { _arrows.RemoveAt(i); GiveBack(); continue; }
                 a.Position += Vector3.Normalize(to) * step;
                 _arrows[i] = a;
                 continue;
@@ -258,6 +263,11 @@ public sealed class Arrows
         foreach (var a in _arrows) into.Add(new ArrowView(a.Id, a.Position, a.Direction, a.Stuck && !a.Gathering, a.Pig, a.Age));
     }
 
-    /// <summary>No arrow in the world, the quiver full (a new world).</summary>
-    public void Clear() { _arrows.Clear(); Quiver = QuiverSize; }
+    /// <summary>No arrow in the world: those about come back (to the store; without one, the quiver full).</summary>
+    public void Clear()
+    {
+        if (Store is not null) foreach (var _ in _arrows) GiveBack();
+        _arrows.Clear();
+        _quiver = QuiverSize;
+    }
 }

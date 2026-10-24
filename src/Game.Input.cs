@@ -15,6 +15,17 @@ public sealed partial class Game
     {
         if (!_windowFocused || (_menu.Open && !_menu.InputActive)) return;
         if (!IntroOver) return; // no keys during the opening (not even Esc)
+        // The bag (TAB) takes the keys while open: TAB or Esc close it.
+        if (_bagOpen)
+        {
+            if (key is Key.Tab or Key.Escape) CloseBag();
+            return;
+        }
+        if (key == Key.Tab && !_menu.Open)
+        {
+            OpenBag();
+            return;
+        }
         if (key == Key.Escape && !_menu.Open)
         {
             OpenMenu();
@@ -33,7 +44,7 @@ public sealed partial class Game
                 if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
                 _lastForwardTap = _time;
                 break;
-            case Key.Number1 or Key.Number2 or Key.Number3 or Key.Number4: // the tools: the sword, the pickaxe, the axe, the bow
+            case Key.Number1 or Key.Number2 or Key.Number3 or Key.Number4: // the tools: the sword, the bow, the axe, the pickaxe
                 if (!_mouseCaptured || _vitals.Dead) break;
                 _carried.Hold(key - Key.Number1);
                 CarriedChanged();
@@ -84,6 +95,7 @@ public sealed partial class Game
 
     private void OnMouseMove(IMouse mouse, Vector2 position)
     {
+        if (_bagOpen) { _cursor = ToPixels(position); return; }
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
         if (_lastMouse is { } last && IntroOver && !_menu.Open)
@@ -108,6 +120,11 @@ public sealed partial class Game
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
         if (!_windowFocused || !IntroOver) return;
+        if (_bagOpen)
+        {
+            BagClick(button);
+            return;
+        }
         if (_menu.Open)
         {
             _menu.InputActive = true; // an explicit click reactivates navigation after leaving the app
@@ -172,7 +189,7 @@ public sealed partial class Game
         _mouseCaptured = captured;
         _lastMouse = null;
         foreach (var mouse in _input.Mice)
-            mouse.Cursor.CursorMode = captured ? CursorMode.Raw : CursorMode.Normal;
+            mouse.Cursor.CursorMode = captured ? CursorMode.Raw : _bagOpen ? CursorMode.Hidden : CursorMode.Normal; // (in the bag the game draws its own)
     }
 
     private void OnFocusChanged(bool focused)

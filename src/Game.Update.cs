@@ -80,6 +80,7 @@ public sealed partial class Game
 
     private void OnUpdate(double deltaTime)
     {
+        PlaceTestBag();
         if (Paused)
         {
             UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen
@@ -146,7 +147,7 @@ public sealed partial class Game
         // In the water the hands are empty: what was held is put away, and stays so on coming out
         // (the lantern too).
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
-        _player.EmptyHanded = _carried.HeldIndex < 0;
+        _player.EmptyHanded = _carried.EmptyHand;
         _player.Update(_ground, dt, move,
             up: playing && _keyboard.IsKeyPressed(Key.Space),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
@@ -279,10 +280,11 @@ public sealed partial class Game
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
         // An apple walked over goes into the objects' column (24 October 2026: gathered, then eaten from the hand).
-        if (playing && !_vitals.Dead && !_player.Flying && _fruits.Nearest(_treeField, _scene.TerrainField, _player.Position, AppleGatherReach, out var apple))
+        // (No room on the belt or in the bag: it stays where it lies.)
+        if (playing && !_vitals.Dead && !_player.Flying && _fruits.Nearest(_treeField, _scene.TerrainField, _player.Position, AppleGatherReach, out var apple)
+            && _carried.Things.Add(Item.Apple) == 0)
         {
             _fruits.Eat(apple);
-            _carried.Gather();
             _dirty = true;
         }
         _fruits.Held = _carried.HoldsApple && !_vitals.Dead && _cat.HasArm ? (_cat.Bone("handslot.r", CatFeet, _catHeading).Translation, _hands.Bitten) : null;

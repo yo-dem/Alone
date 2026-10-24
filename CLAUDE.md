@@ -40,7 +40,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar), chips | `src/Interaction.cs`, `World/Fruits.cs`, `World/Debris.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |
 | The playable character (branch `KayKit`: the hooded rogue of KayKit Adventurers, a model with a skeleton skinned on the CPU) and the third-person camera | `Rendering/SkinnedAnimalRenderer.cs`, `src/Game.Render.cs` | `rendering.md`, `gameplay.md` |
-| What is held: the tools (sword, pickaxe, axe, bow: keys 1-4, a column on the left with the lantern's box), gone through by the wheel; the lantern in the left hand (F); the left button strikes. Their models | `World/Carried.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
+| What is held: the tools (sword, bow, axe, pickaxe: keys 1-4, a column on the left with the lantern's box), gone through by the wheel with the belt; the lantern in the left hand (F); the left button strikes. What is collected: the belt of 4 at the bottom and the bag of 20 (TAB). Their models | `World/Carried.cs`, `World/Belongings.cs`, `src/Game.Bag.cs`, `Rendering/StaticModel.cs` | `gameplay.md` |
 | The bow and its arrows | `World/BowDraw.cs`, `Arrows.cs`, `src/Game.Bow.cs` | `gameplay.md` |
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Material IDs, world blocks and shapes (`BlockShape`), chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |

@@ -246,7 +246,7 @@ public sealed partial class Game : IDisposable
     // The menu (Esc; ALONE_MENU=1: open from the start), and what its Info section shows.
     private readonly Menu _menu = new(open: Environment.GetEnvironmentVariable("ALONE_MENU") == "1");
     private bool _windowFocused = true;
-    private bool Paused => _menu.Open && IntroOver;
+    private bool Paused => (_menu.Open || _bagOpen) && IntroOver;
     private string[] _info = [];
     private string _clock = "";
 
@@ -295,6 +295,7 @@ public sealed partial class Game : IDisposable
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Carried);
+        _arrows.Store = _carried.Things;
         _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
         _shown = Chosen;
         _scene = new WorldScene(_gl);

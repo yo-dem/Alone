@@ -98,6 +98,7 @@ public sealed partial class Game
         _save.Seed = seed;
         _save.World = null;
         _vitals.Reset();
+        _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
         _shown = Chosen;
         BuildWorld();

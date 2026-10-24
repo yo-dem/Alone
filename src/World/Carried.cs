@@ -11,52 +11,52 @@ public sealed class CarriedSave
     public int Held { get; set; } = -1;
     /// <summary>Whether the lantern is in the left hand.</summary>
     public bool Lantern { get; set; }
-    /// <summary>The apples gathered (in the objects' column).</summary>
-    public int Apples { get; set; }
+    /// <summary>What is collected, the belt then the bag (none: as at a new game).</summary>
+    public List<Slot>? Things { get; set; }
 }
 
 /// <summary>
-/// What the player has and holds: the tools (<see cref="Tools"/>: the sword, the pickaxe, the axe,
-/// the bow (21 October 2026), held in the left hand),
-/// then the empty hand; the wheel goes through them in turn, the number keys take the tools. The
+/// What the player has and holds: the tools (<see cref="Tools"/>: the sword, the bow, the axe, the
+/// pickaxe, in that order since 24 October 2026), then the places of the belt (<see cref="Things"/>:
+/// what is collected, an apple held is eaten with the left button), then the empty hand; the wheel
+/// goes through them in turn (past the belt's empty places), the number keys take the tools. The
 /// lantern is not among them: it is taken in the left hand and put away again
 /// (<see cref="ToggleLantern"/>), whatever the right hand holds. (Until 15 October 2026 the
-/// inventory's slots came after the tools: a material held was a block to set.) Since 24 October 2026
-/// the apples walked over are gathered (<see cref="Apples"/>, in the objects' column with the arrows);
-/// after the tools the wheel goes to them, and held (<see cref="HoldsApple"/>) one is eaten with the
-/// left button: the hand holds the next while any is left, as a stack in a hand in Minecraft.
+/// inventory's slots came after the tools: a material held was a block to set.)
 /// </summary>
 public sealed class Carried
 {
-    private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Bow, Weapon.Lantern]; // owned from the first moment
+    private static readonly Weapon[] Start = [Weapon.Sword, Weapon.Bow, Weapon.Axe, Weapon.Pickaxe, Weapon.Lantern]; // owned from the first moment, in the column's order
     private readonly List<Weapon> _owned = [.. Start];
-    private readonly List<Weapon> _tools = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe, Weapon.Bow];
+    private readonly List<Weapon> _tools = [Weapon.Sword, Weapon.Bow, Weapon.Axe, Weapon.Pickaxe];
     private int _held;
 
     public IReadOnlyList<Weapon> Owned => _owned;
     /// <summary>The tools in the column, in their order (what is owned, but the lantern).</summary>
     public IReadOnlyList<Weapon> Tools => _tools;
-    /// <summary>The place held: a tool (0 to <see cref="Tools"/>.Count − 1), or -1 (the hand is empty).</summary>
+    /// <summary>What is collected: the belt and the bag.</summary>
+    public Belongings Things { get; } = new();
+    /// <summary>The place held: a tool (0 to <see cref="Tools"/>.Count − 1), a place of the belt (<see cref="BeltStart"/> on), or -1 (the hand is empty).</summary>
     public int HeldIndex => _held;
     /// <summary>The tool in the right hand, if it holds one.</summary>
     public Weapon? Held => _held >= 0 && _held < _tools.Count ? _tools[_held] : null;
+    /// <summary>Where the belt's places begin among those held.</summary>
+    public int BeltStart => _tools.Count;
+    /// <summary>The belt's place held (0 to <see cref="Belongings.BeltSize"/> − 1), if one is.</summary>
+    public int? BeltHeld => _held >= BeltStart && _held < BeltStart + Belongings.BeltSize ? _held - BeltStart : null;
+    /// <summary>The thing in the right hand (from the belt), if any.</summary>
+    public Item HeldItem => BeltHeld is { } b && !Things[b].Empty ? Things[b].Item : Item.None;
+    /// <summary>Whether the hand holds an apple.</summary>
+    public bool HoldsApple => HeldItem == Item.Apple;
+    /// <summary>Whether the right hand holds nothing.</summary>
+    public bool EmptyHand => Held is null && HeldItem == Item.None;
     /// <summary>Whether the lantern is in the left hand.</summary>
     public bool LanternLit { get; private set; }
-    /// <summary>The apples gathered.</summary>
-    public int Apples { get; private set; }
-    /// <summary>The place of the apples among those the wheel goes through (after the tools).</summary>
-    public int ApplePlace => _tools.Count;
-    /// <summary>Whether the hand holds an apple.</summary>
-    public bool HoldsApple => _held == ApplePlace && Apples > 0;
 
-    /// <summary>An apple walked over: into the column.</summary>
-    public void Gather() => Apples++;
-
-    /// <summary>The apple in the hand eaten: the next in the hand if any is left, else the hand is empty.</summary>
+    /// <summary>The apple in the hand eaten: the next in the hand while the place has any.</summary>
     public void AteApple()
     {
-        if (Apples > 0) Apples--;
-        if (Apples == 0 && _held == ApplePlace) _held = -1;
+        if (HoldsApple) Things.TakeFrom(BeltHeld!.Value);
     }
 
     /// <summary>A weapon found: owned from now on (once).</summary>
@@ -71,7 +71,7 @@ public sealed class Carried
     private void Sorted()
     {
         _tools.Clear();
-        _tools.AddRange(_owned.Where(w => w != Weapon.Lantern));
+        _tools.AddRange(Start.Where(_owned.Contains).Concat(_owned.Except(Start)).Where(w => w != Weapon.Lantern));
     }
 
     /// <summary>The lantern taken in the left hand, or put away (if it is owned).</summary>
@@ -80,13 +80,12 @@ public sealed class Carried
         if (_owned.Contains(Weapon.Lantern)) LanternLit = !LanternLit;
     }
 
-    /// <summary>One step of the wheel: the next place (or the one before) among the tools, the apples (when there are any) and the empty hand.</summary>
+    /// <summary>One step of the wheel: the next place (or the one before) among the tools, the belt's places that hold something, and the empty hand.</summary>
     public void Scroll(int step)
     {
-        // (Places: the tools, the apples, the empty hand last.)
-        int count = _tools.Count + 2, empty = _tools.Count + 1, at = _held < 0 || _held > ApplePlace ? empty : _held;
+        int empty = BeltStart + Belongings.BeltSize, count = empty + 1, at = _held < 0 || _held > empty ? empty : _held;
         do at = ((at + step) % count + count) % count;
-        while (at == ApplePlace && Apples == 0);
+        while (at >= BeltStart && at < empty && Things[at - BeltStart].Empty);
         _held = at == empty ? -1 : at;
     }
 
@@ -102,7 +101,7 @@ public sealed class Carried
     /// <summary>The hand emptied (into the water).</summary>
     public void Empty() => _held = -1;
 
-    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit, Apples = Apples };
+    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit, Things = Things.Save() };
 
     /// <summary>
     /// A save without this (or with nothing owned) is a fresh start: the sword, in the hand. What a
@@ -113,8 +112,8 @@ public sealed class Carried
         _owned.Clear();
         _owned.AddRange(save is { Owned.Count: > 0 } ? save.Owned.Union(Start) : Start);
         Sorted();
-        Apples = Math.Max(0, save?.Apples ?? 0);
-        _held = save is { Owned.Count: > 0 } ? (save.Held >= 0 && save.Held < _tools.Count || save.Held == ApplePlace && Apples > 0 ? save.Held : -1) : 0;
+        Things.Load(save?.Things);
+        _held = save is { Owned.Count: > 0 } ? (save.Held >= 0 && save.Held < BeltStart + Belongings.BeltSize ? save.Held : -1) : 0;
         LanternLit = save?.Lantern ?? false;
     }
 }

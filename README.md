@@ -72,9 +72,10 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 | Spazio | Salta (in volo: sali; in acqua: torna in superficie) |
 | Shift sinistro | Cammina furtivo, lento e con la visuale bassa (in volo o in acqua: scendi) |
 | Clic sinistro | Colpisci con l'attrezzo in mano; con una mela in mano, mangiala; con la spada, tieni premuto per caricare; con l'arco, tieni premuto per tendere e rilascia per scoccare |
-| Passare sopra una mela | La raccogli: finisce nella colonna degli oggetti a sinistra |
-| 1 · 2 · 3 · 4 | Spada · piccone · ascia · arco |
-| Rotellina | Passa agli attrezzi, poi alle mele raccolte, poi alla mano vuota, uno scatto alla volta |
+| Passare sopra una mela | La raccogli: finisce nelle caselle in basso (o nella sacca) |
+| TAB | Apre e chiude la sacca (gioco in pausa): col mouse sposti gli oggetti fra le caselle in basso e la sacca |
+| 1 · 2 · 3 · 4 | Spada · arco · ascia · piccone |
+| Rotellina | Passa agli attrezzi, poi alle caselle in basso piene, poi alla mano vuota, uno scatto alla volta |
 | F | Accendi o spegni la lanterna nella mano sinistra |
 | Ctrl + rotellina | Avvicina o allontana la telecamera; oltre lo zoom minimo passa alla prima persona |
 | T (tenuto) | Fai scorrere il tempo più veloce |

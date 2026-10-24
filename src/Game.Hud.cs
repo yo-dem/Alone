@@ -112,7 +112,7 @@ public sealed partial class Game
         // (The sword's charge, or how far the bow is drawn: the same bar.)
         if ((_swordSwing.Charging || _bow.Drawing) && !_menu.Open)
         {
-            float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 38 * s;
+            float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 48 * s; // (above the belt)
             float charge = _swordSwing.Charging ? _swordSwing.Charge : _bow.Tension;
             var color = Vector4.Lerp(new Vector4(0.95f, 0.8f, 0.3f, 1f), new Vector4(1f, 0.3f, 0.2f, 1f), charge);
             // (Full: the blow that fells is ready, and the bar beats bright.)
@@ -144,52 +144,38 @@ public sealed partial class Game
             }
         }
 
-        // The tools in a row at the top left, always shown, as the health apple at the top right (the
-        // user's wish, 24 October 2026; a column on the left before, then for a while shown only after
-        // a change): each with its key (1 to 4), after a parting the lantern (F), lit when it is in the
-        // left hand; what is held is framed in pink. Each turns slowly in its box (IconSpin radians a
-        // second, each a little ahead of the one before). Below, a column on the left of what is
-        // collected, with how many: the arrows, and the apples once there are any (framed when one is
-        // in the hand).
+        // The column on the left edge (the user's wish, 24 October 2026, after a day with a row at the
+        // top): the tools in the order sword, bow, axe, pickaxe, each with its key (1 to 4), and after a
+        // parting the lantern (F), lit when it is in the left hand; what is held is framed in pink.
+        // Each turns slowly in its box (IconSpin radians a second, each a little ahead of the one
+        // before). What is collected is in the belt at the bottom and the bag (Game.Bag).
         int tools = _carried.Tools.Count, places = tools + 1, lanternPlace = tools;
-        int slotSize = (int)(26 * s), gap = (int)MathF.Max(1, 4 * s), part = (int)(8 * s);
-        float rowX = 10 * s, rowY = 8 * s;
-        float PlaceX(int p) => rowX + p * (slotSize + gap) + (p >= lanternPlace ? part : 0);
+        int slotSize = SlotSize(s), gap = SlotGap(s), part = (int)(8 * s);
+        float barX = 10 * s, barY = (height - (places * slotSize + (places - 1) * gap + part)) / 2f;
+        float PlaceY(int p) => barY + p * (slotSize + gap) + (p >= lanternPlace ? part : 0);
         float Spin(int p) => (float)_time * IconSpin + p * 0.9f;
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
-        void Box(float x, float y, bool chosen)
+        for (int p = 0; p < places; p++)
         {
-            _hud.Rect(x, y, slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-            _hud.Frame(x, y, slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
+            bool chosen = p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit;
+            _hud.Rect(barX, PlaceY(p), slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+            _hud.Frame(barX, PlaceY(p), slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         }
-        for (int p = 0; p < places; p++) Box(PlaceX(p), rowY, p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit);
-        int objects = _carried.Apples > 0 ? 2 : 1;
-        float columnX = 10 * s, columnY = rowY + slotSize + 3 * part;
-        float ObjectY(int o) => columnY + o * (slotSize + gap);
-        Box(columnX, ObjectY(0), false);
-        if (objects > 1) Box(columnX, ObjectY(1), _carried.HoldsApple);
+        DrawPlaceBoxes(width, height, s, pink);
         _hud.End();
         _icons.Begin(width, height);
         for (int t = 0; t < tools; t++)
             if (ToolModel(_carried.Tools[t]) is { } model)
-                _icons.Draw(model, PlaceX(t) + slotSize / 2f, rowY + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(t));
+                _icons.Draw(model, barX + slotSize / 2f, PlaceY(t) + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(t));
         if (_carried.Owned.Contains(Weapon.Lantern))
-            _icons.Draw(_lantern, PlaceX(lanternPlace) + slotSize / 2f, rowY + slotSize / 2f, slotSize * 0.72f, 0f, Spin(lanternPlace));
-        _icons.Draw(_arrowModel, columnX + slotSize / 2f, ObjectY(0) + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(places));
-        if (objects > 1) _icons.Draw(Resource.Fruit, 1, columnX + slotSize / 2f, ObjectY(1) + slotSize / 2f, slotSize * 0.5f, Spin(places + 1));
+            _icons.Draw(_lantern, barX + slotSize / 2f, PlaceY(lanternPlace) + slotSize / 2f, slotSize * 0.72f, 0f, Spin(lanternPlace));
+        DrawPlaceItems(width, height, s, places);
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", PlaceX(t) + 2 * s, rowY + 2 * s, s, soft);
-        _hud.Text("F", PlaceX(lanternPlace) + 2 * s, rowY + 2 * s, s, _carried.LanternLit ? white : soft);
-        // How many of each, at the box's bottom right (the arrows red when none is left).
-        void Count(int n, float y, Vector4 color)
-        {
-            string text = $"{n}";
-            _hud.Text(text, columnX + slotSize - 2 * s - Hud.TextWidth(text, s), y + slotSize - 9 * s, s, color);
-        }
-        Count(_arrows.Quiver, ObjectY(0), _arrows.Quiver == 0 ? red : white);
-        if (objects > 1) Count(_carried.Apples, ObjectY(1), white);
+        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", barX + 2 * s, PlaceY(t) + 2 * s, s, soft);
+        _hud.Text("F", barX + 2 * s, PlaceY(lanternPlace) + 2 * s, s, _carried.LanternLit ? white : soft);
+        DrawPlaceCounts(width, height, s, white);
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
@@ -201,6 +187,13 @@ public sealed partial class Game
             _hud.TextCentered(message, width / 2f, height / 2f - (14 + 9 * (_toasts.Count - 1 - i)) * s, s, color with { W = color.W * fade });
         }
 
+        if (_bagOpen)
+        {
+            _hud.End();
+            DrawLifted(width, height, s);
+            _hud.Begin(width, height);
+            DrawCursor(s, white);
+        }
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
 
         _hud.End();
