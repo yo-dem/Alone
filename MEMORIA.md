@@ -474,6 +474,12 @@ non si ricava dal codice.
   nevicata la luce è velata (fino al 36%), nella pausa torna piena. Fatto: al sole pieno senza nevicata la neve è più scura (fino
   al 62% del suo colore), quanto il velo toglieva; di notte e mentre nevica resta com'era. Visto prima/dopo con `ALONE_SKY=clear`:
   ora si leggono rilievi, erba e ombre; il tono resta un po' caldo (luce ambrata del giorno). Da giudicare.
+  Poi, sulle impronte: **quelle del personaggio "non sembrano conseguenza dei miei passi, sembra un pattern che mi si disegna
+  sotto"** (verificato: nascevano a distanza percorsa, al centro del corpo, non dai piedi); **orme tonde per tutti**; **orme anche
+  per gli scheletri**. Fatto: personaggio e scheletri lasciano l'orma dove si posa davvero il piede del modello (quando
+  l'appoggio passa all'altro piede, mai da fermi); maialini e conigli restano a passo (i loro modelli non hanno ossa leggibili),
+  tutte tonde. Visto in uno screenshot: orme degli scheletri in fiamme che corrono sulla neve. La camminata del personaggio non
+  vista in gioco (usa lo stesso codice). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

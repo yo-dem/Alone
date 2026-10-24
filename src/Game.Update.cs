@@ -215,9 +215,8 @@ public sealed partial class Game
             _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _scene.UpdateRenderers(_player.Eye);
         if (TestPrints && !_testPrintsLaid && IntroOver) { _testPrintsLaid = true; LayTestPrints(); }
-        // Prints in the snow: a step every stride (longer the faster), a boot each side of the middle.
-        _scene.Footprints.Walk(-1, _player.Position, _catHeading, MathF.Min(0.28f + 0.06f * catMotion.Length(), 0.7f), 0.09f, Footprints.Kind.Boot, 0.3f, 0.14f,
-            _player.OnGround && !_player.Swimming && !_player.Flying && !_vitals.Dead);
+        // Prints in the snow: where a foot comes down (its middle, between ankle and toes).
+        LeavePrints(-1, _cat, CatFeet, _catHeading, PlayerPrint, catMotion.Length() > 0.3f && _player.OnGround && !_player.Swimming && !_player.Flying && !_vitals.Dead);
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateSword(dt, playing);
@@ -394,6 +393,23 @@ public sealed partial class Game
         else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
     }
 
+    private const float PlayerPrint = 0.17f, SkeletonPrint = 0.18f; // (metres across)
+
+    // A walker's two feet, from its model as last posed, to the prints (Footprints.Feet).
+    private void LeavePrints(int who, SkinnedAnimalRenderer model, Vector3 feet, float heading, float size, bool moving)
+    {
+        var terrain = _scene.TerrainField;
+        (Vector3 On, float Up) Foot(string side)
+        {
+            var at = Vector3.Lerp(model.Bone("foot." + side, feet, heading).Translation, model.Bone("toes." + side, feet, heading).Translation, 0.5f);
+            float ground = terrain.Height(at.X, at.Z);
+            return (at with { Y = ground }, at.Y - ground);
+        }
+        var (left, leftUp) = Foot("l");
+        var (right, rightUp) = Foot("r");
+        _scene.Footprints.Feet(who, left, leftUp, right, rightUp, size, Footprints.Kind.Boot, moving);
+    }
+
     // ALONE_PRINTS=1: once the opening is over, prints already laid ahead in the snow, as if walked: the
     // player's boots straight on, a pig's hooves on the right and a rabbit's paws curving on the left.
     private static readonly bool TestPrints = Environment.GetEnvironmentVariable("ALONE_PRINTS") == "1";
@@ -408,7 +424,7 @@ public sealed partial class Game
         for (float d = 0f; d < 14f; d += 0.05f)
         {
             float bend = 0.4f * MathF.Sin(d * 0.35f);
-            _scene.Footprints.Walk(-2, On(_player.Position + ahead * (1.2f + d)), _catHeading, 0.45f, 0.09f, Footprints.Kind.Boot, 0.3f, 0.14f, true);
+            _scene.Footprints.Walk(-2, On(_player.Position + ahead * (1.2f + d)), _catHeading, 0.45f, 0.09f, Footprints.Kind.Boot, PlayerPrint, PlayerPrint, true);
             _scene.Footprints.Walk(-3, On(_player.Position + ahead * (2f + d) + side * 1.4f), _catHeading, 0.5f * 0.6f, 0.17f * 0.6f, Footprints.Kind.Hoof, 0.32f * 0.6f, 0.3f * 0.6f, true);
             _scene.Footprints.Walk(-4, On(_player.Position + ahead * (2f + d) - side * (1.4f + 2f * bend * bend)), _catHeading + 0.4f * MathF.Cos(d * 0.35f), 0.7f * 0.36f, 0.2f * 0.36f, Footprints.Kind.Paw, 0.55f * 0.36f, 0.38f * 0.36f, true);
         }

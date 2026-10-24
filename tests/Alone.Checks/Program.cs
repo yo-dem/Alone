@@ -48,7 +48,7 @@ var checks = new List<(string Name, Action Run)>
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("ascia e piccone: i colpi abbattono un albero", Checks.PickaxeBreaks),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
-    ("impronte: un passo a ogni falcata, a destra e a sinistra, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
+    ("impronte: dove si posa un piede (nessuna da fermi), un passo a ogni falcata per i branchi, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
 
@@ -1573,6 +1573,24 @@ static partial class Checks
         Require(prints.All.Count == before && Footprints.Fresh(prints.All[0]) is > 0.4f and < 0.6f, $"a meta' dello svanire: {Footprints.Fresh(prints.All[0]):0.00}");
         prints.Update(Footprints.Fading);
         Require(prints.All.Count == 0, $"{prints.All.Count} impronte restano oltre la loro vita");
+        // Feet: a print where the foot coming down is, each time the lower one changes on the move;
+        // none standing (both down, or one lifted and put back in place), none for the first.
+        var feet = new Footprints { SnowyAt = _ => true };
+        Vector3 Left(float x) => new(x, 0f, -0.1f);
+        Vector3 Right(float x) => new(x + 0.3f, 0f, 0.1f);
+        for (int step = 0; step < 6; step++)
+        {
+            float x = step * 0.6f;
+            feet.Feet(7, Left(x), step % 2 == 0 ? 0f : 0.1f, Right(x), step % 2 == 0 ? 0.1f : 0f, 0.17f, Footprints.Kind.Boot, true);
+        }
+        Require(feet.All.Count == 5 && feet.All.Select((p, i) => p.Position.Z == (i % 2 == 0 ? 0.1f : -0.1f)).All(on => on),
+            $"impronte dei piedi: {feet.All.Count} su 5 appoggi, o non dove il piede si posa");
+        Require(feet.All.All(p => p.Length == 0.17f && p.Width == 0.17f), "impronte dei piedi non tonde");
+        int walked = feet.All.Count;
+        for (int k = 0; k < 20; k++) feet.Feet(7, Left(10f), k % 2 == 0 ? 0f : 0.1f, Right(10f), k % 2 == 0 ? 0.1f : 0f, 0.17f, Footprints.Kind.Boot, false);
+        for (int k = 0; k < 20; k++) feet.Feet(7, Left(10f), 0f, Right(10f), 0.005f * (k % 2), 0.17f, Footprints.Kind.Boot, true);
+        Require(feet.All.Count == walked, $"impronte da fermi: {feet.All.Count - walked}");
+
         // Never more than the most that are kept.
         for (float x = 0f; x <= 2000f; x += 0.1f) prints.Walk(3, new Vector3(x % 40f, 0f, MathF.Floor(x / 40f)), 0f, 0.5f, 0.09f, Footprints.Kind.Paw, 0.2f, 0.2f, true);
         Require(prints.All.Count <= Footprints.Most, $"{prints.All.Count} impronte, oltre {Footprints.Most}");

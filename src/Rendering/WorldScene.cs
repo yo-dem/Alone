@@ -270,11 +270,11 @@ public sealed partial class WorldScene : IDisposable
         Pigs.Update(focus, dt);
         Rabbits.Update(focus, dt);
         if (ChicksOn) Chicks.Update(focus, dt);
-        // The herds' prints: pigs' cloven hooves, rabbits' paws, sized and spaced by each one's size.
+        // The herds' prints, round, sized and spaced by each one's size.
         foreach (var p in Pigs.All)
-            Footprints.Walk(p.Id, p.Position, p.Heading, 0.5f * p.Scale, 0.17f * p.Scale, World.Footprints.Kind.Hoof, 0.32f * p.Scale, 0.3f * p.Scale, p.Hop < 0.02f);
+            Footprints.Walk(p.Id, p.Position, p.Heading, 0.5f * p.Scale, 0.17f * p.Scale, World.Footprints.Kind.Hoof, 0.3f * p.Scale, 0.3f * p.Scale, p.Hop < 0.02f);
         foreach (var p in Rabbits.All)
-            Footprints.Walk(p.Id, p.Position, p.Heading, 0.7f * p.Scale, 0.2f * p.Scale, World.Footprints.Kind.Paw, 0.55f * p.Scale, 0.38f * p.Scale, p.Hop < 0.02f);
+            Footprints.Walk(p.Id, p.Position, p.Heading, 0.7f * p.Scale, 0.2f * p.Scale, World.Footprints.Kind.Paw, 0.4f * p.Scale, 0.4f * p.Scale, p.Hop < 0.02f);
         Footprints.Update(dt);
     }
 

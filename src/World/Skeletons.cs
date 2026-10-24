@@ -124,6 +124,9 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     /// <summary>One skeleton: what it does, where it is, its wood; and counts of what happened to it, for whoever draws it.</summary>
     public sealed class Skeleton
     {
+        private static int _serial;
+        /// <summary>Which one this is (its footprints know it).</summary>
+        public int Serial { get; } = Interlocked.Increment(ref _serial);
         public required Kind Kind;
         /// <summary>Where it rose, round which it wanders, and where it goes back to sink at dawn.</summary>
         public required Vector2 Home;

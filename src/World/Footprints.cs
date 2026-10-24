@@ -4,9 +4,12 @@ namespace Alone.World;
 
 /// <summary>
 /// Footprints in the snow (24 October 2026, the user's wish: "sulla neve lasciamo delle impronte per un
-/// po'. Sia noi che gli animali"). Whoever walks (<see cref="Walk"/>: the player, the pigs, the rabbits)
-/// leaves a print every stride, one foot then the other, StrideFor its pace, Gap aside of its middle;
-/// none in the air. A print stays <see cref="Lifetime"/> seconds, fading over the last <see cref="Fading"/>;
+/// po'. Sia noi che gli animali"; then round for all, and the skeletons' too). Those with feet in their
+/// models (the player, the skeletons: <see cref="Feet"/>) leave a print where a foot comes down: when the
+/// lower foot changes, on the move, the one now lower is the one landing (prints laid by the distance
+/// walked, at the body's middle, looked like a pattern drawn under the player, not the steps). The herds
+/// (<see cref="Walk"/>: the pigs, the rabbits) leave one every stride, one side then the other; none in
+/// the air. A print stays <see cref="Lifetime"/> seconds, fading over the last <see cref="Fading"/>;
 /// past <see cref="Most"/> the oldest go first. Where snow may lie (<see cref="SnowyAt"/>: a broad guess,
 /// the snowy lands, fallen snow, the peaks) they are kept; the drawing shows them only where snow is
 /// seen (FootprintRenderer, by the shaders' own snowCover). Not saved.
@@ -25,6 +28,9 @@ public sealed class Footprints
     private readonly List<Print> _prints = new();
     private sealed class Walker { public Vector3 Last; public float Travelled; public bool Left; public float Seen; }
     private readonly Dictionary<int, Walker> _walkers = new();
+    private sealed class Pair { public int Support = -1; public float Seen; } // (Support: the lower foot, 0 left, 1 right)
+    private readonly Dictionary<int, Pair> _pairs = new();
+    private const float SupportMargin = 0.015f; // (metres one foot must be under the other to bear the weight)
     private float _time;
 
     /// <summary>Whether snow may lie at a point (the host says how: the lands, the weather, the heights).</summary>
@@ -51,9 +57,28 @@ public sealed class Footprints
         if (w.Travelled < stride) return;
         w.Travelled -= stride;
         w.Left = !w.Left;
-        if (SnowyAt?.Invoke(feet) != true) return;
-        var side = new Vector3(-MathF.Sin(heading), 0f, MathF.Cos(heading)) * (w.Left ? -gap : gap);
-        var at = feet + side;
+        Stamp(feet + new Vector3(-MathF.Sin(heading), 0f, MathF.Cos(heading)) * (w.Left ? -gap : gap), heading, length, width, kind);
+    }
+
+    /// <summary>
+    /// <paramref name="who"/>'s two feet, where they are over the ground (<paramref name="left"/>,
+    /// <paramref name="right"/>, on it) and how high above it: when the lower one changes while
+    /// <paramref name="moving"/>, a round print <paramref name="size"/> across where the new one comes down.
+    /// </summary>
+    public void Feet(int who, Vector3 left, float leftUp, Vector3 right, float rightUp, float size, Kind kind, bool moving)
+    {
+        if (!_pairs.TryGetValue(who, out var pair)) _pairs[who] = pair = new Pair();
+        pair.Seen = _time;
+        int lower = leftUp < rightUp - SupportMargin ? 0 : rightUp < leftUp - SupportMargin ? 1 : pair.Support;
+        if (lower == pair.Support) return;
+        bool first = pair.Support < 0;
+        pair.Support = lower;
+        if (!first && moving) Stamp(lower == 0 ? left : right, 0f, size, size, kind);
+    }
+
+    private void Stamp(Vector3 at, float heading, float length, float width, Kind kind)
+    {
+        if (SnowyAt?.Invoke(at) != true) return;
         if (_prints.Count >= Most) _prints.RemoveAt(0);
         _prints.Add(new Print(at, heading, length, width, kind, NormalAt?.Invoke(at.X, at.Z) ?? Vector3.UnitY, 0f));
     }
@@ -71,6 +96,8 @@ public sealed class Footprints
         if (gone > 0) _prints.RemoveRange(0, gone);
         foreach (var (who, w) in _walkers)
             if (_time - w.Seen > ForgetAfter) _walkers.Remove(who);
+        foreach (var (who, p) in _pairs)
+            if (_time - p.Seen > ForgetAfter) _pairs.Remove(who);
     }
 
     /// <summary>How plain a print still is, 1 when new to 0 at the end of its life.</summary>
@@ -80,5 +107,6 @@ public sealed class Footprints
     {
         _prints.Clear();
         _walkers.Clear();
+        _pairs.Clear();
     }
 }

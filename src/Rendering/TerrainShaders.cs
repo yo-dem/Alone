@@ -1811,8 +1811,8 @@ public static class TerrainShaders
         """;
 
     /// <summary>
-    /// A print's shape (x across, y along the foot, the toes ahead): a boot's sole and heel, a cloven
-    /// hoof, a paw with three toes; multiplied over the snow as a shadowed blue, only where snow is seen.
+    /// A print: round for all (the user's wish; a boot's sole and heel, a cloven hoof and a paw with toes
+    /// came first), deeper in the middle, multiplied over the snow as a shadowed blue, only where snow is seen.
     /// </summary>
     public const string FootprintFragment = FragmentHeader + """
         in vec2 vUv;
@@ -1822,16 +1822,10 @@ public static class TerrainShaders
         in float vUp;
         out vec4 FragColor;
 
-        float blob(vec2 p, vec2 c, vec2 r) { return 1.0 - smoothstep(0.65, 1.0, length((p - c) / r)); }
-
         void main()
         {
-            vec2 p = vUv;
-            float shape;
-            if (vKind < 0.5) shape = max(blob(p, vec2(0.0, 0.3), vec2(0.8, 0.62)), blob(p, vec2(0.0, -0.6), vec2(0.62, 0.36)));
-            else if (vKind < 1.5) shape = max(blob(p, vec2(-0.42, 0.0), vec2(0.4, 0.9)), blob(p, vec2(0.42, 0.0), vec2(0.4, 0.9)));
-            else shape = max(blob(p, vec2(0.0, -0.3), vec2(0.62, 0.62)),
-                max(blob(p, vec2(-0.5, 0.55), vec2(0.28, 0.3)), max(blob(p, vec2(0.0, 0.75), vec2(0.28, 0.28)), blob(p, vec2(0.5, 0.55), vec2(0.28, 0.3)))));
+            float r = length(vUv);
+            float shape = (1.0 - smoothstep(0.7, 1.0, r)) * (0.75 + 0.25 * (1.0 - smoothstep(0.0, 0.7, r)));
             float seen = shape * vFresh * snowCover(vWorldPos, vUp) * (1.0 - smoothstep(45.0, 70.0, length(vWorldPos - uCameraPos)));
             if (seen < 0.004) discard;
             FragColor = vec4(mix(vec3(1.0), vec3(0.42, 0.5, 0.78), seen), 1.0);

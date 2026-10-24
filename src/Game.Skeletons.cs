@@ -288,6 +288,8 @@ public sealed partial class Game
             if (s.State != Skeletons.State.Attacking) look.Model.CancelStrike();
             _skeletonLooks[s] = (look.Model, s.Hits, s.Attacks, s.Blocks, s.State);
             look.Model.Update(attack ? 0f : dt, s.Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
+            // (Their prints too, where their feet come down; not sinking or falling.)
+            LeavePrints(-1000 - s.Serial, look.Model, SkeletonFeet(s), s.Heading, SkeletonPrint, s.Speed > 0.3f && s.Sink <= 0f && s.Lift <= 0.01f);
         }
     }
 
