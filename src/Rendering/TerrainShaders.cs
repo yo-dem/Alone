@@ -1780,4 +1780,61 @@ public static class TerrainShaders
             FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * glow);
         }
         """;
+    /// <summary>The footprints (FootprintRenderer): a quad per print laid on the ground along its normal.</summary>
+    public const string FootprintVertex = """
+        #version 330 core
+        layout(location = 0) in vec3 iPos;
+        layout(location = 1) in vec4 iShape;  // heading, length, width, kind
+        layout(location = 2) in vec4 iNormal; // the ground's normal, and how fresh the print is
+        uniform mat4 uViewProj;
+        out vec2 vUv;
+        out vec3 vWorldPos;
+        out float vFresh;
+        out float vKind;
+        out float vUp;
+
+        void main()
+        {
+            vec2 c = vec2(float(gl_VertexID & 1) * 2.0 - 1.0, float(gl_VertexID >> 1) * 2.0 - 1.0);
+            vec3 n = normalize(iNormal.xyz);
+            vec3 ahead = vec3(cos(iShape.x), 0.0, sin(iShape.x));
+            ahead = normalize(ahead - n * dot(ahead, n));
+            vec3 side = cross(n, ahead);
+            vec3 p = iPos + ahead * (c.y * iShape.y * 0.5) + side * (c.x * iShape.z * 0.5) + n * 0.06;
+            vUv = c;
+            vWorldPos = p;
+            vFresh = iNormal.w;
+            vKind = iShape.w;
+            vUp = n.y;
+            gl_Position = uViewProj * vec4(p, 1.0);
+        }
+        """;
+
+    /// <summary>
+    /// A print's shape (x across, y along the foot, the toes ahead): a boot's sole and heel, a cloven
+    /// hoof, a paw with three toes; multiplied over the snow as a shadowed blue, only where snow is seen.
+    /// </summary>
+    public const string FootprintFragment = FragmentHeader + """
+        in vec2 vUv;
+        in vec3 vWorldPos;
+        in float vFresh;
+        in float vKind;
+        in float vUp;
+        out vec4 FragColor;
+
+        float blob(vec2 p, vec2 c, vec2 r) { return 1.0 - smoothstep(0.65, 1.0, length((p - c) / r)); }
+
+        void main()
+        {
+            vec2 p = vUv;
+            float shape;
+            if (vKind < 0.5) shape = max(blob(p, vec2(0.0, 0.3), vec2(0.8, 0.62)), blob(p, vec2(0.0, -0.6), vec2(0.62, 0.36)));
+            else if (vKind < 1.5) shape = max(blob(p, vec2(-0.42, 0.0), vec2(0.4, 0.9)), blob(p, vec2(0.42, 0.0), vec2(0.4, 0.9)));
+            else shape = max(blob(p, vec2(0.0, -0.3), vec2(0.62, 0.62)),
+                max(blob(p, vec2(-0.5, 0.55), vec2(0.28, 0.3)), max(blob(p, vec2(0.0, 0.75), vec2(0.28, 0.28)), blob(p, vec2(0.5, 0.55), vec2(0.28, 0.3)))));
+            float seen = shape * vFresh * snowCover(vWorldPos, vUp) * (1.0 - smoothstep(45.0, 70.0, length(vWorldPos - uCameraPos)));
+            if (seen < 0.004) discard;
+            FragColor = vec4(mix(vec3(1.0), vec3(0.42, 0.5, 0.78), seen), 1.0);
+        }
+        """;
 }

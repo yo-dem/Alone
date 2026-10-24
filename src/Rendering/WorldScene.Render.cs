@@ -230,6 +230,12 @@ public sealed partial class WorldScene
         TerrainShader.Set("uTrailSize", TrailMap.Size);
         TrailMap.Bind();
         if (On("terrain")) Terrain.Draw(viewProjection);
+        // The footprints in the snow, on the ground just drawn.
+        if (On("footprints") && Footprints.All.Count > 0)
+        {
+            SetWorldUniforms(FootprintShader, viewProjection, eye, atmosphere, time);
+            FootprintRenderer.Draw(FootprintShader, Footprints, eye);
+        }
 
         Profiler.Section("creature+blocchi");
         // Butterflies, birds and fish (fish before the water, which then refracts them).

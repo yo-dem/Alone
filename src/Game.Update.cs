@@ -214,6 +214,10 @@ public sealed partial class Game
         _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y, Player.JumpSpeed,
             _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _scene.UpdateRenderers(_player.Eye);
+        if (TestPrints && !_testPrintsLaid && IntroOver) { _testPrintsLaid = true; LayTestPrints(); }
+        // Prints in the snow: a step every stride (longer the faster), a boot each side of the middle.
+        _scene.Footprints.Walk(-1, _player.Position, _catHeading, MathF.Min(0.28f + 0.06f * catMotion.Length(), 0.7f), 0.09f, Footprints.Kind.Boot, 0.3f, 0.14f,
+            _player.OnGround && !_player.Swimming && !_player.Flying && !_vitals.Dead);
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateSword(dt, playing);
@@ -388,5 +392,25 @@ public sealed partial class Game
         if (_hands.EatProgress is not null || _vitals.Dead) return;
         if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
         else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
+    }
+
+    // ALONE_PRINTS=1: once the opening is over, prints already laid ahead in the snow, as if walked: the
+    // player's boots straight on, a pig's hooves on the right and a rabbit's paws curving on the left.
+    private static readonly bool TestPrints = Environment.GetEnvironmentVariable("ALONE_PRINTS") == "1";
+    private bool _testPrintsLaid;
+
+    private void LayTestPrints()
+    {
+        var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
+        var side = new Vector3(-ahead.Z, 0f, ahead.X);
+        var terrain = _scene.TerrainField;
+        Vector3 On(Vector3 p) => p with { Y = terrain.Height(p.X, p.Z) };
+        for (float d = 0f; d < 14f; d += 0.05f)
+        {
+            float bend = 0.4f * MathF.Sin(d * 0.35f);
+            _scene.Footprints.Walk(-2, On(_player.Position + ahead * (1.2f + d)), _catHeading, 0.45f, 0.09f, Footprints.Kind.Boot, 0.3f, 0.14f, true);
+            _scene.Footprints.Walk(-3, On(_player.Position + ahead * (2f + d) + side * 1.4f), _catHeading, 0.5f * 0.6f, 0.17f * 0.6f, Footprints.Kind.Hoof, 0.32f * 0.6f, 0.3f * 0.6f, true);
+            _scene.Footprints.Walk(-4, On(_player.Position + ahead * (2f + d) - side * (1.4f + 2f * bend * bend)), _catHeading + 0.4f * MathF.Cos(d * 0.35f), 0.7f * 0.36f, 0.2f * 0.36f, Footprints.Kind.Paw, 0.55f * 0.36f, 0.38f * 0.36f, true);
+        }
     }
 }

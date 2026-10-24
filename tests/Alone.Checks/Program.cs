@@ -48,6 +48,7 @@ var checks = new List<(string Name, Action Run)>
     ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("ascia e piccone: i colpi abbattono un albero", Checks.PickaxeBreaks),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
+    ("impronte: un passo a ogni falcata, a destra e a sinistra, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
 };
 
@@ -1552,6 +1553,29 @@ static partial class Checks
             Require(watch.Elapsed.TotalSeconds < 120, "gli alberi non finiscono di generarsi");
         } while (!trees.Ready);
         return trees;
+    }
+
+    public static void FootprintsInTheSnow()
+    {
+        var prints = new Footprints { SnowyAt = p => p.X < 50f };
+        // Ten metres on the snow at 0.5 m a stride: about twenty prints, left and right in turn.
+        for (float x = 0f; x <= 10f; x += 0.05f) prints.Walk(1, new Vector3(x, 0f, 0f), 0f, 0.5f, 0.09f, Footprints.Kind.Boot, 0.3f, 0.14f, true);
+        Require(prints.All.Count is >= 19 and <= 21, $"{prints.All.Count} impronte in 10 m a 0,5 m per passo");
+        Require(prints.All.Zip(prints.All.Skip(1)).All(pair => MathF.Sign(pair.First.Position.Z) == -MathF.Sign(pair.Second.Position.Z) && MathF.Abs(pair.First.Position.Z) > 0.08f),
+            "le impronte non si alternano a destra e a sinistra");
+        int before = prints.All.Count;
+        // Off the snow, and in the air, none.
+        for (float x = 50f; x <= 60f; x += 0.05f) prints.Walk(1, new Vector3(x, 0f, 0f), 0f, 0.5f, 0.09f, Footprints.Kind.Boot, 0.3f, 0.14f, true);
+        for (float x = 0f; x <= 10f; x += 0.05f) prints.Walk(2, new Vector3(x, 0f, 5f), 0f, 0.5f, 0.09f, Footprints.Kind.Hoof, 0.2f, 0.2f, false);
+        Require(prints.All.Count == before, $"impronte fuori dalla neve o in aria: {prints.All.Count - before}");
+        // They stay a while, fade at the end, and are gone after their life.
+        prints.Update(Footprints.Lifetime - Footprints.Fading / 2f);
+        Require(prints.All.Count == before && Footprints.Fresh(prints.All[0]) is > 0.4f and < 0.6f, $"a meta' dello svanire: {Footprints.Fresh(prints.All[0]):0.00}");
+        prints.Update(Footprints.Fading);
+        Require(prints.All.Count == 0, $"{prints.All.Count} impronte restano oltre la loro vita");
+        // Never more than the most kept.
+        for (float x = 0f; x <= 2000f; x += 0.1f) prints.Walk(3, new Vector3(x % 40f, 0f, MathF.Floor(x / 40f)), 0f, 0.5f, 0.09f, Footprints.Kind.Paw, 0.2f, 0.2f, true);
+        Require(prints.All.Count <= Footprints.Most, $"{prints.All.Count} impronte, oltre {Footprints.Most}");
     }
 
     // Dry, gentle ground near the origin, clear of spires and well above the water.

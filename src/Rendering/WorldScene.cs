@@ -38,6 +38,7 @@ public sealed partial class WorldScene : IDisposable
     public Shader CreatureShader { get; }
     public Shader ChickenShader { get; }
     public Shader WaterShader { get; }
+    public Shader FootprintShader { get; }
     public BlockAtlas BlockAtlas { get; }
     public GroundHayTexture GroundHay { get; }
     public SkyRenderer Sky { get; }
@@ -45,6 +46,9 @@ public sealed partial class WorldScene : IDisposable
     public ShadowMap ShadowMap { get; }
     public CloudNoise CloudNoise { get; }
     public MoteRenderer Motes { get; }
+    public FootprintRenderer FootprintRenderer { get; }
+    /// <summary>The prints left in the snow (the player's by the host, the herds' here).</summary>
+    public Footprints Footprints { get; } = new();
     public RainRenderer Rain { get; }
     public SnowRenderer Snow { get; }
     public PostProcess Post { get; }
@@ -118,6 +122,8 @@ public sealed partial class WorldScene : IDisposable
         ChickModel = new KenneyPetRenderer(gl, pets, "animal-chick.glb");
         CloudNoise = new CloudNoise(gl);
         Motes = new MoteRenderer(gl);
+        FootprintShader = new Shader(gl, TerrainShaders.FootprintVertex, TerrainShaders.FootprintFragment);
+        FootprintRenderer = new FootprintRenderer(gl);
         Rain = new RainRenderer(gl);
         Snow = new SnowRenderer(gl);
         Post = new PostProcess(gl);
@@ -176,6 +182,11 @@ public sealed partial class WorldScene : IDisposable
         Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn };
         Shootable = [Pigs, Rabbits];
         Walkers = new Walkers(Ground, Blocks);
+        // Prints are kept where snow may lie: the snowy lands, fallen snow, the peaks (from a little
+        // under the shader's SnowLine, whose edge is ragged); the drawing shows them where it is seen.
+        Footprints.Clear();
+        Footprints.SnowyAt = p => GroundMaterials.Snow(p.X, p.Z) > 0.25f || Weather.SnowCover > 0.05f || p.Y > PeaksSnowFrom;
+        Footprints.NormalAt = (x, z) => TerrainField.Normal(x, z, 0.5f);
 
         // Not a blade of grass on the path (the user's choice); from its edge the meadow starts as
         // short blades and rises to its full height a few metres out.
@@ -258,7 +269,16 @@ public sealed partial class WorldScene : IDisposable
         Pigs.Update(focus, dt);
         Rabbits.Update(focus, dt);
         if (ChicksOn) Chicks.Update(focus, dt);
+        // The herds' prints: pigs' cloven hooves, rabbits' paws, sized and spaced by each one's size.
+        foreach (var p in Pigs.All)
+            Footprints.Walk(p.Id, p.Position, p.Heading, 0.5f * p.Scale, 0.17f * p.Scale, World.Footprints.Kind.Hoof, 0.32f * p.Scale, 0.3f * p.Scale, p.Hop < 0.02f);
+        foreach (var p in Rabbits.All)
+            Footprints.Walk(p.Id, p.Position, p.Heading, 0.7f * p.Scale, 0.2f * p.Scale, World.Footprints.Kind.Paw, 0.55f * p.Scale, 0.38f * p.Scale, p.Hop < 0.02f);
+        Footprints.Update(dt);
     }
+
+    // (The shader's SnowLine, 150 m, less its ragged edge and a margin.)
+    private const float PeaksSnowFrom = 120f;
 
     /// <summary>Drops what was built from the seed (GL buffers and workers), before building another world or closing.</summary>
     private void DisposeWorld()
@@ -287,6 +307,8 @@ public sealed partial class WorldScene : IDisposable
         Snow.Dispose();
         Post.Dispose();
         WaterShader.Dispose();
+        FootprintShader.Dispose();
+        FootprintRenderer.Dispose();
         CreatureShader.Dispose();
         ChickenShader.Dispose();
         ChickenRenderer.Dispose();

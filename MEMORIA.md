@@ -465,6 +465,11 @@ non si ricava dal codice.
   bordo irregolare, non sulle pareti ripide; niente laghi fra le montagne. La cima innevata più vicina è a circa 1,25 km dalla
   partenza (al limite della distanza visibile del terreno, 1300 m). Prima versione scartata da me: colline erbose con un velo
   bianco. Corretto anche un vecchio gradino fino a 2,5 m sulle coste delle isole. Visto in uno screenshot da 700 m. Da giudicare.
+  Poi: **"sulla neve lasciamo delle impronte per un po'. Sia noi che gli animali"**. Fatto (numeri miei): stivali del
+  personaggio, zoccoli dei maialini, zampe dei conigli, alternate destra e sinistra a ogni passo, solo dove si vede neve
+  (terre innevate, neve caduta, cime); restano 90 s, svanendo negli ultimi 30; azzurro d'ombra sulla neve. Vista in uno
+  screenshot una traccia di prova (`ALONE_PRINTS=1`): si leggono, l'erba innevata ne copre una parte. Scheletri esclusi
+  (non chiesti). Camminata vera non vista in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
