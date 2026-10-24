@@ -169,7 +169,8 @@ public sealed partial class Game
         // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
         // against the trunk, which used to leave the character askew to it.
-        bool swinging = _cat.StrikeProgress >= 0f && !Stowing;
+        if (_cat.StrikeProgress < 0f) _stowGesture = false;
+        bool swinging = _cat.StrikeProgress >= 0f && !Stowing && !_stowGesture;
         // (Or the block ahead: not one under the feet or over the head, which the character faces already.)
         // (With the sword, a skeleton near comes first.)
         Vector3? trunk = swinging && _carried.Held != Weapon.Sword && Interaction.Breaks(_carried.Held) ? _hands.AimedTree(HandsNow(playing))
@@ -226,6 +227,7 @@ public sealed partial class Game
         {
             _stowSince = _time;
             _cat.Strike(StowGesture, through: true);
+            _stowGesture = true;
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
         // (Under the surface the pace counts the way down and up too: a dive is swum, not trodden.)
@@ -262,7 +264,7 @@ public sealed partial class Game
         if (striking && _carried.Held != Weapon.Sword) Strike();
         float strike = _cat.StrikeProgress;
         float lands = ThroughEyes ? MineLandsAt : ToolLandsAt;
-        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
+        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && !_stowGesture && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, 1f / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;

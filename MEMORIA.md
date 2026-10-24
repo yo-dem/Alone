@@ -409,6 +409,9 @@ non si ricava dal codice.
   corda passa all'esterno del braccio. Corsa non vista. Da giudicare.
   Poi: **ancora più in avanti, QUASI orizzontale**. Fatto: punta inclinata di 5°; visto da dietro a destra, corda sempre
   all'esterno del braccio. Corsa non vista. Da giudicare.
+  Poi: **passando da piccone ad ascia o da spada a piccone il personaggio fa una piccola rotazione**. Causa: il gesto di
+  riporre l'attrezzo finisce un fotogramma dopo il cambio, e in quel fotogramma con piccone, ascia o arco veniva preso per
+  un colpo, che gira il personaggio verso la visuale o l'albero vicino. Corretto; non visto in gioco (serve cambiare attrezzo). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

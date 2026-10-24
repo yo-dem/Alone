@@ -189,6 +189,9 @@ public sealed partial class Game : IDisposable
     private static readonly SkinnedAnimalRenderer.Blow[] StowGesture = [new("Throw", 0f, StowReach, StowSeconds / 2f), new("Throw", StowReach, 0f, StowSeconds / 2f)];
     private const float StowReach = 0.55f; // (when in the clip the hand is farthest behind)
     private Hand _shown; // (what the right hand shows: it follows the choice half-way through the gesture)
+    // (The strike under way is that gesture: begun after the character's update, it outlasts Stowing by a
+    // frame, which was taken for a blow and turned the character to the view or a tree, the user saw.)
+    private bool _stowGesture;
 
     /// <summary>What is in the right hand: a tool, or nothing.</summary>
     private readonly record struct Hand(Weapon? Tool);
