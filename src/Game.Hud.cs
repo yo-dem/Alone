@@ -61,12 +61,6 @@ public sealed partial class Game
     // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
     private const float HealthHopSeconds = 0.55f;
     private const float IconSpin = 0.5f; // (radians a second: the tools turning in their boxes, a full turn in about 13 s)
-    // The column of the tools shows only when what is held or the lantern changes (24 October 2026:
-    // "non si tratta di inventario", the tool is seen in the hand): ToolsShown seconds, then it slides
-    // out past the left edge in ToolsHide (the turning models cannot fade: they slide, the boxes fade too).
-    private const float ToolsShown = 1.6f, ToolsHide = 0.4f;
-    private double _toolsSeenAt = double.MinValue;
-    private (int Held, bool Lit, int Owned) _toolsWere = (int.MinValue, false, 0);
     private float _healthShown = -1f;
     private double _healthHopAt = double.NegativeInfinity;
 
@@ -112,9 +106,6 @@ public sealed partial class Game
             _hud.Rect(cx - thick / 2f - 1, cy - arm - 1, thick + 2, 2 * arm + 2, shade);
             _hud.Rect(cx - arm, cy - thick / 2f, 2 * arm, thick, cross);
             _hud.Rect(cx - thick / 2f, cy - arm, thick, 2 * arm, cross);
-            // With the bow, the arrows left in the quiver by the cross, below to its right (red when none is left).
-            if (_carried.Held == Weapon.Bow)
-                _hud.Text($"{_arrows.Quiver}", cx + arm + 3 * s, cy + 3 * s, s, _arrows.Quiver == 0 ? red : soft);
         }
 
         DrawSkeletonBars(width, height, s);
@@ -153,49 +144,52 @@ public sealed partial class Game
             }
         }
 
-        // The column on the left edge, as before (the user's wish, 15 October 2026, after a day
-        // with a row at the bottom): the tools, each with its key (1, 2, 3), and after a parting the
-        // lantern (F), lit when it is in the left hand; what is held is framed in pink. Each turns
-        // slowly in its box (IconSpin radians a second, each a little ahead of the one before).
-        // Shown only for a while after a change (ToolsShown), then slid out.
-        var toolsNow = (_carried.HeldIndex, _carried.LanternLit, _carried.Owned.Count);
-        if (toolsNow != _toolsWere) (_toolsWere, _toolsSeenAt) = (toolsNow, _time);
-        float hide = (float)Math.Clamp((_time - _toolsSeenAt - ToolsShown) / ToolsHide, 0, 1);
-        hide = hide * hide * (3f - 2f * hide);
+        // The tools in a row at the top left, always shown, as the health apple at the top right (the
+        // user's wish, 24 October 2026; a column on the left before, then for a while shown only after
+        // a change): each with its key (1 to 4), after a parting the lantern (F), lit when it is in the
+        // left hand; what is held is framed in pink. Each turns slowly in its box (IconSpin radians a
+        // second, each a little ahead of the one before). Below, a column on the left of what is
+        // collected, with how many: the arrows, and the apples once there are any (framed when one is
+        // in the hand).
         int tools = _carried.Tools.Count, places = tools + 1, lanternPlace = tools;
         int slotSize = (int)(26 * s), gap = (int)MathF.Max(1, 4 * s), part = (int)(8 * s);
-        float shown = 1f - hide;
-        float barX = 10 * s - hide * (slotSize + 12 * s), barY = (height - (places * slotSize + (places - 1) * gap + part)) / 2f;
-        float PlaceY(int p) => barY + p * (slotSize + gap) + (p >= lanternPlace ? part : 0);
+        float rowX = 10 * s, rowY = 8 * s;
+        float PlaceX(int p) => rowX + p * (slotSize + gap) + (p >= lanternPlace ? part : 0);
         float Spin(int p) => (float)_time * IconSpin + p * 0.9f;
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
-        for (int p = 0; p < places; p++)
+        void Box(float x, float y, bool chosen)
         {
-            bool chosen = p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit;
-            if (shown <= 0f) break;
-            _hud.Rect(barX, PlaceY(p), slotSize, slotSize, (chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f)) * new Vector4(1f, 1f, 1f, shown));
-            _hud.Frame(barX, PlaceY(p), slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), (chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f)) * new Vector4(1f, 1f, 1f, shown));
+            _hud.Rect(x, y, slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+            _hud.Frame(x, y, slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         }
+        for (int p = 0; p < places; p++) Box(PlaceX(p), rowY, p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit);
+        int objects = _carried.Apples > 0 ? 2 : 1;
+        float columnX = 10 * s, columnY = rowY + slotSize + 3 * part;
+        float ObjectY(int o) => columnY + o * (slotSize + gap);
+        Box(columnX, ObjectY(0), false);
+        if (objects > 1) Box(columnX, ObjectY(1), _carried.HoldsApple);
         _hud.End();
         _icons.Begin(width, height);
-        for (int t = 0; t < tools && shown > 0f; t++)
+        for (int t = 0; t < tools; t++)
             if (ToolModel(_carried.Tools[t]) is { } model)
-                _icons.Draw(model, barX + slotSize / 2f, PlaceY(t) + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(t));
-        if (_carried.Owned.Contains(Weapon.Lantern) && shown > 0f)
-            _icons.Draw(_lantern, barX + slotSize / 2f, PlaceY(lanternPlace) + slotSize / 2f, slotSize * 0.72f, 0f, Spin(lanternPlace));
+                _icons.Draw(model, PlaceX(t) + slotSize / 2f, rowY + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(t));
+        if (_carried.Owned.Contains(Weapon.Lantern))
+            _icons.Draw(_lantern, PlaceX(lanternPlace) + slotSize / 2f, rowY + slotSize / 2f, slotSize * 0.72f, 0f, Spin(lanternPlace));
+        _icons.Draw(_arrowModel, columnX + slotSize / 2f, ObjectY(0) + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(places));
+        if (objects > 1) _icons.Draw(Resource.Fruit, 1, columnX + slotSize / 2f, ObjectY(1) + slotSize / 2f, slotSize * 0.5f, Spin(places + 1));
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        var toolsFade = new Vector4(1f, 1f, 1f, shown);
-        for (int t = 0; t < tools && shown > 0f; t++) _hud.Text($"{t + 1}", barX + 2 * s, PlaceY(t) + 2 * s, s, soft * toolsFade);
-        if (shown > 0f) _hud.Text("F", barX + 2 * s, PlaceY(lanternPlace) + 2 * s, s, (_carried.LanternLit ? white : soft) * toolsFade);
-        // The arrows in the quiver, at the bow's box's bottom right (red when none is left), while the column shows.
-        for (int t = 0; t < tools && shown > 0f; t++)
-            if (_carried.Tools[t] == Weapon.Bow)
-            {
-                string quiver = $"{_arrows.Quiver}";
-                _hud.Text(quiver, barX + slotSize - 2 * s - Hud.TextWidth(quiver, s), PlaceY(t) + slotSize - 9 * s, s, (_arrows.Quiver == 0 ? red : white) * toolsFade);
-            }
+        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", PlaceX(t) + 2 * s, rowY + 2 * s, s, soft);
+        _hud.Text("F", PlaceX(lanternPlace) + 2 * s, rowY + 2 * s, s, _carried.LanternLit ? white : soft);
+        // How many of each, at the box's bottom right (the arrows red when none is left).
+        void Count(int n, float y, Vector4 color)
+        {
+            string text = $"{n}";
+            _hud.Text(text, columnX + slotSize - 2 * s - Hud.TextWidth(text, s), y + slotSize - 9 * s, s, color);
+        }
+        Count(_arrows.Quiver, ObjectY(0), _arrows.Quiver == 0 ? red : white);
+        if (objects > 1) Count(_carried.Apples, ObjectY(1), white);
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);

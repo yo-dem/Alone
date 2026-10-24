@@ -426,6 +426,13 @@ non si ricava dal codice.
   animali cacciati): **le mele si raccolgono passandoci sopra**, dalla sacca si mettono nello **slot "in mano"** come
   pila e **si mangiano col sinistro**; la mano si ricarica solo finché la pila in mano ha altre mele (alla Minecraft).
   Fatta la prima parte (vista in uno screenshot); la sacca è il passo successivo.
+  Giudizio: **"non mi piace il numero sul mirino"** (non riproporlo); **gli attrezzi sempre visibili in alto** (fila in
+  alto a sinistra coi 4 attrezzi e la lanterna, riquadro su quello in uso; supera la fila che sparisce), **la mela della
+  salute a destra come prima**, **a sinistra la colonna degli oggetti, sempre visibile** (per ora solo le 10 frecce),
+  **passando su una mela finisce lì e la si mangia selezionandola (in mano) col sinistro**; selezione con la rotellina,
+  dopo gli attrezzi (sue risposte). Il TAB per ora non serve. Fatto: tasto E tolto (scelta mia: la raccolta lo
+  sostituisce); la mela in mano si vede nella mano destra. Visto il HUD in uno screenshot; raccolta e mangiare solo nelle
+  verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

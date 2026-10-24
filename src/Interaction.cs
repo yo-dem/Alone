@@ -18,7 +18,9 @@ public readonly record struct Hands(Vector3 Feet, bool Active, double Time, Vect
 /// the ground (it is in the hand from <see cref="TakenAt"/> of the way) and three bites over
 /// <see cref="EatSeconds"/> finish it and restore health. Walking off past <see cref="LeaveReach"/>
 /// (or the menu, or dying) leaves the fruit whole again and gives nothing. At full health the
-/// fruit is refused (<see cref="BalkedAt"/>) and stays where it is.
+/// fruit is refused (<see cref="BalkedAt"/>) and stays where it is. Since 24 October 2026 the fruit
+/// is gathered by walking over it and eaten from the hand (<see cref="EatHeld"/>): the same bites,
+/// from <see cref="TakeShare"/> of the way (it is in the hand already, nothing to bend down for).
 /// Breaking: each blow that lands (<see cref="Blow"/>) of the axe, the pickaxe or the sword on a tree or a block
 /// within <see cref="StrikeReach"/> throws chips, and after a few blows the thing bursts into
 /// chips and is gone (nothing is gathered since the inventory went, 15 October 2026). Each thing has its tool
@@ -212,10 +214,13 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
 
     private Hands _hands;
     private GroundFruit? _eating;
+    private Action? _eatingHeld; // (the apple in the hand being eaten: what to do once it is)
     private double _eatingSince;
     private int _bitten;
     private bool _changed;
-    public float? EatProgress => _eating is null ? null : Math.Clamp((float)(_hands.Time - _eatingSince) / EatSeconds, 0f, 1f);
+    public float? EatProgress => _eating is null && _eatingHeld is null ? null : Math.Clamp((float)(_hands.Time - _eatingSince) / EatSeconds, 0f, 1f);
+    /// <summary>The bites taken out of the fruit being eaten.</summary>
+    public int Bitten => _bitten;
     /// <summary>Where the fruit being eaten lies (the cat turns to it).</summary>
     public Vector3? EatingAt => _eating?.At;
     public double AteAt { get; private set; } = double.NegativeInfinity;
@@ -231,6 +236,21 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     public void Update(in Hands hands)
     {
         _hands = hands;
+        if (_eatingHeld is { } eaten)
+        {
+            // From the hand: left off (the menu, dying), it is whole again, still in the hand.
+            if (!hands.Active || !vitals.CanEat) { (_eatingHeld, _bitten) = (null, 0); return; }
+            float through = EatProgress!.Value;
+            for (; _bitten < Bites && through >= BiteAt(_bitten); _bitten++)
+                debris.Crumbs(hands.Mouth, 0.09f, 14, FruitChip, FruitFlesh);
+            if (through < 1f) return;
+            (_eatingHeld, _bitten) = (null, 0);
+            if (!vitals.Eat()) return;
+            eaten();
+            AteAt = hands.Time;
+            _changed = true;
+            return;
+        }
         if (_eating is not { } fruit) return;
         float dx = fruit.At.X - hands.Feet.X, dz = fruit.At.Z - hands.Feet.Z;
         if (!hands.Active || !vitals.CanEat || dx * dx + dz * dz > LeaveReach * LeaveReach)
@@ -250,6 +270,18 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         if (!vitals.Eat()) return;
         AteAt = hands.Time;
         _changed = true;
+    }
+
+    /// <summary>
+    /// The left button with an apple in the hand: it is eaten (<paramref name="eaten"/> once it is), or
+    /// refused at full health.
+    /// </summary>
+    public void EatHeld(in Hands hands, Action eaten)
+    {
+        _hands = hands;
+        if (!hands.Active || _eating is not null || _eatingHeld is not null) return;
+        if (!vitals.CanEat) { BalkedAt = hands.Time; return; }
+        (_eatingHeld, _eatingSince, _bitten) = (eaten, hands.Time - TakeShare * EatSeconds, 0);
     }
 
     /// <summary>The key to interact (E): the fruit within reach is taken in the hand and eaten.</summary>

@@ -11,6 +11,8 @@ public sealed class CarriedSave
     public int Held { get; set; } = -1;
     /// <summary>Whether the lantern is in the left hand.</summary>
     public bool Lantern { get; set; }
+    /// <summary>The apples gathered (in the objects' column).</summary>
+    public int Apples { get; set; }
 }
 
 /// <summary>
@@ -19,7 +21,10 @@ public sealed class CarriedSave
 /// then the empty hand; the wheel goes through them in turn, the number keys take the tools. The
 /// lantern is not among them: it is taken in the left hand and put away again
 /// (<see cref="ToggleLantern"/>), whatever the right hand holds. (Until 15 October 2026 the
-/// inventory's slots came after the tools: a material held was a block to set.)
+/// inventory's slots came after the tools: a material held was a block to set.) Since 24 October 2026
+/// the apples walked over are gathered (<see cref="Apples"/>, in the objects' column with the arrows);
+/// after the tools the wheel goes to them, and held (<see cref="HoldsApple"/>) one is eaten with the
+/// left button: the hand holds the next while any is left, as a stack in a hand in Minecraft.
 /// </summary>
 public sealed class Carried
 {
@@ -37,6 +42,22 @@ public sealed class Carried
     public Weapon? Held => _held >= 0 && _held < _tools.Count ? _tools[_held] : null;
     /// <summary>Whether the lantern is in the left hand.</summary>
     public bool LanternLit { get; private set; }
+    /// <summary>The apples gathered.</summary>
+    public int Apples { get; private set; }
+    /// <summary>The place of the apples among those the wheel goes through (after the tools).</summary>
+    public int ApplePlace => _tools.Count;
+    /// <summary>Whether the hand holds an apple.</summary>
+    public bool HoldsApple => _held == ApplePlace && Apples > 0;
+
+    /// <summary>An apple walked over: into the column.</summary>
+    public void Gather() => Apples++;
+
+    /// <summary>The apple in the hand eaten: the next in the hand if any is left, else the hand is empty.</summary>
+    public void AteApple()
+    {
+        if (Apples > 0) Apples--;
+        if (Apples == 0 && _held == ApplePlace) _held = -1;
+    }
 
     /// <summary>A weapon found: owned from now on (once).</summary>
     public bool Add(Weapon weapon)
@@ -59,12 +80,14 @@ public sealed class Carried
         if (_owned.Contains(Weapon.Lantern)) LanternLit = !LanternLit;
     }
 
-    /// <summary>One step of the wheel: the next place (or the one before) among the tools and the empty hand.</summary>
+    /// <summary>One step of the wheel: the next place (or the one before) among the tools, the apples (when there are any) and the empty hand.</summary>
     public void Scroll(int step)
     {
-        int count = _tools.Count + 1, at = _held < 0 || _held >= _tools.Count ? _tools.Count : _held;
-        at = ((at + step) % count + count) % count;
-        _held = at == _tools.Count ? -1 : at;
+        // (Places: the tools, the apples, the empty hand last.)
+        int count = _tools.Count + 2, empty = _tools.Count + 1, at = _held < 0 || _held > ApplePlace ? empty : _held;
+        do at = ((at + step) % count + count) % count;
+        while (at == ApplePlace && Apples == 0);
+        _held = at == empty ? -1 : at;
     }
 
     /// <summary>A number key: the tool at that place (none past the last: nothing changes).</summary>
@@ -79,7 +102,7 @@ public sealed class Carried
     /// <summary>The hand emptied (into the water).</summary>
     public void Empty() => _held = -1;
 
-    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit };
+    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit, Apples = Apples };
 
     /// <summary>
     /// A save without this (or with nothing owned) is a fresh start: the sword, in the hand. What a
@@ -90,7 +113,8 @@ public sealed class Carried
         _owned.Clear();
         _owned.AddRange(save is { Owned.Count: > 0 } ? save.Owned.Union(Start) : Start);
         Sorted();
-        _held = save is { Owned.Count: > 0 } ? (save.Held >= 0 && save.Held < _tools.Count ? save.Held : -1) : 0;
+        Apples = Math.Max(0, save?.Apples ?? 0);
+        _held = save is { Owned.Count: > 0 } ? (save.Held >= 0 && save.Held < _tools.Count || save.Held == ApplePlace && Apples > 0 ? save.Held : -1) : 0;
         LanternLit = save?.Lantern ?? false;
     }
 }

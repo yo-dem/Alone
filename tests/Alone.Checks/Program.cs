@@ -39,7 +39,7 @@ var checks = new List<(string Name, Action Run)>
     ("carica nel combattimento: pressione, impatto potente, caduta, rialzata e inseguimento", Checks.ChargedCombatSequence),
     ("scheletri: sorgono attorno di notte, si accorgono solo vicini e di fronte, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
-    ("attrezzi: una colonna sola, attrezzi e caselle, la lanterna nella mano sinistra", Checks.CarriedWeapons),
+    ("attrezzi: spada, piccone, ascia, arco e mano vuota, le mele raccolte in mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
@@ -527,6 +527,23 @@ static partial class Checks
         Require(again.Held == Weapon.Sword && !again.LanternLit, "un salvataggio senza armi non riparte dalla spada");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
         Require(again.Held == Weapon.Sword, "un salvataggio vecchio non riparte dalla spada");
+        // Apples gathered: the wheel goes to them after the bow (none: past them), one eaten leaves the
+        // next in the hand, the last leaves it empty; they are saved.
+        var apples = new Carried();
+        apples.Hold(3);
+        apples.Scroll(1);
+        Require(apples.HeldIndex == -1 && !apples.HoldsApple, "senza mele la rotellina si ferma sulle mele");
+        apples.Gather(); apples.Gather();
+        apples.Hold(3);
+        apples.Scroll(1);
+        Require(apples.HoldsApple && apples.Held is null, "la rotellina non passa dall'arco alle mele");
+        var kept = new Carried();
+        kept.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(apples.Save())));
+        Require(kept.HoldsApple && kept.Apples == 2, "le mele raccolte o quella in mano non si salvano");
+        apples.AteApple();
+        Require(apples.HoldsApple && apples.Apples == 1, "mangiata una mela, l'altra non resta in mano");
+        apples.AteApple();
+        Require(apples.HeldIndex == -1 && apples.Apples == 0, "mangiata l'ultima, la mano non si svuota");
     }
 
     public static void VillageTest()

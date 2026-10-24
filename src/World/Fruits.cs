@@ -82,6 +82,9 @@ public sealed class Fruits
     /// <param name="held">Where the hand holds it (null: still where it lay).</param>
     public void Bite(GroundFruit? fruit, int bites, Vector3? held) => _bitten = fruit is { } f ? (f.At, bites, held) : null;
 
+    /// <summary>The apple in the hand, if any: where, and how many bites it has lost (drawn with the fruit).</summary>
+    public (Vector3 At, int Bites)? Held { get; set; }
+
     /// <summary>The fruit is gone, until it regrows.</summary>
     public void Eat(GroundFruit fruit)
     {
@@ -114,6 +117,8 @@ public sealed class Fruits
                     if (OnGround(tree, i, now)) _shown.Add((GroundSpot(tree, i, terrain), tree.Yaw + i * 1.3f));
         }
         int model = Debris.ModelOf(Resource.Fruit);
+        if (Held is { } held)
+            into.Add(new DebrisCube(model, held.At, Quaternion.Identity, HeldSize * (1f - 0.27f * held.Bites), Vector3.One));
         foreach (var (position, turn) in _shown)
         {
             if (_bitten is { } bitten && Vector3.DistanceSquared(position, bitten.At) < 1e-4f)

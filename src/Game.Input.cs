@@ -69,11 +69,6 @@ public sealed partial class Game
             case Key.S when Ctrl:
                 _shots.Wanted = true;
                 break;
-            case Key.E: // interact with what is within reach (a fruit: taken and eaten)
-                if (!_mouseCaptured || !IntroOver || _vitals.Dead) break;
-                _hands.Interact(HandsNow(playing: true));
-                if (_hands.TakeChanged()) _dirty = true;
-                break;
             case Key.F: // the lantern taken in the left hand, or put away
                 if (!_mouseCaptured || _vitals.Dead) break;
                 _carried.ToggleLantern();
@@ -124,6 +119,9 @@ public sealed partial class Game
             _swordSwing.Reset(held: true);
             return;
         }
+        // (An apple in the hand: eaten, the next in the hand if any is left.)
+        if (button == MouseButton.Left && _carried.HoldsApple && !_vitals.Dead && !Stowing)
+            _hands.EatHeld(HandsNow(playing: true), () => { _carried.AteApple(); _dirty = true; });
         if (button == MouseButton.Left && _carried.Held == Weapon.Sword && _swordSwing.AcceptsPress && !Stowing
             && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
     }

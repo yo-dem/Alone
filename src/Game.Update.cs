@@ -278,6 +278,14 @@ public sealed partial class Game
         _strikeWas = strike;
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;
+        // An apple walked over goes into the objects' column (24 October 2026: gathered, then eaten from the hand).
+        if (playing && !_vitals.Dead && !_player.Flying && _fruits.Nearest(_treeField, _scene.TerrainField, _player.Position, AppleGatherReach, out var apple))
+        {
+            _fruits.Eat(apple);
+            _carried.Gather();
+            _dirty = true;
+        }
+        _fruits.Held = _carried.HoldsApple && !_vitals.Dead && _cat.HasArm ? (_cat.Bone("handslot.r", CatFeet, _catHeading).Translation, _hands.Bitten) : null;
         // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
         {
@@ -371,6 +379,8 @@ public sealed partial class Game
     /// <summary>
     /// Repeated axe/pickaxe blows while held, unless busy with food. Sword clicks use UpdateSword.
     /// </summary>
+    private const float AppleGatherReach = 0.9f; // (metres from the feet: walked over)
+
     private void Strike()
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
