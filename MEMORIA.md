@@ -389,6 +389,11 @@ non si ricava dal codice.
   Giudizio: **"bene ottimo"** (spada approvata). Poi: **"Non riesco mai a trovare uno scheletro. Aumentiamo la probabilità
   che questi si palesino del 50%"**. Fatto: di notte gruppi una volta e mezza più frequenti (uno ogni 40-100 s invece di
   60-150, il primo entro 6-40 s); tetto invariato (7, 5 entro 50 m). Da giudicare.
+  Poi: **distanza "di poco" più vicina, fra 40 e 110 m** (era 50-120) e, portando il tempo indietro con R, **a notte fatta
+  non vedeva scheletri per minuti: "va resa un po' più dinamica"**. Fatto (numeri miei): il primo gruppo arriva 2-6 s dopo
+  il calar della notte (anche con R; prima 6-40 s), e quando nessuno è entro 110 m l'attesa del gruppo seguente corre tre
+  volte più in fretta; tetto invariato. Simulato: fermo, 11 gruppi a notte; correndo i sentieri, 14 incontrati (erano 6).
+  Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

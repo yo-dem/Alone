@@ -676,13 +676,13 @@ static partial class Checks
             paths.TrailsNear(q, Skeletons.MarchFar, trailsNear);
             if (trailsNear.Any(t => t.Points.Any(p => Vector2.Distance(p, q) < Skeletons.MarchFar))) covered++;
         }
-        // In the game a round now and then: over a whole night (15 minutes) several packs, the first within a minute.
+        // In the game a round now and then: over a whole night (15 minutes) several packs, the first within seconds of nightfall.
         var rare = new Skeletons(terrain, ground, trees, 1337) { Paths = paths };
         var rareRisen = new List<float>();
         float clock = 0f;
         rare.Risen = (_, _) => rareRisen.Add(clock);
         for (; clock < 900f; clock += dt) rare.Update(center + new Vector3(0f, 200f, 0f), false, true, dt);
-        Require(rareRisen.Count is >= 4 and <= 14 && rareRisen[0] is > 5f and < 65f, $"in una notte {rareRisen.Count} gruppi, il primo dopo {(rareRisen.Count > 0 ? rareRisen[0] : 0f):0} s");
+        Require(rareRisen.Count is >= 4 and <= 14 && rareRisen[0] is > 0f and < 10f, $"in una notte {rareRisen.Count} gruppi, il primo dopo {(rareRisen.Count > 0 ? rareRisen[0] : 0f):0} s");
         // And met: a player running the paths all night (6 m/s, looking ahead, on along another path at
         // each end) sees some in front of it (the user ran many paths and met none: they came behind).
         var roam = new Skeletons(terrain, ground, trees, 1337) { Paths = paths };

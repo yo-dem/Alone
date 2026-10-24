@@ -76,7 +76,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // a path MarchNear to MarchFar from the player, already walking (Marching) at MarchSpeed, side by
     // side in rows of two RowGap apart; at a path's end it goes on along another path met there, or
     // turns back. One is lost only past MarchGone (no lonely chance: it is going somewhere).
-    public const float MarchNear = 50f, MarchFar = 120f, MarchSpeed = 0.85f; // (never nearer than MarchNear: 30 until the user found them too near; MarchFar 80 until the far and the hidden counted as unseen)
+    public const float MarchNear = 40f, MarchFar = 110f, MarchSpeed = 0.85f; // (never nearer than MarchNear: 30 until the user found them too near, then 50 to 120 until "avviciniamo di poco la distanza, tra i 40 e i 110 metri", 24 October 2026; MarchFar 80 until the far and the hidden counted as unseen)
     private const float MarchGone = 140f, RowGap = 2.2f, Abreast = 0.85f, MarchAhead = 2f, PackApart = 1f, HeldInFile = 0.6f;
     // The sun (23 October 2026, the user's wish): caught in it, one catches fire (Burning) and burns
     // to the end, even in the shade: its health goes down in BurnSeconds from full, it darkens (Burn,
@@ -181,11 +181,14 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     private readonly List<Skeleton> _all = new();
     private readonly List<TreeInstance> _near = new();
     private float _look, _clock;
-    // How long between the packs of a night (seconds; the first after FirstPackShare of the least to
-    // the least): rare, as the user wants them (23 October 2026: "un incontro raro", other creatures
-    // will people the world). The checks shorten it.
+    // How long between the packs of a night (seconds; the first FirstPack after nightfall, the time
+    // turned back with R too): rare, as the user wants them (23 October 2026: "un incontro raro", other
+    // creatures will people the world), but with none within MarchFar the wait runs EmptyHurry times
+    // as fast (24 October 2026: "a notte fatta non vedo uno scheletro se non cercandolo per svariati
+    // minuti di cammino. Va resa un po' più dinamica"). The checks shorten it.
     public (float Least, float Most) PackWait { get; set; } = (40f, 100f); // (150 to 330 s until the user wanted the rounds more often; then 60 to 150 until "aumentiamo la probabilità che questi si palesino del 50%", 24 October 2026: half as many again)
-    private const float FirstPackShare = 0.15f;
+    private static readonly (float Least, float Most) FirstPack = (2f, 6f); // (6 to 40 s until then)
+    private const float EmptyHurry = 3f;
     private float _packWait;
     private bool _wasNight;
     private int _groups, _serial;
@@ -316,11 +319,11 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
             _flanker = _all.Where(s => s != _attacker && s.State == State.Chasing && Vector2.Distance(new(s.Position.X, s.Position.Z), to) < TurnReach)
                 .OrderBy(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), to)).FirstOrDefault();
         // Now and then, at night, a pack comes onto a path somewhere round the player (a rare meeting:
-        // the first of a night after FirstPackShare of the least wait or more, the others PackWait
-        // apart; not before the trees round the player are there: they would stand inside trunks).
-        if (night && !_wasNight) _packWait = PackWait.Least * float.Lerp(FirstPackShare, 1f, Hash(_groups + 1, 240));
+        // the first of a night FirstPack after it falls, the others PackWait apart, sooner with none
+        // about; not before the trees round the player are there: they would stand inside trunks).
+        if (night && !_wasNight) _packWait = MathF.Min(PackWait.Least, float.Lerp(FirstPack.Least, FirstPack.Most, Hash(_groups + 1, 240)));
         _wasNight = night;
-        if (night) _packWait -= dt;
+        if (night) _packWait -= _all.Any(k => k.Alive && Vector2.Distance(new(k.Position.X, k.Position.Z), to) < MarchFar) ? dt : EmptyHurry * dt;
         if (Rising && night && _packWait <= 0f && (_look -= dt) <= 0f)
         {
             _look = SpawnEvery;
