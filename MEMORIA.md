@@ -420,6 +420,12 @@ non si ricava dal codice.
   imbizzarrita, freccia che segue il corpo, raccolta passandoci vicino) e **via le galline dal mondo per ora, codice
   lasciato** (sono i pulcini: il pollo kraft era già spento). Fatto: stesso codice per i due (il corpo del coniglio è
   lo stesso cubo del maialino, misurato); pulcini spenti con `WorldScene.ChicksOn`. Solo nelle verifiche, non visto in gioco. Da giudicare.
+  Poi, **interfaccia** (discussa prima del codice): la colonna dei riquadri non è un inventario. Deciso: **la fila degli
+  attrezzi sparisce** (compare 1,6 s quando si cambia attrezzo o lanterna, poi scivola fuori a sinistra), **frecce
+  rimaste vicino al mirino**; **sacca col TAB** per i collezionabili (mele, blocchi quando torneranno, drop di scheletri e
+  animali cacciati): **le mele si raccolgono passandoci sopra**, dalla sacca si mettono nello **slot "in mano"** come
+  pila e **si mangiano col sinistro**; la mano si ricarica solo finché la pila in mano ha altre mele (alla Minecraft).
+  Fatta la prima parte (vista in uno screenshot); la sacca è il passo successivo.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
