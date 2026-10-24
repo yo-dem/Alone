@@ -97,6 +97,12 @@ public sealed partial class Game : IDisposable
     private const float MineLandsAt = 0.5f; // (how far through a quick swing it lands)
     private float FirstViewEased => _firstView * _firstView * (3f - 2f * _firstView);
     private bool ThroughEyes => FirstViewEased >= FirstViewBodyGone;
+    // Through the eyes the body is not drawn, so the view may not go so low that the screen's bottom edge
+    // would show the ground under the feet (the user's wish, 24 October 2026: "quando in prima persona
+    // guardo in basso non devo vedere che mancano i piedi"; showing the legs was offered and not chosen).
+    // UnderfootClear: the angle off straight down the body takes, seen from the eyes (some 0.3 m at 1.5 m).
+    private const float UnderfootClear = 12f * MathF.PI / 180f;
+    private float LowestEyesPitch => -(MathF.PI / 2f - UnderfootClear - ViewAngle / 2f);
     private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes, 0f);
     private Vector3 CameraRight
     {

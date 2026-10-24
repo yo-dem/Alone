@@ -122,6 +122,9 @@ public sealed partial class Game
         bool quickly = scoping || _scope > 0f;
         _firstView = Math.Clamp(_firstView + (atEyes ? dt / (quickly ? ScopeSeconds : FirstViewSeconds) : -dt / (quickly ? ScopeSeconds : FirstViewOutSeconds)), 0f, 1f);
         _scope = Math.Clamp(_scope + (scoping ? dt : -dt) / ScopeSeconds, 0f, 1f);
+        // (Gone in looking lower than the eyes may, the view is brought up to it, quickly but not in a jump.)
+        if (ThroughEyes && _player.Pitch < LowestEyesPitch)
+            _player.Pitch = float.Lerp(_player.Pitch, LowestEyesPitch, 1f - MathF.Exp(-12f * dt));
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
         _bobPhase += stride * dt * BobPerMetre;

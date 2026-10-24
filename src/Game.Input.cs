@@ -100,7 +100,12 @@ public sealed partial class Game
                 _orbitYaw += delta.X * MouseSensitivity;
                 _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);
             }
-            else _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
+            else
+            {
+                float before = _player.Pitch;
+                _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
+                if (ThroughEyes && _player.Pitch < LowestEyesPitch) _player.Pitch = MathF.Max(_player.Pitch, MathF.Min(before, LowestEyesPitch));
+            }
         }
         _lastMouse = position;
     }

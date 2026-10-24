@@ -412,6 +412,10 @@ non si ricava dal codice.
   Poi: **passando da piccone ad ascia o da spada a piccone il personaggio fa una piccola rotazione**. Causa: il gesto di
   riporre l'attrezzo finisce un fotogramma dopo il cambio, e in quel fotogramma con piccone, ascia o arco veniva preso per
   un colpo, che gira il personaggio verso la visuale o l'albero vicino. Corretto; non visto in gioco (serve cambiare attrezzo). Da giudicare.
+  Poi: **in prima persona, guardando in basso, non si deve vedere che mancano i piedi**. Fra le mie due proposte (mostrare
+  gambe e piedi del modello, o limitare lo sguardo in basso) ha scelto **limitare lo sguardo**. Fatto: in prima persona il bordo
+  basso dello schermo non arriva sotto i piedi (circa 36° sotto l'orizzonte, di più nello zoom dell'arco); entrando con lo
+  sguardo più in basso la visuale risale morbida. Visto in uno screenshot. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
