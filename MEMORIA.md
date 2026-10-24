@@ -480,6 +480,11 @@ non si ricava dal codice.
   l'appoggio passa all'altro piede, mai da fermi); maialini e conigli restano a passo (i loro modelli non hanno ossa leggibili),
   tutte tonde. Visto in uno screenshot: orme degli scheletri in fiamme che corrono sulla neve. La camminata del personaggio non
   vista in gioco (usa lo stesso codice). Da giudicare.
+  25 ottobre 2026 (con uno screenshot): **quella è la visuale di default all'avvio** (uno scatto di Ctrl + rotellina più
+  lontano: telecamera 3,16 indietro e 1,69 su; stessa distanza minima e massima). **Nella sacca prendere gli oggetti col mouse
+  deve essere un drag and drop** (premi, trascina, rilascia; fuori dai posti torna al suo posto). **Farfalle di giorno di
+  meno** (7 invece di 15), **del tutto assenti se piove o nevica**, e **non devono mai nascere né sparire davanti agli occhi:
+  sempre e solo fuori dalla visuale**. Fatto; visuale vista in uno screenshot, il resto nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

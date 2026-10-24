@@ -285,6 +285,7 @@ public sealed partial class Game : IDisposable
         {
             mouse.MouseMove += OnMouseMove;
             mouse.MouseDown += OnMouseDown;
+            mouse.MouseUp += OnMouseUp;
             mouse.Scroll += OnScroll;
         }
         SetMouseCaptured(!_menu.Open && _windowFocused);

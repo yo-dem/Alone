@@ -263,6 +263,7 @@ public sealed partial class WorldScene : IDisposable
     /// <summary>The creatures (butterflies, birds, fish), the kraft chickens if on and the herds, round <paramref name="focus"/> (whom they shy from).</summary>
     public void UpdateCreatures(Vector3 focus, float dt)
     {
+        Creatures.Wet = Weather.Rain > 0.05f || Weather.Snow > 0.05f;
         Creatures.Update(focus, DayCycle.Sample(), dt);
         CreatureRenderer.Update(Creatures);
         if (KraftOn) Chickens.Update(focus, dt);

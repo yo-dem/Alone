@@ -7,8 +7,9 @@ namespace Alone;
 
 // What is collected on screen (24 October 2026, the user's design): the belt of four places at the
 // bottom, always shown, and the bag of twenty opened with TAB in the middle of the screen, the game
-// paused; there a cursor of the game's own (the system's is hidden) moves things between the places
-// with the left button (Belongings.Click: take up, put down, join, swap).
+// paused; there a cursor of the game's own (the system's is hidden) drags things between the places
+// with the left button (25 October 2026, "deve essere un drag and drop": pressed on a place it takes
+// up what is there, let go on another it puts it down, joins or swaps it; Belongings.Drop).
 public sealed partial class Game
 {
     private bool _bagOpen;
@@ -71,10 +72,16 @@ public sealed partial class Game
     private Vector2 ToPixels(Vector2 position) =>
         position * new Vector2(_window.FramebufferSize.X / (float)Math.Max(1, _window.Size.X), _window.FramebufferSize.Y / (float)Math.Max(1, _window.Size.Y));
 
-    private void BagClick(MouseButton button)
+    private void BagPress(MouseButton button)
     {
-        if (button != MouseButton.Left || PlaceAt(_cursor) is not { } place) return;
+        if (button != MouseButton.Left || !_carried.Things.Lifted.Empty || PlaceAt(_cursor) is not { } place) return;
         _carried.Things.Click(place);
+    }
+
+    private void BagRelease(MouseButton button)
+    {
+        if (button != MouseButton.Left || _carried.Things.Lifted.Empty) return;
+        _carried.Things.Drop(PlaceAt(_cursor));
         _dirty = true;
     }
 

@@ -217,6 +217,9 @@ public sealed partial class Game
         if (TestPrints && !_testPrintsLaid && IntroOver) { _testPrintsLaid = true; LayTestPrints(); }
         // Prints in the snow: where a foot comes down (its middle, between ankle and toes).
         LeavePrints(-1, _cat, CatFeet, _catHeading, PlayerPrint, catMotion.Length() > 0.3f && _player.OnGround && !_player.Swimming && !_player.Flying && !_vitals.Dead);
+        // (Where the view looks: the butterflies come and go only out of it.)
+        var viewEye = ThroughEyes ? EyesAt : ViewEye();
+        _scene.Creatures.View = (viewEye, ThroughEyes ? _player.LookDirection : ViewLook(viewEye));
         _scene.UpdateCreatures(_player.Position, dt);
         UpdateWalkers(dt);
         UpdateSword(dt, playing);

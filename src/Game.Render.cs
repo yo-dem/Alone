@@ -309,9 +309,11 @@ public sealed partial class Game
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
     // How far behind and over the target the camera stands at zoom 1 (24 October 2026: 2.2 m behind,
     // "più visibile il personaggio e non venga facilmente sporcato dal menu": farther, the character
-    // is smaller and its feet higher, clear of the bar at the bottom; the zoom's range stays as it was).
-    private const float CameraBack = 2.8f, CameraUp = 1.5f;
-    private const float MinCameraZoom = 0.544f, MaxCameraZoom = 2.51f; // (about 1.7 m to 8 m from the target, as 0.65 and 3 were at 2.2 m behind)
+    // is smaller and its feet higher, clear of the bar at the bottom; the zoom's range stays as it was;
+    // 25 October 2026, with a screenshot of the view he wanted at the start: one notch of Ctrl + wheel
+    // farther, 2.8 and 1.5 times exp(CameraZoomStep)).
+    private const float CameraBack = 3.157f, CameraUp = 1.691f;
+    private const float MinCameraZoom = 0.4825f, MaxCameraZoom = 2.226f; // (about 1.7 m to 8 m from the target, as 0.65 and 3 were at 2.2 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
     /// <summary>The point of the character the camera behind it aims at (the middle of the screen).</summary>

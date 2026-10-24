@@ -41,6 +41,7 @@ var checks = new List<(string Name, Action Run)>
     ("scheletri: sorgono attorno di notte, si accorgono solo vicini e di fronte, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
     ("attrezzi: spada, arco, ascia, piccone; in basso frecce e mele, la sacca, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
+    ("farfalle: poche di giorno, nessuna con pioggia o neve, nascono e spariscono solo fuori dalla visuale", Checks.ButterfliesOutOfSight),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
@@ -515,6 +516,53 @@ static partial class Checks
             Require(Vector2.Distance(trail.Points[i], trail.Points[j]) > 8f, "il sentiero torna su sé stesso");
     }
 
+    public static void ButterfliesOutOfSight()
+    {
+        var terrain = new TerrainField(1337);
+        var start = WorldScene.FindSpawn(terrain);
+        var player = new Vector3(start.X, terrain.Height(start.X, start.Y), start.Y);
+        var creatures = new Creatures(terrain);
+        var clock = new DayCycle();
+        const float dt = 1f / 15f;
+        int bornInSight = 0, goneInSight = 0, born = 0, gone = 0, dayMost = 0;
+        var before = new (bool Active, Vector3 At)[64];
+        float turn = 0f;
+        void Run(float seconds, float hour, bool wet)
+        {
+            clock.TimeOfDay = hour / 24f;
+            creatures.Wet = wet;
+            var atmosphere = clock.Sample();
+            for (float t = 0f; t < seconds; t += dt)
+            {
+                // The view turns slowly round the player (a full turn in 40 s), from 3 m behind it.
+                turn += MathF.Tau / 40f * dt;
+                var look = new Vector3(MathF.Cos(turn), -0.2f, MathF.Sin(turn));
+                creatures.View = (player - look * 3f + Vector3.UnitY * 1.8f, look);
+                var all = creatures.Of(CreatureKind.Butterfly);
+                for (int i = 0; i < all.Length; i++) before[i] = (all[i].Active, all[i].Position);
+                creatures.Update(player, atmosphere, dt);
+                all = creatures.Of(CreatureKind.Butterfly);
+                int active = 0;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    bool jumped = before[i].Active && all[i].Active && Vector3.Distance(before[i].At, all[i].Position) > 2f;
+                    if (before[i].Active && (!all[i].Active || jumped)) { gone++; if (!creatures.OutOfSight(before[i].At)) goneInSight++; }
+                    if (all[i].Active && (!before[i].Active || jumped)) { born++; if (!creatures.OutOfSight(all[i].Position)) bornInSight++; }
+                    if (all[i].Active) active++;
+                }
+                if (hour == 12f && t > 20f) dayMost = Math.Max(dayMost, active);
+            }
+        }
+        Run(40f, 0f, wet: false);
+        int night = creatures.Of(CreatureKind.Butterfly).ToArray().Count(b => b.Active);
+        Run(45f, 12f, wet: false);
+        Run(80f, 12f, wet: true);
+        int wet = creatures.Of(CreatureKind.Butterfly).ToArray().Count(b => b.Active);
+        Require(born > 20 && gone > 10 && bornInSight == 0 && goneInSight == 0, $"farfalle: {bornInSight} nate su {born} e {goneInSight} sparite su {gone} nella visuale");
+        Require(night > 25 && dayMost < 10 && wet == 0, $"farfalle: {night} di notte, fino a {dayMost} di giorno, {wet} con la pioggia");
+        Console.WriteLine($"        farfalle: {night} di notte, fino a {dayMost} di giorno, {wet} con la pioggia dopo 80 s; {born} nate e {gone} sparite, tutte fuori dalla visuale");
+    }
+
     public static void CarriedWeapons()
     {
         // The tools (1 sword, 2 bow, 3 axe, 4 pickaxe), then the belt's places that hold something
@@ -570,6 +618,13 @@ static partial class Checks
         Require(things[Belongings.BeltSize + 7].Count == 9 && things[0].Empty, "una mela raccolta non va con quelle nella sacca");
         things.Click(Belongings.BeltSize + 7); things.PutBack();
         Require(things[Belongings.BeltSize + 7].Item == Item.Apple && things.Lifted.Empty, "chiudendo la sacca, quanto preso non torna al suo posto");
+        // Dragged and let go (25 October 2026): on a place it stays there; off the places it goes back.
+        things.Click(Belongings.BeltSize + 7);
+        things.Drop(Belongings.BeltSize + 2);
+        Require(things[Belongings.BeltSize + 2].Item == Item.Apple && things[Belongings.BeltSize + 7].Empty && things.Lifted.Empty, "trascinate in un altro posto, le mele non ci restano");
+        things.Click(Belongings.BeltSize + 2);
+        things.Drop(null);
+        Require(things[Belongings.BeltSize + 2].Item == Item.Apple && things.Lifted.Empty, "lasciate fuori dai posti, le mele non tornano al loro posto");
         // The arrows are only the bow's count: shot, they leave it; about, they come back to it; never in the bag.
         var archer = new Carried();
         var arrows = new Arrows { Store = archer };

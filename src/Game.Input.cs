@@ -122,7 +122,7 @@ public sealed partial class Game
         if (!_windowFocused || !IntroOver) return;
         if (_bagOpen)
         {
-            BagClick(button);
+            BagPress(button);
             return;
         }
         if (_menu.Open)
@@ -141,6 +141,11 @@ public sealed partial class Game
             _hands.EatHeld(HandsNow(playing: true), () => { _carried.AteApple(); _dirty = true; });
         if (button == MouseButton.Left && _carried.Held == Weapon.Sword && _swordSwing.AcceptsPress && !Stowing
             && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
+    }
+
+    private void OnMouseUp(IMouse mouse, MouseButton button)
+    {
+        if (_bagOpen && _windowFocused) BagRelease(button);
     }
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)

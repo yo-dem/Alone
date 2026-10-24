@@ -107,6 +107,18 @@ public sealed class Belongings
         if (Lifted.Empty) _liftedFrom = -1;
     }
 
+    /// <summary>
+    /// What is dragged let go (25 October 2026, "deve essere un drag and drop"): on a place it is put
+    /// down, joined or swapped (what was there goes where the dragged came from); anywhere else, or what
+    /// does not fit, goes back.
+    /// </summary>
+    public void Drop(int? place)
+    {
+        if (Lifted.Empty) return;
+        if (place is { } p) Click(p);
+        PutBack();
+    }
+
     /// <summary>The bag closed with something lifted: back where it came from, or wherever there is room.</summary>
     public void PutBack()
     {

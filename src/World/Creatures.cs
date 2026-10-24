@@ -28,11 +28,12 @@ public struct Creature
 /// only in open water, far from the shores, and only a few ever swim into the shallows. Birds fill the sky
 /// by day (flocks fly in from afar in the morning and leave as the evening falls; only a lone
 /// pair stays through the evening and night); butterflies
-/// swarm at night.
+/// swarm at night, are few by day and none in the rain or the snow; they come and go only out of the
+/// view (<see cref="View"/>), never before the eyes (25 October 2026, the user's wish).
 /// </summary>
 public sealed class Creatures
 {
-    private const int ButterflyCount = 45, DayButterflies = 15, FishCount = 22;
+    private const int ButterflyCount = 45, DayButterflies = 7, FishCount = 22; // (15 by day until "le farfalle di giorno devono essere di meno", 25 October 2026)
     private const int FlockCount = 7, NightFlocks = 1, MaxBirdsPerFlock = 12;
     private const float ButterflyRange = 32f, FishRange = 30f;
     // Fish are born in water at least FishSpawnDepth deep, with water FishMinDepth deep all around
@@ -157,6 +158,24 @@ public sealed class Creatures
         _ => _fish,
     };
 
+    /// <summary>Where the view is and which way it looks (the butterflies come and go only out of it); none: anywhere.</summary>
+    public (Vector3 Eye, Vector3 Look)? View { get; set; }
+    /// <summary>Whether it rains or snows: no butterfly is about (those in sight go once out of it).</summary>
+    public bool Wet { get; set; }
+    // How far either side of where the view looks counts as in sight (radians, flat: past the
+    // screen's edge at the widest view, with a margin).
+    private const float ViewCone = 1.4f;
+
+    /// <summary>Whether a point is out of the view (behind or well to the side of it).</summary>
+    public bool OutOfSight(Vector3 at)
+    {
+        if (View is not var (eye, look)) return true;
+        var to = new Vector2(at.X - eye.X, at.Z - eye.Z);
+        var way = new Vector2(look.X, look.Z);
+        if (to.LengthSquared() < 1e-6f || way.LengthSquared() < 1e-6f) return true;
+        return Vector2.Dot(Vector2.Normalize(to), Vector2.Normalize(way)) < MathF.Cos(ViewCone);
+    }
+
     public void Update(Vector3 player, in Atmosphere atmosphere, float dt)
     {
         float night = atmosphere.Night;
@@ -165,17 +184,20 @@ public sealed class Creatures
         _time += dt;
         const float water = TerrainField.WaterLevel;
 
-        // Butterflies beyond the wanted count are not respawned once they stray, so they thin out gently.
-        int butterflies = (int)float.Lerp(DayButterflies, ButterflyCount, night);
+        // Butterflies beyond the wanted count (none in the rain or the snow) go once out of sight, so they
+        // thin out gently; one strayed far is born again near, out of sight too.
+        int butterflies = Wet ? 0 : (int)float.Lerp(DayButterflies, ButterflyCount, night);
         for (int i = 0; i < _butterflies.Length; i++)
         {
             ref var b = ref _butterflies[i];
-            if (!b.Active || HorizontalDistance(b.Position, player) > ButterflyRange)
+            if (b.Active && (i >= butterflies || HorizontalDistance(b.Position, player) > ButterflyRange) && OutOfSight(b.Position)) b.Active = false;
+            if (!b.Active)
             {
-                if (i >= butterflies) { b.Active = false; continue; }
+                if (i >= butterflies) continue;
                 // Only over grass (where the flowers are too): in deserts butterflies are rare, in the
                 // snowy lands there are none.
                 b.Active = TrySpawn(player, 6f, ButterflyRange * 0.8f, (x, z, h) => h > water + 0.3f
+                    && OutOfSight(new Vector3(x, h, z))
                     && GroundMaterials.Snow(x, z) < 0.25f
                     && (GrassFor?.Invoke(x, z) ?? GroundMaterials.GrassWeight(new Vector3(x, h, z), _terrain.Normal(x, z).Y) > 0.5f), out var p);
                 if (!b.Active) continue;
@@ -189,7 +211,8 @@ public sealed class Creatures
             b.Velocity += RandomHorizontal() * 2.5f * dt;
             var away = new Vector3(b.Position.X - player.X, 0, b.Position.Z - player.Z);
             float near = away.Length();
-            if (near < 1.5f) { b.Active = false; continue; }
+            if (near < 1.5f && OutOfSight(b.Position)) { b.Active = false; continue; } // (one the player walks into, in sight, flies off instead)
+            if (near < 1.5f) b.Velocity += away / MathF.Max(near, 0.1f) * 6f * dt;
             // The snow keeps them out: one heading into it turns back.
             var ahead = b.Position + b.Velocity;
             if (GroundMaterials.Snow(ahead.X, ahead.Z) > 0.3f) { b.Velocity.X = -b.Velocity.X; b.Velocity.Z = -b.Velocity.Z; }
