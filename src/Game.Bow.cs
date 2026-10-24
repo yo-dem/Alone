@@ -63,8 +63,8 @@ public sealed partial class Game
         }
     }
     // (At rest the bow also turned round its length, its plane leaning off the arm: upright, the string
-    // went through the forearm above the hand, the user saw (24 October 2026).)
-    private const float BowRoll = 0.7f;
+    // went through the forearm above the hand, the user saw (24 October 2026); at 0.7 it went into the face while running.)
+    private const float BowRoll = 0.55f;
     private static readonly Matrix4x4 AcrossThickness = Matrix4x4.CreateScale(1f, -1f, 1f), AcrossHand = Matrix4x4.CreateScale(-1f, 1f, 1f);
     private const string BowHandBone = "handslot.r", StringHandBone = "handslot.l";
     // (The model's string is on its -X side, the belly with the limbs on +X: turned half round its
@@ -75,7 +75,7 @@ public sealed partial class Game
     // Its plane upright along the side, the belly down and ahead, the string up: seen in profile, clear
     // of the legs (with the belly out to the side, the string went through them, the user saw), the
     // arm a little out (BowArmOut, round the shoulder's ahead: the hand 0.15 farther from the body).
-    private const float BowTilt = 25f * MathF.PI / 180f, BowArmOut = 0.3f;
+    private const float BowTilt = 18f * MathF.PI / 180f, BowArmOut = 0.3f;
     private static readonly Quaternion BowAtRest = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
         MathF.Cos(BowTilt), -MathF.Sin(BowTilt), 0f, 0f,
         0f, 0f, -1f, 0f,

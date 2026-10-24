@@ -404,6 +404,9 @@ non si ricava dal codice.
   Giudizio: **"ottimo, funziona"** (piccone approvato). Poi (con screenshot): **a riposo la corda dell'arco attraversa il braccio**:
   angolarlo quanto basta per farla passare da una parte o dall'altra. Fatto: a riposo l'arco ruota di 0,7 rad sul suo asse
   lungo e la corda passa all'esterno del braccio e della mano (vista da dietro; a 0,5 rasentava ancora il polsino). Da giudicare.
+  Giudizio: a 0,7 **correndo l'arco entra in faccia**: meno rollio e **beccheggio in avanti di qualche grado**. Fatto: rollio
+  0,55 rad (a 0,45 la corda tornava sul braccio), punta davanti inclinata di 18° invece di 25°; vista da dietro a destra la
+  corda passa all'esterno del braccio. Corsa non vista. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
