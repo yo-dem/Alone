@@ -248,6 +248,7 @@ public sealed partial class Game
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
         _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : 0f;
+        _pickaxeTilt = float.Lerp(_pickaxeTilt, _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestTilt : 0f, 1f - MathF.Exp(-12f * dt));
         bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
         if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
@@ -320,8 +321,15 @@ public sealed partial class Game
         float size = shrink ? StowSize : 1f;
         // (The pickaxe held higher up its handle than its model has it: it seemed gripped by the very end.)
         var grip = _shown.Tool == Weapon.Pickaxe ? Matrix4x4.CreateTranslation(0f, -PickaxeGrip, 0f) : Matrix4x4.Identity;
-        return grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : _shown.Tool == Weapon.Bow ? BowCarried : Matrix4x4.Identity)
+        var placed = grip * Matrix4x4.CreateScale(size) * (_shown.Tool is Weapon.Pickaxe or Weapon.Axe ? Matrix4x4.CreateRotationY(MathF.PI) : _shown.Tool == Weapon.Bow ? BowCarried : Matrix4x4.Identity)
             * _cat.Bone("handslot.r", feet, _catHeading);
+        if (_shown.Tool != Weapon.Pickaxe || _pickaxeTilt < 1e-3f) return placed;
+        // (Tilted up round the hand, about the level line square to the handle: the handle's far end, the head, goes up.)
+        var handle = Vector3.TransformNormal(Vector3.UnitY, placed);
+        var axis = Vector3.Cross(handle, Vector3.UnitY);
+        if (axis.LengthSquared() < 1e-6f) return placed;
+        var hand = placed.Translation;
+        return placed * Matrix4x4.CreateTranslation(-hand) * Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), _pickaxeTilt) * Matrix4x4.CreateTranslation(hand);
     }
 
     /// <summary>

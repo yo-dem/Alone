@@ -398,6 +398,9 @@ non si ricava dal codice.
   continuando a tenere premuto dopo la tensione piena, in 1,5 s la barra si riempie una seconda volta in azzurro
   (pulsa quando è piena) e la freccia parte fino a 66 m/s invece di 42: gittata massima circa 165 m invece di 81
   (simulata); danno e spinta come il tiro pieno. Vista la barra in uno screenshot; il tiro lungo non visto in gioco. Da giudicare.
+  Poi: **piccone da fermo in terza persona inclinato un po' più in alto**, perché in un dislivello toccava terra. Fatto:
+  da fermo il piccone ruota di 0,35 rad attorno alla mano e la testa sale (la punta bassa ora sta a metà stinco: vista in
+  uno screenshot di fronte); il braccio resta com'era. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

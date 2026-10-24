@@ -76,6 +76,10 @@ public sealed partial class Game
 
     private const float PickaxeRestLift = -0.35f, PickaxeLift = -0.15f; // (moving too, a little: its point almost brushed the ground) // (radians, up: the arm with the pickaxe, standing still)
     private const float PickaxeGrip = 0.25f; // (the model's units: how much higher up the handle the hand holds the pickaxe)
+    // (Standing still, the pickaxe tilted up round the hand, its head raised: hanging, its lower point touched a
+    // slope; the user's wish, 24 October 2026. Radians; eased in and out, as the lift.)
+    private const float PickaxeRestTilt = 0.35f;
+    private float _pickaxeTilt;
     private const float HeldOut = -0.6f; // how far the arm with the sword or the pickaxe swings out to the side (radians)
 
     /// <summary>
