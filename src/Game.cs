@@ -211,7 +211,7 @@ public sealed partial class Game : IDisposable
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
     private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
     private double _lastScroll = double.NegativeInfinity;
-    private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel)
+    private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel); not kept: every game starts with the usual view (24 October 2026)
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
     private float _catHeading;
     private readonly List<Vector3> _walkerLights = new();
@@ -295,8 +295,7 @@ public sealed partial class Game : IDisposable
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Carried);
-        _arrows.Store = _carried.Things;
-        _cameraZoom = Math.Clamp(_save.Options.CameraZoom, MinCameraZoom, MaxCameraZoom);
+        _arrows.Store = _carried;
         _shown = Chosen;
         _scene = new WorldScene(_gl);
         // The world is built on worker threads (terrain, grass, trees) at a lower priority, and the

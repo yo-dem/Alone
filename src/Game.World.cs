@@ -57,6 +57,7 @@ public sealed partial class Game
     {
         _save.Vitals = _vitals.Save();
         _save.Carried = _carried.Save();
+        _save.Carried.Arrows += _arrows.Count; // (those about are not saved: they come back)
         // With world saving off nothing of the world is kept: the next start finds it as it was generated.
         _save.World = !_save.Options.SaveWorld ? null : CaptureWorld();
         SaveGame.Write(_save);
@@ -100,6 +101,7 @@ public sealed partial class Game
         _vitals.Reset();
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
+        (_cameraZoom, _eyesChosen) = (1f, false); // (the usual view at every new game)
         _shown = Chosen;
         BuildWorld();
         Respawn();

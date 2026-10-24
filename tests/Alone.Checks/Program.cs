@@ -482,13 +482,13 @@ static partial class Checks
     public static void CarriedWeapons()
     {
         // The tools (1 sword, 2 bow, 3 axe, 4 pickaxe), then the belt's places that hold something
-        // (the arrows and the apples at the start), then the empty hand; the lantern is not among
+        // (the apples at the start), then the empty hand; the lantern is not among
         // them but in the left hand (F), whatever the right one holds.
         var carried = new Carried();
         Require(carried.Held == Weapon.Sword && carried.Owned.Count == 5 && carried.Tools.SequenceEqual([Weapon.Sword, Weapon.Bow, Weapon.Axe, Weapon.Pickaxe]) && !carried.LanternLit,
             "non si parte con la spada in mano, l'arco, l'ascia, il piccone e la lanterna spenta");
-        Require(carried.Things[0] == new Slot(Item.Arrow, Belongings.StartArrows) && carried.Things[1] == new Slot(Item.Apple, Belongings.StartApples)
-            && Enumerable.Range(2, carried.Things.Count - 2).All(p => carried.Things[p].Empty), "non si parte con 10 frecce e 5 mele in basso e la sacca vuota");
+        Require(carried.Arrows == Carried.StartArrows && carried.Things[0] == new Slot(Item.Apple, Belongings.StartApples)
+            && Enumerable.Range(1, carried.Things.Count - 1).All(p => carried.Things[p].Empty), "non si parte con 10 frecce per l'arco, 5 mele in basso e la sacca vuota");
         Weapon?[] wheel = [Weapon.Bow, Weapon.Axe, Weapon.Pickaxe];
         foreach (var next in wheel)
         {
@@ -496,9 +496,7 @@ static partial class Checks
             Require(carried.Held == next, $"la rotellina non passa a {next}");
         }
         carried.Scroll(1);
-        Require(carried.HeldItem == Item.Arrow && carried.Held is null, "la rotellina non passa alle frecce dopo il piccone");
-        carried.Scroll(1);
-        Require(carried.HoldsApple, "la rotellina non passa alle mele");
+        Require(carried.HoldsApple, "la rotellina non passa alle mele dopo il piccone");
         carried.Scroll(1);
         Require(carried.HeldIndex == -1 && carried.EmptyHand, "la rotellina non salta i posti vuoti fino alla mano vuota");
         carried.Scroll(1);
@@ -527,31 +525,33 @@ static partial class Checks
         // Collected: on the same thing first, then an empty place, the belt before the bag.
         var things = new Belongings();
         things.Add(Item.Apple, 3);
-        Require(things[1].Count == Belongings.StartApples + 3, "una mela raccolta non va con le altre");
-        things.Click(1); // (the apples taken up)
-        Require(things.Lifted.Item == Item.Apple && things[1].Empty, "il clic non prende le mele");
+        Require(things[0].Count == Belongings.StartApples + 3, "una mela raccolta non va con le altre");
+        things.Click(0); // (the apples taken up)
+        Require(things.Lifted.Item == Item.Apple && things[0].Empty, "il clic non prende le mele");
         things.Click(Belongings.BeltSize + 7);
         Require(things[Belongings.BeltSize + 7].Count == 8 && things.Lifted.Empty, "le mele non si posano nella sacca");
         things.Add(Item.Apple);
-        Require(things[Belongings.BeltSize + 7].Count == 9 && things[1].Empty, "una mela raccolta non va con quelle nella sacca");
-        things.Click(0); things.Click(Belongings.BeltSize + 7); // (the arrows swapped with the apples)
-        Require(things[Belongings.BeltSize + 7].Item == Item.Arrow && things.Lifted.Item == Item.Apple, "frecce e mele non si scambiano");
-        things.PutBack();
-        Require(things[0].Item == Item.Apple && things.Lifted.Empty, "chiudendo la sacca, quanto preso non torna al suo posto");
-        Require(things.Take(Item.Arrow) && things.Total(Item.Arrow) == Belongings.StartArrows - 1, "una freccia scoccata non si toglie dalla sacca");
-        // The bow shoots the arrows collected, and they come back there.
-        var arrows = new Arrows { Store = things };
-        Require(arrows.Quiver == Belongings.StartArrows - 1, "l'arco non conta le frecce raccolte");
+        Require(things[Belongings.BeltSize + 7].Count == 9 && things[0].Empty, "una mela raccolta non va con quelle nella sacca");
+        things.Click(Belongings.BeltSize + 7); things.PutBack();
+        Require(things[Belongings.BeltSize + 7].Item == Item.Apple && things.Lifted.Empty, "chiudendo la sacca, quanto preso non torna al suo posto");
+        // The arrows are only the bow's count: shot, they leave it; about, they come back to it; never in the bag.
+        var archer = new Carried();
+        var arrows = new Arrows { Store = archer };
+        Require(arrows.Quiver == Carried.StartArrows, "l'arco non conta le frecce");
         arrows.Loose(Vector3.Zero, Vector3.UnitX * 30f, 1f, 1f);
-        Require(things.Total(Item.Arrow) == Belongings.StartArrows - 2, "la freccia scoccata non lascia la sacca");
+        Require(archer.Arrows == Carried.StartArrows - 1 && Enumerable.Range(0, archer.Things.Count).All(p => archer.Things[p].Item != (Item)1), "la freccia scoccata non si toglie dal conto, o le frecce sono nella sacca");
         arrows.Clear();
-        Require(things.Total(Item.Arrow) == Belongings.StartArrows - 1, "le frecce in giro non tornano");
+        Require(archer.Arrows == Carried.StartArrows, "le frecce in giro non tornano");
+        // (A save from when they were on the belt: the place is left empty.)
+        var older = new Belongings();
+        older.Load([new Slot((Item)1, 7), new Slot(Item.Apple, 3)]);
+        Require(older[0].Empty && older[1] == new Slot(Item.Apple, 3), "le frecce di un vecchio salvataggio restano fra gli oggetti");
         // What is held, the lantern and what is collected are saved; a save without weapons is a fresh start.
         carried.Hold(2);
         carried.Things.Add(Item.Apple, 2);
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.Held == Weapon.Axe && again.LanternLit && again.Owned.Count == 5 && again.Things.Total(Item.Apple) == 2 && again.Things.Total(Item.Arrow) == Belongings.StartArrows,
+        Require(again.Held == Weapon.Axe && again.LanternLit && again.Owned.Count == 5 && again.Things.Total(Item.Apple) == 2 && again.Arrows == Carried.StartArrows,
             "l'attrezzo in mano, la lanterna o quanto raccolto non si salvano");
         again.Load(new CarriedSave { Owned = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe], Held = 17 });
         Require(again.HeldIndex == -1, "un posto che non c'è resta in mano");
@@ -1012,9 +1012,8 @@ static partial class Checks
             },
         };
         data.Options.SaveWorld = false;
-        data.Options.CameraZoom = 1.75f;
         var back = JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(data))!;
-        Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld && back.Options.CameraZoom == 1.75f, "seme, salute o opzioni persi");
+        Require(back.Seed == 99 && back.Vitals == data.Vitals && !back.Options.SaveWorld, "seme, salute o opzioni persi");
         var previous = JsonSerializer.Deserialize<SaveData>("""{"Vitals":{"Health":61,"Hunger":27}}""")!;
         Require(previous.Vitals?.Health == 61f, "la salute di un salvataggio con fame non si legge");
         // (A save from when there was a bag and cubes on the ground: both are simply ignored.)
@@ -1023,7 +1022,9 @@ static partial class Checks
         Require(back.World!.Blocks.SequenceEqual(data.World.Blocks) && back.World.PickedFruit[0] == data.World.PickedFruit[0], "mondo perso");
         // An old save (before health and fruit) still loads, with the defaults.
         var old = JsonSerializer.Deserialize<SaveData>("""{"Seed":5,"World":{"Blocks":[]}}""")!;
-        Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld && old.Options.CameraZoom == 1f, "un salvataggio vecchio non si legge");
+        Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld, "un salvataggio vecchio non si legge");
+        // (The camera's distance is no longer kept: every game starts with the usual view.)
+        Require(JsonSerializer.Deserialize<SaveData>("""{"Seed":3,"Options":{"CameraZoom":2.2}}""")!.Seed == 3, "un salvataggio con la distanza della telecamera non si legge");
         // A block saved before the shapes is a whole cube.
         var cube = JsonSerializer.Deserialize<BlockSave>("""{"Resource":4,"X":1,"Y":2,"Z":3}""");
         Require(cube == new BlockSave(Resource.Glass, 1, 2, 3) && cube.Shape == BlockShape.Cube, "un blocco senza forma non è un cubo");

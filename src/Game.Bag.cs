@@ -81,24 +81,28 @@ public sealed partial class Game
     // The bag's places, and the bar's at the bottom (smaller, low: 24 October 2026, "rendi i quadrati
     // un po' più piccoli, mettili leggermente più in basso"): the tools, a parting, the belt, a parting,
     // the lantern's box, the whole bar in the middle; then a little larger, the lantern as large as the
-    // others (24 October 2026, "elementi troppo piccoli e si vedono male").
+    // others (24 October 2026, "elementi troppo piccoli e si vedono male"); then larger still, the tools
+    // apart from what is held, on the left and larger (ToolSlot) than the belt's places and the lantern's
+    // (BarSlot), a wide parting between (ToolParting), all of them standing on the same line.
     private int SlotSize(int s) => (int)(26 * s);
     private int SlotGap(int s) => (int)MathF.Max(1, 4 * s);
-    private int BarSlot(int s) => (int)(25 * s);
+    private int ToolSlot(int s) => (int)(36 * s);
+    private int BarSlot(int s) => (int)(29 * s);
     private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
     private int LanternBox(int s) => BarSlot(s);
+    private float ToolParting(int s) => 24 * s;
     private float BarParting(int s) => 7 * s;
     private float BarBottom(int height, int s) => height - 4 * s;
 
     private float BarLeft(int width, int s)
     {
-        int places = _carried.Tools.Count + Belongings.BeltSize;
-        float bar = places * BarSlot(s) + (places - 2) * BarGap(s) + 2 * BarParting(s) + LanternBox(s);
+        int tools = _carried.Tools.Count, belt = Belongings.BeltSize;
+        float bar = tools * ToolSlot(s) + belt * BarSlot(s) + (tools + belt - 2) * BarGap(s) + ToolParting(s) + BarParting(s) + LanternBox(s);
         return (width - bar) / 2f;
     }
 
     private Vector2 ToolCorner(int tool, int width, int height, int s) =>
-        new(BarLeft(width, s) + tool * (BarSlot(s) + BarGap(s)), BarBottom(height, s) - BarSlot(s));
+        new(BarLeft(width, s) + tool * (ToolSlot(s) + BarGap(s)), BarBottom(height, s) - ToolSlot(s));
 
     private Vector2 LanternCorner(int width, int height, int s)
     {
@@ -116,7 +120,7 @@ public sealed partial class Game
         if (place < Belongings.BeltSize)
         {
             var tool = ToolCorner(_carried.Tools.Count - 1, width, height, s);
-            return new(tool.X + BarSlot(s) + BarParting(s) + place * (BarSlot(s) + BarGap(s)), tool.Y);
+            return new(tool.X + ToolSlot(s) + ToolParting(s) + place * (BarSlot(s) + BarGap(s)), BarBottom(height, s) - BarSlot(s));
         }
         int i = place - Belongings.BeltSize, rows = Belongings.BagSize / BagColumns;
         float gridW = BagColumns * size + (BagColumns - 1) * gap, gridH = rows * size + (rows - 1) * gap;
@@ -140,8 +144,7 @@ public sealed partial class Game
     // A thing's model turning in its place.
     private void DrawItem(Item item, float x, float y, float size, float spin)
     {
-        if (item == Item.Arrow) _icons.Draw(_arrowModel, x, y, size * 0.8f, 0.6f, spin);
-        else if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.5f, spin);
+        if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.5f, spin);
     }
 
     // The boxes of the places shown (the belt; the bag too when open), with the bag's veil and panel under them.

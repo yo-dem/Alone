@@ -451,6 +451,12 @@ non si ricava dal codice.
   conigli: ognuno col suo ritardo e a modo suo (i vicini per lo più saltano indietro e la fissano, i più lontani si girano
   a guardarla, qualcuno non ci bada, qualcuno trotta via di qualche metro e si volta); mai tutti allo stesso modo; al più
   uno per gruppo, a volte, si avvicina piano e la annusa. Solo nelle verifiche, non visto in gioco. Da giudicare.
+  Poi: **riquadri ancora più grandi** (non si vedeva l'interno né gli oggetti che ruotano); **le frecce non sono oggetti da tenere in
+  mano: fuori dalle caselle e dalla sacca, solo un numero nella casella dell'arco**; **attrezzi divisi più nettamente dagli oggetti,
+  più grandi e a sinistra, gli oggetti un po' più piccoli**; **a ogni partita la visuale torna quella normale** (lo zoom non si
+  ricorda più). Fatto: attrezzi 36, oggetti e lanterna 29 (lanterna con gli oggetti: scelta mia), stacco largo fra i due gruppi;
+  numero delle frecce in basso a destra nella casella dell'arco (rosso a zero); lo zoom del mirino dell'arco resta ricordato
+  durante la sessione (scelta mia). Non visto in gioco: stava giocando. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

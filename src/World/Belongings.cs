@@ -1,7 +1,8 @@
 namespace Alone.World;
 
-/// <summary>What can be collected (more to come: blocks, what skeletons and hunted animals leave).</summary>
-public enum Item { None, Arrow, Apple }
+/// <summary>What can be collected (more to come: blocks, what skeletons and hunted animals leave). (Arrow, 1, was
+/// among them until 24 October 2026: not held in the hand, they are only the bow's count, <see cref="Carried.Arrows"/>.)</summary>
+public enum Item { None, Apple = 2 }
 
 /// <summary>A place for things: what is in it and how many (none: <see cref="Item.None"/>, 0).</summary>
 public record struct Slot(Item Item, int Count)
@@ -14,12 +15,11 @@ public record struct Slot(Item Item, int Count)
 /// always shown at the bottom of the screen (the wheel takes them in the hand, after the tools), and
 /// a bag of <see cref="BagSize"/> opened with TAB, where things are moved by hand: a click takes up
 /// what a place holds (<see cref="Lifted"/>), another puts it down, joins it to the same thing or swaps
-/// it. One starts with <see cref="StartArrows"/> arrows and <see cref="StartApples"/> apples on the
-/// belt. The bow shoots the arrows wherever they are (<see cref="Arrows.Store"/>), as Minecraft's.
+/// it. One starts with <see cref="StartApples"/> apples on the belt.
 /// </summary>
 public sealed class Belongings
 {
-    public const int BeltSize = 4, BagSize = 20, StackMost = 64, StartArrows = 10, StartApples = 5;
+    public const int BeltSize = 4, BagSize = 20, StackMost = 64, StartApples = 5;
     private readonly Slot[] _places = new Slot[BeltSize + BagSize]; // (the belt first, then the bag)
 
     public Belongings() => Reset();
@@ -31,12 +31,11 @@ public sealed class Belongings
     public Slot Lifted { get; private set; }
     private int _liftedFrom = -1;
 
-    /// <summary>As at a new game: the arrows and the apples on the belt, the bag empty.</summary>
+    /// <summary>As at a new game: the apples on the belt, the bag empty.</summary>
     public void Reset()
     {
         Array.Clear(_places);
-        _places[0] = new(Item.Arrow, StartArrows);
-        _places[1] = new(Item.Apple, StartApples);
+        _places[0] = new(Item.Apple, StartApples);
         (Lifted, _liftedFrom) = (default, -1);
     }
 

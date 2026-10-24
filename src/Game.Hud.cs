@@ -151,7 +151,7 @@ public sealed partial class Game
         // the left hand; what is held is framed in pink. Each turns slowly in its box (IconSpin
         // radians a second, each a little ahead of the one before).
         int tools = _carried.Tools.Count;
-        int slotSize = BarSlot(s), lanternSize = LanternBox(s);
+        int slotSize = ToolSlot(s), lanternSize = LanternBox(s);
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
         void Box(Vector2 c, float size, bool chosen)
         {
@@ -167,7 +167,7 @@ public sealed partial class Game
             if (ToolModel(_carried.Tools[t]) is { } model)
             {
                 var c = ToolCorner(t, width, height, s);
-                _icons.Draw(model, c.X + slotSize / 2f, c.Y + slotSize / 2f, slotSize * 0.8f, 0.6f, (float)_time * IconSpin + t * 0.9f);
+                _icons.Draw(model, c.X + slotSize / 2f, c.Y + slotSize / 2f, slotSize * 0.85f, 0.6f, (float)_time * IconSpin + t * 0.9f);
             }
         if (_carried.Owned.Contains(Weapon.Lantern))
         {
@@ -182,6 +182,12 @@ public sealed partial class Game
         {
             var c = ToolCorner(t, width, height, s);
             _hud.Text($"{t + 1}", c.X + 2 * s, c.Y + 2 * s, s, soft);
+            // (The arrows are only the bow's count, in its box.)
+            if (_carried.Tools[t] == Weapon.Bow)
+            {
+                string left = $"{_arrows.Quiver}";
+                _hud.Text(left, c.X + slotSize - 2 * s - Hud.TextWidth(left, s), c.Y + slotSize - 9 * s, s, _arrows.Quiver > 0 ? white : red);
+            }
         }
         var lanternAt = LanternCorner(width, height, s);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);

@@ -13,6 +13,8 @@ public sealed class CarriedSave
     public bool Lantern { get; set; }
     /// <summary>What is collected, the belt then the bag (none: as at a new game).</summary>
     public List<Slot>? Things { get; set; }
+    /// <summary>The arrows for the bow (none: as at a new game).</summary>
+    public int? Arrows { get; set; }
 }
 
 /// <summary>
@@ -36,6 +38,9 @@ public sealed class Carried
     public IReadOnlyList<Weapon> Tools => _tools;
     /// <summary>What is collected: the belt and the bag.</summary>
     public Belongings Things { get; } = new();
+    /// <summary>The arrows for the bow: not a thing held, only a count, shown in the bow's box (24 October 2026); <see cref="World.Arrows.Store"/>.</summary>
+    public int Arrows { get; set; } = StartArrows;
+    public const int StartArrows = 10;
     /// <summary>The place held: a tool (0 to <see cref="Tools"/>.Count − 1), a place of the belt (<see cref="BeltStart"/> on), or -1 (the hand is empty).</summary>
     public int HeldIndex => _held;
     /// <summary>The tool in the right hand, if it holds one.</summary>
@@ -101,7 +106,7 @@ public sealed class Carried
     /// <summary>The hand emptied (into the water).</summary>
     public void Empty() => _held = -1;
 
-    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit, Things = Things.Save() };
+    public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit, Things = Things.Save(), Arrows = Arrows };
 
     /// <summary>
     /// A save without this (or with nothing owned) is a fresh start: the sword, in the hand. What a
@@ -113,6 +118,7 @@ public sealed class Carried
         _owned.AddRange(save is { Owned.Count: > 0 } ? save.Owned.Union(Start) : Start);
         Sorted();
         Things.Load(save?.Things);
+        Arrows = Math.Max(0, save?.Arrows ?? StartArrows);
         _held = save is { Owned.Count: > 0 } ? (save.Held >= 0 && save.Held < BeltStart + Belongings.BeltSize ? save.Held : -1) : 0;
         LanternLit = save?.Lantern ?? false;
     }

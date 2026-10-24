@@ -163,8 +163,6 @@ public sealed partial class Game
                 return;
             }
             _cameraZoom = Math.Clamp(_cameraZoom * MathF.Exp(-CameraZoomStep * wheel.Y), MinCameraZoom, MaxCameraZoom);
-            _save.Options.CameraZoom = _cameraZoom;
-            _dirty = true;
             return;
         }
         // The wheel changes what is in the hand: every notch a step, at once.

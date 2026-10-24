@@ -48,13 +48,13 @@ public sealed class Arrows
 
     /// <summary>Half an arrow's length, metres (the game sets it from the model): one stuck in a pig stays with its point just in.</summary>
     public float HalfLength { get; set; } = 0.3f;
-    /// <summary>The arrows in the quiver, ready to loose (those collected, when there is a <see cref="Store"/>).</summary>
-    public int Quiver => Store?.Total(Item.Arrow) ?? _quiver;
+    /// <summary>The arrows in the quiver, ready to loose (the player's, when there is a <see cref="Store"/>).</summary>
+    public int Quiver => Store?.Arrows ?? _quiver;
     private int _quiver = QuiverSize;
-    /// <summary>Where the arrows are kept (24 October 2026: with what is collected, the belt and the bag); none: a quiver of its own.</summary>
-    public Belongings? Store { get; set; }
-    private void Spend() { if (Store is { } store) store.Take(Item.Arrow); else _quiver--; }
-    private void GiveBack() { if (Store is { } store) store.Add(Item.Arrow); else _quiver++; }
+    /// <summary>Whose arrows they are (<see cref="Carried.Arrows"/>: a count, no longer among what is collected); none: a quiver of its own.</summary>
+    public Carried? Store { get; set; }
+    private void Spend() { if (Store is { } store) store.Arrows--; else _quiver--; }
+    private void GiveBack() { if (Store is { } store) store.Arrows++; else _quiver++; }
     /// <summary>Skeletons struck this update and where (for sparks).</summary>
     public List<(Skeletons.Skeleton Struck, Vector3 At, bool Blocked)> Hits { get; } = new();
 
