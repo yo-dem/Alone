@@ -53,6 +53,12 @@ public sealed partial class Game
                 _player.Flying = !_player.Flying;
                 _player.Velocity = Vector3.Zero;
                 break;
+            case Key.N: // debug: straight to midnight
+                _dayCycle.TimeOfDay = 0f;
+                break;
+            case Key.M: // debug: straight to noon
+                _dayCycle.TimeOfDay = 0.5f;
+                break;
             case Key.F10:
                 NextMonitor();
                 break;

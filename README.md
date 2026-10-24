@@ -79,6 +79,8 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 | Ctrl + rotellina | Avvicina o allontana la telecamera; oltre lo zoom minimo passa alla prima persona |
 | T (tenuto) | Fai scorrere il tempo più veloce |
 | R (tenuto) | Fai scorrere il tempo all'indietro, alla stessa velocità di T |
+| N | Porta il tempo a mezzanotte (debug) |
+| M | Porta il tempo a mezzogiorno (debug) |
 | 5 | Stella cadente davanti a te (debug) |
 | 6 | Pioggia on/off; premuto due volte di fila, temporale con fulmini |
 | 7 | Neve on/off; premuto due volte di fila, bufera |
