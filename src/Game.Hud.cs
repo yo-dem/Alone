@@ -112,7 +112,7 @@ public sealed partial class Game
         // (The sword's charge, or how far the bow is drawn: the same bar.)
         if ((_swordSwing.Charging || _bow.Drawing) && !_menu.Open)
         {
-            float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 48 * s; // (above the belt)
+            float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 38 * s; // (above the bar)
             float charge = _swordSwing.Charging ? _swordSwing.Charge : _bow.Tension;
             var color = Vector4.Lerp(new Vector4(0.95f, 0.8f, 0.3f, 1f), new Vector4(1f, 0.3f, 0.2f, 1f), charge);
             // (Full: the blow that fells is ready, and the bar beats bright.)
@@ -144,37 +144,47 @@ public sealed partial class Game
             }
         }
 
-        // The column on the left edge (the user's wish, 24 October 2026, after a day with a row at the
-        // top): the tools in the order sword, bow, axe, pickaxe, each with its key (1 to 4), and after a
-        // parting the lantern (F), lit when it is in the left hand; what is held is framed in pink.
-        // Each turns slowly in its box (IconSpin radians a second, each a little ahead of the one
-        // before). What is collected is in the belt at the bottom and the bag (Game.Bag).
-        int tools = _carried.Tools.Count, places = tools + 1, lanternPlace = tools;
-        int slotSize = SlotSize(s), gap = SlotGap(s), part = (int)(8 * s);
-        float barX = 10 * s, barY = (height - (places * slotSize + (places - 1) * gap + part)) / 2f;
-        float PlaceY(int p) => barY + p * (slotSize + gap) + (p >= lanternPlace ? part : 0);
-        float Spin(int p) => (float)_time * IconSpin + p * 0.9f;
+        // One bar at the bottom (the user's wish, 24 October 2026, after the column on the left and a
+        // row at the top: what the hand takes all in one place, as in Minecraft): the tools in the
+        // order sword, bow, axe, pickaxe, each with its key (1 to 4), after a parting the belt of what
+        // is collected (Game.Bag), and after another the lantern's smaller box (F), lit when it is in
+        // the left hand; what is held is framed in pink. Each turns slowly in its box (IconSpin
+        // radians a second, each a little ahead of the one before).
+        int tools = _carried.Tools.Count;
+        int slotSize = BarSlot(s), lanternSize = LanternBox(s);
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
-        for (int p = 0; p < places; p++)
+        void Box(Vector2 c, float size, bool chosen)
         {
-            bool chosen = p < lanternPlace ? p == _carried.HeldIndex : _carried.LanternLit;
-            _hud.Rect(barX, PlaceY(p), slotSize, slotSize, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-            _hud.Frame(barX, PlaceY(p), slotSize, slotSize, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
+            _hud.Rect(c.X, c.Y, size, size, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+            _hud.Frame(c.X, c.Y, size, size, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         }
+        for (int t = 0; t < tools; t++) Box(ToolCorner(t, width, height, s), slotSize, t == _carried.HeldIndex);
+        Box(LanternCorner(width, height, s), lanternSize, _carried.LanternLit);
         DrawPlaceBoxes(width, height, s, pink);
         _hud.End();
         _icons.Begin(width, height);
         for (int t = 0; t < tools; t++)
             if (ToolModel(_carried.Tools[t]) is { } model)
-                _icons.Draw(model, barX + slotSize / 2f, PlaceY(t) + slotSize / 2f, slotSize * 0.8f, 0.6f, Spin(t));
+            {
+                var c = ToolCorner(t, width, height, s);
+                _icons.Draw(model, c.X + slotSize / 2f, c.Y + slotSize / 2f, slotSize * 0.8f, 0.6f, (float)_time * IconSpin + t * 0.9f);
+            }
         if (_carried.Owned.Contains(Weapon.Lantern))
-            _icons.Draw(_lantern, barX + slotSize / 2f, PlaceY(lanternPlace) + slotSize / 2f, slotSize * 0.72f, 0f, Spin(lanternPlace));
-        DrawPlaceItems(width, height, s, places);
+        {
+            var c = LanternCorner(width, height, s);
+            _icons.Draw(_lantern, c.X + lanternSize / 2f, c.Y + lanternSize / 2f, lanternSize * 0.72f, 0f, (float)_time * IconSpin + 8 * 0.9f);
+        }
+        DrawPlaceItems(width, height, s, tools);
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        for (int t = 0; t < tools; t++) _hud.Text($"{t + 1}", barX + 2 * s, PlaceY(t) + 2 * s, s, soft);
-        _hud.Text("F", barX + 2 * s, PlaceY(lanternPlace) + 2 * s, s, _carried.LanternLit ? white : soft);
+        for (int t = 0; t < tools; t++)
+        {
+            var c = ToolCorner(t, width, height, s);
+            _hud.Text($"{t + 1}", c.X + 2 * s, c.Y + 2 * s, s, soft);
+        }
+        var lanternAt = LanternCorner(width, height, s);
+        _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
         DrawPlaceCounts(width, height, s, white);
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";

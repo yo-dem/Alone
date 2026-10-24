@@ -440,6 +440,11 @@ non si ricava dal codice.
   stile del gioco** (non quello del sistema). Fatto: cursore a freccetta di pixel; un clic prende, posa, unisce o scambia; la
   rotellina dopo gli attrezzi passa alle caselle piene in basso (scelta mia, come deciso prima per le mele); l'arco usa le
   frecce ovunque siano (come Minecraft, scelta mia). Vista la sacca aperta in uno screenshot (`ALONE_BAG=1`). Da giudicare.
+  Poi, alla mia domanda se la colonna degli attrezzi fosse ridondante: **"mi convince"** la **barra unica in basso** come in
+  Minecraft (attrezzi, stacco, 4 caselle degli oggetti, la lanterna in una casella più piccola in fondo: scelta mia), con
+  **quadrati più piccoli e più in basso** e **la terza persona che mostri meglio il personaggio, senza che la barra lo
+  copra**. Fatto: caselle 21 invece di 26, a 4 px dal bordo; telecamera più indietro (2,8 invece di 2,2 per lo zoom), con
+  la stessa distanza minima e massima di Ctrl + rotellina. Visto in uno screenshot: il personaggio intero sopra la barra. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

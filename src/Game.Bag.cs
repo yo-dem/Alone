@@ -78,18 +78,44 @@ public sealed partial class Game
         _dirty = true;
     }
 
+    // The bag's places, and the bar's at the bottom (smaller, low: 24 October 2026, "rendi i quadrati
+    // un po' più piccoli, mettili leggermente più in basso"): the tools, a parting, the belt, a parting,
+    // the lantern's smaller box, the whole bar in the middle.
     private int SlotSize(int s) => (int)(26 * s);
     private int SlotGap(int s) => (int)MathF.Max(1, 4 * s);
+    private int BarSlot(int s) => (int)(21 * s);
+    private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
+    private int LanternBox(int s) => (int)(15 * s);
+    private float BarParting(int s) => 7 * s;
+    private float BarBottom(int height, int s) => height - 4 * s;
 
-    // Where a place of what is collected is on the screen (top left corner): the belt at the bottom
-    // middle, the bag's in a grid in the middle.
+    private float BarLeft(int width, int s)
+    {
+        int places = _carried.Tools.Count + Belongings.BeltSize;
+        float bar = places * BarSlot(s) + (places - 2) * BarGap(s) + 2 * BarParting(s) + LanternBox(s);
+        return (width - bar) / 2f;
+    }
+
+    private Vector2 ToolCorner(int tool, int width, int height, int s) =>
+        new(BarLeft(width, s) + tool * (BarSlot(s) + BarGap(s)), BarBottom(height, s) - BarSlot(s));
+
+    private Vector2 LanternCorner(int width, int height, int s)
+    {
+        var last = PlaceCorner(Belongings.BeltSize - 1, width, height, s);
+        return new(last.X + BarSlot(s) + BarParting(s), BarBottom(height, s) - LanternBox(s));
+    }
+
+    // Where a place of what is collected is on the screen (top left corner): the belt in the bar
+    // after the tools, the bag's in a grid in the middle.
+    private int PlaceSize(int place, int s) => place < Belongings.BeltSize ? BarSlot(s) : SlotSize(s);
+
     private Vector2 PlaceCorner(int place, int width, int height, int s)
     {
         int size = SlotSize(s), gap = SlotGap(s);
         if (place < Belongings.BeltSize)
         {
-            float beltX = (width - (Belongings.BeltSize * size + (Belongings.BeltSize - 1) * gap)) / 2f;
-            return new(beltX + place * (size + gap), height - size - 8 * s);
+            var tool = ToolCorner(_carried.Tools.Count - 1, width, height, s);
+            return new(tool.X + BarSlot(s) + BarParting(s) + place * (BarSlot(s) + BarGap(s)), tool.Y);
         }
         int i = place - Belongings.BeltSize, rows = Belongings.BagSize / BagColumns;
         float gridW = BagColumns * size + (BagColumns - 1) * gap, gridH = rows * size + (rows - 1) * gap;
@@ -100,10 +126,11 @@ public sealed partial class Game
     private int? PlaceAt(Vector2 at)
     {
         var fb = _window.FramebufferSize;
-        int s = _hud.Scale, size = SlotSize(s);
+        int s = _hud.Scale;
         for (int p = 0; p < _carried.Things.Count; p++)
         {
             var c = PlaceCorner(p, fb.X, fb.Y, s);
+            int size = PlaceSize(p, s);
             if (at.X >= c.X && at.X < c.X + size && at.Y >= c.Y && at.Y < c.Y + size) return p;
         }
         return null;
@@ -133,6 +160,7 @@ public sealed partial class Game
         for (int p = 0; p < shown; p++)
         {
             var c = PlaceCorner(p, width, height, s);
+            size = PlaceSize(p, s);
             bool chosen = p == _carried.BeltHeld;
             bool under = _bagOpen && PlaceAt(_cursor) == p;
             _hud.Rect(c.X, c.Y, size, size, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : under ? new Vector4(0.2f, 0.12f, 0.3f, 0.7f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
@@ -142,26 +170,26 @@ public sealed partial class Game
 
     private void DrawPlaceItems(int width, int height, int s, float spinFrom)
     {
-        int size = SlotSize(s);
         int shown = _bagOpen ? _carried.Things.Count : Belongings.BeltSize;
         for (int p = 0; p < shown; p++)
         {
             var slot = _carried.Things[p];
             if (slot.Empty) continue;
             var c = PlaceCorner(p, width, height, s);
+            int size = PlaceSize(p, s);
             DrawItem(slot.Item, c.X + size / 2f, c.Y + size / 2f, size, (float)_time * IconSpin + (spinFrom + p) * 0.9f);
         }
     }
 
     private void DrawPlaceCounts(int width, int height, int s, Vector4 white)
     {
-        int size = SlotSize(s);
         int shown = _bagOpen ? _carried.Things.Count : Belongings.BeltSize;
         for (int p = 0; p < shown; p++)
         {
             var slot = _carried.Things[p];
             if (slot.Empty) continue;
             var c = PlaceCorner(p, width, height, s);
+            int size = PlaceSize(p, s);
             string text = $"{slot.Count}";
             _hud.Text(text, c.X + size - 2 * s - Hud.TextWidth(text, s), c.Y + size - 9 * s, s, white);
         }

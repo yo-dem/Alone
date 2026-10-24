@@ -307,7 +307,11 @@ public sealed partial class Game
 
     private const float GroundSmoothClear = 0.85f;
     private const float CameraLift = 1.2f; // how far the camera rises over ground behind the cat
-    private const float MinCameraZoom = 0.65f, MaxCameraZoom = 3f; // (about 1.4 m to 6.6 m behind)
+    // How far behind and over the target the camera stands at zoom 1 (24 October 2026: 2.2 m behind,
+    // "più visibile il personaggio e non venga facilmente sporcato dal menu": farther, the character
+    // is smaller and its feet higher, clear of the bar at the bottom; the zoom's range stays as it was).
+    private const float CameraBack = 2.8f, CameraUp = 1.5f;
+    private const float MinCameraZoom = 0.544f, MaxCameraZoom = 2.51f; // (about 1.7 m to 8 m from the target, as 0.65 and 3 were at 2.2 m behind)
     private const float CameraZoomStep = 0.12f; // per notch of the wheel
 
     /// <summary>The point of the character the camera behind it aims at (the middle of the screen).</summary>
@@ -316,7 +320,7 @@ public sealed partial class Game
     private Vector3 CatCameraEye()
     {
         Vector3 target = CameraTarget;
-        Vector3 wanted = target + (-CameraLook * 2.2f + new Vector3(0f, 1.5f, 0f)) * _cameraZoom;
+        Vector3 wanted = target + (-CameraLook * CameraBack + new Vector3(0f, CameraUp, 0f)) * _cameraZoom;
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
         Vector3 last = target - CameraLook * 0.3f + new Vector3(0f, 0.35f, 0f);
