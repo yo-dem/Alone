@@ -100,7 +100,8 @@ public sealed class SkyRenderer : IDisposable
         uniform float uSnowCover; // snow lying on the world: 0 = none .. 1 = everything white
         uniform vec2 uLightningBolt; // azimuth of the bolt (radians), seed of its shape
 
-        const vec3 SnowColor = vec3(0.9, 0.93, 1.0);
+        // (0.9, 0.93, 1.0 until 24 October 2026: by day the snowy lands were blinding, "più leggibile")
+        const vec3 SnowColor = vec3(0.72, 0.75, 0.82);
 
         // How much snow lies at a point on a surface facing up by `up` (its normal's y): it settles
         // first on the heights and creeps down to the shores as the cover grows, only on surfaces

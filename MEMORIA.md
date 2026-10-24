@@ -457,6 +457,8 @@ non si ricava dal codice.
   ricorda più). Fatto: attrezzi 36, oggetti e lanterna 29 (lanterna con gli oggetti: scelta mia), stacco largo fra i due gruppi;
   numero delle frecce in basso a destra nella casella dell'arco (rosso a zero); lo zoom del mirino dell'arco resta ricordato
   durante la sessione (scelta mia). Non visto in gioco: stava giocando. Da giudicare.
+  Poi: **a mezzogiorno sentieri e neve accecanti: scurirli leggermente per la leggibilità**. Fatto: bianco della neve circa 20% più
+  scuro (vale per terreno, erba, alberi e oggetti innevati), sentiero 15% più scuro. Visto in screenshot prima/dopo a mezzogiorno. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

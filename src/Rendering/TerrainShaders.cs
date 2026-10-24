@@ -457,8 +457,9 @@ public static class TerrainShaders
         uniform sampler2D uTrail;    // how worn the ground is along the footpath (TrailMap)
         uniform vec2 uTrailOrigin;   // the map's corner (world xz)
         uniform vec2 uTrailSize;     // and how much it covers (metres)
-        // The path's ground: one pale yellow everywhere, greenish here and there in broad patches.
-        const vec3 TrailYellow = vec3(0.60, 0.52, 0.34), TrailGreen = vec3(0.50, 0.53, 0.33);
+        // The path's ground: one pale yellow everywhere, greenish here and there in broad patches (darker by
+        // 15% since 24 October 2026: at noon it was blinding; it was 0.60, 0.52, 0.34 and 0.50, 0.53, 0.33).
+        const vec3 TrailYellow = vec3(0.51, 0.44, 0.29), TrailGreen = vec3(0.43, 0.45, 0.28);
 
         out vec4 FragColor;
 
