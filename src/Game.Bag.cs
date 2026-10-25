@@ -19,6 +19,7 @@ public sealed partial class Game
     private Vector2 _cursor; // (in the framebuffer's pixels, as the HUD draws)
     private Vector2 _grab; // (where the middle of what is dragged is from the cursor)
     private float _grabSize; // (and the size of the place it came from)
+    private MouseButton _dragButton; // (the button that took it up: letting it go puts it down)
     private const int BagColumns = 5;
     // The tools lie still across their box, the head up to the right (radians in the screen's plane),
     // and the apple a little turned.
@@ -98,21 +99,60 @@ public sealed partial class Game
     private Vector2 ToPixels(Vector2 position) =>
         position * new Vector2(_window.FramebufferSize.X / (float)Math.Max(1, _window.Size.X), _window.FramebufferSize.Y / (float)Math.Max(1, _window.Size.Y));
 
+    // A press on a place takes up what it holds (the left button) or half of it (the right); the same
+    // button let go puts it down. While dragging with the left, the right leaves one where it is pressed.
     private void BagPress(MouseButton button)
     {
-        if (button != MouseButton.Left || !_carried.Things.Lifted.Empty || PlaceAt(_cursor) is not { } place) return;
+        if (button is not (MouseButton.Left or MouseButton.Right)) return;
+        var things = _carried.Things;
+        if (!things.Lifted.Empty)
+        {
+            if (button == MouseButton.Right && _dragButton == MouseButton.Left && PlaceAt(_cursor) is { } into)
+            {
+                things.PutOne(into);
+                _dirty = true;
+            }
+            return;
+        }
+        if (PlaceAt(_cursor) is not { } place) return;
         var fb = _window.FramebufferSize;
         int s = _hud.Scale, size = PlaceSize(place, s);
         _grab = PlaceCorner(place, fb.X, fb.Y, s) + new Vector2(size / 2f) - _cursor;
         _grabSize = size;
-        _carried.Things.Click(place);
+        _dragButton = button;
+        if (button == MouseButton.Left) things.Click(place); else things.LiftHalf(place);
     }
 
     private void BagRelease(MouseButton button)
     {
-        if (button != MouseButton.Left || _carried.Things.Lifted.Empty) return;
-        _carried.Things.Drop(PlaceAt(_cursor));
+        var things = _carried.Things;
+        if (button != _dragButton || things.Lifted.Empty) return;
+        // (Let go out of the bag's panel and the column: thrown away; a tool goes back.)
+        if (PlaceAt(_cursor) is null && !OverBag(_cursor)) things.Throw();
+        else things.Drop(PlaceAt(_cursor));
         _dirty = true;
+    }
+
+    // Whether a point is on the bag's panel or the column on the left (let go elsewhere, a thing is thrown).
+    private bool OverBag(Vector2 at)
+    {
+        var fb = _window.FramebufferSize;
+        int s = _hud.Scale;
+        var (x, y, w, h) = BagPanel(fb.X, fb.Y, s);
+        if (at.X >= x && at.X < x + w && at.Y >= y && at.Y < y + h) return true;
+        var top = PlaceCorner(0, fb.X, fb.Y, s);
+        var lantern = LanternCorner(fb.X, fb.Y, s);
+        return at.X >= top.X && at.X < top.X + BarSlot(s) && at.Y >= top.Y && at.Y < lantern.Y + LanternBox(s);
+    }
+
+    // The bag's panel round its places, with room above for its name.
+    private (float X, float Y, float W, float H) BagPanel(int width, int height, int s)
+    {
+        int size = SlotSize(s);
+        var first = PlaceCorner(Belongings.BeltSize, width, height, s);
+        var last = PlaceCorner(_carried.Things.Count - 1, width, height, s);
+        float pad = 8 * s;
+        return (first.X - pad, first.Y - pad - 12 * s, last.X + size - first.X + 2 * pad, last.Y + size - first.Y + 2 * pad + 12 * s);
     }
 
     // The bag's places, and the belt's: since 25 October 2026 ("cambiamo paradigma", after an afternoon
@@ -197,11 +237,9 @@ public sealed partial class Game
         if (_bagOpen)
         {
             _hud.Rect(0, 0, width, height, new Vector4(0.02f, 0.01f, 0.05f, 0.5f));
-            var first = PlaceCorner(Belongings.BeltSize, width, height, s);
-            var last = PlaceCorner(_carried.Things.Count - 1, width, height, s);
-            float pad = 8 * s;
-            _hud.Rect(first.X - pad, first.Y - pad - 12 * s, last.X + size - first.X + 2 * pad, last.Y + size - first.Y + 2 * pad + 12 * s, new Vector4(0.1f, 0.05f, 0.16f, 0.85f));
-            _hud.Frame(first.X - pad, first.Y - pad - 12 * s, last.X + size - first.X + 2 * pad, last.Y + size - first.Y + 2 * pad + 12 * s, s, new Vector4(1f, 0.55f, 0.85f, 0.6f));
+            var (x, y, w, h) = BagPanel(width, height, s);
+            _hud.Rect(x, y, w, h, new Vector4(0.1f, 0.05f, 0.16f, 0.85f));
+            _hud.Frame(x, y, w, h, s, new Vector4(1f, 0.55f, 0.85f, 0.6f));
         }
         for (int p = 0; p < shown; p++)
         {

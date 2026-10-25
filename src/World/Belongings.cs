@@ -15,17 +15,20 @@ public record struct Slot(Item Item, int Count)
 /// <summary>
 /// What the player has (24 October 2026, the user's design; since 25 October, "cambiamo paradigma"):
 /// <see cref="BeltSize"/> places always shown in a column on the left, numbered (the number keys and
-/// the wheel take them in the hand): the first <see cref="ToolPlaces"/> hold the four tools and only
-/// them (their order changed by dragging one onto another), the last (<see cref="HandPlace"/>) the empty
-/// hand or one thing out of the bag; and a bag of <see cref="BagSize"/> opened with TAB, for the things,
-/// never the tools. Things are dragged by hand: pressed on a place what it holds is taken up
-/// (<see cref="Lifted"/>), let go on another it is put down, joined to the same thing or swapped
-/// (<see cref="Drop"/>); where it may not lie (<see cref="Takes"/>) it goes back. One starts with the
-/// tools on the belt, the hand empty and <see cref="StartApples"/> apples in the bag.
+/// the wheel take them in the hand): the first <see cref="ToolPlaces"/> hold the tools and only them
+/// (their order changed by dragging one onto another), the last (<see cref="HandPlace"/>) the empty
+/// hand or one thing out of the bag; and a bag of <see cref="BagSize"/> opened with TAB (the tools too
+/// may go there, since a later wish of 25 October 2026). Things are dragged by hand: pressed on a
+/// place what it holds is taken up (<see cref="Lifted"/>; with the right button half of it,
+/// <see cref="LiftHalf"/>), let go on another it is put down, joined to the same thing up to
+/// <see cref="StackMost"/> or swapped (<see cref="Drop"/>); while dragging, the right button leaves one
+/// (<see cref="PutOne"/>); let go out of the bag it is thrown away (<see cref="Throw"/>); where it may
+/// not lie (<see cref="Takes"/>) it goes back. One starts with the tools on the belt, the hand empty
+/// and <see cref="StartApples"/> apples in the bag.
 /// </summary>
 public sealed class Belongings
 {
-    public const int BeltSize = 5, BagSize = 20, StackMost = 64, StartApples = 5; // (BeltSize 4 until the tools joined it, then 8 for an afternoon)
+    public const int BeltSize = 5, BagSize = 20, StackMost = 100, StartApples = 5; // (BeltSize 4 until the tools joined it, then 8 for an afternoon; StackMost 64, as Minecraft, until 25 October 2026)
     public const int ToolPlaces = 4, HandPlace = ToolPlaces;
     private readonly Slot[] _places = new Slot[BeltSize + BagSize]; // (the belt first, then the bag)
 
@@ -44,8 +47,8 @@ public sealed class Belongings
     /// <summary>How many of a thing one place holds: a tool alone.</summary>
     public static int StackOf(Item item) => Tools.Contains(item) ? 1 : StackMost;
 
-    /// <summary>Whether a thing may lie on a place: a tool on the tools' places, anything else on the hand's and in the bag.</summary>
-    public static bool Takes(int place, Item item) => Tools.Contains(item) == place < ToolPlaces;
+    /// <summary>Whether a thing may lie on a place: the tools' places take only tools; the hand's and the bag anything (the tools too, if one wants).</summary>
+    public static bool Takes(int place, Item item) => place >= ToolPlaces || Tools.Contains(item);
 
     /// <summary>As at a new game: the tools on the belt, the hand empty, the apples in the bag.</summary>
     public void Reset()
@@ -141,13 +144,54 @@ public sealed class Belongings
         PutBack();
     }
 
-    /// <summary>The bag closed with something lifted: back where it came from, or wherever there is room.</summary>
+    /// <summary>
+    /// Half of what a place holds taken up (the right button, 25 October 2026: "dividerli a metà e
+    /// prenderne metà"), the larger half when odd, as Minecraft; a single one, all of it.
+    /// </summary>
+    public void LiftHalf(int place)
+    {
+        if (place < 0 || place >= _places.Length || !Lifted.Empty || _places[place].Empty) return;
+        var here = _places[place];
+        int half = (here.Count + 1) / 2;
+        (Lifted, _liftedFrom) = (here with { Count = half }, place);
+        _places[place] = here.Count > half ? here with { Count = here.Count - half } : default;
+    }
+
+    /// <summary>
+    /// One of what is lifted left on a place (the right button while dragging: "lascia sullo slot un
+    /// solo elemento dello stack"), if it may lie there: empty, or the same thing with room.
+    /// </summary>
+    public void PutOne(int place)
+    {
+        if (place < 0 || place >= _places.Length || Lifted.Empty || !Takes(place, Lifted.Item)) return;
+        var here = _places[place];
+        if (!here.Empty && (here.Item != Lifted.Item || here.Count >= StackOf(here.Item))) return;
+        _places[place] = new(Lifted.Item, (here.Empty ? 0 : here.Count) + 1);
+        Lifted = Lifted.Count > 1 ? Lifted with { Count = Lifted.Count - 1 } : default;
+        if (Lifted.Empty) _liftedFrom = -1;
+    }
+
+    /// <summary>
+    /// What is dragged let go out of the bag and the column: thrown away ("permetti di gettare gli
+    /// oggetti"), gone. A tool is never thrown: it goes back. What was thrown.
+    /// </summary>
+    public Slot Throw()
+    {
+        if (Lifted.Empty) return default;
+        if (Tools.Contains(Lifted.Item)) { PutBack(); return default; }
+        var thrown = Lifted;
+        (Lifted, _liftedFrom) = (default, -1);
+        return thrown;
+    }
+
+    /// <summary>The bag closed with something lifted: back where it came from (joined to what is left there), or wherever there is room.</summary>
     public void PutBack()
     {
         if (Lifted.Empty) return;
         var (lifted, from) = (Lifted, _liftedFrom);
         (Lifted, _liftedFrom) = (default, -1);
-        if (from >= 0 && _places[from].Empty) _places[from] = lifted;
+        if (from >= 0 && Takes(from, lifted.Item) && (_places[from].Empty || _places[from].Item == lifted.Item && _places[from].Count + lifted.Count <= StackOf(lifted.Item)))
+            _places[from] = lifted with { Count = (_places[from].Empty ? 0 : _places[from].Count) + lifted.Count };
         else Add(lifted.Item, lifted.Count);
     }
 

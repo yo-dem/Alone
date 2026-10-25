@@ -509,6 +509,12 @@ non si ricava dal codice.
   **lanterna F come ultimo riquadro**. Supera la barra di 8 caselle in basso. Fatto (scelte mie): all'inizio la mano è libera e
   le 5 mele stanno nella sacca; le mele raccolte vanno con quelle in mano, se ci sono, altrimenti nella sacca (mai da sole nella
   mano libera); tasti 1-5, rotellina sui cinque posti; colonna centrata in altezza. Vista in screenshot (colonna e sacca aperta). Da giudicare.
+  Poi: **attrezzi anche nella sacca, volendo**; **pile fino a 100** (erano 64); **destro su un posto: prende metà**;
+  **destro su un posto mentre si trascina una pila: ne lascia uno**; **gettare gli oggetti trascinandoli fuori dalla sacca**.
+  Fatto (scelte mie): i posti 1-4 restano solo per attrezzi; un attrezzo può stare anche nel posto 5; **gli attrezzi non si
+  gettano** (tornano al loro posto); gli oggetti gettati spariscono (non cadono a terra: proposta da fare); la pila presa
+  col destro si trascina tenendo premuto il destro, "ne lascia uno" vale mentre si trascina col sinistro. Solo nelle
+  verifiche, non provato col mouse in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
