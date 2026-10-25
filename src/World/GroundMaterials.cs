@@ -35,10 +35,44 @@ public static class GroundMaterials
 
     private static float TemperatureAt(float x, float z) => Noise2(x * 0.0004f, z * 0.0004f, 41f) * 0.75f + Noise2(x * 0.0016f, z * 0.0016f, 42f) * 0.25f;
 
+    // The climate of what lives on the land (25 October 2026, the user: "man mano che si sale sui monti
+    // le palme non devono esserci più... questo deve essere una regola generale che influenza tutto il
+    // mondo procedurale"): the temperature falls with the height, Lapse a metre above the lowlands
+    // (LowlandTop metres above the water, where the plains and the hills end and the mountains rise), so
+    // a desert's mountain grows mild trees up its flanks and every mountain is snowy land at the top.
+    // Only the living things read it (trees, palms, flowers, herds): the ground's colours keep the
+    // temperature of the place (the shader has its own snow on the peaks), so it has no GLSL mirror.
+    public const float Lapse = 0.002f, LowlandTop = 30f;
+
+    /// <summary>How warm it is at a point of the land: the place's temperature, less <see cref="Lapse"/> a metre above the lowlands.</summary>
+    public static float Warmth(float x, float z, float y) => TemperatureAt(x, z) - Lapse * MathF.Max(0f, y - TerrainField.WaterLevel - LowlandTop);
+
+    /// <summary>
+    /// How far the life of the warm lands gives way at a point (0 to 1): the palms to trees with a crown,
+    /// the bright flowers to daisies, the pigs to rabbits. 0 in the warm and mild lowlands; it starts by
+    /// the edge of the snowy lands, and up a mountain's flanks (from about 75 m above the water in the
+    /// mild lands, 150 m in the desert), whole CoolWhole lower in warmth (about 35 m higher), before the snow.
+    /// </summary>
+    public static float Cool(float x, float z, float y) => SmoothStep(CoolFrom, CoolWhole, Warmth(x, z, y));
+    private const float CoolFrom = 0.41f, CoolWhole = 0.34f; // (warmths: the snowy lands begin at ColdHigh 0.39)
+
+    /// <summary>The five biomes' shares at a point of the land, its height counted (<see cref="Warmth"/>).</summary>
+    public static BiomeMix Biomes(float x, float z, float y) => BiomesOf(x, z, Warmth(x, z, y));
+
+    /// <summary>The colour families at a point of the land, its height counted (<see cref="Warmth"/>).</summary>
+    public static Vector4 Biome(float x, float z, float y) => BiomeOf(x, z, Warmth(x, z, y));
+
+    /// <summary>The desert's share at a point of the land, its height counted.</summary>
+    public static float Desert(float x, float z, float y) => SmoothStep(HotLow, HotHigh, Warmth(x, z, y));
+
+    /// <summary>The snowy lands' share at a point of the land, its height counted.</summary>
+    public static float Snow(float x, float z, float y) => SmoothStep(ColdHigh, ColdLow, Warmth(x, z, y));
+
     /// <summary>The five biomes' shares at (x, z): desert, prairie, hills, islands, snowy lands.</summary>
-    public static BiomeMix Biomes(float x, float z)
+    public static BiomeMix Biomes(float x, float z) => BiomesOf(x, z, TemperatureAt(x, z));
+
+    private static BiomeMix BiomesOf(float x, float z, float temperature)
     {
-        float temperature = TemperatureAt(x, z);
         float desert = SmoothStep(HotLow, HotHigh, temperature), snow = SmoothStep(ColdHigh, ColdLow, temperature);
         float mild = 1f - desert - snow;
         float sea = SmoothStep(SeaLow, SeaHigh, Noise2(x * 0.0005f, z * 0.0005f, 43f) * 0.8f + Noise2(x * 0.002f, z * 0.002f, 44f) * 0.2f);
@@ -53,9 +87,10 @@ public static class GroundMaterials
     /// noise, so every biome has woods of all three kinds; the snowy lands are indigo.
     /// Mirrored by <c>biomeWeightsFor</c> in the terrain shader: keep the two in sync.
     /// </summary>
-    public static Vector4 Biome(float x, float z)
+    public static Vector4 Biome(float x, float z) => BiomeOf(x, z, TemperatureAt(x, z));
+
+    private static Vector4 BiomeOf(float x, float z, float temperature)
     {
-        float temperature = TemperatureAt(x, z);
         float desert = SmoothStep(HotLow, HotHigh, temperature), snow = SmoothStep(ColdHigh, ColdLow, temperature);
         float flavour = Noise2(x * 0.0011f, z * 0.0011f, 21f) * 0.7f + Noise2(x * 0.004f, z * 0.004f, 22f) * 0.3f;
         float pink = SmoothStep(0.58f, 0.64f, flavour), teal = SmoothStep(0.47f, 0.41f, flavour);

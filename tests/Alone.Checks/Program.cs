@@ -51,6 +51,7 @@ var checks = new List<(string Name, Action Run)>
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("impronte: dove si posa un piede (nessuna da fermi), un passo a ogni falcata per i branchi, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
+    ("clima: le salite rallentano e le discese accelerano; salendo sui monti niente palme, fiori vivaci e maiali (alberi con la chioma, margherite, conigli)", Checks.ClimateOfTheHeights),
 };
 
 int failed = 0;
@@ -370,6 +371,7 @@ static partial class Checks
         var at = found!.Value;
         var down = terrain.Normal(at.X, at.Z);
         float yaw = MathF.Atan2(down.Z, down.X); // (the normal leans downhill)
+        // (Up the slope slower, down it faster than on the flat, since 25 October 2026: Player.SlopePace.)
         foreach (var (way, name) in new[] { (yaw + MathF.PI, "in salita"), (yaw, "in discesa") })
         foreach (bool jumping in new[] { false, true })
         {
@@ -383,7 +385,7 @@ static partial class Checks
             }
             float travelled = new Vector2(player.Position.X - start.X, player.Position.Z - start.Z).Length();
             Require(worst < 0.04f, $"{name}{(jumping ? " saltando" : "")} il corpo si stacca dal terreno di {worst} m");
-            Require(travelled > 2f * 4f, $"{name}{(jumping ? " saltando" : "")} si avanza solo di {travelled} m in due secondi");
+            Require(travelled > (name == "in salita" ? 2f * 2f : 2f * 5.5f), $"{name}{(jumping ? " saltando" : "")} si avanza solo di {travelled} m in due secondi");
         }
     }
 
@@ -1659,6 +1661,77 @@ static partial class Checks
     }
 
     // The trees of a world round its first dry prairie, all generated.
+
+    public static void ClimateOfTheHeights()
+    {
+        var terrain = new TerrainField(1337);
+        var ground = new Ground(terrain, new Blocks(terrain));
+        // Slopes: a mountain's flank as steep as one in ten of theirs, run up and down it.
+        (float X, float Z, Vector3 Up) flank = default;
+        foreach (var (x, z) in Grid(3000f, 17.3f))
+        {
+            float h = terrain.Height(x, z);
+            if (h < 60f) continue;
+            float gx = (terrain.Height(x + 0.6f, z) - terrain.Height(x - 0.6f, z)) / 1.2f, gz = (terrain.Height(x, z + 0.6f) - terrain.Height(x, z - 0.6f)) / 1.2f;
+            float grade = MathF.Sqrt(gx * gx + gz * gz);
+            if (grade is > 0.5f and < 0.65f) { flank = (x, z, new Vector3(gx, 0f, gz) / grade); break; }
+        }
+        Require(flank.Up != Vector3.Zero, "nessuna pendice ripida trovata");
+        var feet = new Vector3(flank.X, terrain.Height(flank.X, flank.Z), flank.Z);
+        float up = Player.SlopePace(ground, feet, flank.Up), down = Player.SlopePace(ground, feet, -flank.Up);
+        float across = Player.SlopePace(ground, feet, new Vector3(-flank.Up.Z, 0f, flank.Up.X));
+        Console.WriteLine($"        pendenza circa 0,57: in salita {up:0.00}, in discesa {down:0.00}, di traverso {across:0.00} della velocità");
+        Require(up < 0.6f && down > 1.25f && across is > 0.85f and < 1.2f, $"la pendenza non pesa: salita {up:0.00}, discesa {down:0.00}, traverso {across:0.00}");
+
+        // The climate: up a mountain the life of the warm lands gives way. Trees grown round a high flank.
+        (float X, float Z) high = default;
+        foreach (var (x, z) in Grid(3000f, 23.7f))
+            if (terrain.Height(x, z) is > 130f and < 170f) { high = (x, z); break; }
+        Require(high != default, "nessun monte trovato");
+        var trees = new TreeField(terrain, 1337);
+        var center = new Vector3(high.X, terrain.Height(high.X, high.Z), high.Z);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            trees.Update(center);
+            Thread.Sleep(5);
+            Require(watch.Elapsed.TotalSeconds < 120, "gli alberi non finiscono di generarsi");
+        } while (!trees.Ready);
+        var near = new List<TreeInstance>();
+        trees.Near(center, 900f, near);
+        bool Palm(TreeInstance t) => t.Variant >= TreeModels.VariantOf(TreeModels.Decoration.TallPalm) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Palm) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.ShortPalm);
+        bool Bright(TreeInstance t) => t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Tulips) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Lupins) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.GlowBells);
+        float CoolAt(TreeInstance t) => GroundMaterials.Cool(t.Position.X, t.Position.Z, terrain.Height(t.Position.X, t.Position.Z));
+        var cold = near.Where(t => CoolAt(t) >= 1f).ToList();
+        var warm = near.Where(t => CoolAt(t) <= 0f).ToList();
+        int daisies = cold.Count(t => t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Daisies));
+        Console.WriteLine($"        attorno a un monte ({high.X:0},{high.Z:0}, {center.Y:0} m): in alto {cold.Count} piante, {cold.Count(Palm)} palme, {cold.Count(Bright)} fiori vivaci, {daisies} margherite; in basso {warm.Count(Palm)} palme e {warm.Count(Bright)} fiori vivaci su {warm.Count}");
+        Require(cold.Count > 50 && cold.Count(Palm) == 0 && cold.Count(Bright) == 0, $"in alto sui monti {cold.Count(Palm)} palme e {cold.Count(Bright)} fiori vivaci");
+        Require(warm.Count(Bright) > 0, "in basso nessun fiore vivace");
+
+        // (The lowlands are left as they were: the cool there is only the cool lands' own, by the snowy ones.)
+        int land = 0, plainCool = 0;
+        foreach (var (x, z) in Grid(6000f, 41.3f))
+        {
+            float h = terrain.Height(x, z);
+            if (h < TerrainField.WaterLevel || terrain.MountainShare(x, z) > 0f) continue;
+            land++;
+            if (GroundMaterials.Cool(x, z, h) > 0.5f) plainCool++;
+        }
+        Console.WriteLine($"        fuori dai monti, fresco (palme e maiali che lasciano il posto, terre innevate comprese) sul {100f * plainCool / land:0.0}% della terra");
+        // Herds: no pigs up a mountain; rabbits there.
+        var pigs = new Pigs(terrain, ground, 1337);
+        var rabbits = new Pigs(terrain, ground, 1337, Pigs.Rabbit);
+        int pigsHigh = 0, rabbitsHigh = 0;
+        for (int cz = -60; cz < 60; cz++)
+            for (int cx = -60; cx < 60; cx++)
+            {
+                if (pigs.HerdAt(cx, cz, out var home, out _) && GroundMaterials.Cool(home.X, home.Y, terrain.Height(home.X, home.Y)) > Pigs.Pig.Cool) pigsHigh++;
+                if (rabbits.HerdAt(cx, cz, out home, out _) && GroundMaterials.Cool(home.X, home.Y, terrain.Height(home.X, home.Y)) > 0.9f) rabbitsHigh++;
+            }
+        Console.WriteLine($"        branchi in alto: {pigsHigh} di maialini, {rabbitsHigh} di conigli");
+        Require(pigsHigh == 0 && rabbitsHigh > 0, $"in alto {pigsHigh} branchi di maialini e {rabbitsHigh} di conigli");
+    }
     private static TreeField Grown(int seed, out Vector3 center, TerrainField? terrain = null)
     {
         terrain ??= new TerrainField(seed);

@@ -529,6 +529,13 @@ non si ricava dal codice.
   vanno nella sacca, mai in un posto vuoto della colonna (potrebbe essere la mano tenuta libera); con la sacca aperta
   il mondo va avanti ma il personaggio resta fermo; morendo la sacca si chiude. Solo nelle verifiche. Da giudicare.
   Poi: **anche il tasto E apre la sacca** (TAB resta) e **sullo schermo si chiama BORSA**. Fatto; README aggiornato.
+  Poi: **le salite ripide rallentano, le discese accelerano**; **salendo sui monti niente palme (alberi con la chioma al
+  loro posto), conigli invece dei maiali, fiori vivaci solo dove fa caldo, margherite in montagna**: **regola generale per
+  tutto il mondo procedurale**. Fatto (numeri miei): il calore cala di 0,002 al metro oltre 30 m sopra l'acqua (le pianure
+  restano identiche a prima); palme, tulipani, lupini e campanelle lasciano il posto da circa 75 m sopra l'acqua nelle terre
+  miti (150 m nel deserto) e spariscono del tutto circa 35 m più su; anche il bosco segue la quota (il monte di un deserto ha
+  boschi miti sui fianchi, pini in cima); maiali e pulcini restano in basso, conigli fino alle cime. Pendenza: su un fianco
+  ripido (0,57) circa metà velocità in salita, +38% in discesa, fino a ×0,35 e ×1,4. Solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

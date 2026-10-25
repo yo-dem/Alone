@@ -48,7 +48,7 @@ public sealed class TreeField : IDisposable
     private static float WoodsThreshold(in GroundMaterials.BiomeMix b) =>
         0.9f * b.Desert + 0.32f * b.Prairie - 0.02f * b.Hills + 0.08f * b.Islands + 0.1f * b.Snow;
 
-    private static float WoodsThreshold(float x, float z) => WoodsThreshold(GroundMaterials.Biomes(x, z));
+    private static float WoodsThreshold(float x, float z, float y) => WoodsThreshold(GroundMaterials.Biomes(x, z, y));
 
     // How often a cell outside the woods has a lone tree or two, by biome.
     private static float LoneTrees(in GroundMaterials.BiomeMix b) => 0.45f * b.Prairie + 0.3f * b.Hills + 0.25f * b.Islands + 0.3f * b.Snow;
@@ -414,14 +414,14 @@ public sealed class TreeField : IDisposable
             var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
             float garden = _forest.Fractal(x * 0.012f + 300f, z * 0.012f - 200f, 2);
             // Cosmic grass patches host light gardens even outside woods; natural woods retain a few.
-            float woods = Math.Clamp((Forest(x, z) - WoodsThreshold(x, z)) / 0.15f, 0f, 1f);
+            float woods = Math.Clamp((Forest(x, z) - WoodsThreshold(x, z, y)) / 0.15f, 0f, 1f);
             float accent = GroundMaterials.GrassAccentWeight(x, z);
             float density = Math.Clamp(garden / 0.15f, 0f, 1f) * float.Lerp(woods * 0.04f, 1f, accent);
             if (random.NextSingle() >= density * 0.8f) continue;
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
             // Each wood has its flower: irises in the indigo woods, poppies in the pink, lilies in the
             // turquoise; none in the desert or the snow.
-            int biome = PickBiome(x, z, random);
+            int biome = PickBiome(x, z, y, random);
             if (biome is DesertBiome or SnowBiome) continue;
             var kind = kinds[random.NextSingle() < 0.15f ? random.Next(kinds.Length) : biome];
             float yaw = random.NextSingle() * MathF.Tau, scale = 1.1f + 0.45f * random.NextSingle();
@@ -451,7 +451,7 @@ public sealed class TreeField : IDisposable
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
 
             TreeModels.Decoration kind;
-            int biome = PickBiome(x, z, random);
+            int biome = PickBiome(x, z, y, random);
             if (biome is DesertBiome or SnowBiome)
             {
                 // The odd glowing starflower in the sand, or through the snow.
@@ -460,7 +460,7 @@ public sealed class TreeField : IDisposable
             }
             else
             {
-                bool woods = Forest(x, z) > WoodsThreshold(x, z);
+                bool woods = Forest(x, z) > WoodsThreshold(x, z, y);
                 float patch = _forest.Fractal(x * 0.015f + 90f, z * 0.015f - 30f, 2);
                 if (roll > (woods ? 0.8f : 0.4f + 0.25f * Math.Clamp(patch + 0.1f, 0f, 1f))) continue;
                 float accent = GroundMaterials.GrassAccentWeight(x, z);
@@ -473,6 +473,9 @@ public sealed class TreeField : IDisposable
                     float tulips = 0.5f + 0.3f * Math.Clamp(species / 0.4f, -1f, 1f);
                     kind = random.NextSingle() < tulips ? TreeModels.Decoration.Tulips : TreeModels.Decoration.Daisies;
                 }
+                // The bright flowers want the warmth: up a mountain they give way to daisies (GroundMaterials.Cool).
+                if (kind is TreeModels.Decoration.Tulips or TreeModels.Decoration.Lupins or TreeModels.Decoration.GlowBells
+                    && GroundMaterials.Cool(x, z, y) is > 0f and var cool && random.NextSingle() < cool) kind = TreeModels.Decoration.Daisies;
             }
             // Daisies, tulips and starflowers stand a little lower than the glow bells (~0.9 m on average).
             float scale = kind is TreeModels.Decoration.Daisies or TreeModels.Decoration.Tulips or TreeModels.Decoration.Starflowers
@@ -502,7 +505,7 @@ public sealed class TreeField : IDisposable
             float place = MathF.Max(shore, 0.6f * b.Desert) * (1f - b.Snow);
             float density = Math.Clamp((grove - start) / ramp, 0f, 1f) * (0.08f * (1f - b.Snow) + 0.92f * place);
             if (random.NextSingle() >= density * 0.5f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
-            list.Add(RandomPalm(x, y, z, random.NextSingle() * MathF.Tau, random));
+            list.Add(PalmOrCrown(x, y, z, random.NextSingle() * MathF.Tau, random));
         }
     }
 
@@ -512,6 +515,18 @@ public sealed class TreeField : IDisposable
         float roll = random.NextSingle();
         var kind = roll < 0.25f ? TreeModels.Decoration.TallPalm : roll < 0.5f ? TreeModels.Decoration.ShortPalm : TreeModels.Decoration.Palm;
         return new TreeInstance(new Vector3(x, y - 0.2f, z), yaw, 0.7f + 0.65f * random.NextSingle(), TreeModels.VariantOf(kind));
+    }
+
+    // The trees with a crown that stand where it is too cool for a palm (the broad crowns that bear fruit).
+    private static readonly int[] CrownTrees = [0, 0, 0, 2, 3, 4];
+
+    // A palm, or where it is too cool for one (up a mountain: GroundMaterials.Cool, the general rule of the
+    // climate, 25 October 2026) a tree with a crown in its place.
+    private static TreeInstance PalmOrCrown(float x, float y, float z, float yaw, Random random)
+    {
+        // (No draw where it is warm: the lowlands keep the very trees and flowers they had.)
+        if (GroundMaterials.Cool(x, z, y) is not (> 0f and var cool) || random.NextSingle() >= cool) return RandomPalm(x, y, z, yaw, random);
+        return new TreeInstance(new Vector3(x, y - 0.05f, z), yaw, 0.75f + 0.6f * random.NextSingle(), CrownTrees[random.Next(CrownTrees.Length)]);
     }
 
     /// <summary>
@@ -697,7 +712,7 @@ public sealed class TreeField : IDisposable
         float centerX = (cx + 0.5f) * CellSize, centerZ = (cz + 0.5f) * CellSize;
         float forest = Forest(centerX, centerZ);
         var random = new Random((int)Hash(cx, cz));
-        var biomes = GroundMaterials.Biomes(centerX, centerZ);
+        var biomes = GroundMaterials.Biomes(centerX, centerZ, _terrain.Height(centerX, centerZ));
         float threshold = WoodsThreshold(biomes);
 
         // Thick woods where the forest noise is high, the odd lone tree elsewhere; in the desert,
@@ -716,7 +731,7 @@ public sealed class TreeField : IDisposable
             if (y < TerrainField.WaterLevel + 5f || _terrain.Normal(x, z, 1f).Y < 0.86f) continue;
             // Tall grass meadows are open land.
             if (GroundMaterials.TallGrass(x, z) > 0.2f) continue;
-            int biome = PickBiome(x, z, random);
+            int biome = PickBiome(x, z, y, random);
             int variant;
             float scale;
             if (under)
@@ -748,12 +763,13 @@ public sealed class TreeField : IDisposable
 
     /// <summary>
     /// The biome at a point, drawn at random by the biomes' weights there: inside a biome it is
-    /// always that one, and across a border the two mix, thinning out into each other.
+    /// always that one, and across a border the two mix, thinning out into each other. Its height counts
+    /// (GroundMaterials.Warmth): up a desert's mountain it turns mild, high on any mountain snowy (pines).
     /// </summary>
-    private static int PickBiome(float x, float z, Random random)
+    private static int PickBiome(float x, float z, float y, Random random)
     {
-        var w = GroundMaterials.Biome(x, z); // the snowy lands are counted in the indigo share
-        float snow = GroundMaterials.Snow(x, z);
+        var w = GroundMaterials.Biome(x, z, y); // the snowy lands are counted in the indigo share
+        float snow = GroundMaterials.Snow(x, z, y);
         float roll = random.NextSingle();
         if ((roll -= snow) < 0) return SnowBiome;
         if ((roll -= w.X - snow) < 0) return 0;
@@ -789,15 +805,15 @@ public sealed class TreeField : IDisposable
             {
                 // The shore: palms.
                 if (roll < 0.03f && y > water + 0.8f && !snowy)
-                    list.Add(RandomPalm(x, y, z, yaw, random));
+                    list.Add(PalmOrCrown(x, y, z, yaw, random));
             }
             else if (y >= water + 2f && !desert && !snowy && roll < 0.3f && _terrain.Normal(x, z, 1f).Y >= 0.75f
                 && _forest.Fractal(x * 0.02f + 40f, z * 0.02f, 2) > 0.0f
                 && random.NextSingle() < float.Lerp(0.04f, 1f, GroundMaterials.GrassAccentWeight(x, z)))
             {
-                // Meadows: glowing bells, in patches.
-                list.Add(new TreeInstance(new Vector3(x, y - 0.05f, z), yaw, 0.8f + 0.6f * random.NextSingle(),
-                    TreeModels.VariantOf(TreeModels.Decoration.GlowBells)));
+                // Meadows: glowing bells, in patches; up a mountain, daisies in their place (the bright flowers want the warmth).
+                var bell = GroundMaterials.Cool(x, z, y) is > 0f and var cool && random.NextSingle() < cool ? TreeModels.Decoration.Daisies : TreeModels.Decoration.GlowBells;
+                list.Add(new TreeInstance(new Vector3(x, y - 0.05f, z), yaw, 0.8f + 0.6f * random.NextSingle(), TreeModels.VariantOf(bell)));
             }
         }
     }

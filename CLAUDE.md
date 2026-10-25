@@ -45,7 +45,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Health, fruit, death | `World/Vitals.cs`, `World/Fruits.cs` | `gameplay.md` |
 | Material IDs, world blocks and shapes (`BlockShape`), chips and crumbs, save file | `World/Resources.cs`, `Blocks.cs`, `Debris.cs`, `SaveGame.cs` | `gameplay.md`, `world.md` |
 | Procedural trails to empty clearings; inactive architecture helpers | `World/AncientWorld.cs`, `Structures.cs`, `Rendering/StructureRenderer.cs`, `StonePictures.cs` | `docs/engine/world.md`, `rendering.md` |
-| Terrain shape, biomes, ground colours; the footpath; loose stones | `World/TerrainField.cs`, `GroundMaterials.cs`, `World/Trail.cs`, `Stones.cs`, `Rendering/TrailMap.cs`, `StoneRenderer.cs` | `docs/engine/world.md` |
+| Terrain shape, biomes, ground colours; the climate of the heights that every living thing follows (`GroundMaterials.Warmth`, `Cool`); the footpath; loose stones | `World/TerrainField.cs`, `GroundMaterials.cs`, `World/Trail.cs`, `Stones.cs`, `Rendering/TrailMap.cs`, `StoneRenderer.cs` | `docs/engine/world.md` |
 | Inactive village test helpers/assets (houses removed from the world) | `World/Village.cs`, `Rendering/BuildingKit.cs`, `KitAtlas.cs`, `VillageRenderer.cs` | `docs/engine/world.md` |
 | Blocks drawn: materials' pictures, the block shader | `Rendering/BlockRenderer.cs`, `BlockPatterns.cs`, `BlockAtlas.cs` | `rendering.md` |
 | Terrain, shaders, sky, clouds, shadows, post | `Rendering/TerrainRenderer.cs`, `TerrainShaders.cs`, `SkyRenderer.cs`, `ShadowMap.cs`, `PostProcess.cs` | `rendering.md` |

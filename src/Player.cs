@@ -89,6 +89,22 @@ public sealed class Player
     /// <summary>The sword raised to guard (the right button): the character only walks, at <see cref="GuardSpeed"/>.</summary>
     public bool Guarding;
     public const float GuardSpeed = 2.2f;
+    // Slopes (25 October 2026, the user: "le salite ripide siano più faticose e quindi mi rallentino.
+    // Viceversa se scendo devo aumentare la velocità"): the ground's rise along the way (metres a metre,
+    // measured SlopeReach either side of the feet), past a SlopeIgnored either way, slows going up
+    // (1 / (1 + UphillToll × rise)) and speeds going down (1 + DownhillGain × fall), between SlowestUphill
+    // and FastestDownhill: a slope of 0.57 (one in ten of the mountains' is steeper) is run at about half
+    // the speed up, a third faster down.
+    private const float SlopeReach = 0.6f, SlopeIgnored = 0.05f, UphillToll = 2.2f, DownhillGain = 0.8f, SlowestUphill = 0.35f, FastestDownhill = 1.4f;
+
+    /// <summary>How much faster (above 1) or slower the ground's slope makes a walk or a run along <paramref name="way"/> (a unit vector, flat) from <paramref name="feet"/>.</summary>
+    public static float SlopePace(Ground ground, Vector3 feet, Vector3 way)
+    {
+        if (way == Vector3.Zero) return 1f;
+        float rise = (ground.Land(feet.X + way.X * SlopeReach, feet.Z + way.Z * SlopeReach) - ground.Land(feet.X - way.X * SlopeReach, feet.Z - way.Z * SlopeReach)) / (2f * SlopeReach);
+        float pace = rise > SlopeIgnored ? 1f / (1f + UphillToll * (rise - SlopeIgnored)) : rise < -SlopeIgnored ? 1f + DownhillGain * (-rise - SlopeIgnored) : 1f;
+        return Math.Clamp(pace, SlowestUphill, FastestDownhill);
+    }
     private Vector3 _shove;
     private const float ShoveDecay = 7f; // (a shove of v m/s carries the body v / ShoveDecay metres, most of it in a quarter of a second)
 
@@ -234,6 +250,7 @@ public sealed class Player
         {
             float speed = Sneaking ? SneakSpeed : sprint ? (EmptyHanded ? EmptyHandedSprintSpeed : SprintSpeed) * (Dash ? DashFactor : 1f) : WalkSpeed;
             if (Guarding) speed = MathF.Min(speed, GuardSpeed);
+            if (OnGround) speed *= SlopePace(ground, Position, wish);
             var target = wish * speed;
             // A hop once begun is carried through: letting go of the keys must not drop the cat at the foot of the step.
             if (_autoHopping && wish == Vector3.Zero) target = _hopDirection * StepHopCarrySpeed;
