@@ -7,8 +7,8 @@ namespace Alone;
 
 // What is held and collected on screen (24 October 2026, the user's design; since 25 October the
 // column on the left): the belt of five numbered places, the four tools then the hand's, always shown,
-// then the lantern's box, and the bag of twenty opened with TAB in the middle of the screen, the game
-// paused; there a cursor of the game's own (the system's is hidden) moves things between the places
+// then the lantern's box, and the bag of twenty opened with TAB in the middle of the screen (the world goes
+// on, the character standing still; it paused until 25 October 2026, evening); there a cursor of the game's own (the system's is hidden) moves things between the places
 // with clicks (25 October 2026, after an afternoon of dragging: "basti cliccare per selezionare
 // l'oggetto, e bisogna ricliccare per posizionarlo"): a click on a place takes up what is there, a
 // second click puts it down, joins or swaps it (Belongings.Drop). What is taken up keeps where it was

@@ -247,7 +247,7 @@ public sealed partial class Game : IDisposable
     // The menu (Esc; ALONE_MENU=1: open from the start), and what its Info section shows.
     private readonly Menu _menu = new(open: Environment.GetEnvironmentVariable("ALONE_MENU") == "1");
     private bool _windowFocused = true;
-    private bool Paused => (_menu.Open || _bagOpen) && IntroOver;
+    private bool Paused => _menu.Open && IntroOver; // (the bag paused it too until 25 October 2026: "quando apro la sacca non deve mettersi in pausa il gioco")
     private string[] _info = [];
     private string _clock = "";
 

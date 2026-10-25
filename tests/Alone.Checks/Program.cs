@@ -40,7 +40,7 @@ var checks = new List<(string Name, Action Run)>
     ("carica nel combattimento: pressione, impatto potente, caduta, rialzata e inseguimento", Checks.ChargedCombatSequence),
     ("scheletri: sorgono attorno di notte, si accorgono solo vicini e di fronte, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
-    ("attrezzi: colonna di cinque posti con spada, arco, ascia, piccone e la mano libera, mele nella sacca, attrezzi scambiati con due clic o messi in sacca, pile da 100, metà col destro, una alla volta, oggetti gettati a terra davanti e ripresi, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
+    ("attrezzi: colonna di cinque posti con spada, arco, ascia, piccone e la mano libera, mele nella sacca, ogni cosa in ogni posto con due clic, pile da 100, metà col destro, una alla volta, oggetti gettati a terra davanti e ripresi, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("farfalle: poche di giorno, nessuna con pioggia o neve, nascono e spariscono solo fuori dalla visuale", Checks.ButterfliesOutOfSight),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
@@ -626,8 +626,8 @@ static partial class Checks
         things.Click(bag + 7);
         things.Drop(null);
         Require(things[bag + 7].Item == Item.Apple && things.Lifted.Empty, "lasciate fuori dai posti, le mele non tornano al loro posto");
-        // The tools may go into the bag and come back; apples never among the tools' places; two tools swap places;
-        // a tool dragged onto apples in the bag swaps with them, and the apples, not fitting the tool's place, go to the bag.
+        // Any thing on any place: the tools go into the bag and come back; apples on a tool's place swap with the tool;
+        // two tools swap places; a tool on the hand's place. Collected things never fill an empty place of the column.
         things.Click(2);
         things.Drop(bag);
         Require(things[bag].Item == Item.Axe && things[2].Empty, "l'ascia non va nella sacca");
@@ -636,13 +636,18 @@ static partial class Checks
         Require(things[2].Item == Item.Axe && things[bag].Empty, "l'ascia non torna dalla sacca");
         things.Click(bag + 7);
         things.Drop(1);
-        Require(things[1].Item == Item.Bow && things[bag + 7].Count == 10, "le mele vanno fra gli attrezzi");
+        Require(things[1] == new Slot(Item.Apple, 10) && things[bag + 7].Item == Item.Bow, "le mele non vanno al posto dell'arco");
         things.Click(0);
         things.Drop(3);
         Require(things[3].Item == Item.Sword && things[0].Item == Item.Pickaxe, "spada e piccone non si scambiano di posto");
-        things.Click(1);
-        things.Drop(bag + 7);
-        Require(things[bag + 7].Item == Item.Bow && things[1].Empty && things.Total(Item.Apple) == 10 && things.Find(Item.Apple) >= bag, "l'arco sulle mele nella sacca non si scambia bene");
+        things.Click(bag + 7);
+        things.Drop(1);
+        Require(things[1].Item == Item.Bow && things[bag + 7] == new Slot(Item.Apple, 10), "l'arco sulle mele non si scambia");
+        things.Click(2);
+        things.Drop(hand);
+        Require(things[hand].Item == Item.Axe && things[2].Empty, "l'ascia non va al posto della mano");
+        things.Add(Item.Apple, 96);
+        Require(things[bag + 7].Count == Belongings.StackMost && things[bag] == new Slot(Item.Apple, 6) && things[2].Empty, "le mele raccolte riempiono un posto vuoto della colonna");
         // Heaps up to 100; the right button takes half (the larger), and with something taken up leaves one on a place.
         var heap = new Belongings();
         Require(heap.Add(Item.Apple, 150) == 0 && heap[bag].Count == Belongings.StackMost && heap[bag + 1].Count == 55, "le mele non si ammucchiano fino a 100");
@@ -650,7 +655,7 @@ static partial class Checks
         Require(heap.Lifted.Count == 28 && heap[bag + 1].Count == 27, "il destro non prende metà");
         heap.PutOne(bag + 5);
         heap.PutOne(bag + 5);
-        heap.PutOne(1); // (not among the tools)
+        heap.PutOne(1); // (on the bow: nothing)
         Require(heap[bag + 5].Count == 2 && heap.Lifted.Count == 26 && heap[1].Item == Item.Bow, "il destro trascinando non lascia una mela per volta");
         heap.Drop(bag);
         Require(heap[bag].Count == Belongings.StackMost && heap[bag + 1].Count == 53 && heap.Lifted.Empty, "una pila piena non rimanda indietro quanto non ci sta");
@@ -689,16 +694,16 @@ static partial class Checks
         Require(archer.Arrows == Carried.StartArrows - 1 && Enumerable.Range(0, archer.Things.Count).All(p => archer.Things[p].Item != (Item)1), "la freccia scoccata non si toglie dal conto, o le frecce sono nella sacca");
         arrows.Clear();
         Require(archer.Arrows == Carried.StartArrows, "le frecce in giro non tornano");
-        // (A save from when the arrows were on the belt and the tools apart: the arrows left out, the tools put back
-        // on their places, the apples that lay among them in the bag.)
+        // (A save from when the arrows were on the belt and the tools apart: the arrows left out, the apples where they
+        // lay, the missing tools back.)
         var older = new Belongings();
         older.Load([new Slot((Item)1, 7), new Slot(Item.Apple, 3)]);
-        Require(older.Total((Item)1) == 0 && older[bag] == new Slot(Item.Apple, 3) && Belongings.Tools.All(t => older.Find(t) is >= 0 and < Belongings.ToolPlaces),
-            "un vecchio salvataggio tiene le frecce fra gli oggetti, perde gli attrezzi o tiene le mele fra loro");
-        // (One from the afternoon of the eight places: apples among the tools go to the bag, a tool in the bag stays there, missing ones come back.)
+        Require(older.Total((Item)1) == 0 && older[1] == new Slot(Item.Apple, 3) && Belongings.Tools.All(t => older.Find(t) >= 0),
+            "un vecchio salvataggio tiene le frecce fra gli oggetti, perde gli attrezzi o sposta le mele");
+        // (One from the afternoon of the eight places: things stay where they lay, missing tools come back.)
         older.Load([new Slot(Item.Apple, 2), new Slot(Item.Bow, 1), .. Enumerable.Repeat(default(Slot), 6), new Slot(Item.Sword, 1)]);
-        Require(Belongings.Tools.All(t => older.Find(t) >= 0) && older[1].Item == Item.Bow && older[8].Item == Item.Sword && older.Find(Item.Apple) >= bag && older[hand].Empty,
-            "un salvataggio a otto posti perde gli attrezzi o tiene le mele fra loro");
+        Require(Belongings.Tools.All(t => older.Find(t) >= 0) && older[1].Item == Item.Bow && older[8].Item == Item.Sword && older[0] == new Slot(Item.Apple, 2) && older[hand].Empty,
+            "un salvataggio a otto posti perde gli attrezzi o sposta le mele");
         // What is held, the lantern and what is collected are saved; a save without weapons is a fresh start.
         carried.Hold(2);
         carried.Things.Add(Item.Apple, 2);

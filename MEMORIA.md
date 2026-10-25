@@ -522,6 +522,12 @@ non si ricava dal codice.
   in pausa). Clic sinistro prende tutto, destro metà; con un oggetto preso il sinistro lo posa, il destro ne lascia uno, il
   sinistro fuori da sacca e colonna lo getta. Gli attrezzi ancora non si gettano. Solo nelle verifiche: il gioco non è
   partito (Windows ha bloccato `Alone.dll`, "criterio di controllo dell'applicazione"). Da giudicare.
+  Causa: Smart App Control di Windows attivo (blocca i file non firmati senza reputazione); gli ho indicato come
+  disattivarlo, decisione sua. Poi: **anche i posti 1-4 accettano mele e altri collezionabili, e gli attrezzi vanno in
+  qualunque posto**; **aprendo la sacca il gioco non va in pausa**. Fatto (scelte mie): a nuova partita gli attrezzi
+  stanno ancora in 1-4 e il 5 è la mano libera; le cose raccolte si uniscono a una pila uguale ovunque, altrimenti
+  vanno nella sacca, mai in un posto vuoto della colonna (potrebbe essere la mano tenuta libera); con la sacca aperta
+  il mondo va avanti ma il personaggio resta fermo; morendo la sacca si chiude. Solo nelle verifiche. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

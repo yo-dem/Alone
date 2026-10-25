@@ -15,15 +15,16 @@ public record struct Slot(Item Item, int Count)
 /// <summary>
 /// What the player has (24 October 2026, the user's design; since 25 October, "cambiamo paradigma"):
 /// <see cref="BeltSize"/> places always shown in a column on the left, numbered (the number keys and
-/// the wheel take them in the hand): the first <see cref="ToolPlaces"/> hold the tools and only them
-/// (their order changed by moving one onto another), the last (<see cref="HandPlace"/>) the empty
-/// hand or one thing out of the bag; and a bag of <see cref="BagSize"/> opened with TAB (the tools too
-/// may go there, since a later wish of 25 October 2026). Things are moved with clicks: clicked on a
+/// the wheel take them in the hand): at a new game the first <see cref="ToolPlaces"/> hold the tools
+/// and the last (<see cref="HandPlace"/>) is the empty hand; and a bag of <see cref="BagSize"/> opened
+/// with TAB. Any thing may lie on any place (since 25 October 2026, evening: "anche gli slot usati per i
+/// tool possano essere usati per le mele... anche i tool possono essere messi a piacere in ciascuno
+/// slot"; until then the first four took only tools). Things are moved with clicks: clicked on a
 /// place what it holds is taken up (<see cref="Lifted"/>; with the right button half of it,
 /// <see cref="LiftHalf"/>), clicked on another it is put down, joined to the same thing up to
 /// <see cref="StackMost"/> or swapped (<see cref="Drop"/>); while taken up, the right button leaves one
-/// (<see cref="PutOne"/>); clicked out of the bag it is thrown to the ground (<see cref="Throw"/>, <see cref="Dropped"/>); where it may
-/// not lie (<see cref="Takes"/>) it goes back. One starts with the tools on the belt, the hand empty
+/// (<see cref="PutOne"/>); clicked out of the bag it is thrown to the ground (<see cref="Throw"/>, <see cref="Dropped"/>).
+/// One starts with the tools on the belt, the hand empty
 /// and <see cref="StartApples"/> apples in the bag.
 /// </summary>
 public sealed class Belongings
@@ -47,8 +48,6 @@ public sealed class Belongings
     /// <summary>How many of a thing one place holds: a tool alone.</summary>
     public static int StackOf(Item item) => Tools.Contains(item) ? 1 : StackMost;
 
-    /// <summary>Whether a thing may lie on a place: the tools' places take only tools; the hand's and the bag anything (the tools too, if one wants).</summary>
-    public static bool Takes(int place, Item item) => place >= ToolPlaces || Tools.Contains(item);
 
     /// <summary>As at a new game: the tools on the belt, the hand empty, the apples in the bag.</summary>
     public void Reset()
@@ -71,15 +70,15 @@ public sealed class Belongings
     }
 
     /// <summary>
-    /// Things collected: on a place with the same first (the hand before the bag), then the first
-    /// empty one in the bag (an empty hand stays empty); a tool on a free tools' place. Returns how many found no room.
+    /// Things collected: on a place with the same first (the belt before the bag), then the first
+    /// empty one in the bag (an empty place of the belt stays empty: it may be the hand, held free). Returns how many found no room.
     /// </summary>
     public int Add(Item item, int count = 1)
     {
         for (int i = 0; i < _places.Length && count > 0; i++)
-            if (_places[i].Item == item && _places[i].Count < StackOf(item) && Takes(i, item)) count -= Put(i, item, count);
-        for (int i = 0; i < _places.Length && count > 0; i++)
-            if (_places[i].Empty && Takes(i, item) && i != HandPlace) count -= Put(i, item, count);
+            if (_places[i].Item == item && _places[i].Count < StackOf(item)) count -= Put(i, item, count);
+        for (int i = BeltSize; i < _places.Length && count > 0; i++)
+            if (_places[i].Empty) count -= Put(i, item, count);
         return count;
     }
 
@@ -107,12 +106,11 @@ public sealed class Belongings
 
     /// <summary>
     /// A click on a place in the open bag: nothing lifted, what it holds is taken up; else what is
-    /// lifted is put down there, joined to the same thing, or swapped with what is there (never where
-    /// it may not lie: a tool in the bag, a thing among the tools).
+    /// lifted is put down there, joined to the same thing, or swapped with what is there.
     /// </summary>
     public void Click(int place)
     {
-        if (place < 0 || place >= _places.Length || !Lifted.Empty && !Takes(place, Lifted.Item)) return;
+        if (place < 0 || place >= _places.Length) return;
         var here = _places[place];
         if (Lifted.Empty)
         {
@@ -163,7 +161,7 @@ public sealed class Belongings
     /// </summary>
     public void PutOne(int place)
     {
-        if (place < 0 || place >= _places.Length || Lifted.Empty || !Takes(place, Lifted.Item)) return;
+        if (place < 0 || place >= _places.Length || Lifted.Empty) return;
         var here = _places[place];
         if (!here.Empty && (here.Item != Lifted.Item || here.Count >= StackOf(here.Item))) return;
         _places[place] = new(Lifted.Item, (here.Empty ? 0 : here.Count) + 1);
@@ -190,7 +188,7 @@ public sealed class Belongings
         if (Lifted.Empty) return;
         var (lifted, from) = (Lifted, _liftedFrom);
         (Lifted, _liftedFrom) = (default, -1);
-        if (from >= 0 && Takes(from, lifted.Item) && (_places[from].Empty || _places[from].Item == lifted.Item && _places[from].Count + lifted.Count <= StackOf(lifted.Item)))
+        if (from >= 0 && (_places[from].Empty || _places[from].Item == lifted.Item && _places[from].Count + lifted.Count <= StackOf(lifted.Item)))
             _places[from] = lifted with { Count = (_places[from].Empty ? 0 : _places[from].Count) + lifted.Count };
         else Add(lifted.Item, lifted.Count);
     }
@@ -213,11 +211,11 @@ public sealed class Belongings
             if (saved[i].Empty || !Enum.IsDefined(saved[i].Item)) continue;
             var slot = saved[i] with { Count = Math.Min(saved[i].Count, StackOf(saved[i].Item)) };
             bool tool = Tools.Contains(slot.Item);
-            if (i < _places.Length && Takes(i, slot.Item) && !(tool && Find(slot.Item) >= 0)) _places[i] = slot;
+            if (i < _places.Length && !(tool && Find(slot.Item) >= 0)) _places[i] = slot;
             else if (!tool) astray.Add(slot);
         }
-        // (Every tool on the belt: one missing, or lying elsewhere in an older save, comes back on a free
-        // tools' place; a thing that lay where it may not now goes to the bag.)
+        // (Every tool once: one missing comes back in the bag; a thing past the places of an older save goes
+        // to the bag.)
         foreach (var tool in Tools) if (Find(tool) < 0) Add(tool);
         foreach (var slot in astray) Add(slot.Item, slot.Count);
     }

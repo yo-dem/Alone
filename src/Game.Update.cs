@@ -81,6 +81,7 @@ public sealed partial class Game
     private void OnUpdate(double deltaTime)
     {
         PlaceTestBag();
+        if (_bagOpen && _vitals.Dead) CloseBag(); // (the world goes on with the bag open: dying shuts it)
         if (Paused)
         {
             UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen
