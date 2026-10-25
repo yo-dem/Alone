@@ -146,7 +146,7 @@ The bow (21 October 2026, the user's wish to try one; models and clips CC0 from 
 2.0 Free, `bow_withString.gltf`, `arrow_bow.gltf`, and KayKit Character Animations 1.1,
 `Rig_Medium_CombatRanged.glb`, all in `assets/kaykit/adventurers`): the fourth tool (`Weapon.Bow`,
 key 4; the debug keys moved up one: 5 the shooting star, 6 rain, 7 snow, 8 flying), held in the
-left hand (`HeldPlaced` on `handslot.l`; the lantern is not shown meanwhile); since 24 October 2026 in the right
+left hand (`HeldPlaced` on `handslot.l`; the lantern was not shown meanwhile, until 25 October 2026: "devo poter tenere la lanterna anche quando ho l'arco in mano", now it stays in the left hand, the one that pulls the string, the arm not raised by `LanternLeftLift` while the bow is drawn or shot); since 24 October 2026 in the right
 (`handslot.r`), the clips played mirrored (`SkinnedAnimalRenderer.Mirror`: "Era meglio a destra ma a questo punto
 dovremmo specchiare l'animazione quando non si è in prima persona", the bow through the eyes being liked on the
 right): `BowCarried` is the left hand's placing mirrored (`AcrossHand`, the hand's X, and `AcrossThickness`, the

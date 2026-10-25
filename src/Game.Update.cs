@@ -258,7 +258,9 @@ public sealed partial class Game
         _cat.Crouch = _guarding ? GuardCrouch : 0f;
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
-        _cat.LeftLift = LanternShown ? LanternLeftLift : 0f;
+        // (Drawing the bow the left hand pulls the string: the lantern goes with it, the arm not raised, or the pose would break.)
+        bool bowPose = _shown.Tool == Weapon.Bow && (_bow.Drawing || _cat.StrikeProgress >= 0f);
+        _cat.LeftLift = LanternShown && !bowPose ? LanternLeftLift : 0f;
         _cat.RightOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the bow in the right hand held off the legs)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
