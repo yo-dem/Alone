@@ -199,11 +199,11 @@ public sealed partial class Game : IDisposable
     // frame, which was taken for a blow and turned the character to the view or a tree, the user saw.)
     private bool _stowGesture;
 
-    /// <summary>What is in the right hand: a tool, or nothing.</summary>
-    private readonly record struct Hand(Weapon? Tool);
+    /// <summary>What is in the right hand: a tool, or another thing (an apple), or nothing.</summary>
+    private readonly record struct Hand(Weapon? Tool, Item Thing = Item.None);
 
-    /// <summary>What the player has chosen for the right hand.</summary>
-    private Hand Chosen => new(_carried.Held);
+    /// <summary>What the player has chosen for the right hand (taking an apple or putting it away is the same gesture as a tool's, 25 October 2026).</summary>
+    private Hand Chosen => new(_carried.Held, _carried.HeldItem);
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _bowModel = null!, _arrowModel = null!;

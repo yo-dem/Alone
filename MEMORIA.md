@@ -498,6 +498,10 @@ non si ricava dal codice.
   (la spada girando si vedeva di taglio), **e anche durante il trascinamento** come starebbe nella sacca. Fatto: nella sacca
   e trascinati gli oggetti sono fermi, di profilo pieno, in diagonale con la testa in alto a destra (come le icone di
   Minecraft: scelta mia); nella barra continuano a girare (non chiesto di cambiarla). Visto in uno screenshot. Da giudicare.
+  Poi: **ferme e di profilo anche le icone della barra** (fatto, anche la lanterna); **con la mela in mano il braccio si
+  piega** (sembrava l'idle con la mela attaccata alla mano: ora braccio avanti e gomito piegato, mela sollevata al fianco);
+  **gesto di riporre/prendere anche fra mano libera e mela**, come fra gli attrezzi (fatto; mangiata l'ultima la mano si
+  svuota senza gesto: scelta mia). Visto da dietro in uno screenshot (`ALONE_APPLE=1`); il gesto non visto. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

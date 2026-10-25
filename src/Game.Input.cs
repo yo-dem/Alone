@@ -138,7 +138,13 @@ public sealed partial class Game
         }
         // (An apple in the hand: eaten, the next in the hand if any is left.)
         if (button == MouseButton.Left && _carried.HoldsApple && !_vitals.Dead && !Stowing)
-            _hands.EatHeld(HandsNow(playing: true), () => { _carried.AteApple(); _dirty = true; });
+            _hands.EatHeld(HandsNow(playing: true), () =>
+            {
+                _carried.AteApple();
+                // (The last one eaten: nothing to put away, the hand is simply empty.)
+                if (!_carried.HoldsApple) _shown = Chosen;
+                _dirty = true;
+            });
         if (button == MouseButton.Left && _carried.Held == Weapon.Sword && _swordSwing.AcceptsPress && !Stowing
             && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
     }

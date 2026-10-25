@@ -249,9 +249,12 @@ public sealed partial class Game
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown.Tool is null or Weapon.Bow || _guarding ? 0f : HeldOut; // (the bow is in the left hand)
         // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
-        _cat.Carry = _guarding ? GuardPose : null;
-        _cat.CarryAt = GuardPoseAt;
-        _cat.CarryTurn = GuardTurn;
+        // (An apple in the hand: the elbow bent, the apple held before the waist; it looked like the idle
+        // with an apple stuck to the hand, the user said, 25 October 2026. Not while eating: that has its own moves.)
+        bool appleHeld = _shown.Thing == Item.Apple && _hands.EatProgress is null && !_player.Swimming;
+        _cat.Carry = _guarding ? GuardPose : appleHeld ? AppleCarry : null;
+        _cat.CarryAt = _guarding ? GuardPoseAt : -1f;
+        _cat.CarryTurn = _guarding ? GuardTurn : AppleTurn;
         _cat.Crouch = _guarding ? GuardCrouch : 0f;
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
@@ -293,7 +296,7 @@ public sealed partial class Game
             _fruits.Eat(apple);
             _dirty = true;
         }
-        _fruits.Held = _carried.HoldsApple && !_vitals.Dead && _cat.HasArm ? (_cat.Bone("handslot.r", CatFeet, _catHeading).Translation, _hands.Bitten) : null;
+        _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm ? (_cat.Bone("handslot.r", CatFeet, _catHeading).Translation, _hands.Bitten) : null;
         // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
         {
@@ -388,6 +391,9 @@ public sealed partial class Game
     /// Repeated axe/pickaxe blows while held, unless busy with food. Sword clicks use UpdateSword.
     /// </summary>
     private const float AppleGatherReach = 0.9f; // (metres from the feet: walked over)
+    // The arm holding an apple: the idle's right arm, the upper arm brought ahead and the elbow bent (radians, as GuardTurn).
+    private const string AppleCarry = "Idle_A";
+    private static readonly Vector3 AppleTurn = new(-0.45f, 0f, 1.1f);
 
     private void Strike()
     {

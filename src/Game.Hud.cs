@@ -60,7 +60,6 @@ public sealed partial class Game
     // Health: one apple in the top right corner, slowly turning, with the
     // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
     private const float HealthHopSeconds = 0.55f;
-    private const float IconSpin = 0.5f; // (radians a second: the tools turning in their boxes, a full turn in about 13 s)
     private float _healthShown = -1f;
     private double _healthHopAt = double.NegativeInfinity;
 
@@ -148,8 +147,7 @@ public sealed partial class Game
         // row at the top: what the hand takes all in one place, as in Minecraft): since 25 October the
         // belt's eight places alike, the tools among the things (Game.Bag), numbered 1 to 8, and after a
         // parting the lantern's box (F), lit when it is in the left hand; what is held is framed in
-        // pink. Each thing turns slowly in its box (IconSpin radians a second, each a little ahead of
-        // the one before).
+        // pink. Each thing lies still in its box, in profile (Game.Bag.DrawItem; they turned until 25 October 2026).
         int lanternSize = LanternBox(s);
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
         var lanternAt = LanternCorner(width, height, s);
@@ -159,8 +157,8 @@ public sealed partial class Game
         _hud.End();
         _icons.Begin(width, height);
         if (_carried.Owned.Contains(Weapon.Lantern))
-            _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, (float)_time * IconSpin + 8 * 0.9f);
-        DrawPlaceItems(width, height, s, 0);
+            _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, 0.5f); // (still, as the things)
+        DrawPlaceItems(width, height, s);
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);

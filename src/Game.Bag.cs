@@ -20,17 +20,25 @@ public sealed partial class Game
     private Vector2 _grab; // (where the middle of what is dragged is from the cursor)
     private float _grabSize; // (and the size of the place it came from)
     private const int BagColumns = 5;
-    private const float BowRock = 0.6f; // (radians either way: the bow's icon rocks, never edge on)
-    // In the bag the tools lie still across their box, the head up to the right (radians in the
-    // screen's plane), and the apple a little turned.
+    // The tools lie still across their box, the head up to the right (radians in the screen's plane),
+    // and the apple a little turned.
     private const float ProfileRoll = -0.785f, ProfileSize = 0.92f, StillApple = 0.6f;
     // A test view (ALONE_BAG=1): once the opening is over the bag opens with the sword, the bow and the
     // pickaxe put in it, and the axe dragged over it by its box's corner.
     private static readonly bool TestBag = Environment.GetEnvironmentVariable("ALONE_BAG") == "1";
     private bool _testBagSet;
 
+    // A test view (ALONE_APPLE=1): an apple in the hand once the opening is over.
+    private static readonly bool TestApple = Environment.GetEnvironmentVariable("ALONE_APPLE") == "1";
+    private bool _testAppleSet;
+
     private void PlaceTestBag()
     {
+        if (TestApple && !_testAppleSet && IntroOver && _carried.Things.Find(Item.Apple) is var apples and >= 0 and < Belongings.BeltSize)
+        {
+            _testAppleSet = true;
+            _carried.Hold(apples);
+        }
         if (!TestBag || _testBagSet || !IntroOver) return;
         _testBagSet = true;
         OpenBag();
@@ -157,27 +165,17 @@ public sealed partial class Game
         return null;
     }
 
-    // A thing's model turning in its place on the belt; in the bag, and dragged, still and in full
-    // profile, the long tools across the box (25 October 2026: "quando conservo un oggetto deve essere
-    // perfettamente di profilo per vedersi interamente e riconoscersi al volo"; turning, the sword
-    // showed edge on at times).
-    private void DrawItem(Item item, float x, float y, float size, float spin, bool still = false)
+    // A thing's model in its place, on the belt and in the bag, and dragged: still and in full profile,
+    // the long tools across the box (25 October 2026: "quando conservo un oggetto deve essere
+    // perfettamente di profilo per vedersi interamente e riconoscersi al volo", then "blocca allo stesso
+    // modo anche quelli sulla barra"; turning, the sword showed edge on at times, and the bow's model,
+    // lying flat with its length toward the eye, a thin line).
+    private void DrawItem(Item item, float x, float y, float size)
     {
-        // (Larger in their boxes since 25 October 2026, "se alcune icone non sono assolutamente ben visibili
-        // ingrandiamo tutto": the apple 0.5 of its box and the tools 0.85 until then; the thin bow read badly.)
-        if (item == Item.Apple) { _icons.Draw(Resource.Fruit, 1, x, y, size * 0.62f, still ? StillApple : spin); return; }
-        // (The bow's model lies flat, its length toward the eye: stood up to face the screen, and rocking
-        // a little instead of turning round, as turned it showed edge on, a thin line, half the time.)
-        var bowUp = Matrix4x4.CreateRotationX(-MathF.PI / 2f);
-        if (still)
-        {
-            // (A little under the box: the pickaxe's wide head, across it, stood out of it at 1.05.)
-            if (item == Item.Bow) _icons.DrawProfile(_bowModel, x, y, size * ProfileSize, ProfileRoll, bowUp);
-            else if (Carried.ToolOf(item) is { } t && ToolModel(t) is { } m) _icons.DrawProfile(m, x, y, size * ProfileSize, ProfileRoll);
-            return;
-        }
-        if (item == Item.Bow) _icons.Draw(_bowModel, x, y, size * 1.05f, 0f, BowRock * MathF.Sin(spin), bowUp);
-        else if (Carried.ToolOf(item) is { } tool && ToolModel(tool) is { } model) _icons.Draw(model, x, y, size, 0.6f, spin);
+        if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.62f, StillApple);
+        // (A little under the box: the pickaxe's wide head, across it, stood out of it at 1.05.)
+        else if (item == Item.Bow) _icons.DrawProfile(_bowModel, x, y, size * ProfileSize, ProfileRoll, Matrix4x4.CreateRotationX(-MathF.PI / 2f));
+        else if (Carried.ToolOf(item) is { } tool && ToolModel(tool) is { } model) _icons.DrawProfile(model, x, y, size * ProfileSize, ProfileRoll);
     }
 
     // How many a place shows at its bottom right: a heap's count; the bow, its arrows (red when none is left); a tool alone, nothing.
@@ -215,7 +213,7 @@ public sealed partial class Game
         }
     }
 
-    private void DrawPlaceItems(int width, int height, int s, float spinFrom)
+    private void DrawPlaceItems(int width, int height, int s)
     {
         int shown = _bagOpen ? _carried.Things.Count : Belongings.BeltSize;
         for (int p = 0; p < shown; p++)
@@ -224,7 +222,7 @@ public sealed partial class Game
             if (slot.Empty) continue;
             var c = PlaceCorner(p, width, height, s);
             int size = PlaceSize(p, s);
-            DrawItem(slot.Item, c.X + size / 2f, c.Y + size / 2f, size, (float)_time * IconSpin + (spinFrom + p) * 0.9f, still: p >= Belongings.BeltSize);
+            DrawItem(slot.Item, c.X + size / 2f, c.Y + size / 2f, size);
         }
     }
 
@@ -250,7 +248,7 @@ public sealed partial class Game
         if (!_bagOpen || _carried.Things.Lifted.Empty) return;
         _icons.Begin(width, height);
         var at = _cursor + _grab;
-        DrawItem(_carried.Things.Lifted.Item, at.X, at.Y, _grabSize, 0f, still: true);
+        DrawItem(_carried.Things.Lifted.Item, at.X, at.Y, _grabSize);
         _icons.End();
     }
 

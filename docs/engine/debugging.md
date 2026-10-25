@@ -60,6 +60,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_TIME=0.9` | time of day (0 midnight, 0.5 noon) |
 | `ALONE_BOW=1` / `2` | once the opening is over: through the eyes with the bow in hand; 2 also drawn and held (the press waits for the bow in hand; `playing` forced, the window has no mouse); `1b`, `2b` from behind, `1s`, `2s` from the right side (the camera turned `TestBowSide` round the character); `1z`, `2z` in the bow's sight (as the right button held, `TestBowSight`) |
 | `ALONE_SWORD=1` | once the opening is over: through the eyes with the sword in hand |
+| `ALONE_APPLE=1` | once the opening is over: the apples in the hand (the arm bent) |
 | `ALONE_BAG=1` | once the opening is over: the bag open (TAB) with the sword, the bow and the pickaxe in it, and the axe dragged over it |
 | `ALONE_SKELETONS=1` / `2` | once the opening is over: four skeletons 9.5 m ahead, on fire at four stages of the burn (shoot by day or at dawn, ALONE_TIME=0.23); a pack of four walking the path nearest 14 m ahead (shoot at night). The opening can last ~12 s on Windows: shoot a sequence |
 | `ALONE_PRINTS=1` | once the opening is over: round footprints laid ahead by the distance walked (a straight line of the player's size, a pig's on the right, a rabbit's curving on the left: not by the feet, as the real ones are); shown only on snow (`ALONE_POS=-25,850` is snowy). The real steps: `ALONE_SKELETONS=1 ALONE_SKY=clear ALONE_TIME=0.5` there, the burning skeletons run in circles |
