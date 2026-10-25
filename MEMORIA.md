@@ -528,6 +528,7 @@ non si ricava dal codice.
   stanno ancora in 1-4 e il 5 è la mano libera; le cose raccolte si uniscono a una pila uguale ovunque, altrimenti
   vanno nella sacca, mai in un posto vuoto della colonna (potrebbe essere la mano tenuta libera); con la sacca aperta
   il mondo va avanti ma il personaggio resta fermo; morendo la sacca si chiude. Solo nelle verifiche. Da giudicare.
+  Poi: **anche il tasto E apre la sacca** (TAB resta) e **sullo schermo si chiama BORSA**. Fatto; README aggiornato.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

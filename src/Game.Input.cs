@@ -15,13 +15,13 @@ public sealed partial class Game
     {
         if (!_windowFocused || (_menu.Open && !_menu.InputActive)) return;
         if (!IntroOver) return; // no keys during the opening (not even Esc)
-        // The bag (TAB) takes the keys while open: TAB or Esc close it.
+        // The bag (TAB or E, since 25 October 2026) takes the keys while open: TAB, E or Esc close it.
         if (_bagOpen)
         {
-            if (key is Key.Tab or Key.Escape) CloseBag();
+            if (key is Key.Tab or Key.E or Key.Escape) CloseBag();
             return;
         }
-        if (key == Key.Tab && !_menu.Open)
+        if (key is Key.Tab or Key.E && !_menu.Open)
         {
             OpenBag();
             return;

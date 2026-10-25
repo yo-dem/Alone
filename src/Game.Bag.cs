@@ -279,7 +279,7 @@ public sealed partial class Game
         }
         if (!_bagOpen) return;
         var first = PlaceCorner(Belongings.BeltSize, width, height, s);
-        _hud.Text("SACCA", first.X, first.Y - 13 * s, s, white);
+        _hud.Text("BORSA", first.X, first.Y - 13 * s, s, white);
     }
 
     // What the cursor has taken up, then the cursor over everything.
