@@ -491,6 +491,9 @@ non si ricava dal codice.
   ascia, piccone, mele), poi la lanterna (F); tasti 1-8 per le caselle, quindi **i tasti di prova stella, pioggia, neve, volo
   passano a F5-F8** (scelta mia); gli attrezzi non si impilano (si scambiano); il numero delle frecce sta sull'arco ovunque
   sia. Visto in uno screenshot (sacca aperta, mele trascinate). Da giudicare.
+  Poi: **"se alcune icone non sono assolutamente ben visibili ingrandiamo tutto"**. Fatto: caselle della barra 36 (erano 31),
+  della sacca 30 (erano 26), modellini più grandi nelle caselle; l'arco (disteso col lato lungo verso l'occhio, quasi
+  invisibile) ora è dritto di piatto e dondola invece di girare. Visto in screenshot. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

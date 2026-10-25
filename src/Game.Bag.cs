@@ -20,6 +20,7 @@ public sealed partial class Game
     private Vector2 _grab; // (where the middle of what is dragged is from the cursor)
     private float _grabSize; // (and the size of the place it came from)
     private const int BagColumns = 5;
+    private const float BowRock = 0.6f; // (radians either way: the bow's icon rocks, never edge on)
     // A test view (ALONE_BAG=1): once the opening is over the bag opens, the apples taken up and the
     // cursor over a place of the bag.
     private static readonly bool TestBag = Environment.GetEnvironmentVariable("ALONE_BAG") == "1";
@@ -102,9 +103,9 @@ public sealed partial class Game
     // un po' più piccoli, mettili leggermente più in basso"; then larger: "si vedono male"): since 25
     // October 2026 the belt's eight places all alike (BarSlot), numbered, then after a parting the
     // lantern's box, the whole bar in the middle on the bottom line.
-    private int SlotSize(int s) => (int)(26 * s);
+    private int SlotSize(int s) => (int)(30 * s); // (26 until "ingrandiamo tutto", 25 October 2026, as BarSlot 31)
     private int SlotGap(int s) => (int)MathF.Max(1, 4 * s);
-    private int BarSlot(int s) => (int)(31 * s);
+    private int BarSlot(int s) => (int)(36 * s);
     private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
     private int LanternBox(int s) => BarSlot(s);
     private float BarParting(int s) => 10 * s;
@@ -153,8 +154,13 @@ public sealed partial class Game
     // A thing's model turning in its place.
     private void DrawItem(Item item, float x, float y, float size, float spin)
     {
-        if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.5f, spin);
-        else if (Carried.ToolOf(item) is { } tool && ToolModel(tool) is { } model) _icons.Draw(model, x, y, size * 0.85f, 0.6f, spin);
+        // (Larger in their boxes since 25 October 2026, "se alcune icone non sono assolutamente ben visibili
+        // ingrandiamo tutto": the apple 0.5 of its box and the tools 0.85 until then; the thin bow read badly.)
+        if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.62f, spin);
+        // (The bow's model lies flat, its length toward the eye: stood up to face the screen, and rocking
+        // a little instead of turning round, as turned it showed edge on, a thin line, half the time.)
+        else if (item == Item.Bow) _icons.Draw(_bowModel, x, y, size * 1.05f, 0f, BowRock * MathF.Sin(spin), Matrix4x4.CreateRotationX(-MathF.PI / 2f));
+        else if (Carried.ToolOf(item) is { } tool && ToolModel(tool) is { } model) _icons.Draw(model, x, y, size, 0.6f, spin);
     }
 
     // How many a place shows at its bottom right: a heap's count; the bow, its arrows (red when none is left); a tool alone, nothing.

@@ -159,7 +159,7 @@ public sealed partial class Game
         _hud.End();
         _icons.Begin(width, height);
         if (_carried.Owned.Contains(Weapon.Lantern))
-            _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.72f, 0f, (float)_time * IconSpin + 8 * 0.9f);
+            _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, (float)_time * IconSpin + 8 * 0.9f);
         DrawPlaceItems(width, height, s, 0);
         DrawHealthApple(width, height, s);
         _icons.End();
