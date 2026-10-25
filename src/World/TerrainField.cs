@@ -155,6 +155,18 @@ public sealed class TerrainField
     private const float MountainFoot = 25f, MountainHeight = 430f, RidgeScale = 0.001f, RidgeRound = 0.03f, RidgeWarp = 0.35f, RidgeGain = 0.4f, PeakSharpness = 1.4f;
     private const int RidgeOctaves = 3;
 
+    /// <summary>
+    /// How far the life of the warm lands gives way at a point of the land (0 to 1): the climate of the
+    /// heights (<see cref="GroundMaterials.Cool"/>), and in and by the mountain ranges whatever the height
+    /// (25 October 2026, the user: "vedo ancora palme vicino alle montagne. Non dovrebbero essercene"),
+    /// where the hills of a range grow into mountains. The rule every living thing follows.
+    /// </summary>
+    public float Cool(float x, float z, float y) => MathF.Max(GroundMaterials.Cool(x, z, y),
+        Smooth(MountainCoolFrom, MountainCoolWhole, MountainShare(x, z)));
+    // (Of a range's share: half the land has a little of one, but below MountainCoolFrom it is low hills; from
+    // MountainCoolWhole on, about 30% of the land, the mountains rise.)
+    private const float MountainCoolFrom = 0.1f, MountainCoolWhole = 0.25f;
+
     /// <summary>How much of a mountain range (x, z) is in, 0 to 1.</summary>
     public float MountainShare(float x, float z) =>
         Smooth(MountainFrom, MountainFull, _mountains.Fractal(x * MountainScale + 71.3f, z * MountainScale - 38.9f, 2));

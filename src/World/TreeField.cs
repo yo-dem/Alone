@@ -473,9 +473,9 @@ public sealed class TreeField : IDisposable
                     float tulips = 0.5f + 0.3f * Math.Clamp(species / 0.4f, -1f, 1f);
                     kind = random.NextSingle() < tulips ? TreeModels.Decoration.Tulips : TreeModels.Decoration.Daisies;
                 }
-                // The bright flowers want the warmth: up a mountain they give way to daisies (GroundMaterials.Cool).
+                // The bright flowers want the warmth: up a mountain they give way to daisies (TerrainField.Cool).
                 if (kind is TreeModels.Decoration.Tulips or TreeModels.Decoration.Lupins or TreeModels.Decoration.GlowBells
-                    && GroundMaterials.Cool(x, z, y) is > 0f and var cool && random.NextSingle() < cool) kind = TreeModels.Decoration.Daisies;
+                    && _terrain.Cool(x, z, y) is > 0f and var cool && random.NextSingle() < cool) kind = TreeModels.Decoration.Daisies;
             }
             // Daisies, tulips and starflowers stand a little lower than the glow bells (~0.9 m on average).
             float scale = kind is TreeModels.Decoration.Daisies or TreeModels.Decoration.Tulips or TreeModels.Decoration.Starflowers
@@ -520,12 +520,12 @@ public sealed class TreeField : IDisposable
     // The trees with a crown that stand where it is too cool for a palm (the broad crowns that bear fruit).
     private static readonly int[] CrownTrees = [0, 0, 0, 2, 3, 4];
 
-    // A palm, or where it is too cool for one (up a mountain: GroundMaterials.Cool, the general rule of the
+    // A palm, or where it is too cool for one (up or by a mountain: TerrainField.Cool, the general rule of the
     // climate, 25 October 2026) a tree with a crown in its place.
-    private static TreeInstance PalmOrCrown(float x, float y, float z, float yaw, Random random)
+    private TreeInstance PalmOrCrown(float x, float y, float z, float yaw, Random random)
     {
         // (No draw where it is warm: the lowlands keep the very trees and flowers they had.)
-        if (GroundMaterials.Cool(x, z, y) is not (> 0f and var cool) || random.NextSingle() >= cool) return RandomPalm(x, y, z, yaw, random);
+        if (_terrain.Cool(x, z, y) is not (> 0f and var cool) || random.NextSingle() >= cool) return RandomPalm(x, y, z, yaw, random);
         return new TreeInstance(new Vector3(x, y - 0.05f, z), yaw, 0.75f + 0.6f * random.NextSingle(), CrownTrees[random.Next(CrownTrees.Length)]);
     }
 
@@ -812,7 +812,7 @@ public sealed class TreeField : IDisposable
                 && random.NextSingle() < float.Lerp(0.04f, 1f, GroundMaterials.GrassAccentWeight(x, z)))
             {
                 // Meadows: glowing bells, in patches; up a mountain, daisies in their place (the bright flowers want the warmth).
-                var bell = GroundMaterials.Cool(x, z, y) is > 0f and var cool && random.NextSingle() < cool ? TreeModels.Decoration.Daisies : TreeModels.Decoration.GlowBells;
+                var bell = _terrain.Cool(x, z, y) is > 0f and var cool && random.NextSingle() < cool ? TreeModels.Decoration.Daisies : TreeModels.Decoration.GlowBells;
                 list.Add(new TreeInstance(new Vector3(x, y - 0.05f, z), yaw, 0.8f + 0.6f * random.NextSingle(), TreeModels.VariantOf(bell)));
             }
         }

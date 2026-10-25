@@ -1701,36 +1701,48 @@ static partial class Checks
         trees.Near(center, 900f, near);
         bool Palm(TreeInstance t) => t.Variant >= TreeModels.VariantOf(TreeModels.Decoration.TallPalm) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Palm) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.ShortPalm);
         bool Bright(TreeInstance t) => t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Tulips) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Lupins) || t.Variant == TreeModels.VariantOf(TreeModels.Decoration.GlowBells);
-        float CoolAt(TreeInstance t) => GroundMaterials.Cool(t.Position.X, t.Position.Z, terrain.Height(t.Position.X, t.Position.Z));
+        float CoolAt(TreeInstance t) => terrain.Cool(t.Position.X, t.Position.Z, terrain.Height(t.Position.X, t.Position.Z));
         var cold = near.Where(t => CoolAt(t) >= 1f).ToList();
         var warm = near.Where(t => CoolAt(t) <= 0f).ToList();
         int daisies = cold.Count(t => t.Variant == TreeModels.VariantOf(TreeModels.Decoration.Daisies));
         Console.WriteLine($"        attorno a un monte ({high.X:0},{high.Z:0}, {center.Y:0} m): in alto {cold.Count} piante, {cold.Count(Palm)} palme, {cold.Count(Bright)} fiori vivaci, {daisies} margherite; in basso {warm.Count(Palm)} palme e {warm.Count(Bright)} fiori vivaci su {warm.Count}");
         Require(cold.Count > 50 && cold.Count(Palm) == 0 && cold.Count(Bright) == 0, $"in alto sui monti {cold.Count(Palm)} palme e {cold.Count(Bright)} fiori vivaci");
         Require(warm.Count(Bright) > 0, "in basso nessun fiore vivace");
+        // (By the mountains too, whatever the height: no palm where a range's hills grow into mountains.)
+        int palmsByRanges = near.Count(t => Palm(t) && terrain.MountainShare(t.Position.X, t.Position.Z) > 0.25f);
+        Console.WriteLine($"        palme dove comincia un monte: {palmsByRanges}");
+        Require(palmsByRanges == 0, $"{palmsByRanges} palme dove comincia un monte");
 
         // (The lowlands are left as they were: the cool there is only the cool lands' own, by the snowy ones.)
         int land = 0, plainCool = 0;
         foreach (var (x, z) in Grid(6000f, 41.3f))
         {
             float h = terrain.Height(x, z);
-            if (h < TerrainField.WaterLevel || terrain.MountainShare(x, z) > 0f) continue;
+            if (h < TerrainField.WaterLevel) continue;
             land++;
-            if (GroundMaterials.Cool(x, z, h) > 0.5f) plainCool++;
+            if (terrain.Cool(x, z, h) > 0.5f) plainCool++;
         }
-        Console.WriteLine($"        fuori dai monti, fresco (palme e maiali che lasciano il posto, terre innevate comprese) sul {100f * plainCool / land:0.0}% della terra");
+        Console.WriteLine($"        fresco (palme e maiali che lasciano il posto: monti, i loro piedi e terre innevate) sul {100f * plainCool / land:0.0}% della terra");
         // Herds: no pigs up a mountain; rabbits there.
         var pigs = new Pigs(terrain, ground, 1337);
         var rabbits = new Pigs(terrain, ground, 1337, Pigs.Rabbit);
-        int pigsHigh = 0, rabbitsHigh = 0;
+        int pigsHigh = 0, rabbitsHigh = 0, rabbitsInRanges = 0, rangeSquares = 0;
+        var spawn = WorldScene.FindSpawn(terrain);
+        var nearestRabbits = new Vector2(1e6f);
         for (int cz = -60; cz < 60; cz++)
             for (int cx = -60; cx < 60; cx++)
             {
-                if (pigs.HerdAt(cx, cz, out var home, out _) && GroundMaterials.Cool(home.X, home.Y, terrain.Height(home.X, home.Y)) > Pigs.Pig.Cool) pigsHigh++;
-                if (rabbits.HerdAt(cx, cz, out home, out _) && GroundMaterials.Cool(home.X, home.Y, terrain.Height(home.X, home.Y)) > 0.9f) rabbitsHigh++;
+                if (pigs.HerdAt(cx, cz, out var home, out _) && terrain.Cool(home.X, home.Y, terrain.Height(home.X, home.Y)) > Pigs.Pig.Cool) pigsHigh++;
+                if (rabbits.HerdAt(cx, cz, out home, out _) && terrain.Cool(home.X, home.Y, terrain.Height(home.X, home.Y)) > 0.9f)
+                {
+                    rabbitsHigh++;
+                    if (terrain.MountainShare(home.X, home.Y) > 0.3f && Vector2.Distance(home, spawn) < Vector2.Distance(nearestRabbits, spawn)) nearestRabbits = home;
+                    if (terrain.MountainShare(home.X, home.Y) > 0.3f) rabbitsInRanges++;
+                }
+                if (terrain.MountainShare((cx + 0.5f) * Pigs.Cell, (cz + 0.5f) * Pigs.Cell) > 0.3f) rangeSquares++;
             }
-        Console.WriteLine($"        branchi in alto: {pigsHigh} di maialini, {rabbitsHigh} di conigli");
-        Require(pigsHigh == 0 && rabbitsHigh > 0, $"in alto {pigsHigh} branchi di maialini e {rabbitsHigh} di conigli");
+        Console.WriteLine($"        branchi al fresco: {pigsHigh} di maialini, {rabbitsHigh} di conigli; tra i monti conigli in {100f * rabbitsInRanges / MathF.Max(1, rangeSquares):0}% dei quadrati di {Pigs.Cell} m, il piu' vicino alla partenza a {nearestRabbits.X:0},{nearestRabbits.Y:0}");
+        Require(pigsHigh == 0 && rabbitsHigh > 0 && rabbitsInRanges > rangeSquares / 3, $"in alto {pigsHigh} branchi di maialini e {rabbitsHigh} di conigli");
     }
     private static TreeField Grown(int seed, out Vector3 center, TerrainField? terrain = null)
     {

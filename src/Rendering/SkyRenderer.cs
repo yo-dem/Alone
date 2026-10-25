@@ -100,8 +100,9 @@ public sealed class SkyRenderer : IDisposable
         uniform float uSnowCover; // snow lying on the world: 0 = none .. 1 = everything white
         uniform vec2 uLightningBolt; // azimuth of the bolt (radians), seed of its shape
 
-        // (0.9, 0.93, 1.0 until 24 October 2026: by day the snowy lands were blinding, "più leggibile")
-        const vec3 SnowWhite = vec3(0.72, 0.75, 0.82);
+        // (0.9, 0.93, 1.0 until 24 October 2026: by day the snowy lands were blinding, "più leggibile"; then
+        // 0.72, 0.75, 0.82 until "la neve sembra un po' troppo grigia... più chiara, pur evitando di abbagliare", 25 October)
+        const vec3 SnowWhite = vec3(0.80, 0.83, 0.90);
         // In full sun the snow takes uSnowShade of it (SnowSunShade at noon with no snow falling): the
         // sun unveiled after a spell of snow washed the snowy lands into one cream (24 October 2026).
         uniform float uSnowShade;
@@ -746,7 +747,7 @@ public sealed class SkyRenderer : IDisposable
     /// <summary>Sets the uniforms declared in <see cref="Glsl"/>.</summary>
     // How much darker the snow is in the full sun with nothing falling: what the snowfall's veil took
     // from the light (WorldScene: 0.45 × 0.8), so the snowy lands look as bright as while it snows.
-    private const float SnowSunShade = 0.38f;
+    private const float SnowSunShade = 0.36f; // (0.38 until 25 October 2026, with a greyer white; 0.28 was a cream that blurred the slopes)
 
     public static void SetUniforms(Shader shader, in Atmosphere atmosphere, float time, float cloudTime)
     {

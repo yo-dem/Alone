@@ -536,6 +536,13 @@ non si ricava dal codice.
   miti (150 m nel deserto) e spariscono del tutto circa 35 m più su; anche il bosco segue la quota (il monte di un deserto ha
   boschi miti sui fianchi, pini in cima); maiali e pulcini restano in basso, conigli fino alle cime. Pendenza: su un fianco
   ripido (0,57) circa metà velocità in salita, +38% in discesa, fino a ×0,35 e ×1,4. Solo nelle verifiche. Da giudicare.
+  Poi: **neve troppo grigia: più chiara senza abbagliare**; **ancora palme vicino alle montagne: non ce ne devono essere**;
+  **non trova coniglietti tra le montagne**. Fatto: bianco della neve 0,80 (era 0,72), in pieno sole perde il 36% (era 38%;
+  provato 28%: a mezzogiorno una crema che nascondeva i pendii); palme, fiori vivaci e maiali spariscono in tutte le catene
+  montuose a qualunque quota (dove i rilievi diventano monti), non solo in alto; conigli anche nelle terre innevate e quasi in
+  ogni quadrato tra i monti (95% invece di 60%). Conseguenza detta all'utente: la vita delle terre calde cede su metà della terra
+  (monti circa 30%, terre innevate il resto). Visti in screenshot: neve a mezzogiorno, tre conigli tra i monti, alberi con la
+  chioma e margherite ai piedi di un monte. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

@@ -42,14 +42,16 @@ public sealed class Pigs
     /// far a herd's centre strays from home and <paramref name="HerdSpread"/> how far round it they
     /// walk; <paramref name="Open"/> keeps the herd out of the tall grass (which would hide a small
     /// animal); <paramref name="Desert"/> is how much desert it bears, <paramref name="Cool"/> how cool a climate
-    /// (GroundMaterials.Cool, high up the mountains: 25 October 2026, "conigli più adatti alle altitudini elevate").
+    /// (TerrainField.Cool: up and by the mountains, and the snowy lands for what bears it all; 25 October 2026,
+    /// "conigli più adatti alle altitudini elevate"), and <paramref name="Mountains"/> how much likelier a herd
+    /// is in a mountain range ("non trovo coniglietti tra le montagne").
     /// </summary>
     public sealed record Kind(int Salt, float HerdChance, int MinHerd, int MaxHerd, int Grown, float GrownSize, float GrownVary,
-        float YoungSize, float YoungVary, float WalkSpeed, float TrotSpeed, float HerdRoam, float HerdSpread, float ShyDistance, bool Open, float Desert, float Cool = 1f);
+        float YoungSize, float YoungVary, float WalkSpeed, float TrotSpeed, float HerdRoam, float HerdSpread, float ShyDistance, bool Open, float Desert, float Cool = 1f, float Mountains = 0f);
 
     public static readonly Kind Pig = new(0, 0.85f, 3, 6, 2, 0.56f, 0.06f, 0.36f, 0.1f, 0.6f, 2.8f, 9f, 3f, 1.5f, true, 0.4f, Cool: 0.3f); // (the lowlands: up a mountain, rabbits)
     /// <summary>Rabbits: small, a few together, quick to bolt (they keep their distance from the player).</summary>
-    public static readonly Kind Rabbit = new(303, 0.6f, 2, 5, 2, 0.34f, 0.06f, 0.22f, 0.06f, 0.9f, 4.5f, 10f, 3.5f, 3f, true, 0.4f);
+    public static readonly Kind Rabbit = new(303, 0.6f, 2, 5, 2, 0.34f, 0.06f, 0.22f, 0.06f, 0.9f, 4.5f, 10f, 3.5f, 3f, true, 0.4f, Mountains: 0.35f); // (in the ranges nearly every square: 0.95)
     /// <summary>Chicks: broods of tiny ones close together, where the hens used to live.</summary>
     public static readonly Kind Chick = new(404, 0.7f, 4, 8, 8, 0.2f, 0.08f, 0.2f, 0.08f, 0.5f, 2.2f, 6f, 2f, 1.2f, true, 0.4f, Cool: 0.3f);
 
@@ -303,7 +305,8 @@ public sealed class Pigs
     {
         home = default;
         count = MinHerd + Math.Min((int)(Hash(cellX, cellZ, 1) * (MaxHerd - MinHerd + 1)), MaxHerd - MinHerd);
-        if (Hash(cellX, cellZ, 0) >= HerdChance) return false;
+        float chance = HerdChance + _kind.Mountains * _terrain.MountainShare((cellX + 0.5f) * Cell, (cellZ + 0.5f) * Cell);
+        if (Hash(cellX, cellZ, 0) >= chance) return false;
         // A few places in the square are tried in turn for pasture in the open: short grass or
         // bare ground only (in the tall grass a herd cannot be seen: the user found none).
         for (int attempt = 0; attempt < 12; attempt++)
@@ -626,8 +629,8 @@ public sealed class Pigs
     {
         float h = _terrain.Height(p.X, p.Y);
         return h > TerrainField.WaterLevel + 1f
-            && GroundMaterials.Snow(p.X, p.Y) < 0.3f // (the snowy lands; high up a mountain, only what bears the cool)
-            && GroundMaterials.Cool(p.X, p.Y, h) <= _kind.Cool
+            && (GroundMaterials.Snow(p.X, p.Y) < 0.3f || _kind.Cool >= 1f) // (the snowy lands only for what bears all the cool: the rabbits)
+            && _terrain.Cool(p.X, p.Y, h) <= _kind.Cool
             && GroundMaterials.Desert(p.X, p.Y, h) < _kind.Desert
             && _terrain.Normal(p.X, p.Y).Y > 0.9f
             && GroundAt(p, h) - h < 0.05f
