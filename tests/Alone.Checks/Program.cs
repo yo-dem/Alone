@@ -40,7 +40,7 @@ var checks = new List<(string Name, Action Run)>
     ("carica nel combattimento: pressione, impatto potente, caduta, rialzata e inseguimento", Checks.ChargedCombatSequence),
     ("scheletri: sorgono attorno di notte, si accorgono solo vicini e di fronte, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
-    ("attrezzi: colonna di cinque posti con spada, arco, ascia, piccone e la mano libera, mele nella sacca, attrezzi scambiati trascinando o messi in sacca, pile da 100, metà col destro, una alla volta, oggetti gettati, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
+    ("attrezzi: colonna di cinque posti con spada, arco, ascia, piccone e la mano libera, mele nella sacca, attrezzi scambiati con due clic o messi in sacca, pile da 100, metà col destro, una alla volta, oggetti gettati a terra davanti e ripresi, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("farfalle: poche di giorno, nessuna con pioggia o neve, nascono e spariscono solo fuori dalla visuale", Checks.ButterfliesOutOfSight),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
@@ -643,7 +643,7 @@ static partial class Checks
         things.Click(1);
         things.Drop(bag + 7);
         Require(things[bag + 7].Item == Item.Bow && things[1].Empty && things.Total(Item.Apple) == 10 && things.Find(Item.Apple) >= bag, "l'arco sulle mele nella sacca non si scambia bene");
-        // Heaps up to 100; the right button takes half (the larger), and while dragging leaves one on a place.
+        // Heaps up to 100; the right button takes half (the larger), and with something taken up leaves one on a place.
         var heap = new Belongings();
         Require(heap.Add(Item.Apple, 150) == 0 && heap[bag].Count == Belongings.StackMost && heap[bag + 1].Count == 55, "le mele non si ammucchiano fino a 100");
         heap.LiftHalf(bag + 1);
@@ -659,11 +659,28 @@ static partial class Checks
         Require(heap.Lifted.Count == 1 && heap[bag + 5].Count == 1, "metà di due non è una");
         heap.Drop(bag + 5);
         Require(heap[bag + 5].Count == 2, "rimessa sul suo posto, la metà non si riunisce");
-        // Thrown out of the bag: gone; a tool never.
+        // Thrown out of the bag: off the places; a tool never.
         heap.Click(bag + 5);
-        Require(heap.Throw() == new Slot(Item.Apple, 2) && heap.Total(Item.Apple) == 153, "le mele gettate non spariscono");
+        Require(heap.Throw() == new Slot(Item.Apple, 2) && heap.Total(Item.Apple) == 153, "le mele gettate restano nella sacca");
         heap.Click(0);
         Require(heap.Throw().Empty && heap[0].Item == Item.Sword, "la spada si getta via");
+        // What is thrown falls to the ground in front, beyond the reach that gathers (not back in the bag at once),
+        // and comes back walked over, once it has lain.
+        var land = new TerrainField(1337);
+        var ground = new Ground(land, new Blocks(land));
+        var dropped = new Dropped();
+        var feet = new Vector3(0f, land.Height(0f, 0f), 0f);
+        heap.Click(bag + 1);
+        dropped.Throw(heap.Throw(), feet, feet + new Vector3(0.3f, 0.8f, 0f), Vector3.UnitX, land);
+        for (int i = 0; i < 30; i++)
+        {
+            dropped.Update(1f / 30, ground);
+            Require(!dropped.Gather(feet, 0.9f, heap), "le mele gettate rientrano al volo nella sacca");
+        }
+        var lies = dropped.Save()[0];
+        Require(dropped.Count == 1 && lies.Count == 53 && lies.X is > 1.6f and < 3.2f && MathF.Abs(lies.Z) < 0.3f, $"le mele gettate non cadono davanti ({lies.X:0.00}, {lies.Z:0.00})");
+        for (int i = 0; i < 30; i++) dropped.Update(1f / 30, ground);
+        Require(dropped.Gather(new Vector3(lies.X, lies.Y, lies.Z), 0.9f, heap) && dropped.Count == 0 && heap.Total(Item.Apple) == 153, "le mele gettate non si riprendono passandoci sopra");
         // The arrows are only the bow's count: shot, they leave it; about, they come back to it; never a thing.
         var archer = new Carried();
         var arrows = new Arrows { Store = archer };

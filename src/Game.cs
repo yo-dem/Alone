@@ -41,6 +41,7 @@ public sealed partial class Game : IDisposable
     private BlockRenderer _blockRenderer => _scene.BlockRenderer;
     private Debris _debris => _scene.Debris;
     private Fruits _fruits => _scene.Fruits;
+    private Dropped _dropped => _scene.Dropped;
     private Walkers _walkers => _scene.Walkers;
     private IndoorMap _indoor => _scene.Indoor;
     private PostProcess _post => _scene.Post;
@@ -285,7 +286,6 @@ public sealed partial class Game : IDisposable
         {
             mouse.MouseMove += OnMouseMove;
             mouse.MouseDown += OnMouseDown;
-            mouse.MouseUp += OnMouseUp;
             mouse.Scroll += OnScroll;
         }
         SetMouseCaptured(!_menu.Open && _windowFocused);

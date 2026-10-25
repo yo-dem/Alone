@@ -82,6 +82,7 @@ public sealed partial class WorldScene : IDisposable
     public Blocks Blocks { get; private set; } = null!;
     public Debris Debris { get; private set; } = null!;
     public Fruits Fruits { get; private set; } = null!;
+    public Dropped Dropped { get; private set; } = null!;
     public Ground Ground { get; private set; } = null!;
     public Creatures Creatures { get; private set; } = null!;
     public Chickens Chickens { get; private set; } = null!;
@@ -175,6 +176,7 @@ public sealed partial class WorldScene : IDisposable
         Blocks = new Blocks(TerrainField);
         Debris = new Debris();
         Fruits = new Fruits();
+        Dropped = new Dropped();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         Creatures = new Creatures(TerrainField);
         Chickens = new Chickens(TerrainField, Ground);

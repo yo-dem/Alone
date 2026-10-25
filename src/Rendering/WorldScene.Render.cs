@@ -271,10 +271,11 @@ public sealed partial class WorldScene
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uModel", Matrix4x4.Identity);
 
-        // Chips, the fruit and the walkers (the object fragment shader, with the cube vertex shader).
+        // Chips, the fruit, what was thrown out of the bag and the walkers (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
         Debris.Collect(_cubeList, time);
         Fruits.Collect(TreeField, TerrainField, eye, _cubeList, time);
+        Dropped.Collect(_cubeList, time);
         Walkers.Collect(_cubeList, time);
         if (_cubeList.Count > 0)
         {

@@ -16,13 +16,13 @@ public record struct Slot(Item Item, int Count)
 /// What the player has (24 October 2026, the user's design; since 25 October, "cambiamo paradigma"):
 /// <see cref="BeltSize"/> places always shown in a column on the left, numbered (the number keys and
 /// the wheel take them in the hand): the first <see cref="ToolPlaces"/> hold the tools and only them
-/// (their order changed by dragging one onto another), the last (<see cref="HandPlace"/>) the empty
+/// (their order changed by moving one onto another), the last (<see cref="HandPlace"/>) the empty
 /// hand or one thing out of the bag; and a bag of <see cref="BagSize"/> opened with TAB (the tools too
-/// may go there, since a later wish of 25 October 2026). Things are dragged by hand: pressed on a
+/// may go there, since a later wish of 25 October 2026). Things are moved with clicks: clicked on a
 /// place what it holds is taken up (<see cref="Lifted"/>; with the right button half of it,
-/// <see cref="LiftHalf"/>), let go on another it is put down, joined to the same thing up to
-/// <see cref="StackMost"/> or swapped (<see cref="Drop"/>); while dragging, the right button leaves one
-/// (<see cref="PutOne"/>); let go out of the bag it is thrown away (<see cref="Throw"/>); where it may
+/// <see cref="LiftHalf"/>), clicked on another it is put down, joined to the same thing up to
+/// <see cref="StackMost"/> or swapped (<see cref="Drop"/>); while taken up, the right button leaves one
+/// (<see cref="PutOne"/>); clicked out of the bag it is thrown to the ground (<see cref="Throw"/>, <see cref="Dropped"/>); where it may
 /// not lie (<see cref="Takes"/>) it goes back. One starts with the tools on the belt, the hand empty
 /// and <see cref="StartApples"/> apples in the bag.
 /// </summary>
@@ -132,15 +132,15 @@ public sealed class Belongings
     }
 
     /// <summary>
-    /// What is dragged let go (25 October 2026, "deve essere un drag and drop"): on a place it is put
-    /// down, joined or swapped (what was there goes where the dragged came from); anywhere else, or what
+    /// What is taken up put down with a second click (a drag and drop for an afternoon of 25 October 2026): on a place it is put
+    /// down, joined or swapped (what was there goes where the taken came from); anywhere else, or what
     /// does not fit, goes back.
     /// </summary>
     public void Drop(int? place)
     {
         if (Lifted.Empty) return;
         if (place is { } p) Click(p);
-        // (Swapped: what was there goes where the dragged came from.)
+        // (Swapped: what was there goes where the taken came from.)
         PutBack();
     }
 
@@ -158,7 +158,7 @@ public sealed class Belongings
     }
 
     /// <summary>
-    /// One of what is lifted left on a place (the right button while dragging: "lascia sullo slot un
+    /// One of what is lifted left on a place (the right button while something is taken up: "lascia sullo slot un
     /// solo elemento dello stack"), if it may lie there: empty, or the same thing with room.
     /// </summary>
     public void PutOne(int place)
@@ -172,8 +172,8 @@ public sealed class Belongings
     }
 
     /// <summary>
-    /// What is dragged let go out of the bag and the column: thrown away ("permetti di gettare gli
-    /// oggetti"), gone. A tool is never thrown: it goes back. What was thrown.
+    /// What is taken up clicked out of the bag and the column: thrown away ("permetti di gettare gli
+    /// oggetti"), to fall to the ground (<see cref="Dropped"/>). A tool is never thrown: it goes back. What was thrown.
     /// </summary>
     public Slot Throw()
     {

@@ -515,6 +515,13 @@ non si ricava dal codice.
   gettano** (tornano al loro posto); gli oggetti gettati spariscono (non cadono a terra: proposta da fare); la pila presa
   col destro si trascina tenendo premuto il destro, "ne lascia uno" vale mentre si trascina col sinistro. Solo nelle
   verifiche, non provato col mouse in gioco. Da giudicare.
+  Poi: **gli oggetti gettati cadono a terra davanti, abbastanza lontani da non rientrare al volo** e **niente drag and drop:
+  un clic seleziona l'oggetto, un altro clic lo posa** (supera il drag and drop chiesto stamattina). Fatto (numeri e scelte
+  mie): cadono a 2,4 m davanti ai piedi (si raccolgono entro 0,9 m), con un arco di mezzo secondo, fermi dove toccano terra;
+  si riprendono passandoci sopra dopo 0,6 s a terra; restano nel salvataggio; volano quando si chiude la sacca (il gioco è
+  in pausa). Clic sinistro prende tutto, destro metà; con un oggetto preso il sinistro lo posa, il destro ne lascia uno, il
+  sinistro fuori da sacca e colonna lo getta. Gli attrezzi ancora non si gettano. Solo nelle verifiche: il gioco non è
+  partito (Windows ha bloccato `Alone.dll`, "criterio di controllo dell'applicazione"). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

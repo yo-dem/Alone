@@ -149,10 +149,6 @@ public sealed partial class Game
             && _shown == Chosen && !_vitals.Dead && _hands.EatProgress is null) _swordPressed = true;
     }
 
-    private void OnMouseUp(IMouse mouse, MouseButton button)
-    {
-        if (_bagOpen && _windowFocused) BagRelease(button);
-    }
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {

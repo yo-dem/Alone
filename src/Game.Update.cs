@@ -298,6 +298,8 @@ public sealed partial class Game
             _fruits.Eat(apple);
             _dirty = true;
         }
+        // (And what was thrown out of the bag, once it has landed and lain a moment.)
+        if (playing && !_vitals.Dead && !_player.Flying && _dropped.Gather(_player.Position, AppleGatherReach, _carried.Things)) _dirty = true;
         _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm ? (_cat.Bone("handslot.r", CatFeet, _catHeading).Translation, _hands.Bitten) : null;
         // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
@@ -311,6 +313,7 @@ public sealed partial class Game
             _cat.Gesture(positive: true);
         }
         _debris.Update(dt, _ground);
+        _dropped.Update(dt, _ground);
         _blockRenderer.Update(_blocks);
         _blocks.Update();
         _indoor.Update(_blocks, _player.Eye, _time);

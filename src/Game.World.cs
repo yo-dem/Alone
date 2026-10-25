@@ -50,6 +50,7 @@ public sealed partial class Game
         _treeField.LoadGathered(world.Gathered.Select(g => new Vector3(g.X, g.Y, g.Z)));
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _fruits.Load(world.PickedFruit);
+        _dropped.Load(world.Dropped);
     }
 
     /// <summary>Writes the health and the world's changes to the save file.</summary>
@@ -73,6 +74,7 @@ public sealed partial class Game
             Gathered = _treeField.SaveGathered().Select(g => new GatheredSave(g.X, g.Y, g.Z)).ToList(),
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             PickedFruit = _fruits.Save(),
+            Dropped = _dropped.Save(),
         };
 
     private const float PickaxeRestLift = -0.35f, PickaxeLift = -0.15f; // (moving too, a little: its point almost brushed the ground) // (radians, up: the arm with the pickaxe, standing still)

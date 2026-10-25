@@ -8,24 +8,24 @@ namespace Alone;
 // What is held and collected on screen (24 October 2026, the user's design; since 25 October the
 // column on the left): the belt of five numbered places, the four tools then the hand's, always shown,
 // then the lantern's box, and the bag of twenty opened with TAB in the middle of the screen, the game
-// paused; there a cursor of the game's own (the system's is hidden) drags things between the places
-// with the left button (25 October 2026, "deve essere un drag and drop": pressed on a place it takes
-// up what is there, let go on another it puts it down, joins or swaps it; Belongings.Drop). What is
-// dragged keeps where it was taken under the cursor (_grab), as it was in its place: it jumped to
-// the cursor's tip, the user did not like it.
+// paused; there a cursor of the game's own (the system's is hidden) moves things between the places
+// with clicks (25 October 2026, after an afternoon of dragging: "basti cliccare per selezionare
+// l'oggetto, e bisogna ricliccare per posizionarlo"): a click on a place takes up what is there, a
+// second click puts it down, joins or swaps it (Belongings.Drop). What is taken up keeps where it was
+// taken under the cursor (_grab), as it was in its place: it jumped to the cursor's tip, the user did
+// not like it.
 public sealed partial class Game
 {
     private bool _bagOpen;
     private Vector2 _cursor; // (in the framebuffer's pixels, as the HUD draws)
-    private Vector2 _grab; // (where the middle of what is dragged is from the cursor)
+    private Vector2 _grab; // (where the middle of what is taken up is from the cursor)
     private float _grabSize; // (and the size of the place it came from)
-    private MouseButton _dragButton; // (the button that took it up: letting it go puts it down)
     private const int BagColumns = 5;
     // The tools lie still across their box, the head up to the right (radians in the screen's plane),
     // and the apple a little turned.
     private const float ProfileRoll = -0.785f, ProfileSize = 0.92f, StillApple = 0.6f;
     // A test view (ALONE_BAG=1): once the opening is over the bag opens with the apples put in the
-    // hand's place, and the axe dragged over the sword by its box's corner.
+    // hand's place, and the axe taken up and held over the sword by its box's corner.
     private static readonly bool TestBag = Environment.GetEnvironmentVariable("ALONE_BAG") == "1";
     private bool _testBagSet;
 
@@ -99,19 +99,21 @@ public sealed partial class Game
     private Vector2 ToPixels(Vector2 position) =>
         position * new Vector2(_window.FramebufferSize.X / (float)Math.Max(1, _window.Size.X), _window.FramebufferSize.Y / (float)Math.Max(1, _window.Size.Y));
 
-    // A press on a place takes up what it holds (the left button) or half of it (the right); the same
-    // button let go puts it down. While dragging with the left, the right leaves one where it is pressed.
+    // A click on a place takes up what it holds (the left button) or half of it (the right); with
+    // something taken up, a click of the left puts it down there, the right leaves one there; a click
+    // out of the bag's panel and the column throws it to the ground in front (Dropped).
     private void BagPress(MouseButton button)
     {
         if (button is not (MouseButton.Left or MouseButton.Right)) return;
         var things = _carried.Things;
         if (!things.Lifted.Empty)
         {
-            if (button == MouseButton.Right && _dragButton == MouseButton.Left && PlaceAt(_cursor) is { } into)
+            if (PlaceAt(_cursor) is { } into)
             {
-                things.PutOne(into);
-                _dirty = true;
+                if (button == MouseButton.Left) things.Drop(into); else things.PutOne(into);
             }
+            else if (button == MouseButton.Left && !OverBag(_cursor)) ThrowLifted();
+            _dirty = true;
             return;
         }
         if (PlaceAt(_cursor) is not { } place) return;
@@ -119,18 +121,17 @@ public sealed partial class Game
         int s = _hud.Scale, size = PlaceSize(place, s);
         _grab = PlaceCorner(place, fb.X, fb.Y, s) + new Vector2(size / 2f) - _cursor;
         _grabSize = size;
-        _dragButton = button;
         if (button == MouseButton.Left) things.Click(place); else things.LiftHalf(place);
     }
 
-    private void BagRelease(MouseButton button)
+    // What is taken up thrown out of the bag: it flies from the hands to the ground in front, beyond the
+    // reach that gathers things (a tool is not thrown: it goes back).
+    private void ThrowLifted()
     {
-        var things = _carried.Things;
-        if (button != _dragButton || things.Lifted.Empty) return;
-        // (Let go out of the bag's panel and the column: thrown away; a tool goes back.)
-        if (PlaceAt(_cursor) is null && !OverBag(_cursor)) things.Throw();
-        else things.Drop(PlaceAt(_cursor));
-        _dirty = true;
+        var thrown = _carried.Things.Throw();
+        var forward = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
+        var feet = _player.Position;
+        _dropped.Throw(thrown, feet, CatFeet + Vector3.UnitY * 0.8f + forward * 0.3f, forward, _terrainField);
     }
 
     // Whether a point is on the bag's panel or the column on the left (let go elsewhere, a thing is thrown).
@@ -206,7 +207,7 @@ public sealed partial class Game
         return null;
     }
 
-    // A thing's model in its place, on the belt and in the bag, and dragged: still and in full profile,
+    // A thing's model in its place, on the belt and in the bag, and taken up: still and in full profile,
     // the long tools across the box (25 October 2026: "quando conservo un oggetto deve essere
     // perfettamente di profilo per vedersi interamente e riconoscersi al volo", then "blocca allo stesso
     // modo anche quelli sulla barra"; turning, the sword showed edge on at times, and the bow's model,

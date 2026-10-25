@@ -15,7 +15,7 @@ public sealed class Debris
     public const int ChipModel = 0;
     public static int ModelOf(Resource resource) => 1 + (int)resource;
 
-    private const float Gravity = 14f;
+    internal const float Gravity = 14f;
     private struct Chip
     {
         public Vector3 Position, Velocity, Axis, Color;
@@ -133,7 +133,7 @@ public sealed class Debris
     }
 
     // Gravity, bounces off the blocks' sides and ceilings, and bounces on the ground that sap the speed.
-    private static void Fall(ref Vector3 position, ref Vector3 velocity, float size, Ground ground, float dt, out bool landed)
+    internal static void Fall(ref Vector3 position, ref Vector3 velocity, float size, Ground ground, float dt, out bool landed)
     {
         velocity.Y -= Gravity * dt;
         // Sideways first: into a block's side, it bounces back off it.

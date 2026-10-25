@@ -34,6 +34,7 @@ public sealed class WorldSave
     public List<GatheredSave> Gathered { get; set; } = new();
     public List<PlantedReedSave> PlantedReeds { get; set; } = new();
     public List<PickedFruitSave> PickedFruit { get; set; } = new();
+    public List<DroppedSave> Dropped { get; set; } = new(); // (thrown out of the bag, lying about)
 }
 
 /// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>
