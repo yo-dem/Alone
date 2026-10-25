@@ -5,15 +5,20 @@ using Silk.NET.Input;
 
 namespace Alone;
 
-// What is collected on screen (24 October 2026, the user's design): the belt of four places at the
-// bottom, always shown, and the bag of twenty opened with TAB in the middle of the screen, the game
+// What is held and collected on screen (24 October 2026, the user's design; the tools among the
+// things since 25 October): the belt of eight numbered places at the bottom, always shown, then the
+// lantern's box, and the bag of twenty opened with TAB in the middle of the screen, the game
 // paused; there a cursor of the game's own (the system's is hidden) drags things between the places
 // with the left button (25 October 2026, "deve essere un drag and drop": pressed on a place it takes
-// up what is there, let go on another it puts it down, joins or swaps it; Belongings.Drop).
+// up what is there, let go on another it puts it down, joins or swaps it; Belongings.Drop). What is
+// dragged keeps where it was taken under the cursor (_grab), as it was in its place: it jumped to
+// the cursor's tip, the user did not like it.
 public sealed partial class Game
 {
     private bool _bagOpen;
     private Vector2 _cursor; // (in the framebuffer's pixels, as the HUD draws)
+    private Vector2 _grab; // (where the middle of what is dragged is from the cursor)
+    private float _grabSize; // (and the size of the place it came from)
     private const int BagColumns = 5;
     // A test view (ALONE_BAG=1): once the opening is over the bag opens, the apples taken up and the
     // cursor over a place of the bag.
@@ -25,8 +30,12 @@ public sealed partial class Game
         if (!TestBag || _testBagSet || !IntroOver) return;
         _testBagSet = true;
         OpenBag();
-        _carried.Things.Click(1);
+        // (The apples taken up by their place's corner and carried over the bag.)
         var fb = _window.FramebufferSize;
+        int apples = _carried.Things.Find(Item.Apple);
+        if (apples < 0) return;
+        _cursor = PlaceCorner(apples, fb.X, fb.Y, _hud.Scale) + new Vector2(6f) * _hud.Scale;
+        BagPress(MouseButton.Left);
         _cursor = PlaceCorner(Belongings.BeltSize + 6, fb.X, fb.Y, _hud.Scale) + new Vector2(12f, 12f) * _hud.Scale;
     }
 
@@ -75,6 +84,10 @@ public sealed partial class Game
     private void BagPress(MouseButton button)
     {
         if (button != MouseButton.Left || !_carried.Things.Lifted.Empty || PlaceAt(_cursor) is not { } place) return;
+        var fb = _window.FramebufferSize;
+        int s = _hud.Scale, size = PlaceSize(place, s);
+        _grab = PlaceCorner(place, fb.X, fb.Y, s) + new Vector2(size / 2f) - _cursor;
+        _grabSize = size;
         _carried.Things.Click(place);
     }
 
@@ -86,30 +99,23 @@ public sealed partial class Game
     }
 
     // The bag's places, and the bar's at the bottom (smaller, low: 24 October 2026, "rendi i quadrati
-    // un po' più piccoli, mettili leggermente più in basso"): the tools, a parting, the belt, a parting,
-    // the lantern's box, the whole bar in the middle; then a little larger, the lantern as large as the
-    // others (24 October 2026, "elementi troppo piccoli e si vedono male"); then larger still, the tools
-    // apart from what is held, on the left and larger (ToolSlot) than the belt's places and the lantern's
-    // (BarSlot), a wide parting between (ToolParting), all of them standing on the same line.
+    // un po' più piccoli, mettili leggermente più in basso"; then larger: "si vedono male"): since 25
+    // October 2026 the belt's eight places all alike (BarSlot), numbered, then after a parting the
+    // lantern's box, the whole bar in the middle on the bottom line.
     private int SlotSize(int s) => (int)(26 * s);
     private int SlotGap(int s) => (int)MathF.Max(1, 4 * s);
-    private int ToolSlot(int s) => (int)(36 * s);
-    private int BarSlot(int s) => (int)(29 * s);
+    private int BarSlot(int s) => (int)(31 * s);
     private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
     private int LanternBox(int s) => BarSlot(s);
-    private float ToolParting(int s) => 24 * s;
-    private float BarParting(int s) => 7 * s;
+    private float BarParting(int s) => 10 * s;
     private float BarBottom(int height, int s) => height - 4 * s;
 
     private float BarLeft(int width, int s)
     {
-        int tools = _carried.Tools.Count, belt = Belongings.BeltSize;
-        float bar = tools * ToolSlot(s) + belt * BarSlot(s) + (tools + belt - 2) * BarGap(s) + ToolParting(s) + BarParting(s) + LanternBox(s);
+        int belt = Belongings.BeltSize;
+        float bar = belt * BarSlot(s) + (belt - 1) * BarGap(s) + BarParting(s) + LanternBox(s);
         return (width - bar) / 2f;
     }
-
-    private Vector2 ToolCorner(int tool, int width, int height, int s) =>
-        new(BarLeft(width, s) + tool * (ToolSlot(s) + BarGap(s)), BarBottom(height, s) - ToolSlot(s));
 
     private Vector2 LanternCorner(int width, int height, int s)
     {
@@ -117,18 +123,14 @@ public sealed partial class Game
         return new(last.X + BarSlot(s) + BarParting(s), BarBottom(height, s) - LanternBox(s));
     }
 
-    // Where a place of what is collected is on the screen (top left corner): the belt in the bar
-    // after the tools, the bag's in a grid in the middle.
+    // Where a place is on the screen (top left corner): the belt's in the bar, the bag's in a grid in the middle.
     private int PlaceSize(int place, int s) => place < Belongings.BeltSize ? BarSlot(s) : SlotSize(s);
 
     private Vector2 PlaceCorner(int place, int width, int height, int s)
     {
         int size = SlotSize(s), gap = SlotGap(s);
         if (place < Belongings.BeltSize)
-        {
-            var tool = ToolCorner(_carried.Tools.Count - 1, width, height, s);
-            return new(tool.X + ToolSlot(s) + ToolParting(s) + place * (BarSlot(s) + BarGap(s)), BarBottom(height, s) - BarSlot(s));
-        }
+            return new(BarLeft(width, s) + place * (BarSlot(s) + BarGap(s)), BarBottom(height, s) - BarSlot(s));
         int i = place - Belongings.BeltSize, rows = Belongings.BagSize / BagColumns;
         float gridW = BagColumns * size + (BagColumns - 1) * gap, gridH = rows * size + (rows - 1) * gap;
         float x0 = (width - gridW) / 2f, y0 = (height - gridH) / 2f - 10 * s;
@@ -152,6 +154,17 @@ public sealed partial class Game
     private void DrawItem(Item item, float x, float y, float size, float spin)
     {
         if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.5f, spin);
+        else if (Carried.ToolOf(item) is { } tool && ToolModel(tool) is { } model) _icons.Draw(model, x, y, size * 0.85f, 0.6f, spin);
+    }
+
+    // How many a place shows at its bottom right: a heap's count; the bow, its arrows (red when none is left); a tool alone, nothing.
+    private void DrawCount(Slot slot, float x, float y, float size, int s, Vector4 white, Vector4 red)
+    {
+        if (slot.Empty) return;
+        int n = slot.Item == Item.Bow ? _arrows.Quiver : slot.Count;
+        if (slot.Item != Item.Bow && Belongings.StackOf(slot.Item) == 1) return;
+        string text = $"{n}";
+        _hud.Text(text, x + size - 2 * s - Hud.TextWidth(text, s), y + size - 9 * s, s, slot.Item == Item.Bow && n == 0 ? red : white);
     }
 
     // The boxes of the places shown (the belt; the bag too when open), with the bag's veil and panel under them.
@@ -172,7 +185,7 @@ public sealed partial class Game
         {
             var c = PlaceCorner(p, width, height, s);
             size = PlaceSize(p, s);
-            bool chosen = p == _carried.BeltHeld;
+            bool chosen = p == _carried.HeldIndex;
             bool under = _bagOpen && PlaceAt(_cursor) == p;
             _hud.Rect(c.X, c.Y, size, size, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : under ? new Vector4(0.2f, 0.12f, 0.3f, 0.7f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
             _hud.Frame(c.X, c.Y, size, size, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, under ? 0.6f : 0.25f));
@@ -192,17 +205,16 @@ public sealed partial class Game
         }
     }
 
-    private void DrawPlaceCounts(int width, int height, int s, Vector4 white)
+    private void DrawPlaceCounts(int width, int height, int s, Vector4 white, Vector4 soft, Vector4 red)
     {
         int shown = _bagOpen ? _carried.Things.Count : Belongings.BeltSize;
         for (int p = 0; p < shown; p++)
         {
-            var slot = _carried.Things[p];
-            if (slot.Empty) continue;
             var c = PlaceCorner(p, width, height, s);
             int size = PlaceSize(p, s);
-            string text = $"{slot.Count}";
-            _hud.Text(text, c.X + size - 2 * s - Hud.TextWidth(text, s), c.Y + size - 9 * s, s, white);
+            // (The belt's places numbered, all of them: the number keys take them.)
+            if (p < Belongings.BeltSize) _hud.Text($"{p + 1}", c.X + 2 * s, c.Y + 2 * s, s, soft);
+            DrawCount(_carried.Things[p], c.X, c.Y, size, s, white, red);
         }
         if (!_bagOpen) return;
         var first = PlaceCorner(Belongings.BeltSize, width, height, s);
@@ -214,19 +226,16 @@ public sealed partial class Game
     {
         if (!_bagOpen || _carried.Things.Lifted.Empty) return;
         _icons.Begin(width, height);
-        DrawItem(_carried.Things.Lifted.Item, _cursor.X + 10 * s, _cursor.Y + 12 * s, SlotSize(s), (float)_time * IconSpin);
+        var at = _cursor + _grab;
+        DrawItem(_carried.Things.Lifted.Item, at.X, at.Y, _grabSize, (float)_time * IconSpin);
         _icons.End();
     }
 
-    private void DrawCursor(int s, Vector4 white)
+    private void DrawCursor(int s, Vector4 white, Vector4 red)
     {
         if (!_bagOpen) return;
-        var lifted = _carried.Things.Lifted;
-        if (!lifted.Empty)
-        {
-            string text = $"{lifted.Count}";
-            _hud.Text(text, _cursor.X + 18 * s, _cursor.Y + 18 * s, s, white);
-        }
+        var at = _cursor + _grab - new Vector2(_grabSize / 2f);
+        DrawCount(_carried.Things.Lifted, at.X, at.Y, _grabSize, s, white, red);
         var outline = new Vector4(0.12f, 0.04f, 0.18f, 1f);
         var body = new Vector4(1f, 0.85f, 0.95f, 1f);
         for (int row = 0; row < CursorShape.Length; row++)

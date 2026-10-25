@@ -145,53 +145,27 @@ public sealed partial class Game
         }
 
         // One bar at the bottom (the user's wish, 24 October 2026, after the column on the left and a
-        // row at the top: what the hand takes all in one place, as in Minecraft): the tools in the
-        // order sword, bow, axe, pickaxe, each with its key (1 to 4), after a parting the belt of what
-        // is collected (Game.Bag), and after another the lantern's box (F), lit when it is in
-        // the left hand; what is held is framed in pink. Each turns slowly in its box (IconSpin
-        // radians a second, each a little ahead of the one before).
-        int tools = _carried.Tools.Count;
-        int slotSize = ToolSlot(s), lanternSize = LanternBox(s);
+        // row at the top: what the hand takes all in one place, as in Minecraft): since 25 October the
+        // belt's eight places alike, the tools among the things (Game.Bag), numbered 1 to 8, and after a
+        // parting the lantern's box (F), lit when it is in the left hand; what is held is framed in
+        // pink. Each thing turns slowly in its box (IconSpin radians a second, each a little ahead of
+        // the one before).
+        int lanternSize = LanternBox(s);
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
-        void Box(Vector2 c, float size, bool chosen)
-        {
-            _hud.Rect(c.X, c.Y, size, size, chosen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-            _hud.Frame(c.X, c.Y, size, size, Math.Max(1, chosen ? s : s / 2), chosen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
-        }
-        for (int t = 0; t < tools; t++) Box(ToolCorner(t, width, height, s), slotSize, t == _carried.HeldIndex);
-        Box(LanternCorner(width, height, s), lanternSize, _carried.LanternLit);
+        var lanternAt = LanternCorner(width, height, s);
+        _hud.Rect(lanternAt.X, lanternAt.Y, lanternSize, lanternSize, _carried.LanternLit ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
+        _hud.Frame(lanternAt.X, lanternAt.Y, lanternSize, lanternSize, Math.Max(1, _carried.LanternLit ? s : s / 2), _carried.LanternLit ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         DrawPlaceBoxes(width, height, s, pink);
         _hud.End();
         _icons.Begin(width, height);
-        for (int t = 0; t < tools; t++)
-            if (ToolModel(_carried.Tools[t]) is { } model)
-            {
-                var c = ToolCorner(t, width, height, s);
-                _icons.Draw(model, c.X + slotSize / 2f, c.Y + slotSize / 2f, slotSize * 0.85f, 0.6f, (float)_time * IconSpin + t * 0.9f);
-            }
         if (_carried.Owned.Contains(Weapon.Lantern))
-        {
-            var c = LanternCorner(width, height, s);
-            _icons.Draw(_lantern, c.X + lanternSize / 2f, c.Y + lanternSize / 2f, lanternSize * 0.72f, 0f, (float)_time * IconSpin + 8 * 0.9f);
-        }
-        DrawPlaceItems(width, height, s, tools);
+            _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.72f, 0f, (float)_time * IconSpin + 8 * 0.9f);
+        DrawPlaceItems(width, height, s, 0);
         DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
-        for (int t = 0; t < tools; t++)
-        {
-            var c = ToolCorner(t, width, height, s);
-            _hud.Text($"{t + 1}", c.X + 2 * s, c.Y + 2 * s, s, soft);
-            // (The arrows are only the bow's count, in its box.)
-            if (_carried.Tools[t] == Weapon.Bow)
-            {
-                string left = $"{_arrows.Quiver}";
-                _hud.Text(left, c.X + slotSize - 2 * s - Hud.TextWidth(left, s), c.Y + slotSize - 9 * s, s, _arrows.Quiver > 0 ? white : red);
-            }
-        }
-        var lanternAt = LanternCorner(width, height, s);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
-        DrawPlaceCounts(width, height, s, white);
+        DrawPlaceCounts(width, height, s, white, soft, red);
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
@@ -208,7 +182,7 @@ public sealed partial class Game
             _hud.End();
             DrawLifted(width, height, s);
             _hud.Begin(width, height);
-            DrawCursor(s, white);
+            DrawCursor(s, white, red);
         }
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
 

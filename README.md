@@ -73,19 +73,19 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 | Shift sinistro | Cammina furtivo, lento e con la visuale bassa (in volo o in acqua: scendi) |
 | Clic sinistro | Colpisci con l'attrezzo in mano; con una mela in mano, mangiala; con la spada, tieni premuto per caricare; con l'arco, tieni premuto per tendere e rilascia per scoccare |
 | Passare sopra una mela | La raccogli: finisce nelle caselle in basso (o nella sacca) |
-| TAB | Apre e chiude la sacca (gioco in pausa): col mouse sposti gli oggetti fra le caselle in basso e la sacca |
-| 1 · 2 · 3 · 4 | Spada · arco · ascia · piccone |
-| Rotellina | Passa agli attrezzi, poi alle caselle in basso piene, poi alla mano vuota, uno scatto alla volta |
+| TAB | Apre e chiude la sacca (gioco in pausa): col mouse trascini gli oggetti, attrezzi compresi, fra le caselle in basso e la sacca |
+| 1 … 8 | Prendi in mano quello che c'è nella casella con quel numero (all'inizio spada, arco, ascia, piccone, mele) |
+| Rotellina | Passa alle caselle in basso piene, poi alla mano vuota, uno scatto alla volta |
 | F | Accendi o spegni la lanterna nella mano sinistra |
 | Ctrl + rotellina | Avvicina o allontana la telecamera; oltre lo zoom minimo passa alla prima persona |
 | T (tenuto) | Fai scorrere il tempo più veloce |
 | R (tenuto) | Fai scorrere il tempo all'indietro, alla stessa velocità di T |
 | N | Porta il tempo a mezzanotte (debug) |
 | M | Porta il tempo a mezzogiorno (debug) |
-| 5 | Stella cadente davanti a te (debug) |
-| 6 | Pioggia on/off; premuto due volte di fila, temporale con fulmini |
-| 7 | Neve on/off; premuto due volte di fila, bufera |
-| 8 | Volo on/off (debug) |
+| F5 | Stella cadente davanti a te (debug) |
+| F6 | Pioggia on/off; premuto due volte di fila, temporale con fulmini |
+| F7 | Neve on/off; premuto due volte di fila, bufera |
+| F8 | Volo on/off (debug) |
 | Esc | Apre il menu e mette in pausa il mondo, l'orologio e le animazioni |
 | Frecce o Tab, Invio (menu) | Scegli e attiva le voci del menu. In finestra il mouse resta libero; dopo aver usato un'altra applicazione, un clic sulla finestra riattiva il menu |
 | Ctrl+S | Salva una foto dello schermo nella cartella Immagini/Alone |

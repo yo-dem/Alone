@@ -485,6 +485,12 @@ non si ricava dal codice.
   deve essere un drag and drop** (premi, trascina, rilascia; fuori dai posti torna al suo posto). **Farfalle di giorno di
   meno** (7 invece di 15), **del tutto assenti se piove o nevica**, e **non devono mai nascere né sparire davanti agli occhi:
   sempre e solo fuori dalla visuale**. Fatto; visuale vista in uno screenshot, il resto nelle verifiche. Da giudicare.
+  Poi: **l'oggetto trascinato non deve spostarsi rispetto al mouse**: resta nel punto in cui l'ho preso. **Inventario in mano
+  uniforme, "nessuna distinzione tra un'accetta o una mela"**: anche l'arco, con le sue frecce, si sposta o va in sacca come
+  tutto il resto; **numerate tutte le caselline**. Fatto: 8 caselle uguali in basso numerate 1-8 (all'inizio spada, arco,
+  ascia, piccone, mele), poi la lanterna (F); tasti 1-8 per le caselle, quindi **i tasti di prova stella, pioggia, neve, volo
+  passano a F5-F8** (scelta mia); gli attrezzi non si impilano (si scambiano); il numero delle frecce sta sull'arco ovunque
+  sia. Visto in uno screenshot (sacca aperta, mele trascinate). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

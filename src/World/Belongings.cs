@@ -1,8 +1,10 @@
 namespace Alone.World;
 
 /// <summary>What can be collected (more to come: blocks, what skeletons and hunted animals leave). (Arrow, 1, was
-/// among them until 24 October 2026: not held in the hand, they are only the bow's count, <see cref="Carried.Arrows"/>.)</summary>
-public enum Item { None, Apple = 2 }
+/// among them until 24 October 2026: not held in the hand, they are only the bow's count, <see cref="Carried.Arrows"/>.)
+/// Since 25 October 2026 the tools are things too, in the places like the rest ("nessuna distinzione tra
+/// un'accetta o una mela"): one to a place.</summary>
+public enum Item { None, Apple = 2, Sword = 10, Bow = 11, Axe = 12, Pickaxe = 13 }
 
 /// <summary>A place for things: what is in it and how many (none: <see cref="Item.None"/>, 0).</summary>
 public record struct Slot(Item Item, int Count)
@@ -11,15 +13,16 @@ public record struct Slot(Item Item, int Count)
 }
 
 /// <summary>
-/// What the player has collected (24 October 2026, the user's design): <see cref="BeltSize"/> places
-/// always shown at the bottom of the screen (the wheel takes them in the hand, after the tools), and
-/// a bag of <see cref="BagSize"/> opened with TAB, where things are moved by hand: a click takes up
-/// what a place holds (<see cref="Lifted"/>), another puts it down, joins it to the same thing or swaps
-/// it. One starts with <see cref="StartApples"/> apples on the belt.
+/// What the player has (24 October 2026, the user's design; 25 October the tools among them):
+/// <see cref="BeltSize"/> places always shown at the bottom of the screen, numbered (the number keys
+/// and the wheel take them in the hand), and a bag of <see cref="BagSize"/> opened with TAB, where things
+/// are dragged by hand: pressed on a place what it holds is taken up (<see cref="Lifted"/>), let go on
+/// another it is put down, joined to the same thing or swapped (<see cref="Drop"/>). One starts with
+/// the sword, the bow, the axe and the pickaxe, then <see cref="StartApples"/> apples, on the belt.
 /// </summary>
 public sealed class Belongings
 {
-    public const int BeltSize = 4, BagSize = 20, StackMost = 64, StartApples = 5;
+    public const int BeltSize = 8, BagSize = 20, StackMost = 64, StartApples = 5; // (BeltSize 4 until the tools joined it)
     private readonly Slot[] _places = new Slot[BeltSize + BagSize]; // (the belt first, then the bag)
 
     public Belongings() => Reset();
@@ -31,13 +34,23 @@ public sealed class Belongings
     public Slot Lifted { get; private set; }
     private int _liftedFrom = -1;
 
-    /// <summary>As at a new game: the apples on the belt, the bag empty.</summary>
+    /// <summary>The tools, in their order on the belt at a new game.</summary>
+    public static readonly Item[] Tools = [Item.Sword, Item.Bow, Item.Axe, Item.Pickaxe];
+
+    /// <summary>How many of a thing one place holds: a tool alone.</summary>
+    public static int StackOf(Item item) => Tools.Contains(item) ? 1 : StackMost;
+
+    /// <summary>As at a new game: the tools and the apples on the belt, the bag empty.</summary>
     public void Reset()
     {
         Array.Clear(_places);
-        _places[0] = new(Item.Apple, StartApples);
+        for (int i = 0; i < Tools.Length; i++) _places[i] = new(Tools[i], 1);
+        _places[Tools.Length] = new(Item.Apple, StartApples);
         (Lifted, _liftedFrom) = (default, -1);
     }
+
+    /// <summary>Where a thing is (the first place holding it; -1: in none, or on the cursor).</summary>
+    public int Find(Item item) => Array.FindIndex(_places, p => p.Item == item && !p.Empty);
 
     /// <summary>How many of a thing there are, in all the places (and on the cursor).</summary>
     public int Total(Item item)
@@ -54,7 +67,7 @@ public sealed class Belongings
     public int Add(Item item, int count = 1)
     {
         for (int i = 0; i < _places.Length && count > 0; i++)
-            if (_places[i].Item == item && _places[i].Count < StackMost) count -= Put(i, item, count);
+            if (_places[i].Item == item && _places[i].Count < StackOf(item)) count -= Put(i, item, count);
         for (int i = 0; i < _places.Length && count > 0; i++)
             if (_places[i].Empty) count -= Put(i, item, count);
         return count;
@@ -62,7 +75,7 @@ public sealed class Belongings
 
     private int Put(int place, Item item, int count)
     {
-        int room = Math.Min(count, StackMost - (_places[place].Empty ? 0 : _places[place].Count));
+        int room = Math.Min(count, StackOf(item) - (_places[place].Empty ? 0 : _places[place].Count));
         _places[place] = new(item, (_places[place].Empty ? 0 : _places[place].Count) + room);
         return room;
     }
@@ -97,9 +110,9 @@ public sealed class Belongings
             return;
         }
         if (here.Empty) (_places[place], Lifted) = (Lifted, default);
-        else if (here.Item == Lifted.Item)
+        else if (here.Item == Lifted.Item && StackOf(here.Item) > 1)
         {
-            int room = Math.Min(Lifted.Count, StackMost - here.Count);
+            int room = Math.Min(Lifted.Count, StackOf(here.Item) - here.Count);
             _places[place] = here with { Count = here.Count + room };
             Lifted = Lifted.Count > room ? Lifted with { Count = Lifted.Count - room } : default;
         }
@@ -116,6 +129,7 @@ public sealed class Belongings
     {
         if (Lifted.Empty) return;
         if (place is { } p) Click(p);
+        // (Swapped: what was there goes where the dragged came from.)
         PutBack();
     }
 
@@ -141,7 +155,9 @@ public sealed class Belongings
         if (saved is null || saved.Count == 0) { Reset(); return; }
         Array.Clear(_places);
         for (int i = 0; i < Math.Min(saved.Count, _places.Length); i++)
-            _places[i] = saved[i].Empty || !Enum.IsDefined(saved[i].Item) ? default : saved[i] with { Count = Math.Min(saved[i].Count, StackMost) };
+            _places[i] = saved[i].Empty || !Enum.IsDefined(saved[i].Item) ? default : saved[i] with { Count = Math.Min(saved[i].Count, StackOf(saved[i].Item)) };
         (Lifted, _liftedFrom) = (default, -1);
+        // (Every tool is somewhere: one missing from an older save comes back in the first free place.)
+        foreach (var tool in Tools) if (Find(tool) < 0) Add(tool);
     }
 }

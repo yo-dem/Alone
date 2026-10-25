@@ -40,7 +40,7 @@ var checks = new List<(string Name, Action Run)>
     ("carica nel combattimento: pressione, impatto potente, caduta, rialzata e inseguimento", Checks.ChargedCombatSequence),
     ("scheletri: sorgono attorno di notte, si accorgono solo vicini e di fronte, separazione, velocità diverse, contatto, 5 danni loro e 10 colpi di spada, perdita a 50 m e alba", Checks.SkeletonsOfTheNight),
     ("menu: pagine, seme, azioni", Checks.MenuNavigates),
-    ("attrezzi: spada, arco, ascia, piccone; in basso frecce e mele, la sacca, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
+    ("attrezzi: otto posti in basso con spada, arco, ascia, piccone e mele, la sacca a trascinamento anche per gli attrezzi, le mele mangiate dalla mano, la lanterna nella mano sinistra", Checks.CarriedWeapons),
     ("farfalle: poche di giorno, nessuna con pioggia o neve, nascono e spariscono solo fuori dalla visuale", Checks.ButterfliesOutOfSight),
     ("salvataggio: andata e ritorno", Checks.SaveRoundTrips),
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
@@ -565,14 +565,16 @@ static partial class Checks
 
     public static void CarriedWeapons()
     {
-        // The tools (1 sword, 2 bow, 3 axe, 4 pickaxe), then the belt's places that hold something
-        // (the apples at the start), then the empty hand; the lantern is not among
-        // them but in the left hand (F), whatever the right one holds.
+        // The belt's eight places (25 October 2026: the tools among the things): the sword, the bow, the
+        // axe, the pickaxe and the apples at the start; the wheel goes through those that hold
+        // something, then the empty hand; the number keys take a place, empty or not; the lantern is not
+        // among them but in the left hand (F), whatever the right one holds.
         var carried = new Carried();
-        Require(carried.Held == Weapon.Sword && carried.Owned.Count == 5 && carried.Tools.SequenceEqual([Weapon.Sword, Weapon.Bow, Weapon.Axe, Weapon.Pickaxe]) && !carried.LanternLit,
-            "non si parte con la spada in mano, l'arco, l'ascia, il piccone e la lanterna spenta");
-        Require(carried.Arrows == Carried.StartArrows && carried.Things[0] == new Slot(Item.Apple, Belongings.StartApples)
-            && Enumerable.Range(1, carried.Things.Count - 1).All(p => carried.Things[p].Empty), "non si parte con 10 frecce per l'arco, 5 mele in basso e la sacca vuota");
+        Item[] start = [Item.Sword, Item.Bow, Item.Axe, Item.Pickaxe, Item.Apple];
+        Require(carried.Held == Weapon.Sword && carried.Owned.Contains(Weapon.Lantern) && !carried.LanternLit
+            && Enumerable.Range(0, start.Length).All(p => carried.Things[p].Item == start[p]) && carried.Things[4].Count == Belongings.StartApples
+            && Enumerable.Range(start.Length, carried.Things.Count - start.Length).All(p => carried.Things[p].Empty) && carried.Arrows == Carried.StartArrows,
+            "non si parte con spada in mano, arco, ascia, piccone, 5 mele, 10 frecce per l'arco, la sacca vuota e la lanterna spenta");
         Weapon?[] wheel = [Weapon.Bow, Weapon.Axe, Weapon.Pickaxe];
         foreach (var next in wheel)
         {
@@ -587,45 +589,51 @@ static partial class Checks
         Require(carried.Held == Weapon.Sword, "la rotellina non rimette la spada");
         carried.Scroll(-1);
         Require(carried.HeldIndex == -1, "la rotellina al contrario non svuota la mano");
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < start.Length; k++)
         {
             carried.Hold(k);
-            Require(carried.Held == carried.Tools[k], $"il tasto {k + 1} non prende {carried.Tools[k]}");
+            Require(carried.HeldItem == start[k], $"il tasto {k + 1} non prende {start[k]}");
         }
-        carried.Hold(4);
-        Require(carried.Held == Weapon.Pickaxe, "un tasto senza attrezzo cambia la mano");
+        carried.Hold(6);
+        Require(carried.HeldIndex == 6 && carried.EmptyHand, "il tasto 7 non prende il posto vuoto");
+        carried.Hold(8);
+        Require(carried.HeldIndex == 6, "un tasto oltre l'ottavo cambia la mano");
         carried.Hold(0);
         carried.ToggleLantern();
         Require(carried.LanternLit && carried.Held == Weapon.Sword, "la lanterna non si prende nella mano sinistra, o toglie la spada");
-        Require(!carried.Add(Weapon.Sword) && carried.Owned.Count == 5, "la stessa arma due volte");
         // An apple in the hand eaten: the next stays in the hand; the last leaves the place empty.
-        carried.Hold(0);
-        carried.Scroll(-1); carried.Scroll(-1);
-        Require(carried.HoldsApple, "la rotellina al contrario non arriva alle mele");
+        carried.Hold(4);
         for (int k = 0; k < Belongings.StartApples - 1; k++) carried.AteApple();
         Require(carried.HoldsApple && carried.Things.Total(Item.Apple) == 1, "mangiata una mela, l'altra non resta in mano");
         carried.AteApple();
         Require(!carried.HoldsApple && carried.EmptyHand && carried.Things.Total(Item.Apple) == 0, "mangiata l'ultima, la mano non resta vuota");
-        // Collected: on the same thing first, then an empty place, the belt before the bag.
+        // Collected: on the same thing first, then an empty place, the belt before the bag; a tool alone in a place.
         var things = new Belongings();
+        int bag = Belongings.BeltSize;
         things.Add(Item.Apple, 3);
-        Require(things[0].Count == Belongings.StartApples + 3, "una mela raccolta non va con le altre");
-        things.Click(0); // (the apples taken up)
-        Require(things.Lifted.Item == Item.Apple && things[0].Empty, "il clic non prende le mele");
-        things.Click(Belongings.BeltSize + 7);
-        Require(things[Belongings.BeltSize + 7].Count == 8 && things.Lifted.Empty, "le mele non si posano nella sacca");
+        Require(things[4].Count == Belongings.StartApples + 3, "una mela raccolta non va con le altre");
+        things.Click(4); // (the apples taken up)
+        Require(things.Lifted.Item == Item.Apple && things[4].Empty, "il clic non prende le mele");
+        things.Drop(bag + 7);
+        Require(things[bag + 7].Count == 8 && things.Lifted.Empty, "le mele non si posano nella sacca");
         things.Add(Item.Apple);
-        Require(things[Belongings.BeltSize + 7].Count == 9 && things[0].Empty, "una mela raccolta non va con quelle nella sacca");
-        things.Click(Belongings.BeltSize + 7); things.PutBack();
-        Require(things[Belongings.BeltSize + 7].Item == Item.Apple && things.Lifted.Empty, "chiudendo la sacca, quanto preso non torna al suo posto");
-        // Dragged and let go (25 October 2026): on a place it stays there; off the places it goes back.
-        things.Click(Belongings.BeltSize + 7);
-        things.Drop(Belongings.BeltSize + 2);
-        Require(things[Belongings.BeltSize + 2].Item == Item.Apple && things[Belongings.BeltSize + 7].Empty && things.Lifted.Empty, "trascinate in un altro posto, le mele non ci restano");
-        things.Click(Belongings.BeltSize + 2);
+        Require(things[bag + 7].Count == 9 && things[4].Empty, "una mela raccolta non va con quelle nella sacca");
+        things.Click(bag + 7); things.PutBack();
+        Require(things[bag + 7].Item == Item.Apple && things.Lifted.Empty, "chiudendo la sacca, quanto preso non torna al suo posto");
+        things.Click(bag + 7);
         things.Drop(null);
-        Require(things[Belongings.BeltSize + 2].Item == Item.Apple && things.Lifted.Empty, "lasciate fuori dai posti, le mele non tornano al loro posto");
-        // The arrows are only the bow's count: shot, they leave it; about, they come back to it; never in the bag.
+        Require(things[bag + 7].Item == Item.Apple && things.Lifted.Empty, "lasciate fuori dai posti, le mele non tornano al loro posto");
+        // The axe dragged into the bag, the bow onto the apples: they swap; two tools never join.
+        things.Click(2);
+        things.Drop(bag);
+        Require(things[bag].Item == Item.Axe && things[2].Empty, "l'ascia non va nella sacca");
+        things.Click(1);
+        things.Drop(bag + 7);
+        Require(things[bag + 7].Item == Item.Bow && things[1] == new Slot(Item.Apple, 9), "arco e mele non si scambiano");
+        things.Click(0);
+        things.Drop(bag);
+        Require(things[bag].Item == Item.Sword && things[0].Item == Item.Axe, "due attrezzi si uniscono invece di scambiarsi");
+        // The arrows are only the bow's count: shot, they leave it; about, they come back to it; never a thing.
         var archer = new Carried();
         var arrows = new Arrows { Store = archer };
         Require(arrows.Quiver == Carried.StartArrows, "l'arco non conta le frecce");
@@ -633,24 +641,22 @@ static partial class Checks
         Require(archer.Arrows == Carried.StartArrows - 1 && Enumerable.Range(0, archer.Things.Count).All(p => archer.Things[p].Item != (Item)1), "la freccia scoccata non si toglie dal conto, o le frecce sono nella sacca");
         arrows.Clear();
         Require(archer.Arrows == Carried.StartArrows, "le frecce in giro non tornano");
-        // (A save from when they were on the belt: the place is left empty.)
+        // (A save from when the arrows were on the belt and the tools apart: the arrows' place left empty, the tools put back.)
         var older = new Belongings();
         older.Load([new Slot((Item)1, 7), new Slot(Item.Apple, 3)]);
-        Require(older[0].Empty && older[1] == new Slot(Item.Apple, 3), "le frecce di un vecchio salvataggio restano fra gli oggetti");
+        Require(older.Total((Item)1) == 0 && older[1] == new Slot(Item.Apple, 3) && Belongings.Tools.All(t => older.Find(t) >= 0), "un vecchio salvataggio tiene le frecce fra gli oggetti o perde gli attrezzi");
         // What is held, the lantern and what is collected are saved; a save without weapons is a fresh start.
         carried.Hold(2);
         carried.Things.Add(Item.Apple, 2);
         var again = new Carried();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
-        Require(again.Held == Weapon.Axe && again.LanternLit && again.Owned.Count == 5 && again.Things.Total(Item.Apple) == 2 && again.Arrows == Carried.StartArrows,
+        Require(again.Held == Weapon.Axe && again.LanternLit && again.Things.Total(Item.Apple) == 2 && again.Arrows == Carried.StartArrows,
             "l'attrezzo in mano, la lanterna o quanto raccolto non si salvano");
-        again.Load(new CarriedSave { Owned = [Weapon.Sword, Weapon.Pickaxe, Weapon.Axe], Held = 17 });
+        again.Load(new CarriedSave { Owned = [Weapon.Sword], Held = 17 });
         Require(again.HeldIndex == -1, "un posto che non c'è resta in mano");
         carried.Empty();
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
         Require(again.HeldIndex == -1, "la mano vuota non si salva");
-        again.Load(new CarriedSave { Owned = [Weapon.Sword], Held = 0 });
-        Require(again.Held == Weapon.Sword && again.Owned.Contains(Weapon.Pickaxe) && again.Owned.Contains(Weapon.Axe) && again.Owned.Contains(Weapon.Lantern), "un salvataggio di prima di piccone, ascia e lanterna non li riceve");
         again.Load(null);
         Require(again.Held == Weapon.Sword && !again.LanternLit && again.Things.Total(Item.Apple) == Belongings.StartApples, "un salvataggio senza armi non riparte dalla spada e da quanto si ha all'inizio");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);

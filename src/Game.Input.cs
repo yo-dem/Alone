@@ -44,23 +44,23 @@ public sealed partial class Game
                 if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
                 _lastForwardTap = _time;
                 break;
-            case Key.Number1 or Key.Number2 or Key.Number3 or Key.Number4: // the tools: the sword, the bow, the axe, the pickaxe
+            case >= Key.Number1 and <= Key.Number8: // the belt's places (the sword, the bow, the axe, the pickaxe and the apples at the start)
                 if (!_mouseCaptured || _vitals.Dead) break;
                 _carried.Hold(key - Key.Number1);
                 CarriedChanged();
                 break;
-            case Key.Number5: // debug: a shooting star across the view
+            case Key.F5: // debug: a shooting star across the view (on 5 until the belt took the keys 1 to 8, 25 October 2026)
                 SkyRenderer.LaunchShootingStar((float)_time, _player.LookDirection);
                 break;
-            case Key.Number6: // rain on / off; pressed twice quickly: a storm with lightning
+            case Key.F6: // rain on / off; pressed twice quickly: a storm with lightning (on 6 until then)
                 if (_time - _lastRainTap <= WeatherDoubleTap) _weather.StartStorm(); else _weather.Toggle();
                 _lastRainTap = _time;
                 break;
-            case Key.Number7: // snow on / off; pressed twice quickly: a blizzard
+            case Key.F7: // snow on / off; pressed twice quickly: a blizzard (on 7 until then)
                 if (_time - _lastSnowTap <= WeatherDoubleTap) _weather.StartBlizzard(); else _weather.ToggleSnow();
                 _lastSnowTap = _time;
                 break;
-            case Key.Number8: // flying on / off (it was on F, which now takes the lantern)
+            case Key.F8: // flying on / off (on F until it took the lantern, then on 8)
                 _player.Flying = !_player.Flying;
                 _player.Velocity = Vector3.Zero;
                 break;
