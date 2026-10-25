@@ -111,7 +111,7 @@ public sealed partial class Game
         // (The sword's charge, or how far the bow is drawn: the same bar.)
         if ((_swordSwing.Charging || _bow.Drawing) && !_menu.Open)
         {
-            float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 38 * s; // (above the bar)
+            float w = 100 * s, h = 6 * s, x = (width - w) / 2f, y = height - 38 * s; // (where it was above the bar at the bottom, before the column on the left)
             float charge = _swordSwing.Charging ? _swordSwing.Charge : _bow.Tension;
             var color = Vector4.Lerp(new Vector4(0.95f, 0.8f, 0.3f, 1f), new Vector4(1f, 0.3f, 0.2f, 1f), charge);
             // (Full: the blow that fells is ready, and the bar beats bright.)
@@ -143,11 +143,10 @@ public sealed partial class Game
             }
         }
 
-        // One bar at the bottom (the user's wish, 24 October 2026, after the column on the left and a
-        // row at the top: what the hand takes all in one place, as in Minecraft): since 25 October the
-        // belt's eight places alike, the tools among the things (Game.Bag), numbered 1 to 8, and after a
-        // parting the lantern's box (F), lit when it is in the left hand; what is held is framed in
-        // pink. Each thing lies still in its box, in profile (Game.Bag.DrawItem; they turned until 25 October 2026).
+        // A column on the left (25 October 2026, "cambiamo paradigma", after a day of a bar at the bottom
+        // as in Minecraft): the four tools' places and the hand's, numbered 1 to 5 (Game.Bag), then the
+        // lantern's box (F), lit when it is in the left hand; what is held is framed in pink. Each thing
+        // lies still in its box, in profile (Game.Bag.DrawItem; they turned until 25 October 2026).
         int lanternSize = LanternBox(s);
         var pink = new Vector4(1f, 0.55f, 0.85f, 0.95f);
         var lanternAt = LanternCorner(width, height, s);

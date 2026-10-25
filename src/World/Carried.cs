@@ -18,13 +18,14 @@ public sealed class CarriedSave
 }
 
 /// <summary>
-/// What the player has and holds (25 October 2026, "nessuna distinzione tra un'accetta o una mela"):
-/// the right hand holds what is on one of the belt's places (<see cref="Things"/>: the tools among the
-/// rest, the bow too with its arrows, <see cref="Arrows"/>), chosen by the number keys (1 to
-/// <see cref="Belongings.BeltSize"/>, an empty place too) or the wheel (the places that hold something,
-/// then the empty hand); an apple held is eaten with the left button. The lantern is not among them: it
-/// is taken in the left hand and put away again (<see cref="ToggleLantern"/>), whatever the right hand
-/// holds. (Until 25 October 2026 the tools were a column, or a group of the bar, apart from the things.)
+/// What the player has and holds: the right hand holds what is on one of the belt's places
+/// (<see cref="Things"/>: the four tools, the bow with its arrows, <see cref="Arrows"/>, then the hand's
+/// place, empty or with a thing out of the bag), chosen by the number keys (1 to
+/// <see cref="Belongings.BeltSize"/>) or the wheel (all five in turn); an apple held is eaten with the
+/// left button. The lantern is not among them: it is taken in the left hand and put away again
+/// (<see cref="ToggleLantern"/>), whatever the right hand holds. (25 October 2026: for an afternoon
+/// eight places alike at the bottom, "nessuna distinzione tra un'accetta o una mela"; then "cambiamo
+/// paradigma", the column on the left with the tools apart from the bag.)
 /// </summary>
 public sealed class Carried
 {
@@ -75,13 +76,11 @@ public sealed class Carried
         if (_owned.Contains(Weapon.Lantern)) LanternLit = !LanternLit;
     }
 
-    /// <summary>One step of the wheel: the next place (or the one before) among the belt's places that hold something, and the empty hand.</summary>
+    /// <summary>One step of the wheel: the next place on the belt (or the one before), the hand's place too when empty.</summary>
     public void Scroll(int step)
     {
-        int empty = Belongings.BeltSize, count = empty + 1, at = _held < 0 || _held > empty ? empty : _held;
-        do at = ((at + step) % count + count) % count;
-        while (at < empty && Things[at].Empty);
-        _held = at == empty ? -1 : at;
+        int count = Belongings.BeltSize, at = _held < 0 || _held >= count ? Belongings.HandPlace : _held;
+        _held = ((at + step) % count + count) % count;
     }
 
     /// <summary>A number key: the belt's place at that number (empty or not; none past the last: nothing changes).</summary>

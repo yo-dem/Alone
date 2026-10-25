@@ -502,6 +502,13 @@ non si ricava dal codice.
   piega** (sembrava l'idle con la mela attaccata alla mano: ora braccio avanti e gomito piegato, mela sollevata al fianco);
   **gesto di riporre/prendere anche fra mano libera e mela**, come fra gli attrezzi (fatto; mangiata l'ultima la mano si
   svuota senza gesto: scelta mia). Visto da dietro in uno screenshot (`ALONE_APPLE=1`); il gesto non visto. Da giudicare.
+  Poi: **"devo poter tenere la lanterna anche quando ho l'arco in mano"**. Fatto: la lanterna resta nella sinistra; tendendo
+  segue la mano che tira la corda (braccio non alzato, per non rompere la posa). Visto in screenshot a riposo e teso. Da giudicare.
+  Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,
+  sempre nei posti 1-4, scambiabili fra loro trascinandoli**; **il 5 è la mano libera o un oggetto preso dalla sacca**;
+  **lanterna F come ultimo riquadro**. Supera la barra di 8 caselle in basso. Fatto (scelte mie): all'inizio la mano è libera e
+  le 5 mele stanno nella sacca; le mele raccolte vanno con quelle in mano, se ci sono, altrimenti nella sacca (mai da sole nella
+  mano libera); tasti 1-5, rotellina sui cinque posti; colonna centrata in altezza. Vista in screenshot (colonna e sacca aperta). Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:

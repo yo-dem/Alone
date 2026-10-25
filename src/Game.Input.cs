@@ -44,7 +44,7 @@ public sealed partial class Game
                 if (_time - _lastForwardTap <= DoubleTapWindow) _dashing = true;
                 _lastForwardTap = _time;
                 break;
-            case >= Key.Number1 and <= Key.Number8: // the belt's places (the sword, the bow, the axe, the pickaxe and the apples at the start)
+            case >= Key.Number1 and <= Key.Number5: // the belt's places (the four tools, then the hand's; 1 to 8 for an afternoon, 25 October 2026)
                 if (!_mouseCaptured || _vitals.Dead) break;
                 _carried.Hold(key - Key.Number1);
                 CarriedChanged();

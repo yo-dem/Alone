@@ -5,9 +5,9 @@ using Silk.NET.Input;
 
 namespace Alone;
 
-// What is held and collected on screen (24 October 2026, the user's design; the tools among the
-// things since 25 October): the belt of eight numbered places at the bottom, always shown, then the
-// lantern's box, and the bag of twenty opened with TAB in the middle of the screen, the game
+// What is held and collected on screen (24 October 2026, the user's design; since 25 October the
+// column on the left): the belt of five numbered places, the four tools then the hand's, always shown,
+// then the lantern's box, and the bag of twenty opened with TAB in the middle of the screen, the game
 // paused; there a cursor of the game's own (the system's is hidden) drags things between the places
 // with the left button (25 October 2026, "deve essere un drag and drop": pressed on a place it takes
 // up what is there, let go on another it puts it down, joins or swaps it; Belongings.Drop). What is
@@ -23,8 +23,8 @@ public sealed partial class Game
     // The tools lie still across their box, the head up to the right (radians in the screen's plane),
     // and the apple a little turned.
     private const float ProfileRoll = -0.785f, ProfileSize = 0.92f, StillApple = 0.6f;
-    // A test view (ALONE_BAG=1): once the opening is over the bag opens with the sword, the bow and the
-    // pickaxe put in it, and the axe dragged over it by its box's corner.
+    // A test view (ALONE_BAG=1): once the opening is over the bag opens with the apples put in the
+    // hand's place, and the axe dragged over the sword by its box's corner.
     private static readonly bool TestBag = Environment.GetEnvironmentVariable("ALONE_BAG") == "1";
     private bool _testBagSet;
 
@@ -34,24 +34,26 @@ public sealed partial class Game
 
     private void PlaceTestBag()
     {
-        if (TestApple && !_testAppleSet && IntroOver && _carried.Things.Find(Item.Apple) is var apples and >= 0 and < Belongings.BeltSize)
+        if ((TestApple && !_testAppleSet || TestBag && !_testBagSet) && IntroOver && _carried.Things.Find(Item.Apple) is var apples and > Belongings.HandPlace)
+        {
+            _carried.Things.Click(apples);
+            _carried.Things.Drop(Belongings.HandPlace);
+        }
+        if (TestApple && !_testAppleSet && IntroOver)
         {
             _testAppleSet = true;
-            _carried.Hold(apples);
+            _carried.Hold(Belongings.HandPlace);
         }
         if (!TestBag || _testBagSet || !IntroOver) return;
         _testBagSet = true;
         OpenBag();
         var things = _carried.Things;
-        int into = Belongings.BeltSize;
-        foreach (var tool in new[] { Item.Sword, Item.Bow, Item.Pickaxe })
-            if (things.Find(tool) is var at and >= 0) { things.Click(at); things.Drop(into++); }
         var fb = _window.FramebufferSize;
-        int axe = things.Find(Item.Axe);
-        if (axe < 0) return;
+        int axe = things.Find(Item.Axe), sword = things.Find(Item.Sword);
+        if (axe < 0 || sword < 0) return;
         _cursor = PlaceCorner(axe, fb.X, fb.Y, _hud.Scale) + new Vector2(6f) * _hud.Scale;
         BagPress(MouseButton.Left);
-        _cursor = PlaceCorner(Belongings.BeltSize + 7, fb.X, fb.Y, _hud.Scale) + new Vector2(12f, 12f) * _hud.Scale;
+        _cursor = PlaceCorner(sword, fb.X, fb.Y, _hud.Scale) + new Vector2(30f, 12f) * _hud.Scale;
     }
 
     // The cursor, a pixel arrow: '#' its outline, 'o' its body (in HUD pixels, Scale each).
@@ -113,39 +115,38 @@ public sealed partial class Game
         _dirty = true;
     }
 
-    // The bag's places, and the bar's at the bottom (smaller, low: 24 October 2026, "rendi i quadrati
-    // un po' più piccoli, mettili leggermente più in basso"; then larger: "si vedono male"): since 25
-    // October 2026 the belt's eight places all alike (BarSlot), numbered, then after a parting the
-    // lantern's box, the whole bar in the middle on the bottom line.
+    // The bag's places, and the belt's: since 25 October 2026 ("cambiamo paradigma", after an afternoon
+    // of a bar of eight at the bottom) a column on the left, in the middle of the screen's height: the
+    // four tools' places, a parting, the hand's place, a parting, the lantern's box (F), all alike (BarSlot).
     private int SlotSize(int s) => (int)(30 * s); // (26 until "ingrandiamo tutto", 25 October 2026, as BarSlot 31)
     private int SlotGap(int s) => (int)MathF.Max(1, 4 * s);
     private int BarSlot(int s) => (int)(36 * s);
     private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
     private int LanternBox(int s) => BarSlot(s);
     private float BarParting(int s) => 10 * s;
-    private float BarBottom(int height, int s) => height - 4 * s;
+    private float ColumnLeft(int s) => 6 * s;
 
-    private float BarLeft(int width, int s)
+    private float ColumnTop(int height, int s)
     {
         int belt = Belongings.BeltSize;
-        float bar = belt * BarSlot(s) + (belt - 1) * BarGap(s) + BarParting(s) + LanternBox(s);
-        return (width - bar) / 2f;
+        float column = belt * BarSlot(s) + (belt - 2) * BarGap(s) + BarParting(s) + BarParting(s) + LanternBox(s);
+        return (height - column) / 2f;
     }
 
     private Vector2 LanternCorner(int width, int height, int s)
     {
         var last = PlaceCorner(Belongings.BeltSize - 1, width, height, s);
-        return new(last.X + BarSlot(s) + BarParting(s), BarBottom(height, s) - LanternBox(s));
+        return new(ColumnLeft(s), last.Y + BarSlot(s) + BarParting(s));
     }
 
-    // Where a place is on the screen (top left corner): the belt's in the bar, the bag's in a grid in the middle.
+    // Where a place is on the screen (top left corner): the belt's in the column, the bag's in a grid in the middle.
     private int PlaceSize(int place, int s) => place < Belongings.BeltSize ? BarSlot(s) : SlotSize(s);
 
     private Vector2 PlaceCorner(int place, int width, int height, int s)
     {
         int size = SlotSize(s), gap = SlotGap(s);
         if (place < Belongings.BeltSize)
-            return new(BarLeft(width, s) + place * (BarSlot(s) + BarGap(s)), BarBottom(height, s) - BarSlot(s));
+            return new(ColumnLeft(s), ColumnTop(height, s) + place * (BarSlot(s) + BarGap(s)) + (place >= Belongings.HandPlace ? BarParting(s) - BarGap(s) : 0f));
         int i = place - Belongings.BeltSize, rows = Belongings.BagSize / BagColumns;
         float gridW = BagColumns * size + (BagColumns - 1) * gap, gridH = rows * size + (rows - 1) * gap;
         float x0 = (width - gridW) / 2f, y0 = (height - gridH) / 2f - 10 * s;
