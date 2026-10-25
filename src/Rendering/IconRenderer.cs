@@ -128,6 +128,24 @@ public sealed unsafe class IconRenderer : IDisposable
         model.DrawVertices();
     }
 
+    /// <summary>
+    /// A model (a tool's) still and in full profile, its flat side to the screen and turned by
+    /// <paramref name="roll"/> in it (a long tool across the box), its longest side <paramref name="size"/> pixels:
+    /// as things lie in the bag, to be known at a glance (25 October 2026).
+    /// </summary>
+    public void DrawProfile(StaticModel model, float x, float y, float size, float roll, Matrix4x4? lay = null)
+    {
+        var (low, high) = model.Bounds;
+        Vector3 middle = (low + high) / 2, extent = high - low;
+        float fit = 1f / MathF.Max(extent.X, MathF.Max(extent.Y, extent.Z));
+        var turn = (lay ?? Matrix4x4.Identity) * Matrix4x4.CreateRotationZ(roll);
+        var transform = Matrix4x4.CreateTranslation(-middle) * Matrix4x4.CreateScale(fit) * turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen;
+        _shader.Set("uTransform", transform);
+        _shader.Set("uTurn", turn);
+        _shader.Set("uGlass", 0f);
+        model.DrawVertices();
+    }
+
     public void End() => _gl.Enable(EnableCap.CullFace);
 
     private (uint, uint, int) Upload(List<float> vertices)

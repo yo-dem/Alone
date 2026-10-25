@@ -494,6 +494,10 @@ non si ricava dal codice.
   Poi: **"se alcune icone non sono assolutamente ben visibili ingrandiamo tutto"**. Fatto: caselle della barra 36 (erano 31),
   della sacca 30 (erano 26), modellini più grandi nelle caselle; l'arco (disteso col lato lungo verso l'occhio, quasi
   invisibile) ora è dritto di piatto e dondola invece di girare. Visto in screenshot. Da giudicare.
+  Poi: **nella sacca un oggetto conservato deve essere perfettamente di profilo, intero e riconoscibile al volo**
+  (la spada girando si vedeva di taglio), **e anche durante il trascinamento** come starebbe nella sacca. Fatto: nella sacca
+  e trascinati gli oggetti sono fermi, di profilo pieno, in diagonale con la testa in alto a destra (come le icone di
+  Minecraft: scelta mia); nella barra continuano a girare (non chiesto di cambiarla). Visto in uno screenshot. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
