@@ -502,6 +502,9 @@ non si ricava dal codice.
   piega** (sembrava l'idle con la mela attaccata alla mano: ora braccio avanti e gomito piegato, mela sollevata al fianco);
   **gesto di riporre/prendere anche fra mano libera e mela**, come fra gli attrezzi (fatto; mangiata l'ultima la mano si
   svuota senza gesto: scelta mia). Visto da dietro in uno screenshot (`ALONE_APPLE=1`); il gesto non visto. Da giudicare.
+  26 ottobre 2026: **correndo la mela deve muoversi col braccio** (la posa presa dall'idle teneva il braccio fermo) e **non
+  era nella posizione giusta rispetto alla mano**. Fatto: braccio alzato e gomito piegato sopra l'animazione, che continua
+  a oscillare; la mela sopra il pugno (centrata nella presa lo copriva del tutto). Visto da dietro, fermo; la corsa non vista. Da giudicare.
   Poi: **"devo poter tenere la lanterna anche quando ho l'arco in mano"**. Fatto: la lanterna resta nella sinistra; tendendo
   segue la mano che tira la corda (braccio non alzato, per non rompere la posa). Visto in screenshot a riposo e teso. Da giudicare.
   Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,

@@ -250,12 +250,15 @@ public sealed partial class Game
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
         _cat.CarryOut = _shown.Tool is null or Weapon.Bow || _guarding ? 0f : HeldOut; // (the bow is in the left hand)
         // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
-        // (An apple in the hand: the elbow bent, the apple held before the waist; it looked like the idle
-        // with an apple stuck to the hand, the user said, 25 October 2026. Not while eating: that has its own moves.)
+        // (An apple in the hand: the arm a little ahead and the elbow bent, the apple held before the
+        // waist, on top of what the arm does, so it swings with the run (26 October 2026: held in the
+        // idle's arm it stayed still while running); it looked like the idle with an apple stuck to the
+        // hand, the user said, 25 October 2026. Not while eating: that has its own moves.)
         bool appleHeld = _shown.Thing == Item.Apple && _hands.EatProgress is null && !_player.Swimming;
-        _cat.Carry = _guarding ? GuardPose : appleHeld ? AppleCarry : null;
-        _cat.CarryAt = _guarding ? GuardPoseAt : -1f;
-        _cat.CarryTurn = _guarding ? GuardTurn : AppleTurn;
+        _cat.Carry = _guarding ? GuardPose : null;
+        _cat.CarryAt = GuardPoseAt;
+        _cat.CarryTurn = GuardTurn;
+        _cat.RightBend = appleHeld ? AppleBend : 0f;
         _cat.Crouch = _guarding ? GuardCrouch : 0f;
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
@@ -265,7 +268,7 @@ public sealed partial class Game
         _cat.RightOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the bow in the right hand held off the legs)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
-        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : 0f;
+        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld ? AppleLift : 0f;
         _pickaxeTilt = float.Lerp(_pickaxeTilt, _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestTilt : 0f, 1f - MathF.Exp(-12f * dt));
         bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
@@ -301,7 +304,7 @@ public sealed partial class Game
         }
         // (And what was thrown out of the bag, once it has landed and lain a moment.)
         if (playing && !_vitals.Dead && !_player.Flying && _dropped.Gather(_player.Position, AppleGatherReach, _carried.Things)) _dirty = true;
-        _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm ? (_cat.Bone("handslot.r", CatFeet, _catHeading).Translation, _hands.Bitten) : null;
+        _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm ? (AppleInHand(), _hands.Bitten) : null;
         // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
         {
@@ -397,9 +400,19 @@ public sealed partial class Game
     /// Repeated axe/pickaxe blows while held, unless busy with food. Sword clicks use UpdateSword.
     /// </summary>
     private const float AppleGatherReach = 0.9f; // (metres from the feet: walked over)
-    // The arm holding an apple: the idle's right arm, the upper arm brought ahead and the elbow bent (radians, as GuardTurn).
-    private const string AppleCarry = "Idle_A";
-    private static readonly Vector3 AppleTurn = new(-0.45f, 0f, 1.1f);
+    // The arm holding an apple: raised ahead from the shoulder and the elbow bent (radians, as CarryLift and RightBend).
+    private const float AppleLift = -0.3f, AppleBend = 1.1f;
+    // Where the apple is held: its middle that far along the hand's grip (the way a tool's handle goes
+    // out of the fist), so the fingers close under it (26 October 2026: at the grip itself it swallowed
+    // the hand, "non mi sembra nella posizione giusta rispetto alla mano").
+    private const float AppleOverFist = 0.12f;
+
+    private Vector3 AppleInHand()
+    {
+        var hand = _cat.Bone("handslot.r", CatFeet, _catHeading);
+        var grip = new Vector3(hand.M21, hand.M22, hand.M23);
+        return hand.Translation + (grip.LengthSquared() > 1e-8f ? Vector3.Normalize(grip) : Vector3.UnitY) * AppleOverFist;
+    }
 
     private void Strike()
     {

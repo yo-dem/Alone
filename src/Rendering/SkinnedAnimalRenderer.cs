@@ -681,6 +681,10 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public float RightOut { get; set; }
     private float _rightOut;
 
+    /// <summary>How far the right elbow is bent on top of what the arm does (radians, round its X): an apple held before the waist, the arm still swinging with the steps.</summary>
+    public float RightBend { get; set; }
+    private float _rightBend;
+
     /// <summary>How fast the character swims (metres a second), negative out of the water.</summary>
     public float SwimSpeed { get; set; } = -1f;
 
@@ -741,6 +745,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _leftLift = float.Lerp(_leftLift, LeftLift, 1f - MathF.Exp(-12f * dt));
         _leftOut = float.Lerp(_leftOut, LeftOut, 1f - MathF.Exp(-12f * dt));
         _rightOut = float.Lerp(_rightOut, RightOut, 1f - MathF.Exp(-12f * dt));
+        _rightBend = float.Lerp(_rightBend, RightBend, 1f - MathF.Exp(-12f * dt));
         _crouch = float.Lerp(_crouch, Crouch, 1f - MathF.Exp(-12f * dt));
         _lean = float.Lerp(_lean, Lean, 1f - MathF.Exp(-12f * dt));
         _strikeBlend = float.Lerp(_strikeBlend, _striking ? 1f : 0f, 1f - MathF.Exp(-(_striking ? 30f : 14f) * dt));
@@ -934,6 +939,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _leftLift * (1f - _swimBlend)))) };
         if (node == _upperArmRight && MathF.Abs(_carryLift) > 0.001f)
             pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _carryLift * (1f - _swimBlend)))) };
+        if (node == _lowerArmRight && MathF.Abs(_rightBend) > 0.001f)
+            pose = pose with { Rotation = Quaternion.Normalize(Quaternion.Concatenate(pose.Rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitX, _rightBend * (1f - _swimBlend)))) };
         if (_swimBlend > 0.001f)
         {
             // The arms straight as the model rests (out to the sides) and turned from the shoulder:
