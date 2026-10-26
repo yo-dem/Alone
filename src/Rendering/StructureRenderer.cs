@@ -222,6 +222,7 @@ public sealed unsafe class StructureRenderer : IDisposable
             case PieceKind.ArchWall or PieceKind.RoundWall: Opening(m, piece); break;
             case PieceKind.Ring or PieceKind.HalfRing: Ring(m, piece); break;
             case PieceKind.Tilted or PieceKind.Leaning: Tilted(m, piece); break;
+            case PieceKind.Ridge: Ridge(m, piece); break;
         }
     }
 
@@ -302,12 +303,13 @@ public sealed unsafe class StructureRenderer : IDisposable
         }
         Vector3 At(Vector2 p, float side) => center + right * p.X + up * p.Y + depth * (side * thick);
         float shift = round ? 0f : MathF.Max(piece.R1, radius) - radius;
-        Vector3 Inward(Vector2 p)
+        Vector2 Toward(Vector2 p)
         {
             var toward = new Vector2(p.X >= 0f ? -shift : shift, 0f) - p;
-            toward = toward.LengthSquared() > 1e-8f ? Vector2.Normalize(toward) : -Vector2.UnitY;
-            return right * toward.X + up * toward.Y;
+            return toward.LengthSquared() > 1e-8f ? Vector2.Normalize(toward) : -Vector2.UnitY;
         }
+        Vector3 Inward(Vector2 p) => right * Toward(p).X + up * Toward(p).Y;
+        float bevel = m.Soft ? MathF.Min(0.08f, MathF.Min(0.35f * radius, 0.3f * thick)) : 0f;
 
         for (int i = 0; i + 1 < angles.Count; i++)
         {
@@ -316,12 +318,27 @@ public sealed unsafe class StructureRenderer : IDisposable
             Vector2 d0 = new(MathF.Cos(a0), MathF.Sin(a0)), d1 = new(MathF.Cos(a1), MathF.Sin(a1));
             float r0 = round ? radius : piece.ArchReach(a0), r1 = round ? radius : piece.ArchReach(a1);
             Vector2 i0 = d0 * r0, i1 = d1 * r1, o0 = Edge(a0), o1 = Edge(a1);
-            foreach (int side in (ReadOnlySpan<int>)[-1, 1])
-                m.Quad(At(i0, side), At(i1, side), At(o1, side), At(o0, side), depth * side, s);
             // The inside of the opening looks toward the middle of its arc (of a pointed arch, the
             // other side's: each half is drawn from a centre on the far side of the middle).
             Vector3 n0 = Inward(i0), n1 = Inward(i1);
             float u0 = a0 * r0 / s.Scale, u1 = a1 * r1 / s.Scale, w = 2 * thick / s.Scale;
+            if (bevel > 0f)
+            {
+                // Weathered: the edges between the faces and the inside of the opening rounded off
+                // (the faces start `bevel` back from the opening, a strip turns from one to the other).
+                Vector2 f0 = i0 - Toward(i0) * bevel, f1 = i1 - Toward(i1) * bevel;
+                Vector3 In(Vector2 p, float side) => At(p, side) - depth * (side * bevel);
+                foreach (int side in (ReadOnlySpan<int>)[-1, 1])
+                {
+                    m.Quad(At(f0, side), At(f1, side), At(o1, side), At(o0, side), depth * side, s);
+                    m.Smooth(At(f0, side), At(f1, side), In(i1, side), In(i0, side), depth * side, depth * side, n1, n0,
+                        new Vector2(u0, side < 0 ? 0f : w), new Vector2(u1, side < 0 ? 0f : w), new Vector2(u1, side < 0 ? bevel / s.Scale : w - bevel / s.Scale), new Vector2(u0, side < 0 ? bevel / s.Scale : w - bevel / s.Scale), s);
+                }
+                m.Smooth(In(i0, -1), In(i1, -1), In(i1, 1), In(i0, 1), n0, n1, n1, n0, new Vector2(u0, bevel / s.Scale), new Vector2(u1, bevel / s.Scale), new Vector2(u1, w - bevel / s.Scale), new Vector2(u0, w - bevel / s.Scale), s with { Tint = s.Tint * 0.9f });
+                continue;
+            }
+            foreach (int side in (ReadOnlySpan<int>)[-1, 1])
+                m.Quad(At(i0, side), At(i1, side), At(o1, side), At(o0, side), depth * side, s);
             m.Smooth(At(i0, -1), At(i1, -1), At(i1, 1), At(i0, 1), n0, n1, n1, n0, new Vector2(u0, 0), new Vector2(u1, 0), new Vector2(u1, w), new Vector2(u0, w), s with { Tint = s.Tint * 0.9f });
         }
         Vector3 P(float x, float y, float side) => center + right * x + up * y + depth * (side * thick);
@@ -377,6 +394,71 @@ public sealed unsafe class StructureRenderer : IDisposable
         {
             var c = piece.A + n;
             m.Quad(c - u - v, c + u - v, c + u + v, c - u + v, n, piece.Side);
+        }
+    }
+
+    // A stretch of ruined wall with a wandering top (Piece.RidgeTop): cut across every quarter metre,
+    // each cut the wall's section: up the near face, over the top and down the far one; weathered,
+    // the top's two edges rounded and the far end drawn in by as much, so it ends rounded off too.
+    private static void Ridge(Mesh m, Piece piece)
+    {
+        Vector3 way = Piece.Way(piece.Axis), across = new(-way.Z, 0f, way.X), up = Vector3.UnitY;
+        float length = piece.B.X, half = piece.B.Z / 2f;
+        float r = m.Soft ? MathF.Min(Rounding, 0.4f * half) : 0f;
+        const int Arc = 3; // (steps round each rounded edge)
+        // The section at `along`: points (across, up from the foot) and their normals, from the near face's foot round to the far one's.
+        List<(Vector2 P, Vector2 N)> Section(float along)
+        {
+            float inset = MathF.Max(0f, along - (length - r)); // (drawn in toward the far end)
+            float top = piece.RidgeTop(along) - inset, w = half - inset;
+            var points = new List<(Vector2, Vector2)> { (new(-w, 0f), -Vector2.UnitX) };
+            if (r > 0f)
+                for (int i = 0; i <= Arc; i++)
+                {
+                    float a = MathF.PI - i * MathF.PI / 2f / Arc;
+                    var n = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                    points.Add((new Vector2(-w + r, top - r) + n * r, n));
+                }
+            else { points.Add((new(-w, top), -Vector2.UnitX)); points.Add((new(-w, top), Vector2.UnitY)); }
+            if (r > 0f)
+                for (int i = 0; i <= Arc; i++)
+                {
+                    float a = MathF.PI / 2f - i * MathF.PI / 2f / Arc;
+                    var n = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                    points.Add((new Vector2(w - r, top - r) + n * r, n));
+                }
+            else { points.Add((new(w, top), Vector2.UnitY)); points.Add((new(w, top), Vector2.UnitX)); }
+            points.Add((new(w, 0f), Vector2.UnitX));
+            return points;
+        }
+        Vector3 World(float along, Vector2 p) => piece.A + way * along + across * p.X + up * p.Y;
+        Vector3 Normal(Vector2 n) => Vector3.Normalize(across * n.X + up * n.Y);
+        int steps = Math.Max(1, (int)MathF.Ceiling(length / 0.25f));
+        var last = Section(0f);
+        for (int s = 1; s <= steps; s++)
+        {
+            float a0 = length * (s - 1) / steps, a1 = length * s / steps;
+            var next = Section(a1);
+            for (int i = 0; i + 1 < last.Count; i++)
+            {
+                var (p0, n0) = last[i]; var (p1, n1) = last[i + 1]; var (q1, m1) = next[i + 1]; var (q0, m0) = next[i];
+                if (Vector2.DistanceSquared(p0, p1) < 1e-8f) continue;
+                var face = n0 + n1;
+                var surface = face.Y > 0.9f * face.Length() ? piece.Top : piece.Side;
+                Vector3 w00 = World(a0, p0), w01 = World(a0, p1), w11 = World(a1, q1), w10 = World(a1, q0);
+                var flat = Normal(face);
+                m.Smooth(w00, w01, w11, w10, Normal(n0), Normal(n1), Normal(m1), Normal(m0),
+                    Mesh.Planar(w00, flat, surface.Scale), Mesh.Planar(w01, flat, surface.Scale), Mesh.Planar(w11, flat, surface.Scale), Mesh.Planar(w10, flat, surface.Scale), surface);
+            }
+            last = next;
+        }
+        // The two ends.
+        foreach (var (along, outward) in (ReadOnlySpan<(float, Vector3)>)[(0f, -way), (length, way)])
+        {
+            var section = Section(along);
+            var centre = World(along, new Vector2(0f, section.Max(p => p.P.Y) / 2f));
+            for (int i = 0; i + 1 < section.Count; i++)
+                m.Flat(centre, World(along, section[i].P), World(along, section[i + 1].P), outward, piece.Side);
         }
     }
 
@@ -441,6 +523,22 @@ public sealed unsafe class StructureRenderer : IDisposable
             (Vector3 P, Vector3 N, Vector2 Uv) Point(float u, float v)
             {
                 var l = Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v);
+                // (Probed just past the face toward `i`, where the point is: an edge of the block it lies on
+                // is probed a hair either side of it, so a lower block's top does not round off against a
+                // taller one beside it, leaving a dark notch down the joint, seen on the ruined wall.)
+                bool Beyond(Vector3 l, int i)
+                {
+                    var probe = Set(l, i, MathF.Sign(Get(l, i)) * (Get(half, i) + 0.05f));
+                    int j0 = (i + 1) % 3, j1 = (i + 2) % 3;
+                    bool edge0 = MathF.Abs(Get(l, j0)) >= Get(half, j0) - 1e-4f, edge1 = MathF.Abs(Get(l, j1)) >= Get(half, j1) - 1e-4f;
+                    foreach (float s0 in edge0 ? (ReadOnlySpan<float>)[-0.01f, 0.01f] : [0f])
+                    foreach (float s1 in edge1 ? (ReadOnlySpan<float>)[-0.01f, 0.01f] : [0f])
+                    {
+                        var p = Set(Set(probe, j0, Get(probe, j0) + MathF.Sign(Get(l, j0)) * s0), j1, Get(probe, j1) + MathF.Sign(Get(l, j1)) * s1);
+                        if (m.Covered(middle + Out(p))) return true;
+                    }
+                    return false;
+                }
                 // Not rounded toward a side the walling goes on past (two blocks side by side make
                 // one face, not a groove between two rounded edges).
                 var limit = inner;
@@ -448,8 +546,7 @@ public sealed unsafe class StructureRenderer : IDisposable
                 {
                     float li = Get(l, i);
                     if (MathF.Abs(li) <= Get(inner, i) + 1e-6f) continue;
-                    var probe = Set(Vector3.Clamp(l, -inner, inner), i, MathF.Sign(li) * (Get(half, i) + 0.05f));
-                    if (m.Covered(middle + Out(probe))) limit = Set(limit, i, Get(half, i));
+                    if (Beyond(l, i)) limit = Set(limit, i, Get(half, i));
                 }
                 var q = Vector3.Clamp(l, -limit, limit);
                 var d = l - q;

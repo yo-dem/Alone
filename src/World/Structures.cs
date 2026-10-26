@@ -9,7 +9,7 @@ public enum Stone { Ashlar, Mossy, Carved, Bronze, Paving, Glow, Fluted, Rubble,
 public readonly record struct Surface(Stone Stone, float Tint = 1f, float Scale = 2f);
 
 /// <summary>The kinds of pieces architecture is put together from (see <see cref="Piece"/>).</summary>
-public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted, Leaning }
+public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted, Leaning, Ridge }
 
 /// <summary>
 /// One piece of a building, in the world's coordinates. What the fields mean goes by the kind:
@@ -29,6 +29,10 @@ public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted, 
 /// <item><b>Tilted</b>: a fallen block: its middle <see cref="A"/>, half sizes <c>B</c>, turned <see cref="R0"/> about the upright and tipped <see cref="R1"/>.</item>
 /// <item><b>Leaning</b>: a block leaning in its own upright plane (a voussoir of an arch, a strut): its middle <see cref="A"/>,
 /// half sizes <c>B</c>, turned <see cref="R1"/> about z, then <see cref="R0"/> about the upright.</item>
+/// <item><b>Ridge</b>: a stretch of ruined wall whose top rises and falls, never in steps: from the middle of its foot
+/// <see cref="A"/> it runs <c>B.X</c> along <see cref="Axis"/> (0 +x, 1 +z, 2 −x, 3 −z), <c>B.Z</c> thick, its top <c>B.Y</c>
+/// over its foot where it starts, falling <see cref="R0"/> by its end and wandering about that (<see cref="RidgeTop"/>,
+/// the wander's phase <see cref="R1"/>). (27 October 2026: built of blocks side by side, the joints between them opened.)</item>
 /// </list>
 /// <see cref="Side"/> covers its upright and curved faces, <see cref="Top"/> its level ones. A piece
 /// that is not <see cref="Solid"/> is only seen (ornament a hand's breadth deep).
@@ -48,6 +52,14 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
         float bow = MathF.Max(R1, R0), shift = bow - R0, c = MathF.Abs(MathF.Cos(a));
         return -c * shift + MathF.Sqrt(MathF.Max(0f, c * c * shift * shift - shift * shift + bow * bow));
     }
+
+    /// <summary>How high a <see cref="PieceKind.Ridge"/>'s top stands over its foot <paramref name="along"/> it.</summary>
+    public float RidgeTop(float along) => B.Y - R0 * along / MathF.Max(B.X, 1e-3f)
+        + 0.22f * MathF.Sin(along * 2.1f + R1) + 0.1f * MathF.Sin(along * 5.3f + 2f * R1) + 0.05f * MathF.Sin(along * 11.3f + 3f * R1);
+
+    /// <summary>The way a <see cref="PieceKind.Ridge"/> runs (its <see cref="Axis"/>), and the code of a way.</summary>
+    public static Vector3 Way(int axis) => (axis % 4) switch { 0 => Vector3.UnitX, 1 => Vector3.UnitZ, 2 => -Vector3.UnitX, _ => -Vector3.UnitZ };
+    public static int WayOf(Vector3 way) => MathF.Abs(way.X) >= MathF.Abs(way.Z) ? (way.X >= 0f ? 0 : 2) : (way.Z >= 0f ? 1 : 3);
 
     /// <summary>The turn of a <see cref="PieceKind.Tilted"/> or <see cref="PieceKind.Leaning"/> block.</summary>
     public Matrix4x4 Turn => Kind == PieceKind.Leaning ? Matrix4x4.CreateRotationZ(R1) * Matrix4x4.CreateRotationY(R0)
@@ -104,6 +116,19 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
             {
                 float r = MathF.Max(B.X, B.Z);
                 into.Add(new Box(A - new Vector3(r, B.Y, r), A + new Vector3(r, B.Y, r)));
+                break;
+            }
+            case PieceKind.Ridge:
+            {
+                // In slices along it, each as high as the lower end of its top.
+                Vector3 way = Way(Axis), across = new(-way.Z, 0f, way.X);
+                int slices = Math.Max(1, (int)MathF.Ceiling(B.X / 0.3f));
+                for (int i = 0; i < slices; i++)
+                {
+                    float a0 = B.X * i / slices, a1 = B.X * (i + 1) / slices, top = MathF.Min(RidgeTop(a0), RidgeTop(a1));
+                    Vector3 p0 = A + way * a0 - across * (B.Z / 2f), p1 = A + way * a1 + across * (B.Z / 2f) + Vector3.UnitY * top;
+                    into.Add(new Box(Vector3.Min(p0, p1), Vector3.Max(p0, p1)));
+                }
                 break;
             }
             case PieceKind.Leaning:
