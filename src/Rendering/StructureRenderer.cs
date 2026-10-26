@@ -15,6 +15,9 @@ namespace Alone.Rendering;
 /// </summary>
 public sealed unsafe class StructureRenderer : IDisposable
 {
+    /// <summary>How the pieces are finished (<see cref="Build"/>).</summary>
+    public enum Finish { Plain, Weathered, WeatheredFar }
+
     public const int Unit = 13; // (12 is the blocks' pictures: BlockAtlas.Unit)
     /// <summary>How many metres the pictures' height (their alpha, StonePictures) stands for, from a joint's bottom to a stone's crown.</summary>
     public const float Relief = 0.08f;
@@ -72,10 +75,12 @@ public sealed unsafe class StructureRenderer : IDisposable
     }
 
     /// <summary>Builds the mesh of a world's architecture (replacing the last world's).</summary>
-    /// <param name="soft">Weathered (the tower): blocks with rounded edges, and everything cut fine and bent a little (<see cref="Weather"/>).</param>
-    public void Build(IEnumerable<Piece> pieces, bool soft = false)
+    /// <param name="finish">Plain; weathered (the tower near: blocks with rounded edges, everything cut and bent a little, <see cref="Weather"/>); or weathered for the distance (plain blocks, cut coarse and bent by the same field, so the change from one to the other hardly shows).</param>
+    /// <param name="below">Nothing wholly lower than this is drawn (the walls' feet in the ground).</param>
+    public void Build(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity)
     {
-        var m = new Mesh { Soft = soft };
+        bool soft = finish == Finish.Weathered;
+        var m = new Mesh { Soft = soft, Below = below };
         if (soft)
         {
             // (What stands where: an edge with more of the walling beyond it is not rounded, and a
@@ -86,7 +91,7 @@ public sealed unsafe class StructureRenderer : IDisposable
             m.Covered = cover.Inside;
         }
         foreach (var piece in pieces) Add(m, piece);
-        if (soft) Weather(m.Vertices);
+        if (finish != Finish.Plain) Weather(m.Vertices, soft ? LongestEdge : FarEdge, below);
         if (_vao != 0)
         {
             _gl.DeleteBuffer(_vbo);
@@ -160,6 +165,7 @@ public sealed unsafe class StructureRenderer : IDisposable
     {
         public readonly List<float> Vertices = new();
         public bool Soft;
+        public float Below = float.NegativeInfinity;
         public Func<Vector3, bool> Covered = _ => false;
 
         public void Vertex(Vector3 p, Vector3 normal, float tint, Vector2 uv, Stone stone)
@@ -378,8 +384,11 @@ public sealed unsafe class StructureRenderer : IDisposable
     // essere perfettamente dritto mai. Nessuno spigolo, nessun angolo. nessuno scalino") ----------
 
     private const float Rounding = 0.12f; // the most a block's edges are rounded by (less on thin ones)
-    private const float GridStep = 0.5f, LongestEdge = 0.5f; // how fine faces are cut, so the bending shows
-    private const float BendFar = 0.05f, BendNear = 0.02f; // the bending's reach: over some 1.6 m, and over some 0.9 m
+    // How fine faces are cut, so the bending shows: near, at most GridStep between cuts (closer in the
+    // rounded bands) and LongestEdge for any edge; for the distance, FarEdge. (0.35 and 0.5 m at first:
+    // 181k triangles; the bending's finer reach went with them.)
+    private const float GridStep = 0.8f, LongestEdge = 1.2f, FarEdge = 2.5f;
+    private const float BendFar = 0.05f, BendNear = 0.02f; // the bending's reach: over some 2 m, and over some 1.3 m
     private const float BendUp = 0.5f; // (less up and down: floors and ledges stay where one stands on them)
 
     // A block (its middle, turned by `turn`, `half` its half sizes) with every edge and corner rounded:
@@ -390,18 +399,34 @@ public sealed unsafe class StructureRenderer : IDisposable
     {
         Vector3 ax = Vector3.TransformNormal(Vector3.UnitX, turn), ay = Vector3.TransformNormal(Vector3.UnitY, turn), az = Vector3.TransformNormal(Vector3.UnitZ, turn);
         float r = MathF.Min(Rounding, 0.45f * MathF.Min(half.X, MathF.Min(half.Y, half.Z)));
+        // (A thin piece, a strap or a stud, stays a plain block: its rounding would not show, and it
+        // cost as many triangles as a wall.)
+        if (r < 0.015f)
+        {
+            Vector3 x = Vector3.TransformNormal(Vector3.UnitX, turn) * half.X, y = Vector3.TransformNormal(Vector3.UnitY, turn) * half.Y, z = Vector3.TransformNormal(Vector3.UnitZ, turn) * half.Z;
+            foreach (var (n, u, v, s) in (ReadOnlySpan<(Vector3, Vector3, Vector3, Surface)>)[(x, y, z, side), (-x, y, z, side), (y, x, z, top), (-y, x, z, bottom), (z, x, y, side), (-z, x, y, side)])
+                m.Quad(middle + n - u - v, middle + n + u - v, middle + n + u + v, middle + n - u + v, n, s);
+            return;
+        }
+        bool fine = r >= 0.05f; // (a band cut in two only where the rounding is wide enough to show it)
         var inner = half - new Vector3(r);
         Vector3 Out(Vector3 l) => ax * l.X + ay * l.Y + az * l.Z;
         static float Get(Vector3 v, int k) => k == 0 ? v.X : k == 1 ? v.Y : v.Z;
         static Vector3 Set(Vector3 v, int k, float value) => k == 0 ? v with { X = value } : k == 1 ? v with { Y = value } : v with { Z = value };
         // Where to cut along an axis: closer in the rounded bands (an arc of 45° each side), evenly between.
-        List<float> Cuts(float h, float i)
+        // Between, at whole steps of the world along that axis (`at`, the middle's place along it):
+        // two faces side by side are cut at the same heights along the edge they share, so the
+        // bending moves both alike and no crack opens between them (cut evenly each on its own, they
+        // parted by a centimetre or two).
+        List<float> Cuts(float h, float i, float at)
         {
             var cuts = new List<float> { -h };
-            if (r > 0f) cuts.Add(-i - 0.4f * r);
-            int n = Math.Max(1, (int)MathF.Ceiling(2f * i / GridStep));
-            for (int k = 0; k <= n; k++) cuts.Add(-i + 2f * i * k / n);
-            if (r > 0f) cuts.Add(i + 0.4f * r);
+            if (fine) cuts.Add(-i - 0.4f * r);
+            cuts.Add(-i);
+            for (int k = (int)MathF.Ceiling((at - i) / GridStep); k * GridStep - at < i - 0.05f; k++)
+                if (k * GridStep - at > -i + 0.05f) cuts.Add(k * GridStep - at);
+            cuts.Add(i);
+            if (fine) cuts.Add(i + 0.4f * r);
             cuts.Add(h);
             return cuts;
         }
@@ -411,7 +436,8 @@ public sealed unsafe class StructureRenderer : IDisposable
             int a = (k + 1) % 3, b = (k + 2) % 3;
             var s = k == 1 ? (sign > 0 ? top : bottom) : side;
             var faceNormal = Vector3.Normalize(Out(Set(default, k, sign)));
-            List<float> us = Cuts(Get(half, a), Get(inner, a)), vs = Cuts(Get(half, b), Get(inner, b));
+            Vector3 axisA = Out(Set(default, a, 1f)), axisB = Out(Set(default, b, 1f));
+            List<float> us = Cuts(Get(half, a), Get(inner, a), Vector3.Dot(middle, axisA)), vs = Cuts(Get(half, b), Get(inner, b), Vector3.Dot(middle, axisB));
             (Vector3 P, Vector3 N, Vector2 Uv) Point(float u, float v)
             {
                 var l = Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v);
@@ -441,6 +467,9 @@ public sealed unsafe class StructureRenderer : IDisposable
                 bool Inside(float u, float v) => m.Covered(middle + Out(Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v)) + faceNormal * 0.04f);
                 float um = (us[i] + us[i + 1]) / 2f, vm = (vs[j] + vs[j + 1]) / 2f;
                 if (Inside(um, vm) && Inside(us[i], vs[j]) && Inside(us[i + 1], vs[j]) && Inside(us[i + 1], vs[j + 1]) && Inside(us[i], vs[j + 1])) continue;
+                // (Nor one wholly in the ground.)
+                float Height(float u, float v) => (middle + Out(Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v))).Y;
+                if (MathF.Max(MathF.Max(Height(us[i], vs[j]), Height(us[i + 1], vs[j])), MathF.Max(Height(us[i + 1], vs[j + 1]), Height(us[i], vs[j + 1]))) < m.Below) continue;
                 var (p0, p1, p2, p3) = (Point(us[i], vs[j]), Point(us[i + 1], vs[j]), Point(us[i + 1], vs[j + 1]), Point(us[i], vs[j + 1]));
                 m.Smooth(p0.P, p1.P, p2.P, p3.P, p0.N, p1.N, p2.N, p3.N, p0.Uv, p1.Uv, p2.Uv, p3.Uv, s);
             }
@@ -451,18 +480,20 @@ public sealed unsafe class StructureRenderer : IDisposable
     // smooth field of the world's position (two reaches of value noise): walls bulge, edges and
     // courses wander, nothing runs straight. One field for all, so pieces that touch stay touching.
     // (An edge is cut or not by its own length alone, so the triangles either side of it agree.)
-    private static void Weather(List<float> vertices)
+    private static void Weather(List<float> vertices, float longest, float below)
     {
         var cut = new List<float>(vertices.Count * 2);
         var stack = new Stack<float[]>();
         for (int t = 0; t + 3 * Floats <= vertices.Count; t += 3 * Floats)
         {
+            // (A triangle wholly in the ground is left out.)
+            if (MathF.Max(vertices[t + 1], MathF.Max(vertices[t + Floats + 1], vertices[t + 2 * Floats + 1])) < below) continue;
             stack.Push(vertices.GetRange(t, 3 * Floats).ToArray());
             while (stack.Count > 0)
             {
                 var tri = stack.Pop();
                 Vector3 P(int i) => new(tri[i * Floats], tri[i * Floats + 1], tri[i * Floats + 2]);
-                bool l01 = Vector3.Distance(P(0), P(1)) > LongestEdge, l12 = Vector3.Distance(P(1), P(2)) > LongestEdge, l20 = Vector3.Distance(P(2), P(0)) > LongestEdge;
+                bool l01 = Vector3.Distance(P(0), P(1)) > longest, l12 = Vector3.Distance(P(1), P(2)) > longest, l20 = Vector3.Distance(P(2), P(0)) > longest;
                 if (!l01 && !l12 && !l20) { cut.AddRange(tri); continue; }
                 float[] V(int i) => tri[(i * Floats)..((i + 1) * Floats)];
                 static float[] Mid(float[] a, float[] b) { var m = new float[Floats]; for (int i = 0; i < Floats; i++) m[i] = (a[i] + b[i]) / 2f; return m; }
@@ -504,7 +535,7 @@ public sealed unsafe class StructureRenderer : IDisposable
 
     // One axis of the bending field at p, in metres.
     private static float Bend(Vector3 p, int axis) =>
-        BendFar * (2f * Noise(p / 1.6f, 801 + axis) - 1f) + BendNear * (2f * Noise(p / 0.9f, 811 + axis) - 1f);
+        BendFar * (2f * Noise(p / 2f, 801 + axis) - 1f) + BendNear * (2f * Noise(p / 1.3f, 811 + axis) - 1f);
 
     // Smooth value noise in three dimensions, 0..1.
     private static float Noise(Vector3 p, int seed)

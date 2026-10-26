@@ -94,7 +94,11 @@ public sealed partial class WorldScene : IDisposable
     public Structures Architecture { get; } = new();
     /// <summary>The ruined tower near the start (none if no place near it will do), its mesh and its door's.</summary>
     public Tower? Tower { get; private set; }
-    private StructureRenderer? _towerMesh, _doorMesh;
+    private StructureRenderer? _towerMesh, _doorMesh, _towerFar, _doorFar;
+    // The tower near (rounded and bent) or far (plain blocks bent by the same field), by the camera's
+    // distance from it: near under TowerNear metres, far past TowerFar (between, as it was).
+    private bool _towerClose = true;
+    private const float TowerNear = 38f, TowerFar = 42f;
     /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
         ? [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)] : [(Pigs, PigModel), (Rabbits, RabbitModel)];
@@ -174,11 +178,17 @@ public sealed partial class WorldScene : IDisposable
         Cubes = new CubeRenderer(_gl);
         if (Tower is not null)
         {
+            // (The walls' feet in the levelled ground are left out.)
+            float ground = Tower.Middle.Y - 0.25f;
             _towerMesh = new StructureRenderer(_gl);
-            _towerMesh.Build(Tower.Pieces, soft: true);
+            _towerMesh.Build(Tower.Pieces, StructureRenderer.Finish.Weathered, ground);
             _doorMesh = new StructureRenderer(_gl, pictures: false);
-            _doorMesh.Build(Tower.DoorPieces, soft: true);
-            Console.WriteLine($"Torre: {_towerMesh.Triangles} triangoli, porta {_doorMesh.Triangles}");
+            _doorMesh.Build(Tower.DoorPieces, StructureRenderer.Finish.Weathered, ground);
+            _towerFar = new StructureRenderer(_gl, pictures: false);
+            _towerFar.Build(Tower.Pieces, StructureRenderer.Finish.WeatheredFar, ground);
+            _doorFar = new StructureRenderer(_gl, pictures: false);
+            _doorFar.Build(Tower.DoorPieces, StructureRenderer.Finish.WeatheredFar, ground);
+            Console.WriteLine($"Torre: {_towerMesh.Triangles} triangoli, porta {_doorMesh.Triangles}; da lontano {_towerFar.Triangles} e {_doorFar.Triangles}");
         }
         BuildState();
     }
@@ -194,7 +204,11 @@ public sealed partial class WorldScene : IDisposable
         Dropped = new Dropped();
         Tower?.Reset();
         if (Environment.GetEnvironmentVariable("ALONE_DOOR") == "open") Tower?.OpenAtOnce();
-        if (Tower is not null) _doorMesh?.Place(Tower.DoorTurn);
+        if (Tower is not null)
+        {
+            _doorMesh?.Place(Tower.DoorTurn);
+            _doorFar?.Place(Tower.DoorTurn);
+        }
         BuildArchitecture();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         Creatures = new Creatures(TerrainField);
@@ -244,6 +258,7 @@ public sealed partial class WorldScene : IDisposable
     {
         if (Tower is null || !Tower.Update(dt, out bool shutChanged)) return;
         _doorMesh?.Place(Tower.DoorTurn);
+        _doorFar?.Place(Tower.DoorTurn);
         if (shutChanged) BuildArchitecture();
     }
 
@@ -334,7 +349,9 @@ public sealed partial class WorldScene : IDisposable
         Stones?.Dispose();
         _towerMesh?.Dispose();
         _doorMesh?.Dispose();
-        (_towerMesh, _doorMesh) = (null, null);
+        _towerFar?.Dispose();
+        _doorFar?.Dispose();
+        (_towerMesh, _doorMesh, _towerFar, _doorFar) = (null, null, null, null);
     }
 
     // GL resources: the host disposes the scene while the context is still current.

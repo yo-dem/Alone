@@ -1164,3 +1164,7 @@ non si ricava dal codice.
   nelle fughe; ogni blocco con gli spigoli arrotondati (non dove prosegue un altro blocco, così niente solchi), tutto suddiviso
   e piegato da un campo morbido; muri diroccati senza gradoni. Visti l'angolo e la torre intera; restano vivi i bordi delle
   aperture (porta, feritoie, finestra). Da giudicare.
+  Poi: "La Torre" è memorizzata (tag git locale `la-torre`). L'utente vuole affiancarle "La Casa", "Il Mulino", "La Stalla" per
+  un villaggio medievale; piano accettato: prima alleggerire la torre e fare la versione da lontano (**"vai coi punti 1 e 2"**),
+  poi La Casa, il villaggio solo dopo. Fatto: torre vicina da 181 a 95 mila triangoli, da lontano 13 mila oltre i 40 m,
+  stesso aspetto (visti vicino e a 36/46 m). Corretta alla cieca una fessura sottile fra tratti del muro diroccato. Da giudicare.
