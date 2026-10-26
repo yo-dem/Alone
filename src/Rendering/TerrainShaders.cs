@@ -1783,8 +1783,31 @@ public static class TerrainShaders
         in vec3 vPicture;
 
         uniform sampler2DArray uBlockAtlas;
+        // The tower's pictures (StonePictures) hold a height in alpha, not a glow: uRelief is how many
+        // metres its whole range stands for (0 for the blocks). The light then follows each stone's
+        // bulge and each joint (the user, 26 October 2026: up close "sono palesemente disegni").
+        uniform float uRelief;
 
         out vec4 FragColor;
+
+        // The normal bent by the picture's height: its slope across the picture (from the texels
+        // either side) turned into the world along the picture's own directions on the face.
+        vec3 relieved(vec3 n, vec3 uvw, float layerSize)
+        {
+            float step = 1.0 / layerSize;
+            float hu = textureOffset(uBlockAtlas, uvw, ivec2(1, 0)).a - textureOffset(uBlockAtlas, uvw, ivec2(-1, 0)).a;
+            float hv = textureOffset(uBlockAtlas, uvw, ivec2(0, 1)).a - textureOffset(uBlockAtlas, uvw, ivec2(0, -1)).a;
+            vec3 dp1 = dFdx(vWorldPos), dp2 = dFdy(vWorldPos);
+            vec2 duv1 = dFdx(uvw.xy), duv2 = dFdy(uvw.xy);
+            float det = duv1.x * duv2.y - duv1.y * duv2.x;
+            if (abs(det) < 1e-12) return n;
+            vec3 dpdu = (dp1 * duv2.y - dp2 * duv1.y) / det, dpdv = (dp2 * duv1.x - dp1 * duv2.x) / det;
+            // (Height per unit of the picture, over the metres a unit spans: a slope.)
+            vec3 slope = dpdu * (hu * uRelief / (2.0 * step)) / max(dot(dpdu, dpdu), 1e-8)
+                       + dpdv * (hv * uRelief / (2.0 * step)) / max(dot(dpdv, dpdv), 1e-8);
+            slope -= n * dot(slope, n);
+            return normalize(n - slope);
+        }
 
         void main()
         {
@@ -1793,9 +1816,17 @@ public static class TerrainShaders
             float glow = vEmissive;
             if (vPicture.z > -0.5)
             {
-                vec4 texel = texture(uBlockAtlas, vec3(vPicture.xy, floor(vPicture.z + 0.5)));
+                vec3 uvw = vec3(vPicture.xy, floor(vPicture.z + 0.5));
+                vec4 texel = texture(uBlockAtlas, uvw);
                 base *= texel.rgb;
                 glow = texel.a;
+                if (uRelief > 0.0)
+                {
+                    // (Deep in a joint less light reaches.)
+                    base *= mix(0.7, 1.0, texel.a);
+                    glow = 0.0;
+                    n = relieved(n, uvw, float(textureSize(uBlockAtlas, 0).x));
+                }
             }
             vec3 albedo = mix(base, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - glow));
             vec3 color = litColor(albedo, vWorldPos, n, 0.0);

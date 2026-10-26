@@ -16,6 +16,8 @@ namespace Alone.Rendering;
 public sealed unsafe class StructureRenderer : IDisposable
 {
     public const int Unit = 13; // (12 is the blocks' pictures: BlockAtlas.Unit)
+    /// <summary>How many metres the pictures' height (their alpha, StonePictures) stands for, from a joint's bottom to a stone's crown.</summary>
+    public const float Relief = 0.08f;
     private const int Floats = 13;
     private const int Sides = 20; // of a drum
 

@@ -68,15 +68,23 @@ static partial class Checks
             // In the room the view goes to the eyes, outside it does not.
             Require(tower.Indoors(inside) && tower.Indoors(tower.Middle) && !tower.Indoors(before), $"seme {seed}: dentro e fuori la stanza confusi");
             // The lean-to's roof stops one (the user walked through it), and one still walks under it.
-            var roof = tower.Pieces.Single(p => p.Kind == PieceKind.Leaning && p.Solid);
+            var boards = tower.Pieces.Where(p => p.Kind == PieceKind.Leaning && p.Solid).ToArray();
+            Require(boards.Length > 8, $"seme {seed}: il tetto della tettoia non è di assi");
+            var roof = boards[boards.Length / 2];
             Require(architecture.Inside(roof.A), $"seme {seed}: il tetto della tettoia si attraversa");
             Near(ground.Height(roof.A.X, roof.A.Z, tower.Middle.Y + 0.5f), tower.Middle.Y + 0.06f, 0.05f, $"seme {seed}: sotto la tettoia non si cammina");
             // No two corner stones through each other (two sets in each corner made a glitch).
-            var big = tower.Pieces.Where(p => p.Kind == PieceKind.Box && p.Side.Stone is Stone.Boulder or Stone.BoulderWarm && p.A.Y > tower.Middle.Y + 0.25f).ToArray();
+            // (The stones standing in the outer corners, as boxes: a leaning one as its middle and half sizes, a little askew.)
+            static Vector3 Reach(Piece p) => Vector3.Abs(Vector3.TransformNormal(Vector3.UnitX, p.Turn) * p.B.X) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitY, p.Turn) * p.B.Y) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitZ, p.Turn) * p.B.Z);
+            bool AtCorner(Vector3 p) => MathF.Abs(MathF.Abs(p.X - tower.Middle.X) - Tower.Half) < 0.7f && MathF.Abs(MathF.Abs(p.Z - tower.Middle.Z) - Tower.Half) < 0.7f;
+            var big = tower.Pieces.Where(p => p.Kind is PieceKind.Box or PieceKind.Leaning && p.Side.Stone is Stone.Boulder or Stone.BoulderWarm)
+                .Select(p => p.Kind == PieceKind.Box ? (Min: p.A, Max: p.B) : (Min: p.A - Reach(p), Max: p.A + Reach(p)))
+                .Where(b => b.Min.Y > tower.Middle.Y + 0.25f && AtCorner((b.Min + b.Max) / 2f)).ToArray();
+            Require(big.Length > 40, $"seme {seed}: mancano le pietre d'angolo");
             for (int i = 0; i < big.Length; i++)
             for (int j = i + 1; j < big.Length; j++)
             {
-                var (a, b) = (Vector3.Max(big[i].A, big[j].A), Vector3.Min(big[i].B, big[j].B));
+                var (a, b) = (Vector3.Max(big[i].Min, big[j].Min), Vector3.Min(big[i].Max, big[j].Max));
                 Require(!(b.X - a.X > 0.02f && b.Y - a.Y > 0.02f && b.Z - a.Z > 0.02f), $"seme {seed}: pietre d'angolo compenetrate a {a}");
             }
             // The light's room holds the room, not the shut door's outer face.

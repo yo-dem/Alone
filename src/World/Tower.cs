@@ -255,6 +255,16 @@ public sealed class Tower
     private static Surface Rock(int i, int j, float darker = 1f) =>
         new(Hash(i, j, 311) < 0.3f ? Stone.BoulderWarm : Stone.Boulder, (0.86f + 0.24f * Hash(i, j, 312)) * darker, 1.8f);
 
+    // A fallen stone: a block and two smaller ones through it at other angles, so it reads as a rough
+    // lump, not a cube (one block each looked like concrete blocks: 26 October 2026); a shade darker.
+    private static void Chunk(List<Piece> into, Vector3 middle, Vector3 half, float turn, float tip, Surface s)
+    {
+        s = s with { Tint = s.Tint * 0.82f };
+        into.Add(Tilt(middle, half * new Vector3(0.9f, 0.85f, 0.9f), turn, tip, s));
+        into.Add(Tilt(middle + new Vector3(0.25f * half.X, 0.1f * half.Y, -0.2f * half.Z), half * new Vector3(0.75f, 0.95f, 0.7f), turn + 0.65f, tip - 0.35f, s with { Tint = s.Tint * 0.95f }));
+        into.Add(Tilt(middle + new Vector3(-0.3f * half.X, -0.05f * half.Y, 0.25f * half.Z), half * new Vector3(0.6f, 0.75f, 0.8f), turn - 0.5f, tip + 0.45f, s with { Tint = s.Tint * 1.05f }));
+    }
+
     private static void Build(List<Piece> into)
     {
         const float H = Half, D = Depth, T = Wall, Low = -1.5f;
@@ -278,9 +288,7 @@ public sealed class Tower
         into.Add(Box(new(-DoorHalf, Low, -0.3f), new(DoorHalf, 0.1f, T), Rock(1, 1, 0.9f)));
         // The room: cobbles, a ceiling of boards on three beams.
         into.Add(Box(new(-H + T, -0.3f, T), new(H - T, 0.1f, D - T), rubble, Cobbles));
-        into.Add(Box(new(-H + T, FloorTop - 0.25f, T), new(H - T, FloorTop, D - T), Planks));
-        foreach (float z in (ReadOnlySpan<float>)[2.0f, 3.4f, 4.8f])
-            into.Add(Box(new(-H + T, FloorTop - 0.55f, z - 0.14f), new(H - T, FloorTop - 0.25f, z + 0.14f), Timber with { Tint = 0.8f }));
+        Inside(into);
 
         // The body above, a hand narrower: whole behind, and in front round a barred pointed window.
         const float Up = 0.1f, Sill = 7.2f, Spring = 7.95f, WinHalf = 0.5f, WinBow = 0.75f;
@@ -335,10 +343,17 @@ public sealed class Tower
         // The timber band at the first floor, iron straps on it, moss on top.
         for (int side = 0; side < 4; side++)
         {
-            var band = new List<Piece>
+            // (Two or three timbers end to end, each its own section and a little out of true.)
+            var band = new List<Piece>();
+            for (float x = -H - 0.16f; x < H + 0.1f;)
             {
-                Box(new(-H - 0.16f, FloorTop - 0.32f, -0.16f), new(H + 0.16f, FloorTop + 0.02f, 0.01f), Timber, MossTop, solid: false),
-            };
+                int j = side * 8 + (int)((x + H) * 3f);
+                float length = MathF.Min(2.2f + 1.6f * Hash(j, 1, 451), H + 0.16f - x), tall = 0.3f + 0.08f * Hash(j, 2, 452), deep = 0.13f + 0.04f * Hash(j, 3, 453);
+                if (H + 0.16f - x - length < 0.8f) length = H + 0.16f - x;
+                band.Add(Lean(new(x + length / 2f, FloorTop + 0.02f - tall / 2f - 0.02f * Hash(j, 4, 454), 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
+                    0.02f * (Hash(j, 5, 455) - 0.5f), Timber with { Tint = 0.8f + 0.3f * Hash(j, 6, 456) }, 0.01f * (Hash(j, 7, 457) - 0.5f)));
+                x += length;
+            }
             for (int k = -2; k <= 2; k++)
             {
                 if (side == 0 && k == 0) continue;
@@ -384,7 +399,7 @@ public sealed class Tower
                 if (rise == 0.45f && k > 0 && Hash(side, k, 334) < 0.6f)
                     wall.Add(Box(new(x0 - 0.1f, Top + 1.0f, Up - 0.05f), new(x1 + 0.1f, Top + 1.18f, Up + 0.75f), Rock(side, k), MossTop, solid: false));
                 if (Hash(side, k, 335) < 0.35f)
-                    wall.Add(Tilt(new(x0 + W / 2f, Top + 0.15f + rise + 0.12f, Up + 0.35f), new(0.22f, 0.13f, 0.18f), Hash(side, k, 336) * 3f, 0.25f * (Hash(side, k, 337) - 0.5f), Rock(side, k + 50)));
+                    Chunk(wall, new(x0 + W / 2f, Top + 0.15f + rise + 0.12f, Up + 0.35f), new(0.22f, 0.13f, 0.18f), Hash(side, k, 336) * 3f, 0.25f * (Hash(side, k, 337) - 0.5f), Rock(side, k + 50));
             }
             into.AddRange(wall.Select(p => Face(p, side)));
         }
@@ -421,7 +436,7 @@ public sealed class Tower
             float x0 = H + k * 0.6f, rise = 4.2f - k * 0.38f + 0.7f * (Hash(k, 1, 341) - 0.5f);
             into.Add(Box(new(x0, Low, 0.3f), new(x0 + 0.6f, rise, 1.3f), rubble, MossTop));
             if (Hash(k, 2, 342) < 0.5f)
-                into.Add(Tilt(new(x0 + 0.3f, 0.15f, -0.2f - 0.4f * Hash(k, 3, 343)), new(0.25f, 0.15f, 0.2f), Hash(k, 4, 344) * 3f, 0.3f, Rock(k, 60)));
+                Chunk(into, new(x0 + 0.3f, 0.15f, -0.2f - 0.4f * Hash(k, 3, 343)), new(0.25f, 0.15f, 0.2f), Hash(k, 4, 344) * 3f, 0.3f, Rock(k, 60));
         }
         // And a low one going off to the left behind.
         for (int k = 0; k < 6; k++)
@@ -439,11 +454,119 @@ public sealed class Tower
             into.Add(Box(new(Lx - 0.06f, y, 0.85f), new(Lx + 0.06f, y + 0.12f, 4.15f), Timber));
         for (int k = 0; k < 5; k++)
         {
-            float z = 1.2f + k * 0.65f;
-            into.Add(Box(new(Lx - 0.04f, 0.06f, z - 0.05f), new(Lx + 0.04f, 1.75f, z + 0.05f), Grain with { Tint = 0.85f }, solid: false));
+            // (Slats of their own widths and heights, one broken short.)
+            float z = 1.2f + k * 0.65f + 0.1f * (Hash(k, 1, 461) - 0.5f), w = 0.04f + 0.04f * Hash(k, 2, 462), top = k == 3 ? 1.05f : 1.6f + 0.2f * Hash(k, 3, 463);
+            into.Add(Box(new(Lx - 0.04f, 0.06f, z - w), new(Lx + 0.04f, top, z + w), Grain with { Tint = 0.75f + 0.25f * Hash(k, 4, 464) }, solid: false));
         }
-        float roofDx = 2.9f, roofDy = 1.45f;
-        into.Add(Lean(new(-H - roofDx / 2f, 2.3f + roofDy / 2f, 2.5f), new(MathF.Sqrt(roofDx * roofDx + roofDy * roofDy) / 2f, 0.06f, 2.2f), MathF.Atan2(roofDy, roofDx), Planks with { Tint = 0.7f }, solid: true)); // (solid: the user walked through it)
+        // The roof: boards side by side, each its own width, thickness and length, not quite at one slope.
+        // (Solid: the user walked through it.)
+        float roofDx = 2.9f, roofDy = 1.45f, slope = MathF.Atan2(roofDy, roofDx), roofLength = MathF.Sqrt(roofDx * roofDx + roofDy * roofDy);
+        for (float z = 0.3f; z < 4.7f - 0.05f;)
+        {
+            int k = (int)(z * 10f);
+            float w = MathF.Min(0.2f + 0.16f * Hash(k, 1, 465), 4.7f - z), thick = 0.05f + 0.03f * Hash(k, 2, 466), longer = 0.2f * (Hash(k, 3, 467) - 0.5f);
+            float tip = slope + 0.04f * (Hash(k, 4, 468) - 0.5f);
+            into.Add(Lean(new(-H - roofDx / 2f - longer / 2f, 2.3f + roofDy / 2f + 0.03f * Hash(k, 5, 469), z + w / 2f), new(roofLength / 2f + MathF.Abs(longer) / 2f, thick, w / 2f - 0.01f),
+                tip, Grain with { Tint = 0.55f + 0.3f * Hash(k, 6, 470) }, 0.02f * (Hash(k, 7, 471) - 0.5f), solid: true));
+            z += w;
+        }
+    }
+
+    // The room's wood and its walls' roughness (26 October 2026, the user inside: "gli angoli sono
+    // troppo perfetti. Il legno è troppo perfettamente levigato, senza parti più grosse o più strette.
+    // La simmetria degli angoli è totale e stona con... una rovina"): a ceiling of boards one by one,
+    // of differing widths, a little out of line; beams of differing sections, sagging and askew;
+    // stones standing out of the corners and here and there out of the walls, a course of rough
+    // stones along the foot of the walls, fallen stones and a broken board on the floor.
+    private static void Inside(List<Piece> into)
+    {
+        const float H = Half, D = Depth, T = Wall;
+        float inX = H - T, near = T, far = D - T; // the inner faces: x = ±inX, z = near and far
+
+        // The ceiling: boards running front to back, on beams running across.
+        for (float x = -inX; x < inX - 0.05f;)
+        {
+            int k = (int)((x + inX) * 10f);
+            float w = MathF.Min(0.18f + 0.16f * Hash(k, 1, 401), inX - x), drop = 0.03f * Hash(k, 2, 402);
+            float thick = 0.18f + 0.07f * Hash(k, 3, 403);
+            into.Add(Box(new(x + 0.008f, FloorTop - thick - drop, near), new(x + w - 0.008f, FloorTop - drop, far), Grain with { Tint = 0.7f + 0.3f * Hash(k, 4, 404) }));
+            x += w;
+        }
+        foreach (var (z, i) in (ReadOnlySpan<(float, int)>)[(2.0f, 0), (3.45f, 1), (4.75f, 2)])
+        {
+            float w = 0.22f + 0.12f * Hash(i, 5, 405), h = 0.26f + 0.12f * Hash(i, 6, 406);
+            float sag = 0.025f * (Hash(i, 7, 407) - 0.5f), turn = 0.05f * (Hash(i, 8, 408) - 0.5f);
+            into.Add(Lean(new(0f, FloorTop - 0.2f - h / 2f - 0.03f * Hash(i, 9, 409), z), new(inX + 0.3f, h / 2f, w / 2f), sag, Timber with { Tint = 0.65f + 0.25f * Hash(i, 10, 410) }, turn));
+        }
+
+        // Stones out of the four inner corners, from the floor to the ceiling, each its own size
+        // and standing out its own amount along either wall.
+        int seed = 0;
+        foreach (float sx in (ReadOnlySpan<float>)[-1f, 1f])
+        foreach (float sz in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            float cx = sx * inX, cz = sz < 0 ? near : far;
+            seed++;
+            for (float y = 0.1f; y < FloorTop - 0.4f; seed++)
+            {
+                float h = 0.22f + 0.3f * Hash(seed, 1, 411);
+                if (Hash(seed, 2, 412) < 0.75f)
+                {
+                    // Two stones meeting in the corner, one along each wall, each standing out of its
+                    // wall its own amount (the one on the side a little lower: their tops never meet).
+                    float dz = sz < 0 ? 1f : -1f; // (into the room along z; along x it is −sx)
+                    float alongX = 0.2f + 0.4f * Hash(seed, 3, 413), alongZ = 0.2f + 0.4f * Hash(seed, 4, 414);
+                    float outX = 0.03f + 0.1f * Hash(seed, 5, 415), outZ = 0.03f + 0.1f * Hash(seed, 6, 416);
+                    float lean = 0.08f * (Hash(seed, 7, 417) - 0.5f), turn = 0.08f * (Hash(seed, 8, 419) - 0.5f);
+                    Vector3 Block(float xa, float xb, float za, float zb, float y0, float y1) =>
+                        new((xa + xb) / 2f, (y0 + y1) / 2f, (za + zb) / 2f);
+                    Vector3 Half(float xa, float xb, float za, float zb, float y0, float y1) =>
+                        new(MathF.Abs(xb - xa) / 2f, (y1 - y0) / 2f, MathF.Abs(zb - za) / 2f);
+                    float xa = cx - sx * alongX, xb = cx + sx * 0.05f, za = cz - dz * 0.05f, zb = cz + dz * outZ;
+                    into.Add(Lean(Block(xa, xb, za, zb, y, y + h - 0.02f), Half(xa, xb, za, zb, y, y + h - 0.02f), lean, Rock(seed, 418, 0.8f), turn));
+                    xa = cx - sx * outX; za = cz; zb = cz + dz * alongZ;
+                    into.Add(Lean(Block(xa, xb, za, zb, y, y + h - 0.05f), Half(xa, xb, za, zb, y, y + h - 0.05f), -lean, Rock(seed, 438, 0.8f), -turn));
+                }
+                y += h;
+            }
+        }
+
+        // A course of rough stones along the foot of the walls, and stones out of the walls here and there.
+        void Course(Func<float, float, Vector3> at, Vector3 inward, Vector3 along, float from, float to, int wall, Func<float, float, bool> open)
+        {
+            for (float a = from; a < to - 0.1f; seed++)
+            {
+                float w = MathF.Min(0.3f + 0.4f * Hash(seed, 1, 421), to - a), h = 0.12f + 0.22f * Hash(seed, 2, 422), outward = 0.06f + 0.12f * Hash(seed, 3, 423);
+                if (!open(a + w / 2f, 0.2f))
+                {
+                    var middle = at(a + w / 2f, 0.1f + h / 2f - 0.04f) + inward * (outward / 2f - 0.04f);
+                    var half = Abs(along * (w / 2f - 0.02f)) + new Vector3(0f, h / 2f, 0f) + Abs(inward * (outward / 2f + 0.04f));
+                    into.Add(Lean(middle, half, 0.1f * (Hash(seed, 4, 424) - 0.5f), Rock(seed, 425 + wall, 0.75f), 0.06f * (Hash(seed, 5, 426) - 0.5f)));
+                }
+                a += w + 0.02f;
+            }
+            for (int k = 0; k < 9; k++, seed++)
+            {
+                float a = from + 0.3f + (to - from - 0.6f) * Hash(seed, 6, 427), y = 0.6f + 4.1f * Hash(seed, 7, 428);
+                if (open(a, y)) continue;
+                var size = new Vector3(0.14f + 0.14f * Hash(seed, 8, 429), 0.08f + 0.08f * Hash(seed, 9, 430), 0.07f);
+                into.Add(Tilt(at(a, y) + inward * 0.01f, size, Hash(seed, 10, 431) * 0.3f + MathF.Atan2(along.Z, along.X), 0.3f * (Hash(seed, 11, 432) - 0.5f), Rock(seed, 433, 0.85f)));
+            }
+        }
+        static Vector3 Abs(Vector3 v) => Vector3.Abs(v);
+        static bool Slit(float a, float y) => a > 2.75f && a < 4.05f && y > 1.8f;
+        Course((a, y) => new(a, y, near), Vector3.UnitZ, Vector3.UnitX, -inX, inX, 0, (a, y) => MathF.Abs(a) < DoorHalf + 0.15f && y < DoorSpring + DoorBow + 0.2f);
+        Course((a, y) => new(a, y, far), -Vector3.UnitZ, Vector3.UnitX, -inX, inX, 1, (_, _) => false);
+        Course((a, y) => new(-inX, y, a), Vector3.UnitX, Vector3.UnitZ, near, far, 2, Slit);
+        Course((a, y) => new(inX, y, a), -Vector3.UnitX, Vector3.UnitZ, near, far, 3, Slit);
+
+        // Fallen on the floor: stones in a back corner, a board.
+        for (int k = 0; k < 6; k++)
+        {
+            var at = new Vector3(inX - 0.35f - 0.7f * Hash(k, 1, 441), 0.1f + 0.06f, far - 0.3f - 0.8f * Hash(k, 2, 442));
+            Chunk(into, at, new(0.1f + 0.1f * Hash(k, 3, 443), 0.07f + 0.05f * Hash(k, 4, 444), 0.09f + 0.08f * Hash(k, 5, 445)), Hash(k, 6, 446) * 3f, 0.4f * (Hash(k, 7, 447) - 0.5f), Rock(k, 448, 0.8f));
+        }
+        into.Add(Tilt(new(-inX + 0.9f, 0.16f, far - 1.1f), new(0.11f, 0.04f, 0.8f), 0.5f, 0.06f, Grain with { Tint = 0.75f }));
     }
 
     // Voussoirs round an arch in the plane of a front at z = `front`: `count` stones `depth` deep, standing out a little.
@@ -486,23 +609,28 @@ public sealed class Tower
     // short on the side by turns, from `from` to `to`: each stone wraps the corner, so the four faces
     // turned give each corner once. (Both corners of every face put two sets of stones of differing
     // heights in each corner, through each other: the user saw the glitch, 26 October 2026.)
+    // (Later the same day, "la simmetria degli angoli è totale e stona con... una rovina": each stone
+    // its own length, standing out its own amount, a little askew; some gone, more of them higher up.)
     private static void Quoins(List<Piece> into, float half, float front, float from, float to, int seed)
     {
-        const float Out = 0.1f;
-        foreach (float s in (ReadOnlySpan<float>)[1f])
+        float y = from;
+        for (int k = 0; y < to - 0.1f; k++)
         {
-            float y = from;
-            for (int k = 0; y < to - 0.1f; k++)
-            {
-                float h = MathF.Min(0.42f + 0.18f * Hash(k, seed + (s < 0 ? 0 : 1), 371), to - y);
-                bool longFront = (k % 2 == 0) == (s > 0);
-                float along = longFront ? 0.85f : 0.45f, deep = longFront ? 0.45f : 0.85f;
-                float x0 = s * (half + Out), x1 = s * (half - along);
-                into.Add(Box(new(MathF.Min(x0, x1), y, front - Out), new(MathF.Max(x0, x1), y + h - 0.035f, front + deep), Rock(k, seed * 7 + (s < 0 ? 0 : 1)), solid: false));
-                float back = x0 - s * 0.025f, end = x1 - s * 0.035f;
-                into.Add(Box(new(MathF.Min(back, end), y - 0.005f, front - Out + 0.025f), new(MathF.Max(back, end), y + h, front + deep + 0.035f), Mortar, solid: false));
-                y += h;
-            }
+            float Rand(int salt) => Hash(k, seed + 1, 371 + salt);
+            float h = MathF.Min(0.4f + 0.22f * Rand(0), to - y);
+            bool longFront = k % 2 == 0;
+            float longer = 0.7f + 0.3f * Rand(1), shorter = 0.36f + 0.2f * Rand(2);
+            float along = longFront ? longer : shorter, deep = longFront ? shorter : longer;
+            float outFront = 0.04f + 0.09f * Rand(3), outSide = 0.04f + 0.09f * Rand(4);
+            // (Fallen: the rubble of the corner shows.)
+            if (Rand(5) < 0.06f + 0.18f * (y - from) / MathF.Max(1f, to - from)) { y += h; continue; }
+            float x0 = half + outSide, x1 = half - along, z0 = front - outFront, z1 = front + deep;
+            var middle = new Vector3((x0 + x1) / 2f, y + (h - 0.035f) / 2f, (z0 + z1) / 2f);
+            var size = new Vector3((x0 - x1) / 2f, (h - 0.035f) / 2f, (z1 - z0) / 2f);
+            into.Add(Lean(middle, size, 0.07f * (Rand(6) - 0.5f), Rock(k, seed * 7 + 1), 0.07f * (Rand(7) - 0.5f)));
+            float back = x0 - 0.035f, end = x1 - 0.035f;
+            into.Add(Box(new(end, y - 0.005f, z0 + 0.035f), new(back, y + h, z1 + 0.035f), Mortar, solid: false));
+            y += h;
         }
     }
 
@@ -513,12 +641,16 @@ public sealed class Tower
         var arch = new Piece(PieceKind.ArchWall, new(0f, DoorSpring, 0f), default, DoorHalf, DoorBow, 2, RubbleFace, RubbleFace);
         const int Boards = 7;
         const float Front = 0.72f, Back = 0.86f;
-        float width = 2f * DoorHalf / Boards;
+        // (Boards of differing widths and thicknesses, as cut.)
+        float share = 0f;
+        for (int i = 0; i < Boards; i++) share += 0.7f + 0.6f * Hash(i, 1, 382);
+        float x0 = -DoorHalf;
         for (int i = 0; i < Boards; i++)
         {
-            float x0 = -DoorHalf + i * width, x1 = x0 + width;
+            float x1 = i == Boards - 1 ? DoorHalf : x0 + 2f * DoorHalf * (0.7f + 0.6f * Hash(i, 1, 382)) / share;
             float top = DoorSpring + MathF.Min(arch.ArchTop(x0), arch.ArchTop(x1)) - 0.01f;
-            into.Add(Box(new(x0 + 0.004f, 0.1f, Front), new(x1 - 0.004f, top, Back), Grain with { Tint = 0.85f + 0.25f * Hash(i, 0, 381) }, solid: false));
+            into.Add(Box(new(x0 + 0.004f, 0.1f, Front + 0.02f * Hash(i, 2, 383)), new(x1 - 0.004f, top, Back), Grain with { Tint = 0.85f + 0.25f * Hash(i, 0, 381) }, solid: false));
+            x0 = x1;
         }
         foreach (float y in (ReadOnlySpan<float>)[0.5f, 1.75f])
         {

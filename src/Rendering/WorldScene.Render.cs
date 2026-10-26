@@ -279,9 +279,11 @@ public sealed partial class WorldScene
         {
             _towerMesh.Bind();
             BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
+            BlockShader.Set("uRelief", StructureRenderer.Relief);
             _towerMesh.Draw(inView);
             _doorMesh?.Draw(inView);
             BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+            BlockShader.Set("uRelief", 0f);
         }
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uModel", Matrix4x4.Identity);

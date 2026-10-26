@@ -1147,3 +1147,9 @@ non si ricava dal codice.
   la notte"**. Fatto (numeri miei): nella stanza arriva un decimo della luce del cielo, di più vicino alla porta aperta; il
   sole entra solo dalla porta; la lanterna illumina in pieno anche di giorno. Visti di giorno (penombra, porta chiara) e di
   notte (quasi buio); con la lanterna in mano non visto. Da giudicare.
+  Poi: **"bene, il buio funziona"**; ma **da vicino le texture "sono palesemente disegni e poi mancano di irregolarità"**:
+  **angoli troppo perfetti, legno troppo levigato e senza parti più grosse o più strette, simmetria totale degli angoli che
+  stona con una rovina**. Fatto (numeri miei): rilievo delle pietre, del legno e dei ciottoli che la luce segue; pietre d'angolo
+  ognuna diversa, un po' storte, alcune cadute; dentro pietre sporgenti negli angoli e dai muri, basamento grezzo, assi del
+  soffitto e travi di misure diverse; fascia, porta e tetto della tettoia in pezzi diversi; sassi caduti irregolari. Visti gli
+  angoli esterni; il rilievo all'ombra si nota poco e i contorni delle pietre restano a scalini (texture a 128). Da giudicare.
