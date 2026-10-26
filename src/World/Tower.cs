@@ -430,19 +430,21 @@ public sealed class Tower
             into.Add(Lean(new(H + dx / 2f + 0.05f, Top - 0.12f - dy / 2f, z), new(0.07f, len / 2f, 0.07f), -MathF.Atan2(dx, dy), Grain));
         }
 
-        // A ruined wall to the right, stepping down, fallen stones at its foot.
-        for (int k = 0; k < 8; k++)
+        // A ruined wall to the right, falling away, fallen stones at its foot. (Its top in narrow
+        // stretches that rise and fall a little at a time, never in steps: "nessuno scalino".)
+        static float Ragged(float x, float seed) => 0.22f * MathF.Sin(x * 2.1f + seed) + 0.1f * MathF.Sin(x * 5.3f + 2f * seed);
+        for (int k = 0; k < 16; k++)
         {
-            float x0 = H + k * 0.6f, rise = 4.2f - k * 0.38f + 0.7f * (Hash(k, 1, 341) - 0.5f);
-            into.Add(Box(new(x0, Low, 0.3f), new(x0 + 0.6f, rise, 1.3f), rubble, MossTop));
-            if (Hash(k, 2, 342) < 0.5f)
+            float x0 = H + k * 0.3f, rise = 4.2f - (k + 0.5f) * 0.19f + Ragged(k * 0.3f, 1f);
+            into.Add(Box(new(x0, Low, 0.3f), new(x0 + 0.3f, rise, 1.3f), rubble, MossTop));
+            if (k % 2 == 0 && Hash(k, 2, 342) < 0.5f)
                 Chunk(into, new(x0 + 0.3f, 0.15f, -0.2f - 0.4f * Hash(k, 3, 343)), new(0.25f, 0.15f, 0.2f), Hash(k, 4, 344) * 3f, 0.3f, Rock(k, 60));
         }
         // And a low one going off to the left behind.
-        for (int k = 0; k < 6; k++)
+        for (int k = 0; k < 12; k++)
         {
-            float x1 = -H - k * 0.6f, rise = 2.4f - k * 0.25f + 0.6f * (Hash(k, 5, 345) - 0.5f);
-            into.Add(Box(new(x1 - 0.6f, Low, D - 1.0f), new(x1, rise, D), rubble, MossTop));
+            float x1 = -H - k * 0.3f, rise = 2.4f - (k + 0.5f) * 0.125f + Ragged(k * 0.3f, 4f);
+            into.Add(Box(new(x1 - 0.3f, Low, D - 1.0f), new(x1, rise, D), rubble, MossTop));
         }
 
         // The lean-to on the left: a cobbled floor, two posts, rails and slats, a sloping roof of boards.

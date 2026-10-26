@@ -175,9 +175,9 @@ public sealed partial class WorldScene : IDisposable
         if (Tower is not null)
         {
             _towerMesh = new StructureRenderer(_gl);
-            _towerMesh.Build(Tower.Pieces);
+            _towerMesh.Build(Tower.Pieces, soft: true);
             _doorMesh = new StructureRenderer(_gl, pictures: false);
-            _doorMesh.Build(Tower.DoorPieces);
+            _doorMesh.Build(Tower.DoorPieces, soft: true);
             Console.WriteLine($"Torre: {_towerMesh.Triangles} triangoli, porta {_doorMesh.Triangles}");
         }
         BuildState();

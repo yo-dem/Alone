@@ -72,10 +72,21 @@ public sealed unsafe class StructureRenderer : IDisposable
     }
 
     /// <summary>Builds the mesh of a world's architecture (replacing the last world's).</summary>
-    public void Build(IEnumerable<Piece> pieces)
+    /// <param name="soft">Weathered (the tower): blocks with rounded edges, and everything cut fine and bent a little (<see cref="Weather"/>).</param>
+    public void Build(IEnumerable<Piece> pieces, bool soft = false)
     {
-        var m = new Mesh();
+        var m = new Mesh { Soft = soft };
+        if (soft)
+        {
+            // (What stands where: an edge with more of the walling beyond it is not rounded, and a
+            // stretch of face inside other walling is not drawn. Walls and blocks only: what leans
+            // or lies askew is too roughly boxed to tell.)
+            var cover = new Structures();
+            cover.Add(pieces.Where(p => p.Kind is PieceKind.Box or PieceKind.ArchWall or PieceKind.RoundWall).Select(p => p with { Solid = true }));
+            m.Covered = cover.Inside;
+        }
         foreach (var piece in pieces) Add(m, piece);
+        if (soft) Weather(m.Vertices);
         if (_vao != 0)
         {
             _gl.DeleteBuffer(_vbo);
@@ -148,6 +159,8 @@ public sealed unsafe class StructureRenderer : IDisposable
     private sealed class Mesh
     {
         public readonly List<float> Vertices = new();
+        public bool Soft;
+        public Func<Vector3, bool> Covered = _ => false;
 
         public void Vertex(Vector3 p, Vector3 normal, float tint, Vector2 uv, Stone stone)
         {
@@ -184,7 +197,7 @@ public sealed unsafe class StructureRenderer : IDisposable
         }
 
         // Where a point of a flat face is in its picture: by the two world axes the face lies along.
-        private static Vector2 Planar(Vector3 p, Vector3 n, float scale)
+        public static Vector2 Planar(Vector3 p, Vector3 n, float scale)
         {
             float ax = MathF.Abs(n.X), ay = MathF.Abs(n.Y), az = MathF.Abs(n.Z);
             var uv = ay >= ax && ay >= az ? new Vector2(p.X, p.Z) : ax >= az ? new Vector2(p.Z, p.Y) : new Vector2(p.X, p.Y);
@@ -196,6 +209,8 @@ public sealed unsafe class StructureRenderer : IDisposable
     {
         switch (piece.Kind)
         {
+            case PieceKind.Box when m.Soft: SoftBox(m, (piece.A + piece.B) / 2f, Matrix4x4.Identity, (piece.B - piece.A) / 2f, piece.Side, piece.Top, piece.Side with { Tint = piece.Side.Tint * 0.8f }); break;
+            case PieceKind.Tilted or PieceKind.Leaning when m.Soft: SoftBox(m, piece.A, piece.Turn, piece.B, piece.Side, piece.Side, piece.Side); break;
             case PieceKind.Box: Box(m, piece); break;
             case PieceKind.Drum: Drum(m, piece); break;
             case PieceKind.ArchWall or PieceKind.RoundWall: Opening(m, piece); break;
@@ -357,6 +372,157 @@ public sealed unsafe class StructureRenderer : IDisposable
             var c = piece.A + n;
             m.Quad(c - u - v, c + u - v, c + u + v, c - u + v, n, piece.Side);
         }
+    }
+
+    // ---- Weathered (the tower, 26 October 2026: "esistono spigoli vivi in ogni dove. Nulla deve
+    // essere perfettamente dritto mai. Nessuno spigolo, nessun angolo. nessuno scalino") ----------
+
+    private const float Rounding = 0.12f; // the most a block's edges are rounded by (less on thin ones)
+    private const float GridStep = 0.5f, LongestEdge = 0.5f; // how fine faces are cut, so the bending shows
+    private const float BendFar = 0.05f, BendNear = 0.02f; // the bending's reach: over some 1.6 m, and over some 0.9 m
+    private const float BendUp = 0.5f; // (less up and down: floors and ledges stay where one stands on them)
+
+    // A block (its middle, turned by `turn`, `half` its half sizes) with every edge and corner rounded:
+    // each face cut in a grid, a point of it pulled onto the rounded block (toward the inner block
+    // `Rounding` smaller, at that distance), its normal pointing away from there. The pictures stay
+    // where they would lie on the flat face.
+    private static void SoftBox(Mesh m, Vector3 middle, Matrix4x4 turn, Vector3 half, Surface side, Surface top, Surface bottom)
+    {
+        Vector3 ax = Vector3.TransformNormal(Vector3.UnitX, turn), ay = Vector3.TransformNormal(Vector3.UnitY, turn), az = Vector3.TransformNormal(Vector3.UnitZ, turn);
+        float r = MathF.Min(Rounding, 0.45f * MathF.Min(half.X, MathF.Min(half.Y, half.Z)));
+        var inner = half - new Vector3(r);
+        Vector3 Out(Vector3 l) => ax * l.X + ay * l.Y + az * l.Z;
+        static float Get(Vector3 v, int k) => k == 0 ? v.X : k == 1 ? v.Y : v.Z;
+        static Vector3 Set(Vector3 v, int k, float value) => k == 0 ? v with { X = value } : k == 1 ? v with { Y = value } : v with { Z = value };
+        // Where to cut along an axis: closer in the rounded bands (an arc of 45° each side), evenly between.
+        List<float> Cuts(float h, float i)
+        {
+            var cuts = new List<float> { -h };
+            if (r > 0f) cuts.Add(-i - 0.4f * r);
+            int n = Math.Max(1, (int)MathF.Ceiling(2f * i / GridStep));
+            for (int k = 0; k <= n; k++) cuts.Add(-i + 2f * i * k / n);
+            if (r > 0f) cuts.Add(i + 0.4f * r);
+            cuts.Add(h);
+            return cuts;
+        }
+        for (int k = 0; k < 3; k++)
+        foreach (float sign in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            int a = (k + 1) % 3, b = (k + 2) % 3;
+            var s = k == 1 ? (sign > 0 ? top : bottom) : side;
+            var faceNormal = Vector3.Normalize(Out(Set(default, k, sign)));
+            List<float> us = Cuts(Get(half, a), Get(inner, a)), vs = Cuts(Get(half, b), Get(inner, b));
+            (Vector3 P, Vector3 N, Vector2 Uv) Point(float u, float v)
+            {
+                var l = Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v);
+                // Not rounded toward a side the walling goes on past (two blocks side by side make
+                // one face, not a groove between two rounded edges).
+                var limit = inner;
+                for (int i = 0; i < 3; i++)
+                {
+                    float li = Get(l, i);
+                    if (MathF.Abs(li) <= Get(inner, i) + 1e-6f) continue;
+                    var probe = Set(Vector3.Clamp(l, -inner, inner), i, MathF.Sign(li) * (Get(half, i) + 0.05f));
+                    if (m.Covered(middle + Out(probe))) limit = Set(limit, i, Get(half, i));
+                }
+                var q = Vector3.Clamp(l, -limit, limit);
+                var d = l - q;
+                float len = d.Length();
+                var p = len > 1e-6f ? q + d / len * r : l;
+                var n = len > 1e-6f ? Vector3.Normalize(Out(d)) : faceNormal;
+                return (middle + Out(p), n, Mesh.Planar(middle + Out(l), faceNormal, s.Scale));
+            }
+            for (int i = 0; i + 1 < us.Count; i++)
+            for (int j = 0; j + 1 < vs.Count; j++)
+            {
+                if (us[i + 1] - us[i] < 1e-5f || vs[j + 1] - vs[j] < 1e-5f) continue;
+                // (A stretch of face inside other walling is never seen.)
+                // (Its middle and its four corners: a stretch only partly inside would leave a hole.)
+                bool Inside(float u, float v) => m.Covered(middle + Out(Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v)) + faceNormal * 0.04f);
+                float um = (us[i] + us[i + 1]) / 2f, vm = (vs[j] + vs[j + 1]) / 2f;
+                if (Inside(um, vm) && Inside(us[i], vs[j]) && Inside(us[i + 1], vs[j]) && Inside(us[i + 1], vs[j + 1]) && Inside(us[i], vs[j + 1])) continue;
+                var (p0, p1, p2, p3) = (Point(us[i], vs[j]), Point(us[i + 1], vs[j]), Point(us[i + 1], vs[j + 1]), Point(us[i], vs[j + 1]));
+                m.Smooth(p0.P, p1.P, p2.P, p3.P, p0.N, p1.N, p2.N, p3.N, p0.Uv, p1.Uv, p2.Uv, p3.Uv, s);
+            }
+        }
+    }
+
+    // Everything cut until no edge is longer than LongestEdge, then every point moved by a slow,
+    // smooth field of the world's position (two reaches of value noise): walls bulge, edges and
+    // courses wander, nothing runs straight. One field for all, so pieces that touch stay touching.
+    // (An edge is cut or not by its own length alone, so the triangles either side of it agree.)
+    private static void Weather(List<float> vertices)
+    {
+        var cut = new List<float>(vertices.Count * 2);
+        var stack = new Stack<float[]>();
+        for (int t = 0; t + 3 * Floats <= vertices.Count; t += 3 * Floats)
+        {
+            stack.Push(vertices.GetRange(t, 3 * Floats).ToArray());
+            while (stack.Count > 0)
+            {
+                var tri = stack.Pop();
+                Vector3 P(int i) => new(tri[i * Floats], tri[i * Floats + 1], tri[i * Floats + 2]);
+                bool l01 = Vector3.Distance(P(0), P(1)) > LongestEdge, l12 = Vector3.Distance(P(1), P(2)) > LongestEdge, l20 = Vector3.Distance(P(2), P(0)) > LongestEdge;
+                if (!l01 && !l12 && !l20) { cut.AddRange(tri); continue; }
+                float[] V(int i) => tri[(i * Floats)..((i + 1) * Floats)];
+                static float[] Mid(float[] a, float[] b) { var m = new float[Floats]; for (int i = 0; i < Floats; i++) m[i] = (a[i] + b[i]) / 2f; return m; }
+                static float[] Tri(float[] a, float[] b, float[] c) => [.. a, .. b, .. c];
+                float[] a0 = V(0), a1 = V(1), a2 = V(2);
+                // (Turned so the cut edges come first: one, two or all three.)
+                int longs = (l01 ? 1 : 0) + (l12 ? 1 : 0) + (l20 ? 1 : 0);
+                if (longs == 1)
+                {
+                    if (l12) (a0, a1, a2) = (a1, a2, a0);
+                    else if (l20) (a0, a1, a2) = (a2, a0, a1);
+                    var m01 = Mid(a0, a1);
+                    stack.Push(Tri(a0, m01, a2)); stack.Push(Tri(m01, a1, a2));
+                }
+                else if (longs == 2)
+                {
+                    // (The short edge last: a0→a1 and a1→a2 long.)
+                    if (!l01) (a0, a1, a2) = (a1, a2, a0);
+                    else if (!l12) (a0, a1, a2) = (a2, a0, a1);
+                    var m01 = Mid(a0, a1); var m12 = Mid(a1, a2);
+                    stack.Push(Tri(m01, a1, m12)); stack.Push(Tri(a0, m01, m12)); stack.Push(Tri(a0, m12, a2));
+                }
+                else
+                {
+                    var m01 = Mid(a0, a1); var m12 = Mid(a1, a2); var m20 = Mid(a2, a0);
+                    stack.Push(Tri(a0, m01, m20)); stack.Push(Tri(m01, a1, m12)); stack.Push(Tri(m20, m12, a2)); stack.Push(Tri(m01, m12, m20));
+                }
+            }
+        }
+        for (int i = 0; i < cut.Count; i += Floats)
+        {
+            var p = new Vector3(cut[i], cut[i + 1], cut[i + 2]);
+            var bend = new Vector3(Bend(p, 0), Bend(p, 1) * BendUp, Bend(p, 2));
+            (cut[i], cut[i + 1], cut[i + 2]) = (p.X + bend.X, p.Y + bend.Y, p.Z + bend.Z);
+        }
+        vertices.Clear();
+        vertices.AddRange(cut);
+    }
+
+    // One axis of the bending field at p, in metres.
+    private static float Bend(Vector3 p, int axis) =>
+        BendFar * (2f * Noise(p / 1.6f, 801 + axis) - 1f) + BendNear * (2f * Noise(p / 0.9f, 811 + axis) - 1f);
+
+    // Smooth value noise in three dimensions, 0..1.
+    private static float Noise(Vector3 p, int seed)
+    {
+        int x0 = (int)MathF.Floor(p.X), y0 = (int)MathF.Floor(p.Y), z0 = (int)MathF.Floor(p.Z);
+        float tx = p.X - x0, ty = p.Y - y0, tz = p.Z - z0;
+        tx *= tx * (3f - 2f * tx); ty *= ty * (3f - 2f * ty); tz *= tz * (3f - 2f * tz);
+        float H(int i, int j, int k)
+        {
+            unchecked
+            {
+                uint h = (uint)((x0 + i) * 374761393 + (y0 + j) * 668265263 + (z0 + k) * 2147483647 + seed * 1274126177);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+            }
+        }
+        float Row(int j, int k) => float.Lerp(H(0, j, k), H(1, j, k), tx);
+        return float.Lerp(float.Lerp(Row(0, 0), Row(1, 0), ty), float.Lerp(Row(0, 1), Row(1, 1), ty), tz);
     }
 
     public void Dispose()

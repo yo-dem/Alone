@@ -104,23 +104,27 @@ public static class StonePictures
     }
 
     // ---- The tower's pictures (26 October 2026, from the user's photograph of a painted model:
-    // rubble of blue-grey, lilac, ochre and pinkish stones, lit along their tops as if dry-brushed,
+    // rubble lit along the tops of its stones as if dry-brushed (its blue-grey, lilac, ochre and pinkish
+    // stones turned to greys the same day),
     // acid moss in the joints and on the ledges, dark violet-brown wood, rusty iron). On Size texels.
 
-    public static readonly Vector3 JointDark = new(0.16f, 0.16f, 0.18f), MossBright = new(0.47f, 0.61f, 0.18f), MossDeep = new(0.27f, 0.39f, 0.13f);
+    public static readonly Vector3 JointDark = new(0.16f, 0.16f, 0.17f), MossBright = new(0.40f, 0.49f, 0.22f), MossDeep = new(0.25f, 0.33f, 0.15f);
     public static readonly Vector3 WoodDark = new(0.32f, 0.24f, 0.22f), WoodLight = new(0.47f, 0.38f, 0.33f), WoodGrey = new(0.50f, 0.46f, 0.44f);
     public static readonly Vector3 IronDark = new(0.22f, 0.18f, 0.17f), Rust = new(0.53f, 0.30f, 0.16f);
 
-    // The stones' tones and how often each comes (the greys most).
+    // The stones' tones and how often each comes: greys only, a little warmer or cooler, lighter or
+    // darker (the same day: "ci sono troppi colori, sembra un po' un mosaico. La pietra deve dare sul
+    // grigio, con al limite il muschio nelle fughe"; the photograph's beige, ochre, pink and lilac
+    // stones, and its rust-pink washes, are gone).
     private static readonly (Vector3 Color, float Share)[] RubbleTones =
     [
-        (new(0.58f, 0.61f, 0.63f), 0.28f), // blue-grey
-        (new(0.69f, 0.68f, 0.65f), 0.25f), // grey
-        (new(0.75f, 0.69f, 0.57f), 0.12f), // beige
-        (new(0.71f, 0.63f, 0.43f), 0.06f), // ochre
-        (new(0.69f, 0.54f, 0.49f), 0.08f), // pinkish
-        (new(0.63f, 0.58f, 0.64f), 0.11f), // lilac
-        (new(0.48f, 0.51f, 0.54f), 0.10f), // slate
+        (new(0.58f, 0.60f, 0.62f), 0.28f), // cool grey
+        (new(0.65f, 0.64f, 0.62f), 0.27f), // grey
+        (new(0.66f, 0.64f, 0.60f), 0.12f), // warm grey
+        (new(0.61f, 0.60f, 0.58f), 0.08f), // stone grey
+        (new(0.63f, 0.61f, 0.58f), 0.08f), // brownish grey
+        (new(0.69f, 0.69f, 0.68f), 0.07f), // pale grey
+        (new(0.50f, 0.51f, 0.53f), 0.10f), // slate
     ];
 
     // Each tower picture's texel: its colour, and its height (0 at a joint's bottom, 1 at a stone's
@@ -137,18 +141,16 @@ public static class StonePictures
             case Stone.Rubble: return Rubble(x, y, n);
             case Stone.Boulder or Stone.BoulderWarm:
             {
-                // One big stone's face: mottled and grainy, pitted, a lichen spot or two (hairline
+                // One big stone's face: mottled and grainy, pitted (no lichen: grey stone only; hairline
                 // cracks read as concrete).
                 bool warm = stone == Stone.BoulderWarm;
                 float mix = Cloud(x, y, 32, warm ? 211 : 212, Span);
-                var tone = warm ? Vector3.Lerp(RubbleTones[2].Color, RubbleTones[4].Color, mix) : Vector3.Lerp(RubbleTones[1].Color, RubbleTones[0].Color, mix);
+                var tone = warm ? Vector3.Lerp(RubbleTones[2].Color, RubbleTones[3].Color, mix) : Vector3.Lerp(RubbleTones[1].Color, RubbleTones[0].Color, mix);
                 float bumps = Cloud(x, y, 16, 218, Span), fine = Cloud(x, y, 4, 219, Span);
                 var c = tone * (0.84f + 0.2f * Cloud(x, y, 8, 213, Span) + 0.1f * Cloud(x, y, 2, 220, Span) + 0.1f * n);
                 float height = 0.45f + 0.4f * bumps + 0.06f * fine + 0.01f * n; // (finer bumps read as crumpled foil)
                 bool pit = Hash((int)(x / 3f), (int)(y / 3f), 214) < 0.008f; // (more, and deeper, read as the dots of a die once lit)
                 if (pit) (c, height) = (c * 0.86f, height - 0.08f);
-                float lichen = Cloud(x, y, 16, 215, Span) + 0.3f * Cloud(x, y, 4, 216, Span);
-                if (lichen > 1.02f) (c, height) = (Vector3.Lerp(c, MossBright * (0.85f + 0.3f * n), MathF.Min(1f, (lichen - 1.02f) * 6f)), height + 0.05f);
                 return (c, Math.Clamp(height, 0f, 1f));
             }
             case Stone.Planks or Stone.Grain or Stone.Timber:
@@ -227,13 +229,9 @@ public static class StonePictures
             }
             default:
             {
-                // Moss on a ledge, with dry hay through it and a stone showing here and there.
-                float patch = Cloud(x, y, 16, 251, Span) + 0.4f * Cloud(x, y, 4, 252, Span);
-                var green = Vector3.Lerp(MossDeep, MossBright, MathF.Min(1f, patch));
-                bool hay = Hash((int)x, (int)(y / 3f), 253) < 0.18f && Cloud(x, y, 32, 254, Span) > 0.45f;
-                if (hay) return (new Vector3(0.70f, 0.60f, 0.36f) * (0.8f + 0.35f * n), 0.8f + 0.2f * n);
-                if (patch < 0.45f) return Rubble(x, y, n);
-                return (green * (0.85f + 0.3f * n), 0.55f + 0.3f * patch * n);
+                // A ledge's top: the stone, moss only in its joints (no longer in patches over it,
+                // nor hay: "al limite il muschio nelle fughe").
+                return Rubble(x, y, n, mossy: true);
             }
         }
     }
@@ -270,7 +268,7 @@ public static class StonePictures
     // dark bricks beside the photograph.)
     private const int RubbleColumns = 7, RubbleRows = 11;
 
-    private static (Vector3 Color, float Height) Rubble(float x, float y, float n)
+    private static (Vector3 Color, float Height) Rubble(float x, float y, float n, bool mossy = false)
     {
         const float CellW = Span / (float)RubbleColumns, CellH = Span / (float)RubbleRows, Squeeze = 0.62f;
         // (A gentle warp so no course runs straight.)
@@ -297,7 +295,7 @@ public static class StonePictures
         float edge = second - best; // (how far inside its stone, in units)
         float moss = Cloud(x, y, 32, 206, Span) + 0.35f * Cloud(x, y, 8, 207, Span);
         if (edge < 1.2f)
-            return moss > 0.95f ? (Vector3.Lerp(MossDeep, MossBright, n), 0.15f) : (JointDark * (1.3f + 0.4f * n), 0.03f * n);
+            return moss > (mossy ? 0.6f : 0.95f) ? (Vector3.Lerp(MossDeep, MossBright, n), 0.15f) : (JointDark * (1.3f + 0.4f * n), 0.03f * n);
         float pick = Hash(id, 0, 208), sum = 0f;
         var tone = RubbleTones[^1].Color;
         foreach (var (color, share) in RubbleTones)
@@ -306,9 +304,6 @@ public static class StonePictures
             if (pick < sum) { tone = color; break; }
         }
         var c = tone * (0.9f + 0.18f * Hash(id, 1, 209)) * (0.88f + 0.18f * Cloud(x, y, 4, 210, Span) + 0.06f * n);
-        // (Washes of rust-pink in patches, as on the photograph's plastered stretches.)
-        float stain = Cloud(x, y, 32, 217, Span);
-        if (stain > 0.68f) c = Vector3.Lerp(c, new Vector3(0.66f, 0.47f, 0.43f), MathF.Min(0.45f, (stain - 0.68f) * 2.2f));
         // Rounded: a dome from the joint, each stone standing out its own amount, its face rough;
         // a little lighter on top, the upper edge lit as the photograph's dry brush (gentler now
         // the light follows the relief).

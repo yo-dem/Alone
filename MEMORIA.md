@@ -1158,3 +1158,9 @@ non si ricava dal codice.
   Fatto: tolti sassi e asse dal pavimento, sulle pareti interne toppe di muretto a blocchi sporgenti; immagini a 256; il rilievo
   si legge anche all'ombra. Misurato: nessuna differenza di FPS con e senza torre. Visti fuori (pietre bombate, contorni fini);
   dentro solo al buio. Assi e travi del soffitto restano (scelta mia). Da giudicare.
+  Poi: **"ci sono troppi colori, sembra un po' un mosaico. La pietra deve dare sul grigio, con al limite il muschio nelle fughe"**
+  e **"esistono spigoli vivi in ogni dove. Nulla deve essere perfettamente dritto mai. Nessuno spigolo, nessun angolo. nessuno
+  scalino"** (regola per ogni architettura: non riproporre pietre colorate né spigoli vivi). Fatto: solo grigi, muschio solo
+  nelle fughe; ogni blocco con gli spigoli arrotondati (non dove prosegue un altro blocco, così niente solchi), tutto suddiviso
+  e piegato da un campo morbido; muri diroccati senza gradoni. Visti l'angolo e la torre intera; restano vivi i bordi delle
+  aperture (porta, feritoie, finestra). Da giudicare.
