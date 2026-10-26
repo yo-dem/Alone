@@ -1153,3 +1153,8 @@ non si ricava dal codice.
   ognuna diversa, un po' storte, alcune cadute; dentro pietre sporgenti negli angoli e dai muri, basamento grezzo, assi del
   soffitto e travi di misure diverse; fascia, porta e tetto della tettoia in pezzi diversi; sassi caduti irregolari. Visti gli
   angoli esterni; il rilievo all'ombra si nota poco e i contorni delle pietre restano a scalini (texture a 128). Da giudicare.
+  Poi: **"si procedi"** (risoluzione doppia e rilievo anche all'ombra) e **"elimina i detriti di legno all'interno, le uniche
+  irregolarità devono essere pezzi di muretto a blocchi che danno texture al muro"** (non rimettere detriti sul pavimento).
+  Fatto: tolti sassi e asse dal pavimento, sulle pareti interne toppe di muretto a blocchi sporgenti; immagini a 256; il rilievo
+  si legge anche all'ombra. Misurato: nessuna differenza di FPS con e senza torre. Visti fuori (pietre bombate, contorni fini);
+  dentro solo al buio. Assi e travi del soffitto restano (scelta mia). Da giudicare.

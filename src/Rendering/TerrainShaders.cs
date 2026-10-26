@@ -1811,7 +1811,7 @@ public static class TerrainShaders
 
         void main()
         {
-            vec3 n = normalize(vNormal);
+            vec3 n = normalize(vNormal), face = n;
             vec3 base = vColor;
             float glow = vEmissive;
             if (vPicture.z > -0.5)
@@ -1830,6 +1830,9 @@ public static class TerrainShaders
             }
             vec3 albedo = mix(base, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - glow));
             vec3 color = litColor(albedo, vWorldPos, n, 0.0);
+            // In the shade the relief still reads: the sky lights from above, so what the bulges
+            // turn up is lighter and what they turn down darker (the ambient alone hardly felt them).
+            if (uRelief > 0.0) color *= clamp(1.0 + 0.9 * (n.y - face.y), 0.7, 1.3);
             // Glowing parts shine with their own colour, brighter at night.
             color = mix(color, base * mix(1.4, 2.2, uNight), glow);
             FragColor = finishColor(color, vWorldPos, 1.0 - 0.8 * glow);
