@@ -1138,3 +1138,8 @@ non si ricava dal codice.
   Poi: **glitch nelle pietre d'angolo** (due serie compenetrate per spigolo: corretto), **dentro bisogna essere quasi in prima
   persona** (fatto: nella stanza la visuale va da sola agli occhi, uscendo torna dietro, come la prima persona scelta) e **il
   tetto della tettoia si attraversava** (ora è solido). Visti in screenshot gli angoli e la stanza dagli occhi. Da giudicare.
+  Correzione: **dentro "non proprio in prima persona ma quasi. Voglio ancora vedere il mio corpo"** (non riproporre la prima
+  persona automatica nelle strutture) e **vicino a un muro, ruotando la visuale, niente glitch né attraversamenti del corpo o
+  della struttura** (regola per ogni telecamera). Fatto (numeri miei): dentro la telecamera si avvicina a circa 1,8 m; ovunque
+  si ferma prima dei muri e, se spinta a meno di 1,4 m dal corpo, sale sopra la testa guardando avanti; si allontana piano.
+  Visto: con le spalle a mezzo metro dal muro non attraversa nulla ma si vede quasi solo il cappuccio. Da giudicare.

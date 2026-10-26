@@ -269,7 +269,9 @@ public sealed partial class Game
     /// </summary>
     private Vector3 ViewLook(Vector3 eye)
     {
-        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) - eye);
+        // (The camera lifted over the head by a wall behind looks ahead of the character, not down at it.)
+        float ahead = LiftAhead * Math.Clamp(_shownLift, 0f, 1f);
+        var look = Vector3.Normalize(_player.VisualPosition + new Vector3(0, 0.55f, 0) + Vector3.Normalize(CameraLook with { Y = 0f }) * ahead - eye);
         if (_aiming > 0f)
         {
             Vector3 flat = Vector3.Normalize(CameraLook with { Y = 0f });
@@ -319,17 +321,97 @@ public sealed partial class Game
     /// <summary>The point of the character the camera behind it aims at (the middle of the screen).</summary>
     private Vector3 CameraTarget => _player.VisualPosition + new Vector3(0f, 0.55f, 0f);
 
+    // In a room (the tower's: Tower.Indoors) the camera comes close behind, the body still in sight
+    // ("non devo entrare proprio in prima persona ma quasi. Voglio ancora vedere il mio corpo",
+    // 26 October 2026; going to the eyes was tried first, the same day).
+    private const float IndoorZoom = 0.5f, IndoorSeconds = 0.6f;
+    private float IndoorEased => _inRoom * _inRoom * (3f - 2f * _inRoom);
+    // Against what stands behind (the same day: "se sono vicino a un muro e ruoto la visuale non
+    // devono esserci glitch o attraversamenti del mio corpo o della struttura"): the camera is a ball
+    // of CameraProbe that stops short of walls (a point stopped at a wall still saw through it, the
+    // near plane past the stone); pushed nearer the target than BodyGap it rises over the head
+    // instead of entering the body (the boom lifted, BoomLift); and it comes in at once but goes back
+    // out, and down, smoothly (_cameraReach, _cameraLift, kept by UpdateCamera), so no jumps.
+    private const float CameraProbe = 0.14f, BodyGap = 1.4f, MostLift = 1.5f, BoomStep = 0.12f;
+    private const float ReachBackRate = 4f, LiftBackRate = 3f;
+    // (Lifted, the boom rises up to MostRise, all but straight up: backed against a tall wall there is no
+    // room behind, only over the head; and the view looks ahead of the character by LiftAhead as the
+    // lift grows, not down at its hood.)
+    private const float MostRise = 1.5f, LiftAhead = 2.5f;
+    private float _shownLift; // the lift of the camera last placed (ViewLook)
+
+    private (Vector3 Way, float Length) Boom()
+    {
+        Vector3 boom = -CameraLook * CameraBack + new Vector3(0f, CameraUp, 0f);
+        float length = boom.Length();
+        return (boom / length, length * float.Lerp(_cameraZoom, IndoorZoom, IndoorEased));
+    }
+
+    // The boom turned up by `lift` (radians), keeping its heading.
+    private static Vector3 Lifted(Vector3 way, float lift)
+    {
+        if (lift <= 0f) return way;
+        float rise = MathF.Min(MathF.Asin(Math.Clamp(way.Y, -1f, 1f)) + lift, MostRise), heading = MathF.Atan2(way.Z, way.X);
+        return new(MathF.Cos(rise) * MathF.Cos(heading), MathF.Sin(rise), MathF.Cos(rise) * MathF.Sin(heading));
+    }
+
+    // How far the boom must be lifted for the camera to stay BodyGap from the target (none if it can).
+    private float BoomLift(Vector3 target, Vector3 way, float length)
+    {
+        float need = MathF.Min(BodyGap, length);
+        if (BoomEnd(target, way, length, out _) >= need - 1e-3f) return 0f;
+        float low = 0f;
+        for (float lift = 0.1f; lift <= MostLift + 1e-3f; lift += 0.1f)
+        {
+            if (BoomEnd(target, Lifted(way, lift), length, out _) < need - 1e-3f) { low = lift; continue; }
+            float high = lift;
+            for (int i = 0; i < 5; i++)
+            {
+                float mid = (low + high) / 2f;
+                if (BoomEnd(target, Lifted(way, mid), length, out _) >= need - 1e-3f) high = mid; else low = mid;
+            }
+            return high;
+        }
+        return MostLift;
+    }
+
+    /// <summary>Once an update: the camera's reach and lift follow what is behind (in at once, back out slowly), and the room's close view.</summary>
+    private void UpdateCamera(float dt, bool indoors)
+    {
+        _inRoom = Math.Clamp(_inRoom + (indoors ? dt : -dt) / IndoorSeconds, 0f, 1f);
+        var (way, length) = Boom();
+        Vector3 target = CameraTarget;
+        float lift = BoomLift(target, way, length);
+        _cameraLift = lift >= _cameraLift ? lift : float.Lerp(_cameraLift, lift, 1f - MathF.Exp(-LiftBackRate * dt));
+        float reach = BoomEnd(target, Lifted(way, MathF.Max(lift, _cameraLift)), length, out _);
+        _cameraReach = reach <= _cameraReach ? reach : float.Lerp(_cameraReach, reach, 1f - MathF.Exp(-ReachBackRate * dt));
+    }
+
     private Vector3 CatCameraEye()
     {
         Vector3 target = CameraTarget;
-        Vector3 wanted = target + (-CameraLook * CameraBack + new Vector3(0f, CameraUp, 0f)) * _cameraZoom;
+        var (way, length) = Boom();
+        // (Lifted and reaching as far as wanted now or as the last updates left it, whichever is
+        // nearer the wall: turning between two updates never takes it through.)
+        float lift = MathF.Max(BoomLift(target, way, length), _cameraLift);
+        _shownLift = lift;
+        BoomEnd(target, Lifted(way, lift), MathF.Min(length, MathF.Max(_cameraReach, 0.05f)), out var eye);
+        return eye;
+    }
+
+    // From the target out along `way` up to `length`: how far the camera goes clear, and where it ends.
+    private float BoomEnd(Vector3 target, Vector3 way, float length, out Vector3 last)
+    {
         // Start a little way out and above: an eye left on the target itself has no direction to
         // look in (the frame came out black with a step right behind the cat).
-        Vector3 last = target - CameraLook * 0.3f + new Vector3(0f, 0.35f, 0f);
-        int samples = (int)MathF.Ceiling(12f * MathF.Max(_cameraZoom, 1f)); // (as close together when far)
+        last = target - CameraLook * 0.3f + new Vector3(0f, 0.35f, 0f);
+        float reached = 0f;
+        int samples = Math.Max(1, (int)MathF.Ceiling(length / BoomStep));
+        var probe = new Vector3(CameraProbe);
         for (int i = 1; i <= samples; i++)
         {
-            Vector3 point = Vector3.Lerp(target, wanted, i / (float)samples);
+            float along = length * i / samples;
+            Vector3 point = target + way * along;
             // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
             float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
             if (clear - point.Y > CameraLift) break;
@@ -338,10 +420,10 @@ public sealed partial class Game
             // thick of the grass), which has no edges to jump at; the stepped ground itself counts
             // only where it still stands higher (a steep bank, blocks).
             point.Y = MathF.Max(point.Y, MathF.Max(clear, _terrainField.SmoothHeight(point.X, point.Z) + GroundSmoothClear));
-            if (_ground.Solid(point)) break;
-            last = point;
+            if (_ground.Blocked(point - probe, point + probe)) break;
+            (last, reached) = (point, along);
         }
-        return last;
+        return reached;
     }
 
     // Ctrl+S: the frame being drawn is saved as a PNG once finished (everything seen, the interface

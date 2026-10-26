@@ -62,6 +62,8 @@ public sealed partial class Game : IDisposable
     // more (TestPersona, 15 October 2026: the pickaxe in the hand did for a while; before, cover,
     // a cavity or looking down at a block).
     private float _firstView; // 0 behind the character, 1 at its eyes
+    private float _inRoom; // 0 out, 1 in a room: the camera close behind (UpdateCamera)
+    private float _cameraReach = 100f, _cameraLift; // how far out the camera may go and how far its boom is lifted, as the last updates left them (CatCameraEye)
     // With something that breaks in the hand, from behind, the view aims past the character (at a
     // point AimAhead in front of it and AimHeight over its feet) instead of at it: the character
     // sits under the middle of the screen, which is free for the cross and what it is on.

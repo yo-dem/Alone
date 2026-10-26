@@ -107,10 +107,7 @@ public sealed partial class Game
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        // (In the tower's room the view goes to the eyes by itself, and back outside: "una volta dentro devo essere
-        // quasi in prima persona perché se no gli interni sono ingestibili", 26 October 2026.)
-        bool indoors = _scene.Tower?.Indoors(_player.Position) ?? false;
-        bool scoping = Scoping, atEyes = (_eyesChosen || scoping || indoors) && !_vitals.Dead;
+        bool scoping = Scoping, atEyes = (_eyesChosen || scoping) && !_vitals.Dead;
         if (scoping && !_wasScoping)
         {
             var toAim = _bowAim - EyesAt;
@@ -224,6 +221,7 @@ public sealed partial class Game
         if (TestPrints && !_testPrintsLaid && IntroOver) { _testPrintsLaid = true; LayTestPrints(); }
         // Prints in the snow: where a foot comes down (its middle, between ankle and toes).
         LeavePrints(-1, _cat, CatFeet, _catHeading, PlayerPrint, catMotion.Length() > 0.3f && _player.OnGround && !_player.Swimming && !_player.Flying && !_vitals.Dead);
+        UpdateCamera(dt, _scene.Tower?.Indoors(_player.Position) ?? false);
         // (Where the view looks: the butterflies come and go only out of it.)
         var viewEye = ThroughEyes ? EyesAt : ViewEye();
         _scene.Creatures.View = (viewEye, ThroughEyes ? _player.LookDirection : ViewLook(viewEye));
