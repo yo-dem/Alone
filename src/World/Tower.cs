@@ -126,6 +126,13 @@ public sealed class Tower
         return body || leanTo || walls;
     }
 
+    /// <summary>Whether <paramref name="feet"/> stand in the room (where the view goes to the eyes: from behind the room is too small to see).</summary>
+    public bool Indoors(Vector3 feet)
+    {
+        var p = Local(feet);
+        return p.X > -Half + Wall - 0.3f && p.X < Half - Wall + 0.3f && p.Z > Wall - 0.35f && p.Z < Depth - Wall + 0.3f && p.Y < FloorTop - 1f;
+    }
+
     /// <summary>Whether a tree at (x, z) would stand too near.</summary>
     public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room;
 
@@ -432,7 +439,7 @@ public sealed class Tower
             into.Add(Box(new(Lx - 0.04f, 0.06f, z - 0.05f), new(Lx + 0.04f, 1.75f, z + 0.05f), Grain with { Tint = 0.85f }, solid: false));
         }
         float roofDx = 2.9f, roofDy = 1.45f;
-        into.Add(Lean(new(-H - roofDx / 2f, 2.3f + roofDy / 2f, 2.5f), new(MathF.Sqrt(roofDx * roofDx + roofDy * roofDy) / 2f, 0.06f, 2.2f), MathF.Atan2(roofDy, roofDx), Planks with { Tint = 0.7f }));
+        into.Add(Lean(new(-H - roofDx / 2f, 2.3f + roofDy / 2f, 2.5f), new(MathF.Sqrt(roofDx * roofDx + roofDy * roofDy) / 2f, 0.06f, 2.2f), MathF.Atan2(roofDy, roofDx), Planks with { Tint = 0.7f }, solid: true)); // (solid: the user walked through it)
     }
 
     // Voussoirs round an arch in the plane of a front at z = `front`: `count` stones `depth` deep, standing out a little.
@@ -471,12 +478,14 @@ public sealed class Tower
         }
     }
 
-    // The corner stones of the front's right and left corners (the faces at x = ±half, z = front),
-    // long on the front and short on the side by turns, from `from` to `to`.
+    // The corner stones of one corner of the front (x = half, z = front), long on the front and
+    // short on the side by turns, from `from` to `to`: each stone wraps the corner, so the four faces
+    // turned give each corner once. (Both corners of every face put two sets of stones of differing
+    // heights in each corner, through each other: the user saw the glitch, 26 October 2026.)
     private static void Quoins(List<Piece> into, float half, float front, float from, float to, int seed)
     {
         const float Out = 0.1f;
-        foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
+        foreach (float s in (ReadOnlySpan<float>)[1f])
         {
             float y = from;
             for (int k = 0; y < to - 0.1f; k++)

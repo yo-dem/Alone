@@ -65,6 +65,20 @@ static partial class Checks
             Require(tower.Toggle(inside, Eye(inside), Vector3.Normalize(tower.DoorMiddle - Eye(inside))), $"seme {seed}: da dentro la porta non si chiude");
             for (int i = 0; i < 60; i++) if (tower.Update(0.02f, out bool changed) && changed) Rebuild();
             Require(tower.DoorShut, $"seme {seed}: la porta non si richiude");
+            // In the room the view goes to the eyes, outside it does not.
+            Require(tower.Indoors(inside) && tower.Indoors(tower.Middle) && !tower.Indoors(before), $"seme {seed}: dentro e fuori la stanza confusi");
+            // The lean-to's roof stops one (the user walked through it), and one still walks under it.
+            var roof = tower.Pieces.Single(p => p.Kind == PieceKind.Leaning && p.Solid);
+            Require(architecture.Inside(roof.A), $"seme {seed}: il tetto della tettoia si attraversa");
+            Near(ground.Height(roof.A.X, roof.A.Z, tower.Middle.Y + 0.5f), tower.Middle.Y + 0.06f, 0.05f, $"seme {seed}: sotto la tettoia non si cammina");
+            // No two corner stones through each other (two sets in each corner made a glitch).
+            var big = tower.Pieces.Where(p => p.Kind == PieceKind.Box && p.Side.Stone is Stone.Boulder or Stone.BoulderWarm && p.A.Y > tower.Middle.Y + 0.25f).ToArray();
+            for (int i = 0; i < big.Length; i++)
+            for (int j = i + 1; j < big.Length; j++)
+            {
+                var (a, b) = (Vector3.Max(big[i].A, big[j].A), Vector3.Min(big[i].B, big[j].B));
+                Require(!(b.X - a.X > 0.02f && b.Y - a.Y > 0.02f && b.Z - a.Z > 0.02f), $"seme {seed}: pietre d'angolo compenetrate a {a}");
+            }
             // Nothing grows in it, and trees keep off.
             Require(tower.Covers(tower.Middle.X, tower.Middle.Z) && tower.Crowds(tower.Middle.X + 6f, tower.Middle.Z), $"seme {seed}: erba o alberi dentro la torre");
         }

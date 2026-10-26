@@ -108,10 +108,19 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
             }
             case PieceKind.Leaning:
             {
+                // In slices along its length, each boxed: a sloping roof is a stair of thin boxes,
+                // not one box filling the room under it.
                 var turn = Turn;
-                var reach = Vector3.Abs(Vector3.TransformNormal(Vector3.UnitX, turn) * B.X) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitY, turn) * B.Y)
+                Vector3 along = Vector3.TransformNormal(Vector3.UnitX, turn);
+                int slices = Math.Clamp((int)MathF.Ceiling(2f * B.X / 0.4f), 1, 16);
+                float part = B.X / slices;
+                var reach = Vector3.Abs(along * part) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitY, turn) * B.Y)
                     + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitZ, turn) * B.Z);
-                into.Add(new Box(A - reach, A + reach));
+                for (int i = 0; i < slices; i++)
+                {
+                    var middle = A + along * (-B.X + (2 * i + 1) * part);
+                    into.Add(new Box(middle - reach, middle + reach));
+                }
                 break;
             }
         }

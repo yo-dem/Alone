@@ -1135,3 +1135,6 @@ non si ricava dal codice.
   ogni avvio). Mancano rispetto alla foto: il leone sullo stemma, gli alberi secchi, i ciuffi di fieno sui cornicioni.
   Visti in screenshot (prima versione specchiata e a mattoni scuri, corretta); la porta aperta vista; aprirla col mouse e
   l'interno solo nelle verifiche. Da giudicare.
+  Poi: **glitch nelle pietre d'angolo** (due serie compenetrate per spigolo: corretto), **dentro bisogna essere quasi in prima
+  persona** (fatto: nella stanza la visuale va da sola agli occhi, uscendo torna dietro, come la prima persona scelta) e **il
+  tetto della tettoia si attraversava** (ora è solido). Visti in screenshot gli angoli e la stanza dagli occhi. Da giudicare.
