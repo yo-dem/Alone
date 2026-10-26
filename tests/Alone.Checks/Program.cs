@@ -53,6 +53,7 @@ var checks = new List<(string Name, Action Run)>
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
     ("clima: le salite rallentano e le discese accelerano; salendo sui monti niente palme, fiori vivaci e maiali (alberi con la chioma, margherite, conigli)", Checks.ClimateOfTheHeights),
     ("torre: vicino alla partenza dal seme, sul terreno spianato, la porta verso la partenza; il destro la apre solo vicino e puntandola, chiusa ferma, aperta si entra e si sta sull'acciottolato", Checks.TowerNearTheStart),
+    ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
 };
 
 int failed = 0;

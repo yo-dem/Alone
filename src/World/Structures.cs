@@ -32,12 +32,13 @@ public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted, 
 /// <item><b>Ridge</b>: a stretch of ruined wall whose top rises and falls, never in steps: from the middle of its foot
 /// <see cref="A"/> it runs <c>B.X</c> along <see cref="Axis"/> (0 +x, 1 +z, 2 −x, 3 −z), <c>B.Z</c> thick, its top <c>B.Y</c>
 /// over its foot where it starts, falling <see cref="R0"/> by its end and wandering about that (<see cref="RidgeTop"/>,
-/// the wander's phase <see cref="R1"/>). (27 October 2026: built of blocks side by side, the joints between them opened.)</item>
+/// the wander's phase <see cref="R1"/>, its size <see cref="Wander"/>: 0 for a straight top, a gable). (27 October 2026: built
+/// of blocks side by side, the joints between them opened.)</item>
 /// </list>
 /// <see cref="Side"/> covers its upright and curved faces, <see cref="Top"/> its level ones. A piece
 /// that is not <see cref="Solid"/> is only seen (ornament a hand's breadth deep).
 /// </summary>
-public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float R0, float R1, int Axis, Surface Side, Surface Top, bool Solid = true)
+public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float R0, float R1, int Axis, Surface Side, Surface Top, bool Solid = true, float Wander = 1f)
 {
     /// <summary>How high over the springing an arch's opening is <paramref name="x"/> from its middle (round, or pointed: <see cref="R1"/> &gt; <see cref="R0"/>).</summary>
     public float ArchTop(float x)
@@ -55,7 +56,7 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
 
     /// <summary>How high a <see cref="PieceKind.Ridge"/>'s top stands over its foot <paramref name="along"/> it.</summary>
     public float RidgeTop(float along) => B.Y - R0 * along / MathF.Max(B.X, 1e-3f)
-        + 0.22f * MathF.Sin(along * 2.1f + R1) + 0.1f * MathF.Sin(along * 5.3f + 2f * R1) + 0.05f * MathF.Sin(along * 11.3f + 3f * R1);
+        + Wander * (0.22f * MathF.Sin(along * 2.1f + R1) + 0.1f * MathF.Sin(along * 5.3f + 2f * R1) + 0.05f * MathF.Sin(along * 11.3f + 3f * R1));
 
     /// <summary>The way a <see cref="PieceKind.Ridge"/> runs (its <see cref="Axis"/>), and the code of a way.</summary>
     public static Vector3 Way(int axis) => (axis % 4) switch { 0 => Vector3.UnitX, 1 => Vector3.UnitZ, 2 => -Vector3.UnitX, _ => -Vector3.UnitZ };

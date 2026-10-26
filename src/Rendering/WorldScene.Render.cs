@@ -152,12 +152,19 @@ public sealed partial class WorldScene
         var atmosphere = DayCycle.Sample();
         float time = (float)frame.Time;
         _lightCount = CollectLights(eye, frame.Light, frame.Lights);
-        if (Tower is not null)
+        foreach (var d in _drawn)
         {
-            float away = Vector3.Distance(eye, Tower.Middle);
-            _towerClose = away < TowerNear || (_towerClose && away < TowerFar);
+            float away = Vector3.Distance(eye, d.Building.Middle);
+            d.Close = away < BuildingNear || (d.Close && away < BuildingFar);
         }
-        var (towerMesh, doorMesh) = _towerClose ? (_towerMesh, _doorMesh) : (_towerFar, _doorFar);
+        void DrawBuildings(Frustum view)
+        {
+            foreach (var d in _drawn)
+            {
+                (d.Close ? d.Near : d.Far).Draw(view);
+                (d.Close ? d.Door : d.DoorFar).Draw(view);
+            }
+        }
         var shadowCenter = frame.ShadowCenter;
         if (On("shadow")) ShadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
         {
@@ -169,9 +176,7 @@ public sealed partial class WorldScene
             BlockRenderer.Draw(new Frustum(ShadowMap.LightViewProjection));
             if (On("tower"))
             {
-                var light = new Frustum(ShadowMap.LightViewProjection);
-                towerMesh?.Draw(light);
-                doorMesh?.Draw(light);
+                DrawBuildings(new Frustum(ShadowMap.LightViewProjection));
             }
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
@@ -280,14 +285,13 @@ public sealed partial class WorldScene
         BlockAtlas.Bind();
         BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         BlockRenderer.Draw(inView);
-        // The tower, with its own pictures (StructureRenderer.Unit) through the same shader.
-        if (On("tower") && _towerMesh is not null)
+        // The buildings, with their own pictures (StructureRenderer.Unit) through the same shader.
+        if (On("tower") && _pictures is not null)
         {
-            _towerMesh.Bind(); // (the pictures are the near one's)
+            _pictures.Bind();
             BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
             BlockShader.Set("uRelief", StructureRenderer.Relief);
-            towerMesh?.Draw(inView);
-            doorMesh?.Draw(inView);
+            DrawBuildings(inView);
             BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
             BlockShader.Set("uRelief", 0f);
         }
@@ -446,12 +450,14 @@ public sealed partial class WorldScene
         shader.Set("uAmbient", atmosphere.Ambient);
         shader.Set("uFlash", new Vector3(0.7f, 0.75f, 1f) * Weather.Lightning * 0.9f); // lightning lights the world (outdoors)
         Indoor.SetUniforms(shader);
-        // The tower's room, where the sky's light hardly reaches (TerrainShaders: sheltered).
-        var room = Tower?.RoomBox ?? default;
+        // The room where the sky's light hardly reaches (TerrainShaders: sheltered).
+        // (One room at a time: the nearest building's.)
+        var near = Buildings.MinBy(b => Vector3.DistanceSquared(eye, (b.RoomBox.Min + b.RoomBox.Max) / 2f));
+        var room = near?.RoomBox ?? default;
         shader.Set("uShelterMin", room.Min);
         shader.Set("uShelterMax", room.Max);
-        shader.Set("uShelterDoor", Tower?.DoorMiddle ?? default);
-        float swing = Tower?.Swing ?? 0f;
+        shader.Set("uShelterDoor", near?.DoorMiddle ?? default);
+        float swing = near?.Swing ?? 0f;
         shader.Set("uShelterOpen", swing * swing * (3f - 2f * swing));
         shader.Set("uUnderwater", eye.Y < TerrainField.WaterLevel ? 1f : 0f);
         shader.Set("uWaterLevel", TerrainField.WaterLevel);

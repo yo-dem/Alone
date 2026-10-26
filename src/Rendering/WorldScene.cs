@@ -92,13 +92,25 @@ public sealed partial class WorldScene : IDisposable
     public Walkers Walkers { get; private set; } = null!;
     public AncientWorld Antiquities { get; private set; } = null!;
     public Structures Architecture { get; } = new();
-    /// <summary>The ruined tower near the start (none if no place near it will do), its mesh and its door's.</summary>
+    /// <summary>"La Torre", the ruined tower near the start (none if no place near it will do).</summary>
     public Tower? Tower { get; private set; }
-    private StructureRenderer? _towerMesh, _doorMesh, _towerFar, _doorFar;
-    // The tower near (rounded and bent) or far (plain blocks bent by the same field), by the camera's
-    // distance from it: near under TowerNear metres, far past TowerFar (between, as it was).
-    private bool _towerClose = true;
-    private const float TowerNear = 38f, TowerFar = 42f;
+    /// <summary>"La Casa", beside the tower (none without a tower, or a place by it).</summary>
+    public House? House { get; private set; }
+    /// <summary>All the buildings, the tower first.</summary>
+    public IReadOnlyList<Building> Buildings { get; private set; } = [];
+    // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
+    // camera's distance from it: near under BuildingNear metres, far past BuildingFar (between, as it was).
+    private sealed class Drawn(Building building, StructureRenderer near, StructureRenderer door, StructureRenderer far, StructureRenderer doorFar)
+    {
+        public readonly Building Building = building;
+        public readonly StructureRenderer Near = near, Door = door, Far = far, DoorFar = doorFar;
+        public bool Close = true;
+        public void PlaceDoor() { Door.Place(Building.DoorTurn); DoorFar.Place(Building.DoorTurn); }
+        public void Dispose() { Near.Dispose(); Door.Dispose(); Far.Dispose(); DoorFar.Dispose(); }
+    }
+    private readonly List<Drawn> _drawn = [];
+    private StructureRenderer? _pictures; // (holds the buildings' stone pictures)
+    private const float BuildingNear = 38f, BuildingFar = 42f;
     /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
         ? [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)] : [(Pigs, PigModel), (Rabbits, RabbitModel)];
@@ -162,10 +174,13 @@ public sealed partial class WorldScene : IDisposable
         TerrainField.Antiquities = Antiquities;
         Footpaths = new Footpaths(Path, Antiquities);
         TrailMap = new TrailMap(_gl, Path, Antiquities);
-        // The tower, on ground levelled for it (before anything is built on the terrain's shape).
-        Tower = World.Tower.Place(TerrainField, Spawn, (x, z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z), seed);
-        TerrainField.SetSites(Tower is { } tower ? [tower.Site] : []);
-        if (Tower is not null) Console.WriteLine($"Torre a {Tower.Middle.X:0.0}, {Tower.Middle.Z:0.0} (quota {Tower.Middle.Y:0.0}), porta girata di {Tower.Quarter} quarti");
+        // The tower, and the house by it, on ground levelled for them (before anything is built on the terrain's shape).
+        bool Taken(float x, float z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z);
+        Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
+        House = Tower is null ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
+        Buildings = new Building?[] { Tower, House }.OfType<Building>().ToArray();
+        TerrainField.SetSites(Buildings.Select(b => b.Site));
+        foreach (var b in Buildings) Console.WriteLine($"{(b is Tower ? "Torre" : "Casa")} a {b.Middle.X:0.0}, {b.Middle.Z:0.0} (quota {b.Middle.Y:0.0}), porta girata di {b.Quarter} quarti");
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
@@ -176,19 +191,21 @@ public sealed partial class WorldScene : IDisposable
         GroundMap = new GroundMap(_gl, TerrainShaders.GroundMapFragment);
         BlockRenderer = new BlockRenderer(_gl);
         Cubes = new CubeRenderer(_gl);
-        if (Tower is not null)
+        _pictures = new StructureRenderer(_gl);
+        foreach (var b in Buildings)
         {
             // (The walls' feet in the levelled ground are left out.)
-            float ground = Tower.Middle.Y - 0.25f;
-            _towerMesh = new StructureRenderer(_gl);
-            _towerMesh.Build(Tower.Pieces, StructureRenderer.Finish.Weathered, ground);
-            _doorMesh = new StructureRenderer(_gl, pictures: false);
-            _doorMesh.Build(Tower.DoorPieces, StructureRenderer.Finish.Weathered, ground);
-            _towerFar = new StructureRenderer(_gl, pictures: false);
-            _towerFar.Build(Tower.Pieces, StructureRenderer.Finish.WeatheredFar, ground);
-            _doorFar = new StructureRenderer(_gl, pictures: false);
-            _doorFar.Build(Tower.DoorPieces, StructureRenderer.Finish.WeatheredFar, ground);
-            Console.WriteLine($"Torre: {_towerMesh.Triangles} triangoli, porta {_doorMesh.Triangles}; da lontano {_towerFar.Triangles} e {_doorFar.Triangles}");
+            float ground = b.Middle.Y - 0.25f;
+            StructureRenderer Mesh(IEnumerable<Piece> pieces, StructureRenderer.Finish finish)
+            {
+                var mesh = new StructureRenderer(_gl, pictures: false);
+                mesh.Build(pieces, finish, ground);
+                return mesh;
+            }
+            var drawn = new Drawn(b, Mesh(b.Pieces, StructureRenderer.Finish.Weathered), Mesh(b.DoorPieces, StructureRenderer.Finish.Weathered),
+                Mesh(b.Pieces, StructureRenderer.Finish.WeatheredFar), Mesh(b.DoorPieces, StructureRenderer.Finish.WeatheredFar));
+            _drawn.Add(drawn);
+            Console.WriteLine($"{(b is Tower ? "Torre" : "Casa")}: {drawn.Near.Triangles} triangoli, porta {drawn.Door.Triangles}; da lontano {drawn.Far.Triangles} e {drawn.DoorFar.Triangles}");
         }
         BuildState();
     }
@@ -202,13 +219,9 @@ public sealed partial class WorldScene : IDisposable
         Debris = new Debris();
         Fruits = new Fruits();
         Dropped = new Dropped();
-        Tower?.Reset();
-        if (Environment.GetEnvironmentVariable("ALONE_DOOR") == "open") Tower?.OpenAtOnce();
-        if (Tower is not null)
-        {
-            _doorMesh?.Place(Tower.DoorTurn);
-            _doorFar?.Place(Tower.DoorTurn);
-        }
+        bool open = Environment.GetEnvironmentVariable("ALONE_DOOR") == "open";
+        foreach (var b in Buildings) { b.Reset(); if (open) b.OpenAtOnce(); }
+        foreach (var d in _drawn) d.PlaceDoor();
         BuildArchitecture();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         Creatures = new Creatures(TerrainField);
@@ -230,7 +243,7 @@ public sealed partial class WorldScene : IDisposable
         Grass.HeightScale = (x, z) => Footpaths.Verge(x, z);
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
-        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || Tower?.Crowds(x, z) == true;
+        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || Buildings.Any(b => b.Crowds(x, z));
         Creatures.Indoors = Blocks.Indoors;
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
@@ -242,23 +255,29 @@ public sealed partial class WorldScene : IDisposable
         _ripplersAt = double.NegativeInfinity;
     }
 
-    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || Tower?.Covers(x, z) == true;
+    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || Buildings.Any(b => b.Covers(x, z));
 
-    // What one walks into and stands on: the tower, its door while shut.
+    // What one walks into and stands on: the buildings, their doors while shut.
     private void BuildArchitecture()
     {
         Architecture.Clear();
-        if (Tower is null) return;
-        Architecture.Add(Tower.Pieces);
-        if (Tower.DoorShut) Architecture.Add([Tower.DoorBlock]);
+        foreach (var b in Buildings)
+        {
+            Architecture.Add(b.Pieces);
+            if (b.DoorShut) Architecture.Add([b.DoorBlock]);
+        }
     }
 
-    /// <summary>The tower's door swings (the right button sets it going: <see cref="World.Tower.Toggle"/>).</summary>
-    public void UpdateTower(float dt)
+    /// <summary>The buildings' doors swing (the right button sets them going: <see cref="Building.Toggle"/>).</summary>
+    public void UpdateBuildings(float dt)
     {
-        if (Tower is null || !Tower.Update(dt, out bool shutChanged)) return;
-        _doorMesh?.Place(Tower.DoorTurn);
-        _doorFar?.Place(Tower.DoorTurn);
+        bool shutChanged = false;
+        foreach (var d in _drawn)
+        {
+            if (!d.Building.Update(dt, out bool changed)) continue;
+            d.PlaceDoor();
+            shutChanged |= changed;
+        }
         if (shutChanged) BuildArchitecture();
     }
 
@@ -347,11 +366,10 @@ public sealed partial class WorldScene : IDisposable
         Cubes?.Dispose();
         TrailMap?.Dispose();
         Stones?.Dispose();
-        _towerMesh?.Dispose();
-        _doorMesh?.Dispose();
-        _towerFar?.Dispose();
-        _doorFar?.Dispose();
-        (_towerMesh, _doorMesh, _towerFar, _doorFar) = (null, null, null, null);
+        foreach (var d in _drawn) d.Dispose();
+        _drawn.Clear();
+        _pictures?.Dispose();
+        _pictures = null;
     }
 
     // GL resources: the host disposes the scene while the context is still current.

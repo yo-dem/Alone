@@ -3,144 +3,40 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// A ruined watchtower near the start (26 October 2026, after the user's photograph of a painted
-/// model, "The Bastion Tower": "una torre che abbia l'aspetto di questa, nella forma e nel colore",
-/// and for now only the ground floor to walk in). A square tower of rubble with big corner stones;
-/// a pointed doorway framed by voussoirs under a shield, the door of planks and iron straps; a
-/// timber band at the first floor, a pointed window barred with iron above; a timber hoarding on
+/// "La Torre": a ruined watchtower near the start (26 October 2026, after the user's photograph of
+/// a painted model, "The Bastion Tower": "una torre che abbia l'aspetto di questa, nella forma e nel
+/// colore", and for now only the ground floor to walk in). A square tower of rubble with big corner
+/// stones; a pointed doorway framed by voussoirs under a shield, the door of planks and iron straps;
+/// a timber band at the first floor, a pointed window barred with iron above; a timber hoarding on
 /// struts round the top, a balcony out to one side, a broken parapet with a stone pillar and split
 /// posts; a ruined wall to the right and a lean-to on posts to the left. One room inside, cobbled,
-/// lit by two slits, ceiled with boards on beams. Built from <see cref="Piece"/>s in the tower's own
-/// frame (x across the front, z inward from it, y up from the levelled ground; the door looks to −z)
-/// then turned by quarter turns so the door faces the start, and set on a levelled
-/// <see cref="Site"/>. The door (the right button near it, aimed at it: <see cref="Toggle"/>)
-/// swings in on its hinges; shut, it stands in the doorway (<see cref="DoorShut"/>). Pure rules:
-/// nothing here is drawn or saved (the door is shut at every start).
+/// lit by two slits, ceiled with boards on beams. Turned so the door faces the start (see
+/// <see cref="Building"/> for the frame, the door and the room).
 /// </summary>
-public sealed class Tower
+public sealed class Tower : Building
 {
     public const float Half = 3.4f, Depth = 6.8f, Wall = 0.9f; // the body's half width, depth, walls' thickness
     public const float FloorTop = 5.4f, Top = 11.6f; // the ground floor's ceiling, the hoarding's floor
     public const float DoorHalf = 0.7f, DoorSpring = 1.6f, DoorBow = 1.1f; // the doorway's half width, where its arch springs, its arcs' radius
-    public const float SwingSeconds = 0.8f, OpenAngle = 1.65f; // how long the door takes, how far it swings in (rad)
-    public const float Reach = 2.6f, AimSlack = 1.1f; // the right button opens it from this near, aimed this close to its middle
-    public const float Room = 10f; // trees keep this far from the middle
+    private const float Clear = 10f; // trees keep this far from the middle
 
-    private static readonly Surface RubbleFace = new(Stone.Rubble, 1f, 3.6f), MossTop = new(Stone.Moss, 1f, 2f);
-    private static readonly Surface Planks = new(Stone.Planks, 1f, 2f), Grain = new(Stone.Grain, 1f, 1f), Timber = new(Stone.Timber, 1f, 2f);
-    private static readonly Surface Iron = new(Stone.Iron, 1f, 0.8f), Pewter = new(Stone.Pewter, 1f, 0.6f), Cobbles = new(Stone.Cobbles, 1f, 2.4f);
-    // (The dark joint round each big stone, behind it: without it the corner stones read as slabs of concrete.)
-    private static readonly Surface Mortar = new(Stone.Rubble, 0.35f, 3.6f);
-
-    /// <summary>The ground levelled under it.</summary>
-    public TerrainField.FlatSite Site { get; }
-    /// <summary>The middle of the body, on the ground.</summary>
-    public Vector3 Middle { get; }
-    /// <summary>The quarter turns from the tower's frame to the world's.</summary>
-    public int Quarter { get; }
-    /// <summary>Everything but the door, in the world.</summary>
-    public IReadOnlyList<Piece> Pieces { get; }
-    /// <summary>The door shut, in the world (only seen: <see cref="DoorBlock"/> stands for it).</summary>
-    public IReadOnlyList<Piece> DoorPieces { get; }
-    /// <summary>What stops one in the doorway while the door is shut.</summary>
-    public Piece DoorBlock { get; }
-    /// <summary>The upright the door turns on, and the door's middle, in the world.</summary>
-    public Vector3 Hinge { get; }
-    public Vector3 DoorMiddle { get; }
-    /// <summary>The room as a world box for the light (the shaders' shelter): its walls' inner faces 0.3 m inside it, the door's outer face just out of it.</summary>
-    public (Vector3 Min, Vector3 Max) RoomBox { get; }
-
-    /// <summary>Whether the door is wanted open (it gets there over <see cref="SwingSeconds"/>).</summary>
-    public bool Open { get; private set; }
-    /// <summary>How far the door has swung: 0 shut, 1 open.</summary>
-    public float Swing { get; private set; }
-    /// <summary>Whether the door is shut, standing in the doorway.</summary>
-    public bool DoorShut => !Open && Swing <= 0f;
-    /// <summary>The door turned on its hinges as far as it has swung (in to the room).</summary>
-    public Matrix4x4 DoorTurn
+    private Tower(Vector3 origin, int quarter, float level, Vector2 middle) : base(origin, quarter, level, middle, 9f, 18f, Clear)
     {
-        get
-        {
-            float t = Swing * Swing * (3f - 2f * Swing);
-            // (Mirrored, the boards lie toward −x of the hinge: a turn this way takes them inward.)
-            return Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle * t) * Matrix4x4.CreateTranslation(Hinge);
-        }
-    }
-
-    private readonly Vector3 _origin;
-    private readonly Matrix4x4 _turn, _back;
-
-    private Tower(Vector3 origin, int quarter, float level, Vector2 middle)
-    {
-        (_origin, Quarter) = (origin, quarter);
-        _turn = Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f);
-        _back = Matrix4x4.CreateRotationY(-quarter * MathF.PI / 2f);
-        Middle = new Vector3(middle.X, level, middle.Y);
-        Site = new TerrainField.FlatSite(middle.X, middle.Y, 9f, 18f, level);
         var pieces = new List<Piece>();
         Build(pieces);
-        Pieces = pieces.Select(InWorld).ToArray();
         var door = new List<Piece>();
-        DoorBlock = InWorld(Door(door));
-        DoorPieces = door.Select(InWorld).ToArray();
-        Hinge = Point(new Vector3(-DoorHalf + 0.08f, 0f, 0.79f));
-        DoorMiddle = Point(new Vector3(0f, 1.3f, 0.79f));
-        Vector3 a = Point(new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f)), b = Point(new Vector3(Half - Wall + 0.3f, FloorTop, Depth - Wall + 0.3f));
-        RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
+        var block = Door(door);
+        Assemble(pieces, door, block, new Vector3(-DoorHalf + 0.08f, 0f, 0.79f), new Vector3(0f, 1.3f, 0.79f),
+            new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f), new Vector3(Half - Wall + 0.3f, FloorTop + 0.3f, Depth - Wall + 0.3f)); // (above the ceiling: between its boards what is over them showed lit)
     }
 
-    /// <summary>The door shut again, as at a new game.</summary>
-    public void Reset() => (Open, Swing, _wasShut) = (false, 0f, true);
-
-    /// <summary>The door open at once (a test view: ALONE_DOOR=open).</summary>
-    public void OpenAtOnce() => (Open, Swing, _wasShut) = (true, 1f, false);
-
-    /// <summary>
-    /// The right button pressed: if one stands within <see cref="Reach"/> of the door and the view
-    /// (from <paramref name="eye"/> along <paramref name="look"/>) passes near its middle, the door
-    /// opens, or shuts. Whether it did.
-    /// </summary>
-    public bool Toggle(Vector3 feet, Vector3 eye, Vector3 look)
+    protected override bool Covers(Vector3 p)
     {
-        if (new Vector2(feet.X - DoorMiddle.X, feet.Z - DoorMiddle.Z).Length() > Reach) return false;
-        float along = Vector3.Dot(DoorMiddle - eye, look);
-        if (along <= 0f || Vector3.Distance(eye + look * along, DoorMiddle) > AimSlack) return false;
-        Open = !Open;
-        return true;
-    }
-
-    /// <summary>The door swings toward where it is wanted. Whether it moved, and whether it just stopped or started standing in the doorway.</summary>
-    public bool Update(float dt, out bool shutChanged)
-    {
-        float before = Swing;
-        Swing = Math.Clamp(Swing + (Open ? dt : -dt) / SwingSeconds, 0f, 1f);
-        shutChanged = _wasShut != DoorShut;
-        _wasShut = DoorShut;
-        return Swing != before || shutChanged;
-    }
-    private bool _wasShut = true; // (as the last Update left it)
-
-    /// <summary>Whether (x, z) is under the tower or what stands by it (no grass, flowers or stones there).</summary>
-    public bool Covers(float x, float z)
-    {
-        var p = Local(new Vector3(x, 0f, z));
         bool body = p.X > -Half - 0.4f && p.X < Half + 0.4f && p.Z > -0.4f && p.Z < Depth + 0.4f;
         bool leanTo = p.X > -Half - 3.0f && p.X < -Half && p.Z > 0.4f && p.Z < 4.6f;
         bool walls = p.X > Half && p.X < Half + 5.2f && p.Z > 0.1f && p.Z < 1.6f || p.X > -Half - 3.8f && p.X < -Half && p.Z > Depth - 1.3f && p.Z < Depth + 0.2f;
         return body || leanTo || walls;
     }
-
-    /// <summary>Whether <paramref name="feet"/> stand in the room (where the view goes to the eyes: from behind the room is too small to see).</summary>
-    public bool Indoors(Vector3 feet)
-    {
-        var p = Local(feet);
-        return p.X > -Half + Wall - 0.3f && p.X < Half - Wall + 0.3f && p.Z > Wall - 0.35f && p.Z < Depth - Wall + 0.3f && p.Y < FloorTop - 1f;
-    }
-
-    /// <summary>Whether a tree at (x, z) would stand too near.</summary>
-    public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room;
-
-    // ---- Where it stands ----------------------------------------------------------------------
 
     /// <summary>
     /// Where the tower stands in the world of <paramref name="seed"/>: some 24 to 40 m from the start,
@@ -155,117 +51,15 @@ public sealed class Tower
         {
             float a = first + i * MathF.Tau / 16f;
             var at = start + new Vector2(MathF.Cos(a), MathF.Sin(a)) * distance;
-            if (Level(terrain, at, taken) is not { } level) continue;
-            // The door (−z of the tower's frame) toward the start: the quarter turn nearest.
-            var toStart = Vector2.Normalize(start - at);
-            int quarter = 0;
-            float best = float.MinValue;
-            for (int q = 0; q < 4; q++)
-            {
-                var front = Vector3.Transform(-Vector3.UnitZ, Matrix4x4.CreateRotationY(q * MathF.PI / 2f));
-                float d = front.X * toStart.X + front.Z * toStart.Y;
-                if (d > best) (best, quarter) = (d, q);
-            }
-            var middle = Vector3.Transform(new Vector3(0f, 0f, Depth / 2f), Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f));
-            return new Tower(new Vector3(at.X - middle.X, level, at.Y - middle.Z), quarter, level, at);
+            if (Level(terrain, at, taken, Clear, 4f) is not { } level) continue;
+            int quarter = QuarterToward(at, start);
+            return new Tower(OriginFor(at, level, quarter, new Vector3(0f, 0f, Depth / 2f)), quarter, level, at);
         }
         return null;
     }
 
-    // The level for a tower at `at`: the ground's mean over its room, if it is all dry, free and
-    // gentle enough (no more than 4 m between highest and lowest).
-    private static float? Level(TerrainField terrain, Vector2 at, Func<float, float, bool> taken)
-    {
-        float low = float.MaxValue, high = float.MinValue, sum = 0f;
-        int count = 0;
-        for (float z = -Room; z <= Room; z += 1f)
-        for (float x = -Room; x <= Room; x += 1f)
-        {
-            if (x * x + z * z > Room * Room) continue;
-            float px = at.X + x, pz = at.Y + z, h = terrain.Height(px, pz);
-            if (h < TerrainField.WaterLevel + 1.5f || taken(px, pz)) return null;
-            (low, high, sum, count) = (MathF.Min(low, h), MathF.Max(high, h), sum + h, count + 1);
-        }
-        return high - low > 4f ? null : sum / count;
-    }
-
-    private static float Hash(int x, int y, int seed)
-    {
-        unchecked
-        {
-            uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1274126177);
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
-        }
-    }
-
-    // ---- From the tower's frame to the world --------------------------------------------------
-
-    // (The frame is drawn as the builder sees the tower from in front of it, the balcony on the right:
-    // facing +z that right is −x, so the frame is mirrored across x on the way to the world; the first
-    // screenshot had the balcony on the left of the photograph's.)
-    private Vector3 Point(Vector3 p) => _origin + Vector3.Transform(p with { X = -p.X }, _turn);
-    private Vector3 Local(Vector3 p) => Vector3.Transform(p - _origin, _back) is var q ? q with { X = -q.X } : default;
-
-    private Piece InWorld(Piece p)
-    {
-        if (p.Kind is PieceKind.Tilted) p = p with { R0 = -p.R0 };
-        if (p.Kind is PieceKind.Leaning) p = p with { R0 = -p.R0, R1 = -p.R1 };
-        if (p.Kind is PieceKind.Ridge) p = p with { Axis = Piece.WayOf(Piece.Way(p.Axis) * new Vector3(-1f, 1f, 1f)) };
-        if (p.Kind != PieceKind.Box) return Turned(p, Quarter) with { A = Point(p.A) };
-        Vector3 a = Point(p.A), b = Point(p.B);
-        return p with { A = Vector3.Min(a, b), B = Vector3.Max(a, b) };
-    }
-
-    // A piece turned by quarter turns about the upright (its place is set by the caller).
-    private static Piece Turned(Piece p, int quarter) => p.Kind switch
-    {
-        PieceKind.Box => p,
-        PieceKind.Tilted or PieceKind.Leaning => p with { R0 = p.R0 + quarter * MathF.PI / 2f },
-        PieceKind.ArchWall or PieceKind.RoundWall or PieceKind.Ring or PieceKind.HalfRing => p with { Axis = quarter % 2 == 1 ? 2 - p.Axis : p.Axis },
-        PieceKind.Ridge => p with { Axis = Piece.WayOf(Vector3.TransformNormal(Piece.Way(p.Axis), Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f))) },
-        _ => p,
-    };
-
     // A piece of the front face turned to another face: about the body's middle, by quarter turns.
-    private static Piece Face(Piece p, int side)
-    {
-        if (side == 0) return p;
-        var pivot = new Vector3(0f, 0f, Depth / 2f);
-        var turn = Matrix4x4.CreateRotationY(side * MathF.PI / 2f);
-        Vector3 Move(Vector3 v) => pivot + Vector3.Transform(v - pivot, turn);
-        if (p.Kind == PieceKind.Box)
-        {
-            Vector3 a = Move(p.A), b = Move(p.B);
-            return p with { A = Vector3.Min(a, b), B = Vector3.Max(a, b) };
-        }
-        return Turned(p, side) with { A = Move(p.A) };
-    }
-
-    // ---- What it is made of (in its own frame) ------------------------------------------------
-
-    private static Piece Box(Vector3 min, Vector3 max, Surface side, Surface? top = null, bool solid = true) =>
-        new(PieceKind.Box, min, max, 0f, 0f, 1, side, top ?? side, solid);
-
-    // A block leaning in the front's plane by `lean` (about z), then turned `face` about the upright.
-    private static Piece Lean(Vector3 middle, Vector3 half, float lean, Surface s, float face = 0f, bool solid = false) =>
-        new(PieceKind.Leaning, middle, half, face, lean, 1, s, s, solid);
-
-    private static Piece Tilt(Vector3 middle, Vector3 half, float turn, float tip, Surface s, bool solid = false) =>
-        new(PieceKind.Tilted, middle, half, turn, tip, 1, s, s, solid);
-
-    private static Surface Rock(int i, int j, float darker = 1f) =>
-        new(Hash(i, j, 311) < 0.3f ? Stone.BoulderWarm : Stone.Boulder, (0.86f + 0.24f * Hash(i, j, 312)) * darker, 1.8f);
-
-    // A fallen stone: a block and two smaller ones through it at other angles, so it reads as a rough
-    // lump, not a cube (one block each looked like concrete blocks: 26 October 2026); a shade darker.
-    private static void Chunk(List<Piece> into, Vector3 middle, Vector3 half, float turn, float tip, Surface s)
-    {
-        s = s with { Tint = s.Tint * 0.82f };
-        into.Add(Tilt(middle, half * new Vector3(0.9f, 0.85f, 0.9f), turn, tip, s));
-        into.Add(Tilt(middle + new Vector3(0.25f * half.X, 0.1f * half.Y, -0.2f * half.Z), half * new Vector3(0.75f, 0.95f, 0.7f), turn + 0.65f, tip - 0.35f, s with { Tint = s.Tint * 0.95f }));
-        into.Add(Tilt(middle + new Vector3(-0.3f * half.X, -0.05f * half.Y, 0.25f * half.Z), half * new Vector3(0.6f, 0.75f, 0.8f), turn - 0.5f, tip + 0.45f, s with { Tint = s.Tint * 1.05f }));
-    }
+    private static Piece Face(Piece p, int side) => TurnedAbout(p, side, new Vector3(0f, 0f, Depth / 2f));
 
     private static void Build(List<Piece> into)
     {
@@ -607,35 +401,6 @@ public sealed class Tower
                 into.Add(Box(new(MathF.Min(edge, joint), y - 0.005f, front - 0.045f), new(MathF.Max(edge, joint), y + h, front + 0.1f), Mortar, solid: false));
                 y += h;
             }
-        }
-    }
-
-    // The corner stones of one corner of the front (x = half, z = front), long on the front and
-    // short on the side by turns, from `from` to `to`: each stone wraps the corner, so the four faces
-    // turned give each corner once. (Both corners of every face put two sets of stones of differing
-    // heights in each corner, through each other: the user saw the glitch, 26 October 2026.)
-    // (Later the same day, "la simmetria degli angoli è totale e stona con... una rovina": each stone
-    // its own length, standing out its own amount, a little askew; some gone, more of them higher up.)
-    private static void Quoins(List<Piece> into, float half, float front, float from, float to, int seed)
-    {
-        float y = from;
-        for (int k = 0; y < to - 0.1f; k++)
-        {
-            float Rand(int salt) => Hash(k, seed + 1, 371 + salt);
-            float h = MathF.Min(0.4f + 0.22f * Rand(0), to - y);
-            bool longFront = k % 2 == 0;
-            float longer = 0.7f + 0.3f * Rand(1), shorter = 0.36f + 0.2f * Rand(2);
-            float along = longFront ? longer : shorter, deep = longFront ? shorter : longer;
-            float outFront = 0.04f + 0.09f * Rand(3), outSide = 0.04f + 0.09f * Rand(4);
-            // (Fallen: the rubble of the corner shows.)
-            if (Rand(5) < 0.06f + 0.18f * (y - from) / MathF.Max(1f, to - from)) { y += h; continue; }
-            float x0 = half + outSide, x1 = half - along, z0 = front - outFront, z1 = front + deep;
-            var middle = new Vector3((x0 + x1) / 2f, y + (h - 0.035f) / 2f, (z0 + z1) / 2f);
-            var size = new Vector3((x0 - x1) / 2f, (h - 0.035f) / 2f, (z1 - z0) / 2f);
-            into.Add(Lean(middle, size, 0.07f * (Rand(6) - 0.5f), Rock(k, seed * 7 + 1), 0.07f * (Rand(7) - 0.5f)));
-            float back = x0 - 0.035f, end = x1 - 0.035f;
-            into.Add(Box(new(end, y - 0.005f, z0 + 0.035f), new(back, y + h, z1 + 0.035f), Mortar, solid: false));
-            y += h;
         }
     }
 

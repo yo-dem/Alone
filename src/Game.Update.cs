@@ -166,7 +166,7 @@ public sealed partial class Game
         _scene.UpdateWeather(dt, _player.Position);
 
         _seaFloor.Update(_player.Eye);
-        _scene.UpdateTower(dt);
+        _scene.UpdateBuildings(dt);
         // (The right button that opened or shut the door is the door's until it is let go.)
         if (_rightForDoor && !_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right))) _rightForDoor = false;
         _treeField.Update(_player.Position);
@@ -221,7 +221,7 @@ public sealed partial class Game
         if (TestPrints && !_testPrintsLaid && IntroOver) { _testPrintsLaid = true; LayTestPrints(); }
         // Prints in the snow: where a foot comes down (its middle, between ankle and toes).
         LeavePrints(-1, _cat, CatFeet, _catHeading, PlayerPrint, catMotion.Length() > 0.3f && _player.OnGround && !_player.Swimming && !_player.Flying && !_vitals.Dead);
-        UpdateCamera(dt, _scene.Tower?.Indoors(_player.Position) ?? false);
+        UpdateCamera(dt, _scene.Buildings.Any(b => b.Indoors(_player.Position)));
         // (Where the view looks: the butterflies come and go only out of it.)
         var viewEye = ThroughEyes ? EyesAt : ViewEye();
         _scene.Creatures.View = (viewEye, ThroughEyes ? _player.LookDirection : ViewLook(viewEye));

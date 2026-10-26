@@ -1168,3 +1168,11 @@ non si ricava dal codice.
   un villaggio medievale; piano accettato: prima alleggerire la torre e fare la versione da lontano (**"vai coi punti 1 e 2"**),
   poi La Casa, il villaggio solo dopo. Fatto: torre vicina da 181 a 95 mila triangoli, da lontano 13 mila oltre i 40 m,
   stesso aspetto (visti vicino e a 36/46 m). Corretta alla cieca una fessura sottile fra tratti del muro diroccato. Da giudicare.
+  27 ottobre 2026: **"vedo ancora quelle righe"** (fessure fra i tratti del muro diroccato), **10 avvii concessi per questa
+  sessione**, **smussare tutti gli angoli a 90° e gli spigolini**, **poi passare alla Casa**. Fatto: muri diroccati e parapetto
+  ognuno un pezzo unico dalla cima ondulata (niente fessure: viste sparire), bordi delle aperture smussati. **"La Casa"**
+  (disegno mio, da giudicare): pianterreno di pietra grigia con pietre d'angolo, porta rettangolare sotto un architrave di legno
+  (si apre col destro come quella della torre), finestrella con un'anta storta; primo piano a graticcio sporgente sul davanti,
+  pannelli grigio calce, finestre con ante; tetto ripido di assi a corsi con un buco, timpani di assi, camino di pietra; dentro
+  stanza buia con focolare. A 15-21 m dalla torre, alla sua stessa quota, porta verso la torre (nel mondo di prova a
+  -756.8, -301.8). Viste in screenshot facciata, tre quarti e interno. Codice comune alle costruzioni (`Building`) per le prossime.
