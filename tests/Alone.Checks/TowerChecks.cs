@@ -79,6 +79,9 @@ static partial class Checks
                 var (a, b) = (Vector3.Max(big[i].A, big[j].A), Vector3.Min(big[i].B, big[j].B));
                 Require(!(b.X - a.X > 0.02f && b.Y - a.Y > 0.02f && b.Z - a.Z > 0.02f), $"seme {seed}: pietre d'angolo compenetrate a {a}");
             }
+            // The light's room holds the room, not the shut door's outer face.
+            bool InRoom(Vector3 p) => p.X > tower.RoomBox.Min.X && p.X < tower.RoomBox.Max.X && p.Y > tower.RoomBox.Min.Y && p.Y < tower.RoomBox.Max.Y && p.Z > tower.RoomBox.Min.Z && p.Z < tower.RoomBox.Max.Z;
+            Require(InRoom(tower.Middle + Vector3.UnitY) && !InRoom(tower.DoorMiddle + ahead * 0.09f), $"seme {seed}: la stanza buia non è la stanza");
             // Nothing grows in it, and trees keep off.
             Require(tower.Covers(tower.Middle.X, tower.Middle.Z) && tower.Crowds(tower.Middle.X + 6f, tower.Middle.Z), $"seme {seed}: erba o alberi dentro la torre");
         }

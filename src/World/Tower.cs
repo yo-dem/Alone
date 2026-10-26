@@ -47,6 +47,8 @@ public sealed class Tower
     /// <summary>The upright the door turns on, and the door's middle, in the world.</summary>
     public Vector3 Hinge { get; }
     public Vector3 DoorMiddle { get; }
+    /// <summary>The room as a world box for the light (the shaders' shelter): its walls' inner faces 0.3 m inside it, the door's outer face just out of it.</summary>
+    public (Vector3 Min, Vector3 Max) RoomBox { get; }
 
     /// <summary>Whether the door is wanted open (it gets there over <see cref="SwingSeconds"/>).</summary>
     public bool Open { get; private set; }
@@ -83,6 +85,8 @@ public sealed class Tower
         DoorPieces = door.Select(InWorld).ToArray();
         Hinge = Point(new Vector3(-DoorHalf + 0.08f, 0f, 0.79f));
         DoorMiddle = Point(new Vector3(0f, 1.3f, 0.79f));
+        Vector3 a = Point(new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f)), b = Point(new Vector3(Half - Wall + 0.3f, FloorTop, Depth - Wall + 0.3f));
+        RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
     }
 
     /// <summary>The door shut again, as at a new game.</summary>

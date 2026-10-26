@@ -1143,3 +1143,7 @@ non si ricava dal codice.
   della struttura** (regola per ogni telecamera). Fatto (numeri miei): dentro la telecamera si avvicina a circa 1,8 m; ovunque
   si ferma prima dei muri e, se spinta a meno di 1,4 m dal corpo, sale sopra la testa guardando avanti; si allontana piano.
   Visto: con le spalle a mezzo metro dal muro non attraversa nulla ma si vede quasi solo il cappuccio. Da giudicare.
+  Poi: **"l'interno delle costruzioni deve essere poco illuminato. Sembra che invece sia solo un ambiente in ombra. Soprattutto
+  la notte"**. Fatto (numeri miei): nella stanza arriva un decimo della luce del cielo, di più vicino alla porta aperta; il
+  sole entra solo dalla porta; la lanterna illumina in pieno anche di giorno. Visti di giorno (penombra, porta chiara) e di
+  notte (quasi buio); con la lanterna in mano non visto. Da giudicare.

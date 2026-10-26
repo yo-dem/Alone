@@ -243,7 +243,31 @@ public static class TerrainShaders
             return mix(sum / 9.0, 1.0, smoothstep(0.8, 1.0, border));
         }
 
-        // Point lights are weaker in daylight, where the sun would drown them out anyway.
+        // A room (the tower's: WorldScene.SetShelter), a world box: inside it the sky's light hardly
+        // reaches ("l'interno delle costruzioni deve essere poco illuminato. Sembra che invece sia solo
+        // un ambiente in ombra. Soprattutto la notte", 26 October 2026), but by the open door; the sun
+        // still comes in where the shadow map lets it (through the doorway), and lanterns count in full.
+        uniform vec3 uShelterMin;
+        uniform vec3 uShelterMax;   // none when it is no bigger than uShelterMin
+        uniform vec3 uShelterDoor;  // the doorway's middle
+        uniform float uShelterOpen; // how far the door is open, 0..1
+        const float ShelterSky = 0.1; // of the sky's light, deep in the room
+        // 0 outside, 1 in the room (its walls' inner faces lie well inside the box, their outer faces out of it).
+        float sheltered(vec3 p)
+        {
+            vec3 inside = min(p - uShelterMin, uShelterMax - p);
+            return smoothstep(0.0, 0.15, min(min(inside.x, inside.y), inside.z));
+        }
+        // How much of the sky's light reaches p.
+        float shelterSky(vec3 p)
+        {
+            float s = sheltered(p);
+            if (s <= 0.0) return 1.0;
+            float spill = uShelterOpen * 0.6 * exp(-distance(p, uShelterDoor) * 0.8);
+            return mix(1.0, ShelterSky + spill, s);
+        }
+
+        // Point lights are weaker in daylight, where the sun would drown them out anyway (not in a room).
         float pointLightScale() { return mix(0.35, 1.0, uNight); }
 
         // Light from lanterns, torches and crystals: smooth falloff to zero at the radius,
@@ -262,7 +286,7 @@ public static class TerrainShaders
                 float facing = max(dot(n, toLight / max(d, 1e-3)) * 0.8 + 0.2, 0.0);
                 sum += uPointColor[i] * falloff * facing;
             }
-            return sum * pointLightScale();
+            return sum * mix(pointLightScale(), 1.0, sheltered(pos));
         }
 
         // Glowing halos in the air around the lights: how close the view ray passes to each one.
@@ -306,7 +330,7 @@ public static class TerrainShaders
             // turned away from the sun stay readable and colourful.
             // By day, warm the sky's fill: the bright blue-violet overhead would cool everything down.
             skyLight = mix(skyLight, dot(skyLight, vec3(0.3, 0.59, 0.11)) * vec3(1.15, 0.95, 0.8), 0.5 * (1.0 - uNight));
-            vec3 ambient = mix(uAmbient + uFlash * (1.0 - indoors(pos)), skyLight, 0.35) * (0.9 + 0.2 * n.y) * 1.25;
+            vec3 ambient = mix(uAmbient + uFlash * (1.0 - indoors(pos)), skyLight, 0.35) * (0.9 + 0.2 * n.y) * 1.25 * shelterSky(pos);
             vec3 direct = uLightColor * diffuse * shadow * cloudShadow(pos);
             return albedo * (ambient + direct + pointLighting(pos, n));
         }

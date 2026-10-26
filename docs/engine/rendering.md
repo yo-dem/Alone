@@ -39,7 +39,7 @@ Each frame the caller's `drawCasters` draws the geometry around the player into 
 
 ## Point lights
 
-`Game.CollectLights` sends the `MaxPointLights` (16) nearest lights (the flowers born of light, crystal and glowstone blocks) as uniform arrays each frame; point lights are dimmed in daylight. Blocks contribute at most six lights within 64 m of the camera, at full strength through 48 m and smoothly faded over the last quarter of the selection radius. When more than six compete, the distance of the first omitted light becomes the fade cutoff, so nearest-light swaps also happen at zero intensity. This camera selection fade does not change the 7 m physical illumination radius around a block. (The collectable objects, small glowing crystals, lanterns and torches, were removed.)
+`Game.CollectLights` sends the `MaxPointLights` (16) nearest lights (the flowers born of light, crystal and glowstone blocks) as uniform arrays each frame; point lights are dimmed in daylight, but not in a sheltered room (the tower's, whose sky light `shelterSky` cuts to a tenth: world.md). Blocks contribute at most six lights within 64 m of the camera, at full strength through 48 m and smoothly faded over the last quarter of the selection radius. When more than six compete, the distance of the first omitted light becomes the fade cutoff, so nearest-light swaps also happen at zero intensity. This camera selection fade does not change the 7 m physical illumination radius around a block. (The collectable objects, small glowing crystals, lanterns and torches, were removed.)
 
 ## Lighting and sky
 

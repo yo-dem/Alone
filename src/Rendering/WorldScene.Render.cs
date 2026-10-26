@@ -438,6 +438,13 @@ public sealed partial class WorldScene
         shader.Set("uAmbient", atmosphere.Ambient);
         shader.Set("uFlash", new Vector3(0.7f, 0.75f, 1f) * Weather.Lightning * 0.9f); // lightning lights the world (outdoors)
         Indoor.SetUniforms(shader);
+        // The tower's room, where the sky's light hardly reaches (TerrainShaders: sheltered).
+        var room = Tower?.RoomBox ?? default;
+        shader.Set("uShelterMin", room.Min);
+        shader.Set("uShelterMax", room.Max);
+        shader.Set("uShelterDoor", Tower?.DoorMiddle ?? default);
+        float swing = Tower?.Swing ?? 0f;
+        shader.Set("uShelterOpen", swing * swing * (3f - 2f * swing));
         shader.Set("uUnderwater", eye.Y < TerrainField.WaterLevel ? 1f : 0f);
         shader.Set("uWaterLevel", TerrainField.WaterLevel);
         // The sea floor (the water and the lotus read it).
