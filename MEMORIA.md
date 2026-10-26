@@ -1123,3 +1123,15 @@ non si ricava dal codice.
   progressivo fino a confondersi col terreno (perdita graduale della distinguibilità); al massimo tre
   sentieri per crocevia, niente stelle; solo su erba o alberi; il sentiero iniziale si collega alla rete
   o sfuma, senza radura in fondo. Non riproporre l'instradamento su griglia come rimedio.
+- 26 ottobre 2026: **una torre come quella della sua foto** (miniatura dipinta "The Bastion Tower"), "nella forma e nel
+  colore", con **una porta che si apre col tasto destro avvicinandosi**; mi ha chiesto prima se fosse fattibile (risposta:
+  sì, costruita col codice nello stile del mondo, non scolpita pietra per pietra; la torre del file a pagamento non si può
+  usare). Sue scelte: **per ora solo il pian terreno percorribile**, **"emula bene quei colori"**. Fatto (scelte mie): a
+  26-40 m dalla partenza, porta verso la partenza, terreno spianato; muratura di pietre irregolari grigio-azzurre, grigie,
+  beige, ocra, rosate e lilla con il bordo alto chiaro, muschio a ciuffi; pietre d'angolo e conci chiari con fughe scure;
+  fascia di legno, finestra acuta con sbarre, ballatoio su puntoni, parapetto rotto con pilastro e travi spezzate, balcone a
+  destra, tettoia a sinistra, muro diroccato; dentro una stanza con acciottolato e soffitto di assi. Il destro apre o chiude
+  la porta solo da vicino e guardandola (altrimenti resta visuale libera, parata, mirino); la porta non si salva (chiusa a
+  ogni avvio). Mancano rispetto alla foto: il leone sullo stemma, gli alberi secchi, i ciuffi di fieno sui cornicioni.
+  Visti in screenshot (prima versione specchiata e a mattoni scuri, corretta); la porta aperta vista; aprirla col mouse e
+  l'interno solo nelle verifiche. Da giudicare.

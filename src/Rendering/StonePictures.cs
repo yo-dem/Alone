@@ -12,7 +12,8 @@ namespace Alone.Rendering;
 /// </summary>
 public static class StonePictures
 {
-    public const int Size = 64;
+    public const int Size = 128; // (64 until the tower of 26 October 2026: the pictures before it are drawn on 64 and tile twice)
+    private const int Old = 64;
 
     public static readonly Vector3 Pale = new(0.72f, 0.68f, 0.71f), Joint = new(0.44f, 0.40f, 0.47f);
     public static readonly Vector3 Moss = new(0.22f, 0.40f, 0.36f);
@@ -22,6 +23,8 @@ public static class StonePictures
     /// <summary>One texel (x to the right, y up): its colour and how much it glows.</summary>
     public static (Vector3 Color, float Emissive) Texel(Stone stone, int x, int y)
     {
+        if (stone >= Stone.Rubble) return (TowerTexel(stone, x, y), 0f);
+        (x, y) = (x % Old, y % Old);
         float n = Hash(x, y, (int)stone + 40);
         switch (stone)
         {
@@ -38,12 +41,12 @@ public static class StonePictures
             {
                 // A band of sunk squares within squares between two fillets, cut in relief: the
                 // faces that look up and to the left catch the light.
-                if (y < 5 || y >= Size - 5)
+                if (y < 5 || y >= Old - 5)
                 {
-                    int line = y < 5 ? y : Size - 1 - y;
+                    int line = y < 5 ? y : Old - 1 - y;
                     return (Pale * (line is 1 or 2 ? 0.7f : 1.04f) * (0.94f + 0.1f * n), 0f);
                 }
-                int cx = x % 32 - 16, cy = (y - 5) * 32 / (Size - 10) - 16;
+                int cx = x % 32 - 16, cy = (y - 5) * 32 / (Old - 10) - 16;
                 int ring = Math.Max(Math.Abs(cx + (cx < 0 ? 1 : 0)), Math.Abs(cy + (cy < 0 ? 1 : 0)));
                 bool sunk = ring / 4 % 2 == 1, edge = ring % 4 == 0;
                 bool lit = edge && (Math.Abs(cy) > Math.Abs(cx) ? cy > 0 : cx < 0) != sunk;
@@ -62,15 +65,15 @@ public static class StonePictures
             case Stone.Paving:
             {
                 // Flags a tile long and half a tile wide, breaking joint, worn, some cracked across.
-                int row = y / 32, sx = (x + row * 32) % Size, flag = row * 2 + (x + row * 32) / Size % 2;
+                int row = y / 32, sx = (x + row * 32) % Old, flag = row * 2 + (x + row * 32) / Old % 2;
                 if (y % 32 < 2 || sx < 2) return (Joint * (0.9f + 0.2f * n), 0f);
                 bool crack = Hash(flag, row, 56) < 0.5f && Math.Abs(sx - (18 + (y % 32) / 2 + (int)(Hash(y / 4, flag, 57) * 3))) == 0;
-                return (Pale * 0.93f * (0.86f + 0.16f * Hash(row, (x + row * 32) / Size, 58) + 0.08f * Cloud(x, y, 8, 59) + 0.07f * n) * (crack ? 0.62f : 1f), 0f);
+                return (Pale * 0.93f * (0.86f + 0.16f * Hash(row, (x + row * 32) / Old, 58) + 0.08f * Cloud(x, y, 8, 59) + 0.07f * n) * (crack ? 0.62f : 1f), 0f);
             }
             case Stone.Glow:
             {
                 // Crystal alight: paler along its facets, a slow drift from violet to the cold light.
-                bool facet = (x + 2 * y) % 23 == 0 || (3 * x - y + 4 * Size) % 29 == 0;
+                bool facet = (x + 2 * y) % 23 == 0 || (3 * x - y + 4 * Old) % 29 == 0;
                 var color = Vector3.Lerp(Blocks.CrystalLight, Light, Cloud(x, y, 16, 60));
                 return (color * (facet ? 1.2f : 0.92f + 0.14f * n), facet ? 1f : 0.86f);
             }
@@ -87,7 +90,7 @@ public static class StonePictures
     // joint; every block a tone of its own, pitted and stained, lit along its upper edge.
     private static Vector3 Courses(int x, int y, out bool joint)
     {
-        int course = y / 32, cy = y % 32, sx = (x + course * 27) % Size;
+        int course = y / 32, cy = y % 32, sx = (x + course * 27) % Old;
         bool second = sx >= 40;
         int bx = second ? sx - 40 : sx, block = course * 2 + (second ? 1 : 0);
         joint = cy < 2 || bx < 2;
@@ -99,10 +102,163 @@ public static class StonePictures
         return Pale * tone * stain * edge * (0.95f + 0.09f * n) * (pit ? 0.7f : 1f);
     }
 
-    // Soft clouds: value noise `cell` texels across, wrapping round the picture.
-    private static float Cloud(int x, int y, int cell, int seed)
+    // ---- The tower's pictures (26 October 2026, from the user's photograph of a painted model:
+    // rubble of blue-grey, lilac, ochre and pinkish stones, lit along their tops as if dry-brushed,
+    // acid moss in the joints and on the ledges, dark violet-brown wood, rusty iron). On Size texels.
+
+    public static readonly Vector3 JointDark = new(0.16f, 0.16f, 0.18f), MossBright = new(0.47f, 0.61f, 0.18f), MossDeep = new(0.27f, 0.39f, 0.13f);
+    public static readonly Vector3 WoodDark = new(0.32f, 0.24f, 0.22f), WoodLight = new(0.47f, 0.38f, 0.33f), WoodGrey = new(0.50f, 0.46f, 0.44f);
+    public static readonly Vector3 IronDark = new(0.22f, 0.18f, 0.17f), Rust = new(0.53f, 0.30f, 0.16f);
+
+    // The stones' tones and how often each comes (the greys most).
+    private static readonly (Vector3 Color, float Share)[] RubbleTones =
+    [
+        (new(0.58f, 0.61f, 0.63f), 0.28f), // blue-grey
+        (new(0.69f, 0.68f, 0.65f), 0.25f), // grey
+        (new(0.75f, 0.69f, 0.57f), 0.12f), // beige
+        (new(0.71f, 0.63f, 0.43f), 0.06f), // ochre
+        (new(0.69f, 0.54f, 0.49f), 0.08f), // pinkish
+        (new(0.63f, 0.58f, 0.64f), 0.11f), // lilac
+        (new(0.48f, 0.51f, 0.54f), 0.10f), // slate
+    ];
+
+    private static Vector3 TowerTexel(Stone stone, int x, int y)
     {
-        int cells = Size / cell;
+        float n = Hash(x, y, (int)stone + 240);
+        switch (stone)
+        {
+            case Stone.Rubble: return Rubble(x, y, n);
+            case Stone.Boulder or Stone.BoulderWarm:
+            {
+                // One big stone's face: mottled and grainy, pitted, a lichen spot or two (hairline cracks read as concrete).
+                bool warm = stone == Stone.BoulderWarm;
+                float mix = Cloud(x, y, 32, warm ? 211 : 212, Size);
+                var tone = warm ? Vector3.Lerp(RubbleTones[2].Color, RubbleTones[4].Color, mix) : Vector3.Lerp(RubbleTones[1].Color, RubbleTones[0].Color, mix);
+                var c = tone * (0.84f + 0.2f * Cloud(x, y, 8, 213, Size) + 0.1f * Cloud(x, y, 2, 219, Size) + 0.1f * n);
+                if (Hash(x / 2, y / 2, 214) < 0.02f) c *= 0.72f;
+                float lichen = Cloud(x, y, 16, 215, Size) + 0.3f * Cloud(x, y, 4, 216, Size);
+                if (lichen > 1.02f) c = Vector3.Lerp(c, MossBright * (0.85f + 0.3f * n), MathF.Min(1f, (lichen - 1.02f) * 6f));
+                return c;
+            }
+            case Stone.Planks or Stone.Grain or Stone.Timber:
+            {
+                // Boards sixteen texels wide (none on Grain and Timber, a beam's or a post's whole face),
+                // the grain running along them (up, or across on Timber), weathered grey in patches.
+                if (stone == Stone.Timber) (x, y) = (y, x);
+                int board = x / 16;
+                if (stone == Stone.Planks && x % 16 == 0) return JointDark * (0.8f + 0.3f * n);
+                int split = (int)(Hash(board, 0, 221) * Size);
+                if (stone == Stone.Planks && y == split) return JointDark;
+                float streak = 0.7f * Hash(x, board, 222) + 0.3f * Cloud(x, y, 16, 223, Size);
+                var wood = Vector3.Lerp(WoodDark, WoodLight, streak * (0.6f + 0.5f * Hash(board, 1, 224)));
+                float grey = Cloud(x, y, 32, 225, Size);
+                if (grey > 0.6f) wood = Vector3.Lerp(wood, WoodGrey, MathF.Min(0.7f, (grey - 0.6f) * 3f));
+                bool knot = Hash(x / 3, y / 3, 226) < 0.004f;
+                return wood * (knot ? 0.6f : 0.92f + 0.12f * n) * (stone == Stone.Planks && x % 16 == 1 ? 1.12f : 1f);
+            }
+            case Stone.Iron:
+            {
+                float rust = Cloud(x, y, 16, 231, Size) + 0.3f * Cloud(x, y, 4, 232, Size);
+                var c = rust > 0.75f ? Vector3.Lerp(IronDark, Rust, MathF.Min(1f, (rust - 0.75f) * 3f)) : IronDark;
+                return c * (0.85f + 0.3f * n);
+            }
+            case Stone.Pewter:
+            {
+                float wear = Cloud(x, y, 16, 233, Size);
+                return Vector3.Lerp(new Vector3(0.40f, 0.42f, 0.45f), new Vector3(0.70f, 0.72f, 0.74f), MathF.Min(1f, wear * 1.5f)) * (0.92f + 0.12f * n);
+            }
+            case Stone.Cobbles:
+            {
+                // Round cobbles, a cell of sixteen texels each, set a little askew, in earth and moss.
+                int cx = x / 16, cy = y / 16, cells = Size / 16;
+                float best = float.MaxValue, second = float.MaxValue;
+                int id = 0;
+                for (int j = -1; j <= 1; j++)
+                for (int i = -1; i <= 1; i++)
+                {
+                    int gx = cx + i, gy = cy + j, wx = (gx % cells + cells) % cells, wy = (gy % cells + cells) % cells;
+                    float px = gx * 16 + 3 + 10 * Hash(wx, wy, 241), py = gy * 16 + 3 + 10 * Hash(wx, wy, 242);
+                    float d = MathF.Sqrt((x - px) * (x - px) + (y - py) * (y - py));
+                    if (d < best) { second = best; best = d; id = wy * cells + wx; }
+                    else if (d < second) second = d;
+                }
+                float gap = second - best;
+                if (gap < 2.2f)
+                    return Cloud(x, y, 16, 243, Size) > 0.55f ? Vector3.Lerp(MossDeep, MossBright, n) : new Vector3(0.24f, 0.22f, 0.21f) * (0.8f + 0.4f * n);
+                var tone = Vector3.Lerp(RubbleTones[6].Color, RubbleTones[0].Color, Hash(id, 0, 244)) * (0.8f + 0.25f * Hash(id, 1, 245));
+                return tone * (gap < 3.5f ? 0.82f : 1f) * (0.94f + 0.1f * n);
+            }
+            default:
+            {
+                // Moss on a ledge, with dry hay through it and a stone showing here and there.
+                float patch = Cloud(x, y, 16, 251, Size) + 0.4f * Cloud(x, y, 4, 252, Size);
+                var green = Vector3.Lerp(MossDeep, MossBright, MathF.Min(1f, patch));
+                bool hay = Hash(x, y / 3, 253) < 0.18f && Cloud(x, y, 32, 254, Size) > 0.45f;
+                if (hay) return new Vector3(0.70f, 0.60f, 0.36f) * (0.8f + 0.35f * n);
+                if (patch < 0.45f) return Rubble(x, y, n);
+                return green * (0.85f + 0.3f * n);
+            }
+        }
+    }
+
+    // Rubble: irregular rounded stones, wider than tall, in courses that wander (the nearest of a
+    // grid of jittered points, the rows staggered, measured with the across squeezed). Each stone a
+    // tone of its own, mottled; lit along its top and round its upper edge as if dry-brushed, dark
+    // under; joints thin and deep, moss in a few of them. (The first version, rows of rectangles with
+    // wide black joints, read as dark bricks beside the photograph.)
+    private const int RubbleColumns = 7, RubbleRows = 11;
+
+    private static Vector3 Rubble(int x, int y, float n)
+    {
+        const float CellW = Size / (float)RubbleColumns, CellH = Size / (float)RubbleRows, Squeeze = 0.62f;
+        // (A gentle warp so no course runs straight.)
+        float fx = x + (Cloud(x, y, 16, 204, Size) - 0.5f) * 5f, fy = y + (Cloud(x, y, 16, 205, Size) - 0.5f) * 3f;
+        int row = (int)MathF.Floor(fy / CellH);
+        float best = float.MaxValue, second = float.MaxValue;
+        Vector2 middle = default;
+        int id = 0;
+        for (int j = -1; j <= 1; j++)
+        {
+            int gy = row + j, wy = (gy % RubbleRows + RubbleRows) % RubbleRows;
+            float stagger = wy % 2 == 1 ? 0.5f : 0f;
+            int column = (int)MathF.Floor(fx / CellW - stagger);
+            for (int i = -1; i <= 2; i++)
+            {
+                int gx = column + i, wx = (gx % RubbleColumns + RubbleColumns) % RubbleColumns;
+                float px = (gx + stagger + 0.5f + 0.6f * (Hash(wx, wy, 241) - 0.5f)) * CellW;
+                float py = (gy + 0.5f + 0.35f * (Hash(wx, wy, 242) - 0.5f)) * CellH;
+                float dx = (fx - px) * Squeeze, dy = fy - py, d = MathF.Sqrt(dx * dx + dy * dy);
+                if (d < best) { second = best; best = d; middle = new Vector2(px, py); id = wy * RubbleColumns + wx; }
+                else if (d < second) second = d;
+            }
+        }
+        float edge = second - best; // (how far inside its stone, in texels)
+        float moss = Cloud(x, y, 32, 206, Size) + 0.35f * Cloud(x, y, 8, 207, Size);
+        if (edge < 1.2f)
+            return moss > 0.95f ? Vector3.Lerp(MossDeep, MossBright, n) : JointDark * (1.3f + 0.4f * n);
+        float pick = Hash(id, 0, 208), sum = 0f;
+        var tone = RubbleTones[^1].Color;
+        foreach (var (color, share) in RubbleTones)
+        {
+            sum += share;
+            if (pick < sum) { tone = color; break; }
+        }
+        var c = tone * (0.9f + 0.18f * Hash(id, 1, 209)) * (0.88f + 0.18f * Cloud(x, y, 4, 210, Size) + 0.06f * n);
+        // (Washes of rust-pink in patches, as on the photograph's plastered stretches.)
+        float stain = Cloud(x, y, 32, 217, Size);
+        if (stain > 0.68f) c = Vector3.Lerp(c, new Vector3(0.66f, 0.47f, 0.43f), MathF.Min(0.45f, (stain - 0.68f) * 2.2f));
+        // Rounded: lighter toward the top, darker toward the foot, much lighter along the upper edge.
+        float up = Math.Clamp((fy - middle.Y) / (CellH * 0.5f), -1f, 1f);
+        c *= 1f + 0.1f * up;
+        if (edge < 3.2f) c *= up > 0f ? 1.24f : 0.78f;
+        if (Hash(x / 2, y / 2, 218) < 0.012f) c *= 0.7f;
+        return c;
+    }
+
+    // Soft clouds: value noise `cell` texels across, wrapping round the picture.
+    private static float Cloud(int x, int y, int cell, int seed, int period = Old)
+    {
+        int cells = period / cell;
         float fx = x / (float)cell, fy = y / (float)cell;
         int x0 = (int)fx, y0 = (int)fy;
         float tx = fx - x0, ty = fy - y0;

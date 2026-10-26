@@ -67,6 +67,7 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 |---|---|
 | Mouse | Guarda intorno |
 | Tasto destro tenuto | Visuale libera: il personaggio resta, la telecamera gira attorno a lui. Con la spada in mano il destro alza la guardia |
+| Tasto destro vicino a una porta, guardandola | La apre o la chiude (la porta della torre vicino alla partenza) |
 | W A S D | Muoviti (il personaggio corre sempre, più veloce a mani nude) |
 | W due volte | Scatto, finché tieni premuto W |
 | Spazio | Salta (in volo: sali; in acqua: torna in superficie) |

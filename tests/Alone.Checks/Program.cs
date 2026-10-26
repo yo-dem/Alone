@@ -52,6 +52,7 @@ var checks = new List<(string Name, Action Run)>
     ("impronte: dove si posa un piede (nessuna da fermi), un passo a ogni falcata per i branchi, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
     ("clima: le salite rallentano e le discese accelerano; salendo sui monti niente palme, fiori vivaci e maiali (alberi con la chioma, margherite, conigli)", Checks.ClimateOfTheHeights),
+    ("torre: vicino alla partenza dal seme, sul terreno spianato, la porta verso la partenza; il destro la apre solo vicino e puntandola, chiusa ferma, aperta si entra e si sta sull'acciottolato", Checks.TowerNearTheStart),
 };
 
 int failed = 0;

@@ -161,6 +161,12 @@ public sealed partial class WorldScene
             ShadowMap.SetInstanced(false);
             ShadowMap.SetCasterModel(Matrix4x4.Identity);
             BlockRenderer.Draw(new Frustum(ShadowMap.LightViewProjection));
+            if (On("tower"))
+            {
+                var light = new Frustum(ShadowMap.LightViewProjection);
+                _towerMesh?.Draw(light);
+                _doorMesh?.Draw(light);
+            }
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
             Stones.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
@@ -268,6 +274,15 @@ public sealed partial class WorldScene
         BlockAtlas.Bind();
         BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
         BlockRenderer.Draw(inView);
+        // The tower, with its own pictures (StructureRenderer.Unit) through the same shader.
+        if (On("tower") && _towerMesh is not null)
+        {
+            _towerMesh.Bind();
+            BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
+            _towerMesh.Draw(inView);
+            _doorMesh?.Draw(inView);
+            BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+        }
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uModel", Matrix4x4.Identity);
 

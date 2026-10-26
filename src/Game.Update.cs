@@ -166,6 +166,9 @@ public sealed partial class Game
         _scene.UpdateWeather(dt, _player.Position);
 
         _seaFloor.Update(_player.Eye);
+        _scene.UpdateTower(dt);
+        // (The right button that opened or shut the door is the door's until it is let go.)
+        if (_rightForDoor && !_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right))) _rightForDoor = false;
         _treeField.Update(_player.Position);
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);

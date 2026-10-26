@@ -3,13 +3,13 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>The pictures the architecture of the world is covered with (the layers of the renderer's stone atlas).</summary>
-public enum Stone { Ashlar, Mossy, Carved, Bronze, Paving, Glow, Fluted }
+public enum Stone { Ashlar, Mossy, Carved, Bronze, Paving, Glow, Fluted, Rubble, Boulder, BoulderWarm, Planks, Grain, Timber, Iron, Pewter, Cobbles, Moss }
 
 /// <summary>What a face is covered with: its picture, a tint over it, and how many metres one tile of the picture spans.</summary>
 public readonly record struct Surface(Stone Stone, float Tint = 1f, float Scale = 2f);
 
 /// <summary>The kinds of pieces architecture is put together from (see <see cref="Piece"/>).</summary>
-public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted }
+public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted, Leaning }
 
 /// <summary>
 /// One piece of a building, in the world's coordinates. What the fields mean goes by the kind:
@@ -20,18 +20,39 @@ public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted }
 /// <item><b>ArchWall</b>: a stretch of wall over a round-headed opening: <see cref="A"/> is the middle
 /// of the opening at the springing of the arch (and of the wall's thickness), <c>B</c> the wall's
 /// width, its height above the springing and its thickness, <see cref="R0"/> the opening's radius;
-/// one passes through it along <see cref="Axis"/> (0 or 2).</item>
+/// one passes through it along <see cref="Axis"/> (0 or 2). With <see cref="R1"/> above <see cref="R0"/> the arch is pointed:
+/// two arcs of radius <see cref="R1"/> meeting over the middle (<see cref="ArchTop"/>).</item>
 /// <item><b>RoundWall</b>: a stretch of wall round a circular opening of radius <see cref="R0"/>
 /// centred at <see cref="A"/>: <c>B</c> is its width, height and thickness.</item>
 /// <item><b>Ring</b>, <b>HalfRing</b>: a flat ring (its upper half) standing upright, centred at
 /// <see cref="A"/>, from radius <see cref="R0"/> (0: a disc) to <see cref="R1"/>, <c>B.X</c> thick, facing along <see cref="Axis"/>.</item>
 /// <item><b>Tilted</b>: a fallen block: its middle <see cref="A"/>, half sizes <c>B</c>, turned <see cref="R0"/> about the upright and tipped <see cref="R1"/>.</item>
+/// <item><b>Leaning</b>: a block leaning in its own upright plane (a voussoir of an arch, a strut): its middle <see cref="A"/>,
+/// half sizes <c>B</c>, turned <see cref="R1"/> about z, then <see cref="R0"/> about the upright.</item>
 /// </list>
 /// <see cref="Side"/> covers its upright and curved faces, <see cref="Top"/> its level ones. A piece
 /// that is not <see cref="Solid"/> is only seen (ornament a hand's breadth deep).
 /// </summary>
 public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float R0, float R1, int Axis, Surface Side, Surface Top, bool Solid = true)
 {
+    /// <summary>How high over the springing an arch's opening is <paramref name="x"/> from its middle (round, or pointed: <see cref="R1"/> &gt; <see cref="R0"/>).</summary>
+    public float ArchTop(float x)
+    {
+        float bow = MathF.Max(R1, R0), across = MathF.Abs(x) + bow - R0;
+        return MathF.Sqrt(MathF.Max(0f, bow * bow - across * across));
+    }
+
+    /// <summary>How far from the middle of an arch's springing its opening's edge is at the angle <paramref name="a"/> (0 to π, from the right).</summary>
+    public float ArchReach(float a)
+    {
+        float bow = MathF.Max(R1, R0), shift = bow - R0, c = MathF.Abs(MathF.Cos(a));
+        return -c * shift + MathF.Sqrt(MathF.Max(0f, c * c * shift * shift - shift * shift + bow * bow));
+    }
+
+    /// <summary>The turn of a <see cref="PieceKind.Tilted"/> or <see cref="PieceKind.Leaning"/> block.</summary>
+    public Matrix4x4 Turn => Kind == PieceKind.Leaning ? Matrix4x4.CreateRotationZ(R1) * Matrix4x4.CreateRotationY(R0)
+        : Matrix4x4.CreateRotationX(R1) * Matrix4x4.CreateRotationY(R0);
+
     /// <summary>The boxes that stand for the piece when something walks into it or stands on it (curves in slices).</summary>
     public void Colliders(List<Box> into)
     {
@@ -73,7 +94,7 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
                 {
                     float x0 = -R0 + 2 * R0 * i / slices, x1 = -R0 + 2 * R0 * (i + 1) / slices;
                     // (The opening's edge over the slice, taken at its lower end: nothing sticks into the opening.)
-                    float edge = MathF.Sqrt(MathF.Max(0f, R0 * R0 - MathF.Max(x0 * x0, x1 * x1)));
+                    float edge = round ? MathF.Sqrt(MathF.Max(0f, R0 * R0 - MathF.Max(x0 * x0, x1 * x1))) : MathF.Min(ArchTop(x0), ArchTop(x1));
                     Slab(x0, x1, edge, high);
                     if (round) Slab(x0, x1, low, -edge);
                 }
@@ -83,6 +104,14 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
             {
                 float r = MathF.Max(B.X, B.Z);
                 into.Add(new Box(A - new Vector3(r, B.Y, r), A + new Vector3(r, B.Y, r)));
+                break;
+            }
+            case PieceKind.Leaning:
+            {
+                var turn = Turn;
+                var reach = Vector3.Abs(Vector3.TransformNormal(Vector3.UnitX, turn) * B.X) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitY, turn) * B.Y)
+                    + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitZ, turn) * B.Z);
+                into.Add(new Box(A - reach, A + reach));
                 break;
             }
         }

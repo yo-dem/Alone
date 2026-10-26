@@ -92,6 +92,9 @@ public sealed partial class WorldScene : IDisposable
     public Walkers Walkers { get; private set; } = null!;
     public AncientWorld Antiquities { get; private set; } = null!;
     public Structures Architecture { get; } = new();
+    /// <summary>The ruined tower near the start (none if no place near it will do), its mesh and its door's.</summary>
+    public Tower? Tower { get; private set; }
+    private StructureRenderer? _towerMesh, _doorMesh;
     /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
         ? [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)] : [(Pigs, PigModel), (Rabbits, RabbitModel)];
@@ -155,6 +158,10 @@ public sealed partial class WorldScene : IDisposable
         TerrainField.Antiquities = Antiquities;
         Footpaths = new Footpaths(Path, Antiquities);
         TrailMap = new TrailMap(_gl, Path, Antiquities);
+        // The tower, on ground levelled for it (before anything is built on the terrain's shape).
+        Tower = World.Tower.Place(TerrainField, Spawn, (x, z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z), seed);
+        TerrainField.SetSites(Tower is { } tower ? [tower.Site] : []);
+        if (Tower is not null) Console.WriteLine($"Torre a {Tower.Middle.X:0.0}, {Tower.Middle.Z:0.0} (quota {Tower.Middle.Y:0.0}), porta girata di {Tower.Quarter} quarti");
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
@@ -165,6 +172,14 @@ public sealed partial class WorldScene : IDisposable
         GroundMap = new GroundMap(_gl, TerrainShaders.GroundMapFragment);
         BlockRenderer = new BlockRenderer(_gl);
         Cubes = new CubeRenderer(_gl);
+        if (Tower is not null)
+        {
+            _towerMesh = new StructureRenderer(_gl);
+            _towerMesh.Build(Tower.Pieces);
+            _doorMesh = new StructureRenderer(_gl, pictures: false);
+            _doorMesh.Build(Tower.DoorPieces);
+            Console.WriteLine($"Torre: {_towerMesh.Triangles} triangoli, porta {_doorMesh.Triangles}");
+        }
         BuildState();
     }
 
@@ -177,6 +192,10 @@ public sealed partial class WorldScene : IDisposable
         Debris = new Debris();
         Fruits = new Fruits();
         Dropped = new Dropped();
+        Tower?.Reset();
+        if (Environment.GetEnvironmentVariable("ALONE_DOOR") == "open") Tower?.OpenAtOnce();
+        if (Tower is not null) _doorMesh?.Place(Tower.DoorTurn);
+        BuildArchitecture();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         Creatures = new Creatures(TerrainField);
         Chickens = new Chickens(TerrainField, Ground);
@@ -197,7 +216,7 @@ public sealed partial class WorldScene : IDisposable
         Grass.HeightScale = (x, z) => Footpaths.Verge(x, z);
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
-        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z);
+        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || Tower?.Crowds(x, z) == true;
         Creatures.Indoors = Blocks.Indoors;
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
@@ -209,7 +228,24 @@ public sealed partial class WorldScene : IDisposable
         _ripplersAt = double.NegativeInfinity;
     }
 
-    private bool Covered(float x, float z) => Antiquities.Covers(x, z);
+    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || Tower?.Covers(x, z) == true;
+
+    // What one walks into and stands on: the tower, its door while shut.
+    private void BuildArchitecture()
+    {
+        Architecture.Clear();
+        if (Tower is null) return;
+        Architecture.Add(Tower.Pieces);
+        if (Tower.DoorShut) Architecture.Add([Tower.DoorBlock]);
+    }
+
+    /// <summary>The tower's door swings (the right button sets it going: <see cref="World.Tower.Toggle"/>).</summary>
+    public void UpdateTower(float dt)
+    {
+        if (Tower is null || !Tower.Update(dt, out bool shutChanged)) return;
+        _doorMesh?.Place(Tower.DoorTurn);
+        if (shutChanged) BuildArchitecture();
+    }
 
     /// <summary>Whether the land, the grass and the trees around have been built.</summary>
     public bool Ready => Terrain.Ready && Grass.Ready && TreeField.Ready;
@@ -296,6 +332,9 @@ public sealed partial class WorldScene : IDisposable
         Cubes?.Dispose();
         TrailMap?.Dispose();
         Stones?.Dispose();
+        _towerMesh?.Dispose();
+        _doorMesh?.Dispose();
+        (_towerMesh, _doorMesh) = (null, null);
     }
 
     // GL resources: the host disposes the scene while the context is still current.

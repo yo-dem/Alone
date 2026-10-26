@@ -25,9 +25,13 @@ public sealed unsafe class StructureRenderer : IDisposable
     private int _count;
     private Vector3 _min, _max;
 
-    public StructureRenderer(GL gl)
+    private float[] _built = []; // (the mesh as built, which Place turns: a door on its hinges)
+
+    /// <param name="pictures">Whether it uploads the stone pictures (one that draws with another's, bound by it, does not).</param>
+    public StructureRenderer(GL gl, bool pictures = true)
     {
         _gl = gl;
+        if (!pictures) return;
         const int size = StonePictures.Size;
         var stones = Enum.GetValues<Stone>();
         var data = new byte[size * size * 4 * stones.Length];
@@ -48,7 +52,7 @@ public sealed unsafe class StructureRenderer : IDisposable
         fixed (byte* p = data)
             gl.TexImage3D(TextureTarget.Texture2DArray, 0, InternalFormat.Rgba8, size, size, (uint)stones.Length, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
         gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
-        gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
         gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
         gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
         gl.GenerateMipmap(TextureTarget.Texture2DArray);
@@ -77,20 +81,13 @@ public sealed unsafe class StructureRenderer : IDisposable
             _vao = 0;
         }
         _count = m.Vertices.Count / Floats;
+        _built = [.. m.Vertices];
         if (_count == 0) return;
-        (_min, _max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
-        for (int i = 0; i < m.Vertices.Count; i += Floats)
-        {
-            var p = new Vector3(m.Vertices[i], m.Vertices[i + 1], m.Vertices[i + 2]);
-            (_min, _max) = (Vector3.Min(_min, p), Vector3.Max(_max, p));
-        }
         _vao = _gl.GenVertexArray();
         _vbo = _gl.GenBuffer();
         _gl.BindVertexArray(_vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        var data = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(m.Vertices);
-        fixed (float* p = data)
-            _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
+        Upload(_built);
         uint stride = Floats * sizeof(float);
         ReadOnlySpan<(uint Index, int Size, int Offset)> layout = [(0, 3, 0), (1, 3, 3), (2, 3, 6), (3, 1, 9), (4, 3, 10)];
         foreach (var (index, size, offset) in layout)
@@ -99,6 +96,38 @@ public sealed unsafe class StructureRenderer : IDisposable
             _gl.EnableVertexAttribArray(index);
         }
         _gl.BindVertexArray(0);
+    }
+
+    // (The array buffer bound.)
+    private void Upload(float[] data)
+    {
+        (_min, _max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+        for (int i = 0; i < data.Length; i += Floats)
+        {
+            var p = new Vector3(data[i], data[i + 1], data[i + 2]);
+            (_min, _max) = (Vector3.Min(_min, p), Vector3.Max(_max, p));
+        }
+        fixed (float* p = data)
+            _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.DynamicDraw);
+    }
+
+    /// <summary>
+    /// The mesh as built moved by <paramref name="transform"/> (a door turned on its hinges): its
+    /// points and normals, the pictures staying where they were on it.
+    /// </summary>
+    public void Place(Matrix4x4 transform)
+    {
+        if (_count == 0) return;
+        var moved = (float[])_built.Clone();
+        for (int i = 0; i < moved.Length; i += Floats)
+        {
+            var p = Vector3.Transform(new Vector3(moved[i], moved[i + 1], moved[i + 2]), transform);
+            var n = Vector3.Normalize(Vector3.TransformNormal(new Vector3(moved[i + 3], moved[i + 4], moved[i + 5]), transform));
+            (moved[i], moved[i + 1], moved[i + 2], moved[i + 3], moved[i + 4], moved[i + 5]) = (p.X, p.Y, p.Z, n.X, n.Y, n.Z);
+        }
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        Upload(moved);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
     }
 
     /// <summary>How many triangles the architecture is drawn with.</summary>
@@ -169,7 +198,7 @@ public sealed unsafe class StructureRenderer : IDisposable
             case PieceKind.Drum: Drum(m, piece); break;
             case PieceKind.ArchWall or PieceKind.RoundWall: Opening(m, piece); break;
             case PieceKind.Ring or PieceKind.HalfRing: Ring(m, piece); break;
-            case PieceKind.Tilted: Tilted(m, piece); break;
+            case PieceKind.Tilted or PieceKind.Leaning: Tilted(m, piece); break;
         }
     }
 
@@ -249,18 +278,27 @@ public sealed unsafe class StructureRenderer : IDisposable
             return new Vector2(c, sn) * t;
         }
         Vector3 At(Vector2 p, float side) => center + right * p.X + up * p.Y + depth * (side * thick);
+        float shift = round ? 0f : MathF.Max(piece.R1, radius) - radius;
+        Vector3 Inward(Vector2 p)
+        {
+            var toward = new Vector2(p.X >= 0f ? -shift : shift, 0f) - p;
+            toward = toward.LengthSquared() > 1e-8f ? Vector2.Normalize(toward) : -Vector2.UnitY;
+            return right * toward.X + up * toward.Y;
+        }
 
         for (int i = 0; i + 1 < angles.Count; i++)
         {
             float a0 = angles[i], a1 = angles[i + 1];
             if (a1 - a0 < 1e-5f) continue;
             Vector2 d0 = new(MathF.Cos(a0), MathF.Sin(a0)), d1 = new(MathF.Cos(a1), MathF.Sin(a1));
-            Vector2 i0 = d0 * radius, i1 = d1 * radius, o0 = Edge(a0), o1 = Edge(a1);
+            float r0 = round ? radius : piece.ArchReach(a0), r1 = round ? radius : piece.ArchReach(a1);
+            Vector2 i0 = d0 * r0, i1 = d1 * r1, o0 = Edge(a0), o1 = Edge(a1);
             foreach (int side in (ReadOnlySpan<int>)[-1, 1])
                 m.Quad(At(i0, side), At(i1, side), At(o1, side), At(o0, side), depth * side, s);
-            // The inside of the opening looks toward its middle.
-            Vector3 n0 = -(right * d0.X + up * d0.Y), n1 = -(right * d1.X + up * d1.Y);
-            float u0 = a0 * radius / s.Scale, u1 = a1 * radius / s.Scale, w = 2 * thick / s.Scale;
+            // The inside of the opening looks toward the middle of its arc (of a pointed arch, the
+            // other side's: each half is drawn from a centre on the far side of the middle).
+            Vector3 n0 = Inward(i0), n1 = Inward(i1);
+            float u0 = a0 * r0 / s.Scale, u1 = a1 * r1 / s.Scale, w = 2 * thick / s.Scale;
             m.Smooth(At(i0, -1), At(i1, -1), At(i1, 1), At(i0, 1), n0, n1, n1, n0, new Vector2(u0, 0), new Vector2(u1, 0), new Vector2(u1, w), new Vector2(u0, w), s with { Tint = s.Tint * 0.9f });
         }
         Vector3 P(float x, float y, float side) => center + right * x + up * y + depth * (side * thick);
@@ -309,7 +347,7 @@ public sealed unsafe class StructureRenderer : IDisposable
 
     private static void Tilted(Mesh m, in Piece piece)
     {
-        var turn = Matrix4x4.CreateRotationX(piece.R1) * Matrix4x4.CreateRotationY(piece.R0);
+        var turn = piece.Turn;
         Vector3 x = Vector3.TransformNormal(Vector3.UnitX, turn) * piece.B.X, y = Vector3.TransformNormal(Vector3.UnitY, turn) * piece.B.Y,
             z = Vector3.TransformNormal(Vector3.UnitZ, turn) * piece.B.Z;
         foreach (var (n, u, v) in (ReadOnlySpan<(Vector3, Vector3, Vector3)>)[(x, y, z), (-x, y, z), (y, x, z), (-y, x, z), (z, x, y), (-z, x, y)])
@@ -321,7 +359,7 @@ public sealed unsafe class StructureRenderer : IDisposable
 
     public void Dispose()
     {
-        _gl.DeleteTexture(_texture);
+        if (_texture != 0) _gl.DeleteTexture(_texture);
         if (_vao == 0) return;
         _gl.DeleteBuffer(_vbo);
         _gl.DeleteVertexArray(_vao);

@@ -24,7 +24,7 @@ public sealed partial class Game
         bool enabled = playing && !_vitals.Dead && _carried.Held == Weapon.Sword && !Stowing
             && _shown == Chosen && _hands.EatProgress is null;
         // The right button guards (once a stroke is over): the left does nothing meanwhile.
-        bool guard = _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)) && enabled;
+        bool guard = _mouseCaptured && RightHeld && enabled;
         _guarding = guard && (_guarding || !_swordSwing.Active && !_swordSwing.Charging);
         _player.Guarding = _guarding;
         if (_guarding) { held = pressed = false; }

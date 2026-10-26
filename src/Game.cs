@@ -84,7 +84,7 @@ public sealed partial class Game : IDisposable
     private const float ScopeSeconds = 0.2f, ScopeZoomStart = 2f, ScopeZoomLeast = 1.5f, ScopeZoomMost = 6f, ScopeZoomStep = 0.2f, ScopeSlow = 0.5f;
     private float ScopeEased => _scope * _scope * (3f - 2f * _scope);
     private bool Scoping => (_mouseCaptured || TestBowSight) && !_menu.Open && IntroOver && !_vitals.Dead && _carried.Held == Weapon.Bow && !_player.Swimming
-        && _hands.EatProgress is null && (_input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right)) || TestBowSight);
+        && _hands.EatProgress is null && (RightHeld || TestBowSight);
     // Through the eyes what is held sways with the character: a bob with the steps (_bobPhase, as
     // much as it walks: _bobWeight), a slow breath, and a lag behind the turns of the view (_lagYaw,
     // _lagPitch follow the player's own a little late).
@@ -114,7 +114,10 @@ public sealed partial class Game : IDisposable
         }
     }
     // (With the sword in hand the right button guards instead: UpdateSword; with the bow it looks through the sight.)
-    private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held is not (Weapon.Sword or Weapon.Bow) && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held is not (Weapon.Sword or Weapon.Bow) && RightHeld;
+    // The right button held for the view, the guard or the sight: not when it was pressed to open or shut the tower's door (Tower.Toggle).
+    private bool RightHeld => !_rightForDoor && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
+    private bool _rightForDoor;
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
     {

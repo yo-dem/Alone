@@ -136,6 +136,12 @@ public sealed partial class Game
             _swordSwing.Reset(held: true);
             return;
         }
+        // The right button near the tower's door, aimed at it, opens or shuts it (26 October 2026).
+        if (button == MouseButton.Right && !_vitals.Dead && !Dying && _scene.Tower is { } tower)
+        {
+            var hands = HandsNow(playing: true);
+            if (tower.Toggle(_player.Position, hands.Eye, hands.Look)) { _rightForDoor = true; return; }
+        }
         // (An apple in the hand: eaten, the next in the hand if any is left.)
         if (button == MouseButton.Left && _carried.HoldsApple && !_vitals.Dead && !Stowing)
             _hands.EatHeld(HandsNow(playing: true), () =>
