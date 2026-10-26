@@ -141,8 +141,9 @@ public sealed partial class Game
             _hands.EatHeld(HandsNow(playing: true), () =>
             {
                 _carried.AteApple();
-                // (The last one eaten: nothing to put away, the hand is simply empty.)
-                if (!_carried.HoldsApple) _shown = Chosen;
+                // (The last one eaten: nothing to put away, the hand is simply empty. Others left: the hand,
+                // empty a moment, goes back for the next with the gesture of a change, 26 October 2026.)
+                _shown = _carried.HoldsApple ? default : Chosen;
                 _dirty = true;
             });
         if (button == MouseButton.Left && _carried.Held == Weapon.Sword && _swordSwing.AcceptsPress && !Stowing

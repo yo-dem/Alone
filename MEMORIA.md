@@ -546,6 +546,8 @@ non si ricava dal codice.
   ogni quadrato tra i monti (95% invece di 60%). Conseguenza detta all'utente: la vita delle terre calde cede su metà della terra
   (monti circa 30%, terre innevate il resto). Visti in screenshot: neve a mezzogiorno, tre conigli tra i monti, alberi con la
   chioma e margherite ai piedi di un monte. Da giudicare.
+  Poi: **finita una mela, se nella pila ce ne sono altre, il gesto di prendere la successiva** ("se no sembra strano").
+  Fatto: la mano resta vuota un attimo e il gesto del cambio porta avanti la mela nuova. Non visto in gioco. Da giudicare.
 
 
 - Il 10 ottobre 2026 l'utente ha chiesto un branch `Kenney` come base del prototipo del gattino:
