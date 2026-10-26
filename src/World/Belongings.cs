@@ -131,15 +131,15 @@ public sealed class Belongings
 
     /// <summary>
     /// What is taken up put down with a second click (a drag and drop for an afternoon of 25 October 2026): on a place it is put
-    /// down, joined or swapped (what was there goes where the taken came from); anywhere else, or what
-    /// does not fit, goes back.
+    /// down, joined or swapped, and what was there, or what does not fit, stays taken up, as Minecraft (26 October
+    /// 2026, "voglio che il secondo oggetto... sia nella mia mano": until then it went where the first came from);
+    /// anywhere else it goes back.
     /// </summary>
     public void Drop(int? place)
     {
         if (Lifted.Empty) return;
         if (place is { } p) Click(p);
-        // (Swapped: what was there goes where the taken came from.)
-        PutBack();
+        else PutBack();
     }
 
     /// <summary>

@@ -11,7 +11,7 @@ namespace Alone;
 // on, the character standing still; it paused until 25 October 2026, evening); there a cursor of the game's own (the system's is hidden) moves things between the places
 // with clicks (25 October 2026, after an afternoon of dragging: "basti cliccare per selezionare
 // l'oggetto, e bisogna ricliccare per posizionarlo"): a click on a place takes up what is there, a
-// second click puts it down, joins or swaps it (Belongings.Drop). What is taken up keeps where it was
+// second click puts it down, joins or swaps it (Belongings.Drop; swapped, what was there stays taken up). What is taken up keeps where it was
 // taken under the cursor (_grab), as it was in its place: it jumped to the cursor's tip, the user did
 // not like it.
 public sealed partial class Game
@@ -110,18 +110,27 @@ public sealed partial class Game
         {
             if (PlaceAt(_cursor) is { } into)
             {
+                var before = things.Lifted;
                 if (button == MouseButton.Left) things.Drop(into); else things.PutOne(into);
+                // (Swapped: what was there is taken up as it lay in its place.)
+                if (!things.Lifted.Empty && things.Lifted.Item != before.Item) Grab(into);
             }
             else if (button == MouseButton.Left && !OverBag(_cursor)) ThrowLifted();
             _dirty = true;
             return;
         }
         if (PlaceAt(_cursor) is not { } place) return;
+        Grab(place);
+        if (button == MouseButton.Left) things.Click(place); else things.LiftHalf(place);
+    }
+
+    /// <summary>What is taken up from a place keeps where it lay under the cursor.</summary>
+    private void Grab(int place)
+    {
         var fb = _window.FramebufferSize;
         int s = _hud.Scale, size = PlaceSize(place, s);
         _grab = PlaceCorner(place, fb.X, fb.Y, s) + new Vector2(size / 2f) - _cursor;
         _grabSize = size;
-        if (button == MouseButton.Left) things.Click(place); else things.LiftHalf(place);
     }
 
     // What is taken up thrown out of the bag: it flies from the hands to the ground in front, beyond the

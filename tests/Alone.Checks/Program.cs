@@ -638,12 +638,15 @@ static partial class Checks
         Require(things[2].Item == Item.Axe && things[bag].Empty, "l'ascia non torna dalla sacca");
         things.Click(bag + 7);
         things.Drop(1);
-        Require(things[1] == new Slot(Item.Apple, 10) && things[bag + 7].Item == Item.Bow, "le mele non vanno al posto dell'arco");
+        Require(things[1] == new Slot(Item.Apple, 10) && things.Lifted.Item == Item.Bow, "le mele non vanno al posto dell'arco, o l'arco non resta preso");
+        things.Drop(bag + 7);
         things.Click(0);
         things.Drop(3);
+        things.Drop(0);
         Require(things[3].Item == Item.Sword && things[0].Item == Item.Pickaxe, "spada e piccone non si scambiano di posto");
         things.Click(bag + 7);
         things.Drop(1);
+        things.Drop(bag + 7);
         Require(things[1].Item == Item.Bow && things[bag + 7] == new Slot(Item.Apple, 10), "l'arco sulle mele non si scambia");
         things.Click(2);
         things.Drop(hand);
@@ -660,7 +663,9 @@ static partial class Checks
         heap.PutOne(1); // (on the bow: nothing)
         Require(heap[bag + 5].Count == 2 && heap.Lifted.Count == 26 && heap[1].Item == Item.Bow, "il destro trascinando non lascia una mela per volta");
         heap.Drop(bag);
-        Require(heap[bag].Count == Belongings.StackMost && heap[bag + 1].Count == 53 && heap.Lifted.Empty, "una pila piena non rimanda indietro quanto non ci sta");
+        Require(heap[bag].Count == Belongings.StackMost && heap.Lifted.Count == 26, "su una pila piena quanto non ci sta non resta preso");
+        heap.Drop(bag + 1);
+        Require(heap[bag + 1].Count == 53 && heap.Lifted.Empty, "le mele prese non si riuniscono alla loro pila");
         heap.LiftHalf(bag + 5);
         heap.LiftHalf(bag + 5); // (already lifting: nothing)
         Require(heap.Lifted.Count == 1 && heap[bag + 5].Count == 1, "metà di due non è una");
