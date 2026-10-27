@@ -1176,3 +1176,7 @@ non si ricava dal codice.
   pannelli grigio calce, finestre con ante; tetto ripido di assi a corsi con un buco, timpani di assi, camino di pietra; dentro
   stanza buia con focolare. A 15-21 m dalla torre, alla sua stessa quota, porta verso la torre (nel mondo di prova a
   -756.8, -301.8). Viste in screenshot facciata, tre quarti e interno. Codice comune alle costruzioni (`Building`) per le prossime.
+  Giudizio: **"non mi piace la casa né l'ultimo arrotondamento che ti ho fatto fare alla torre"**; con uno screenshot: **il muro
+  diroccato "era naturalmente a muretto e ci stava"** (non rifarlo a cima ondulata), **"gli spigoli fastidiosi per me sono
+  quelli verticali"**. Fatto: muri diroccati e parapetto di nuovo a blocchi; le righe tolte in altro modo (tagli dove finisce il
+  blocco vicino, piegatura lenta in verticale), viste sparire. La casa resta in attesa di decisione (toglierla o rifarla).

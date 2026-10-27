@@ -79,6 +79,24 @@ public sealed unsafe class StructureRenderer : IDisposable
     /// <param name="below">Nothing wholly lower than this is drawn (the walls' feet in the ground).</param>
     public void Build(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity)
     {
+        var vertices = Vertices(pieces, finish, below);
+        if (_vao != 0)
+        {
+            _gl.DeleteBuffer(_vbo);
+            _gl.DeleteVertexArray(_vao);
+            _vao = 0;
+        }
+        _count = vertices.Length / Floats;
+        _built = vertices;
+        if (_count == 0) return;
+        _vao = _gl.GenVertexArray();
+        _vbo = _gl.GenBuffer();
+        BuildGl();
+    }
+
+    /// <summary>The mesh of <see cref="Build"/> without drawing anything (13 floats a point, three points a triangle): the checks count it.</summary>
+    public static float[] Vertices(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity)
+    {
         bool soft = finish == Finish.Weathered;
         var m = new Mesh { Soft = soft, Below = below };
         if (soft)
@@ -92,17 +110,11 @@ public sealed unsafe class StructureRenderer : IDisposable
         }
         foreach (var piece in pieces) Add(m, piece);
         if (finish != Finish.Plain) Weather(m.Vertices, soft ? LongestEdge : FarEdge, below);
-        if (_vao != 0)
-        {
-            _gl.DeleteBuffer(_vbo);
-            _gl.DeleteVertexArray(_vao);
-            _vao = 0;
-        }
-        _count = m.Vertices.Count / Floats;
-        _built = [.. m.Vertices];
-        if (_count == 0) return;
-        _vao = _gl.GenVertexArray();
-        _vbo = _gl.GenBuffer();
+        return [.. m.Vertices];
+    }
+
+    private void BuildGl()
+    {
         _gl.BindVertexArray(_vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         Upload(_built);
@@ -512,6 +524,53 @@ public sealed unsafe class StructureRenderer : IDisposable
             cuts.Add(h);
             return cuts;
         }
+        // Whether the walling goes on past the block toward `i` from the point `l` of its surface (then
+        // it is not rounded that way). Probed just past the face, where the point is: an edge of the
+        // block it lies on is probed a hair either side of it, so a lower block's top does not round
+        // off against a taller one beside it, leaving a dark notch down the joint (the ruined wall).
+        bool Beyond(Vector3 l, int i)
+        {
+            var probe = Set(l, i, MathF.Sign(Get(l, i)) * (Get(half, i) + 0.05f));
+            int j0 = (i + 1) % 3, j1 = (i + 2) % 3;
+            bool edge0 = MathF.Abs(Get(l, j0)) >= Get(half, j0) - 1e-4f, edge1 = MathF.Abs(Get(l, j1)) >= Get(half, j1) - 1e-4f;
+            foreach (float s0 in edge0 ? (ReadOnlySpan<float>)[-0.01f, 0.01f] : [0f])
+            foreach (float s1 in edge1 ? (ReadOnlySpan<float>)[-0.01f, 0.01f] : [0f])
+            {
+                var p = Set(Set(probe, j0, Get(probe, j0) + MathF.Sign(Get(l, j0)) * s0), j1, Get(probe, j1) + MathF.Sign(Get(l, j1)) * s1);
+                if (m.Covered(middle + Out(p))) return true;
+            }
+            return false;
+        }
+        // Which ways a point in the rounded bands is held flat (as Point decides).
+        int Held(Vector3 l)
+        {
+            int key = 0;
+            for (int i = 0; i < 3; i++)
+                if (MathF.Abs(Get(l, i)) > Get(inner, i) + 1e-6f && Beyond(l, i)) key |= 1 << i;
+            return key;
+        }
+        // Cut also where, along a face's edges, the walling beyond begins or ends (the top of a lower
+        // block beside a taller one): there the rounding starts sharp, not gradually from the cut
+        // before, which drew the taller block's corner back from the lower one and left a light line
+        // down the joint. (Both faces meeting at an edge find the same places along it.)
+        void Turns(List<float> cuts, int k, float sign, int along, int across)
+        {
+            float h = Get(half, along);
+            foreach (float e in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                int last = -1;
+                for (float t = -h; t <= h + 1e-4f; t += 0.05f)
+                {
+                    int key = Held(Set(Set(Set(default, k, sign * Get(half, k)), across, e * Get(half, across)), along, MathF.Min(t, h)));
+                    if (last >= 0 && key != last) { cuts.Add(t - 0.045f); cuts.Add(t - 0.005f); }
+                    last = key;
+                }
+            }
+            cuts.RemoveAll(c => c < -h || c > h);
+            cuts.Sort();
+            for (int i = cuts.Count - 1; i > 0; i--)
+                if (cuts[i] - cuts[i - 1] < 0.003f) cuts.RemoveAt(i);
+        }
         for (int k = 0; k < 3; k++)
         foreach (float sign in (ReadOnlySpan<float>)[-1f, 1f])
         {
@@ -520,25 +579,13 @@ public sealed unsafe class StructureRenderer : IDisposable
             var faceNormal = Vector3.Normalize(Out(Set(default, k, sign)));
             Vector3 axisA = Out(Set(default, a, 1f)), axisB = Out(Set(default, b, 1f));
             List<float> us = Cuts(Get(half, a), Get(inner, a), Vector3.Dot(middle, axisA)), vs = Cuts(Get(half, b), Get(inner, b), Vector3.Dot(middle, axisB));
+            // (Only up the upright edges: the joints between blocks of differing heights side by side;
+            // along every axis the cuts more than doubled the triangles.)
+            if (a == 1 && turn.IsIdentity) Turns(us, k, sign, a, b);
+            if (b == 1 && turn.IsIdentity) Turns(vs, k, sign, b, a);
             (Vector3 P, Vector3 N, Vector2 Uv) Point(float u, float v)
             {
                 var l = Set(Set(Set(default, k, sign * Get(half, k)), a, u), b, v);
-                // (Probed just past the face toward `i`, where the point is: an edge of the block it lies on
-                // is probed a hair either side of it, so a lower block's top does not round off against a
-                // taller one beside it, leaving a dark notch down the joint, seen on the ruined wall.)
-                bool Beyond(Vector3 l, int i)
-                {
-                    var probe = Set(l, i, MathF.Sign(Get(l, i)) * (Get(half, i) + 0.05f));
-                    int j0 = (i + 1) % 3, j1 = (i + 2) % 3;
-                    bool edge0 = MathF.Abs(Get(l, j0)) >= Get(half, j0) - 1e-4f, edge1 = MathF.Abs(Get(l, j1)) >= Get(half, j1) - 1e-4f;
-                    foreach (float s0 in edge0 ? (ReadOnlySpan<float>)[-0.01f, 0.01f] : [0f])
-                    foreach (float s1 in edge1 ? (ReadOnlySpan<float>)[-0.01f, 0.01f] : [0f])
-                    {
-                        var p = Set(Set(probe, j0, Get(probe, j0) + MathF.Sign(Get(l, j0)) * s0), j1, Get(probe, j1) + MathF.Sign(Get(l, j1)) * s1);
-                        if (m.Covered(middle + Out(p))) return true;
-                    }
-                    return false;
-                }
                 // Not rounded toward a side the walling goes on past (two blocks side by side make
                 // one face, not a groove between two rounded edges).
                 var limit = inner;
@@ -631,8 +678,12 @@ public sealed unsafe class StructureRenderer : IDisposable
     }
 
     // One axis of the bending field at p, in metres.
+    // (Slow up and down, some 8 m: two blocks side by side, cut at different heights along the edge
+    // they share, are bent alike along it; with the field as quick upright as across, a lower block's
+    // corner and the straight edge of the taller one beside it parted by centimetres, cracks to the sky
+    // down the ruined wall.)
     private static float Bend(Vector3 p, int axis) =>
-        BendFar * (2f * Noise(p / 2f, 801 + axis) - 1f) + BendNear * (2f * Noise(p / 1.3f, 811 + axis) - 1f);
+        BendFar * (2f * Noise(p / new Vector3(2f, 8f, 2f), 801 + axis) - 1f) + BendNear * (2f * Noise(p / new Vector3(1.3f, 8f, 1.3f), 811 + axis) - 1f);
 
     // Smooth value noise in three dimensions, 0..1.
     private static float Noise(Vector3 p, int seed)

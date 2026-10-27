@@ -177,22 +177,25 @@ public sealed class Tower : Building
             into.AddRange(hoard.Select(p => Face(p, side)));
         }
 
-        // The broken parapet: on each side one stretch of wall whose top wanders (a Ridge: built of
-        // blocks of differing heights side by side, the joints between them opened, 27 October 2026),
-        // lowest on the right where it has fallen; the stone pillar by the front's split timbers;
-        // fallen stones on top.
+        // The broken parapet: courses of differing heights, crenels, slabs over some, fallen stones.
         for (int side = 0; side < 4; side++)
         {
             var wall = new List<Piece>();
-            var (rise, fall) = side switch { 0 => (1.5f, -0.2f), 1 => (1.4f, 0.4f), 2 => (1.0f, -0.2f), _ => (0.45f, -1.1f) };
-            var parapet = new Piece(PieceKind.Ridge, new(-H + Up, Top + 0.15f, Up + 0.35f), new(2f * (H - Up), rise, 0.7f), fall, 1.3f + 2.1f * side, 0, rubble, MossTop);
-            wall.Add(parapet);
-            if (side == 0) wall.Add(Box(new(-1.06f, Top + 0.15f, Up - 0.04f), new(0.06f, Top + 5.05f, Up + 0.74f), rubble, MossTop));
-            for (int k = 0; k < 6; k++)
+            const float W = 0.56f;
+            int n = (int)MathF.Round((2f * (H - Up)) / W);
+            for (int k = 0; k < n; k++)
             {
-                if (Hash(side, k, 335) > 0.5f) continue;
-                float along = 0.4f + 5.8f * Hash(side, k, 338);
-                Chunk(wall, new(-H + Up + along, Top + 0.15f + parapet.RidgeTop(along) + 0.08f, Up + 0.35f), new(0.22f, 0.13f, 0.18f), Hash(side, k, 336) * 3f, 0.25f * (Hash(side, k, 337) - 0.5f), Rock(side, k + 50));
+                float x0 = -H + Up + k * W, x1 = x0 + W;
+                float rise = 1.0f + 1.0f * Hash(side, k, 331);
+                if (k % 3 == 1 && Hash(side, k, 332) < 0.7f) rise = 0.45f; // a crenel
+                if (side == 3 && k < n / 2) rise *= 0.35f; // fallen where the balcony is (the right side: three quarter turns from the front)
+                if (side == 0 && k is 4 or 5) rise = 4.6f + 0.6f * Hash(side, k, 333); // the pillar
+                if (side == 2) rise *= 0.7f;
+                wall.Add(Box(new(x0, Top + 0.15f, Up), new(x1, Top + 0.15f + rise, Up + 0.7f), rubble, MossTop));
+                if (rise == 0.45f && k > 0 && Hash(side, k, 334) < 0.6f)
+                    wall.Add(Box(new(x0 - 0.1f, Top + 1.0f, Up - 0.05f), new(x1 + 0.1f, Top + 1.18f, Up + 0.75f), Rock(side, k), MossTop, solid: false));
+                if (Hash(side, k, 335) < 0.35f)
+                    Chunk(wall, new(x0 + W / 2f, Top + 0.15f + rise + 0.12f, Up + 0.35f), new(0.22f, 0.13f, 0.18f), Hash(side, k, 336) * 3f, 0.25f * (Hash(side, k, 337) - 0.5f), Rock(side, k + 50));
             }
             into.AddRange(wall.Select(p => Face(p, side)));
         }
@@ -223,13 +226,23 @@ public sealed class Tower : Building
             into.Add(Lean(new(H + dx / 2f + 0.05f, Top - 0.12f - dy / 2f, z), new(0.07f, len / 2f, 0.07f), -MathF.Atan2(dx, dy), Grain));
         }
 
-        // A ruined wall to the right, falling away, fallen stones at its foot; and a low one going off
-        // to the left behind. Each one stretch whose top wanders, never in steps ("nessuno scalino").
-        into.Add(new Piece(PieceKind.Ridge, new(H, Low, 0.8f), new(4.8f, 4.2f - Low, 1.0f), 3.0f, 1f, 0, rubble, MossTop));
-        for (int k = 0; k < 16; k += 2)
-            if (Hash(k, 2, 342) < 0.5f)
-                Chunk(into, new(H + k * 0.3f + 0.3f, 0.15f, -0.2f - 0.4f * Hash(k, 3, 343)), new(0.25f, 0.15f, 0.2f), Hash(k, 4, 344) * 3f, 0.3f, Rock(k, 60));
-        into.Add(new Piece(PieceKind.Ridge, new(-H, Low, D - 0.5f), new(3.6f, 2.4f - Low, 1.0f), 1.5f, 4f, 2, rubble, MossTop));
+        // A ruined wall to the right, falling away, fallen stones at its foot. (Its top in narrow
+        // stretches that rise and fall a little at a time, never in steps: "nessuno scalino".)
+        static float Ragged(float x, float seed) => 0.22f * MathF.Sin(x * 2.1f + seed) + 0.1f * MathF.Sin(x * 5.3f + 2f * seed);
+        for (int k = 0; k < 16; k++)
+        {
+            float x0 = H + k * 0.3f, rise = 4.2f - (k + 0.5f) * 0.19f + Ragged(k * 0.3f, 1f);
+            into.Add(Box(new(x0, Low, 0.3f), new(x0 + 0.3f, rise, 1.3f), rubble, MossTop));
+            if (k % 2 == 0 && Hash(k, 2, 342) < 0.5f)
+                Chunk(into, new(x0 + 0.3f, 0.15f, -0.2f - 0.4f * Hash(k, 3, 343)), new(0.25f, 0.15f, 0.2f), Hash(k, 4, 344) * 3f, 0.3f, Rock(k, 60));
+        }
+        // And a low one going off to the left behind.
+        for (int k = 0; k < 12; k++)
+        {
+            float x1 = -H - k * 0.3f, rise = 2.4f - (k + 0.5f) * 0.125f + Ragged(k * 0.3f, 4f);
+            into.Add(Box(new(x1 - 0.3f, Low, D - 1.0f), new(x1, rise, D), rubble, MossTop));
+        }
+
 
         // The lean-to on the left: a cobbled floor, two posts, rails and slats, a sloping roof of boards.
         const float Lx = -H - 2.6f;
