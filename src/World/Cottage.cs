@@ -19,7 +19,7 @@ public sealed class Cottage : Building
     public override string Name => "Casetta";
 
     private static readonly Surface SquaredFace = new(Stone.Squared, 1f, 2.4f), Flags = new(Stone.Squared, 0.92f, 1.6f);
-    private static readonly Surface SlateFace = new(Stone.Slate, 1f, 2.0f);
+    private static readonly Surface SlateFace = new(Stone.Slate, 0.58f, 2.0f); // (at 1, and at 0.68, in the sun the slates read pale grey: the picture is dark blue-grey)
     private static readonly Surface WarmWood = Grain with { Tint = 1.25f }, WarmTimber = Timber with { Tint = 1.2f };
     private static readonly Surface Dark = Iron with { Tint = 0.15f };
 
