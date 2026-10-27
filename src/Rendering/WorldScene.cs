@@ -96,6 +96,8 @@ public sealed partial class WorldScene : IDisposable
     public Tower? Tower { get; private set; }
     /// <summary>"La Casa", beside the tower (none without a tower, or a place by it).</summary>
     public House? House { get; private set; }
+    /// <summary>"La Casetta", the simpler cottage by the tower (none without a tower, or a place by it).</summary>
+    public Cottage? Cottage { get; private set; }
     /// <summary>All the buildings, the tower first.</summary>
     public IReadOnlyList<Building> Buildings { get; private set; } = [];
     // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
@@ -178,9 +180,10 @@ public sealed partial class WorldScene : IDisposable
         bool Taken(float x, float z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z);
         Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
         House = Tower is null ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
-        Buildings = new Building?[] { Tower, House }.OfType<Building>().ToArray();
+        Cottage = Tower is null ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
+        Buildings = new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
         TerrainField.SetSites(Buildings.Select(b => b.Site));
-        foreach (var b in Buildings) Console.WriteLine($"{(b is Tower ? "Torre" : "Casa")} a {b.Middle.X:0.0}, {b.Middle.Z:0.0} (quota {b.Middle.Y:0.0}), porta girata di {b.Quarter} quarti");
+        foreach (var b in Buildings) Console.WriteLine($"{b.Name} a {b.Middle.X:0.0}, {b.Middle.Z:0.0} (quota {b.Middle.Y:0.0}), porta girata di {b.Quarter} quarti");
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
@@ -205,7 +208,7 @@ public sealed partial class WorldScene : IDisposable
             var drawn = new Drawn(b, Mesh(b.Pieces, StructureRenderer.Finish.Weathered), Mesh(b.DoorPieces, StructureRenderer.Finish.Weathered),
                 Mesh(b.Pieces, StructureRenderer.Finish.WeatheredFar), Mesh(b.DoorPieces, StructureRenderer.Finish.WeatheredFar));
             _drawn.Add(drawn);
-            Console.WriteLine($"{(b is Tower ? "Torre" : "Casa")}: {drawn.Near.Triangles} triangoli, porta {drawn.Door.Triangles}; da lontano {drawn.Far.Triangles} e {drawn.DoorFar.Triangles}");
+            Console.WriteLine($"{b.Name}: {drawn.Near.Triangles} triangoli, porta {drawn.Door.Triangles}; da lontano {drawn.Far.Triangles} e {drawn.DoorFar.Triangles}");
         }
         BuildState();
     }

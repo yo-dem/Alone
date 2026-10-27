@@ -19,6 +19,7 @@ public sealed class Tower : Building
     public const float FloorTop = 5.4f, Top = 11.6f; // the ground floor's ceiling, the hoarding's floor
     public const float DoorHalf = 0.7f, DoorSpring = 1.6f, DoorBow = 1.1f; // the doorway's half width, where its arch springs, its arcs' radius
     private const float Clear = 10f; // trees keep this far from the middle
+    public override string Name => "Torre";
 
     private Tower(Vector3 origin, int quarter, float level, Vector2 middle) : base(origin, quarter, level, middle, 9f, 18f, Clear)
     {
@@ -379,42 +380,6 @@ public sealed class Tower : Building
         Course((a, y) => new(inX, y, a), -Vector3.UnitX, Vector3.UnitZ, near, far, 3, Slit);
         // (Fallen stones and a board on the floor were tried the same day: "elimina i detriti di legno
         // all'interno, le uniche irregolarità devono essere pezzi di muretto a blocchi".)
-    }
-
-    // Voussoirs round an arch in the plane of a front at z = `front`: `count` stones `depth` deep, standing out a little.
-    private static void Voussoirs(List<Piece> into, Piece arch, float front, float depth, int count, int seed)
-    {
-        float shift = MathF.Max(arch.R1, arch.R0) - arch.R0;
-        for (int i = 0; i < count; i++)
-        {
-            float a = (i + 0.5f) * MathF.PI / count, a0 = i * MathF.PI / count, a1 = (i + 1) * MathF.PI / count;
-            Vector2 P(float t) => new Vector2(MathF.Cos(t), MathF.Sin(t)) * arch.ArchReach(t);
-            var p = P(a);
-            var outward = Vector2.Normalize(p - new Vector2(p.X >= 0f ? -shift : shift, 0f));
-            float length = Vector2.Distance(P(a0), P(a1)), deep = depth * (0.85f + 0.3f * Hash(i, seed, 351)) * (i == count / 2 ? 1.2f : 1f);
-            var middle = p + outward * (deep / 2f + 0.02f);
-            float lean = MathF.Atan2(outward.Y, outward.X) - MathF.PI / 2f;
-            into.Add(Lean(new(middle.X, arch.A.Y + middle.Y, front - 0.05f), new(length / 2f - 0.02f, deep / 2f, 0.07f), lean, Rock(i, seed, 1.05f)));
-            into.Add(Lean(new(middle.X, arch.A.Y + middle.Y, front - 0.03f), new(length / 2f + 0.02f, deep / 2f + 0.035f, 0.05f), lean, Mortar));
-        }
-    }
-
-    // Big stones up both sides of an opening, alternately long and short, from `from` to `to`.
-    private static void Jambs(List<Piece> into, float half, float from, float to, float front, float course, int seed)
-    {
-        foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
-        {
-            float y = from;
-            for (int k = 0; y < to - 0.05f; k++)
-            {
-                float h = MathF.Min(course * (0.85f + 0.3f * Hash(k, seed + (s < 0 ? 0 : 1), 361)), to - y), w = k % 2 == 0 ? 0.5f : 0.32f;
-                float inner = s * (half + 0.02f), outer = s * (half + 0.02f + w);
-                into.Add(Box(new(MathF.Min(inner, outer), y, front - 0.07f), new(MathF.Max(inner, outer), y + h - 0.03f, front + 0.12f), Rock(k, seed * 3 + (s < 0 ? 0 : 1), 1.04f), solid: false));
-                float joint = outer + s * 0.035f, edge = s * half;
-                into.Add(Box(new(MathF.Min(edge, joint), y - 0.005f, front - 0.045f), new(MathF.Max(edge, joint), y + h, front + 0.1f), Mortar, solid: false));
-                y += h;
-            }
-        }
     }
 
     // The door shut, in the tower's frame: boards up to the arch, iron straps and studs in front,

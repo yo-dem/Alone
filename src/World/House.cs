@@ -20,6 +20,7 @@ public sealed class House : Building
     public const float Jetty = 0.35f; // how far the upper storey stands out over the front
     public const float DoorLeft = -1.2f, DoorRight = 0f, DoorTop = 2.1f; // the doorway
     private const float Clear = 8f; // trees keep this far from the middle
+    public override string Name => "Casa";
 
     // Limewash: the timber storey's panels, a pale grey.
     private static readonly Surface Limewash = new(Stone.Boulder, 1.06f, 3f);

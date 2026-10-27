@@ -1180,3 +1180,8 @@ non si ricava dal codice.
   diroccato "era naturalmente a muretto e ci stava"** (non rifarlo a cima ondulata), **"gli spigoli fastidiosi per me sono
   quelli verticali"**. Fatto: muri diroccati e parapetto di nuovo a blocchi; le righe tolte in altro modo (tagli dove finisce il
   blocco vicino, piegatura lenta in verticale), viste sparire. La casa resta in attesa di decisione (toglierla o rifarla).
+  Poi: **"per la casa mantieni per ora questa, ma eventualmente fanne una più semplice"**, con un riferimento (casetta di pietra:
+  muri di pietra squadrata grigia, porta ad arco con conci e anta di legno, tetto d'ardesia a lastre spesse con trave di colmo di
+  legno, abbaino, camino, basamento di lastre, botte). Fatto **"La Casetta"** (la Casa resta): immagini nuove di pietra squadrata
+  e ardesia; nel mondo di prova a -770.2, -309.8, porta verso la torre. Lui stava giocando: viste solo le immagini in PNG, la
+  casetta in gioco da vedere appena chiude. Da giudicare.

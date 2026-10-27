@@ -227,6 +227,8 @@ public static class StonePictures
                 float dome = MathF.Sqrt(Math.Clamp((gap - 2.2f) / 6f, 0f, 1f));
                 return (tone * (0.94f + 0.1f * n), 0.25f + 0.65f * dome + 0.02f * n);
             }
+            case Stone.Squared: return Squared(x, y, n);
+            case Stone.Slate: return Slate(x, y, n);
             default:
             {
                 // A ledge's top: the stone, moss only in its joints (no longer in patches over it,
@@ -234,6 +236,111 @@ public static class StonePictures
                 return Rubble(x, y, n, mossy: true);
             }
         }
+    }
+
+    // Courses of blocks across the picture, each course its blocks' own lengths, starting
+    // somewhere of its own (so it tiles; the joints between courses break).
+    private static int[][] Courses(int rows, int least, int most, int seed)
+    {
+        var courses = new int[rows][];
+        for (int r = 0; r < rows; r++)
+        {
+            var starts = new List<int>();
+            for (int x = 0, k = 0; x < Span - least; k++)
+            {
+                starts.Add(x);
+                x += least + (int)((most - least) * Hash(r, k, seed));
+            }
+            courses[r] = [.. starts];
+        }
+        return courses;
+    }
+
+    // Which block of its course x falls in, where it starts and how long it is (the course shifted by its own offset).
+    private static (int Block, float From, float Length) InCourse(int[] starts, float x, float shift)
+    {
+        float sx = ((x + shift) % Span + Span) % Span;
+        int k = starts.Length - 1;
+        while (starts[k] > sx) k--;
+        float end = k + 1 < starts.Length ? starts[k + 1] : Span;
+        return (k, sx - starts[k], end - starts[k]);
+    }
+
+    // Squared stone ("La Casetta", 27 October 2026, after the user's picture of a stone cottage):
+    // grey blocks in courses of differing heights, each block its own length and tone, its outline
+    // wandering a little (warped like the rubble's), rounded to its joints; moss in a few joints.
+    // (The first try, even courses and straight edges, read as modern bricks.)
+    private static readonly int[] SquaredRowStarts = RowStarts(14, 24, 621);
+    private static readonly int[][] SquaredCourses = Courses(SquaredRowStarts.Length, 16, 44, 601);
+
+    // Where each course of a picture begins, from `least` to `most` units high, the last taking what is left (so it tiles).
+    private static int[] RowStarts(int least, int most, int seed)
+    {
+        var starts = new List<int>();
+        for (int y = 0, k = 0; y < Span - least; k++)
+        {
+            starts.Add(y);
+            y += least + (int)((most - least) * Hash(k, 3, seed));
+        }
+        return [.. starts];
+    }
+
+    private static (Vector3 Color, float Height) Squared(float x, float y, float n)
+    {
+        // (The outlines wander: the place is warped before the courses are read.)
+        float fx = x + (Cloud(x, y, 16, 622, Span) - 0.5f) * 4f + (Cloud(x, y, 4, 623, Span) - 0.5f) * 1.2f;
+        float fy = y + (Cloud(x, y, 16, 624, Span) - 0.5f) * 3f + (Cloud(x, y, 4, 625, Span) - 0.5f) * 1.0f;
+        fy = (fy % Span + Span) % Span;
+        int row = SquaredRowStarts.Length - 1;
+        while (SquaredRowStarts[row] > fy) row--;
+        float bottom = SquaredRowStarts[row], top = row + 1 < SquaredRowStarts.Length ? SquaredRowStarts[row + 1] : Span, ry = fy - bottom, H = top - bottom;
+        var (block, along, length) = InCourse(SquaredCourses[row], fx, 37f * row);
+        float edge = MathF.Min(MathF.Min(along, length - along), MathF.Min(ry, H - ry));
+        if (edge < 1.2f)
+        {
+            float moss = Cloud(x, y, 32, 602, Span) + 0.3f * Cloud(x, y, 8, 603, Span);
+            return moss > 1.0f ? (Vector3.Lerp(MossDeep, MossBright, n), 0.12f) : (JointDark * (1.4f + 0.4f * n), 0.02f);
+        }
+        int id = row * 31 + block;
+        float pick = Hash(id, 4, 604), sum = 0f;
+        var tone = RubbleTones[^1].Color;
+        foreach (var (color, share) in RubbleTones)
+        {
+            sum += share;
+            if (pick < sum) { tone = color; break; }
+        }
+        var c = tone * (0.86f + 0.22f * Hash(id, 5, 605)) * (0.86f + 0.2f * Cloud(x, y, 4, 606, Span) + 0.08f * Cloud(x, y, 2, 609, Span) + 0.05f * n);
+        float round = MathF.Sqrt(Math.Clamp((edge - 1.2f) / 6f, 0f, 1f));
+        float height = (0.25f + 0.55f * round) * (0.85f + 0.3f * Hash(id, 6, 608)) + 0.1f * Cloud(x, y, 8, 607, Span) + 0.04f * Cloud(x, y, 2, 610, Span);
+        if (ry > H - 3f) c *= 1.05f; // (the top of each block a little lighter)
+        return (c, Math.Clamp(height, 0f, 1f));
+    }
+
+    // Slates: rows of dark blue-grey slates, each its own width and tone, the rows overlapping (each
+    // slate thicker toward its lower edge, its lower corners rounded, a dark line of shadow under it).
+    private const int SlateRows = 8;
+    private static readonly int[][] SlateCourses = Courses(SlateRows, 16, 38, 611);
+
+    private static (Vector3 Color, float Height) Slate(float x, float y, float n)
+    {
+        const float H = Span / (float)SlateRows;
+        float wy = y + (Cloud(x, y, 8, 616, Span) - 0.5f) * 1.6f; // (the lower edges not quite straight)
+        wy = (wy % Span + Span) % Span;
+        int row = Math.Clamp((int)(wy / H), 0, SlateRows - 1);
+        float ry = wy - row * H; // (0 at the slate's lower edge: the picture's y runs up the roof)
+        var (slate, along, length) = InCourse(SlateCourses[row], x, row % 2 == 0 ? 0f : 13f);
+        int id = row * 37 + slate;
+        float side = MathF.Min(along, length - along);
+        // Rounded lower corners: outside the round, the shadow.
+        const float R = 4f;
+        bool outside = ry < R && side < R && (R - ry) * (R - ry) + (R - side) * (R - side) > R * R;
+        if (ry < 1.4f || outside) return (JointDark * (0.9f + 0.3f * n), 0f);
+        if (side < 0.8f) return (JointDark * (1.2f + 0.3f * n), 0.15f);
+        var tone = Vector3.Lerp(new Vector3(0.30f, 0.32f, 0.36f), new Vector3(0.45f, 0.46f, 0.49f), Hash(id, 1, 612));
+        var c = tone * (0.88f + 0.14f * Cloud(x, y, 8, 613, Span) + 0.06f * Cloud(x, y, 2, 617, Span) + 0.04f * n);
+        float height = 0.95f - 0.6f * (ry / H) + 0.06f * Cloud(x, y, 4, 614, Span);
+        if (side < 3f) height *= 0.85f + 0.05f * side; // (worn round at the sides)
+        return (c, Math.Clamp(height, 0f, 1f));
     }
 
     private static int Floor(int v, int by) => (int)MathF.Floor(v / (float)by);

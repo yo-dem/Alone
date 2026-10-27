@@ -17,6 +17,8 @@ public abstract class Building
     public const float SwingSeconds = 0.8f, OpenAngle = 1.65f; // how long a door takes, how far it swings in (rad)
     public const float Reach = 2.6f, AimSlack = 1.1f; // the right button opens it from this near, aimed this close to its middle
 
+    /// <summary>Its name, for the log.</summary>
+    public abstract string Name { get; }
     /// <summary>The ground levelled under it.</summary>
     public TerrainField.FlatSite Site { get; }
     /// <summary>The middle of the body, on the ground.</summary>
@@ -273,6 +275,47 @@ public abstract class Building
             float back = x0 - 0.035f, end = x1 - 0.035f;
             into.Add(Box(new(end, y - 0.005f, z0 + 0.035f), new(back, y + h, z1 + 0.035f), Mortar, solid: false));
             y += h;
+        }
+    }
+
+    // A big stone's surface: `stone` in a tint of its own, or the tower's.
+    private static Surface BigStone(Surface? stone, int i, int j, float darker) =>
+        stone is { } s ? s with { Tint = s.Tint * (0.88f + 0.24f * Hash(i, j, 313)) * darker } : Rock(i, j, darker);
+
+    // Voussoirs round an arch in the plane of a front at z = `front`: `count` stones `depth` deep, standing out a little.
+    // (`stone`: their picture, each a tint of its own; the tower's big stones when none.)
+    protected static void Voussoirs(List<Piece> into, Piece arch, float front, float depth, int count, int seed, Surface? stone = null)
+    {
+        float shift = MathF.Max(arch.R1, arch.R0) - arch.R0;
+        for (int i = 0; i < count; i++)
+        {
+            float a = (i + 0.5f) * MathF.PI / count, a0 = i * MathF.PI / count, a1 = (i + 1) * MathF.PI / count;
+            Vector2 P(float t) => new Vector2(MathF.Cos(t), MathF.Sin(t)) * arch.ArchReach(t);
+            var p = P(a);
+            var outward = Vector2.Normalize(p - new Vector2(p.X >= 0f ? -shift : shift, 0f));
+            float length = Vector2.Distance(P(a0), P(a1)), deep = depth * (0.85f + 0.3f * Hash(i, seed, 351)) * (i == count / 2 ? 1.2f : 1f);
+            var middle = p + outward * (deep / 2f + 0.02f);
+            float lean = MathF.Atan2(outward.Y, outward.X) - MathF.PI / 2f;
+            into.Add(Lean(new(middle.X, arch.A.Y + middle.Y, front - 0.05f), new(length / 2f - 0.02f, deep / 2f, 0.07f), lean, BigStone(stone, i, seed, 1.05f)));
+            into.Add(Lean(new(middle.X, arch.A.Y + middle.Y, front - 0.03f), new(length / 2f + 0.02f, deep / 2f + 0.035f, 0.05f), lean, Mortar));
+        }
+    }
+
+    // Big stones up both sides of an opening, alternately long and short, from `from` to `to`.
+    protected static void Jambs(List<Piece> into, float half, float from, float to, float front, float course, int seed, Surface? stone = null)
+    {
+        foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            float y = from;
+            for (int k = 0; y < to - 0.05f; k++)
+            {
+                float h = MathF.Min(course * (0.85f + 0.3f * Hash(k, seed + (s < 0 ? 0 : 1), 361)), to - y), w = k % 2 == 0 ? 0.5f : 0.32f;
+                float inner = s * (half + 0.02f), outer = s * (half + 0.02f + w);
+                into.Add(Box(new(MathF.Min(inner, outer), y, front - 0.07f), new(MathF.Max(inner, outer), y + h - 0.03f, front + 0.12f), BigStone(stone, k, seed * 3 + (s < 0 ? 0 : 1), 1.04f), solid: false));
+                float joint = outer + s * 0.035f, edge = s * half;
+                into.Add(Box(new(MathF.Min(edge, joint), y - 0.005f, front - 0.045f), new(MathF.Max(edge, joint), y + h, front + 0.1f), Mortar, solid: false));
+                y += h;
+            }
         }
     }
 
