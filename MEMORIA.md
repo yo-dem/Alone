@@ -1198,3 +1198,7 @@ non si ricava dal codice.
   altri un po' più lontana"** e **una seconda scia più interna e più scura, irregolare, che sfuma nella prima**. Fatto (numeri
   miei): bordo a lobi da circa 5 a 12,5 m dal centro della torre; dentro una terra più bruna e scura, a lobi suoi (circa 3-9 m),
   sempre almeno un metro dentro la chiara, che sfuma in 3 m. Visto dall'alto in uno screenshot. Da giudicare.
+  Giudizio: **"la parte scura deve essere molto vicina ai muri e su tutto il perimetro. tutto"**. Fatto: piazzale e parte scura ora
+  si misurano dai muri (prima dal centro, e in alcuni punti la parte scura finiva sotto la torre); terra bruna contro i muri tutto
+  attorno, larga circa 1,3-3,2 m, irregolare, che sfuma nella chiara (a 2,6-7,8 m dai muri); colore più scuro di prima. Vista in uno
+  screenshot dall'alto, sui lati verso la telecamera (gli altri li copre la torre), anche con la prova in rosso. Da giudicare.

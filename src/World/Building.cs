@@ -84,6 +84,7 @@ public abstract class Building
         Vector3 a = Point(roomMin), b = Point(roomMax);
         RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
         _room = (roomMin, roomMax);
+        _footprint = new Lazy<Footprint>(MakeFootprint);
     }
 
     /// <summary>The door shut again, as at a new game.</summary>
@@ -134,21 +135,63 @@ public abstract class Building
 
     // The yard (the user's wish, 28 October 2026, for every building: "a terra tutto attorno deve esserci un colore
     // del terreno più chiaro/giallino, un po come fosse un sentiero. Irregolare... elimina l'erba"): bare ground of
-    // the footpath's colour round the building, about the levelled site's flat radius out (YardWander more or less
-    // by broad patches, the edge frayed like the path's), fading into the land over YardFade and the meadow rising
-    // from short blades to full height over YardRise past its edge. Read with the paths (Footpaths), so the grass,
-    // the trees, the stones and the ground's colour (TrailMap) all follow it.
-    // "Più irregolare. Alcuni punti vicino alla costruzione altri un po' più lontana" (the same day: it wandered
-    // only 2.2 m, by a noise of the position that changed little round it): the edge now goes in lobes round the
-    // middle (a noise of the angle, YardLobes, stretched toward its ends), YardWander in or out of the flat radius.
-    // Inside, a darker yard (the user's wish: "una seconda scia più interna e più scura, e sempre irregolare che si
-    // sfuma e si uniforma man mano alla prima"): its own lobes about YardDarkShare of the radius out, YardDarkWander
-    // more or less, kept YardDarkKeep inside the pale edge, fading into the pale over YardDarkFade (YardDark).
-    private const float YardWander = 3.6f, YardFray = 0.35f, YardFade = 2.2f, YardRise = 2.8f, YardVergeLow = 0.15f, YardLobes = 1.7f;
-    private const float YardDarkShare = 0.75f, YardDarkWander = 2.2f, YardDarkKeep = 1f, YardDarkFade = 3f;
+    // the footpath's colour round the building, fading into the land over YardFade and the meadow rising from short
+    // blades to full height over YardRise past its edge. Read with the paths (Footpaths), so the grass, the trees,
+    // the stones and the ground's colour (TrailMap) all follow it.
+    // "Più irregolare. Alcuni punti vicino alla costruzione altri un po' più lontana": its edge YardOut from the
+    // walls' feet (FromWalls), YardWander in or out by lobes round the middle (a noise of the angle, YardLobes,
+    // stretched toward its ends). Inside, a darker yard ("una seconda scia più interna e più scura... che si sfuma e si
+    // uniforma man mano alla prima"), right against the walls all round ("deve essere molto vicina ai muri e su tutto
+    // il perimetro. tutto": at first it went in lobes round the middle, and in places stayed under the tower):
+    // YardDarkOut from the walls, YardDarkWander more or less by its own lobes, fading into the pale over YardDarkFade,
+    // so it is whole at the walls everywhere (never under YardDarkLeast out), and kept YardDarkKeep inside the pale edge.
+    private const float YardOut = 5.4f, YardWander = 2.4f, YardFray = 0.35f, YardFade = 2.2f, YardRise = 2.8f, YardVergeLow = 0.15f, YardLobes = 1.7f;
+    private const float YardDarkOut = 2.2f, YardDarkWander = 0.8f, YardDarkKeep = 0.6f, YardDarkFade = 1.6f, YardDarkLeast = 1.6f;
+    private const float FootCell = 0.25f; // (metres a cell of the distance from the walls)
     private int YardSeed => (int)MathF.Round(Middle.X * 7f + Middle.Z * 13f);
 
-    // How far out an edge goes round the middle toward (dx, dz): a noise of the angle only (sampled round a
+    // How far from the walls' feet each cell round the building is (0 under them), worked out once from the
+    // pieces that stand on the ground, as their collision boxes; +∞ off it.
+    private sealed record Footprint(float X0, float Z0, int Width, int Height, float[] Distance);
+    private Lazy<Footprint>? _footprint;
+    private Footprint MakeFootprint()
+    {
+        var boxes = new List<Box>();
+        foreach (var piece in Pieces) piece.Colliders(boxes);
+        boxes.RemoveAll(b => b.Min.Y > Middle.Y + 0.6f || b.Max.Y < Middle.Y + 0.2f);
+        float margin = YardOut + YardWander + YardFade + YardRise + 2f;
+        float x0 = Middle.X - margin, z0 = Middle.Z - margin, x1 = Middle.X + margin, z1 = Middle.Z + margin;
+        foreach (var b in boxes) (x0, z0, x1, z1) = (MathF.Min(x0, b.Min.X - margin), MathF.Min(z0, b.Min.Z - margin), MathF.Max(x1, b.Max.X + margin), MathF.Max(z1, b.Max.Z + margin));
+        int w = (int)MathF.Ceiling((x1 - x0) / FootCell) + 1, h = (int)MathF.Ceiling((z1 - z0) / FootCell) + 1;
+        var distance = new float[w * h];
+        for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
+        {
+            float x = x0 + i * FootCell, z = z0 + j * FootCell, best = float.MaxValue;
+            foreach (var b in boxes)
+            {
+                float ox = MathF.Max(0f, MathF.Max(b.Min.X - x, x - b.Max.X)), oz = MathF.Max(0f, MathF.Max(b.Min.Z - z, z - b.Max.Z));
+                best = MathF.Min(best, ox * ox + oz * oz);
+            }
+            distance[j * w + i] = MathF.Sqrt(best);
+        }
+        return new Footprint(x0, z0, w, h, distance);
+    }
+
+    /// <summary>How far (x, z) is from the feet of the building's walls (0 under them; +∞ far off).</summary>
+    public float FromWalls(float x, float z)
+    {
+        var f = _footprint!.Value;
+        float u = (x - f.X0) / FootCell, v = (z - f.Z0) / FootCell;
+        if (u < 0f || v < 0f || u >= f.Width - 1 || v >= f.Height - 1) return float.PositiveInfinity;
+        int i = (int)u, j = (int)v;
+        float fu = u - i, fv = v - j;
+        float a = float.Lerp(f.Distance[j * f.Width + i], f.Distance[j * f.Width + i + 1], fu);
+        float b = float.Lerp(f.Distance[(j + 1) * f.Width + i], f.Distance[(j + 1) * f.Width + i + 1], fu);
+        return float.Lerp(a, b, fv);
+    }
+
+    // How far an edge goes toward (dx, dz) from the middle, -1 to 1: a noise of the angle only (sampled round a
     // circle, so it closes on itself), two scales, stretched so that near and far both happen.
     private static float Lobes(float dx, float dz, int seed)
     {
@@ -161,21 +204,22 @@ public abstract class Building
     // How far past the yard's edge (x, z) is (negative inside it); +∞ when far from it.
     private float PastYard(float x, float z)
     {
-        float dx = x - Middle.X, dz = z - Middle.Z, reach = Site.Inner + YardWander + YardFade + YardRise + 1f;
-        if (dx * dx + dz * dz > reach * reach) return float.PositiveInfinity;
+        float walls = FromWalls(x, z);
+        if (float.IsPositiveInfinity(walls)) return walls;
         int seed = YardSeed;
-        return MathF.Sqrt(dx * dx + dz * dz) + YardFray * (Trail.Noise2(x * 0.9f, z * 0.9f, seed + 5) * 2f - 1f) - YardEdge(dx, dz, seed);
+        return walls + YardFray * (Trail.Noise2(x * 0.9f, z * 0.9f, seed + 5) * 2f - 1f) - YardEdge(x - Middle.X, z - Middle.Z, seed);
     }
-    private float YardEdge(float dx, float dz, int seed) => Site.Inner + YardWander * Lobes(dx, dz, seed);
+    private static float YardEdge(float dx, float dz, int seed) => YardOut + YardWander * Lobes(dx, dz, seed);
 
-    /// <summary>How much of the darker inner yard is at (x, z): 1 inside it, fading to 0 into the pale one.</summary>
+    /// <summary>How much of the darker inner yard is at (x, z): 1 against the walls, fading to 0 into the pale one.</summary>
     public float YardDark(float x, float z)
     {
-        float dx = x - Middle.X, dz = z - Middle.Z, reach = Site.Inner + YardWander;
-        if (dx * dx + dz * dz > reach * reach) return 0f;
+        float walls = FromWalls(x, z);
+        if (walls > YardOut + YardWander) return 0f;
+        float dx = x - Middle.X, dz = z - Middle.Z;
         int seed = YardSeed;
-        float edge = MathF.Min(Site.Inner * YardDarkShare + YardDarkWander * Lobes(dx, dz, seed + 31), YardEdge(dx, dz, seed) - YardDarkKeep - YardDarkFade * 0.5f);
-        float r = MathF.Sqrt(dx * dx + dz * dz) + 0.5f * (Trail.Noise2(x * 0.7f, z * 0.7f, seed + 37) * 2f - 1f);
+        float edge = MathF.Max(YardDarkLeast, MathF.Min(YardDarkOut + YardDarkWander * Lobes(dx, dz, seed + 31), YardEdge(dx, dz, seed) - YardDarkKeep - YardDarkFade * 0.5f));
+        float r = walls + 0.3f * (Trail.Noise2(x * 0.8f, z * 0.8f, seed + 37) * 2f - 1f);
         return 1f - Trail.Smooth(edge - YardDarkFade * 0.5f, edge + YardDarkFade * 0.5f, r);
     }
 

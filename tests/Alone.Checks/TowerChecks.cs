@@ -114,21 +114,26 @@ static partial class Checks
             }
             // Round it a yard of bare, pale ground, its edge wandering (28 October 2026), the meadow beyond.
             paths.Buildings = [tower];
-            // Its edge near the building in some places, farther in others; a darker yard within, its own edge
-            // wandering too, always inside the pale one.
+            // Its edge near the walls in some places, farther in others; a darker yard within, right against the
+            // walls all round (its edge wandering too), always inside the pale one. Each way is walked in from far
+            // off: the edges met first, then the walls' feet. (Metres from the walls.)
             float least = float.MaxValue, most = 0f, darkLeast = float.MaxValue, darkMost = 0f;
-            for (int k = 0; k < 64; k++)
+            for (int k = 0; k < 128; k++)
             {
-                var way = new Vector2(MathF.Cos(k * MathF.Tau / 64f), MathF.Sin(k * MathF.Tau / 64f));
-                float r = 0f, d = 0f;
-                while (r < 25f && paths.Bare(tower.Middle.X + way.X * r, tower.Middle.Z + way.Y * r) > 0.5f) r += 0.1f;
-                while (d < 25f && paths.Dark(tower.Middle.X + way.X * d, tower.Middle.Z + way.Y * d) > 0.5f) d += 0.1f;
-                Require(d < r - 1f, $"seme {seed}: la parte scura arriva al bordo del piazzale ({d:0.0} e {r:0.0} m)");
-                (least, most) = (MathF.Min(least, r), MathF.Max(most, r));
-                (darkLeast, darkMost) = (MathF.Min(darkLeast, d), MathF.Max(darkMost, d));
+                var way = new Vector2(MathF.Cos(k * MathF.Tau / 128f), MathF.Sin(k * MathF.Tau / 128f));
+                Vector2 At(float r) => new(tower.Middle.X + way.X * r, tower.Middle.Z + way.Y * r);
+                float pale = 25f, dark, foot;
+                while (tower.YardBare(At(pale).X, At(pale).Y) < 0.5f) pale -= 0.05f; // (the yard alone: the footpath passes by)
+                for (dark = pale; paths.Dark(At(dark).X, At(dark).Y) < 0.5f; dark -= 0.05f) { }
+                for (foot = dark; tower.FromWalls(At(foot).X, At(foot).Y) > 0.15f; foot -= 0.05f) { }
+                Require(paths.Dark(At(foot).X, At(foot).Y) > 0.9f, $"seme {seed}: contro il muro la terra non è scura ({paths.Dark(At(foot).X, At(foot).Y):0.00} verso {k * 360 / 128} gradi)");
+                float paleOut = tower.FromWalls(At(pale).X, At(pale).Y), darkOut = tower.FromWalls(At(dark).X, At(dark).Y);
+                Require(darkOut < paleOut - 0.5f, $"seme {seed}: la parte scura arriva al bordo del piazzale ({darkOut:0.0} e {paleOut:0.0} m dal muro)");
+                (least, most) = (MathF.Min(least, paleOut), MathF.Max(most, paleOut));
+                (darkLeast, darkMost) = (MathF.Min(darkLeast, darkOut), MathF.Max(darkMost, darkOut));
             }
-            Console.WriteLine($"        piazzale attorno alla torre da {least:0.0} a {most:0.0} m, la parte scura da {darkLeast:0.0} a {darkMost:0.0} m");
-            Require(least > 4.5f && most < 14f && most - least > 4f && darkMost - darkLeast > 2f, $"seme {seed}: il piazzale non è abbastanza irregolare");
+            Console.WriteLine($"        piazzale da {least:0.0} a {most:0.0} m dai muri, la parte scura da {darkLeast:0.0} a {darkMost:0.0} m");
+            Require(least > 1.2f && most < 9f && most - least > 2.5f && darkLeast > 1f && darkMost < 3.8f, $"seme {seed}: il piazzale non è come deve");
             Require(tower.YardWear(tower.Middle.X + 20f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 20f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 20 m");
             paths.Buildings = [];
             // Nothing grows in it, and trees keep off.
