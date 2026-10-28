@@ -64,14 +64,51 @@ static partial class Checks
             // Wide open, the door's leaf in the room stops one (one walked through it: 28 October 2026).
             var leaf = (tower.DoorOpenBlock.A + tower.DoorOpenBlock.B) / 2f;
             Require(architecture.Inside(leaf) && !architecture.Inside(tower.DoorMiddle), $"seme {seed}: la porta aperta si attraversa, o chiude ancora il passaggio");
-            // The lamp on its shelf, in the room: the action key lights it or puts it out from near by, looking at it.
-            Require(tower.Lamp is { } lamp && tower.Indoors(lamp with { Y = tower.Middle.Y }) && lamp.Y > tower.Middle.Y + 0.8f && tower.LampLit, $"seme {seed}: la lanterna non è sulla mensola, o è spenta all'inizio");
-            var byLamp = tower.Lamp!.Value with { Y = tower.Middle.Y + 0.1f } + Vector3.Normalize(tower.Middle - tower.Lamp.Value with { Y = tower.Middle.Y }) * 1.4f;
-            var atLamp = Vector3.Normalize(tower.Lamp.Value + new Vector3(0f, Building.LampMiddle, 0f) - Eye(byLamp));
-            Require(!tower.ToggleLamp(byLamp, Eye(byLamp), -atLamp) && tower.LampLit, $"seme {seed}: la lanterna si spegne senza guardarla");
-            Require(!tower.ToggleLamp(before, Eye(before), Vector3.Normalize(tower.Lamp.Value - Eye(before))), $"seme {seed}: la lanterna si spegne da fuori");
-            Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && !tower.LampLit, $"seme {seed}: la lanterna non si spegne col tasto azione");
-            Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && tower.LampLit, $"seme {seed}: la lanterna non si riaccende");
+            // A lamp on a shelf on each floor, lit: the action key lights one or puts it out from near by on its floor, looking at it.
+            Require(tower.Lamps.Count == 2, $"seme {seed}: {tower.Lamps.Count} lanterne invece di una per piano");
+            float[] floors = [0.1f, Tower.FloorTop];
+            for (int i = 0; i < 2; i++)
+            {
+                var lamp = tower.Lamps[i];
+                Require(tower.Indoors(lamp with { Y = tower.Middle.Y + floors[i] }) && lamp.Y > tower.Middle.Y + floors[i] + 0.8f && tower.LampLit(i), $"seme {seed}: la lanterna {i} non è sulla mensola, o è spenta all'inizio");
+                var byLamp = lamp with { Y = tower.Middle.Y + floors[i] } + Vector3.Normalize(tower.Middle - lamp with { Y = tower.Middle.Y }) * 1.4f;
+                var atLamp = Vector3.Normalize(lamp + new Vector3(0f, Building.LampMiddle, 0f) - Eye(byLamp));
+                Require(!tower.ToggleLamp(byLamp, Eye(byLamp), -atLamp) && tower.LampLit(i), $"seme {seed}: la lanterna {i} si spegne senza guardarla");
+                var below = byLamp with { Y = tower.Middle.Y + floors[1 - i] };
+                Require(!tower.ToggleLamp(below, Eye(below), Vector3.Normalize(lamp - Eye(below))), $"seme {seed}: la lanterna {i} si spegne dall'altro piano");
+                Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && !tower.LampLit(i) && tower.LampLit(1 - i), $"seme {seed}: la lanterna {i} non si spegne col tasto azione");
+                Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && tower.LampLit(i), $"seme {seed}: la lanterna {i} non si riaccende");
+            }
+            Require(!tower.ToggleLamp(before, Eye(before), Vector3.Normalize(tower.Lamps[0] - Eye(before))), $"seme {seed}: la lanterna si spegne da fuori");
+            // The stair: from the floor up the left wall, the landing, along the back wall, onto the floor above, with room
+            // for the head all the way (28 October 2026). In the building's frame: left is −x, the back +z.
+            Vector3 Frame(float x, float z) => tower.InWorldAt(new Vector3(x, 0f, z));
+            float inX = Tower.Half - Tower.Wall;
+            var climber = Frame(-inX + 0.5f, 0.95f) with { Y = tower.Middle.Y + 0.1f };
+            foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(-inX + 0.5f, 5.4f), (0.4f, 5.4f), (0.4f, 3.6f)])
+            {
+                var goal = Frame(x, z);
+                for (int step = 0; step < 400; step++)
+                {
+                    var way = new Vector3(goal.X - climber.X, 0f, goal.Z - climber.Z);
+                    if (way.Length() < 0.05f) break;
+                    var velocity = Vector3.Normalize(way) * MathF.Min(1f, way.Length() / 0.02f);
+                    climber += velocity * 0.02f;
+                    climber.Y = ground.Height(climber.X, climber.Z, climber.Y + 0.5f);
+                    architecture.ResolveCollision(ref climber, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
+                    Require(!architecture.Overlaps(climber + new Vector3(-0.15f, 0.6f, -0.15f), climber + new Vector3(0.15f, 1.3f, 0.15f)), $"seme {seed}: sulla scala si batte la testa a {climber.Y - tower.Middle.Y:0.00} m");
+                }
+                Require(new Vector2(goal.X - climber.X, goal.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
+            }
+            Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al secondo piano");
+            Require(tower.Indoors(climber), $"seme {seed}: il secondo piano non è al coperto");
+            // The side windows are open to the room, toward the front; the walls whole round them.
+            foreach (float sx in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                var hole = tower.InWorldAt(new Vector3(sx * (Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, Tower.SideWindowZ));
+                var whole = tower.InWorldAt(new Vector3(sx * (Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, 4.6f));
+                Require(!architecture.Inside(hole) && architecture.Inside(whole), $"seme {seed}: la finestra laterale {sx} non è aperta, o il muro è bucato");
+            }
             // Shut again from inside.
             Require(tower.Toggle(inside, Eye(inside), Vector3.Normalize(tower.DoorMiddle - Eye(inside))), $"seme {seed}: da dentro la porta non si chiude");
             for (int i = 0; i < 60; i++) if (tower.Update(0.02f, out bool changed) && changed) Rebuild();

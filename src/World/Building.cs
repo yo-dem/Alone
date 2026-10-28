@@ -14,7 +14,7 @@ namespace Alone.World;
 /// </summary>
 public abstract class Building
 {
-    public const float SwingSeconds = 0.8f, OpenAngle = 1.65f; // how long a door takes, how far it swings in (rad)
+    public const float SwingSeconds = 0.4f, OpenAngle = 1.65f; // how long a door takes (0.8 s until 28 October 2026: "rendi più veloce"), how far it swings in (rad)
     public const float Reach = 2.6f, AimSlack = 1.1f; // the right button opens it from this near, aimed this close to its middle
 
     /// <summary>Its name, for the log.</summary>
@@ -106,7 +106,11 @@ public abstract class Building
     }
 
     /// <summary>The door shut again and the lamp lit, as at a new game.</summary>
-    public void Reset() => (Open, Swing, _wasWide, LampLit) = (false, 0f, false, true);
+    public void Reset()
+    {
+        (Open, Swing, _wasWide) = (false, 0f, false);
+        for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
+    }
 
     /// <summary>The door open at once (a test view: ALONE_DOOR=open).</summary>
     public void OpenAtOnce() => (Open, Swing, _wasWide) = (true, 1f, true);
@@ -138,23 +142,33 @@ public abstract class Building
 
     // The lamp: a lantern like the one carried, standing on a shelf in the room (28 October 2026: "una mensola in cui è
     // poggiata una lanterna come quella che ho in mano. Devo poterla accendere o spegnere premendo il tasto azione (E)");
-    // lit at a new game. The action key reaches it from LampReach, looked at within LampAimSlack of its middle (LampMiddle up).
-    public const float LampReach = 2.6f, LampAimSlack = 0.6f, LampMiddle = 0.25f;
-    /// <summary>Where the lamp stands (the lantern's foot, on its shelf), if the building has one.</summary>
-    public Vector3? Lamp { get; private set; }
-    /// <summary>Whether the lamp is lit.</summary>
-    public bool LampLit { get; private set; } = true;
-    /// <summary>Puts the lamp at <paramref name="foot"/>, in the building's frame.</summary>
-    protected void PlaceLamp(Vector3 foot) => Lamp = Point(foot);
+    // lit at a new game. The action key reaches it from LampReach (and LampRise up or down: not through a floor), looked at
+    // within LampAimSlack of its middle (LampMiddle up). One on each floor of the tower since the same day.
+    public const float LampReach = 2.6f, LampRise = 2f, LampAimSlack = 0.6f, LampMiddle = 0.25f;
+    private readonly List<Vector3> _lamps = new();
+    private readonly List<bool> _lit = new();
+    /// <summary>Where the lamps stand (each lantern's foot, on its shelf).</summary>
+    public IReadOnlyList<Vector3> Lamps => _lamps;
+    /// <summary>Whether lamp <paramref name="i"/> is lit.</summary>
+    public bool LampLit(int i) => _lit[i];
+    /// <summary>Puts a lamp at <paramref name="foot"/>, in the building's frame.</summary>
+    protected void PlaceLamp(Vector3 foot) { _lamps.Add(Point(foot)); _lit.Add(true); }
 
-    /// <summary>The action key pressed: if one stands within <see cref="LampReach"/> of the lamp and looks at it, it is lit or put out. Whether it was.</summary>
+    /// <summary>The action key pressed: the nearest lamp one stands within <see cref="LampReach"/> of and looks at is lit or put out. Whether one was.</summary>
     public bool ToggleLamp(Vector3 feet, Vector3 eye, Vector3 look)
     {
-        if (Lamp is not { } foot || new Vector2(feet.X - foot.X, feet.Z - foot.Z).Length() > LampReach) return false;
-        var middle = foot + new Vector3(0f, LampMiddle, 0f);
-        float along = Vector3.Dot(middle - eye, look);
-        if (along <= 0f || Vector3.Distance(eye + look * along, middle) > LampAimSlack) return false;
-        LampLit = !LampLit;
+        int best = -1;
+        float nearest = float.MaxValue;
+        for (int i = 0; i < _lamps.Count; i++)
+        {
+            var middle = _lamps[i] + new Vector3(0f, LampMiddle, 0f);
+            if (new Vector2(feet.X - middle.X, feet.Z - middle.Z).Length() > LampReach || MathF.Abs(middle.Y - eye.Y) > LampRise) continue;
+            float along = Vector3.Dot(middle - eye, look);
+            if (along <= 0f || Vector3.Distance(eye + look * along, middle) > LampAimSlack || along >= nearest) continue;
+            (best, nearest) = (i, along);
+        }
+        if (best < 0) return false;
+        _lit[best] = !_lit[best];
         return true;
     }
 
@@ -169,6 +183,9 @@ public abstract class Building
         var p = Local(feet);
         return p.X > _room.Min.X && p.X < _room.Max.X && p.Z > _room.Min.Z && p.Z < _room.Max.Z && p.Y < _room.Max.Y - 1.3f;
     }
+
+    /// <summary>A point of the building's frame in the world (for the checks).</summary>
+    public Vector3 InWorldAt(Vector3 local) => Point(local);
 
     /// <summary>Whether a tree at (x, z) would stand too near.</summary>
     public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room;
@@ -381,6 +398,9 @@ public abstract class Building
         PieceKind.Ridge => p with { Axis = Piece.WayOf(Vector3.TransformNormal(Piece.Way(p.Axis), Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f))) },
         _ => p,
     };
+
+    /// <summary>A piece moved by <paramref name="by"/> (a box's two corners; every other kind's <see cref="Piece.A"/>, its B being sizes).</summary>
+    protected static Piece Shifted(Piece p, Vector3 by) => p.Kind == PieceKind.Box ? p with { A = p.A + by, B = p.B + by } : p with { A = p.A + by };
 
     /// <summary>A piece turned by quarter turns about <paramref name="pivot"/> (a face's pieces to another face).</summary>
     protected static Piece TurnedAbout(Piece p, int quarter, Vector3 pivot)

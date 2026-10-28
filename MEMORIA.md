@@ -1218,3 +1218,10 @@ non si ricava dal codice.
   è solida nella stanza (mentre gira, il varco resta chiuso); assi di larghezza e tono diversi; mensola sul muro di fondo a destra
   di chi entra, lanterna accesa a ogni partita (scelta mia), che illumina la stanza come quella in mano. Visti di notte dentro la
   torre: assi, mensola, lanterna accesa, porta aperta. Spegnerla e la porta solida solo nelle verifiche. Da giudicare.
+  Giudizio: **"ottimo"** (tasto azione, porta solida, assi, mensola e lanterna approvati). Poi: **porta più veloce**; **finestrelle
+  laterali più grandi e simili a quella sopra al secondo piano**; **una scala credibile per il secondo piano**, e **lassù una mensola
+  con una lanterna**. Fatto (numeri e scelte mie): porta in 0,4 s (era 0,8); finestre a punta con sbarre, conci e davanzale, spostate
+  verso la facciata perché la scala passa sotto quella di sinistra; scala di pietra piena in due rampe (lungo il muro sinistro, pianerottolo
+  nell'angolo, lungo il muro di fondo) fino a una botola nel soffitto; il corpo sopra, prima pieno, ora è una stanza con la finestra
+  davanti aperta, soffitto di assi su travi, mensola e lanterna (ognuna si accende dal suo piano; la luce di un piano non passa
+  all'altro). Visti di notte la finestra laterale con la scala e la stanza di sopra con la lanterna; la salita solo nelle verifiche. Da giudicare.

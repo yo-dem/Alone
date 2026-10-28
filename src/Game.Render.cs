@@ -230,15 +230,24 @@ public sealed partial class Game
     private void DrawLamps(Shader shader)
     {
         foreach (var b in _scene.Buildings)
-            if (b.Lamp is { } foot && Vector3.Distance(foot, _player.Position) < LampDrawn)
-                (b.LampLit ? _lantern : _lanternDark).Draw(shader, LampPlaced(foot));
+            for (int i = 0; i < b.Lamps.Count; i++)
+                if (Vector3.Distance(b.Lamps[i], _player.Position) < LampDrawn)
+                    (b.LampLit(i) ? _lantern : _lanternDark).Draw(shader, LampPlaced(b.Lamps[i]));
     }
 
+    // (The lights cast no shadows: a lamp on the floor above would light the room below through its boards. So a lamp
+    // lights only while one is about its floor, fading out from LampFloorNear to LampFloorFar metres up or down.)
+    private const float LampFloorNear = 2.4f, LampFloorFar = 4f;
     private void LampLights(List<PointLight> into)
     {
         foreach (var b in _scene.Buildings)
-            if (b.Lamp is { } foot && b.LampLit && Vector3.Distance(foot, _player.Position) < LampDrawn)
-                into.Insert(0, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight, LanternRadius));
+            for (int i = 0; i < b.Lamps.Count; i++)
+            {
+                var foot = b.Lamps[i];
+                float floor = 1f - Math.Clamp((MathF.Abs(foot.Y - _player.Position.Y) - LampFloorNear) / (LampFloorFar - LampFloorNear), 0f, 1f);
+                if (b.LampLit(i) && floor > 0f && Vector3.Distance(foot, _player.Position) < LampDrawn)
+                    into.Insert(0, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight * floor, LanternRadius));
+            }
     }
 
     /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>
