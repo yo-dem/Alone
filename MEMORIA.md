@@ -1225,3 +1225,9 @@ non si ricava dal codice.
   nell'angolo, lungo il muro di fondo) fino a una botola nel soffitto; il corpo sopra, prima pieno, ora è una stanza con la finestra
   davanti aperta, soffitto di assi su travi, mensola e lanterna (ognuna si accende dal suo piano; la luce di un piano non passa
   all'altro). Visti di notte la finestra laterale con la scala e la stanza di sopra con la lanterna; la salita solo nelle verifiche. Da giudicare.
+  Giudizio: **"la scala non è credibile purtroppo. Creala esterna"** (non riproporre la scala interna con botola) e **"risolvi i glitch
+  quando vicino a una mensola mi giro e improvvisamente vedo il tetto"**. Causa del glitch: spinta dalla mensola, la telecamera saliva
+  sopra la testa e passava per la botola della scala interna, lì accanto. Fatto: scala esterna di pietra lungo il retro, dal prato oltre
+  lo spigolo fino a un pianerottolo e a una porta ad arco con conci nel muro di fondo del secondo piano; tolte scala interna e botola;
+  mensole solo visive (il personaggio ci passa sotto, la telecamera non le sente più); finestre laterali di nuovo al centro dei muri.
+  Visti di giorno i gradini, il pianerottolo e la porta in alto; la salita solo nelle verifiche; il glitch non riprovato in gioco. Da giudicare.

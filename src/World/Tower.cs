@@ -39,7 +39,8 @@ public sealed class Tower : Building
         bool body = p.X > -Half - 0.4f && p.X < Half + 0.4f && p.Z > -0.4f && p.Z < Depth + 0.4f;
         bool leanTo = p.X > -Half - 3.0f && p.X < -Half && p.Z > 0.4f && p.Z < 4.6f;
         bool walls = p.X > Half && p.X < Half + 5.2f && p.Z > 0.1f && p.Z < 1.6f || p.X > -Half - 3.8f && p.X < -Half && p.Z > Depth - 1.3f && p.Z < Depth + 0.2f;
-        return body || leanTo || walls;
+        bool stair = p.X > -Half && p.X < StairFoot + 0.3f && p.Z > Depth && p.Z < Depth + StairOut + 0.3f;
+        return body || leanTo || walls || stair;
     }
 
     /// <summary>
@@ -74,8 +75,8 @@ public sealed class Tower : Building
         into.Add(Box(new(-H, Low, D - T), new(H, FloorTop, D), rubble));
         // The side walls, each round a pointed window barred with iron like the one above (28 October 2026: "aumenta la
         // dimensione delle due finestrelle laterali e rendile simili a quelle che si trovano sopra al secondo piano"; they
-        // were slits 0.34 m wide, open only in their arch). Built as a front wall and turned to the sides; toward the front
-        // (SideWindowZ), so that the stair along the left wall passes under its window.
+        // were slits 0.34 m wide, open only in their arch). Built as a front wall and turned to the sides, in the middle
+        // (SideWindowZ; toward the front while a stair went up inside, under the left one).
         foreach (int side in (ReadOnlySpan<int>)[1, 3])
         {
             var wall = new List<Piece>();
@@ -100,14 +101,26 @@ public sealed class Tower : Building
         }
         Inside(into);
         Shelf(into);
-        Stair(into, rubble);
+        Stair(into, rubble, Low);
 
-        // The body above, a hand narrower, round a room since 28 October 2026 (it was solid; the stair comes up into it):
+        // The body above, a hand narrower, round a room since 28 October 2026 (it was solid; the outer stair comes up to its back door):
         // walls UpWall thick, in front round a barred pointed window (dark behind until then), a ceiling of boards on
         // beams under the stone roof, a shelf with a lamp on the back wall.
         const float Up = 0.1f, Sill = 7.2f, Spring = 7.95f, WinHalf = WindowHalf, WinBow = WindowBow;
         float upIn = H - Up - UpWall, upBack = D - Up - UpWall; // the room's inner faces: x = ±upIn, z = UpFront and upBack
-        into.Add(Box(new(-H + Up, FloorTop, upBack), new(H - Up, Top, D - Up), rubble, MossTop));
+        // (The back wall round the doorway from the outer stair.)
+        into.Add(Box(new(-H + Up, FloorTop, upBack), new(UpDoorX - UpDoorHalf, Top, D - Up), rubble, MossTop));
+        into.Add(Box(new(UpDoorX + UpDoorHalf, FloorTop, upBack), new(H - Up, Top, D - Up), rubble, MossTop));
+        into.Add(new Piece(PieceKind.ArchWall, new(UpDoorX, FloorTop + UpDoorSpring, (upBack + D - Up) / 2f), new(2f * UpDoorHalf, Top - FloorTop - UpDoorSpring, D - Up - upBack),
+            UpDoorHalf, UpDoorBow, 2, rubble, MossTop));
+        {
+            // (Its voussoirs and jamb stones, on the outer face: made on the front face and turned half round.)
+            var frame = new List<Piece>();
+            var arch = new Piece(PieceKind.ArchWall, new(0f, FloorTop + UpDoorSpring, Up), default, UpDoorHalf, UpDoorBow, 2, rubble, rubble);
+            Voussoirs(frame, arch, Up, 0.33f, 7, 60);
+            Jambs(frame, UpDoorHalf, FloorTop + 0.02f, FloorTop + UpDoorSpring, Up - 0.03f, 0.27f, 61);
+            into.AddRange(frame.Select(p => Face(Shifted(p, new Vector3(-UpDoorX, 0f, 0f)), 2)));
+        }
         into.Add(Box(new(-H + Up, FloorTop, UpFront), new(-upIn, Top, upBack), rubble, MossTop));
         into.Add(Box(new(upIn, FloorTop, UpFront), new(H - Up, Top, upBack), rubble, MossTop));
         into.Add(Box(new(-H + Up, FloorTop, Up), new(H - Up, Sill, UpFront), rubble, MossTop));
@@ -312,7 +325,9 @@ public sealed class Tower : Building
     // (A shelf on a back wall whose inner face is at `far`, its middle `x` across, its top at `top`.)
     private static void Shelf(List<Piece> into, float ShelfX, float ShelfTop, float far)
     {
-        into.Add(Box(new(ShelfX - ShelfHalf, ShelfTop - 0.07f, far - ShelfDeep), new(ShelfX + ShelfHalf, ShelfTop, far + 0.05f), Grain with { Tint = 0.8f }));
+        into.Add(Box(new(ShelfX - ShelfHalf, ShelfTop - 0.07f, far - ShelfDeep), new(ShelfX + ShelfHalf, ShelfTop, far + 0.05f), Grain with { Tint = 0.8f }, solid: false));
+        // (Only seen: the character passes under it, and the camera, held up by it, rose over the head and through the
+        // hatch of the stair inside, "vicino a una mensola mi giro e improvvisamente vedo il tetto", 28 October 2026.)
         foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
         {
             float x = ShelfX + side * (ShelfHalf - 0.12f);
@@ -324,7 +339,7 @@ public sealed class Tower : Building
     // A side wall of the ground floor as a front wall (x across, z from 0 out to Wall in), between the front and back walls,
     // round a pointed window barred with iron whose middle is `x` across: the window above's shape, a little lower and
     // open to the room (SideSill, SideSpring), framed by voussoirs and jamb stones, a sill stone under it.
-    public const float SideWindowZ = 1.95f, SideSill = 1.55f, SideSpring = 2.3f, WindowHalf = 0.5f, WindowBow = 0.75f;
+    public const float SideWindowZ = Depth / 2f, SideSill = 1.55f, SideSpring = 2.3f, WindowHalf = 0.5f, WindowBow = 0.75f;
     private static void SideWall(List<Piece> into, Surface rubble, float low, float x)
     {
         const float H = Half, T = Wall, Wh = WindowHalf;
@@ -347,29 +362,27 @@ public sealed class Tower : Building
         into.AddRange(frame.Select(p => Shifted(p, new Vector3(x, 0f, 0f))));
     }
 
-    // The stair to the floor above (28 October 2026, "crea una scala credibile per raggiungere il secondo piano"): stone
-    // steps built up solid from the floor, StairWide across, in two flights: up the left wall from the front (StairFrom)
-    // toward the back (FirstSteps of StairRise on StairTread), a landing in the back left corner, then along the back wall
-    // to the right (SecondSteps, rising the rest to the floor above) under a hatch in the ceiling (HatchX, HatchZ) wide
-    // enough over the second flight for the head. The left window is toward the front, over the first steps.
-    private const float StairWide = 1.05f, StairFrom = 1.15f, StairTread = 0.25f, StairRise = 0.22f;
-    private const int FirstSteps = 15, SecondSteps = 8;
-    private const float HatchX = 0.6f, HatchZ = 4.85f;
-    private static float LandingTop => 0.1f + (FirstSteps + 1) * StairRise;
-    private static void Stair(List<Piece> into, Surface rubble)
+    // The stair to the floor above, outside (28 October 2026: "crea una scala credibile per raggiungere il secondo piano",
+    // then "la scala non è credibile purtroppo. Creala esterna": two flights inside up the left and back walls, under a
+    // hatch in the ceiling, were tried first). Stone steps built up solid from below the ground along the back face,
+    // StairOut deep, StairSteps of FloorTop / (StairSteps + 1) on StairTread, rising from the right, past the corner,
+    // to a landing at the floor above against the left of the back face, before a pointed doorway through the wall up
+    // there (UpDoorX across, UpDoorHalf wide each side, its arch springing UpDoorSpring over the floor).
+    public const float StairOut = 1.15f, StairTread = 0.27f, UpDoorX = -1.5f, UpDoorHalf = 0.5f;
+    private const int StairSteps = 21;
+    private const float UpDoorSpring = 1.4f, UpDoorBow = 0.7f;
+    /// <summary>Where the landing at the top of the outer stair ends toward the right, and the stair's foot.</summary>
+    public const float LandingEnd = UpDoorX + UpDoorHalf + 0.6f, StairFoot = LandingEnd + StairSteps * StairTread;
+    private static void Stair(List<Piece> into, Surface rubble, float low)
     {
-        float inX = Half - Wall, far = Depth - Wall, side = -inX + StairWide, landing = StairFrom + FirstSteps * StairTread;
-        for (int k = 0; k < FirstSteps; k++)
+        const float D = Depth;
+        float rise = FloorTop / (StairSteps + 1);
+        into.Add(Box(new(-Half, low, D), new(LandingEnd, FloorTop, D + StairOut), rubble, Rock(0, 481, 0.85f)));
+        for (int k = 0; k < StairSteps; k++)
         {
-            float z0 = StairFrom + k * StairTread;
-            into.Add(Box(new(-inX, 0.02f, z0), new(side, 0.1f + (k + 1) * StairRise, z0 + StairTread), rubble, Rock(k, 480, 0.85f)));
-        }
-        into.Add(Box(new(-inX, 0.02f, landing), new(side, LandingTop, far), rubble, Rock(0, 481, 0.85f)));
-        float rise = (FloorTop - LandingTop) / SecondSteps;
-        for (int k = 0; k < SecondSteps; k++)
-        {
-            float x0 = side + k * StairTread;
-            into.Add(Box(new(x0, 0.02f, landing), new(x0 + StairTread, LandingTop + (k + 1) * rise, far), rubble, Rock(k, 482, 0.85f)));
+            // (Step k counted down from the landing: the highest first.)
+            float x0 = LandingEnd + k * StairTread;
+            into.Add(Box(new(x0, low, D), new(x0 + StairTread, FloorTop - (k + 1) * rise, D + StairOut), rubble, Rock(k, 480, 0.85f)));
         }
     }
 
@@ -384,10 +397,10 @@ public sealed class Tower : Building
             int k = (int)((x + inX) * 10f);
             float w = MathF.Min(0.18f + 0.16f * Hash(k, 1, 401), inX - x), drop = 0.03f * Hash(k, 2, 402);
             float thick = 0.18f + 0.07f * Hash(k, 3, 403);
-            into.Add(Box(new(x + 0.008f, FloorTop - thick - drop, near), new(x + w - 0.008f, FloorTop - drop, x + w / 2f < HatchX ? HatchZ : far), Grain with { Tint = 0.7f + 0.3f * Hash(k, 4, 404) }));
+            into.Add(Box(new(x + 0.008f, FloorTop - thick - drop, near), new(x + w - 0.008f, FloorTop - drop, far), Grain with { Tint = 0.7f + 0.3f * Hash(k, 4, 404) }));
             x += w;
         }
-        foreach (var (z, i) in (ReadOnlySpan<(float, int)>)[(2.0f, 0), (3.45f, 1), (4.4f, 2)])
+        foreach (var (z, i) in (ReadOnlySpan<(float, int)>)[(2.0f, 0), (3.45f, 1), (4.75f, 2)])
         {
             float w = 0.22f + 0.12f * Hash(i, 5, 405), h = 0.26f + 0.12f * Hash(i, 6, 406);
             float sag = 0.025f * (Hash(i, 7, 407) - 0.5f), turn = 0.05f * (Hash(i, 8, 408) - 0.5f);
@@ -401,7 +414,6 @@ public sealed class Tower : Building
         foreach (float sz in (ReadOnlySpan<float>)[-1f, 1f])
         {
             float cx = sx * inX, cz = sz < 0 ? near : far;
-            if (sx < 0f) continue; // (not where the stair runs up the left wall)
             seed++;
             for (float y = 0.1f; y < FloorTop - 0.4f; seed++)
             {
@@ -470,12 +482,11 @@ public sealed class Tower : Building
         }
         static Vector3 Abs(Vector3 v) => Vector3.Abs(v);
         static bool Slit(float a, float y) => MathF.Abs(a - SideWindowZ) < WindowHalf + 0.15f && y > SideSill - 0.2f;
-        // (Nor where the stair stands against the left and back walls, nor behind the shelf.)
-        static bool LeftStair(float a, float y) => Slit(a, y) || a > StairFrom - 0.15f && y < LandingTop + 0.6f;
-        static bool BackStair(float a, float y) => a < HatchX && y < FloorTop || MathF.Abs(a - ShelfX) < ShelfHalf + 0.15f && y > ShelfTop - 0.5f && y < ShelfTop + 0.2f;
+        // (Nor behind the shelf.)
+        static bool BackShelf(float a, float y) => MathF.Abs(a - ShelfX) < ShelfHalf + 0.15f && y > ShelfTop - 0.5f && y < ShelfTop + 0.2f;
         Course((a, y) => new(a, y, near), Vector3.UnitZ, Vector3.UnitX, -inX, inX, 0, (a, y) => MathF.Abs(a) < DoorHalf + 0.15f && y < DoorSpring + DoorBow + 0.2f);
-        Course((a, y) => new(a, y, far), -Vector3.UnitZ, Vector3.UnitX, -inX, inX, 1, BackStair);
-        Course((a, y) => new(-inX, y, a), Vector3.UnitX, Vector3.UnitZ, near, far, 2, LeftStair);
+        Course((a, y) => new(a, y, far), -Vector3.UnitZ, Vector3.UnitX, -inX, inX, 1, BackShelf);
+        Course((a, y) => new(-inX, y, a), Vector3.UnitX, Vector3.UnitZ, near, far, 2, Slit);
         Course((a, y) => new(inX, y, a), -Vector3.UnitX, Vector3.UnitZ, near, far, 3, Slit);
         // (Fallen stones and a board on the floor were tried the same day: "elimina i detriti di legno
         // all'interno, le uniche irregolarità devono essere pezzi di muretto a blocchi".)

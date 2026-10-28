@@ -80,12 +80,13 @@ static partial class Checks
                 Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && tower.LampLit(i), $"seme {seed}: la lanterna {i} non si riaccende");
             }
             Require(!tower.ToggleLamp(before, Eye(before), Vector3.Normalize(tower.Lamps[0] - Eye(before))), $"seme {seed}: la lanterna si spegne da fuori");
-            // The stair: from the floor up the left wall, the landing, along the back wall, onto the floor above, with room
-            // for the head all the way (28 October 2026). In the building's frame: left is −x, the back +z.
+            // The stair, outside along the back face: from the ground up to the landing, through the doorway, onto the floor
+            // above, with room for the head all the way (28 October 2026). In the building's frame: left is −x, the back +z.
             Vector3 Frame(float x, float z) => tower.InWorldAt(new Vector3(x, 0f, z));
-            float inX = Tower.Half - Tower.Wall;
-            var climber = Frame(-inX + 0.5f, 0.95f) with { Y = tower.Middle.Y + 0.1f };
-            foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(-inX + 0.5f, 5.4f), (0.4f, 5.4f), (0.4f, 3.6f)])
+            float onStair = Tower.Depth + Tower.StairOut / 2f;
+            var climber = Frame(Tower.StairFoot + 0.8f, onStair) with { Y = tower.Middle.Y };
+            climber.Y = ground.Height(climber.X, climber.Z, climber.Y + 0.5f);
+            foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(Tower.UpDoorX, onStair), (Tower.UpDoorX, 4.0f)])
             {
                 var goal = Frame(x, z);
                 for (int step = 0; step < 400; step++)
@@ -144,19 +145,20 @@ static partial class Checks
                 int triangles = StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);
                 Require(triangles < 150_000, $"la torre vicina è di {triangles} triangoli");
             }
-            // An arrow loosed at the back wall sticks in it, where it meets it (28 October 2026: it flew through).
+            // An arrow loosed at the front wall, beside the door, sticks in it where it meets it (28 October 2026: it flew
+            // through; at first shot at the back wall, where the outer stair now stands).
             if (seed == 1337)
             {
                 using var trees = new TreeField(terrain, seed);
                 var arrows = new Arrows();
-                var mark = tower.Middle - ahead * Tower.Half + new Vector3(0f, 3f, 0f);
-                var from = mark - ahead * 8f;
+                var mark = tower.Middle + ahead * Tower.Half + new Vector3(-ahead.Z, 0f, ahead.X) * 2f + new Vector3(0f, 3f, 0f);
+                var from = mark + ahead * 8f;
                 arrows.Loose(from, Arrows.Aim(from, mark, 42f), 1f, 1f, aided: false);
                 for (int i = 0; i < 50; i++) arrows.Update(0.02f, ground, trees, null, null, null);
                 var seen = new List<ArrowView>();
                 arrows.Collect(seen);
                 Require(seen.Count == 1 && seen[0].Stuck, $"seme {seed}: la freccia non si pianta nel muro della torre");
-                float depth = Vector3.Dot(seen[0].Position - tower.Middle, -ahead);
+                float depth = Vector3.Dot(seen[0].Position - tower.Middle, ahead);
                 Require(depth > Tower.Half - Tower.Wall && depth < Tower.Half + 0.6f && MathF.Abs(seen[0].Position.Y - mark.Y) < 0.6f,
                     $"seme {seed}: la freccia è piantata a {depth:0.00} m dal centro e a {seen[0].Position.Y - mark.Y:0.00} m dal segno");
             }
