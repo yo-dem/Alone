@@ -162,7 +162,7 @@ public sealed partial class WorldScene
             foreach (var d in _drawn)
             {
                 (d.Close ? d.Near : d.Far).Draw(view);
-                (d.Close ? d.Door : d.DoorFar).Draw(view);
+                foreach (var door in d.Close ? d.Doors : d.DoorsFar) door.Draw(view);
             }
         }
         var shadowCenter = frame.ShadowCenter;

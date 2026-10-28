@@ -32,7 +32,7 @@ static partial class Checks
             Require(Vector3.Dot(Vector3.Normalize(outward), Vector3.Normalize(toStart)) > 0.6f, $"seme {seed}: la porta non guarda la partenza");
 
             var architecture = new Structures();
-            void Rebuild() { architecture.Clear(); architecture.Add(tower.Pieces); architecture.Add([tower.DoorStop]); }
+            void Rebuild() { architecture.Clear(); architecture.Add(tower.Pieces); architecture.Add(tower.Doors.Select(d => d.Stop)); }
             Rebuild();
             var ground = new Ground(terrain, new Blocks(terrain), architecture);
             var ahead = Vector3.Normalize(new Vector3(outward.X, 0f, outward.Z));
@@ -86,10 +86,9 @@ static partial class Checks
             float onStair = Tower.Depth + Tower.StairOut / 2f;
             var climber = Frame(Tower.StairFoot + 0.8f, onStair) with { Y = tower.Middle.Y };
             climber.Y = ground.Height(climber.X, climber.Z, climber.Y + 0.5f);
-            foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(Tower.UpDoorX, onStair), (Tower.UpDoorX, 4.0f)])
+            void Climb(Vector3 goal)
             {
-                var goal = Frame(x, z);
-                for (int step = 0; step < 400; step++)
+                for (int step = 0; step < 600; step++)
                 {
                     var way = new Vector3(goal.X - climber.X, 0f, goal.Z - climber.Z);
                     if (way.Length() < 0.05f) break;
@@ -99,8 +98,21 @@ static partial class Checks
                     architecture.ResolveCollision(ref climber, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
                     Require(!architecture.Overlaps(climber + new Vector3(-0.15f, 0.6f, -0.15f), climber + new Vector3(0.15f, 1.3f, 0.15f)), $"seme {seed}: sulla scala si batte la testa a {climber.Y - tower.Middle.Y:0.00} m");
                 }
-                Require(new Vector2(goal.X - climber.X, goal.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             }
+            var landing = Frame(Tower.UpDoorX, onStair);
+            Climb(landing);
+            Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
+            Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
+            // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
+            Require(tower.Doors.Count == 2, $"seme {seed}: {tower.Doors.Count} porte invece di due");
+            var upstairs = Frame(Tower.UpDoorX, 4.0f);
+            Climb(upstairs);
+            Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
+            var upDoor = tower.Doors[1].Middle;
+            Require(tower.Toggle(climber, Eye(climber), Vector3.Normalize(upDoor - Eye(climber))) && tower.Doors[1].Open, $"seme {seed}: la porta di sopra non si apre col tasto azione");
+            for (int i = 0; i < 60; i++) if (tower.Update(0.02f, out bool changed) && changed) Rebuild();
+            Climb(upstairs);
+            Require(new Vector2(upstairs.X - climber.X, upstairs.Z - climber.Z).Length() < 0.1f, $"seme {seed}: dalla porta di sopra aperta non si entra");
             Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al secondo piano");
             Require(tower.Indoors(climber), $"seme {seed}: il secondo piano non è al coperto");
             // The side windows are open to the room, toward the front; the walls whole round them.
@@ -117,7 +129,9 @@ static partial class Checks
             // In the room the view goes to the eyes, outside it does not.
             Require(tower.Indoors(inside) && tower.Indoors(tower.Middle) && !tower.Indoors(before), $"seme {seed}: dentro e fuori la stanza confusi");
             // The lean-to's roof stops one (the user walked through it), and one still walks under it.
-            var boards = tower.Pieces.Where(p => p.Kind == PieceKind.Leaning && p.Solid).ToArray();
+            // (Its boards: the solid leaning pieces over the lean-to, left of the body; the handrail and the furniture's legs lean too.)
+            var leanTo = tower.InWorldAt(new Vector3(-Tower.Half - 1.4f, 0f, 2.5f));
+            var boards = tower.Pieces.Where(p => p.Kind == PieceKind.Leaning && p.Solid && new Vector2(p.A.X - leanTo.X, p.A.Z - leanTo.Z).Length() < 2.4f && p.A.Y > tower.Middle.Y + 2f).ToArray();
             Require(boards.Length > 8, $"seme {seed}: il tetto della tettoia non è di assi");
             var roof = boards[boards.Length / 2];
             Require(architecture.Inside(roof.A), $"seme {seed}: il tetto della tettoia si attraversa");
@@ -139,11 +153,14 @@ static partial class Checks
             // The light's room holds the room, not the shut door's outer face.
             bool InRoom(Vector3 p) => p.X > tower.RoomBox.Min.X && p.X < tower.RoomBox.Max.X && p.Y > tower.RoomBox.Min.Y && p.Y < tower.RoomBox.Max.Y && p.Z > tower.RoomBox.Min.Z && p.Z < tower.RoomBox.Max.Z;
             Require(InRoom(tower.Middle + Vector3.UnitY) && !InRoom(tower.DoorMiddle + ahead * 0.09f), $"seme {seed}: la stanza buia non è la stanza");
-            // Drawn near, weathered, the tower stays under 150k triangles (252k once, with cuts along every axis).
+            // Drawn near, weathered, the tower stays under 170k triangles (252k once, with cuts along every axis; 150k until the
+            // furniture, the handrail and the second door of 28 October 2026, some 28k more).
             if (seed == 1337)
             {
                 int triangles = StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);
-                Require(triangles < 150_000, $"la torre vicina è di {triangles} triangoli");
+                Require(triangles < 170_000, $"la torre vicina è di {triangles} triangoli");
+                int wooden = StructureRenderer.Vertices(tower.Pieces.Where(p => p.Side.Stone is Stone.Grain or Stone.Timber or Stone.Wool or Stone.Linen or Stone.Canvas or Stone.Iron), StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);
+                Console.WriteLine($"        torre vicina: {triangles} triangoli, di cui {wooden} di legno, ferro e stoffa");
             }
             // An arrow loosed at the front wall, beside the door, sticks in it where it meets it (28 October 2026: it flew
             // through; at first shot at the back wall, where the outer stair now stands).

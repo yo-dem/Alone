@@ -229,6 +229,9 @@ public static class StonePictures
             }
             case Stone.Squared: return Squared(x, y, n);
             case Stone.Slate: return Slate(x, y, n);
+            case Stone.Wool: return Wool(x, y, n);
+            case Stone.Linen: return Linen(x, y, n);
+            case Stone.Canvas: return Canvas(x, y, n);
             default:
             {
                 // A ledge's top: the stone, moss only in its joints (no longer in patches over it,
@@ -320,6 +323,56 @@ public static class StonePictures
     // slate thicker toward its lower edge, its lower corners rounded, a dark line of shadow under it).
     private const int SlateRows = 8;
     private static readonly int[][] SlateCourses = Courses(SlateRows, 16, 38, 611);
+
+    // ---- The furnishings of the tower's rooms (28 October 2026: "un letto, dei mobili, un tappeto e dei quadri"). Their
+    // faces take their pictures by where they are in the world, so each picture reads the same wherever it is cut.
+
+    // A woven rug or blanket: bands across of deep red, ochre, indigo and cream, a row of diamonds in the wide red band,
+    // the weave's over-and-under in every unit.
+    private static readonly Vector3 WoolRed = new(0.50f, 0.13f, 0.10f), WoolOchre = new(0.72f, 0.50f, 0.22f), WoolIndigo = new(0.16f, 0.19f, 0.36f), WoolCream = new(0.80f, 0.72f, 0.58f);
+    private static (Vector3 Color, float Height) Wool(float x, float y, float n)
+    {
+        float v = y % 64f;
+        Vector3 c = v < 4f ? WoolCream : v < 10f ? WoolIndigo : v < 13f ? WoolOchre : v < 51f ? WoolRed : v < 54f ? WoolOchre : v < 60f ? WoolIndigo : WoolCream;
+        if (v is >= 13f and < 51f)
+        {
+            // (Diamonds along the red band: an ochre outline round an indigo heart.)
+            float dx = MathF.Abs((x % 32f) - 16f), dy = MathF.Abs(v - 32f), d = dx + dy * 0.9f;
+            if (d < 14f) c = d < 7f ? WoolIndigo : d < 10f ? WoolOchre : WoolCream;
+        }
+        int ux = (int)(x / 2f), uy = (int)(y / 2f);
+        float weave = ((ux + uy) & 1) == 0 ? 1f : 0.88f;
+        float worn = 0.9f + 0.12f * Cloud(x, y, 32, 471, Span);
+        return (c * weave * worn * (0.95f + 0.08f * n), 0.5f + 0.12f * weave + 0.02f * n);
+    }
+
+    // Linen: an off-white plain weave, soft folds in broad patches.
+    private static (Vector3 Color, float Height) Linen(float x, float y, float n)
+    {
+        int ux = (int)x, uy = (int)y;
+        float weave = ((ux + uy) & 1) == 0 ? 1f : 0.93f;
+        float fold = Cloud(x, y, 32, 472, Span);
+        return (new Vector3(0.80f, 0.76f, 0.68f) * weave * (0.86f + 0.18f * fold) * (0.96f + 0.06f * n), 0.45f + 0.3f * fold + 0.03f * weave);
+    }
+
+    // A painted canvas: short strokes laid side by side, the colours of a landscape (sky blues, leaf greens, ochres, the
+    // violet of the dusk) changing by broad patches, each stroke its own shade, the paint standing up a little.
+    private static readonly Vector3[] Paints =
+    [
+        new(0.32f, 0.45f, 0.62f), new(0.50f, 0.62f, 0.74f), new(0.30f, 0.44f, 0.24f), new(0.46f, 0.55f, 0.28f),
+        new(0.72f, 0.56f, 0.28f), new(0.62f, 0.36f, 0.22f), new(0.42f, 0.30f, 0.50f), new(0.84f, 0.76f, 0.58f),
+    ];
+    private static (Vector3 Color, float Height) Canvas(float x, float y, float n)
+    {
+        // (Strokes 6 units long, 3 across, each row shifted.)
+        int row = (int)(y / 3f), col = (int)((x + 3f * Hash(row, 0, 473)) / 6f);
+        float patch = Cloud(x, y, 32, 474, Span), detail = Hash(col, row, 475);
+        int paint = Math.Clamp((int)(patch * Paints.Length * 0.999f + (detail - 0.5f) * 2.2f), 0, Paints.Length - 1);
+        var c = Paints[paint] * (0.82f + 0.3f * Hash(col, row, 476));
+        float along = ((x + 3f * Hash(row, 0, 473)) % 6f) / 6f, across = (y % 3f) / 3f;
+        float ridge = MathF.Sin(along * MathF.PI) * MathF.Sin(across * MathF.PI);
+        return (c * (0.94f + 0.08f * n), 0.4f + 0.35f * ridge + 0.03f * n);
+    }
 
     private static (Vector3 Color, float Height) Slate(float x, float y, float n)
     {

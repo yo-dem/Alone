@@ -105,13 +105,18 @@ public sealed partial class WorldScene : IDisposable
     public IReadOnlyList<Building> Buildings { get; private set; } = [];
     // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
     // camera's distance from it: near under BuildingNear metres, far past BuildingFar (between, as it was).
-    private sealed class Drawn(Building building, StructureRenderer near, StructureRenderer door, StructureRenderer far, StructureRenderer doorFar)
+    // (Each door its own meshes, near and far, turned on its hinges.)
+    private sealed class Drawn(Building building, StructureRenderer near, StructureRenderer far, StructureRenderer[] doors, StructureRenderer[] doorsFar)
     {
         public readonly Building Building = building;
-        public readonly StructureRenderer Near = near, Door = door, Far = far, DoorFar = doorFar;
+        public readonly StructureRenderer Near = near, Far = far;
+        public readonly StructureRenderer[] Doors = doors, DoorsFar = doorsFar;
         public bool Close = true;
-        public void PlaceDoor() { Door.Place(Building.DoorTurn); DoorFar.Place(Building.DoorTurn); }
-        public void Dispose() { Near.Dispose(); Door.Dispose(); Far.Dispose(); DoorFar.Dispose(); }
+        public void PlaceDoor()
+        {
+            for (int i = 0; i < Doors.Length; i++) { Doors[i].Place(Building.Doors[i].Turn); DoorsFar[i].Place(Building.Doors[i].Turn); }
+        }
+        public void Dispose() { Near.Dispose(); Far.Dispose(); foreach (var d in Doors.Concat(DoorsFar)) d.Dispose(); }
     }
     private readonly List<Drawn> _drawn = [];
     private StructureRenderer? _pictures; // (holds the buildings' stone pictures)
@@ -208,8 +213,8 @@ public sealed partial class WorldScene : IDisposable
                 mesh.Build(pieces, finish, ground);
                 return mesh;
             }
-            var drawn = new Drawn(b, Mesh(b.Pieces, StructureRenderer.Finish.Weathered), Mesh(b.DoorPieces, StructureRenderer.Finish.Weathered),
-                Mesh(b.Pieces, StructureRenderer.Finish.WeatheredFar), Mesh(b.DoorPieces, StructureRenderer.Finish.WeatheredFar));
+            var drawn = new Drawn(b, Mesh(b.Pieces, StructureRenderer.Finish.Weathered), Mesh(b.Pieces, StructureRenderer.Finish.WeatheredFar),
+                b.Doors.Select(d => Mesh(d.Pieces, StructureRenderer.Finish.Weathered)).ToArray(), b.Doors.Select(d => Mesh(d.Pieces, StructureRenderer.Finish.WeatheredFar)).ToArray());
             _drawn.Add(drawn);
         }
         BuildState();
@@ -271,7 +276,7 @@ public sealed partial class WorldScene : IDisposable
         foreach (var b in Buildings)
         {
             Architecture.Add(b.Pieces);
-            Architecture.Add([b.DoorStop]);
+            Architecture.Add(b.Doors.Select(d => d.Stop));
         }
     }
 

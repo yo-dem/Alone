@@ -1231,3 +1231,10 @@ non si ricava dal codice.
   lo spigolo fino a un pianerottolo e a una porta ad arco con conci nel muro di fondo del secondo piano; tolte scala interna e botola;
   mensole solo visive (il personaggio ci passa sotto, la telecamera non le sente più); finestre laterali di nuovo al centro dei muri.
   Visti di giorno i gradini, il pianerottolo e la porta in alto; la salita solo nelle verifiche; il glitch non riprovato in gioco. Da giudicare.
+  Poi: **scala larga il doppio con un passamano di legno dalle assi irregolari**; **una porta anche al piano di sopra**; **sopra letto,
+  mobili, tappeto e quadri**; **sotto un tavolo di legno e almeno due sedie**. Fatto (scelte mie): scala profonda 2,3 m, passamano con
+  pali e corrimano ognuno di sezione, tono e inclinazione suoi, a volte manca la traversa bassa; porta di sopra come quella d'ingresso,
+  si apre con E dal pianerottolo; sopra letto (lenzuola di lino, coperta di lana), comodino, cassapanca, armadio, tappeto con bordo, tre
+  quadri incorniciati; sotto tavolo di tre assi, due sedie e uno sgabello. Immagini nuove per lana, lino e tela dipinta. Stava giocando:
+  niente avvii, solo le verifiche (compilate a parte); prestazioni non misurate (la torre vicina passa da circa 126 a 155 mila
+  triangoli). Da vedere e giudicare.

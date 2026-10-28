@@ -27,38 +27,96 @@ public abstract class Building
     public int Quarter { get; }
     /// <summary>How far round its middle trees keep off.</summary>
     public float Room { get; }
-    /// <summary>Everything but the door, in the world.</summary>
+    /// <summary>Everything but the doors, in the world.</summary>
     public IReadOnlyList<Piece> Pieces { get; private set; } = [];
-    /// <summary>The door shut, in the world (only seen: <see cref="DoorBlock"/> stands for it).</summary>
-    public IReadOnlyList<Piece> DoorPieces { get; private set; } = [];
-    /// <summary>What stops one in the doorway while the door is shut.</summary>
-    public Piece DoorBlock { get; private set; }
-    /// <summary>What stands for the door swung wide open, in the room (28 October 2026: "quando una porta è aperta ci posso passare attraverso. non deve succedere").</summary>
-    public Piece DoorOpenBlock { get; private set; }
-    /// <summary>What the door is to one walking into it: wide open, the open leaf; else (shut, or on its way) the doorway stopped.</summary>
-    public Piece DoorStop => DoorWide ? DoorOpenBlock : DoorBlock;
-    /// <summary>Whether the door has swung all the way open.</summary>
-    public bool DoorWide => Open && Swing >= 1f;
-    /// <summary>The upright the door turns on, and the door's middle, in the world.</summary>
-    public Vector3 Hinge { get; private set; }
-    public Vector3 DoorMiddle { get; private set; }
+    /// <summary>The doors (the first is the way in, <see cref="Assemble"/>; the tower's upper floor has its own since 28 October 2026).</summary>
+    public IReadOnlyList<Doorway> Doors => _doors;
+    private readonly List<Doorway> _doors = new();
+    // (The first door, as it was when a building had one.)
+    public IReadOnlyList<Piece> DoorPieces => _doors[0].Pieces;
+    public Piece DoorBlock => _doors[0].Block;
+    public Piece DoorOpenBlock => _doors[0].OpenBlock;
+    public Piece DoorStop => _doors[0].Stop;
+    public bool DoorWide => _doors[0].Wide;
+    public Vector3 Hinge => _doors[0].Hinge;
+    public Vector3 DoorMiddle => _doors[0].Middle;
+    public bool Open => _doors[0].Open;
+    public float Swing => _doors[0].Swing;
+    public bool DoorShut => _doors[0].Shut;
+    public Matrix4x4 DoorTurn => _doors[0].Turn;
     /// <summary>The room as a world box for the light (the shaders' shelter): its walls' inner faces inside it, the door's outer face just out of it.</summary>
     public (Vector3 Min, Vector3 Max) RoomBox { get; private set; }
 
-    /// <summary>Whether the door is wanted open (it gets there over <see cref="SwingSeconds"/>).</summary>
-    public bool Open { get; private set; }
-    /// <summary>How far the door has swung: 0 shut, 1 open.</summary>
-    public float Swing { get; private set; }
-    /// <summary>Whether the door is shut, standing in the doorway.</summary>
-    public bool DoorShut => !Open && Swing <= 0f;
-    /// <summary>The door turned on its hinges as far as it has swung (in to the room).</summary>
-    public Matrix4x4 DoorTurn
+    /// <summary>
+    /// A door: its pieces shut (only seen: <see cref="Block"/> stands for it), the upright it turns on and its middle,
+    /// in the world; it swings in on its hinges over <see cref="SwingSeconds"/>, by <see cref="OpenAngle"/>.
+    /// </summary>
+    public sealed class Doorway
     {
-        get
+        public IReadOnlyList<Piece> Pieces { get; }
+        /// <summary>What stops one in the doorway while the door is shut.</summary>
+        public Piece Block { get; }
+        /// <summary>What stands for the door swung wide open, in the room (28 October 2026: "quando una porta è aperta ci posso passare attraverso. non deve succedere").</summary>
+        public Piece OpenBlock { get; }
+        public Vector3 Hinge { get; }
+        public Vector3 Middle { get; }
+        /// <summary>Whether the door is wanted open, and how far it has swung (0 shut, 1 open).</summary>
+        public bool Open { get; private set; }
+        public float Swing { get; private set; }
+        /// <summary>Whether it has swung all the way open; whether it is shut, standing in the doorway.</summary>
+        public bool Wide => Open && Swing >= 1f;
+        public bool Shut => !Open && Swing <= 0f;
+        /// <summary>What the door is to one walking into it: wide open, the open leaf; else (shut, or on its way) the doorway stopped.</summary>
+        public Piece Stop => Wide ? OpenBlock : Block;
+        private bool _wasWide; // (as the last Update left it)
+
+        public Doorway(IReadOnlyList<Piece> pieces, Piece block, Vector3 hinge, Vector3 middle)
         {
-            float t = Swing * Swing * (3f - 2f * Swing);
-            // (Mirrored, the boards lie toward −x of the hinge: a turn this way takes them inward.)
-            return Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle * t) * Matrix4x4.CreateTranslation(Hinge);
+            (Pieces, Block, Hinge, Middle) = (pieces, block, hinge, middle);
+            // (The shut door's box turned wide open on its hinges, as a box round it: at OpenAngle it is nearly square to the wall.)
+            var openTurn = Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle) * Matrix4x4.CreateTranslation(Hinge);
+            Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+            for (int c = 0; c < 8; c++)
+            {
+                var corner = Vector3.Transform(new Vector3((c & 1) == 0 ? block.A.X : block.B.X, (c & 2) == 0 ? block.A.Y : block.B.Y,
+                    (c & 4) == 0 ? block.A.Z : block.B.Z), openTurn);
+                (low, high) = (Vector3.Min(low, corner), Vector3.Max(high, corner));
+            }
+            OpenBlock = block with { A = low, B = high };
+        }
+
+        /// <summary>The door turned on its hinges as far as it has swung (in to the room).</summary>
+        public Matrix4x4 Turn
+        {
+            get
+            {
+                float t = Swing * Swing * (3f - 2f * Swing);
+                // (Mirrored, the boards of the front's door lie toward −x of the hinge, those of a door in the back
+                // wall toward +x: a turn this way takes either inward.)
+                return Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle * t) * Matrix4x4.CreateTranslation(Hinge);
+            }
+        }
+
+        public void Reset() => (Open, Swing, _wasWide) = (false, 0f, false);
+        public void OpenAtOnce() => (Open, Swing, _wasWide) = (true, 1f, true);
+        public void Toggle() => Open = !Open;
+
+        /// <summary>How far along the view its middle is, if one stands within <see cref="Reach"/> of it and the view passes near its middle.</summary>
+        public float? Aimed(Vector3 feet, Vector3 eye, Vector3 look)
+        {
+            if (new Vector2(feet.X - Middle.X, feet.Z - Middle.Z).Length() > Reach || MathF.Abs(Middle.Y - eye.Y) > LampRise) return null;
+            float along = Vector3.Dot(Middle - eye, look);
+            return along <= 0f || Vector3.Distance(eye + look * along, Middle) > AimSlack ? null : along;
+        }
+
+        /// <summary>The door swings toward where it is wanted. Whether it moved, and whether what stops one there (<see cref="Stop"/>) changed.</summary>
+        public bool Update(float dt, out bool stopChanged)
+        {
+            float before = Swing;
+            Swing = Math.Clamp(Swing + (Open ? dt : -dt) / SwingSeconds, 0f, 1f);
+            stopChanged = _wasWide != Wide;
+            _wasWide = Wide;
+            return Swing != before || stopChanged;
         }
     }
 
@@ -85,19 +143,7 @@ public abstract class Building
     protected void Assemble(List<Piece> pieces, List<Piece> door, Piece doorBlock, Vector3 hinge, Vector3 doorMiddle, Vector3 roomMin, Vector3 roomMax)
     {
         Pieces = pieces.Select(InWorld).ToArray();
-        DoorPieces = door.Select(InWorld).ToArray();
-        DoorBlock = InWorld(doorBlock);
-        (Hinge, DoorMiddle) = (Point(hinge), Point(doorMiddle));
-        // (The shut door's box turned wide open on its hinges, as a box round it: at OpenAngle it is nearly square to the wall.)
-        var openTurn = Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle) * Matrix4x4.CreateTranslation(Hinge);
-        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
-        for (int c = 0; c < 8; c++)
-        {
-            var corner = Vector3.Transform(new Vector3((c & 1) == 0 ? DoorBlock.A.X : DoorBlock.B.X, (c & 2) == 0 ? DoorBlock.A.Y : DoorBlock.B.Y,
-                (c & 4) == 0 ? DoorBlock.A.Z : DoorBlock.B.Z), openTurn);
-            (low, high) = (Vector3.Min(low, corner), Vector3.Max(high, corner));
-        }
-        DoorOpenBlock = DoorBlock with { A = low, B = high };
+        AddDoor(door, doorBlock, hinge, doorMiddle);
         _doorLocal = doorMiddle;
         Vector3 a = Point(roomMin), b = Point(roomMax);
         RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
@@ -105,40 +151,47 @@ public abstract class Building
         _footprint = new Lazy<Footprint>(MakeFootprint);
     }
 
-    /// <summary>The door shut again and the lamp lit, as at a new game.</summary>
+    /// <summary>Another door, in the building's frame: its pieces, what stands for it shut, the hinge's foot, its middle.</summary>
+    protected void AddDoor(List<Piece> door, Piece block, Vector3 hinge, Vector3 middle) =>
+        _doors.Add(new Doorway(door.Select(InWorld).ToArray(), InWorld(block), Point(hinge), Point(middle)));
+
+    /// <summary>The doors shut again and the lamps lit, as at a new game.</summary>
     public void Reset()
     {
-        (Open, Swing, _wasWide) = (false, 0f, false);
+        foreach (var d in _doors) d.Reset();
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
     }
 
-    /// <summary>The door open at once (a test view: ALONE_DOOR=open).</summary>
-    public void OpenAtOnce() => (Open, Swing, _wasWide) = (true, 1f, true);
+    /// <summary>The doors open at once (a test view: ALONE_DOOR=open).</summary>
+    public void OpenAtOnce() { foreach (var d in _doors) d.OpenAtOnce(); }
 
     /// <summary>
-    /// The action key (E; the right button until 28 October 2026) pressed: if one stands within <see cref="Reach"/> of the door and the view
-    /// (from <paramref name="eye"/> along <paramref name="look"/>) passes near its middle, the door
-    /// opens, or shuts. Whether it did.
+    /// The action key (E; the right button until 28 October 2026) pressed: the nearest door one stands within
+    /// <see cref="Reach"/> of with the view (from <paramref name="eye"/> along <paramref name="look"/>) passing near its
+    /// middle opens, or shuts. Whether one did.
     /// </summary>
     public bool Toggle(Vector3 feet, Vector3 eye, Vector3 look)
     {
-        if (new Vector2(feet.X - DoorMiddle.X, feet.Z - DoorMiddle.Z).Length() > Reach) return false;
-        float along = Vector3.Dot(DoorMiddle - eye, look);
-        if (along <= 0f || Vector3.Distance(eye + look * along, DoorMiddle) > AimSlack) return false;
-        Open = !Open;
-        return true;
+        Doorway? door = null;
+        float nearest = float.MaxValue;
+        foreach (var d in _doors)
+            if (d.Aimed(feet, eye, look) is { } along && along < nearest) (door, nearest) = (d, along);
+        door?.Toggle();
+        return door is not null;
     }
 
-    /// <summary>The door swings toward where it is wanted. Whether it moved, and whether what stops one there (<see cref="DoorStop"/>) changed.</summary>
+    /// <summary>The doors swing toward where they are wanted. Whether one moved, and whether what stops one at a door (<see cref="Doorway.Stop"/>) changed.</summary>
     public bool Update(float dt, out bool stopChanged)
     {
-        float before = Swing;
-        Swing = Math.Clamp(Swing + (Open ? dt : -dt) / SwingSeconds, 0f, 1f);
-        stopChanged = _wasWide != DoorWide;
-        _wasWide = DoorWide;
-        return Swing != before || stopChanged;
+        bool moved = false;
+        stopChanged = false;
+        foreach (var d in _doors)
+        {
+            moved |= d.Update(dt, out bool changed);
+            stopChanged |= changed;
+        }
+        return moved;
     }
-    private bool _wasWide; // (as the last Update left it)
 
     // The lamp: a lantern like the one carried, standing on a shelf in the room (28 October 2026: "una mensola in cui è
     // poggiata una lanterna come quella che ho in mano. Devo poterla accendere o spegnere premendo il tasto azione (E)");
@@ -421,6 +474,7 @@ public abstract class Building
     protected static readonly Surface RubbleFace = new(Stone.Rubble, 1f, 3.6f), MossTop = new(Stone.Moss, 1f, 2f);
     protected static readonly Surface Planks = new(Stone.Planks, 1f, 2f), Grain = new(Stone.Grain, 1f, 1f), Timber = new(Stone.Timber, 1f, 2f);
     protected static readonly Surface Iron = new(Stone.Iron, 1f, 0.8f), Pewter = new(Stone.Pewter, 1f, 0.6f), Cobbles = new(Stone.Cobbles, 1f, 2.4f);
+    protected static readonly Surface Wool = new(Stone.Wool, 1f, 1.2f), Linen = new(Stone.Linen, 1f, 1f), Painting = new(Stone.Canvas, 1f, 0.8f); // (the rooms' cloth and pictures)
     // (The dark joint round each big stone, behind it: without it the corner stones read as slabs of concrete.)
     protected static readonly Surface Mortar = new(Stone.Rubble, 0.35f, 3.6f);
 

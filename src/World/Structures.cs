@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>The pictures the architecture of the world is covered with (the layers of the renderer's stone atlas).</summary>
-public enum Stone { Ashlar, Mossy, Carved, Bronze, Paving, Glow, Fluted, Rubble, Boulder, BoulderWarm, Planks, Grain, Timber, Iron, Pewter, Cobbles, Moss, Squared, Slate }
+public enum Stone { Ashlar, Mossy, Carved, Bronze, Paving, Glow, Fluted, Rubble, Boulder, BoulderWarm, Planks, Grain, Timber, Iron, Pewter, Cobbles, Moss, Squared, Slate, Wool, Linen, Canvas }
 
 /// <summary>What a face is covered with: its picture, a tint over it, and how many metres one tile of the picture spans.</summary>
 public readonly record struct Surface(Stone Stone, float Tint = 1f, float Scale = 2f);
