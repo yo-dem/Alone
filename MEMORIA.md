@@ -1246,3 +1246,8 @@ non si ricava dal codice.
   armadio con due ante vere: E guardandolo lo apre insieme alla borsa, con una griglia ARMADIO di 10 posti accanto (si chiude con TAB, Esc o
   E), contenuto salvato. Visti: tavolo a sinistra e lanterna a destra, pannello ARMADIO accanto alla borsa. Discesa vista solo nelle
   verifiche; le ante aperte non ben viste (buio). Da giudicare.
+  29 ottobre 2026, prova: **la scala per il secondo piano a sinistra della porta principale, dove c'era la verandina; la verandina sul
+  retro**. Fatto: lungo il fianco sinistro avrebbe coperto la finestra, quindi la scala esce di lato, perpendicolare al muro (pianerottolo
+  davanti alla porta di sopra, ora nel muro sinistro, e rampa che si allontana fino a circa 10 m dal centro), passamano su entrambi i lati;
+  la verandina girata sul retro; armadio spostato verso il fondo del muro sinistro e un quadro sul muro di fondo; spianata e zona senza
+  alberi un po' più larghe. Visto in uno screenshot di giorno dalla facciata. Da giudicare (è una prova).

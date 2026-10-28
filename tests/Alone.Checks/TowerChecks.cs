@@ -80,11 +80,11 @@ static partial class Checks
                 Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && tower.LampLit(i), $"seme {seed}: la lanterna {i} non si riaccende");
             }
             Require(!tower.ToggleLamp(before, Eye(before), Vector3.Normalize(tower.Lamps[0] - Eye(before))), $"seme {seed}: la lanterna si spegne da fuori");
-            // The stair, outside along the back face: from the ground up to the landing, through the doorway, onto the floor
-            // above, with room for the head all the way (28 October 2026). In the building's frame: left is −x, the back +z.
+            // The stair, outside, out from the left face (along the back until 29 October 2026): from the ground up to the landing,
+            // through the doorway, onto the floor above, with room for the head all the way. In the building's frame: left is −x, the back +z.
             Vector3 Frame(float x, float z) => tower.InWorldAt(new Vector3(x, 0f, z));
-            float onStair = Tower.Depth + Tower.StairOut / 2f;
-            var climber = Frame(Tower.StairFoot + 0.8f, onStair) with { Y = tower.Middle.Y };
+            float onStair = Tower.UpDoorZ; // (the middle of the stair, along the left face)
+            var climber = Frame(Tower.StairFootX - 0.8f, onStair) with { Y = tower.Middle.Y };
             climber.Y = ground.Height(climber.X, climber.Z, climber.Y + 0.5f);
             void Climb(Vector3 goal)
             {
@@ -99,13 +99,13 @@ static partial class Checks
                     Require(!architecture.Overlaps(climber + new Vector3(-0.15f, 0.6f, -0.15f), climber + new Vector3(0.15f, 1.3f, 0.15f)), $"seme {seed}: sulla scala si batte la testa a {climber.Y - tower.Middle.Y:0.00} m");
                 }
             }
-            var landing = Frame(Tower.UpDoorX, onStair);
+            var landing = Frame(Tower.LandingOut + Tower.LandingDeep / 2f, onStair);
             Climb(landing);
             Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
             // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
             Require(tower.Doors.Count(d => !d.Prop) == 2, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di due");
-            var upstairs = Frame(Tower.UpDoorX, 4.0f);
+            var upstairs = Frame(-1f, onStair);
             Climb(upstairs);
             Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
             var upDoor = tower.Doors[1].Middle;
@@ -120,15 +120,15 @@ static partial class Checks
             // on it on the whole; and it comes down smoothly, never rising again, never jerking.
             {
                 var runner = new Player { Position = landing with { Y = tower.Middle.Y + Tower.FloorTop } };
-                var down = Frame(Tower.StairFoot, onStair) - Frame(Tower.LandingEnd, onStair);
+                var down = Frame(Tower.StairFootX, onStair) - Frame(Tower.LandingOut, onStair);
                 runner.Yaw = MathF.Atan2(down.Z, down.X);
                 runner.Pitch = 0f;
                 float highest = float.MinValue, sum = 0f, lastY = float.NaN, lastFall = float.NaN, rise = 0f, jerk = 0f;
                 int frames = 0;
-                for (int i = 0; i < 240 && Vector3.Dot(runner.Position - Frame(Tower.StairFoot - 0.6f, onStair), down) < 0f; i++)
+                for (int i = 0; i < 240 && Vector3.Dot(runner.Position - Frame(Tower.StairFootX + 0.6f, onStair), down) < 0f; i++)
                 {
                     runner.Update(ground, 1f / 60f, new Vector2(0f, 1f), false, false, false);
-                    if (Vector3.Dot(runner.Position - Frame(Tower.LandingEnd + 0.6f, onStair), down) <= 0f) continue;
+                    if (Vector3.Dot(runner.Position - Frame(Tower.LandingOut - 0.6f, onStair), down) <= 0f) continue;
                     float y = runner.VisualPosition.Y, under = ground.Height(runner.Position.X, runner.Position.Z, runner.Position.Y + 0.1f, 0f);
                     (highest, sum, frames) = (MathF.Max(highest, y - under), sum + (y - under), frames + 1);
                     if (!float.IsNaN(lastY))
@@ -195,7 +195,7 @@ static partial class Checks
             Require(tower.Indoors(inside) && tower.Indoors(tower.Middle) && !tower.Indoors(before), $"seme {seed}: dentro e fuori la stanza confusi");
             // The lean-to's roof stops one (the user walked through it), and one still walks under it.
             // (Its boards: the solid leaning pieces over the lean-to, left of the body; the handrail and the furniture's legs lean too.)
-            var leanTo = tower.InWorldAt(new Vector3(-Tower.Half - 1.4f, 0f, 2.5f));
+            var leanTo = tower.InWorldAt(new Vector3(-0.9f, 0f, Tower.Depth + 1.4f)); // (behind since 29 October 2026)
             var boards = tower.Pieces.Where(p => p.Kind == PieceKind.Leaning && p.Solid && new Vector2(p.A.X - leanTo.X, p.A.Z - leanTo.Z).Length() < 2.4f && p.A.Y > tower.Middle.Y + 2f).ToArray();
             Require(boards.Length > 8, $"seme {seed}: il tetto della tettoia non è di assi");
             var roof = boards[boards.Length / 2];
@@ -266,7 +266,8 @@ static partial class Checks
             }
             Console.WriteLine($"        piazzale da {least:0.0} a {most:0.0} m dai muri, la parte scura da {darkLeast:0.0} a {darkMost:0.0} m");
             Require(least > 1.2f && most < 9f && most - least > 2.5f && darkLeast > 1f && darkMost < 3.8f, $"seme {seed}: il piazzale non è come deve");
-            Require(tower.YardWear(tower.Middle.X + 20f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 20f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 20 m");
+            // (28 m: round the outer stair, out some 10 m to the left since 29 October 2026, the yard goes farther.)
+            Require(tower.YardWear(tower.Middle.X + 28f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 28f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 28 m");
             // Tufts in patches where the walls meet the ground: by the walls only, never in the stone (the rough
             // base and the threshold, only seen, count), in the room or in front of the door.
             var atFoot = new List<Box>();
