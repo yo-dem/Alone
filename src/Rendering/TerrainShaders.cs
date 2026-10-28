@@ -493,7 +493,7 @@ public static class TerrainShaders
         uniform vec2 uTrailSize;     // and how much it covers (metres)
         // The path's ground: one pale yellow everywhere, greenish here and there in broad patches (darker by
         // 15% since 24 October 2026: at noon it was blinding; it was 0.60, 0.52, 0.34 and 0.50, 0.53, 0.33).
-        const vec3 TrailYellow = vec3(0.51, 0.44, 0.29), TrailGreen = vec3(0.43, 0.45, 0.28), TrailDark = vec3(0.46, 0.39, 0.31);
+        const vec3 TrailYellow = vec3(0.51, 0.44, 0.29), TrailGreen = vec3(0.43, 0.45, 0.28), TrailDark = vec3(0.7, 0.63, 0.55);
 
         out vec4 FragColor;
 

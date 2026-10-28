@@ -1202,3 +1202,5 @@ non si ricava dal codice.
   si misurano dai muri (prima dal centro, e in alcuni punti la parte scura finiva sotto la torre); terra bruna contro i muri tutto
   attorno, larga circa 1,3-3,2 m, irregolare, che sfuma nella chiara (a 2,6-7,8 m dai muri); colore più scuro di prima. Vista in uno
   screenshot dall'alto, sui lati verso la telecamera (gli altri li copre la torre), anche con la prova in rosso. Da giudicare.
+  Poi: **"falla solo meno scura ed evidente"**. Fatto: la terra contro i muri toglie circa un terzo del colore chiaro (prima più
+  della metà); forma e larghezza invariate. Non visto in gioco. Da giudicare.
