@@ -211,6 +211,26 @@ public abstract class Building
     }
     private static float YardEdge(float dx, float dz, int seed) => YardOut + YardWander * Lobes(dx, dz, seed);
 
+    // Tufts at the walls' feet (the user's wish, 28 October 2026: "ciuffi di erba sparsi dove i muri toccano il
+    // terreno... per creare un distacco meno netto"): grass grows again in the bare yard within WallTuftReach of the
+    // walls (more or less by a fine noise), in patches (a noise over WallTuftShare of it), at WallTuftHeight of the
+    // meadow's height, bigger at a patch's heart; never in the room (they would come up through its floor).
+    private const float WallTuftReach = 0.85f, WallTuftShare = 0.62f, WallTuftHeight = 1f;
+
+    /// <summary>How tall a tuft grows at the walls' feet at (x, z), against the meadow's height; 0 none.</summary>
+    public float WallTuft(float x, float z)
+    {
+        float walls = FromWalls(x, z);
+        if (walls < 0.03f || walls > WallTuftReach + 0.3f) return 0f;
+        int seed = YardSeed;
+        if (walls > WallTuftReach + 0.3f * (Trail.Noise2(x * 1.7f, z * 1.7f, seed + 43) * 2f - 1f)) return 0f;
+        float patch = Trail.Noise2(x * 0.9f, z * 0.9f, seed + 41);
+        if (patch < 1f - WallTuftShare) return 0f;
+        var p = Local(new Vector3(x, 0f, z));
+        if (p.X > _room.Min.X - 0.1f && p.X < _room.Max.X + 0.1f && p.Z > _room.Min.Z - 0.1f && p.Z < _room.Max.Z + 0.1f) return 0f;
+        return WallTuftHeight * (0.6f + 0.8f * Trail.Smooth(1f - WallTuftShare, 1f, patch));
+    }
+
     /// <summary>How much of the darker inner yard is at (x, z): 1 against the walls, fading to 0 into the pale one.</summary>
     public float YardDark(float x, float z)
     {

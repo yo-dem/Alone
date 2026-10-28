@@ -135,6 +135,18 @@ static partial class Checks
             Console.WriteLine($"        piazzale da {least:0.0} a {most:0.0} m dai muri, la parte scura da {darkLeast:0.0} a {darkMost:0.0} m");
             Require(least > 1.2f && most < 9f && most - least > 2.5f && darkLeast > 1f && darkMost < 3.8f, $"seme {seed}: il piazzale non è come deve");
             Require(tower.YardWear(tower.Middle.X + 20f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 20f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 20 m");
+            // Tufts in patches where the walls meet the ground: by the walls only, never in the room.
+            int tufted = 0, byWalls = 0;
+            for (float x = tower.Middle.X - 15f; x < tower.Middle.X + 15f; x += 0.1f)
+            for (float z = tower.Middle.Z - 15f; z < tower.Middle.Z + 15f; z += 0.1f)
+            {
+                float walls = tower.FromWalls(x, z), tuft = paths.WallTuft(x, z);
+                if (walls is > 0.05f and < 0.5f) byWalls++;
+                if (tuft <= 0f) continue;
+                tufted++;
+                Require(walls < 1.2f && !tower.Indoors(new Vector3(x, tower.Middle.Y, z)), $"seme {seed}: un ciuffo lontano dai muri o nella stanza a {x:0.0}, {z:0.0}");
+            }
+            Require(tufted > byWalls / 5 && tufted < byWalls * 2, $"seme {seed}: {tufted} punti con ciuffi lungo i muri ({byWalls} vicini ai muri)");
             paths.Buildings = [];
             // Nothing grows in it, and trees keep off.
             Require(tower.Covers(tower.Middle.X, tower.Middle.Z) && tower.Crowds(tower.Middle.X + 6f, tower.Middle.Z), $"seme {seed}: erba o alberi dentro la torre");

@@ -77,6 +77,9 @@ public sealed unsafe class GrassRenderer : IDisposable
     /// <summary>How tall the grass grows at (x, z), against its own height (1 for the plain meadow; less at the footpath's verge). Called from worker threads.</summary>
     public Func<float, float, float>? HeightScale { get; set; }
 
+    /// <summary>Whether grass grows at (x, z) however thin the meadow is there (the tufts at the buildings' walls: the tower stood in a clearing, where 13% of the clumps grow). Called from worker threads.</summary>
+    public Func<float, float, bool>? Thick { get; set; }
+
     /// <summary>Whether grass was planted at (x, z): it grows there whatever the ground (sand, bare earth).</summary>
     public Func<float, float, bool>? Planted { get; set; }
 
@@ -330,7 +333,7 @@ public sealed unsafe class GrassRenderer : IDisposable
             const float water = TerrainField.WaterLevel; // shores and shallows hold reed clumps instead (TreeField)
             bool planted = Planted?.Invoke(center.X, center.Z) == true;
             // (The clearings thin the meadows out by the same key, so they fray at their edges.)
-            if (!planted && keep > density * GroundMaterials.GrassCover(center.X, center.Z) * GroundMaterials.GrassDetailCover(center.X, center.Z)) continue;
+            if (!planted && keep > density * GroundMaterials.GrassCover(center.X, center.Z) * GroundMaterials.GrassDetailCover(center.X, center.Z) && Thick?.Invoke(center.X, center.Z) != true) continue;
             if (!planted && (normalY < 0.6f || y < water + 1f)) continue; // certainly rock, sand or water: skip early
             if (!planted && GroundMaterials.GrassWeight(center, normalY) < 0.35f) continue;
             var color = GroundMaterials.SurfaceColor(center + new Vector3(0, 0.02f, 0), normalY);

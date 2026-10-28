@@ -244,8 +244,10 @@ public sealed partial class WorldScene : IDisposable
 
         // Not a blade of grass on the path (the user's choice); from its edge the meadow starts as
         // short blades and rises to its full height a few metres out.
-        Grass.GrowthState = (x, z) => Footpaths.Bare(x, z) > 0.02f || Covered(x, z) ? (0f, 0f) : Blocks.GrassGrowthState(x, z);
-        Grass.HeightScale = (x, z) => Footpaths.Verge(x, z);
+        // (Tufts at the walls' feet grow back in the bare yard round a building.)
+        Grass.GrowthState = (x, z) => (Footpaths.Bare(x, z) > 0.02f || Covered(x, z)) && Footpaths.WallTuft(x, z) <= 0f ? (0f, 0f) : Blocks.GrassGrowthState(x, z);
+        Grass.HeightScale = (x, z) => MathF.Max(Footpaths.Verge(x, z), Footpaths.WallTuft(x, z));
+        Grass.Thick = (x, z) => Footpaths.WallTuft(x, z) > 0f;
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
         TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || Buildings.Any(b => b.Crowds(x, z));

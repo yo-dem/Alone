@@ -1204,3 +1204,7 @@ non si ricava dal codice.
   screenshot dall'alto, sui lati verso la telecamera (gli altri li copre la torre), anche con la prova in rosso. Da giudicare.
   Poi: **"falla solo meno scura ed evidente"**. Fatto: la terra contro i muri toglie circa un terzo del colore chiaro (prima più
   della metà); forma e larghezza invariate. Non visto in gioco. Da giudicare.
+  Poi: **"ciuffi di erba sparsi dove i muri toccano il terreno, per creare un distacco meno netto"**. Fatto (numeri miei): ciuffi
+  a macchie su circa metà del perimetro, entro un metro dai muri, alti come il prato attorno; mai dentro la stanza. La prima prova
+  ne mostrava pochissimi e minuscoli (la torre sta in una radura dove il prato è rado): ora crescono comunque. Visti da terra
+  in uno screenshot, lungo la facciata con la porta. Da giudicare.
