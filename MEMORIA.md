@@ -1251,3 +1251,9 @@ non si ricava dal codice.
   davanti alla porta di sopra, ora nel muro sinistro, e rampa che si allontana fino a circa 10 m dal centro), passamano su entrambi i lati;
   la verandina girata sul retro; armadio spostato verso il fondo del muro sinistro e un quadro sul muro di fondo; spianata e zona senza
   alberi un po' più larghe. Visto in uno screenshot di giorno dalla facciata. Da giudicare (è una prova).
+  Correzione: **la scala a sinistra della torre ma che parte dallo stesso lato della porta principale**: si esce dalla porta, si va a
+  sinistra e si sale. Gli ho riassunto come l'avevo capito e chiesto due scelte; ha confermato l'idea ed entrambe le mie proposte:
+  **la finestra sinistra spostata sul retro** e **il primo gradino circa un metro davanti alla facciata**. Fatto: scala lungo il fianco
+  sinistro dalla facciata verso il retro, pianerottolo davanti alla porta di sopra (ora verso il fondo del muro sinistro), passamano sul
+  lato aperto; finestra sul retro sotto la verandina; armadio di nuovo verso la facciata; tolta la scala di traverso. Visto in uno
+  screenshot di giorno da davanti a sinistra. Da giudicare.

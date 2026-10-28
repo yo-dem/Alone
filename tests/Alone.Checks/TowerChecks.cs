@@ -83,8 +83,8 @@ static partial class Checks
             // The stair, outside, out from the left face (along the back until 29 October 2026): from the ground up to the landing,
             // through the doorway, onto the floor above, with room for the head all the way. In the building's frame: left is −x, the back +z.
             Vector3 Frame(float x, float z) => tower.InWorldAt(new Vector3(x, 0f, z));
-            float onStair = Tower.UpDoorZ; // (the middle of the stair, along the left face)
-            var climber = Frame(Tower.StairFootX - 0.8f, onStair) with { Y = tower.Middle.Y };
+            float onStair = Tower.StairMidX; // (the middle of the stair across, out from the left face; it runs along z)
+            var climber = Frame(onStair, Tower.StairFootZ - 0.8f) with { Y = tower.Middle.Y };
             climber.Y = ground.Height(climber.X, climber.Z, climber.Y + 0.5f);
             void Climb(Vector3 goal)
             {
@@ -99,13 +99,13 @@ static partial class Checks
                     Require(!architecture.Overlaps(climber + new Vector3(-0.15f, 0.6f, -0.15f), climber + new Vector3(0.15f, 1.3f, 0.15f)), $"seme {seed}: sulla scala si batte la testa a {climber.Y - tower.Middle.Y:0.00} m");
                 }
             }
-            var landing = Frame(Tower.LandingOut + Tower.LandingDeep / 2f, onStair);
+            var landing = Frame(onStair, Tower.UpDoorZ);
             Climb(landing);
             Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
             // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
             Require(tower.Doors.Count(d => !d.Prop) == 2, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di due");
-            var upstairs = Frame(-1f, onStair);
+            var upstairs = Frame(-1f, Tower.UpDoorZ);
             Climb(upstairs);
             Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
             var upDoor = tower.Doors[1].Middle;
@@ -120,15 +120,15 @@ static partial class Checks
             // on it on the whole; and it comes down smoothly, never rising again, never jerking.
             {
                 var runner = new Player { Position = landing with { Y = tower.Middle.Y + Tower.FloorTop } };
-                var down = Frame(Tower.StairFootX, onStair) - Frame(Tower.LandingOut, onStair);
+                var down = Frame(onStair, Tower.StairFootZ) - Frame(onStair, Tower.LandingFrom);
                 runner.Yaw = MathF.Atan2(down.Z, down.X);
                 runner.Pitch = 0f;
                 float highest = float.MinValue, sum = 0f, lastY = float.NaN, lastFall = float.NaN, rise = 0f, jerk = 0f;
                 int frames = 0;
-                for (int i = 0; i < 240 && Vector3.Dot(runner.Position - Frame(Tower.StairFootX + 0.6f, onStair), down) < 0f; i++)
+                for (int i = 0; i < 240 && Vector3.Dot(runner.Position - Frame(onStair, Tower.StairFootZ + 0.6f), down) < 0f; i++)
                 {
                     runner.Update(ground, 1f / 60f, new Vector2(0f, 1f), false, false, false);
-                    if (Vector3.Dot(runner.Position - Frame(Tower.LandingOut - 0.6f, onStair), down) <= 0f) continue;
+                    if (Vector3.Dot(runner.Position - Frame(onStair, Tower.LandingFrom - 0.6f), down) <= 0f) continue;
                     float y = runner.VisualPosition.Y, under = ground.Height(runner.Position.X, runner.Position.Z, runner.Position.Y + 0.1f, 0f);
                     (highest, sum, frames) = (MathF.Max(highest, y - under), sum + (y - under), frames + 1);
                     if (!float.IsNaN(lastY))
@@ -180,12 +180,16 @@ static partial class Checks
                 Require(store.Slots[0].Count == Belongings.StartApples, $"seme {seed}: le mele raccolte finiscono nell'armadio");
                 Array.Clear(store.Slots);
             }
-            // The side windows are open to the room, toward the front; the walls whole round them.
-            foreach (float sx in (ReadOnlySpan<float>)[-1f, 1f])
+            // The windows of the ground floor, on the right and (since 29 October 2026, the stair up the left face) at the back,
+            // are open to the room; the walls whole round them.
+            foreach (var (hole, whole) in (ReadOnlySpan<(Vector3, Vector3)>)[
+                (new(Tower.Half - Tower.Wall / 2f, Tower.SideSill + 0.5f, Tower.SideWindowZ), new(Tower.Half - Tower.Wall / 2f, Tower.SideSill + 0.5f, 4.6f)),
+                (new(0f, Tower.SideSill + 0.5f, Tower.Depth - Tower.Wall / 2f), new(2f, Tower.SideSill + 0.5f, Tower.Depth - Tower.Wall / 2f)),
+                (new(-(Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, Tower.SideWindowZ), new(-(Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, Tower.SideWindowZ))])
             {
-                var hole = tower.InWorldAt(new Vector3(sx * (Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, Tower.SideWindowZ));
-                var whole = tower.InWorldAt(new Vector3(sx * (Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, 4.6f));
-                Require(!architecture.Inside(hole) && architecture.Inside(whole), $"seme {seed}: la finestra laterale {sx} non è aperta, o il muro è bucato");
+                // (The last: where the left window was, the wall whole.)
+                bool open = hole != whole;
+                Require(architecture.Inside(tower.InWorldAt(hole)) != open && architecture.Inside(tower.InWorldAt(whole)), $"seme {seed}: una finestra non è aperta, o il muro è bucato, a {hole}");
             }
             // Shut again from inside.
             Require(tower.Toggle(inside, Eye(inside), Vector3.Normalize(tower.DoorMiddle - Eye(inside))), $"seme {seed}: da dentro la porta non si chiude");
