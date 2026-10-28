@@ -1185,3 +1185,7 @@ non si ricava dal codice.
   legno, abbaino, camino, basamento di lastre, botte). Fatto **"La Casetta"** (la Casa resta): immagini nuove di pietra squadrata
   e ardesia; nel mondo di prova a -770.2, -309.8, porta verso la torre. Lui stava giocando: viste solo le immagini in PNG, la
   casetta poi vista in gioco (di tre quarti e da vicino: somiglia al riferimento; ardesia scurita perché al sole veniva chiara). Da giudicare.
+  28 ottobre 2026: **"elimina entrambe le casette per il momento e concentriamoci sulla torre. Non eliminarne il codice"**
+  (fatto: `WorldScene.HousesOn` spento, codice e verifiche restano) e **le frecce si conficcano nei muri della torre**. Fatto:
+  si piantano dove incontrano i muri (come nei tronchi); corretto anche un difetto: una freccia che sfiorava un muro finiva
+  in cima al muro. Una freccia piantata in alto resta irraggiungibile, come negli alberi. Solo nelle verifiche. Da giudicare.

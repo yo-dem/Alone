@@ -25,6 +25,9 @@ public sealed partial class WorldScene : IDisposable
     // The chicks are out of the world for now (24 October 2026, "elimina momentaneamente le galline dal
     // mondo, lascia il codice"): true brings their broods back.
     public static readonly bool ChicksOn = false;
+    // La Casa and La Casetta are out of the world for now (28 October 2026, "elimina entrambe le casette per il
+    // momento e concentriamoci sulla torre. Non eliminarne il codice"): true puts them back by the tower.
+    public static readonly bool HousesOn = false;
 
     private readonly GL _gl;
 
@@ -179,8 +182,8 @@ public sealed partial class WorldScene : IDisposable
         // The tower, and the house by it, on ground levelled for them (before anything is built on the terrain's shape).
         bool Taken(float x, float z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z);
         Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
-        House = Tower is null ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
-        Cottage = Tower is null ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
+        House = Tower is null || !HousesOn ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
+        Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
         Buildings = new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
         TerrainField.SetSites(Buildings.Select(b => b.Site));
         foreach (var b in Buildings) Console.WriteLine($"{b.Name} a {b.Middle.X:0.0}, {b.Middle.Z:0.0} (quota {b.Middle.Y:0.0}), porta girata di {b.Quarter} quarti");

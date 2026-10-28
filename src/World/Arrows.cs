@@ -242,7 +242,13 @@ public sealed class Arrows
                 if (blocks?.Raycast(a.Position, a.Direction, Vector3.Distance(a.Position, next)) is { } block
                     && (met is null || Vector3.DistanceSquared(a.Position, block.Point) < Vector3.DistanceSquared(a.Position, met.Value)))
                     met = block.Point;
-                float floor = ground.Height(next.X, next.Z, a.Position.Y + 0.5f);
+                // The tower's walls too (the user's wish, 28 October 2026: "sulla torre permetti alle frecce di
+                // conficcarsi nei muri"). The ground under the step's end is then taken right under it: with the
+                // player's 0.2 m round, an arrow grazing a wall was set on the wall's top.
+                if (ground.Architecture(a.Position, next) is { } wall
+                    && (met is null || Vector3.DistanceSquared(a.Position, wall) < Vector3.DistanceSquared(a.Position, met.Value)))
+                    met = wall;
+                float floor = ground.Height(next.X, next.Z, a.Position.Y + 0.5f, 0f);
                 if (met is null && next.Y <= floor) met = next with { Y = floor };
                 if (met is { } at)
                 {

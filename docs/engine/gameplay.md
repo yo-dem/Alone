@@ -190,7 +190,7 @@ at `AssistTurn` 0.6 rad/s at most, toward the mark its line would miss by no mor
 `TrunkProbe` 5 cm against the trunk as drawn, `TreeModels.TrunkAxis`, the curve the meshes are built
 from (`StyleTrunk`, `PalmPoint`) under the instance's yaw and scale, tapering; an upright cylinder at
 the foot let arrows through the leaning palms, the user saw, and testing only the step's end let thin
-trunks slip by) or a block (`Blocks.Raycast`) on the step holds them where met; the first skeleton on the way takes the shot
+trunks slip by) or a block (`Blocks.Raycast`) or the architecture (`Structures.Hit` through `Ground.Architecture`: the step against its collision boxes; 28 October 2026, "sulla torre permetti alle frecce di conficcarsi nei muri") on the step holds them where met, and the ground under the step is taken right under it (with the player's 0.2 m round an arrow grazing a wall was set on its top); one stuck high in a wall, like one high in a trunk, is out of reach; the first skeleton on the way takes the shot
 (`Skeletons.Shot`: a body 0.42 m round and 1.75 m high; then the sword's `Wound`, its guard
 halving it), the ground or a trunk holds them stuck (for 12 s at first); hits throw sparks. The quiver (the
 user's wish, the same evening): `Arrows.Quiver`, `QuiverSize` 10, shown at the bottom right of the

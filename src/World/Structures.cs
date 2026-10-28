@@ -228,6 +228,38 @@ public sealed class Structures
         return false;
     }
 
+    /// <summary>Where the segment from <paramref name="from"/> to <paramref name="to"/> first enters the architecture (an arrow sticking in a wall); null if it does not.</summary>
+    public Vector3? Hit(Vector3 from, Vector3 to)
+    {
+        if (_boxes.Count == 0) return null;
+        var d = to - from;
+        float best = float.MaxValue;
+        for (int cz = At(MathF.Min(from.Z, to.Z)); cz <= At(MathF.Max(from.Z, to.Z)); cz++)
+        for (int cx = At(MathF.Min(from.X, to.X)); cx <= At(MathF.Max(from.X, to.X)); cx++)
+        {
+            if (!_grid.TryGetValue((cx, cz), out var list)) continue;
+            foreach (int i in list)
+            {
+                // (Slabs: the part of the segment between each pair of faces; it enters where all three overlap.)
+                var box = _boxes[i];
+                float enter = 0f, leave = 1f;
+                for (int axis = 0; axis < 3 && enter <= leave; axis++)
+                {
+                    float o = Axis(from, axis), v = Axis(d, axis), lo = Axis(box.Min, axis), hi = Axis(box.Max, axis);
+                    if (MathF.Abs(v) < 1e-9f) { if (o < lo || o > hi) leave = -1f; continue; }
+                    float t0 = (lo - o) / v, t1 = (hi - o) / v;
+                    if (t0 > t1) (t0, t1) = (t1, t0);
+                    enter = MathF.Max(enter, t0);
+                    leave = MathF.Min(leave, t1);
+                }
+                if (enter <= leave && enter < best) best = enter;
+            }
+        }
+        return best <= 1f ? from + d * best : null;
+    }
+
+    private static float Axis(Vector3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+
     /// <summary>Whether an axis-aligned body overlaps the architecture; touching faces are allowed.</summary>
     public bool Overlaps(Vector3 min, Vector3 max)
     {

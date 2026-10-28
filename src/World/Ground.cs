@@ -24,6 +24,9 @@ public sealed class Ground(TerrainField terrain, Blocks blocks, Structures? stru
     /// <summary>Whether a point is inside a block (small things falling bounce off them).</summary>
     public bool Solid(Vector3 p) => blocks.Inside(p) || (structures?.Inside(p) ?? false);
 
+    /// <summary>Where a segment first meets the architecture (arrows stick in the tower's walls); null if it does not.</summary>
+    public Vector3? Architecture(Vector3 from, Vector3 to) => structures?.Hit(from, to);
+
     /// <summary>Whether a body overlaps blocks or the architecture.</summary>
     public bool Blocked(Vector3 min, Vector3 max) => blocks.Overlaps(min, max) || (structures?.Overlaps(min, max) ?? false);
 }

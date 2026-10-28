@@ -96,6 +96,22 @@ static partial class Checks
                 int triangles = StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);
                 Require(triangles < 150_000, $"la torre vicina è di {triangles} triangoli");
             }
+            // An arrow loosed at the back wall sticks in it, where it meets it (28 October 2026: it flew through).
+            if (seed == 1337)
+            {
+                using var trees = new TreeField(terrain, seed);
+                var arrows = new Arrows();
+                var mark = tower.Middle - ahead * Tower.Half + new Vector3(0f, 3f, 0f);
+                var from = mark - ahead * 8f;
+                arrows.Loose(from, Arrows.Aim(from, mark, 42f), 1f, 1f, aided: false);
+                for (int i = 0; i < 50; i++) arrows.Update(0.02f, ground, trees, null, null, null);
+                var seen = new List<ArrowView>();
+                arrows.Collect(seen);
+                Require(seen.Count == 1 && seen[0].Stuck, $"seme {seed}: la freccia non si pianta nel muro della torre");
+                float depth = Vector3.Dot(seen[0].Position - tower.Middle, -ahead);
+                Require(depth > Tower.Half - Tower.Wall && depth < Tower.Half + 0.6f && MathF.Abs(seen[0].Position.Y - mark.Y) < 0.6f,
+                    $"seme {seed}: la freccia è piantata a {depth:0.00} m dal centro e a {seen[0].Position.Y - mark.Y:0.00} m dal segno");
+            }
             // Nothing grows in it, and trees keep off.
             Require(tower.Covers(tower.Middle.X, tower.Middle.Z) && tower.Crowds(tower.Middle.X + 6f, tower.Middle.Z), $"seme {seed}: erba o alberi dentro la torre");
         }
