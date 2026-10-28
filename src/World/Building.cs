@@ -59,6 +59,7 @@ public abstract class Building
     private readonly Vector3 _origin;
     private readonly Matrix4x4 _turn, _back;
     private (Vector3 Min, Vector3 Max) _room; // the room in the building's frame (Indoors)
+    private Vector3 _doorLocal; // the door's middle in the building's frame
 
     /// <param name="origin">Where the frame's origin is in the world.</param>
     /// <param name="middle">The body's middle, where the site is levelled to <paramref name="level"/> within <paramref name="flat"/> metres, meeting the land by <paramref name="meet"/>.</param>
@@ -81,6 +82,7 @@ public abstract class Building
         DoorPieces = door.Select(InWorld).ToArray();
         DoorBlock = InWorld(doorBlock);
         (Hinge, DoorMiddle) = (Point(hinge), Point(doorMiddle));
+        _doorLocal = doorMiddle;
         Vector3 a = Point(roomMin), b = Point(roomMax);
         RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
         _room = (roomMin, roomMax);
@@ -157,8 +159,9 @@ public abstract class Building
     private Footprint MakeFootprint()
     {
         var boxes = new List<Box>();
-        foreach (var piece in Pieces) piece.Colliders(boxes);
-        boxes.RemoveAll(b => b.Min.Y > Middle.Y + 0.6f || b.Max.Y < Middle.Y + 0.2f);
+        // (Every piece at the foot, solid or only seen: the rough base and the threshold stand out of the walls.)
+        foreach (var piece in Pieces) (piece with { Solid = true }).Colliders(boxes);
+        boxes.RemoveAll(b => b.Min.Y > Middle.Y + 0.6f);
         float margin = YardOut + YardWander + YardFade + YardRise + 2f;
         float x0 = Middle.X - margin, z0 = Middle.Z - margin, x1 = Middle.X + margin, z1 = Middle.Z + margin;
         foreach (var b in boxes) (x0, z0, x1, z1) = (MathF.Min(x0, b.Min.X - margin), MathF.Min(z0, b.Min.Z - margin), MathF.Max(x1, b.Max.X + margin), MathF.Max(z1, b.Max.Z + margin));
@@ -214,20 +217,25 @@ public abstract class Building
     // Tufts at the walls' feet (the user's wish, 28 October 2026: "ciuffi di erba sparsi dove i muri toccano il
     // terreno... per creare un distacco meno netto"): grass grows again in the bare yard within WallTuftReach of the
     // walls (more or less by a fine noise), in patches (a noise over WallTuftShare of it), at WallTuftHeight of the
-    // meadow's height, bigger at a patch's heart; never in the room (they would come up through its floor).
-    private const float WallTuftReach = 0.85f, WallTuftShare = 0.62f, WallTuftHeight = 1f;
+    // meadow's height, bigger at a patch's heart; never in the room (they would come up through its floor). Not in the
+    // stone ("non può esserci erba che cresce nella pietra né davanti la porta di ingresso", the same day: the rough base
+    // and the threshold were only seen, left out of the walls' feet, and the drawn stones bulge past their boxes):
+    // WallTuftFrom off every piece at the foot, and none in front of the door.
+    private const float WallTuftFrom = 0.3f, WallTuftReach = 0.95f, WallTuftShare = 0.62f, WallTuftHeight = 1f;
+    private const float DoorKeep = 3.5f, DoorKeepHalf = 1.6f; // (no tuft this far out in front of the door, this far to either side)
 
     /// <summary>How tall a tuft grows at the walls' feet at (x, z), against the meadow's height; 0 none.</summary>
     public float WallTuft(float x, float z)
     {
         float walls = FromWalls(x, z);
-        if (walls < 0.03f || walls > WallTuftReach + 0.3f) return 0f;
+        if (walls < WallTuftFrom || walls > WallTuftReach + 0.3f) return 0f;
         int seed = YardSeed;
         if (walls > WallTuftReach + 0.3f * (Trail.Noise2(x * 1.7f, z * 1.7f, seed + 43) * 2f - 1f)) return 0f;
         float patch = Trail.Noise2(x * 0.9f, z * 0.9f, seed + 41);
         if (patch < 1f - WallTuftShare) return 0f;
         var p = Local(new Vector3(x, 0f, z));
         if (p.X > _room.Min.X - 0.1f && p.X < _room.Max.X + 0.1f && p.Z > _room.Min.Z - 0.1f && p.Z < _room.Max.Z + 0.1f) return 0f;
+        if (p.Z < _doorLocal.Z && p.Z > _doorLocal.Z - DoorKeep && MathF.Abs(p.X - _doorLocal.X) < DoorKeepHalf) return 0f;
         return WallTuftHeight * (0.6f + 0.8f * Trail.Smooth(1f - WallTuftShare, 1f, patch));
     }
 

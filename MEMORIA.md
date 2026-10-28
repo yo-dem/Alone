@@ -1208,3 +1208,7 @@ non si ricava dal codice.
   a macchie su circa metà del perimetro, entro un metro dai muri, alti come il prato attorno; mai dentro la stanza. La prima prova
   ne mostrava pochissimi e minuscoli (la torre sta in una radura dove il prato è rado): ora crescono comunque. Visti da terra
   in uno screenshot, lungo la facciata con la porta. Da giudicare.
+  Poi: **"non può esserci erba che cresce nella pietra né davanti la porta di ingresso"** ("come potevi intuire anche da solo":
+  pensare da sé a dove una cosa non ha senso). Causa: basamento grezzo e soglia sono pezzi solo visivi e la misura dai muri non li
+  contava. Fatto: contati tutti i pezzi a terra, ciuffi a 30 cm dalla pietra, nessuno davanti alla porta (3,5 m, 1,6 m per lato).
+  Visto da terra in uno screenshot. Da giudicare.

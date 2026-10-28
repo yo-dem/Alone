@@ -135,16 +135,24 @@ static partial class Checks
             Console.WriteLine($"        piazzale da {least:0.0} a {most:0.0} m dai muri, la parte scura da {darkLeast:0.0} a {darkMost:0.0} m");
             Require(least > 1.2f && most < 9f && most - least > 2.5f && darkLeast > 1f && darkMost < 3.8f, $"seme {seed}: il piazzale non è come deve");
             Require(tower.YardWear(tower.Middle.X + 20f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 20f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 20 m");
-            // Tufts in patches where the walls meet the ground: by the walls only, never in the room.
+            // Tufts in patches where the walls meet the ground: by the walls only, never in the stone (the rough
+            // base and the threshold, only seen, count), in the room or in front of the door.
+            var atFoot = new List<Box>();
+            foreach (var piece in tower.Pieces) (piece with { Solid = true }).Colliders(atFoot);
+            atFoot.RemoveAll(b => b.Min.Y > tower.Middle.Y + 0.6f);
             int tufted = 0, byWalls = 0;
             for (float x = tower.Middle.X - 15f; x < tower.Middle.X + 15f; x += 0.1f)
             for (float z = tower.Middle.Z - 15f; z < tower.Middle.Z + 15f; z += 0.1f)
             {
                 float walls = tower.FromWalls(x, z), tuft = paths.WallTuft(x, z);
-                if (walls is > 0.05f and < 0.5f) byWalls++;
+                if (walls is > 0.3f and < 0.8f) byWalls++;
                 if (tuft <= 0f) continue;
                 tufted++;
-                Require(walls < 1.2f && !tower.Indoors(new Vector3(x, tower.Middle.Y, z)), $"seme {seed}: un ciuffo lontano dai muri o nella stanza a {x:0.0}, {z:0.0}");
+                Require(walls < 1.3f && !tower.Indoors(new Vector3(x, tower.Middle.Y, z)), $"seme {seed}: un ciuffo lontano dai muri o nella stanza a {x:0.0}, {z:0.0}");
+                Require(!atFoot.Any(b => new Vector2(MathF.Max(0f, MathF.Max(b.Min.X - x, x - b.Max.X)), MathF.Max(0f, MathF.Max(b.Min.Z - z, z - b.Max.Z))).Length() < 0.25f), $"seme {seed}: un ciuffo nella pietra a {x:0.0}, {z:0.0}");
+                var fromDoor = new Vector2(x - tower.DoorMiddle.X, z - tower.DoorMiddle.Z);
+                Require(!(Vector2.Dot(fromDoor, new(ahead.X, ahead.Z)) is > 0f and < 2.5f && MathF.Abs(Vector2.Dot(fromDoor, new(-ahead.Z, ahead.X))) < 1.4f),
+                    $"seme {seed}: un ciuffo davanti alla porta a {x:0.0}, {z:0.0}");
             }
             Require(tufted > byWalls / 5 && tufted < byWalls * 2, $"seme {seed}: {tufted} punti con ciuffi lungo i muri ({byWalls} vicini ai muri)");
             paths.Buildings = [];
