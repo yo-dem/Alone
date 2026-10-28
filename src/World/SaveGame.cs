@@ -35,10 +35,14 @@ public sealed class WorldSave
     public List<PlantedReedSave> PlantedReeds { get; set; } = new();
     public List<PickedFruitSave> PickedFruit { get; set; } = new();
     public List<DroppedSave> Dropped { get; set; } = new(); // (thrown out of the bag, lying about)
+    public List<StoreSave> Stores { get; set; } = new(); // (what is kept in the buildings' stores: the wardrobe)
 }
 
 /// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>
 public readonly record struct PlantedReedSave(float X, float Y, float Z, long At);
+
+/// <summary>What is in a store of a building (their numbers in the scene), place by place.</summary>
+public sealed record StoreSave(int Building, int Store, List<Slot> Slots);
 
 /// <summary>Something the player broke (by its exact position): it never comes back.</summary>
 public readonly record struct GatheredSave(float X, float Y, float Z);

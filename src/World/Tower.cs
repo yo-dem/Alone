@@ -39,6 +39,31 @@ public sealed class Tower : Building
         var across = new Vector3(-UpDoorX, 0f, 0f);
         AddDoor(upper.Select(p => Face(Shifted(p, across), 2)).ToList(), Face(Shifted(upperBlock, across), 2),
             FacePoint(new Vector3(-UpDoorHalf + 0.08f, FloorTop, 0.68f) + across, 2), FacePoint(new Vector3(0f, FloorTop + 1.3f, 0.68f) + across, 2));
+        WardrobeDoors();
+    }
+
+    // The wardrobe upstairs (Furnish), a store (28 October 2026: "l'armadio sopra deve potersi aprire e fornire nuovo spazio
+    // per inserire oggetti"): two doors of two boards each, hinged at its sides, swinging out into the room, an iron handle
+    // by the middle of each; the action key looking at it opens them and the store behind (Building.Store).
+    private const float WardrobeFront = -1.98f, WardrobeFrom = 1.3f, WardrobeTo = 2.7f;
+    private void WardrobeDoors()
+    {
+        float f = FloorTop, mid = (WardrobeFrom + WardrobeTo) / 2f, x0 = WardrobeFront, x1 = WardrobeFront + 0.03f;
+        var room = new Vector3(0f, f + 1f, mid); // (they open toward the middle of the room)
+        var doors = new List<int>();
+        foreach (var (from, to, hinge, handle, k) in (ReadOnlySpan<(float, float, float, float, int)>)[(WardrobeFrom + 0.05f, mid - 0.01f, WardrobeFrom + 0.05f, mid - 0.08f, 0), (mid + 0.01f, WardrobeTo - 0.05f, WardrobeTo - 0.05f, mid + 0.08f, 1)])
+        {
+            var leaf = new List<Piece>();
+            float split = from + (to - from) * (0.42f + 0.16f * Hash(k, 1, 691));
+            leaf.Add(Box(new(x0, f + 0.12f, from), new(x1, f + 1.85f, split - 0.004f), Grain with { Tint = 0.66f + 0.2f * Hash(k, 2, 692) }, solid: false));
+            leaf.Add(Box(new(x0, f + 0.12f, split + 0.004f), new(x1 - 0.004f, f + 1.85f, to), Grain with { Tint = 0.7f + 0.2f * Hash(k, 3, 693) }, solid: false));
+            foreach (float y in (ReadOnlySpan<float>)[0.35f, 1.55f])
+                leaf.Add(Box(new(x1, f + y, from + 0.03f), new(x1 + 0.02f, f + y + 0.08f + 0.02f * Hash(k, (int)(y * 10f), 694), to - 0.03f), Timber with { Tint = 0.6f }, solid: false));
+            leaf.Add(Box(new(x1, f + 0.95f, handle - 0.015f), new(x1 + 0.04f, f + 1.15f, handle + 0.015f), Iron, solid: false));
+            var block = Box(new(x0, f + 0.12f, from), new(x1, f + 1.85f, to), Grain);
+            doors.Add(AddDoor(leaf, block, new(x0 + 0.015f, f, hinge), new((x0 + x1) / 2f, f + 1f, (from + to) / 2f), room, prop: true));
+        }
+        AddStore(new(WardrobeFront, f + 1f, mid), [.. doors]);
     }
 
     // A point of the front face turned to another face (as Face turns a piece).
@@ -114,9 +139,9 @@ public sealed class Tower : Building
             x += w;
         }
         Inside(into);
-        Shelf(into);
+        Props(into, Shelf);
         Stair(into, rubble, Low);
-        Furnish(into);
+        Props(into, Furnish);
 
         // The body above, a hand narrower, round a room since 28 October 2026 (it was solid; the outer stair comes up to its back door):
         // walls UpWall thick, in front round a barred pointed window (dark behind until then), a ceiling of boards on
@@ -150,7 +175,7 @@ public sealed class Tower : Building
             float w = 0.22f + 0.12f * Hash(i, 5, 485), h = 0.26f + 0.12f * Hash(i, 6, 486);
             into.Add(Lean(new(0f, Top - 0.42f - h / 2f, z), new(upIn + 0.2f, h / 2f, w / 2f), 0.025f * (Hash(i, 7, 487) - 0.5f), Timber with { Tint = 0.65f + 0.25f * Hash(i, 10, 490) }, 0.05f * (Hash(i, 8, 488) - 0.5f)));
         }
-        Shelf(into, UpShelfX, FloorTop + ShelfTop, upBack);
+        Props(into, list => Shelf(list, UpShelfX, FloorTop + ShelfTop, upBack));
         // (The bars up to the arch; behind them the room now.)
         foreach (float x in (ReadOnlySpan<float>)[-0.25f, 0f, 0.25f])
             into.Add(Box(new(x - 0.025f, Sill, 0.3f), new(x + 0.025f, Spring + window.ArchTop(x) + 0.03f, 0.35f), Iron, solid: false));
@@ -401,7 +426,7 @@ public sealed class Tower : Building
             float x0 = LandingEnd + k * StairTread;
             into.Add(Box(new(x0, low, D), new(x0 + StairTread, FloorTop - (k + 1) * StairRise, D + StairOut), rubble, Rock(k, 480, 0.85f)));
         }
-        Handrail(into);
+        Props(into, Handrail);
     }
 
     // The handrail: posts and rails of rough wood along the stair's open edge, round the landing to the wall. Every
@@ -455,16 +480,18 @@ public sealed class Tower : Building
 
     // The rooms furnished (28 October 2026: "aggiungi un letto, dei mobili, un tappeto e dei quadri per arredare la stanza
     // sopra. Anche sotto inserisci un tavolo in legno e almeno 2 sedie"). Rough wood like the rest: boards and legs each
-    // their own size and shade, a little out of true. Below, by the right window: a table of three boards, a chair at each
+    // their own size and shade, a little out of true. Below, by the left window: a table of three boards, a chair at each
     // end, a stool. Above: a bed along the right wall (frame, linen mattress and pillow, a woollen blanket), a night table,
     // a chest at its foot, a wardrobe against the left wall, a rug in the middle, three pictures in frames.
     private static void Furnish(List<Piece> into)
     {
         // Below: the floor's boards are at 0.1.
-        Table(into, 1.65f, 3.3f, 0.42f, 0.66f, 0.1f, 600);
-        Chair(into, 1.65f, 2.3f, 1f, 0.1f, 610);
-        Chair(into, 1.65f, 4.3f, -1f, 0.1f, 620);
-        Stool(into, 0.85f, 3.15f, 0.1f, 630);
+        // (On the left, by its window: the lamp's shelf is on the right of the back wall. On the right at first, the user:
+        // "hai messo il tavolo nello stesso lato della lanterna. Le due cose non riempiono bene l'ambiente".)
+        Table(into, -1.65f, 3.3f, 0.42f, 0.66f, 0.1f, 600);
+        Chair(into, -1.65f, 2.3f, 1f, 0.1f, 610);
+        Chair(into, -1.65f, 4.3f, -1f, 0.1f, 620);
+        Stool(into, -0.85f, 3.15f, 0.1f, 630);
 
         // Above, in the frame of the upper room (x = ±2.6, z from 0.9 to 6.0).
         float f = FloorTop;
@@ -489,12 +516,8 @@ public sealed class Tower : Building
         Cabinet(into, 1.6f, 2.5f, 3.3f, 3.8f, f, 0.52f, 660);
         foreach (float x in (ReadOnlySpan<float>)[1.75f, 2.35f])
             into.Add(Box(new(x - 0.03f, f + 0.02f, 3.28f), new(x + 0.03f, f + 0.54f, 3.82f), Iron, solid: false));
-        // The wardrobe against the left wall: two doors with iron handles, a cornice on top.
-        Cabinet(into, -2.6f, -1.98f, 1.3f, 2.7f, f, 1.95f, 670);
-        into.Add(Box(new(-1.99f, f + 0.12f, 1.36f), new(-1.96f, f + 1.85f, 1.98f), Grain with { Tint = 0.7f }, solid: false));
-        into.Add(Box(new(-1.99f, f + 0.12f, 2.02f), new(-1.96f, f + 1.85f, 2.64f), Grain with { Tint = 0.78f }, solid: false));
-        foreach (float z in (ReadOnlySpan<float>)[1.93f, 2.07f])
-            into.Add(Box(new(-1.96f, f + 0.95f, z - 0.015f), new(-1.92f, f + 1.15f, z + 0.015f), Iron, solid: false));
+        // The wardrobe against the left wall, a cornice on top; its two doors, with iron handles, open (WardrobeDoors).
+        Cabinet(into, -2.6f, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
         into.Add(Box(new(-2.6f, f + 1.95f, 1.24f), new(-1.92f, f + 2.03f, 2.76f), Timber with { Tint = 0.6f }, solid: false));
         // The rug: a border of a darker weave round the field.
         const float rx0 = -1.15f, rx1 = 0.85f, rz0 = 2.3f, rz1 = 4.9f;
@@ -714,7 +737,7 @@ public sealed class Tower : Building
         for (int i = 0; i < Boards; i++)
         {
             float x1 = i == Boards - 1 ? half : x0 + 2f * half * (0.7f + 0.6f * Hash(i, 1, 382)) / share;
-            float top = spring + MathF.Min(arch.ArchTop(x0), arch.ArchTop(x1)) - 0.01f;
+            float top = spring + MathF.Max(arch.ArchTop(x0), arch.ArchTop(x1)) - 0.01f; // (up to the higher of its corners: the lower left a gap under the arch; the rest goes into the stone)
             into.Add(Box(new(x0 + 0.004f, floor + foot, Front + 0.02f * Hash(i, 2, 383)), new(x1 - 0.004f, top, Back), Grain with { Tint = 0.85f + 0.25f * Hash(i, 0, 381) }, solid: false));
             x0 = x1;
         }

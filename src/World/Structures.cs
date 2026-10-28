@@ -36,9 +36,10 @@ public enum PieceKind { Box, Drum, ArchWall, RoundWall, Ring, HalfRing, Tilted, 
 /// of blocks side by side, the joints between them opened.)</item>
 /// </list>
 /// <see cref="Side"/> covers its upright and curved faces, <see cref="Top"/> its level ones. A piece
-/// that is not <see cref="Solid"/> is only seen (ornament a hand's breadth deep).
+/// that is not <see cref="Solid"/> is only seen (ornament a hand's breadth deep). A <see cref="Prop"/> is a thing in a room
+/// (furniture, a shelf, a handrail), not the building: the camera passes it (WorldScene.CameraWalls).
 /// </summary>
-public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float R0, float R1, int Axis, Surface Side, Surface Top, bool Solid = true, float Wander = 1f)
+public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float R0, float R1, int Axis, Surface Side, Surface Top, bool Solid = true, float Wander = 1f, bool Prop = false)
 {
     /// <summary>How high over the springing an arch's opening is <paramref name="x"/> from its middle (round, or pointed: <see cref="R1"/> &gt; <see cref="R0"/>).</summary>
     public float ArchTop(float x)

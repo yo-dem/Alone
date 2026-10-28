@@ -1238,3 +1238,11 @@ non si ricava dal codice.
   quadri incorniciati; sotto tavolo di tre assi, due sedie e uno sgabello. Immagini nuove per lana, lino e tela dipinta. Stava giocando:
   niente avvii, solo le verifiche (compilate a parte); prestazioni non misurate (la torre vicina passa da circa 126 a 155 mila
   triangoli). Da vedere e giudicare.
+  Poi: **scendendo le scale il personaggio sembra volare**; **ancora glitch negli interni vicino agli oggetti girandosi**; **tavolo e lanterna
+  sullo stesso lato non riempiono bene la stanza**; **l'armadio sopra deve aprirsi e dare spazio per riporre armi, attrezzi e mele**. Fatto:
+  il corpo restava sul gradino di sopra finché il centro non era 20 cm oltre lo spigolo, e poi scendeva piano: ora scendendo una scala segue
+  la linea delle pedate, senza ritardo né strappi (misurato nelle verifiche: al massimo mezzo gradino sopra, in media sopra la pedata); la
+  telecamera non sente più mobili, mensole e passamano (si ferma solo ai muri); tavolo, sedie e sgabello sotto la finestra di sinistra;
+  armadio con due ante vere: E guardandolo lo apre insieme alla borsa, con una griglia ARMADIO di 10 posti accanto (si chiude con TAB, Esc o
+  E), contenuto salvato. Visti: tavolo a sinistra e lanterna a destra, pannello ARMADIO accanto alla borsa. Discesa vista solo nelle
+  verifiche; le ante aperte non ben viste (buio). Da giudicare.

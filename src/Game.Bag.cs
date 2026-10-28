@@ -27,6 +27,8 @@ public sealed partial class Game
     // A test view (ALONE_BAG=1): once the opening is over the bag opens with the apples put in the
     // hand's place, and the axe taken up and held over the sword by its box's corner.
     private static readonly bool TestBag = Environment.GetEnvironmentVariable("ALONE_BAG") == "1";
+    // A test view (ALONE_STORE=1): once the opening is over the first store about (the wardrobe) opens with the bag.
+    private static readonly bool TestStore = Environment.GetEnvironmentVariable("ALONE_STORE") == "1";
     private bool _testBagSet;
 
     // A test view (ALONE_APPLE=1): an apple in the hand once the opening is over.
@@ -44,6 +46,12 @@ public sealed partial class Game
         {
             _testAppleSet = true;
             _carried.Hold(Belongings.HandPlace);
+        }
+        if (TestStore && !_testBagSet && IntroOver && _scene.Buildings.FirstOrDefault(b => b.Stores.Count > 0) is { } keeper)
+        {
+            _testBagSet = true;
+            OpenStore(keeper, keeper.Stores[0]);
+            return;
         }
         if (!TestBag || _testBagSet || !IntroOver) return;
         _testBagSet = true;
@@ -86,10 +94,30 @@ public sealed partial class Game
         foreach (var mouse in _input.Mice) mouse.Position = new Vector2(_window.Size.X / 2f, _window.Size.Y / 2f);
     }
 
+    // The store opened beside the bag (the wardrobe upstairs, 28 October 2026): the action key looking at it opens its
+    // doors and the bag with its places beside the bag's, on the right (ARMADIO); shutting the bag shuts them.
+    private (Building Building, Building.Store Store)? _openStore;
+    private const int StoreColumns = 5;
+
+    private void OpenStore(Building building, Building.Store store)
+    {
+        if (_bagOpen || _menu.Open || !IntroOver || _vitals.Dead) return;
+        _openStore = (building, store);
+        building.OpenStore(store, true);
+        _carried.Things.Attach(store.Slots);
+        OpenBag();
+    }
+
     private void CloseBag()
     {
         if (!_bagOpen) return;
         _carried.Things.PutBack();
+        if (_openStore is { } open)
+        {
+            _carried.Things.Attach(null);
+            open.Building.OpenStore(open.Store, false);
+            _openStore = null;
+        }
         _bagOpen = false;
         _dirty = true;
         SetMouseCaptured(_windowFocused);
@@ -150,6 +178,7 @@ public sealed partial class Game
         int s = _hud.Scale;
         var (x, y, w, h) = BagPanel(fb.X, fb.Y, s);
         if (at.X >= x && at.X < x + w && at.Y >= y && at.Y < y + h) return true;
+        if (StorePanel(fb.X, fb.Y, s) is { } store && at.X >= store.X && at.X < store.X + store.W && at.Y >= store.Y && at.Y < store.Y + store.H) return true;
         var top = PlaceCorner(0, fb.X, fb.Y, s);
         var lantern = LanternCorner(fb.X, fb.Y, s);
         return at.X >= top.X && at.X < top.X + BarSlot(s) && at.Y >= top.Y && at.Y < lantern.Y + LanternBox(s);
@@ -160,7 +189,19 @@ public sealed partial class Game
     {
         int size = SlotSize(s);
         var first = PlaceCorner(Belongings.BeltSize, width, height, s);
-        var last = PlaceCorner(_carried.Things.Count - 1, width, height, s);
+        var last = PlaceCorner(_carried.Things.OwnCount - 1, width, height, s);
+        float pad = 8 * s;
+        return (first.X - pad, first.Y - pad - 12 * s, last.X + size - first.X + 2 * pad, last.Y + size - first.Y + 2 * pad + 12 * s);
+    }
+
+    // The open store's panel round its places, right of the bag's (none without a store).
+    private (float X, float Y, float W, float H)? StorePanel(int width, int height, int s)
+    {
+        var things = _carried.Things;
+        if (things.Count == things.OwnCount) return null;
+        int size = SlotSize(s);
+        var first = PlaceCorner(things.OwnCount, width, height, s);
+        var last = PlaceCorner(things.Count - 1, width, height, s);
         float pad = 8 * s;
         return (first.X - pad, first.Y - pad - 12 * s, last.X + size - first.X + 2 * pad, last.Y + size - first.Y + 2 * pad + 12 * s);
     }
@@ -200,6 +241,12 @@ public sealed partial class Game
         int i = place - Belongings.BeltSize, rows = Belongings.BagSize / BagColumns;
         float gridW = BagColumns * size + (BagColumns - 1) * gap, gridH = rows * size + (rows - 1) * gap;
         float x0 = (width - gridW) / 2f, y0 = (height - gridH) / 2f - 10 * s;
+        if (i >= Belongings.BagSize)
+        {
+            // (An open store's places: a grid of their own right of the bag's panel. Above it, it went off the screen.)
+            int k = i - Belongings.BagSize;
+            return new(x0 + gridW + 34 * s + k % StoreColumns * (size + gap), y0 + k / StoreColumns * (size + gap));
+        }
         return new(x0 + i % BagColumns * (size + gap), y0 + i / BagColumns * (size + gap));
     }
 
@@ -250,6 +297,11 @@ public sealed partial class Game
             var (x, y, w, h) = BagPanel(width, height, s);
             _hud.Rect(x, y, w, h, new Vector4(0.1f, 0.05f, 0.16f, 0.85f));
             _hud.Frame(x, y, w, h, s, new Vector4(1f, 0.55f, 0.85f, 0.6f));
+            if (StorePanel(width, height, s) is { } store)
+            {
+                _hud.Rect(store.X, store.Y, store.W, store.H, new Vector4(0.12f, 0.07f, 0.05f, 0.85f));
+                _hud.Frame(store.X, store.Y, store.W, store.H, s, new Vector4(1f, 0.75f, 0.5f, 0.6f));
+            }
         }
         for (int p = 0; p < shown; p++)
         {
@@ -289,6 +341,11 @@ public sealed partial class Game
         if (!_bagOpen) return;
         var first = PlaceCorner(Belongings.BeltSize, width, height, s);
         _hud.Text("BORSA", first.X, first.Y - 13 * s, s, white);
+        if (_carried.Things.Count > _carried.Things.OwnCount)
+        {
+            var store = PlaceCorner(_carried.Things.OwnCount, width, height, s);
+            _hud.Text("ARMADIO", store.X, store.Y - 13 * s, s, white);
+        }
     }
 
     // What the cursor has taken up, then the cursor over everything.

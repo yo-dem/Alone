@@ -32,12 +32,32 @@ public sealed class Belongings
     public const int BeltSize = 5, BagSize = 20, StackMost = 100, StartApples = 5; // (BeltSize 4 until the tools joined it, then 8 for an afternoon; StackMost 64, as Minecraft, until 25 October 2026)
     public const int ToolPlaces = 4, HandPlace = ToolPlaces;
     private readonly Slot[] _places = new Slot[BeltSize + BagSize]; // (the belt first, then the bag)
+    // (A store opened beside the bag, its places after the bag's: the wardrobe of the tower, 28 October 2026, "deve potersi
+    // aprire e fornire nuovo spazio per inserire oggetti, come le armi i tools o le mele". What is collected never goes there.)
+    private Slot[]? _store;
 
     public Belongings() => Reset();
 
-    /// <summary>A place: 0 to <see cref="BeltSize"/> − 1 the belt, then the bag.</summary>
-    public Slot this[int place] => _places[place];
-    public int Count => _places.Length;
+    /// <summary>A place: 0 to <see cref="BeltSize"/> − 1 the belt, then the bag, then the store opened beside it (<see cref="Attach"/>).</summary>
+    public Slot this[int place] => At(place);
+    public int Count => _places.Length + (_store?.Length ?? 0);
+    /// <summary>The belt's and the bag's places (the store's come after them).</summary>
+    public int OwnCount => _places.Length;
+    private ref Slot At(int place) => ref place < _places.Length ? ref _places[place] : ref _store![place - _places.Length];
+
+    /// <summary>A store's places opened beside the bag (a wardrobe), or none: what is taken up goes back first.</summary>
+    public void Attach(Slot[]? store)
+    {
+        PutBack();
+        _store = store;
+    }
+
+    /// <summary>A tool taken off the belt and the bag (it was found in a store at loading: a tool is one).</summary>
+    public void Remove(Item tool)
+    {
+        int at = Find(tool);
+        if (at >= 0) _places[at] = default;
+    }
     /// <summary>What a click has taken up in the open bag (it goes with the cursor), if anything.</summary>
     public Slot Lifted { get; private set; }
     private int _liftedFrom = -1;
@@ -110,22 +130,22 @@ public sealed class Belongings
     /// </summary>
     public void Click(int place)
     {
-        if (place < 0 || place >= _places.Length) return;
-        var here = _places[place];
+        if (place < 0 || place >= Count) return;
+        var here = At(place);
         if (Lifted.Empty)
         {
             if (here.Empty) return;
-            (Lifted, _liftedFrom, _places[place]) = (here, place, default);
+            (Lifted, _liftedFrom, At(place)) = (here, place, default);
             return;
         }
-        if (here.Empty) (_places[place], Lifted) = (Lifted, default);
+        if (here.Empty) (At(place), Lifted) = (Lifted, default);
         else if (here.Item == Lifted.Item && StackOf(here.Item) > 1)
         {
             int room = Math.Min(Lifted.Count, StackOf(here.Item) - here.Count);
-            _places[place] = here with { Count = here.Count + room };
+            At(place) = here with { Count = here.Count + room };
             Lifted = Lifted.Count > room ? Lifted with { Count = Lifted.Count - room } : default;
         }
-        else (_places[place], Lifted) = (Lifted, here);
+        else (At(place), Lifted) = (Lifted, here);
         if (Lifted.Empty) _liftedFrom = -1;
     }
 
@@ -148,11 +168,11 @@ public sealed class Belongings
     /// </summary>
     public void LiftHalf(int place)
     {
-        if (place < 0 || place >= _places.Length || !Lifted.Empty || _places[place].Empty) return;
-        var here = _places[place];
+        if (place < 0 || place >= Count || !Lifted.Empty || At(place).Empty) return;
+        var here = At(place);
         int half = (here.Count + 1) / 2;
         (Lifted, _liftedFrom) = (here with { Count = half }, place);
-        _places[place] = here.Count > half ? here with { Count = here.Count - half } : default;
+        At(place) = here.Count > half ? here with { Count = here.Count - half } : default;
     }
 
     /// <summary>
@@ -161,10 +181,10 @@ public sealed class Belongings
     /// </summary>
     public void PutOne(int place)
     {
-        if (place < 0 || place >= _places.Length || Lifted.Empty) return;
-        var here = _places[place];
+        if (place < 0 || place >= Count || Lifted.Empty) return;
+        var here = At(place);
         if (!here.Empty && (here.Item != Lifted.Item || here.Count >= StackOf(here.Item))) return;
-        _places[place] = new(Lifted.Item, (here.Empty ? 0 : here.Count) + 1);
+        At(place) = new(Lifted.Item, (here.Empty ? 0 : here.Count) + 1);
         Lifted = Lifted.Count > 1 ? Lifted with { Count = Lifted.Count - 1 } : default;
         if (Lifted.Empty) _liftedFrom = -1;
     }
@@ -188,8 +208,8 @@ public sealed class Belongings
         if (Lifted.Empty) return;
         var (lifted, from) = (Lifted, _liftedFrom);
         (Lifted, _liftedFrom) = (default, -1);
-        if (from >= 0 && (_places[from].Empty || _places[from].Item == lifted.Item && _places[from].Count + lifted.Count <= StackOf(lifted.Item)))
-            _places[from] = lifted with { Count = (_places[from].Empty ? 0 : _places[from].Count) + lifted.Count };
+        if (from >= 0 && from < Count && (At(from).Empty || At(from).Item == lifted.Item && At(from).Count + lifted.Count <= StackOf(lifted.Item)))
+            At(from) = lifted with { Count = (At(from).Empty ? 0 : At(from).Count) + lifted.Count };
         else Add(lifted.Item, lifted.Count);
     }
 

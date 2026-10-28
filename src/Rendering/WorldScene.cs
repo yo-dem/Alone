@@ -95,6 +95,9 @@ public sealed partial class WorldScene : IDisposable
     public Walkers Walkers { get; private set; } = null!;
     public AncientWorld Antiquities { get; private set; } = null!;
     public Structures Architecture { get; } = new();
+    /// <summary>What the camera stops at: the architecture without its props (furniture, shelves, handrails) and without doors swung open; and the ground it rises over (28 October 2026: near the furniture, turning, the camera jumped over the head).</summary>
+    public Structures CameraWalls { get; } = new();
+    public Ground CameraGround { get; private set; } = null!;
     /// <summary>"La Torre", the ruined tower near the start (none if no place near it will do).</summary>
     public Tower? Tower { get; private set; }
     /// <summary>"La Casa", beside the tower (none without a tower, or a place by it).</summary>
@@ -194,6 +197,7 @@ public sealed partial class WorldScene : IDisposable
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
+        CameraWalls.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
         Terrain = new TerrainRenderer(_gl, TerrainField);
         Grass = new GrassRenderer(_gl, TerrainField);
@@ -234,6 +238,7 @@ public sealed partial class WorldScene : IDisposable
         foreach (var d in _drawn) d.PlaceDoor();
         BuildArchitecture();
         Ground = new Ground(TerrainField, Blocks, Architecture);
+        CameraGround = new Ground(TerrainField, Blocks, CameraWalls);
         Creatures = new Creatures(TerrainField);
         Chickens = new Chickens(TerrainField, Ground);
         Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn };
@@ -273,10 +278,13 @@ public sealed partial class WorldScene : IDisposable
     private void BuildArchitecture()
     {
         Architecture.Clear();
+        CameraWalls.Clear();
         foreach (var b in Buildings)
         {
             Architecture.Add(b.Pieces);
             Architecture.Add(b.Doors.Select(d => d.Stop));
+            CameraWalls.Add(b.Pieces.Where(p => !p.Prop));
+            CameraWalls.Add(b.Doors.Where(d => !d.Wide && !d.Prop).Select(d => d.Stop));
         }
     }
 

@@ -70,20 +70,38 @@ public abstract class Building
         public Piece Stop => Wide ? OpenBlock : Block;
         private bool _wasWide; // (as the last Update left it)
 
-        public Doorway(IReadOnlyList<Piece> pieces, Piece block, Vector3 hinge, Vector3 middle)
+        /// <summary>A door that is part of a piece of furniture (a wardrobe's): the action key does not open it alone, nor does the camera stop at it.</summary>
+        public bool Prop { get; }
+        private readonly float _angle; // (how far, and which way, it swings open)
+
+        /// <param name="toward">Which way it opens: toward this point (none: by a positive turn, in to the rooms of the doorways).</param>
+        public Doorway(IReadOnlyList<Piece> pieces, Piece block, Vector3 hinge, Vector3 middle, Vector3? toward = null, bool prop = false)
         {
-            (Pieces, Block, Hinge, Middle) = (pieces, block, hinge, middle);
-            // (The shut door's box turned wide open on its hinges, as a box round it: at OpenAngle it is nearly square to the wall.)
-            var openTurn = Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle) * Matrix4x4.CreateTranslation(Hinge);
+            (Pieces, Block, Hinge, Middle, Prop) = (pieces, block, hinge, middle, prop);
+            _angle = OpenAngle;
+            OpenBlock = Swung(_angle);
+            if (toward is { } to && Vector3.DistanceSquared(Mid(Swung(-_angle)), to) < Vector3.DistanceSquared(Mid(OpenBlock), to))
+                (_angle, OpenBlock) = (-OpenAngle, Swung(-OpenAngle));
+        }
+
+        private static Vector3 Mid(Piece box) => (box.A + box.B) / 2f;
+
+        // The shut door's box turned open on its hinges by `angle`, as a box round it (at OpenAngle nearly square to the wall).
+        private Piece Swung(float angle)
+        {
+            var openTurn = Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateTranslation(Hinge);
             Vector3 low = new(float.MaxValue), high = new(float.MinValue);
             for (int c = 0; c < 8; c++)
             {
-                var corner = Vector3.Transform(new Vector3((c & 1) == 0 ? block.A.X : block.B.X, (c & 2) == 0 ? block.A.Y : block.B.Y,
-                    (c & 4) == 0 ? block.A.Z : block.B.Z), openTurn);
+                var corner = Vector3.Transform(new Vector3((c & 1) == 0 ? Block.A.X : Block.B.X, (c & 2) == 0 ? Block.A.Y : Block.B.Y,
+                    (c & 4) == 0 ? Block.A.Z : Block.B.Z), openTurn);
                 (low, high) = (Vector3.Min(low, corner), Vector3.Max(high, corner));
             }
-            OpenBlock = block with { A = low, B = high };
+            return Block with { A = low, B = high };
         }
+
+        /// <summary>The door set to open or to shut (a wardrobe's, with the store behind it).</summary>
+        public void Set(bool open) => Open = open;
 
         /// <summary>The door turned on its hinges as far as it has swung (in to the room).</summary>
         public Matrix4x4 Turn
@@ -93,7 +111,7 @@ public abstract class Building
                 float t = Swing * Swing * (3f - 2f * Swing);
                 // (Mirrored, the boards of the front's door lie toward −x of the hinge, those of a door in the back
                 // wall toward +x: a turn this way takes either inward.)
-                return Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle * t) * Matrix4x4.CreateTranslation(Hinge);
+                return Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(_angle * t) * Matrix4x4.CreateTranslation(Hinge);
             }
         }
 
@@ -104,7 +122,7 @@ public abstract class Building
         /// <summary>How far along the view its middle is, if one stands within <see cref="Reach"/> of it and the view passes near its middle.</summary>
         public float? Aimed(Vector3 feet, Vector3 eye, Vector3 look)
         {
-            if (new Vector2(feet.X - Middle.X, feet.Z - Middle.Z).Length() > Reach || MathF.Abs(Middle.Y - eye.Y) > LampRise) return null;
+            if (Prop || new Vector2(feet.X - Middle.X, feet.Z - Middle.Z).Length() > Reach || MathF.Abs(Middle.Y - eye.Y) > LampRise) return null;
             float along = Vector3.Dot(Middle - eye, look);
             return along <= 0f || Vector3.Distance(eye + look * along, Middle) > AimSlack ? null : along;
         }
@@ -151,9 +169,48 @@ public abstract class Building
         _footprint = new Lazy<Footprint>(MakeFootprint);
     }
 
-    /// <summary>Another door, in the building's frame: its pieces, what stands for it shut, the hinge's foot, its middle.</summary>
-    protected void AddDoor(List<Piece> door, Piece block, Vector3 hinge, Vector3 middle) =>
-        _doors.Add(new Doorway(door.Select(InWorld).ToArray(), InWorld(block), Point(hinge), Point(middle)));
+    /// <summary>Another door, in the building's frame: its pieces, what stands for it shut, the hinge's foot, its middle (opening toward <paramref name="toward"/>; a <paramref name="prop"/>'s, a wardrobe's). Its number among the doors.</summary>
+    protected int AddDoor(List<Piece> door, Piece block, Vector3 hinge, Vector3 middle, Vector3? toward = null, bool prop = false)
+    {
+        _doors.Add(new Doorway(door.Select(InWorld).ToArray(), InWorld(block), Point(hinge), Point(middle), toward is { } to ? Point(to) : null, prop));
+        return _doors.Count - 1;
+    }
+
+    // Stores (28 October 2026: the wardrobe upstairs "deve potersi aprire e fornire nuovo spazio per inserire oggetti, come
+    // le armi i tools o le mele"): places for things behind doors of their own; the action key, looking at one from near
+    // by, opens its doors and the bag beside it (the game's), and shutting the bag shuts them. What is in a store is saved
+    // (WorldSave.Stores); a new game finds them empty.
+    public const int StoreSize = 10;
+    public sealed class Store(Vector3 middle, int[] doors)
+    {
+        /// <summary>Its front's middle, in the world.</summary>
+        public Vector3 Middle { get; } = middle;
+        /// <summary>The doors in front of it (their numbers among the building's).</summary>
+        public IReadOnlyList<int> DoorIndices { get; } = doors;
+        public Slot[] Slots { get; } = new Slot[StoreSize];
+    }
+    private readonly List<Store> _stores = new();
+    public IReadOnlyList<Store> Stores => _stores;
+    /// <summary>A store whose front's middle is <paramref name="middle"/> (in the building's frame), behind these doors.</summary>
+    protected void AddStore(Vector3 middle, params int[] doors) => _stores.Add(new Store(Point(middle), doors));
+
+    /// <summary>The store looked at from near by (within <see cref="Reach"/>, the view within <see cref="LampAimSlack"/> + 0.3 of its front), if any.</summary>
+    public Store? AimedStore(Vector3 feet, Vector3 eye, Vector3 look)
+    {
+        foreach (var s in _stores)
+        {
+            if (new Vector2(feet.X - s.Middle.X, feet.Z - s.Middle.Z).Length() > Reach || MathF.Abs(s.Middle.Y - eye.Y) > LampRise) continue;
+            float along = Vector3.Dot(s.Middle - eye, look);
+            if (along > 0f && Vector3.Distance(eye + look * along, s.Middle) <= LampAimSlack + 0.3f) return s;
+        }
+        return null;
+    }
+
+    /// <summary>A store's doors opened or shut.</summary>
+    public void OpenStore(Store store, bool open)
+    {
+        foreach (int d in store.DoorIndices) _doors[d].Set(open);
+    }
 
     /// <summary>The doors shut again and the lamps lit, as at a new game.</summary>
     public void Reset()
@@ -451,6 +508,14 @@ public abstract class Building
         PieceKind.Ridge => p with { Axis = Piece.WayOf(Vector3.TransformNormal(Piece.Way(p.Axis), Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f))) },
         _ => p,
     };
+
+    /// <summary>What <paramref name="make"/> adds to <paramref name="into"/>, as props (things in a room the camera passes: <see cref="Piece.Prop"/>).</summary>
+    protected static void Props(List<Piece> into, Action<List<Piece>> make)
+    {
+        int from = into.Count;
+        make(into);
+        for (int i = from; i < into.Count; i++) into[i] = into[i] with { Prop = true };
+    }
 
     /// <summary>A piece moved by <paramref name="by"/> (a box's two corners; every other kind's <see cref="Piece.A"/>, its B being sizes).</summary>
     protected static Piece Shifted(Piece p, Vector3 by) => p.Kind == PieceKind.Box ? p with { A = p.A + by, B = p.B + by } : p with { A = p.A + by };

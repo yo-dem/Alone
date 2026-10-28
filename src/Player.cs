@@ -158,7 +158,7 @@ public sealed class Player
     private Vector3 _hopDirection;
     private float _dropHeight, _dropTime, _dropDuration, _dropLandingTime; // (duration 0: not hopping down)
 
-    public Vector3 VisualPosition => Position + new Vector3(0, _stepOffset + _stepLift + DropOffset, 0);
+    public Vector3 VisualPosition => Position + new Vector3(0, float.Lerp(_stepOffset, _stairY - Position.Y, _stairBlend) + _stepLift + DropOffset, 0);
 
     // How far above the feet the hop down still shows the cat.
     private float DropOffset
@@ -279,6 +279,75 @@ public sealed class Player
         TrackGround(dt);
         float lift = !HopsSteps && OnGround && !Flying && !Swimming ? StepRamp(ground) : 0f;
         _stepLift = lift > _stepLift ? MathF.Min(lift, _stepLift + StepRampRise * dt) : lift + (_stepLift - lift) * MathF.Exp(-StepRampFall * dt);
+        // (Down a stair the body is shown on its line, StairDown: blended in and out over 1 / StairBlendRate s.)
+        _stairBlend = Math.Clamp(_stairBlend + (StairDown(ground) ? dt : -dt) * StairBlendRate, 0f, 1f);
+        if (MathF.Abs(_stairY - Position.Y) > 2f * StepHeight) _stairBlend = 0f; // (carried far from it: a fall, the start again)
+    }
+
+    // Down a stair (28 October 2026: "quando il personaggio scende dalle scale sembra quasi che voli"). The feet keep to a
+    // step until the middle is BodyRadius past its edge (the ground is felt over a disc), and each step down was eased
+    // at StepSmoothRate: running down twenty steps the body hung over the steps, some 0.2 m on the whole. On a stair (an
+    // edge down within StairLook ahead and another past it, or a step behind) the body is now shown on the line through
+    // the middles of the treads, found at the middle of the feet: half a step over the tread at the edge behind, on it at
+    // its middle, half a step under at the edge ahead, where the next tread takes over; the camera goes with it.
+    private const float StairLook = 0.9f, StairProbe = 0.02f, StairBlendRate = 8f;
+    private float _stairY, _stairBlend; // (where on the line the body is shown, and how much of it shows)
+
+    private bool StairDown(Ground surface)
+    {
+        if (!OnGround || Flying || Swimming || HopsSteps) return false; // (hopping, the steps down have their own leap)
+        var way = new Vector2(Velocity.X, Velocity.Z);
+        if (way.LengthSquared() < 0.25f) return false;
+        way = Vector2.Normalize(way);
+        // (Over the slope of the land: going down a hill is no stair.)
+        float land = surface.Land(Position.X, Position.Z);
+        float Top(float along, float over)
+        {
+            float x = Position.X + way.X * along, z = Position.Z + way.Y * along;
+            return surface.Height(x, z, over + 0.1f, 0f) - (surface.Land(x, z) - land);
+        }
+        float tread = Top(0f, Position.Y);
+        // The first edge down ahead, and the next past it (the tread's length); or a step up behind.
+        float edge = -1f, next = -1f, drop = 0f;
+        for (float along = StairProbe; along <= StairLook; along += StairProbe)
+        {
+            float below = Top(along, tread);
+            if (edge < 0f)
+            {
+                if (tread - below > 0.1f && tread - below <= StepHeight) (edge, drop) = (along, tread - below);
+                else if (MathF.Abs(below - tread) > 0.1f) return false; // (a step up, or a drop too deep: no stair)
+            }
+            else if (tread - drop - Top(along, tread - drop) > 0.1f) { next = along; break; }
+        }
+        if (edge < 0f) return false;
+        // (Each edge found to a millimetre or so between its sample and the one before: found to the sample, the body went
+        // down in uneven jerks of a few centimetres.)
+        float Refine(float clear, float over, float level)
+        {
+            for (int k = 0; k < 5; k++)
+            {
+                float middle = (clear + over) / 2f;
+                if (level - Top(middle, level) > 0.1f) over = middle; else clear = middle;
+            }
+            return over;
+        }
+        edge = Refine(MathF.Max(0f, edge - StairProbe), edge, tread);
+        if (next > 0f) next = Refine(MathF.Max(edge, next - StairProbe), next, tread - drop);
+        float length = next > 0f ? next - edge : -1f;
+        bool above = false;
+        if (length > 0f)
+            for (float back = StairProbe; back <= length - edge + 0.12f && !above; back += StairProbe)
+                above = Top(-back, tread + drop) - tread > 0.1f;
+        if (length < 0f)
+        {
+            // (The last step: its tread's length from the step behind, if there is one; else no stair, a single drop.)
+            for (float back = StairProbe; back <= StairLook; back += StairProbe)
+                if (Top(-back, tread + drop) - tread > 0.1f) { length = edge + back; above = true; break; }
+            if (length < 0f) return false;
+        }
+        float share = Math.Clamp(edge / MathF.Max(length, 0.05f), 0f, above ? 1f : 0.5f);
+        _stairY = tread + drop * (share - 0.5f);
+        return true;
     }
 
     /// <summary>How far up the step ahead (in the way of the run) the body is seen already; 0 with none near.</summary>

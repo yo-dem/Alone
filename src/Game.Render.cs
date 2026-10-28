@@ -444,14 +444,14 @@ public sealed partial class Game
             float along = length * i / samples;
             Vector3 point = target + way * along;
             // Low ground in the way (a step, a bank) lifts the camera over it; only a wall stops it.
-            float clear = _ground.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
+            float clear = _scene.CameraGround.Height(point.X, point.Z, point.Y + 0.1f, 0f) + 0.25f;
             if (clear - point.Y > CameraLift) break;
             // The camera must not feel the steps of the ground: it keeps over the smooth surface the
             // tiles are cut from (GroundSmoothClear above it clears their half-metre steps, and the
             // thick of the grass), which has no edges to jump at; the stepped ground itself counts
             // only where it still stands higher (a steep bank, blocks).
             point.Y = MathF.Max(point.Y, MathF.Max(clear, _terrainField.SmoothHeight(point.X, point.Z) + GroundSmoothClear));
-            if (_ground.Blocked(point - probe, point + probe)) break;
+            if (_scene.CameraGround.Blocked(point - probe, point + probe)) break;
             (last, reached) = (point, along);
         }
         return reached;

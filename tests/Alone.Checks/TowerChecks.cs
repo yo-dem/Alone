@@ -104,7 +104,7 @@ static partial class Checks
             Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
             // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
-            Require(tower.Doors.Count == 2, $"seme {seed}: {tower.Doors.Count} porte invece di due");
+            Require(tower.Doors.Count(d => !d.Prop) == 2, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di due");
             var upstairs = Frame(Tower.UpDoorX, 4.0f);
             Climb(upstairs);
             Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
@@ -115,6 +115,71 @@ static partial class Checks
             Require(new Vector2(upstairs.X - climber.X, upstairs.Z - climber.Z).Length() < 0.1f, $"seme {seed}: dalla porta di sopra aperta non si entra");
             Near(climber.Y, tower.Middle.Y + Tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al secondo piano");
             Require(tower.Indoors(climber), $"seme {seed}: il secondo piano non è al coperto");
+            // Running down the stair the body keeps to it (28 October 2026: "quando il personaggio scende dalle scale sembra
+            // quasi che voli"): over the tread under the middle of the feet never more than half a step and a little, about
+            // on it on the whole; and it comes down smoothly, never rising again, never jerking.
+            {
+                var runner = new Player { Position = landing with { Y = tower.Middle.Y + Tower.FloorTop } };
+                var down = Frame(Tower.StairFoot, onStair) - Frame(Tower.LandingEnd, onStair);
+                runner.Yaw = MathF.Atan2(down.Z, down.X);
+                runner.Pitch = 0f;
+                float highest = float.MinValue, sum = 0f, lastY = float.NaN, lastFall = float.NaN, rise = 0f, jerk = 0f;
+                int frames = 0;
+                for (int i = 0; i < 240 && Vector3.Dot(runner.Position - Frame(Tower.StairFoot - 0.6f, onStair), down) < 0f; i++)
+                {
+                    runner.Update(ground, 1f / 60f, new Vector2(0f, 1f), false, false, false);
+                    if (Vector3.Dot(runner.Position - Frame(Tower.LandingEnd + 0.6f, onStair), down) <= 0f) continue;
+                    float y = runner.VisualPosition.Y, under = ground.Height(runner.Position.X, runner.Position.Z, runner.Position.Y + 0.1f, 0f);
+                    (highest, sum, frames) = (MathF.Max(highest, y - under), sum + (y - under), frames + 1);
+                    if (!float.IsNaN(lastY))
+                    {
+                        float fall = lastY - y;
+                        rise = MathF.Max(rise, -fall);
+                        if (!float.IsNaN(lastFall)) jerk = MathF.Max(jerk, MathF.Abs(fall - lastFall));
+                        lastFall = fall;
+                    }
+                    lastY = y;
+                }
+                Require(frames > 20, $"seme {seed}: scendendo la scala non si arriva in fondo ({runner.Position.Y - tower.Middle.Y:0.00} m)");
+                Console.WriteLine($"        scendendo la scala il corpo sta sul gradino al massimo {highest:0.00} m sopra, in media {sum / frames:0.00} m; risale {rise:0.000} m, strappi di {jerk:0.000} m a fotogramma");
+                Require(highest < 0.19f && MathF.Abs(sum / frames) < 0.06f, $"seme {seed}: scendendo la scala il corpo vola ({highest:0.00} m al massimo, {sum / frames:0.00} in media)");
+                Require(rise < 0.005f && jerk < 0.02f, $"seme {seed}: scendendo la scala il corpo sale o dà strappi ({rise:0.000}, {jerk:0.000} m)");
+            }
+            // The wardrobe upstairs is a store: the action key looking at it from near by opens its two doors, swinging
+            // out into the room; things put in it stay there with the bag shut (28 October 2026).
+            Require(tower.Stores.Count == 1 && tower.Doors.Count == 4, $"seme {seed}: l'armadio non ha ante o posti ({tower.Stores.Count} posti, {tower.Doors.Count} porte)");
+            {
+                var store = tower.Stores[0];
+                var facing = store.Middle with { Y = tower.Middle.Y + Tower.FloorTop } + Vector3.Normalize(tower.Middle - store.Middle with { Y = tower.Middle.Y }) * 1.3f;
+                Require(tower.AimedStore(facing, Eye(facing), Vector3.Normalize(store.Middle - Eye(facing))) == store, $"seme {seed}: l'armadio non si apre guardandolo");
+                Require(tower.AimedStore(facing, Eye(facing), -Vector3.Normalize(store.Middle - Eye(facing))) is null, $"seme {seed}: l'armadio si apre senza guardarlo");
+                Require(!tower.Toggle(facing, Eye(facing), Vector3.Normalize(store.Middle - Eye(facing))) || !store.DoorIndices.Any(d => tower.Doors[d].Open), $"seme {seed}: le ante dell'armadio si aprono da sole come porte");
+                tower.OpenStore(store, true);
+                for (int i = 0; i < 40; i++) tower.Update(0.02f, out _);
+                foreach (int d in store.DoorIndices)
+                {
+                    var swung = (tower.Doors[d].OpenBlock.A + tower.Doors[d].OpenBlock.B) / 2f;
+                    // (In front of the wardrobe: out of its front, the frame's +x there.)
+                    var front = Vector3.Normalize(tower.InWorldAt(Vector3.UnitX) - tower.InWorldAt(Vector3.Zero));
+                    Require(tower.Doors[d].Wide && Vector3.Dot(swung - store.Middle, front) > 0.2f,
+                        $"seme {seed}: un'anta dell'armadio non si apre verso la stanza");
+                }
+                tower.OpenStore(store, false);
+                for (int i = 0; i < 40; i++) tower.Update(0.02f, out _);
+                Require(store.DoorIndices.All(d => tower.Doors[d].Shut), $"seme {seed}: le ante dell'armadio non si richiudono");
+                var things = new Belongings();
+                things.Attach(store.Slots);
+                Require(things.Count == things.OwnCount + Building.StoreSize, $"seme {seed}: la borsa non mostra i posti dell'armadio");
+                int apples = things.Find(Item.Apple), sword = things.Find(Item.Sword);
+                things.Click(apples); things.Click(things.OwnCount);
+                things.Click(sword); things.Click(things.OwnCount + 1);
+                things.Attach(null);
+                Require(things.Count == things.OwnCount && things.Total(Item.Apple) == 0 && things.Find(Item.Sword) < 0
+                    && store.Slots[0] == new Slot(Item.Apple, Belongings.StartApples) && store.Slots[1] == new Slot(Item.Sword, 1), $"seme {seed}: mele e spada non restano nell'armadio");
+                things.Add(Item.Apple, 2);
+                Require(store.Slots[0].Count == Belongings.StartApples, $"seme {seed}: le mele raccolte finiscono nell'armadio");
+                Array.Clear(store.Slots);
+            }
             // The side windows are open to the room, toward the front; the walls whole round them.
             foreach (float sx in (ReadOnlySpan<float>)[-1f, 1f])
             {

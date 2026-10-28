@@ -51,6 +51,18 @@ public sealed partial class Game
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _fruits.Load(world.PickedFruit);
         _dropped.Load(world.Dropped);
+        // (What was kept in the stores; a tool kept there is one: not also on the belt or in the bag, where loading put any missing.)
+        foreach (var kept in world.Stores)
+            if (kept.Building >= 0 && kept.Building < _scene.Buildings.Count && kept.Store >= 0 && kept.Store < _scene.Buildings[kept.Building].Stores.Count)
+            {
+                var slots = _scene.Buildings[kept.Building].Stores[kept.Store].Slots;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    var slot = i < kept.Slots.Count && !kept.Slots[i].Empty && Enum.IsDefined(kept.Slots[i].Item) ? kept.Slots[i] : default;
+                    slots[i] = slot;
+                    if (Carried.ToolOf(slot.Item) is not null) _carried.Things.Remove(slot.Item);
+                }
+            }
     }
 
     /// <summary>Writes the health and the world's changes to the save file.</summary>
@@ -75,6 +87,7 @@ public sealed partial class Game
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             PickedFruit = _fruits.Save(),
             Dropped = _dropped.Save(),
+            Stores = _scene.Buildings.SelectMany((b, i) => b.Stores.Select((s, k) => new StoreSave(i, k, [.. s.Slots]))).ToList(),
         };
 
     private const float PickaxeRestLift = -0.35f, PickaxeLift = -0.15f; // (moving too, a little: its point almost brushed the ground) // (radians, up: the arm with the pickaxe, standing still)
