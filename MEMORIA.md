@@ -1194,3 +1194,7 @@ non si ricava dal codice.
   chiara/giallina, irregolare, come un sentiero, senza erba**. Fatto: piazzale col colore del sentiero a circa 9 m dalla torre
   (7-11 m a macchie, bordo sfrangiato), che sfuma nel prato in 2 m; niente erba, alberi né sassi; erba bassa al bordo che cresce.
   Visto dall'alto in uno screenshot. Da giudicare.
+  Giudizio: **"la parte chiara potrebbe anche andare bene, ma dovrebbe essere più irregolare. Alcuni punti vicino alla costruzione
+  altri un po' più lontana"** e **una seconda scia più interna e più scura, irregolare, che sfuma nella prima**. Fatto (numeri
+  miei): bordo a lobi da circa 5 a 12,5 m dal centro della torre; dentro una terra più bruna e scura, a lobi suoi (circa 3-9 m),
+  sempre almeno un metro dentro la chiara, che sfuma in 3 m. Visto dall'alto in uno screenshot. Da giudicare.

@@ -493,7 +493,7 @@ public static class TerrainShaders
         uniform vec2 uTrailSize;     // and how much it covers (metres)
         // The path's ground: one pale yellow everywhere, greenish here and there in broad patches (darker by
         // 15% since 24 October 2026: at noon it was blinding; it was 0.60, 0.52, 0.34 and 0.50, 0.53, 0.33).
-        const vec3 TrailYellow = vec3(0.51, 0.44, 0.29), TrailGreen = vec3(0.43, 0.45, 0.28);
+        const vec3 TrailYellow = vec3(0.51, 0.44, 0.29), TrailGreen = vec3(0.43, 0.45, 0.28), TrailDark = vec3(0.62, 0.55, 0.48);
 
         out vec4 FragColor;
 
@@ -582,13 +582,16 @@ public static class TerrainShaders
             vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
-                float worn = texture(uTrail, trailUv).r;
+                vec2 trail = texture(uTrail, trailUv).rg;
+                float worn = trail.r;
                 // Far away it fades a little into the land, but stays in sight.
                 float far = mix(1.0, 0.55, smoothstep(30.0, 150.0, dist));
                 if (worn > 0.0)
                 {
                     float onPath = smoothstep(0.0, 1.0, worn);
                     vec3 ground = mix(TrailYellow, TrailGreen, smoothstep(0.55, 0.7, noise2(xz * 0.03, 16.0)));
+                    // Nearer a building, a darker, browner earth fading out into the pale yard (TrailMap's green).
+                    ground = mix(ground, ground * TrailDark, smoothstep(0.0, 1.0, trail.g));
                     albedo = mix(albedo, ground * (0.9 + 0.2 * mid), onPath * far);
                     // The hay fibres in two layers (the second turned and larger), far stronger than
                     // on the land, kept farther: dark streaks and light ones.

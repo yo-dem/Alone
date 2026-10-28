@@ -114,16 +114,22 @@ static partial class Checks
             }
             // Round it a yard of bare, pale ground, its edge wandering (28 October 2026), the meadow beyond.
             paths.Buildings = [tower];
-            float least = float.MaxValue, most = 0f;
+            // Its edge near the building in some places, farther in others; a darker yard within, its own edge
+            // wandering too, always inside the pale one.
+            float least = float.MaxValue, most = 0f, darkLeast = float.MaxValue, darkMost = 0f;
             for (int k = 0; k < 64; k++)
             {
                 var way = new Vector2(MathF.Cos(k * MathF.Tau / 64f), MathF.Sin(k * MathF.Tau / 64f));
-                float r = 0f;
-                while (r < 20f && paths.Bare(tower.Middle.X + way.X * r, tower.Middle.Z + way.Y * r) > 0.5f) r += 0.1f;
+                float r = 0f, d = 0f;
+                while (r < 25f && paths.Bare(tower.Middle.X + way.X * r, tower.Middle.Z + way.Y * r) > 0.5f) r += 0.1f;
+                while (d < 25f && paths.Dark(tower.Middle.X + way.X * d, tower.Middle.Z + way.Y * d) > 0.5f) d += 0.1f;
+                Require(d < r - 1f, $"seme {seed}: la parte scura arriva al bordo del piazzale ({d:0.0} e {r:0.0} m)");
                 (least, most) = (MathF.Min(least, r), MathF.Max(most, r));
+                (darkLeast, darkMost) = (MathF.Min(darkLeast, d), MathF.Max(darkMost, d));
             }
-            Require(least > 6f && most < 12.5f && most - least > 1.5f, $"seme {seed}: il piazzale attorno alla torre va da {least:0.0} a {most:0.0} m");
-            Require(tower.YardWear(tower.Middle.X + 16f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 16f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 16 m");
+            Console.WriteLine($"        piazzale attorno alla torre da {least:0.0} a {most:0.0} m, la parte scura da {darkLeast:0.0} a {darkMost:0.0} m");
+            Require(least > 4.5f && most < 14f && most - least > 4f && darkMost - darkLeast > 2f, $"seme {seed}: il piazzale non è abbastanza irregolare");
+            Require(tower.YardWear(tower.Middle.X + 20f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 20f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 20 m");
             paths.Buildings = [];
             // Nothing grows in it, and trees keep off.
             Require(tower.Covers(tower.Middle.X, tower.Middle.Z) && tower.Crowds(tower.Middle.X + 6f, tower.Middle.Z), $"seme {seed}: erba o alberi dentro la torre");

@@ -26,6 +26,8 @@ public sealed class Footpaths
     public float NaturalWear(float x, float z) => _wear(x, z);
     public float Bare(float x, float z) => _bare(x, z);
     public float Verge(float x, float z) => _verge(x, z);
+    /// <summary>How much of a building's darker inner yard is at (x, z) (<see cref="Building.YardDark"/>).</summary>
+    public float Dark(float x, float z) => Yards(x, z, static (b, x, z) => b.YardDark(x, z), 0f, MathF.Max);
     public bool ClearTree(float x, float z) => (_ancient?.Cleared(x, z) ?? false) ||
         MathF.Min(_natural.Distance(x, z), _ancient?.Distance(x, z) ?? float.PositiveInfinity) < 5.5f;
 }
