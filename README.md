@@ -67,14 +67,14 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 |---|---|
 | Mouse | Guarda intorno |
 | Tasto destro tenuto | Visuale libera: il personaggio resta, la telecamera gira attorno a lui. Con la spada in mano il destro alza la guardia |
-| Tasto destro vicino a una porta, guardandola | La apre o la chiude (la porta della torre vicino alla partenza) |
+| E (tasto azione) | Vicino a una porta, guardandola: la apre o la chiude; vicino a una lanterna, guardandola: la accende o la spegne (nella torre vicino alla partenza) |
 | W A S D | Muoviti (il personaggio corre sempre, più veloce a mani nude) |
 | W due volte | Scatto, finché tieni premuto W |
 | Spazio | Salta (in volo: sali; in acqua: torna in superficie) |
 | Shift sinistro | Cammina furtivo, lento e con la visuale bassa (in volo o in acqua: scendi) |
 | Clic sinistro | Colpisci con l'attrezzo in mano; con una mela in mano, mangiala; con la spada, tieni premuto per caricare; con l'arco, tieni premuto per tendere e rilascia per scoccare |
 | Passare sopra una mela | La raccogli: si unisce alle altre mele, ovunque siano, o finisce nella borsa |
-| TAB o E | Apre e chiude la borsa (il mondo va avanti, il personaggio resta fermo). Clic sinistro: prendi un oggetto, un altro clic lo posa (o lo scambia); clic destro: prendi metà pila, o con un oggetto preso ne lasci uno; clic fuori dalla borsa: getti l'oggetto a terra davanti a te (lo riprendi passandoci sopra) |
+| TAB | Apre e chiude la borsa (il mondo va avanti, il personaggio resta fermo). Clic sinistro: prendi un oggetto, un altro clic lo posa (o lo scambia); clic destro: prendi metà pila, o con un oggetto preso ne lasci uno; clic fuori dalla borsa: getti l'oggetto a terra davanti a te (lo riprendi passandoci sopra) |
 | 1 … 5 | Prendi in mano quello che c'è nel posto con quel numero, nella colonna a sinistra (all'inizio spada, arco, ascia, piccone, mano libera) |
 | Rotellina | Passa da un posto all'altro della colonna, uno scatto alla volta |
 | F | Accendi o spegni la lanterna nella mano sinistra |

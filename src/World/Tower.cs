@@ -29,6 +29,7 @@ public sealed class Tower : Building
         var block = Door(door);
         Assemble(pieces, door, block, new Vector3(-DoorHalf + 0.08f, 0f, 0.79f), new Vector3(0f, 1.3f, 0.79f),
             new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f), new Vector3(Half - Wall + 0.3f, FloorTop + 0.3f, Depth - Wall + 0.3f)); // (above the ceiling: between its boards what is over them showed lit)
+        PlaceLamp(new Vector3(ShelfX, ShelfTop, Depth - Wall - ShelfDeep / 2f));
     }
 
     protected override bool Covers(Vector3 p)
@@ -83,9 +84,18 @@ public sealed class Tower : Building
         into.Add(Box(new(DoorHalf, Low, 0f), new(H, FloorTop, T), rubble));
         into.Add(new Piece(PieceKind.ArchWall, new(0f, DoorSpring, T / 2f), new(2f * DoorHalf, FloorTop - DoorSpring, T), DoorHalf, DoorBow, 2, rubble, rubble));
         into.Add(Box(new(-DoorHalf, Low, -0.3f), new(DoorHalf, 0.1f, T), Rock(1, 1, 0.9f)));
-        // The room: cobbles, a ceiling of boards on three beams.
-        into.Add(Box(new(-H + T, -0.3f, T), new(H - T, 0.1f, D - T), rubble, Cobbles));
+        // The room: a floor of boards (28 October 2026, "il pavimento fallo di assi di legno": it was cobbles) running
+        // front to back, each its own width and shade, on a dark bed; a ceiling of boards on three beams.
+        into.Add(Box(new(-H + T, -0.3f, T), new(H - T, 0.02f, D - T), rubble, Timber with { Tint = 0.35f }));
+        for (float x = -H + T; x < H - T - 0.05f;)
+        {
+            int k = (int)((x + H) * 10f);
+            float w = MathF.Min(0.16f + 0.14f * Hash(k, 1, 431), H - T - x);
+            into.Add(Box(new(x + 0.007f, 0.02f, T), new(x + w - 0.007f, 0.1f - 0.012f * Hash(k, 2, 432), D - T), Grain, Grain with { Tint = 0.62f + 0.3f * Hash(k, 3, 433) }));
+            x += w;
+        }
         Inside(into);
+        Shelf(into);
 
         // The body above, a hand narrower: whole behind, and in front round a barred pointed window.
         const float Up = 0.1f, Sill = 7.2f, Spring = 7.95f, WinHalf = 0.5f, WinBow = 0.75f;
@@ -278,6 +288,21 @@ public sealed class Tower : Building
     // of differing widths, a little out of line; beams of differing sections, sagging and askew;
     // stones standing out of the corners and here and there out of the walls, a course of rough
     // stones along the foot of the walls, patches of walling out of them.
+    // The shelf on the back wall, the lamp on it (28 October 2026): a thick board on two cleats, to the right of the
+    // doorway as one comes in, a little under the eyes. ShelfX its middle across, ShelfTop its top, ShelfDeep how far it stands out.
+    private const float ShelfX = 1.2f, ShelfTop = 1.05f, ShelfDeep = 0.34f, ShelfHalf = 0.55f;
+    private static void Shelf(List<Piece> into)
+    {
+        float far = Depth - Wall;
+        into.Add(Box(new(ShelfX - ShelfHalf, ShelfTop - 0.07f, far - ShelfDeep), new(ShelfX + ShelfHalf, ShelfTop, far + 0.05f), Grain with { Tint = 0.8f }));
+        foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            float x = ShelfX + side * (ShelfHalf - 0.12f);
+            into.Add(Box(new(x - 0.035f, ShelfTop - 0.36f, far - 0.06f), new(x + 0.035f, ShelfTop - 0.07f, far + 0.05f), Timber with { Tint = 0.7f }, solid: false));
+            into.Add(Box(new(x - 0.035f, ShelfTop - 0.15f, far - ShelfDeep + 0.04f), new(x + 0.035f, ShelfTop - 0.07f, far - 0.06f), Timber with { Tint = 0.7f }, solid: false));
+        }
+    }
+
     private static void Inside(List<Piece> into)
     {
         const float H = Half, D = Depth, T = Wall;

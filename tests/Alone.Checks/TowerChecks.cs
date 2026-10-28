@@ -32,7 +32,7 @@ static partial class Checks
             Require(Vector3.Dot(Vector3.Normalize(outward), Vector3.Normalize(toStart)) > 0.6f, $"seme {seed}: la porta non guarda la partenza");
 
             var architecture = new Structures();
-            void Rebuild() { architecture.Clear(); architecture.Add(tower.Pieces); if (tower.DoorShut) architecture.Add([tower.DoorBlock]); }
+            void Rebuild() { architecture.Clear(); architecture.Add(tower.Pieces); architecture.Add([tower.DoorStop]); }
             Rebuild();
             var ground = new Ground(terrain, new Blocks(terrain), architecture);
             var ahead = Vector3.Normalize(new Vector3(outward.X, 0f, outward.Z));
@@ -55,12 +55,23 @@ static partial class Checks
             }
             var stopped = Walk(before, 3f);
             Require(Vector3.Dot(stopped - tower.DoorMiddle, ahead) > 0.05f, $"seme {seed}: la porta chiusa non ferma");
-            Require(tower.Toggle(before, Eye(before), Vector3.Normalize(tower.DoorMiddle - Eye(before))), $"seme {seed}: la porta non si apre col destro");
+            Require(tower.Toggle(before, Eye(before), Vector3.Normalize(tower.DoorMiddle - Eye(before))), $"seme {seed}: la porta non si apre col tasto azione");
             for (int i = 0; i < 60; i++) if (tower.Update(0.02f, out bool changed) && changed) Rebuild();
             Require(tower.Swing == 1f && !tower.DoorShut, $"seme {seed}: la porta non finisce di aprirsi");
             var inside = Walk(before, 1.7f);
             Require(Vector3.Dot(inside - tower.DoorMiddle, ahead) < -1.2f, $"seme {seed}: dalla porta aperta non si entra");
-            Near(inside.Y, tower.Middle.Y + 0.1f, 0.05f, $"seme {seed}: dentro non si sta sull'acciottolato");
+            Near(inside.Y, tower.Middle.Y + 0.1f, 0.05f, $"seme {seed}: dentro non si sta sul pavimento di assi");
+            // Wide open, the door's leaf in the room stops one (one walked through it: 28 October 2026).
+            var leaf = (tower.DoorOpenBlock.A + tower.DoorOpenBlock.B) / 2f;
+            Require(architecture.Inside(leaf) && !architecture.Inside(tower.DoorMiddle), $"seme {seed}: la porta aperta si attraversa, o chiude ancora il passaggio");
+            // The lamp on its shelf, in the room: the action key lights it or puts it out from near by, looking at it.
+            Require(tower.Lamp is { } lamp && tower.Indoors(lamp with { Y = tower.Middle.Y }) && lamp.Y > tower.Middle.Y + 0.8f && tower.LampLit, $"seme {seed}: la lanterna non è sulla mensola, o è spenta all'inizio");
+            var byLamp = tower.Lamp!.Value with { Y = tower.Middle.Y + 0.1f } + Vector3.Normalize(tower.Middle - tower.Lamp.Value with { Y = tower.Middle.Y }) * 1.4f;
+            var atLamp = Vector3.Normalize(tower.Lamp.Value + new Vector3(0f, Building.LampMiddle, 0f) - Eye(byLamp));
+            Require(!tower.ToggleLamp(byLamp, Eye(byLamp), -atLamp) && tower.LampLit, $"seme {seed}: la lanterna si spegne senza guardarla");
+            Require(!tower.ToggleLamp(before, Eye(before), Vector3.Normalize(tower.Lamp.Value - Eye(before))), $"seme {seed}: la lanterna si spegne da fuori");
+            Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && !tower.LampLit, $"seme {seed}: la lanterna non si spegne col tasto azione");
+            Require(tower.ToggleLamp(byLamp, Eye(byLamp), atLamp) && tower.LampLit, $"seme {seed}: la lanterna non si riaccende");
             // Shut again from inside.
             Require(tower.Toggle(inside, Eye(inside), Vector3.Normalize(tower.DoorMiddle - Eye(inside))), $"seme {seed}: da dentro la porta non si chiude");
             for (int i = 0; i < 60; i++) if (tower.Update(0.02f, out bool changed) && changed) Rebuild();

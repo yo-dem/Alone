@@ -264,18 +264,18 @@ public sealed partial class WorldScene : IDisposable
 
     private bool Covered(float x, float z) => Antiquities.Covers(x, z) || Buildings.Any(b => b.Covers(x, z));
 
-    // What one walks into and stands on: the buildings, their doors while shut.
+    // What one walks into and stands on: the buildings, their doors (shut in the doorway, or wide open in the room).
     private void BuildArchitecture()
     {
         Architecture.Clear();
         foreach (var b in Buildings)
         {
             Architecture.Add(b.Pieces);
-            if (b.DoorShut) Architecture.Add([b.DoorBlock]);
+            Architecture.Add([b.DoorStop]);
         }
     }
 
-    /// <summary>The buildings' doors swing (the right button sets them going: <see cref="Building.Toggle"/>).</summary>
+    /// <summary>The buildings' doors swing (the action key sets them going: <see cref="Building.Toggle"/>).</summary>
     public void UpdateBuildings(float dt)
     {
         bool shutChanged = false;

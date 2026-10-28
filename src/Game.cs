@@ -117,9 +117,8 @@ public sealed partial class Game : IDisposable
     }
     // (With the sword in hand the right button guards instead: UpdateSword; with the bow it looks through the sight.)
     private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held is not (Weapon.Sword or Weapon.Bow) && RightHeld;
-    // The right button held for the view, the guard or the sight: not when it was pressed to open or shut the tower's door (Tower.Toggle).
-    private bool RightHeld => !_rightForDoor && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
-    private bool _rightForDoor;
+    // The right button held for the view, the guard or the sight (from 26 to 28 October 2026 it also opened doors: now the action key, E).
+    private bool RightHeld => _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Right));
     /// <summary>The way the camera looks: the player's own, turned by the free look.</summary>
     private Vector3 CameraLook
     {
@@ -212,7 +211,7 @@ public sealed partial class Game : IDisposable
     private Hand Chosen => new(_carried.Held, _carried.HeldItem);
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
-    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _bowModel = null!, _arrowModel = null!;
+    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _lanternDark = null!, _bowModel = null!, _arrowModel = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
     private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
@@ -315,6 +314,7 @@ public sealed partial class Game : IDisposable
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
         _lantern = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf"), glow: "glass");
+        _lanternDark = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "lantern.gltf")); // (the lamps put out: the glass does not shine)
         _bowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "bow_withString.gltf"));
         _arrowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "arrow_bow.gltf"));
         LoadSkeletons();
@@ -474,6 +474,7 @@ public sealed partial class Game : IDisposable
         _pickaxe?.Dispose();
         _axe?.Dispose();
         _lantern?.Dispose();
+        _lanternDark?.Dispose();
         _bowModel?.Dispose();
         _arrowModel?.Dispose();
         DisposeSkeletons();

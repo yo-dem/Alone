@@ -1212,3 +1212,9 @@ non si ricava dal codice.
   pensare da sé a dove una cosa non ha senso). Causa: basamento grezzo e soglia sono pezzi solo visivi e la misura dai muri non li
   contava. Fatto: contati tutti i pezzi a terra, ciuffi a 30 cm dalla pietra, nessuno davanti alla porta (3,5 m, 1,6 m per lato).
   Visto da terra in uno screenshot. Da giudicare.
+  Poi: **"quando una porta è aperta ci posso passare attraverso. non deve succedere"**; **pavimento di assi di legno**; **una
+  mensola con una lanterna come quella in mano, da accendere e spegnere col tasto azione (E)**; quindi **E non apre più la borsa
+  (solo TAB) e porte e lanterna si usano con E** (il destro torna solo visuale libera, guardia, mirino). Fatto: la porta spalancata
+  è solida nella stanza (mentre gira, il varco resta chiuso); assi di larghezza e tono diversi; mensola sul muro di fondo a destra
+  di chi entra, lanterna accesa a ogni partita (scelta mia), che illumina la stanza come quella in mano. Visti di notte dentro la
+  torre: assi, mensola, lanterna accesa, porta aperta. Spegnerla e la porta solida solo nelle verifiche. Da giudicare.

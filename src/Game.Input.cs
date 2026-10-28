@@ -11,19 +11,35 @@ namespace Alone;
 
 public sealed partial class Game
 {
+    /// <summary>The action key (E): the lamp looked at near by is lit or put out, else the door looked at near by opens or shuts.</summary>
+    private void Act()
+    {
+        if (_vitals.Dead || Dying || !_mouseCaptured) return;
+        var hands = HandsNow(playing: true);
+        if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
+        _scene.Buildings.Any(b => b.Toggle(_player.Position, hands.Eye, hands.Look));
+    }
+
     private void OnKeyDown(IKeyboard keyboard, Key key, int scancode)
     {
         if (!_windowFocused || (_menu.Open && !_menu.InputActive)) return;
         if (!IntroOver) return; // no keys during the opening (not even Esc)
-        // The bag (TAB or E, since 25 October 2026) takes the keys while open: TAB, E or Esc close it.
+        // The bag (TAB; E too from 25 to 28 October 2026, when E became the action key) takes the keys while open:
+        // TAB or Esc close it.
         if (_bagOpen)
         {
-            if (key is Key.Tab or Key.E or Key.Escape) CloseBag();
+            if (key is Key.Tab or Key.Escape) CloseBag();
             return;
         }
-        if (key is Key.Tab or Key.E && !_menu.Open)
+        if (key == Key.Tab && !_menu.Open)
         {
             OpenBag();
+            return;
+        }
+        // The action key (28 October 2026): a lamp looked at near by is lit or put out, a door opened or shut.
+        if (key == Key.E && !_menu.Open)
+        {
+            Act();
             return;
         }
         if (key == Key.Escape && !_menu.Open)
@@ -135,12 +151,6 @@ public sealed partial class Game
             SetMouseCaptured(true);
             _swordSwing.Reset(held: true);
             return;
-        }
-        // The right button near a building's door, aimed at it, opens or shuts it (26 October 2026).
-        if (button == MouseButton.Right && !_vitals.Dead && !Dying && _scene.Buildings.Count > 0)
-        {
-            var hands = HandsNow(playing: true);
-            if (_scene.Buildings.Any(b => b.Toggle(_player.Position, hands.Eye, hands.Look))) { _rightForDoor = true; return; }
         }
         // (An apple in the hand: eaten, the next in the hand if any is left.)
         if (button == MouseButton.Left && _carried.HoldsApple && !_vitals.Dead && !Stowing)

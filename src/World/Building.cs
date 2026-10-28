@@ -33,6 +33,12 @@ public abstract class Building
     public IReadOnlyList<Piece> DoorPieces { get; private set; } = [];
     /// <summary>What stops one in the doorway while the door is shut.</summary>
     public Piece DoorBlock { get; private set; }
+    /// <summary>What stands for the door swung wide open, in the room (28 October 2026: "quando una porta è aperta ci posso passare attraverso. non deve succedere").</summary>
+    public Piece DoorOpenBlock { get; private set; }
+    /// <summary>What the door is to one walking into it: wide open, the open leaf; else (shut, or on its way) the doorway stopped.</summary>
+    public Piece DoorStop => DoorWide ? DoorOpenBlock : DoorBlock;
+    /// <summary>Whether the door has swung all the way open.</summary>
+    public bool DoorWide => Open && Swing >= 1f;
     /// <summary>The upright the door turns on, and the door's middle, in the world.</summary>
     public Vector3 Hinge { get; private set; }
     public Vector3 DoorMiddle { get; private set; }
@@ -82,6 +88,16 @@ public abstract class Building
         DoorPieces = door.Select(InWorld).ToArray();
         DoorBlock = InWorld(doorBlock);
         (Hinge, DoorMiddle) = (Point(hinge), Point(doorMiddle));
+        // (The shut door's box turned wide open on its hinges, as a box round it: at OpenAngle it is nearly square to the wall.)
+        var openTurn = Matrix4x4.CreateTranslation(-Hinge) * Matrix4x4.CreateRotationY(OpenAngle) * Matrix4x4.CreateTranslation(Hinge);
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        for (int c = 0; c < 8; c++)
+        {
+            var corner = Vector3.Transform(new Vector3((c & 1) == 0 ? DoorBlock.A.X : DoorBlock.B.X, (c & 2) == 0 ? DoorBlock.A.Y : DoorBlock.B.Y,
+                (c & 4) == 0 ? DoorBlock.A.Z : DoorBlock.B.Z), openTurn);
+            (low, high) = (Vector3.Min(low, corner), Vector3.Max(high, corner));
+        }
+        DoorOpenBlock = DoorBlock with { A = low, B = high };
         _doorLocal = doorMiddle;
         Vector3 a = Point(roomMin), b = Point(roomMax);
         RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
@@ -89,14 +105,14 @@ public abstract class Building
         _footprint = new Lazy<Footprint>(MakeFootprint);
     }
 
-    /// <summary>The door shut again, as at a new game.</summary>
-    public void Reset() => (Open, Swing, _wasShut) = (false, 0f, true);
+    /// <summary>The door shut again and the lamp lit, as at a new game.</summary>
+    public void Reset() => (Open, Swing, _wasWide, LampLit) = (false, 0f, false, true);
 
     /// <summary>The door open at once (a test view: ALONE_DOOR=open).</summary>
-    public void OpenAtOnce() => (Open, Swing, _wasShut) = (true, 1f, false);
+    public void OpenAtOnce() => (Open, Swing, _wasWide) = (true, 1f, true);
 
     /// <summary>
-    /// The right button pressed: if one stands within <see cref="Reach"/> of the door and the view
+    /// The action key (E; the right button until 28 October 2026) pressed: if one stands within <see cref="Reach"/> of the door and the view
     /// (from <paramref name="eye"/> along <paramref name="look"/>) passes near its middle, the door
     /// opens, or shuts. Whether it did.
     /// </summary>
@@ -109,16 +125,38 @@ public abstract class Building
         return true;
     }
 
-    /// <summary>The door swings toward where it is wanted. Whether it moved, and whether it just stopped or started standing in the doorway.</summary>
-    public bool Update(float dt, out bool shutChanged)
+    /// <summary>The door swings toward where it is wanted. Whether it moved, and whether what stops one there (<see cref="DoorStop"/>) changed.</summary>
+    public bool Update(float dt, out bool stopChanged)
     {
         float before = Swing;
         Swing = Math.Clamp(Swing + (Open ? dt : -dt) / SwingSeconds, 0f, 1f);
-        shutChanged = _wasShut != DoorShut;
-        _wasShut = DoorShut;
-        return Swing != before || shutChanged;
+        stopChanged = _wasWide != DoorWide;
+        _wasWide = DoorWide;
+        return Swing != before || stopChanged;
     }
-    private bool _wasShut = true; // (as the last Update left it)
+    private bool _wasWide; // (as the last Update left it)
+
+    // The lamp: a lantern like the one carried, standing on a shelf in the room (28 October 2026: "una mensola in cui è
+    // poggiata una lanterna come quella che ho in mano. Devo poterla accendere o spegnere premendo il tasto azione (E)");
+    // lit at a new game. The action key reaches it from LampReach, looked at within LampAimSlack of its middle (LampMiddle up).
+    public const float LampReach = 2.6f, LampAimSlack = 0.6f, LampMiddle = 0.25f;
+    /// <summary>Where the lamp stands (the lantern's foot, on its shelf), if the building has one.</summary>
+    public Vector3? Lamp { get; private set; }
+    /// <summary>Whether the lamp is lit.</summary>
+    public bool LampLit { get; private set; } = true;
+    /// <summary>Puts the lamp at <paramref name="foot"/>, in the building's frame.</summary>
+    protected void PlaceLamp(Vector3 foot) => Lamp = Point(foot);
+
+    /// <summary>The action key pressed: if one stands within <see cref="LampReach"/> of the lamp and looks at it, it is lit or put out. Whether it was.</summary>
+    public bool ToggleLamp(Vector3 feet, Vector3 eye, Vector3 look)
+    {
+        if (Lamp is not { } foot || new Vector2(feet.X - foot.X, feet.Z - foot.Z).Length() > LampReach) return false;
+        var middle = foot + new Vector3(0f, LampMiddle, 0f);
+        float along = Vector3.Dot(middle - eye, look);
+        if (along <= 0f || Vector3.Distance(eye + look * along, middle) > LampAimSlack) return false;
+        LampLit = !LampLit;
+        return true;
+    }
 
     /// <summary>Whether (x, z) is under the building or what stands by it (no grass, flowers or stones there).</summary>
     public bool Covers(float x, float z) => Covers(Local(new Vector3(x, 0f, z)));

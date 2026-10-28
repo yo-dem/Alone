@@ -48,7 +48,7 @@ static partial class Checks
             Require(Vector3.Dot(outward, toTower) > 0.5f, $"seme {seed}: la porta de {name} non guarda la torre");
 
             var architecture = new Structures();
-            void Rebuild() { architecture.Clear(); architecture.Add(house.Pieces); if (house.DoorShut) architecture.Add([house.DoorBlock]); }
+            void Rebuild() { architecture.Clear(); architecture.Add(house.Pieces); architecture.Add([house.DoorStop]); }
             Rebuild();
             var ground = new Ground(terrain, new Blocks(terrain), architecture);
             var before = house.DoorMiddle with { Y = house.Middle.Y } + outward * 1.8f;
@@ -66,7 +66,7 @@ static partial class Checks
             var stopped = Walk(before, 3f);
             Require(Vector3.Dot(stopped - house.DoorMiddle, outward) > 0.05f, $"seme {seed}: la porta chiusa de {name} non ferma");
             var eye = before + new Vector3(0f, 1.1f, 0f);
-            Require(house.Toggle(before, eye, Vector3.Normalize(house.DoorMiddle - eye)), $"seme {seed}: la porta de {name} non si apre col destro");
+            Require(house.Toggle(before, eye, Vector3.Normalize(house.DoorMiddle - eye)), $"seme {seed}: la porta de {name} non si apre col tasto azione");
             for (int i = 0; i < 60; i++) if (house.Update(0.02f, out bool changed) && changed) Rebuild();
             var inside = Walk(before, 1.7f);
             Require(house.Indoors(inside), $"seme {seed}: dalla porta aperta non si entra in {name} (a {Vector3.Dot(inside - house.DoorMiddle, outward):0.00} m dalla porta)");

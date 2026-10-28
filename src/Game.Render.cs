@@ -64,6 +64,7 @@ public sealed partial class Game
         f.Light = LanternLit();
         SkeletonLights(f.Lights);
         UpdateBlade(CatFeet, (float)deltaTime * (Paused ? 0f : 1f), f.Lights);
+        LampLights(f.Lights);
         _arrowStreaksNow = ArrowStreaks();
         f.Wake = _inWater ? (new Vector2(_player.Position.X, _player.Position.Z), new Vector2(_player.Velocity.X, _player.Velocity.Z)) : null;
         f.ShadowCasters = DrawCharacterShadow;
@@ -95,6 +96,7 @@ public sealed partial class Game
         DrawSkeletons(_cat.BeginShadow(lightViewProjection), _player.Position, ShadowMap.Radius);
         HeldModel?.Draw(_cat.BeginShadow(lightViewProjection), HeldPlaced(CatFeet));
         if (LanternShown) _lantern.Draw(_cat.BeginShadow(lightViewProjection), LanternPlaced(CatFeet));
+        DrawLamps(_cat.BeginShadow(lightViewProjection));
     }
 
     /// <summary>
@@ -106,6 +108,7 @@ public sealed partial class Game
         DrawSkeletons(objectShader, _player.Position, SkeletonDrawn);
         objectShader.Set("uModel", Matrix4x4.Identity);
         DrawArrows(objectShader);
+        DrawLamps(objectShader);
         var feet = CatFeet;
         if (!ThroughEyes)
         {
@@ -218,6 +221,25 @@ public sealed partial class Game
 
     // How the sword and the axe lean through the eyes, as from behind (radians: out to the right, down ahead).
     private const float SwordLeanOut = 0.3f, SwordLeanAhead = 0.55f, AxeLeanOut = 0.55f, AxeLeanDown = 0.45f; // (the sword's point ahead and a little to the right, the user asked)
+
+    // The buildings' lamps (Building.Lamp): the lantern carried, as big, standing on its foot; lit, its glass shines
+    // and it lights the room as the lantern in the hand does.
+    private const float LampDrawn = 40f; // (metres: past this it is neither drawn nor lit)
+    private Matrix4x4 LampPlaced(Vector3 foot) => Matrix4x4.CreateScale(_cat.UnitScale * LanternSize) * Matrix4x4.CreateTranslation(foot);
+
+    private void DrawLamps(Shader shader)
+    {
+        foreach (var b in _scene.Buildings)
+            if (b.Lamp is { } foot && Vector3.Distance(foot, _player.Position) < LampDrawn)
+                (b.LampLit ? _lantern : _lanternDark).Draw(shader, LampPlaced(foot));
+    }
+
+    private void LampLights(List<PointLight> into)
+    {
+        foreach (var b in _scene.Buildings)
+            if (b.Lamp is { } foot && b.LampLit && Vector3.Distance(foot, _player.Position) < LampDrawn)
+                into.Insert(0, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight, LanternRadius));
+    }
 
     /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>
     private Matrix4x4 LanternThroughEyes()
