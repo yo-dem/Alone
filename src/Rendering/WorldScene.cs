@@ -178,7 +178,7 @@ public sealed partial class WorldScene : IDisposable
         Path = Antiquities.FirstTrail;
         TerrainField.Antiquities = Antiquities;
         Footpaths = new Footpaths(Path, Antiquities);
-        TrailMap = new TrailMap(_gl, Path, Antiquities);
+        TrailMap = new TrailMap(_gl, Footpaths);
         // The tower, and the house by it, on ground levelled for them (before anything is built on the terrain's shape).
         bool Taken(float x, float z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z);
         Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
@@ -186,7 +186,7 @@ public sealed partial class WorldScene : IDisposable
         Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
         Buildings = new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
         TerrainField.SetSites(Buildings.Select(b => b.Site));
-        foreach (var b in Buildings) Console.WriteLine($"{b.Name} a {b.Middle.X:0.0}, {b.Middle.Z:0.0} (quota {b.Middle.Y:0.0}), porta girata di {b.Quarter} quarti");
+        Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
@@ -211,7 +211,6 @@ public sealed partial class WorldScene : IDisposable
             var drawn = new Drawn(b, Mesh(b.Pieces, StructureRenderer.Finish.Weathered), Mesh(b.DoorPieces, StructureRenderer.Finish.Weathered),
                 Mesh(b.Pieces, StructureRenderer.Finish.WeatheredFar), Mesh(b.DoorPieces, StructureRenderer.Finish.WeatheredFar));
             _drawn.Add(drawn);
-            Console.WriteLine($"{b.Name}: {drawn.Near.Triangles} triangoli, porta {drawn.Door.Triangles}; da lontano {drawn.Far.Triangles} e {drawn.DoorFar.Triangles}");
         }
         BuildState();
     }

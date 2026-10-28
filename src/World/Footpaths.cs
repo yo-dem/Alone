@@ -1,18 +1,26 @@
 namespace Alone.World;
 
-/// <summary>The natural path and the procedural trails of the antiquities, read as one: shared by grass, plants and terrain.</summary>
+/// <summary>The natural path, the procedural trails of the antiquities and the yards round the buildings (<see cref="Building.YardWear"/>), read as one: shared by grass, plants and terrain.</summary>
 public sealed class Footpaths
 {
     private readonly Trail _natural;
     private readonly AncientWorld? _ancient;
     private readonly Func<float, float, float> _wear, _bare, _verge;
+    /// <summary>The buildings whose yards count (set once they are placed: before, the paths alone).</summary>
+    public IReadOnlyList<Building> Buildings { get; set; } = [];
     public Footpaths(Trail natural, AncientWorld? ancient = null)
     {
         _natural = natural;
         _ancient = ancient;
-        _wear = (x, z) => MathF.Max(natural.Wear(x, z), ancient?.Wear(x, z) ?? 0f);
-        _bare = (x, z) => MathF.Max(natural.Bare(x, z), ancient?.Bare(x, z) ?? 0f);
-        _verge = (x, z) => MathF.Min(natural.Verge(x, z), ancient?.Verge(x, z) ?? 1f);
+        _wear = (x, z) => MathF.Max(MathF.Max(natural.Wear(x, z), ancient?.Wear(x, z) ?? 0f), Yards(x, z, static (b, x, z) => b.YardWear(x, z), 0f, MathF.Max));
+        _bare = (x, z) => MathF.Max(MathF.Max(natural.Bare(x, z), ancient?.Bare(x, z) ?? 0f), Yards(x, z, static (b, x, z) => b.YardBare(x, z), 0f, MathF.Max));
+        _verge = (x, z) => MathF.Min(MathF.Min(natural.Verge(x, z), ancient?.Verge(x, z) ?? 1f), Yards(x, z, static (b, x, z) => b.YardVerge(x, z), 1f, MathF.Min));
+    }
+    private float Yards(float x, float z, Func<Building, float, float, float> read, float none, Func<float, float, float> join)
+    {
+        float v = none;
+        foreach (var b in Buildings) v = join(v, read(b, x, z));
+        return v;
     }
     public float Wear(float x, float z) => _wear(x, z);
     public float NaturalWear(float x, float z) => _wear(x, z);

@@ -17,9 +17,9 @@ public sealed unsafe class TrailMap : IDisposable
     public Vector2 Origin { get; private set; } = new(1e9f);
     public Vector2 Size => new(Extent);
 
-    public TrailMap(GL gl, Trail natural, AncientWorld? ancient = null)
+    public TrailMap(GL gl, Footpaths paths)
     {
-        _gl = gl; _paths = new(natural, ancient);
+        _gl = gl; _paths = paths;
         _texture = gl.GenTexture();
         Bind();
         gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.R8, Resolution, Resolution, 0, PixelFormat.Red, PixelType.UnsignedByte, (void*)0);

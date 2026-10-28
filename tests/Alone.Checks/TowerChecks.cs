@@ -112,6 +112,19 @@ static partial class Checks
                 Require(depth > Tower.Half - Tower.Wall && depth < Tower.Half + 0.6f && MathF.Abs(seen[0].Position.Y - mark.Y) < 0.6f,
                     $"seme {seed}: la freccia è piantata a {depth:0.00} m dal centro e a {seen[0].Position.Y - mark.Y:0.00} m dal segno");
             }
+            // Round it a yard of bare, pale ground, its edge wandering (28 October 2026), the meadow beyond.
+            paths.Buildings = [tower];
+            float least = float.MaxValue, most = 0f;
+            for (int k = 0; k < 64; k++)
+            {
+                var way = new Vector2(MathF.Cos(k * MathF.Tau / 64f), MathF.Sin(k * MathF.Tau / 64f));
+                float r = 0f;
+                while (r < 20f && paths.Bare(tower.Middle.X + way.X * r, tower.Middle.Z + way.Y * r) > 0.5f) r += 0.1f;
+                (least, most) = (MathF.Min(least, r), MathF.Max(most, r));
+            }
+            Require(least > 6f && most < 12.5f && most - least > 1.5f, $"seme {seed}: il piazzale attorno alla torre va da {least:0.0} a {most:0.0} m");
+            Require(tower.YardWear(tower.Middle.X + 16f, tower.Middle.Z) == 0f && tower.YardVerge(tower.Middle.X + 16f, tower.Middle.Z) == 1f, $"seme {seed}: il piazzale arriva a 16 m");
+            paths.Buildings = [];
             // Nothing grows in it, and trees keep off.
             Require(tower.Covers(tower.Middle.X, tower.Middle.Z) && tower.Crowds(tower.Middle.X + 6f, tower.Middle.Z), $"seme {seed}: erba o alberi dentro la torre");
         }

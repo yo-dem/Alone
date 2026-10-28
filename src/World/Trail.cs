@@ -396,7 +396,7 @@ public sealed class Trail
         return (best, along, width);
     }
 
-    private static float Smooth(float edge0, float edge1, float x)
+    internal static float Smooth(float edge0, float edge1, float x)
     {
         float t = Math.Clamp((x - edge0) / (edge1 - edge0), 0f, 1f);
         return t * t * (3f - 2f * t);
@@ -422,7 +422,7 @@ public sealed class Trail
     }
 
     // Smooth 2D value noise in [0, 1].
-    private static float Noise2(float x, float z, int seed)
+    internal static float Noise2(float x, float z, int seed)
     {
         int i = (int)MathF.Floor(x), j = (int)MathF.Floor(z);
         float fx = x - i, fz = z - j;

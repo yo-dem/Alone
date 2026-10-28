@@ -1189,3 +1189,8 @@ non si ricava dal codice.
   (fatto: `WorldScene.HousesOn` spento, codice e verifiche restano) e **le frecce si conficcano nei muri della torre**. Fatto:
   si piantano dove incontrano i muri (come nei tronchi); corretto anche un difetto: una freccia che sfiorava un muro finiva
   in cima al muro. Una freccia piantata in alto resta irraggiungibile, come negli alberi. Solo nelle verifiche. Da giudicare.
+  Poi: **"elimina tutti i log che vedo durante l'esecuzione se non ti servono"** (tolti i due della torre: posizione e triangoli;
+  restano quelli chiesti con `ALONE_FPS_LOG` e gli errori del salvataggio) e **attorno a ogni costruzione procedurale terra più
+  chiara/giallina, irregolare, come un sentiero, senza erba**. Fatto: piazzale col colore del sentiero a circa 9 m dalla torre
+  (7-11 m a macchie, bordo sfrangiato), che sfuma nel prato in 2 m; niente erba, alberi né sassi; erba bassa al bordo che cresce.
+  Visto dall'alto in uno screenshot. Da giudicare.

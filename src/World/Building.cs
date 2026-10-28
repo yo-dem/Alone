@@ -132,6 +132,36 @@ public abstract class Building
     /// <summary>Whether a tree at (x, z) would stand too near.</summary>
     public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room;
 
+    // The yard (the user's wish, 28 October 2026, for every building: "a terra tutto attorno deve esserci un colore
+    // del terreno più chiaro/giallino, un po come fosse un sentiero. Irregolare... elimina l'erba"): bare ground of
+    // the footpath's colour round the building, about the levelled site's flat radius out (YardWander more or less
+    // by broad patches, the edge frayed like the path's), fading into the land over YardFade and the meadow rising
+    // from short blades to full height over YardRise past its edge. Read with the paths (Footpaths), so the grass,
+    // the trees, the stones and the ground's colour (TrailMap) all follow it.
+    private const float YardWander = 2.2f, YardFray = 0.35f, YardFade = 2.2f, YardRise = 2.8f, YardVergeLow = 0.15f;
+    private int YardSeed => (int)MathF.Round(Middle.X * 7f + Middle.Z * 13f);
+
+    // How far past the yard's edge (x, z) is (negative inside it); +∞ when far from it.
+    private float PastYard(float x, float z)
+    {
+        float dx = x - Middle.X, dz = z - Middle.Z, reach = Site.Inner + YardWander + YardFade + YardRise;
+        if (dx * dx + dz * dz > reach * reach) return float.PositiveInfinity;
+        int seed = YardSeed;
+        float edge = Site.Inner + YardWander * (Trail.Noise2(x * 0.16f, z * 0.16f, seed) * 2f - 1f);
+        return MathF.Sqrt(dx * dx + dz * dz) + YardFray * (Trail.Noise2(x * 0.9f, z * 0.9f, seed + 5) * 2f - 1f) - edge;
+    }
+
+    /// <summary>How bare the yard round it leaves (x, z): 1 inside, 0 past its frayed edge.</summary>
+    public float YardBare(float x, float z) => 1f - Trail.Smooth(-0.6f, 0f, PastYard(x, z));
+    /// <summary>How worn the ground looks there (its colour): the yard, then a fade past its edge.</summary>
+    public float YardWear(float x, float z)
+    {
+        float past = PastYard(x, z);
+        return MathF.Max(1f - Trail.Smooth(-0.6f, 0f, past), 0.6f * (1f - Trail.Smooth(0f, YardFade, past)));
+    }
+    /// <summary>How tall the meadow grows there, against its own height.</summary>
+    public float YardVerge(float x, float z) => float.Lerp(YardVergeLow, 1f, Trail.Smooth(0f, YardRise, PastYard(x, z)));
+
     // ---- Where it stands ----------------------------------------------------------------------
 
     /// <summary>
