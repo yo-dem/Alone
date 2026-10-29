@@ -96,7 +96,15 @@ public sealed class Pigs
         public required Random Random;
         public Pig[] Pigs = [];
         public Mind[] Minds = [];
+        public (Vector2 Min, Vector2 Max)? Pen; // (kept inside it: a tower's pen)
     }
+
+    /// <summary>
+    /// The pens near a point, within a reach (their insides, in the world): a herd lives in each, two or three, one of them
+    /// young (29 October 2026, the tower's lean-to made a pen: "2 maialini massimo 3, di cui uno piccolo"), never leaving it.
+    /// </summary>
+    public Func<Vector2, float, IEnumerable<(Vector2 Min, Vector2 Max)>>? Pens { get; set; }
+    private const float PenKeep = 0.35f; // (how far from the fence a pig's middle keeps)
 
     private readonly TerrainField _terrain;
     private readonly Ground _ground;
@@ -345,7 +353,7 @@ public sealed class Pigs
         foreach (var herd in _cells.Values)
         {
             if (herd is null) continue;
-            if (_time >= herd.MoveAt)
+            if (_time >= herd.MoveAt && herd.Pen is null)
             {
                 // The centre wanders on, never far from home.
                 for (int attempt = 0; attempt < 6; attempt++)
@@ -377,6 +385,17 @@ public sealed class Pigs
             else if (Vector2.DistanceSquared(home, me) < WakeDistance * WakeDistance)
                 _cells[(x, z)] = Wake(home, count, unchecked(x * 73856093 ^ z * 19349663 ^ _seed ^ _kind.Salt * 83492791));
         }
+        // (The pens' herds, under keys of their own: the pen's middle to the decimetre.)
+        foreach (var (min, max) in Pens?.Invoke(me, WakeDistance) ?? [])
+        {
+            var home = (min + max) / 2f;
+            var key = (int.MinValue, unchecked((int)MathF.Round(home.X * 10f) * 1_000_003 ^ (int)MathF.Round(home.Y * 10f)));
+            if (_cells.ContainsKey(key) || Vector2.DistanceSquared(home, me) > WakeDistance * WakeDistance) continue;
+            int seed = unchecked(key.Item1 * 73856093 ^ key.Item2 * 19349663 ^ _seed ^ 0x5EED);
+            int count = new Random(seed).NextSingle() < 0.5f ? 2 : 3;
+            var herd = Wake(home, count, seed, grown: count - 1, pen: (min, max));
+            _cells[key] = herd;
+        }
         _gone.Clear();
         foreach (var (key, herd) in _cells)
         {
@@ -388,21 +407,21 @@ public sealed class Pigs
         foreach (var key in _gone) _cells.Remove(key);
     }
 
-    private Herd Wake(Vector2 home, int count, int seed)
+    private Herd Wake(Vector2 home, int count, int seed, int? grown = null, (Vector2 Min, Vector2 Max)? pen = null)
     {
         var random = new Random(seed);
-        var herd = new Herd { Home = home, Center = home, Random = random, MoveAt = _time + 6f + 10f * random.NextSingle() };
+        var herd = new Herd { Home = home, Center = home, Random = random, MoveAt = _time + 6f + 10f * random.NextSingle(), Pen = pen };
         var pigs = new List<Pig>(count);
         var minds = new List<Mind>(count);
-        float homeY = _terrain.Height(home.X, home.Y);
+        float homeY = pen is null ? _terrain.Height(home.X, home.Y) : GroundAt(home, _terrain.Height(home.X, home.Y) + 0.5f);
         for (int k = 0; k < count; k++)
         {
             float a = random.NextSingle() * MathF.Tau, r = 0.8f + 2.2f * MathF.Sqrt(random.NextSingle());
-            var at = home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+            var at = Kept(herd, home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r);
             float y = GroundAt(at, homeY);
             float heading = random.NextSingle() * MathF.Tau, stride = random.NextSingle(), wait = 3f * random.NextSingle();
             // (The first are grown; the rest of a herd are young ones of various sizes.)
-            float scale = k < _kind.Grown ? _kind.GrownSize + _kind.GrownVary * random.NextSingle() : _kind.YoungSize + _kind.YoungVary * random.NextSingle();
+            float scale = k < (grown ?? _kind.Grown) ? _kind.GrownSize + _kind.GrownVary * random.NextSingle() : _kind.YoungSize + _kind.YoungVary * random.NextSingle();
             if (!Standable(at, y) || MathF.Abs(y - homeY) > 1.1f) continue;
             pigs.Add(new Pig { Position = new Vector3(at.X, y, at.Y), Heading = heading, Scale = scale, Stride = stride, Id = ++_serial });
             minds.Add(new Mind { Doing = Doing.Idle, Until = _time + wait, GroundY = y });
@@ -411,6 +430,10 @@ public sealed class Pigs
         herd.Minds = minds.ToArray();
         return herd;
     }
+
+    // A point kept inside the herd's pen, if it has one.
+    private static Vector2 Kept(Herd herd, Vector2 p) =>
+        herd.Pen is { } pen ? Vector2.Clamp(p, pen.Min + new Vector2(PenKeep), Vector2.Max(pen.Min + new Vector2(PenKeep), pen.Max - new Vector2(PenKeep))) : p;
 
     private void UpdatePig(Herd herd, int index, Vector2 player, float dt)
     {
@@ -429,6 +452,7 @@ public sealed class Pigs
         }
         if (m.Startle != Startle.None && _time >= m.StartleAt) React(herd, ref p, ref m, pos);
         if (_time >= m.Until) Choose(herd, ref m, pos, p);
+        m.Target = Kept(herd, m.Target); // (in a pen, wherever it would go: a bolt, a trot aside, ends at the fence)
 
         // Walking or trotting toward the target: turning as it goes.
         float speed = 0f;
@@ -504,6 +528,7 @@ public sealed class Pigs
             p.Tilt = -LeapRear * leapt;
         }
         else p.Hop = p.Tilt = 0f;
+        pos = Kept(herd, pos);
         m.GroundY = GroundAt(pos, m.GroundY);
         float y = float.Lerp(p.Position.Y, m.GroundY, 1f - MathF.Exp(-14f * dt));
         p.Position = new Vector3(pos.X, y, pos.Y);

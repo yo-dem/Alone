@@ -255,7 +255,7 @@ public sealed partial class WorldScene : IDisposable
         CameraGround = new Ground(TerrainField, Blocks, CameraWalls);
         Creatures = new Creatures(TerrainField);
         Chickens = new Chickens(TerrainField, Ground);
-        Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn };
+        Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn, Pens = PensNear };
         Rabbits = new Pigs(TerrainField, Ground, Seed, World.Pigs.Rabbit) { TrunkIn = TreeField.TrunkIn };
         Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn };
         Shootable = [Pigs, Rabbits];
@@ -284,6 +284,13 @@ public sealed partial class WorldScene : IDisposable
         Blocks.GroundChanged += TreeField.Refresh;
         Blocks.GrassChanged += Grass.Invalidate;
         _ripplersAt = double.NegativeInfinity;
+    }
+
+    // The towers' pens within reach of a point (their pigs live in them).
+    private IEnumerable<(Vector2 Min, Vector2 Max)> PensNear(Vector2 at, float reach)
+    {
+        foreach (var t in _fixed.OfType<Tower>().Concat(Towers?.Near(at.X, at.Y, reach) ?? []))
+            if (t.Pen is { } pen && Vector2.Distance((pen.Min + pen.Max) / 2f, at) < reach) yield return pen;
     }
 
     private bool Covered(float x, float z) => Antiquities.Covers(x, z) || _fixed.Any(b => b.Covers(x, z)) || Towers?.At(x, z) is { } t && t.Covers(x, z);

@@ -1275,3 +1275,16 @@ non si ricava dal codice.
   sinistro dalla facciata verso il retro, pianerottolo davanti alla porta di sopra (ora verso il fondo del muro sinistro), passamano sul
   lato aperto; finestra sul retro sotto la verandina; armadio di nuovo verso la facciata; tolta la scala di traverso. Visto in uno
   screenshot di giorno da davanti a sinistra. Da giudicare.
+  Poi (con tre foto): **togliere gli spazi sotto la finestra** (fessure verdi sotto il davanzale, dentro), **nella verandina
+  un recinto con 2 maialini, massimo 3, di cui uno piccolo, pavimento di terra brulla**, **una scala che arrivi anche
+  all'ultimo piano**, e **torri ben variabili nella disposizione delle scale, nel numero di piani e nell'arredamento**.
+  Fatto: le fessure erano la tacca dell'arrotondamento del davanzale contro lo stipite: ora ogni finestra ha anche un
+  davanzale di pietra all'interno (visto ingrandito: spariti); la tettoia è un recinto (staccionata solida, mangiatoia,
+  terra scura senza erba) con 2-3 maialini, uno piccolo, che non escono mai (verifica; uno visto in uno screenshot); la
+  scala dopo il pianerottolo prosegue attorno alla torre, più stretta, gradini di pietra a sbalzo su mensole, pilastri agli
+  angoli, fino a un pianerottolo all'altezza del ballatoio e a un varco nel parapetto (dove passa la scala niente ballatoio).
+  Torri variate (scelte mie): uno o due piani sopra il pianterreno (circa 4 su 10 con due), scala che sale verso il retro o
+  verso la facciata (e specchiata), finestra dei piani alti dove la scala non passa, arredo girato verso la porta, il
+  secondo piano è un ripostiglio (botti, casse, sacchi); sulle torri col tetto la scala si ferma all'ultima stanza. Verifiche:
+  41 torri salite fino in cima o all'ultimo piano senza battere la testa. Non visti in gioco: la cima, i piani alti, le
+  torri variate (lo scatto è venuto nero: ancora la schermata d'apertura). Da giudicare.

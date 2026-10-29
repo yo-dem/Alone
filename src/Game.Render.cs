@@ -236,15 +236,18 @@ public sealed partial class Game
     }
 
     // (The lights cast no shadows: a lamp on the floor above would light the room below through its boards. So a lamp
-    // lights only while one is about its floor, fading out from LampFloorNear to LampFloorFar metres up or down.)
-    private const float LampFloorNear = 2.4f, LampFloorFar = 4f;
+    // lights only while one is about its floor, fading out from LampFloorNear to LampFloorFar metres down; up, from
+    // LampAboveNear to LampAboveFar over its foot, the next floor's boards: rooms of 3.5 m since 29 October 2026.)
+    private const float LampFloorNear = 2.4f, LampFloorFar = 4f, LampAboveNear = 1.2f, LampAboveFar = 2f;
     private void LampLights(List<PointLight> into)
     {
         foreach (var b in _scene.Buildings)
             for (int i = 0; i < b.Lamps.Count; i++)
             {
                 var foot = b.Lamps[i];
-                float floor = 1f - Math.Clamp((MathF.Abs(foot.Y - _player.Position.Y) - LampFloorNear) / (LampFloorFar - LampFloorNear), 0f, 1f);
+                float above = _player.Position.Y - foot.Y;
+                float floor = above > 0f ? 1f - Math.Clamp((above - LampAboveNear) / (LampAboveFar - LampAboveNear), 0f, 1f)
+                    : 1f - Math.Clamp((-above - LampFloorNear) / (LampFloorFar - LampFloorNear), 0f, 1f);
                 if (b.LampLit(i) && floor > 0f && Vector3.Distance(foot, _player.Position) < LampDrawn)
                     into.Insert(0, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight * floor, LanternRadius));
             }

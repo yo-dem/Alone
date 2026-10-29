@@ -91,7 +91,7 @@ static partial class Checks
             var plan = TowerPlan.Vary(seed);
             var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
             var furniture = tower.Pieces.Where(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone is Stone.Linen or Stone.Wool or Stone.Canvas or Stone.Grain).ToList();
-            Require(tower.Stores.Count == 1 && furniture.Count(p => p.Side.Stone == Stone.Linen) >= 1 && furniture.Count(p => p.Side.Stone == Stone.Canvas) == 3
+            Require(tower.Stores.Count == 1 && furniture.Count(p => p.Side.Stone == Stone.Linen) >= 1 && furniture.Count(p => p.Side.Stone == Stone.Canvas) >= 3
                 && furniture.Count(p => p.Side.Stone == Stone.Wool) >= 3, $"seme {seed}: la torre ({plan.Name}) non ha l'arredo di base");
             foreach (var p in furniture)
                 Require(tower.Indoors(((p.A + p.B) / 2f) with { Y = MathF.Min((p.A.Y + p.B.Y) / 2f, tower.RoomBox.Max.Y - 1.5f) }), $"seme {seed}: un mobile fuori dalla stanza a {(p.A + p.B) / 2f}");
@@ -298,7 +298,7 @@ static partial class Checks
             Require(tower.DoorShut, $"seme {seed}: la porta non si richiude");
             // In the room the view goes to the eyes, outside it does not.
             Require(tower.Indoors(inside) && tower.Indoors(tower.Middle) && !tower.Indoors(before), $"seme {seed}: dentro e fuori la stanza confusi");
-            // The lean-to's roof stops one (the user walked through it), and one still walks under it.
+            // The lean-to's roof stops one (the user walked through it), and under it is the bare earth of the pen (29 October 2026).
             // (Its boards: the solid leaning pieces over the lean-to, left of the body; the handrail and the furniture's legs lean too.)
             if (plan.LeanTo)
             {
@@ -307,7 +307,7 @@ static partial class Checks
             Require(boards.Length > 8, $"seme {seed}: il tetto della tettoia non è di assi");
             var roof = boards[boards.Length / 2];
             Require(architecture.Inside(roof.A), $"seme {seed}: il tetto della tettoia si attraversa");
-            Near(ground.Height(roof.A.X, roof.A.Z, tower.Middle.Y + 0.5f), tower.Middle.Y + 0.06f, 0.05f, $"seme {seed}: sotto la tettoia non si cammina");
+            Near(ground.Height(roof.A.X, roof.A.Z, tower.Middle.Y + 0.5f), tower.Middle.Y, 0.05f, $"seme {seed}: sotto la tettoia non c'è la terra del recinto");
             }
             // No two corner stones through each other (two sets in each corner made a glitch).
             // (The stones standing in the outer corners, as boxes: a leaning one as its middle and half sizes, a little askew.)
@@ -327,7 +327,7 @@ static partial class Checks
             bool InRoom(Vector3 p) => p.X > tower.RoomBox.Min.X && p.X < tower.RoomBox.Max.X && p.Y > tower.RoomBox.Min.Y && p.Y < tower.RoomBox.Max.Y && p.Z > tower.RoomBox.Min.Z && p.Z < tower.RoomBox.Max.Z;
             Require(InRoom(tower.Middle + Vector3.UnitY) && !InRoom(tower.DoorMiddle + ahead * 0.09f), $"seme {seed}: la stanza buia non è la stanza");
             // Drawn near, weathered, the tower stays under 170k triangles (252k once, with cuts along every axis; 150k until the
-            // furniture, the handrail and the second door of 28 October 2026, some 28k more).
+            // furniture, the handrail and the second door of 28 October 2026, some 28k more; the stair round to the top, 13k more).
             if (seed == 1337 && plan == TowerPlan.Bastion)
             {
                 int triangles = StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);

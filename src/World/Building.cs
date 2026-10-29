@@ -292,6 +292,8 @@ public abstract class Building
     public bool Covers(float x, float z) => Covers(Local(new Vector3(x, 0f, z)));
     /// <summary>The same, in the building's frame.</summary>
     protected abstract bool Covers(Vector3 local);
+    /// <summary>Whether the ground at <paramref name="local"/> (the building's frame) is bare earth, the inner yard's darkest, with no tuft (a pen's floor).</summary>
+    protected virtual bool Earth(Vector3 local) => false;
 
     /// <summary>Whether <paramref name="feet"/> stand in the room (the camera comes close behind).</summary>
     public bool Indoors(Vector3 feet)
@@ -405,7 +407,7 @@ public abstract class Building
         float patch = Trail.Noise2(x * 0.9f, z * 0.9f, seed + 41);
         if (patch < 1f - WallTuftShare) return 0f;
         var p = Local(new Vector3(x, 0f, z));
-        if (p.X > _room.Min.X - 0.1f && p.X < _room.Max.X + 0.1f && p.Z > _room.Min.Z - 0.1f && p.Z < _room.Max.Z + 0.1f) return 0f;
+        if (p.X > _room.Min.X - 0.1f && p.X < _room.Max.X + 0.1f && p.Z > _room.Min.Z - 0.1f && p.Z < _room.Max.Z + 0.1f || Earth(p)) return 0f;
         if (p.Z < _doorLocal.Z && p.Z > _doorLocal.Z - DoorKeep && MathF.Abs(p.X - _doorLocal.X) < DoorKeepHalf) return 0f;
         return WallTuftHeight * (0.6f + 0.8f * Trail.Smooth(1f - WallTuftShare, 1f, patch));
     }
@@ -413,6 +415,7 @@ public abstract class Building
     /// <summary>How much of the darker inner yard is at (x, z): 1 against the walls, fading to 0 into the pale one.</summary>
     public float YardDark(float x, float z)
     {
+        if (Earth(Local(new Vector3(x, 0f, z)))) return 1f;
         float walls = FromWalls(x, z);
         if (walls > YardOut + YardWander) return 0f;
         float dx = x - Middle.X, dz = z - Middle.Z;

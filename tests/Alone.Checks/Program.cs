@@ -55,6 +55,8 @@ var checks = new List<(string Name, Action Run)>
     ("torri del mondo: dal seme, una per quadrato al massimo accanto ai sentieri, distanti fra loro e dalla partenza, il terreno spianato sotto, uguali da ogni filo", Checks.TowersOfTheWorld),
     ("varianti della torre: dai quattro modelli, uguali dallo stesso seme, misure nei limiti, ognuna con le sue pietre", Checks.TowerVariants),
     ("torre: vicino alla partenza dal seme, sul terreno spianato, la porta verso la partenza; il tasto azione la apre solo vicino e puntandola, chiusa ferma, aperta si entra (la porta aperta non si attraversa) e si sta sulle assi; la lanterna sulla mensola si accende e spegne col tasto azione", Checks.TowerNearTheStart),
+    ("scala della torre: dal piede, pianerottolo dopo pianerottolo senza battere la testa, fino in cima dal varco nel parapetto (sotto un tetto, all'ultimo piano); una porta e una lanterna per piano; scale e piani diversi fra le torri", Checks.TowerStairs),
+    ("recinto della torre: terra nuda, la staccionata ferma, due o tre maialini di cui uno piccolo che non ne escono", Checks.TowerPen),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
     ("casetta: accanto alla torre e lontana dalla casa, alla stessa quota, la porta verso la torre; chiusa ferma, aperta si entra", Checks.CottageByTheTower),
 };

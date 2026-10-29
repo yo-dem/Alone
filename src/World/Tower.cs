@@ -24,8 +24,12 @@ namespace Alone.World;
 /// </summary>
 public sealed record TowerPlan(string Name, int Seed = 0, float FloorTop = 5.4f, float Upper = 6.2f, bool Flipped = false,
     bool Hoarding = true, bool Balcony = true, bool LeanTo = true, bool RuinedWall = true, bool LowWall = true, bool Pillar = true,
-    float Ruin = 0f, bool Furnished = true, float Half = 3.4f, float StoneShade = 1f, float WoodShade = 1f, bool Roof = false)
+    float Ruin = 0f, bool Furnished = true, float Half = 3.4f, float StoneShade = 1f, float WoodShade = 1f, bool Roof = false,
+    int Floors = 1, bool StairForward = false)
 {
+    // (29 October 2026, "rendi ben variabili le altre torri, sia nella disposizione delle scale che nel numero di piani che
+    // nell'arredamento": Floors, the rooms above the ground floor, one or two, sharing Upper; StairForward, the outer stair
+    // rising along the left face toward the front, then on round the tower the other way.)
     /// <summary>"La Torre" as the user approved it (the local git tag la-torre, and since).</summary>
     public static readonly TowerPlan Bastion = new("Bastione");
 
@@ -56,11 +60,15 @@ public sealed record TowerPlan(string Name, int Seed = 0, float FloorTop = 5.4f,
         }
         var model = Models[(int)(R(1) * Models.Length) % Models.Length];
         bool Now(bool was, int salt) => R(salt) < SwapChance ? !was : was;
+        // (Two rooms above most often where the model is tall above: each some 3.5 m or more to its ceiling.)
+        int floors = R(15) < (model.Upper >= 7.5f ? 0.85f : 0.4f) ? 2 : 1;
         return model with
         {
             Seed = seed == 0 ? 1 : seed,
             FloorTop = Math.Clamp(model.FloorTop + 0.6f * (R(2) - 0.5f), 4.8f, 5.8f),
-            Upper = Math.Clamp(model.Upper + 0.8f * (R(3) - 0.5f), 5.4f, 8.6f),
+            Upper = floors == 2 ? Math.Clamp(MathF.Max(model.Upper, 7.6f) + 0.8f * (R(3) - 0.5f), 7.2f, 8.6f) : Math.Clamp(model.Upper + 0.8f * (R(3) - 0.5f), 5.4f, 8.6f),
+            Floors = floors,
+            StairForward = R(16) < 0.5f,
             Flipped = R(4) < 0.5f,
             Balcony = Now(model.Balcony, 5) && model.Hoarding, // (the balcony stands out from the hoarding's floor)
             LeanTo = Now(model.LeanTo, 6),
@@ -90,7 +98,9 @@ public sealed class Tower : Building
     /// <summary>The ground floor's ceiling and the hoarding's floor (5.4 and 11.6 m for the first).</summary>
     public float FloorTop { get; }
     public float Top { get; }
-    private const float UpWall = 0.7f, UpFront = 0.9f, UpShelfX = 1.4f; // the walls above: their thickness (behind and at the sides), the front's inner face; the shelf up there
+    // The walls above: a hand in from those below (Up), UpWall thick, the front's inner face; the shelf up there. (The front was
+    // 0.8 thick until 29 October 2026: the rooms above square, their furniture turns with their doors.)
+    private const float Up = 0.1f, UpWall = 0.7f, UpFront = Up + UpWall, UpShelfX = 1.4f;
     public const float DoorHalf = 0.7f, DoorSpring = 1.6f, DoorBow = 1.1f; // the doorway's half width, where its arch springs, its arcs' radius
     private const float Clear = 10f; // trees keep this far from the middle, and the ground within it is gentle enough to level
     public override string Name => "Torre";
@@ -100,32 +110,45 @@ public sealed class Tower : Building
         (Plan, FloorTop, Half) = (plan, plan.FloorTop, plan.Half);
         Top = plan.FloorTop + plan.Upper;
         using var variant = Varied(plan.Seed);
+        Lay();
         var pieces = new List<Piece>();
         Build(pieces);
         if (plan.StoneShade != 1f || plan.WoodShade != 1f) for (int i = 0; i < pieces.Count; i++) pieces[i] = Shaded(pieces[i]);
         var door = new List<Piece>();
         var block = Door(door);
         Assemble(pieces, door, block, new Vector3(-DoorHalf + 0.08f, 0f, 0.79f), new Vector3(0f, 1.3f, 0.79f),
-            new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f), new Vector3(Half - Wall + 0.3f, Top, Depth - Wall + 0.3f)); // (both floors, since 28 October 2026; above the ground floor's ceiling once: between its boards what is over them showed lit)
+            new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f), new Vector3(Half - Wall + 0.3f, Top - 0.2f, Depth - Wall + 0.3f)); // (every floor, since 28 October 2026; above the ground floor's ceiling once: between its boards what is over them showed lit; under the roof's top since 29 October, the terrace out in the light)
         PlaceLamp(new Vector3(ShelfX, ShelfTop, Depth - Wall - ShelfDeep / 2f));
-        PlaceLamp(new Vector3(UpShelfX, FloorTop + ShelfTop, Depth - 0.1f - UpWall - ShelfDeep / 2f)); // (0.1: the body above is a hand narrower)
-        // The door of the floor above (28 October 2026, "dai una porta anche al piano di sopra"), in the doorway from the
-        // outer stair: made as a front door in a wall from Up to Up + UpWall, moved across and turned a quarter to the left
-        // (to the back until 29 October 2026), opening into the room.
-        var upper = new List<Piece>();
-        var upperBlock = Door(upper, UpDoorHalf, FloorTop + UpDoorSpring, UpDoorBow, FloorTop, 0.62f, 0.74f, 0.01f);
-        var across = new Vector3(UpDoorAcross, 0f, 0f);
-        AddDoor(upper.Select(p => Face(Shifted(p, across), 1)).ToList(), Face(Shifted(upperBlock, across), 1),
-            FacePoint(new Vector3(-UpDoorHalf + 0.08f, FloorTop, 0.68f) + across, 1), FacePoint(new Vector3(0f, FloorTop + 1.3f, 0.68f) + across, 1),
-            new Vector3(0f, FloorTop + 1f, Depth / 2f));
-        if (plan.Furnished) WardrobeDoors();
+        foreach (var lamp in _upLamps) PlaceLamp(lamp);
+        // The door of each floor above (28 October 2026, "dai una porta anche al piano di sopra"), in the doorway from the
+        // outer stair: made as a front door in a wall from Up to Up + UpWall, moved across and turned to its face, opening
+        // into the room.
+        foreach (var (face, t, floor) in _upDoors)
+        {
+            var upper = new List<Piece>();
+            var upperBlock = Door(upper, UpDoorHalf, floor + UpDoorSpring, UpDoorBow, floor, 0.62f, 0.74f, 0.01f);
+            var across = new Vector3(Dir * t, 0f, 0f);
+            AddDoor(upper.Select(p => Face(Shifted(p, across), face)).ToList(), Face(Shifted(upperBlock, across), face),
+                FacePoint(new Vector3(-UpDoorHalf + 0.08f, floor, 0.68f) + across, face), FacePoint(new Vector3(0f, floor + 1.3f, 0.68f) + across, face),
+                new Vector3(0f, floor + 1f, Depth / 2f));
+        }
+        foreach (var make in _props) make();
     }
+
+    /// <summary>The levels of the floors (the ground floor's 0, then each floor above, its boards' top) and, last, the top's.</summary>
+    public float FloorAt(int k) => k <= 0 ? 0f : k > Plan.Floors ? Top : FloorTop + (k - 1) * Plan.Upper / Plan.Floors;
+    private readonly List<Vector3> _upLamps = new();
+    private readonly List<Action> _props = new(); // (doors of furniture, made after the rooms' doors so those keep their numbers)
 
     // The wardrobe upstairs (Furnish), a store (28 October 2026: "l'armadio sopra deve potersi aprire e fornire nuovo spazio
     // per inserire oggetti"): two doors of two boards each, hinged at its sides, swinging out into the room, an iron handle
     // by the middle of each; the action key looking at it opens them and the store behind (Building.Store).
-    private const float WardrobeFrom = 1.3f, WardrobeTo = 2.7f, WardrobeDeep = 0.62f; // (on the left wall toward the front: the door up there is toward the back)
-    private float UpIn => Half - 0.1f - UpWall; // (the room above's inner faces across: ±2.6 for the first)
+    // (On the left wall at the end away from the door: toward the front when the stair rises toward the back, as on the first.)
+    private const float WardrobeDeep = 0.62f, WardrobeLong = 1.4f;
+    private float WardrobeFrom => Plan.StairForward ? UpBack - 0.5f - WardrobeLong : 1.3f;
+    private float WardrobeTo => WardrobeFrom + WardrobeLong;
+    private float UpIn => Half - Up - UpWall; // (the rooms above: inner faces across at ±UpIn, front and back at UpFront and UpBack: ±2.6, 0.8 and 6.0 for the first)
+    private float UpBack => Depth - Up - UpWall;
     private float WardrobeFront => -UpIn + WardrobeDeep; // (-1.98 for the first)
     private void WardrobeDoors()
     {
@@ -169,11 +192,15 @@ public sealed class Tower : Building
     protected override bool Covers(Vector3 p)
     {
         bool body = p.X > -Half - 0.4f && p.X < Half + 0.4f && p.Z > -0.4f && p.Z < Depth + 0.4f;
-        bool leanTo = Plan.LeanTo && p.X > -3.0f && p.X < 1.2f && p.Z > Depth && p.Z < Depth + 3.0f; // (behind)
-        bool walls = Plan.RuinedWall && p.X > Half && p.X < Half + 5.2f && p.Z > 0.1f && p.Z < 1.6f || Plan.LowWall && p.X > -Half - 3.8f && p.X < -Half && p.Z > Depth - 1.3f && p.Z < Depth + 0.2f;
-        bool stair = p.X < -Half && p.X > -Half - StairWide - 0.3f && p.Z > StairFootZ - 0.3f && p.Z < LandingTo + 0.3f;
-        return body || leanTo || walls || stair;
+        bool leanTo = Plan.LeanTo && p.X > PenFrom - 0.4f && p.X < PenTo + 0.4f && p.Z > Depth && p.Z < Depth + 3.0f; // (behind)
+        bool walls = Plan.RuinedWall && p.X > Half && p.X < Half + 5.2f && p.Z > 0.1f && p.Z < 1.6f || LowWallStands && p.X > -Half - 3.8f && p.X < -Half && p.Z > Depth - 1.3f && p.Z < Depth + 0.2f;
+        foreach (var (min, max) in _stairFeet)
+            if (p.X > min.X - 0.3f && p.X < max.X + 0.3f && p.Z > min.Y - 0.3f && p.Z < max.Y + 0.3f) return true;
+        return body || leanTo || walls;
     }
+
+    // The pen behind (Pen): its floor bare earth, dark ("il pavimento sia di terra brulla"), no tuft in it.
+    protected override bool Earth(Vector3 p) => Plan.LeanTo && p.X > PenFrom - 0.2f && p.X < PenTo + 0.2f && p.Z > Depth - 0.2f && p.Z < Depth + PenDeep + 0.3f;
 
     /// <summary>
     /// Where the tower stands in the world of <paramref name="seed"/>: some 24 to 40 m from the start,
@@ -257,58 +284,14 @@ public sealed class Tower : Building
         }
         Inside(into);
         Props(into, Shelf);
-        Stair(into, rubble, Low);
+        Stair(into);
         if (Plan.Furnished) Props(into, Furnish);
 
-        // The body above, a hand narrower, round a room since 28 October 2026 (it was solid; the outer stair comes up to its back door):
-        // walls UpWall thick, in front round a barred pointed window (dark behind until then), a ceiling of boards on
-        // beams under the stone roof, a shelf with a lamp on the back wall.
-        const float Up = 0.1f, WinHalf = WindowHalf, WinBow = WindowBow;
-        float Sill = FloorTop + 1.8f, Spring = FloorTop + 2.55f; // (7.2 and 7.95 for the first)
-        float upIn = H - Up - UpWall, upBack = D - Up - UpWall; // the room's inner faces: x = ±upIn, z = UpFront and upBack
-        into.Add(Box(new(-H + Up, FloorTop, upBack), new(H - Up, Top, D - Up), rubble, MossTop));
-        {
-            // The left wall round the doorway from the outer stair (on the back wall until 29 October 2026): made as a
-            // front wall, from Up out to Up + UpWall, the doorway UpDoorAcross along it, voussoirs over it (its jamb
-            // stones would run into the corner stones, so near the front), and turned a quarter to the left.
-            var wall = new List<Piece>();
-            float x = UpDoorAcross, from = D / 2f - upBack, to = D / 2f - UpFront;
-            wall.Add(Box(new(from, FloorTop, Up), new(x - UpDoorHalf, Top, Up + UpWall), rubble, MossTop));
-            wall.Add(Box(new(x + UpDoorHalf, FloorTop, Up), new(to, Top, Up + UpWall), rubble, MossTop));
-            wall.Add(new Piece(PieceKind.ArchWall, new(x, FloorTop + UpDoorSpring, Up + UpWall / 2f), new(2f * UpDoorHalf, Top - FloorTop - UpDoorSpring, UpWall),
-                UpDoorHalf, UpDoorBow, 2, rubble, MossTop));
-            var frame = new List<Piece>();
-            var arch = new Piece(PieceKind.ArchWall, new(0f, FloorTop + UpDoorSpring, Up), default, UpDoorHalf, UpDoorBow, 2, rubble, rubble);
-            Voussoirs(frame, arch, Up, 0.33f, 7, 60);
-            wall.AddRange(frame.Select(p => Shifted(p, new Vector3(x, 0f, 0f))));
-            into.AddRange(wall.Select(p => Face(p, 1)));
-        }
-        into.Add(Box(new(upIn, FloorTop, UpFront), new(H - Up, Top, upBack), rubble, MossTop));
-        into.Add(Box(new(-H + Up, FloorTop, Up), new(H - Up, Sill, UpFront), rubble, MossTop));
-        into.Add(Box(new(-H + Up, Sill, Up), new(-WinHalf, Top, UpFront), rubble, MossTop));
-        into.Add(Box(new(WinHalf, Sill, Up), new(H - Up, Top, UpFront), rubble, MossTop));
-        var window = new Piece(PieceKind.ArchWall, new(0f, Spring, (Up + UpFront) / 2f), new(2f * WinHalf, Top - Spring, UpFront - Up), WinHalf, WinBow, 2, rubble, MossTop);
-        into.Add(window);
-        into.Add(Box(new(-upIn, Top - 0.3f, UpFront), new(upIn, Top, upBack), rubble, MossTop));
-        into.Add(Box(new(-upIn, Top - 0.42f, UpFront), new(upIn, Top - 0.3f, upBack), Timber, Planks));
-        float spread = Depth / 6.8f; // (the first's depth: wider or narrower towers spread their beams and balcony with it)
-        foreach (var (z, i) in (ReadOnlySpan<(float, int)>)[(1.9f * spread, 0), (3.5f * spread, 1), (5.1f * spread, 2)])
-        {
-            float w = 0.22f + 0.12f * Hash(i, 5, 485), h = 0.26f + 0.12f * Hash(i, 6, 486);
-            into.Add(Lean(new(0f, Top - 0.42f - h / 2f, z), new(upIn + 0.2f, h / 2f, w / 2f), 0.025f * (Hash(i, 7, 487) - 0.5f), Timber with { Tint = 0.65f + 0.25f * Hash(i, 10, 490) }, 0.05f * (Hash(i, 8, 488) - 0.5f)));
-        }
-        Props(into, list => Shelf(list, UpShelfX, FloorTop + ShelfTop, upBack));
-        // (The bars up to the arch; behind them the room now.)
-        foreach (float x in (ReadOnlySpan<float>)[-0.25f, 0f, 0.25f])
-            into.Add(Box(new(x - 0.025f, Sill, 0.3f), new(x + 0.025f, Spring + window.ArchTop(x) + 0.03f, 0.35f), Iron, solid: false));
-        foreach (float y in (ReadOnlySpan<float>)[-0.45f, 0f, 0.4f])
-        {
-            float across = y <= 0f ? WinHalf : MathF.Sqrt(WinBow * WinBow - y * y) - (WinBow - WinHalf);
-            into.Add(Box(new(-across, Spring + y - 0.025f, 0.3f), new(across, Spring + y + 0.025f, 0.35f), Iron, solid: false));
-        }
-        into.Add(Box(new(-0.68f, Sill - 0.12f, -0.03f), new(0.68f, Sill + 0.02f, 0.4f), Rock(2, 7), MossTop, solid: false));
-        Voussoirs(into, window, Up, 0.33f, 7, 20);
-        Jambs(into, WinHalf, Sill + 0.02f, Spring, Up - 0.03f, 0.27f, 21);
+        // The body above, a hand narrower (Up), round a room since 28 October 2026 (it was solid), on some towers two since
+        // 29 October 2026: each room's walls UpWall thick, its door from the outer stair, a barred pointed window where the
+        // stair does not pass before it (in front on the first), a shelf with a lamp; a floor of boards on beams between
+        // the rooms, a ceiling of boards on beams under the stone roof over the last.
+        for (int k = 1; k <= Plan.Floors; k++) UpperRoom(into, k);
 
         // The doorway's frame: voussoirs, the jamb stones, the shield over it.
         var door = new Piece(PieceKind.ArchWall, new(0f, DoorSpring, T / 2f), default, DoorHalf, DoorBow, 2, rubble, rubble);
@@ -340,39 +323,27 @@ public sealed class Tower : Building
         }
 
         // The timber band at the first floor, iron straps on it, moss on top.
-        for (int side = 0; side < 4; side++)
-        {
-            // (Two or three timbers end to end, each its own section and a little out of true.)
-            var band = new List<Piece>();
-            for (float x = -H - 0.16f; x < H + 0.1f;)
-            {
-                int j = side * 8 + (int)((x + H) * 3f);
-                float length = MathF.Min(2.2f + 1.6f * Hash(j, 1, 451), H + 0.16f - x), tall = 0.3f + 0.08f * Hash(j, 2, 452), deep = 0.13f + 0.04f * Hash(j, 3, 453);
-                if (H + 0.16f - x - length < 0.8f) length = H + 0.16f - x;
-                band.Add(Lean(new(x + length / 2f, FloorTop + 0.02f - tall / 2f - 0.02f * Hash(j, 4, 454), 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
-                    0.02f * (Hash(j, 5, 455) - 0.5f), Timber with { Tint = 0.8f + 0.3f * Hash(j, 6, 456) }, 0.01f * (Hash(j, 7, 457) - 0.5f)));
-                x += length;
-            }
-            for (int k = -2; k <= 2; k++)
-            {
-                if (side == 0 && k == 0) continue;
-                float x = k * 1.3f;
-                band.Add(Box(new(x - 0.05f, FloorTop - 0.45f, -0.2f), new(x + 0.05f, FloorTop + 0.06f, -0.15f), Iron, solid: false));
-            }
-            into.AddRange(band.Select(p => Face(p, side)));
-        }
+        Band(into, FloorTop, 0f, 0);
 
-        // The hoarding round the top: a floor out on posts and struts.
+        // The hoarding round the top: a floor out on posts and struts. (Not where the outer stair comes up past it, since
+        // 29 October 2026: it would close the stair over the head; there it ends.)
         for (int side = 0; side < 4 && Plan.Hoarding; side++)
         {
-            var hoard = new List<Piece>
+            var hoard = new List<Piece>();
+            for (float x = -H - 0.6f; x < H + 0.6f - 0.01f;)
             {
-                Box(new(-H - 0.6f, Top - 0.15f, -0.6f), new(H + 0.6f, Top + 0.15f, Up), Timber, Planks),
-            };
+                if (HighStair(side, x + 0.05f)) { x += 0.1f; continue; }
+                float end = x;
+                while (end < H + 0.6f - 0.01f && !HighStair(side, end + 0.05f)) end += 0.1f;
+                end = MathF.Min(end, H + 0.6f);
+                hoard.Add(Box(new(x, Top - 0.15f, -0.6f), new(end, Top + 0.15f, Up), Timber, Planks));
+                x = end;
+            }
             for (int k = -2; k <= 2; k++)
             {
                 if (k == 0) continue;
                 float x = k * 1.35f;
+                if (HighStair(side, x)) continue;
                 hoard.Add(Box(new(x - 0.1f, Top - 1.7f, -0.28f), new(x + 0.1f, Top - 0.15f, Up), Grain, solid: false));
                 hoard.Add(Tilt(new(x, Top - 0.78f, -0.42f), new(0.06f, 0.55f, 0.06f), 0f, -0.6f, Grain));
                 hoard.Add(Box(new(x - 0.11f, Top - 1.2f, -0.3f), new(x + 0.11f, Top - 1.1f, -0.26f), Iron, solid: false));
@@ -380,7 +351,8 @@ public sealed class Tower : Building
             into.AddRange(hoard.Select(p => Face(p, side)));
         }
 
-        // The broken parapet: courses of differing heights, crenels, slabs over some, fallen stones.
+        // The broken parapet: courses of differing heights, crenels, slabs over some, fallen stones; a gap where the outer
+        // stair comes up to the top (29 October 2026: "una scala che possa arrivare anche nell'ultimo piano").
         for (int side = 0; side < 4; side++)
         {
             var wall = new List<Piece>();
@@ -389,11 +361,12 @@ public sealed class Tower : Building
             for (int k = 0; k < n; k++)
             {
                 float x0 = -H + Up + k * W, x1 = x0 + W;
+                if (Gap(side, x0 + W / 2f)) continue;
                 float rise = 1.0f + 1.0f * Hash(side, k, 331);
                 if (k % 3 == 1 && Hash(side, k, 332) < 0.7f && !Plan.Roof) rise = 0.45f; // a crenel
                 if (Plan.Roof) rise = RoofWall + 0.06f * Hash(side, k, 339); // (under a roof: a low wall all round, whole, the eaves on it)
-                if (side == 3 && k < n / 2 && Plan.Balcony) rise *= 0.35f; // fallen where the balcony is (the right side: three quarter turns from the front)
-                if (side == 0 && k is 4 or 5 && Plan.Pillar && !Plan.Roof) rise = 4.6f + 0.6f * Hash(side, k, 333); // the pillar
+                if (side == 3 && k < n / 2 && BalconyStands) rise *= 0.35f; // fallen where the balcony is (the right side: three quarter turns from the front)
+                if (side == 0 && k is 4 or 5 && PillarStands) rise = 4.6f + 0.6f * Hash(side, k, 333); // the pillar
                 if (side == 2 && !Plan.Roof) rise *= 0.7f;
                 // (A ruin: the parapet down toward its foot here and there, more the more ruined.)
                 if (Plan.Ruin > 0f && rise != 0.45f && rise < 4f && !Plan.Roof) rise *= 1f - Plan.Ruin * (0.4f + 0.55f * Hash(side, k, 338));
@@ -406,7 +379,7 @@ public sealed class Tower : Building
             into.AddRange(wall.Select(p => Face(p, side)));
         }
         // Split timbers out of the top: an upright by the pillar, one leaning at the back.
-        if (Plan.Pillar && !Plan.Roof)
+        if (PillarStands)
         {
             into.Add(Box(new(-0.95f, Top + 0.15f, -0.05f), new(-0.72f, Top + 4.9f, 0.16f), Grain, solid: false));
             into.Add(Box(new(-0.7f, Top + 0.15f, 0.0f), new(-0.55f, Top + 3.6f, 0.14f), Grain with { Tint = 0.85f }, solid: false));
@@ -418,10 +391,177 @@ public sealed class Tower : Building
             into.Add(Tilt(new(H - 0.4f, Top + 1.6f, 1.6f), new(0.08f, 1.3f, 0.08f), 0.9f, -0.3f, Grain));
         }
 
-        if (Plan.Balcony) Balcony(into);
+        if (BalconyStands) Balcony(into);
         if (Plan.RuinedWall) RuinedWall(into);
-        if (Plan.LowWall) LowWall(into);
-        if (Plan.LeanTo) LeanTo(into);
+        if (LowWallStands) LowWall(into);
+        if (Plan.LeanTo) PenBehind(into);
+    }
+
+    // A room above (k from 1), from FloorAt(k) to FloorAt(k + 1): its four walls (its door where the stair's landing is,
+    // its window on the first face free of the stair: the front, the face across from the door, the others), its ceiling
+    // (the floor of the room above, or the stone roof), and what is in it. Its furniture is set out as if its door were in
+    // the left wall, as on the first (Bedroom, Storeroom), then turned to where the door is.
+    private void UpperRoom(List<Piece> into, int k)
+    {
+        float y0 = FloorAt(k), y1 = FloorAt(k + 1);
+        bool last = k == Plan.Floors;
+        var rubble = RubbleFace;
+        var (doorFace, doorT, _) = _upDoors[k - 1];
+        bool tall = y1 - y0 > 5f; // (the first's room, 6.2 m: its window as it was)
+        float sill = y0 + (tall ? 1.8f : 1.05f), spring = sill + 0.75f;
+        int windowFace = WindowFace(doorFace, sill, spring + WindowBow);
+        for (int face = 0; face < 4; face++)
+        {
+            var wall = new List<Piece>();
+            UpperWall(wall, face % 2 == 0 ? Half - Up : UpIn, y0, y1, face == doorFace ? Dir * doorT : null, face == windowFace ? sill : null, spring, (k - 1) * 100);
+            into.AddRange(wall.Select(p => Face(p, face)));
+        }
+        float spread = Depth / 6.8f; // (the first's depth: wider or narrower towers spread their beams and balcony with it)
+        if (last)
+        {
+            into.Add(Box(new(-UpIn, Top - 0.3f, UpFront), new(UpIn, Top, UpBack), rubble, MossTop));
+            into.Add(Box(new(-UpIn, Top - 0.42f, UpFront), new(UpIn, Top - 0.3f, UpBack), Timber, Planks));
+            foreach (var (z, i) in (ReadOnlySpan<(float, int)>)[(1.9f * spread, 0), (3.5f * spread, 1), (5.1f * spread, 2)])
+            {
+                float w = 0.22f + 0.12f * Hash(i, 5, 485), h = 0.26f + 0.12f * Hash(i, 6, 486);
+                into.Add(Lean(new(0f, Top - 0.42f - h / 2f, z), new(UpIn + 0.2f, h / 2f, w / 2f), 0.025f * (Hash(i, 7, 487) - 0.5f), Timber with { Tint = 0.65f + 0.25f * Hash(i, 10, 490) }, 0.05f * (Hash(i, 8, 488) - 0.5f)));
+            }
+        }
+        else
+        {
+            // The floor of the room above: boards running front to back, on beams across (as the ground floor's ceiling);
+            // outside, a timber band round the body at its level.
+            for (float x = -UpIn; x < UpIn - 0.05f;)
+            {
+                int j = (int)((x + Half) * 10f) + 100 * k;
+                float w = MathF.Min(0.18f + 0.16f * Hash(j, 1, 401), UpIn - x), drop = 0.03f * Hash(j, 2, 402), thick = 0.18f + 0.07f * Hash(j, 3, 403);
+                into.Add(Box(new(x + 0.008f, y1 - thick - drop, UpFront), new(x + w - 0.008f, y1 - drop, UpBack), Grain with { Tint = 0.7f + 0.3f * Hash(j, 4, 404) }));
+                x += w;
+            }
+            foreach (var (z, i) in (ReadOnlySpan<(float, int)>)[(2.0f * spread, 0), (3.45f * spread, 1), (4.75f * spread, 2)])
+            {
+                float w = 0.22f + 0.12f * Hash(i + 3 * k, 5, 405), h = 0.26f + 0.12f * Hash(i + 3 * k, 6, 406);
+                into.Add(Lean(new(0f, y1 - 0.2f - h / 2f, z), new(UpIn + 0.2f, h / 2f, w / 2f), 0.025f * (Hash(i + 3 * k, 7, 407) - 0.5f),
+                    Timber with { Tint = 0.65f + 0.25f * Hash(i + 3 * k, 10, 410) }, 0.05f * (Hash(i + 3 * k, 8, 408) - 0.5f)));
+            }
+            Band(into, y1, Up, 20 * k);
+        }
+
+        // What is in it, set out with the door in the left wall, then turned (r quarter turns) to the door's face.
+        int r = (doorFace + 3) % 4, window = windowFace < 0 ? -1 : (windowFace - r + 4) % 4;
+        float doorZ = Depth / 2f - Dir * doorT; // (the door's middle along the left wall)
+        var room = new List<Piece>();
+        // The shelf and its lamp on the back wall (left of the middle, by the right wall), on the front wall when the window is behind.
+        int shelfTurn = window == 2 ? 2 : 0;
+        float shelfX = UpShelfX * Half / 3.4f;
+        var shelf = new List<Piece>();
+        Shelf(shelf, k == 1 && Plan.Seed == 0 ? UpShelfX : shelfX, y0 + ShelfTop, UpBack);
+        room.AddRange(shelf.Select(p => Face(p, shelfTurn)));
+        _upLamps.Add(FacePoint(FacePoint(new Vector3(k == 1 && Plan.Seed == 0 ? UpShelfX : shelfX, y0 + ShelfTop, UpBack - ShelfDeep / 2f), shelfTurn), r));
+        if (Plan.Furnished)
+        {
+            if (k == 1) Bedroom(room, window, doorZ, shelfTurn);
+            else Storeroom(room, y0, window, doorZ, shelfTurn, k);
+        }
+        for (int i = 0; i < room.Count; i++) room[i] = Face(room[i], r) with { Prop = true };
+        into.AddRange(room);
+    }
+
+    // The face of a room above for its window, between `low` and `high`: the front, the face across from the door, then the
+    // others, the first before which the stair does not pass (it, and one standing on it, within a little of the window).
+    // None (-1) if the stair passes before every one.
+    private int WindowFace(int doorFace, float low, float high)
+    {
+        foreach (int face in (ReadOnlySpan<int>)[0, (doorFace + 2) % 4, (doorFace + 1) % 4, (doorFace + 3) % 4])
+        {
+            if (face == doorFace) continue;
+            bool before = false;
+            foreach (var s in _stair)
+            {
+                if (s.Face != face || s.Corner) continue;
+                float a = MathF.Max(MathF.Min(s.T0, s.T1), -1.1f), b = MathF.Min(MathF.Max(s.T0, s.T1), 1.1f);
+                if (a > b) continue;
+                float lo = MathF.Min(s.Top(a), s.Top(b)) - 0.9f, hi = MathF.Max(s.Top(a), s.Top(b)) + 1.8f;
+                before |= hi > low - 0.2f && lo < high + 0.3f;
+            }
+            if (!before) return face;
+        }
+        return -1;
+    }
+
+    // A wall of a room above made as a front wall: across ±`span`, from Up out to Up + UpWall, `y0` to `y1`, round its
+    // doorway from the outer stair at `door` across (springing UpDoorSpring over the floor, voussoirs over it), and its
+    // barred pointed window in the middle (from `sill`, springing at `spring`; voussoirs, jamb stones, a sill stone
+    // outside). Blocks rise whole beside each opening, as in the side walls below (one block under the sill across the
+    // whole wall once, its top seen in the window and held under the wall either side: 29 October 2026).
+    private void UpperWall(List<Piece> wall, float span, float y0, float y1, float? door, float? sill, float spring, int seed)
+    {
+        var rubble = RubbleFace;
+        float z0 = Up, z1 = Up + UpWall, zm = (z0 + z1) / 2f;
+        var cuts = new List<(float X, float Half, bool Door)>();
+        if (door is { } d) cuts.Add((d, UpDoorHalf, true));
+        if (sill is not null) cuts.Add((0f, WindowHalf, false));
+        cuts.Sort((a, b) => a.X.CompareTo(b.X));
+        float x = -span;
+        foreach (var (cx, half, isDoor) in cuts)
+        {
+            if (cx - half > x + 0.01f) wall.Add(Box(new(x, y0, z0), new(cx - half, y1, z1), rubble, MossTop));
+            var frame = new List<Piece>();
+            if (isDoor)
+            {
+                wall.Add(new Piece(PieceKind.ArchWall, new(cx, y0 + UpDoorSpring, zm), new(2f * half, y1 - y0 - UpDoorSpring, UpWall), half, UpDoorBow, 2, rubble, MossTop));
+                Voussoirs(frame, new Piece(PieceKind.ArchWall, new(0f, y0 + UpDoorSpring, Up), default, half, UpDoorBow, 2, rubble, rubble), Up, 0.33f, 7, 60 + seed);
+            }
+            else
+            {
+                float s = sill!.Value, w = WindowHalf, bow = WindowBow;
+                wall.Add(Box(new(cx - half, y0, z0), new(cx + half, s, z1), rubble, MossTop));
+                var window = new Piece(PieceKind.ArchWall, new(0f, spring, zm), new(2f * w, y1 - spring, UpWall), w, bow, 2, rubble, MossTop);
+                frame.Add(window);
+                // (The bars up to the arch; behind them the room.)
+                foreach (float bx in (ReadOnlySpan<float>)[-0.25f, 0f, 0.25f])
+                    frame.Add(Box(new(bx - 0.025f, s, 0.3f), new(bx + 0.025f, spring + window.ArchTop(bx) + 0.03f, 0.35f), Iron, solid: false));
+                foreach (float y in (ReadOnlySpan<float>)[-0.45f, 0f, 0.4f])
+                {
+                    float across = y <= 0f ? w : MathF.Sqrt(bow * bow - y * y) - (bow - w);
+                    frame.Add(Box(new(-across, spring + y - 0.025f, 0.3f), new(across, spring + y + 0.025f, 0.35f), Iron, solid: false));
+                }
+                frame.Add(Box(new(-0.68f, s - 0.12f, -0.03f), new(0.68f, s + 0.02f, 0.4f), Rock(2, 7 + seed), MossTop, solid: false));
+                frame.Add(Box(new(-0.64f, s - 0.16f, Up + UpWall - 0.32f), new(0.64f, s + 0.03f, Up + UpWall + 0.05f), Rock(4, 8 + seed, 0.9f), solid: false)); // (and inside: SideWall)
+                Voussoirs(frame, window, Up, 0.33f, 7, 20 + seed);
+                Jambs(frame, w, s + 0.02f, spring, Up - 0.03f, 0.27f, 21 + seed);
+            }
+            wall.AddRange(frame.Select(p => Shifted(p, new Vector3(cx, 0f, 0f))));
+            x = cx + half;
+        }
+        if (span > x + 0.01f) wall.Add(Box(new(x, y0, z0), new(span, y1, z1), rubble, MossTop));
+    }
+
+    // A timber band round the body at `y`, its face at `front` (the walls' face there), iron straps on it, moss on top:
+    // two or three timbers end to end on each side, each its own section and a little out of true.
+    private void Band(List<Piece> into, float y, float front, int seed)
+    {
+        float H = Half - front;
+        for (int side = 0; side < 4; side++)
+        {
+            var band = new List<Piece>();
+            for (float x = -H - 0.16f; x < H + 0.1f;)
+            {
+                int j = side * 8 + (int)((x + H) * 3f) + 64 * seed;
+                float length = MathF.Min(2.2f + 1.6f * Hash(j, 1, 451), H + 0.16f - x), tall = 0.3f + 0.08f * Hash(j, 2, 452), deep = 0.13f + 0.04f * Hash(j, 3, 453);
+                if (H + 0.16f - x - length < 0.8f) length = H + 0.16f - x;
+                band.Add(Lean(new(x + length / 2f, y + 0.02f - tall / 2f - 0.02f * Hash(j, 4, 454), front + 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
+                    0.02f * (Hash(j, 5, 455) - 0.5f), Timber with { Tint = 0.8f + 0.3f * Hash(j, 6, 456) }, 0.01f * (Hash(j, 7, 457) - 0.5f)));
+                x += length;
+            }
+            for (int k = -2; k <= 2; k++)
+            {
+                if (side == 0 && k == 0) continue;
+                float x = k * 1.3f * H / 3.4f;
+                band.Add(Box(new(x - 0.05f, y - 0.45f, front - 0.2f), new(x + 0.05f, y + 0.06f, front - 0.15f), Iron, solid: false));
+            }
+            into.AddRange(band.Select(p => Face(p, side)));
+        }
     }
 
     // A roof (30 October 2026, towers told apart at a glance: "tutte e 3 identiche"): a pyramid of slates as the cottage's
@@ -512,24 +652,73 @@ public sealed class Tower : Building
     }
 
     // The lean-to, behind since 29 October 2026 (on the left, where the outer stair now stands, until then): made on the
-    // left face as it was and turned a quarter to the back. A cobbled floor, two posts, rails and slats, a sloping roof of boards.
-    private void LeanTo(List<Piece> into)
+    // left face as it was and turned a quarter to the back: two posts, a sloping roof of boards. A pen for pigs since the
+    // same evening ("in questa verandina sotto ci sia un recinto con dei maialini, e che quindi il pavimento sia di terra
+    // brulla (2 maialini massimo 3, di cui uno piccolo)"): no cobbles, bare earth (Earth: the yard's darkest, no tuft); a
+    // fence of rough wood round its three open sides, two rails and slats, a trough of boards along the wall. The pigs
+    // are a herd of their own (Pigs, Pen), kept inside.
+    private const float PenOut = 2.6f, PenNear = 0.75f, PenFar = 4.25f; // (in the left face's frame: the outer side's posts out from the wall, along it)
+    private float PenFrom => PenNear - Depth / 2f; // (behind, across: from, to; how deep)
+    private float PenTo => PenFar - Depth / 2f;
+    private const float PenDeep = PenOut;
+    /// <summary>Inside the pen behind, in the world (where its pigs keep): none without one.</summary>
+    public (Vector2 Min, Vector2 Max)? Pen
+    {
+        get
+        {
+            if (!Plan.LeanTo) return null;
+            Vector3 a = Point(FacePoint(new(-Half - PenOut + 0.3f, 0f, PenNear + 0.3f), 1)), b = Point(FacePoint(new(-Half - 0.6f, 0f, PenFar - 0.3f), 1));
+            return (new(MathF.Min(a.X, b.X), MathF.Min(a.Z, b.Z)), new(MathF.Max(a.X, b.X), MathF.Max(a.Z, b.Z)));
+        }
+    }
+    private void PenBehind(List<Piece> into)
     {
         float H = Half;
-        var rubble = RubbleFace;
-        var leanTo = new List<Piece>();
-        float Lx = -H - 2.6f;
-        leanTo.Add(Box(new(-H - 2.8f, -0.3f, 0.5f), new(-H, 0.06f, 4.5f), rubble, Cobbles));
-        foreach (float z in (ReadOnlySpan<float>)[0.75f, 4.25f])
-            leanTo.Add(Box(new(Lx - 0.1f, 0f, z - 0.1f), new(Lx + 0.1f, 2.3f, z + 0.1f), Grain));
-        foreach (float y in (ReadOnlySpan<float>)[0.85f, 1.6f])
-            leanTo.Add(Box(new(Lx - 0.06f, y, 0.85f), new(Lx + 0.06f, y + 0.12f, 4.15f), Timber));
-        for (int k = 0; k < 5; k++)
+        var pen = new List<Piece>();
+        float Lx = -H - PenOut;
+        foreach (float z in (ReadOnlySpan<float>)[PenNear, PenFar])
+            pen.Add(Box(new(Lx - 0.1f, -0.2f, z - 0.1f), new(Lx + 0.1f, 2.3f, z + 0.1f), Grain));
+        // The fence: posts (the roof's at the outer corners), two rails between, each its own section and shade; slats
+        // nailed on below, of their own widths and heights, one broken short. Along the outer side and across both ends.
+        int seed = 0;
+        void Fence(Vector2 a, Vector2 b, bool posts)
         {
-            // (Slats of their own widths and heights, one broken short.)
-            float z = 1.2f + k * 0.65f + 0.1f * (Hash(k, 1, 461) - 0.5f), w = 0.04f + 0.04f * Hash(k, 2, 462), top = k == 3 ? 1.05f : 1.6f + 0.2f * Hash(k, 3, 463);
-            leanTo.Add(Box(new(Lx - 0.04f, 0.06f, z - w), new(Lx + 0.04f, top, z + w), Grain with { Tint = 0.75f + 0.25f * Hash(k, 4, 464) }, solid: false));
+            var along = b - a;
+            float length = along.Length();
+            var way = along / length;
+            bool acrossZ = MathF.Abs(way.Y) > MathF.Abs(way.X);
+            if (posts)
+                foreach (var p in (ReadOnlySpan<Vector2>)[a, (a + b) / 2f])
+                {
+                    seed++;
+                    pen.Add(Box(new(p.X - 0.06f - 0.02f * Hash(seed, 1, 471), -0.2f, p.Y - 0.06f), new(p.X + 0.06f, 1.12f + 0.08f * Hash(seed, 2, 472), p.Y + 0.06f + 0.02f * Hash(seed, 3, 473)),
+                        Grain with { Tint = 0.65f + 0.3f * Hash(seed, 4, 474) }));
+                }
+            foreach (float y in (ReadOnlySpan<float>)[0.38f, 0.88f])
+            {
+                seed++;
+                float thick = 0.05f + 0.015f * Hash(seed, 1, 475), sag = 0.03f * Hash(seed, 2, 476);
+                var lo = new Vector3(MathF.Min(a.X, b.X), y - sag, MathF.Min(a.Y, b.Y)) - (acrossZ ? new Vector3(thick, 0f, 0f) : new Vector3(0f, 0f, thick));
+                var hi = new Vector3(MathF.Max(a.X, b.X), y + 0.11f - sag, MathF.Max(a.Y, b.Y)) + (acrossZ ? new Vector3(thick, 0f, 0f) : new Vector3(0f, 0f, thick));
+                pen.Add(Box(lo, hi, Timber with { Tint = 0.75f + 0.3f * Hash(seed, 3, 477) }));
+            }
+            for (float d = 0.25f; d < length - 0.15f; d += 0.42f + 0.12f * Hash(seed, 5, 478))
+            {
+                seed++;
+                var p = a + way * d;
+                float w = 0.04f + 0.035f * Hash(seed, 1, 461), top = Hash(seed, 2, 462) < 0.12f ? 0.55f : 0.95f + 0.12f * Hash(seed, 3, 463);
+                var half = acrossZ ? new Vector3(0.025f, 0f, w) : new Vector3(w, 0f, 0.025f);
+                var outward = acrossZ ? new Vector3(-0.08f, 0f, 0f) : new Vector3(0f, 0f, 0f);
+                pen.Add(Box(new Vector3(p.X, 0.02f, p.Y) + outward - half, new Vector3(p.X, top, p.Y) + outward + half, Grain with { Tint = 0.7f + 0.3f * Hash(seed, 4, 464) }, solid: false));
+            }
         }
+        Fence(new(Lx, PenNear + 0.1f), new(Lx, PenFar - 0.1f), posts: false);
+        Fence(new(-H - 0.05f, PenNear), new(Lx + 0.1f, PenNear), posts: true);
+        Fence(new(-H - 0.05f, PenFar), new(Lx + 0.1f, PenFar), posts: true);
+        // The trough along the wall: a box of boards, dark inside.
+        float t0 = 0.5f * (PenNear + PenFar) - 0.75f, t1 = t0 + 1.5f;
+        pen.Add(Box(new(-H - 0.5f, 0f, t0), new(-H - 0.05f, 0.34f, t1), Grain with { Tint = 0.7f }, Timber with { Tint = 0.6f }));
+        pen.Add(Box(new(-H - 0.44f, 0.2f, t0 + 0.06f), new(-H - 0.11f, 0.35f, t1 - 0.06f), Timber with { Tint = 0.3f }, solid: false));
         // The roof: boards side by side, each its own width, thickness and length, not quite at one slope.
         // (Solid: the user walked through it.)
         float roofDx = 2.9f, roofDy = 1.45f, slope = MathF.Atan2(roofDy, roofDx), roofLength = MathF.Sqrt(roofDx * roofDx + roofDy * roofDy);
@@ -538,11 +727,11 @@ public sealed class Tower : Building
             int k = (int)(z * 10f);
             float w = MathF.Min(0.2f + 0.16f * Hash(k, 1, 465), 4.7f - z), thick = 0.05f + 0.03f * Hash(k, 2, 466), longer = 0.2f * (Hash(k, 3, 467) - 0.5f);
             float tip = slope + 0.04f * (Hash(k, 4, 468) - 0.5f);
-            leanTo.Add(Lean(new(-H - roofDx / 2f - longer / 2f, 2.3f + roofDy / 2f + 0.03f * Hash(k, 5, 469), z + w / 2f), new(roofLength / 2f + MathF.Abs(longer) / 2f, thick, w / 2f - 0.01f),
+            pen.Add(Lean(new(-H - roofDx / 2f - longer / 2f, 2.3f + roofDy / 2f + 0.03f * Hash(k, 5, 469), z + w / 2f), new(roofLength / 2f + MathF.Abs(longer) / 2f, thick, w / 2f - 0.01f),
                 tip, Grain with { Tint = 0.55f + 0.3f * Hash(k, 6, 470) }, 0.02f * (Hash(k, 7, 471) - 0.5f), solid: true));
             z += w;
         }
-        into.AddRange(leanTo.Select(p => Face(p, 1)));
+        into.AddRange(pen.Select(p => Face(p, 1)));
     }
 
     // The room's wood and its walls' roughness (26 October 2026, the user inside: "gli angoli sono
@@ -590,6 +779,9 @@ public sealed class Tower : Building
             frame.Add(Box(new(-across, SideSpring + y - 0.025f, T / 2f - 0.025f), new(across, SideSpring + y + 0.025f, T / 2f + 0.025f), Iron, solid: false));
         }
         frame.Add(Box(new(-0.68f, SideSill - 0.12f, -0.13f), new(0.68f, SideSill + 0.02f, 0.3f), Rock(3, 7), MossTop, solid: false));
+        // (And one inside, into the jambs: the walls' rounded edges left a notch at each end of the sill there, through which
+        // the meadow showed, 29 October 2026: "togliendo gli spazi che vedo sotto questa finestra".)
+        frame.Add(Box(new(-0.64f, SideSill - 0.16f, T - 0.32f), new(0.64f, SideSill + 0.03f, T + 0.05f), Rock(4, 7, 0.9f), solid: false));
         int seed = x > 0f ? 40 : 50; // (each side its own stones)
         Voussoirs(frame, window, 0f, 0.33f, 7, seed);
         Jambs(frame, Wh, SideSill + 0.02f, SideSpring, -0.03f, 0.27f, seed + 1);
@@ -606,42 +798,221 @@ public sealed class Tower : Building
     // the left wall up there (UpDoorZ along it, UpDoorHalf wide each side, its arch springing UpDoorSpring over the floor);
     // stone built up solid from below the ground; a handrail along its open side and the landing's back (Handrail). The
     // left window of the ground floor, which it would have hidden, went to the back wall (the user's choice).
+    // Since the same evening ("creando una scala che possa arrivare anche nell'ultimo piano"; "rendi ben variabili le altre
+    // torri... nella disposizione delle scale"): from that landing it goes on round the tower the way it climbs (toward the
+    // back and along the back face on the first; StairForward: toward the front and across the front), up to each floor
+    // above, a landing before its door, and to the top: a landing level with the hoarding's floor (the wall's top where there
+    // is none) before a gap in the parapet. Past the first landing it is narrower (UpperWide): stone steps out of the wall on
+    // corbels, UpperTread long, rising no more than UpperRise, at UpperPace where it turns a corner; round a corner, a square
+    // landing on a pier from the ground. The roofed towers' stair ends at the last room (under the eaves no one stands up).
+    // Laid out (Lay) as stretches along the faces, each in its face's own frame turned to the front: t along it the way the
+    // stair climbs (x = Dir t), out from the wall (z = -out).
     public const float StairWide = 2.3f, StairTread = 0.27f, UpDoorHalf = 0.5f;
+    private const float UpperWide = 1.3f, UpperTread = 0.25f, UpperRise = 0.29f, UpperGentle = 0.235f, UpperPace = 0.26f;
+    private const float DoorLanding = 1.5f, Arrival = 1.2f, DoorClear = 0.6f, StepDeep = 0.45f;
     public float UpDoorZ => Depth - 1.7f; // (5.1 for the first)
     private int StairSteps => (int)MathF.Round(FloorTop / (5.4f / 22f)) - 1; // (21 for the first, the rise kept: steps added or taken off with the floor's height)
     private const float UpDoorSpring = 1.4f, UpDoorBow = 0.7f;
-    private float UpDoorAcross => Depth / 2f - UpDoorZ; // (along the left face made as a front)
-    /// <summary>The landing along the left face, the stair's foot (z), and the middle of the stair across (x).</summary>
+    /// <summary>The landing along the left face, the stair's foot (z), and the middle of the stair across (x), as the first's (the stair climbing toward the back).</summary>
     public float LandingFrom => UpDoorZ - 0.75f;
     public float LandingTo => UpDoorZ + 0.75f;
     public float StairMidX => -Half - StairWide / 2f;
     public float StairFootZ => LandingFrom - StairSteps * StairTread;
     private float StairRise => FloorTop / (StairSteps + 1);
-    private void Stair(List<Piece> into, Surface rubble, float low)
+    private int Dir => Plan.StairForward ? 1 : -1;
+    private int Next(int face) => Dir < 0 ? (face + 1) % 4 : (face + 3) % 4;
+
+    // A stretch of the stair along a face: Steps treads from T0 to T1, each Rise over the one before from Y0 (the level it
+    // starts from), or none: flat at Y0 (a landing; Corner, the square past the face's end toward the next face).
+    private readonly record struct Stretch(int Face, float T0, float T1, float Y0, int Steps, float Rise, float Wide, bool Solid, bool Corner)
     {
-        float x0 = -Half - StairWide, x1 = -Half;
-        into.Add(Box(new(x0, low, LandingFrom), new(x1, FloorTop, LandingTo), rubble, Rock(0, 481, 0.85f)));
-        for (int k = 0; k < StairSteps; k++)
+        public float Tread => Steps == 0 ? 0f : (T1 - T0) / Steps;
+        /// <summary>The tread's top at t.</summary>
+        public float Top(float t) => Steps == 0 ? Y0 : Y0 + (Math.Clamp(MathF.Floor((t - T0) / Tread), 0f, Steps - 1f) + 1f) * Rise;
+        /// <summary>The level it leads to.</summary>
+        public float End => Steps == 0 ? Y0 : Y0 + (Steps + 1) * Rise;
+        /// <summary>The line of the treads' noses at t.</summary>
+        public float Line(float t) => Steps == 0 ? Y0 : Y0 + Rise + (t - T0) / Tread * Rise;
+    }
+    private readonly List<Stretch> _stair = new();
+    private readonly List<(int Face, float T, float Floor)> _upDoors = new(); // (each floor above: its door's face, its middle along it, its floor)
+    private (int Face, float T)? _arrival; // (the top's landing: the gap in the parapet)
+    private readonly List<(Vector2 Min, Vector2 Max)> _stairFeet = new(); // (what of it stands on the ground, in the frame: no grass, no tree)
+    private readonly List<(int Face, float From, float To)> _high = new(); // (where it passes the hoarding: none there)
+
+    // A point of a face's own frame (t along it, `out` from the wall, at `y`) in the building's frame.
+    private Vector3 OnFace(int face, float t, float outward, float y) => FacePoint(new Vector3(Dir * t, y, -outward), face);
+
+    private void Lay()
+    {
+        float H = Half;
+        int n = StairSteps;
+        float landing = H - 2.45f; // (LandingFrom along the left face: t = z - D/2 climbing toward the back)
+        _stair.Add(new(1, landing - n * StairTread, landing, 0f, n, StairRise, StairWide, true, false));
+        _stair.Add(new(1, landing, landing + DoorLanding, FloorTop, 0, 0f, StairWide, true, false));
+        _upDoors.Add((1, H - 1.7f, FloorTop));
+        int face = 1;
+        float t = landing + DoorLanding, y = FloorTop;
+        void Flight(float from, int steps, float level, float rise) => _stair.Add(new(face, from, from + steps * UpperTread, level, steps, rise, UpperWide, false, false));
+        void Flat(float from, float to, float level) { if (to - from > 0.01f) _stair.Add(new(face, from, to, level, 0, 0f, UpperWide, false, false)); }
+        void Corner(float level) { _stair.Add(new(face, H, H + UpperWide, level, 0, 0f, UpperWide, false, true)); face = Next(face); t = -H; }
+        for (int k = 2; k <= Plan.Floors + 1; k++)
         {
-            // (Step k counted down from the landing: the highest first.)
-            float z1 = LandingFrom - k * StairTread;
-            into.Add(Box(new(x0, low, z1 - StairTread), new(x1, FloorTop - (k + 1) * StairRise, z1), rubble, Rock(k, 480, 0.85f)));
+            bool top = k > Plan.Floors;
+            if (top && Plan.Roof) break;
+            float goal = top ? Top + (Plan.Hoarding ? 0.15f : 0f) : FloorAt(k), need = top ? Arrival : DoorLanding, clear = top ? 1.0f : DoorClear, end = H - clear; // (the gap in the parapet clear of the next face's parapet)
+            for (int guard = 0; guard < 12; guard++)
+            {
+                float up = goal - y;
+                if (up < 0.01f)
+                {
+                    // At the level: along the flat to the landing; round a corner if it does not fit.
+                    float from = MathF.Max(t, -H + clear);
+                    if (from + need <= end + 1e-3f)
+                    {
+                        Flat(t, from + need, y);
+                        if (top) _arrival = (face, from + need / 2f); else _upDoors.Add((face, from + need / 2f, y));
+                        t = from + need;
+                        break;
+                    }
+                    Flat(t, H, y);
+                    Corner(y);
+                    continue;
+                }
+                int fewest = (int)MathF.Ceiling(up / UpperRise - 1e-3f) - 1, gentle = (int)MathF.Ceiling(up / UpperGentle) - 1;
+                int fits = (int)MathF.Floor((end - need - t) / UpperTread + 1e-3f);
+                if (fits >= fewest)
+                {
+                    int steps = Math.Min(fits, gentle);
+                    Flight(t, steps, y, up / (steps + 1));
+                    t += steps * UpperTread;
+                    y = goal;
+                    continue; // (the landing, flat, next time round)
+                }
+                // Up to the corner at an even pace, a square landing round it a rise up.
+                int rises = (int)MathF.Ceiling(up / UpperPace);
+                float pace = up / rises;
+                int some = Math.Min((int)MathF.Floor((H - t) / UpperTread + 1e-3f), rises - 1);
+                if (some > 0) { Flight(t, some, y, pace); t += some * UpperTread; }
+                Flat(t, H, y + some * pace);
+                y += (some + 1) * pace;
+                Corner(y);
+            }
+        }
+        // What stands on the ground: the first flight and landing, the corners' piers.
+        foreach (var s in _stair)
+        {
+            if (!s.Solid && !s.Corner) continue;
+            Vector3 a = OnFace(s.Face, s.T0, 0f, 0f), b = OnFace(s.Face, s.T1, s.Wide, 0f);
+            _stairFeet.Add((new(MathF.Min(a.X, b.X), MathF.Min(a.Z, b.Z)), new(MathF.Max(a.X, b.X), MathF.Max(a.Z, b.Z))));
+        }
+        // Where it passes the hoarding (and where it comes up to the top): no hoarding there, nor a balcony on that face.
+        foreach (var s in _stair)
+        {
+            float highest = s.Steps == 0 ? s.Y0 : s.End, from = Top - 2.1f;
+            if (highest < from) continue;
+            if (s.Corner)
+            {
+                _high.Add((s.Face, H - 0.3f, H + s.Wide + 0.7f));
+                _high.Add((Next(s.Face), -H - s.Wide - 0.7f, -H + 0.3f));
+                continue;
+            }
+            float start = s.Steps == 0 ? s.T0 : s.T0 + MathF.Max(0f, MathF.Ceiling((from - s.Y0) / s.Rise) - 1f) * s.Tread;
+            _high.Add((s.Face, start - 0.3f, s.T1 + 0.3f));
+        }
+    }
+
+    // Whether the stair passes the hoarding of `face` at x across it; whether the parapet of `face` is open at x; what stands.
+    private bool HighStair(int face, float x)
+    {
+        foreach (var (f, a, b) in _high) if (f == face && Dir * x > a && Dir * x < b) return true;
+        return false;
+    }
+    private bool Gap(int face, float x) => _arrival is { } a && a.Face == face && MathF.Abs(Dir * x - a.T) < 0.6f;
+    private bool BalconyStands => Plan.Balcony && Plan.Hoarding && !_high.Any(h => h.Face == 3);
+    private bool PillarStands => Plan.Pillar && !Plan.Roof && !(_arrival is { Face: 0 } a && MathF.Abs(a.T - Dir * (-Half + Up + 5f * 0.56f)) < 1.6f);
+    private bool LowWallStands => Plan.LowWall && !Plan.StairForward; // (the stair's foot is there when it climbs toward the front)
+
+    /// <summary>The way up, along the middle of the stair from its foot to its end (the last door's landing, or on through the parapet onto the top), in the world.</summary>
+    public IReadOnlyList<Vector3> StairPath
+    {
+        get
+        {
+            var path = new List<Vector3>();
+            for (int i = 0; i < _stair.Count; i++)
+            {
+                var s = _stair[i];
+                if (s.Corner) { path.Add(Point(OnFace(s.Face, s.T0 + s.Wide / 2f, s.Wide / 2f, s.Y0))); continue; }
+                // (By the middle of the narrower where it narrows.)
+                float first = MathF.Min(s.Wide, i > 0 ? _stair[i - 1].Wide : s.Wide) / 2f, last = MathF.Min(s.Wide, i + 1 < _stair.Count ? _stair[i + 1].Wide : s.Wide) / 2f;
+                path.Add(Point(OnFace(s.Face, s.T0 + 0.05f, first, s.Steps == 0 ? s.Y0 : s.Top(s.T0 + 0.05f))));
+                float end = i == _stair.Count - 1 ? s.T1 - 0.4f : s.T1 - 0.05f; // (short of the rail across its end)
+                path.Add(Point(OnFace(s.Face, end, last, s.Steps == 0 ? s.Y0 : s.Top(end))));
+            }
+            // (Then from the top's landing through the gap in the parapet onto the top.)
+            if (_arrival is { } a)
+            {
+                path.Add(Point(OnFace(a.Face, a.T, UpperWide / 2f, Top)));
+                path.Add(Point(OnFace(a.Face, a.T, -(Up + 0.35f), Top)));
+                path.Add(Terrace!.Value);
+            }
+            return path;
+        }
+    }
+    /// <summary>Where one comes out on the top from the stair (past the gap in the parapet), if it goes up there.</summary>
+    public Vector3? Terrace => _arrival is { } a ? Point(OnFace(a.Face, a.T, -(Up + 1.2f), Top)) : null;
+    /// <summary>Each floor above: before its door, on the landing, in the world.</summary>
+    public IEnumerable<Vector3> Landings => _upDoors.Select((d, i) => Point(OnFace(d.Face, d.T, (i == 0 ? StairWide : UpperWide) / 2f, d.Floor)));
+
+    private void Stair(List<Piece> into)
+    {
+        var rubble = RubbleFace;
+        int seed = 0;
+        foreach (var s in _stair)
+        {
+            var part = new List<Piece>();
+            // (Steps above the ground floor go a hand into the wall above, which stands back a hand.)
+            Piece Block(float t0, float t1, float bottom, float top, Surface stone, bool corner = false)
+            {
+                float x0 = Dir * t0, x1 = Dir * t1, inner = !corner && top > FloorTop + 0.05f ? Up + 0.05f : 0f;
+                return Box(new(MathF.Min(x0, x1), bottom, -s.Wide), new(MathF.Max(x0, x1), top, inner), rubble, stone);
+            }
+            if (s.Steps > 0)
+                for (int i = 0; i < s.Steps; i++, seed++)
+                {
+                    float a = s.T0 + i * s.Tread, top = s.Y0 + (i + 1) * s.Rise;
+                    part.Add(Block(a, a + s.Tread, s.Solid ? Low : top - StepDeep, top, Rock(s.Solid ? s.Steps - 1 - i : seed, 480, 0.85f)));
+                    if (!s.Solid && i % 3 == 1) Corbel(part, a + s.Tread / 2f, top - StepDeep, s.Wide, seed);
+                }
+            else if (s.Solid || s.Corner)
+                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, 0.85f), s.Corner)); // (the first landing, a corner's pier: built up from the ground)
+            else
+            {
+                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, 0.85f)));
+                for (float c = s.T0 + 0.3f; c < s.T1 - 0.15f; c += 1.0f) Corbel(part, c, s.Y0 - StepDeep, s.Wide, seed++);
+            }
+            into.AddRange(part.Select(p => Face(p, s.Face)));
         }
         Props(into, Handrail);
     }
 
-    // The handrail: posts and rails of rough wood along the stair's open side, from its foot up to the landing and along it,
-    // then across the landing's back to the wall. Every piece its own section and shade, a little out of true, the posts
-    // not quite upright, a lower rail missing here and there (the user's rule for the tower's wood, 26 October 2026: "il
-    // legno è troppo perfettamente levigato, senza parti più grosse o più strette"). RailHigh over the line of the steps'
-    // noses; solid, it keeps one on the stair.
+    // A corbel under the stair at t along the face (the frame turned to the front): two stones out of the wall, the upper
+    // longer, under `y`.
+    private void Corbel(List<Piece> into, float t, float y, float wide, int seed)
+    {
+        float x = Dir * t, inner = y > FloorTop ? Up + 0.05f : 0f;
+        into.Add(Box(new(x - 0.15f, y - 0.3f, -wide * (0.7f + 0.1f * Hash(seed, 1, 483))), new(x + 0.15f, y, inner), RubbleFace, Rock(seed, 484, 0.8f), solid: false));
+        into.Add(Box(new(x - 0.13f, y - 0.58f, -wide * (0.35f + 0.1f * Hash(seed, 2, 485))), new(x + 0.13f, y - 0.3f, inner), RubbleFace, Rock(seed, 486, 0.8f), solid: false));
+    }
+
+    // The handrail: posts and rails of rough wood along the stair's open side, from its foot up to the end, across where it
+    // narrows past the first landing, round the corners, and at its end across back to the wall. Every piece its own section
+    // and shade, a little out of true, the posts not quite upright, a lower rail missing here and there (the user's rule for
+    // the tower's wood, 26 October 2026: "il legno è troppo perfettamente levigato, senza parti più grosse o più strette").
+    // RailHigh over the line of the steps' noses; solid, it keeps one on the stair.
     private const float RailHigh = 0.95f, RailSpan = 1.3f;
     private void Handrail(List<Piece> into)
     {
-        float edge = -Half - StairWide + 0.08f;
-        // The steps' tops, and the line of their noses (the landing level), at z along the left face.
-        float StepTop(float z) => z >= LandingFrom ? FloorTop : FloorTop - (MathF.Floor((LandingFrom - z) / StairTread) + 1f) * StairRise;
-        float Line(float z) => z >= LandingFrom ? FloorTop : FloorTop - (LandingFrom - z) / StairTread * StairRise;
         int seed = 500;
         void Post(Vector3 foot, float top)
         {
@@ -662,18 +1033,34 @@ public sealed class Tower : Building
             into.Add(Lean(middle, new(length / 2f, thick * (0.8f + 0.45f * Hash(seed, 4, 514)), thick * (0.85f + 0.35f * Hash(seed, 5, 515))),
                 slope + 0.03f * (Hash(seed, 6, 516) - 0.5f), Grain with { Tint = 0.6f + 0.32f * Hash(seed, 7, 517) }, (acrossZ ? MathF.PI / 2f : 0f) + 0.03f * (Hash(seed, 8, 518) - 0.5f), solid));
         }
-        // From the foot up the flight, along the landing, then across its back to the wall.
-        var posts = new List<Vector3>();
-        float foot = StairFootZ + 0.12f;
-        int spans = Math.Max(1, (int)MathF.Round((LandingFrom - foot) / RailSpan));
-        for (int i = 0; i <= spans; i++) posts.Add(new(edge, 0f, foot + (LandingFrom - foot) * i / spans));
-        posts.Add(new(edge, 0f, LandingTo - 0.08f));
-        posts.Add(new(-Half - 0.1f, 0f, LandingTo - 0.08f));
-        Vector3 Top(Vector3 p) => p with { Y = Line(p.Z) + RailHigh };
-        foreach (var p in posts) Post(p with { Y = StepTop(p.Z) }, Top(p).Y + 0.06f + 0.06f * Hash(seed, 9, 506));
-        for (int i = 0; i + 1 < posts.Count; i++)
+        // The points along the open edge in order up the stair: where (at the height of the tread under it), and the line of the noses there.
+        var points = new List<(Vector3 Foot, float Line)>();
+        void At(int face, float t, float outward, float foot, float line) => points.Add((OnFace(face, t, outward, foot), line));
+        float wide = 0f;
+        for (int i = 0; i < _stair.Count; i++)
         {
-            Vector3 a = Top(posts[i]), b = Top(posts[i + 1]);
+            var s = _stair[i];
+            float edge = s.Wide - 0.08f;
+            if (s.Corner) { At(s.Face, s.T1 - 0.08f, edge, s.Y0, s.Y0); wide = s.Wide; continue; }
+            if (wide > 0f && MathF.Abs(s.Wide - wide) > 0.01f) At(s.Face, s.T0, edge, s.Steps == 0 ? s.Y0 : s.Top(s.T0), s.Line(s.T0)); // (across the end of the wider)
+            wide = s.Wide;
+            if (s.Steps == 0) { At(s.Face, i == _stair.Count - 1 ? s.T1 - 0.08f : s.T1, edge, s.Y0, s.Y0); continue; }
+            float from = i == 0 ? s.T0 + 0.12f : s.T0;
+            int spans = Math.Max(1, (int)MathF.Round((s.T1 - from) / RailSpan));
+            for (int j = i == 0 ? 0 : 1; j <= spans; j++)
+            {
+                float t = from + (s.T1 - from) * j / spans;
+                At(s.Face, t, edge, s.Top(t - 0.01f), s.Line(t));
+            }
+        }
+        // (At the end, across back to the wall.)
+        var last = _stair[^1];
+        At(last.Face, last.T1 - 0.08f, last.Y0 > FloorTop + 0.05f ? -(Up - 0.05f) : 0.1f, last.Y0, last.Y0);
+        float Height(int i) => points[i].Line + RailHigh;
+        for (int i = 0; i < points.Count; i++) Post(points[i].Foot, Height(i) + 0.06f + 0.06f * Hash(seed, 9, 506));
+        for (int i = 0; i + 1 < points.Count; i++)
+        {
+            Vector3 a = points[i].Foot with { Y = Height(i) }, b = points[i + 1].Foot with { Y = Height(i + 1) };
             Rail(a - new Vector3(0f, 0.05f, 0f), b - new Vector3(0f, 0.05f, 0f), 0.045f, solid: true);
             if (Hash(i, 7, 519) > 0.2f) Rail(a - new Vector3(0f, 0.5f, 0f), b - new Vector3(0f, 0.5f, 0f), 0.03f, solid: false);
         }
@@ -694,8 +1081,14 @@ public sealed class Tower : Building
         Chair(into, -1.65f, 2.3f, 1f, 0.1f, 610);
         Chair(into, -1.65f, 4.3f, -1f, 0.1f, 620);
         Stool(into, -0.85f, 3.15f, 0.1f, 630);
+    }
 
-        // Above, in the frame of the upper room (x = ±2.6, z from 0.9 to 6.0).
+    // The room above the ground floor (its door in the left wall: the first landing's), the first's as approved: in its frame
+    // (x = ±2.6, z from 0.8 to 6.0).
+    private void Bedroom(List<Piece> into, int window, float doorZ, int shelfTurn)
+    {
+        _props.Add(WardrobeDoors);
+        if (Plan.Seed != 0) { BedroomVaried(into, window, doorZ, shelfTurn); return; }
         float f = FloorTop;
         // The bed: its head against the front wall, its side against the right wall.
         const float bx0 = 1.5f, bx1 = 2.55f, bz0 = 0.95f, bz1 = 3.05f;
@@ -728,7 +1121,7 @@ public sealed class Tower : Building
                      (new(rx0, rz0 + 0.12f), new(rx0 + 0.12f, rz1 - 0.12f)), (new(rx1 - 0.12f, rz0 + 0.12f), new(rx1, rz1 - 0.12f))])
             into.Add(Box(new(a.X, f - 0.03f, a.Y), new(b.X, f + 0.014f, b.Y), Wool with { Tint = 0.55f }, solid: false));
         // The pictures: on the left wall, over the bed on the right wall, beside the window on the front wall.
-        Picture(into, new(-1.3f, f + 1.65f, Depth - 0.1f - UpWall), 3, 0.55f, 0.4f, 680); // (on the back wall: the left one has the door and the wardrobe now)
+        Picture(into, new(-1.3f, f + 1.65f, UpBack), 3, 0.55f, 0.4f, 680); // (on the back wall: the left one has the door and the wardrobe now)
         Picture(into, new(2.6f, f + 1.45f, 2.0f), 2, 0.42f, 0.32f, 681);
         Picture(into, new(-1.6f, f + 1.55f, UpFront), 1, 0.3f, 0.38f, 682);
     }
@@ -736,16 +1129,11 @@ public sealed class Tower : Building
     // The rooms of a varied tower (30 October 2026: "devono... contenere sempre almeno gli arredamenti base, anche se
     // disposti diversamente"): the same pieces as the first's, every one always there, set out by the seed. Below, the
     // table with its two chairs and the stool along the left wall, under the right window, or across by the back wall
-    // (left of the shelf), and a small chest by a free wall. Above, the bed along the right wall with its head to the front
-    // or to the back (the night table by the head, the chest at the foot), the wardrobe on the left wall toward the front
-    // (the door up there is toward the back), the rug its own size and place, three pictures on walls chosen among the
-    // free ones; blanket, rug and wood their own shades. In the room's frame: across ±inX below and ±UpIn above.
+    // (left of the shelf), and a small chest by a free wall. In the room's frame: across ±inX.
     private void FurnishVaried(List<Piece> into)
     {
-        float inX = Half - Wall, near = Wall, far = Depth - Wall, f = FloorTop, mid = Depth / 2f;
+        float inX = Half - Wall, near = Wall, far = Depth - Wall, mid = Depth / 2f;
         float R(int salt) => Hash(1, salt, 900);
-        var wool = Wool with { Tint = 0.65f + 0.5f * R(1) };
-        // Below.
         switch ((int)(R(2) * 3f) % 3)
         {
             case 0: // (along the left wall, as the first's)
@@ -771,8 +1159,18 @@ public sealed class Tower : Building
                 Cabinet(into, inX - 0.55f, inX - 0.05f, near + 0.6f, near + 1.4f, 0.1f, 0.5f, 640);
                 break;
         }
-        // Above: the bed along the right wall.
-        float upIn = UpIn, upBack = Depth - 0.1f - UpWall;
+    }
+
+    // The bedroom of a varied tower: the bed along the right wall with its head to the front or to the back (the night table
+    // by the head, the chest at the foot), the wardrobe on the left wall at the end away from the door, the rug its own size
+    // and place, three pictures on walls chosen among the free ones (not on the window, not by the shelf); blanket, rug and
+    // wood their own shades. In the room's frame, its door in the left wall at `doorZ`, its window on `window` (0 front, 2
+    // back, 3 right; -1 none), the shelf on the back wall (`shelfTurn` 0) or the front (2).
+    private void BedroomVaried(List<Piece> into, int window, float doorZ, int shelfTurn)
+    {
+        float f = FloorTop, upIn = UpIn, upBack = UpBack, mid = Depth / 2f;
+        float R(int salt) => Hash(1, salt, 900);
+        var wool = Wool with { Tint = 0.65f + 0.5f * R(1) };
         bool headFront = R(3) < 0.5f;
         float bx1 = upIn - 0.05f, bx0 = bx1 - 1.05f;
         float bz0 = headFront ? UpFront + 0.05f : upBack - 2.15f, bz1 = bz0 + 2.1f;
@@ -800,7 +1198,7 @@ public sealed class Tower : Building
         Cabinet(into, bx0 + 0.1f, bx1 - 0.05f, chestZ, chestZ + 0.5f, f, 0.52f, 660);
         foreach (float x in (ReadOnlySpan<float>)[bx0 + 0.25f, bx1 - 0.2f])
             into.Add(Box(new(x - 0.03f, f + 0.02f, chestZ - 0.02f), new(x + 0.03f, f + 0.54f, chestZ + 0.52f), Iron, solid: false));
-        // The wardrobe on the left wall toward the front; its two doors open (WardrobeDoors).
+        // The wardrobe on the left wall away from the door; its two doors open (WardrobeDoors).
         Cabinet(into, -upIn, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
         into.Add(Box(new(-upIn, f + 1.95f, WardrobeFrom - 0.06f), new(WardrobeFront + 0.06f, f + 2.03f, WardrobeTo + 0.06f), Timber with { Tint = 0.6f }, solid: false));
         // The rug, its own size, between the wardrobe and the bed.
@@ -813,22 +1211,85 @@ public sealed class Tower : Building
                          (new(rx0, rz0 + 0.12f), new(rx0 + 0.12f, rz1 - 0.12f)), (new(rx1 - 0.12f, rz0 + 0.12f), new(rx1, rz1 - 0.12f))])
                 into.Add(Box(new(a.X, f - 0.03f, a.Y), new(b.X, f + 0.014f, b.Y), Wool with { Tint = 0.4f + 0.3f * R(8) }, solid: false));
         }
-        // Three pictures, on walls chosen among the free ones (the back wall left of the shelf, over the bed, the front
-        // wall beside the window either side, the left wall between the wardrobe and the door).
+        // Three pictures, on walls chosen among the free ones: the back wall, the front either side of its middle, over the
+        // bed, the right wall's other end, the left wall between the wardrobe and the door.
+        float s = Half / 3.4f, between = WardrobeTo < doorZ ? (WardrobeTo + doorZ - UpDoorHalf) / 2f : (doorZ + UpDoorHalf + WardrobeFrom) / 2f;
+        float otherEnd = headFront ? upBack - 0.9f : UpFront + 0.9f;
         var spots = new List<(Vector3 At, int Wall)>
         {
-            (new(-1.3f * Half / 3.4f, f + 1.65f, upBack), 3),
+            (new(-1.3f * s, f + 1.65f, upBack), 3),
+            (new(1.6f * s, f + 1.6f, upBack), 3),
             (new(upIn, f + 1.45f, (bz0 + bz1) / 2f), 2),
-            (new(-1.6f * Half / 3.4f, f + 1.55f, UpFront), 1),
-            (new(1.5f * Half / 3.4f, f + 1.6f, UpFront), 1),
-            (new(-upIn, f + 1.5f, (WardrobeTo + UpDoorZ - UpDoorHalf) / 2f), 0),
+            (new(-1.6f * s, f + 1.55f, UpFront), 1),
+            (new(1.5f * s, f + 1.6f, UpFront), 1),
+            (new(upIn, f + 1.55f, otherEnd), 2),
         };
-        for (int k = 0; k < 3; k++)
+        if (MathF.Abs(WardrobeTo < doorZ ? doorZ - UpDoorHalf - WardrobeTo : WardrobeFrom - doorZ - UpDoorHalf) > 0.9f) spots.Add((new(-upIn, f + 1.5f, between), 0));
+        // (Picture's walls: 0 left, 1 front, 2 right, 3 back; the room's faces: 0 front, 1 left, 2 back, 3 right.)
+        static int FaceOf(int wall) => wall switch { 0 => 1, 1 => 0, 2 => 3, _ => 2 };
+        float shelfAt = shelfTurn == 0 ? UpShelfX * s : -UpShelfX * s;
+        spots.RemoveAll(p =>
+        {
+            int face = FaceOf(p.Wall);
+            float along = face is 0 or 2 ? p.At.X : p.At.Z - mid;
+            return face == window && MathF.Abs(along) < 1.1f || face == (shelfTurn == 0 ? 2 : 0) && MathF.Abs(along - shelfAt) < 0.95f;
+        });
+        for (int k = 0; k < 3 && spots.Count > 0; k++)
         {
             var (at, wall) = spots[(int)(R(10 + k) * spots.Count) % spots.Count];
             spots.Remove((at, wall));
             Picture(into, at, wall, 0.3f + 0.25f * R(20 + k), 0.3f + 0.12f * R(30 + k), 680 + k);
         }
+    }
+
+    // The room above the bedroom on a tower of two floors above: a store room. In its frame (its door in the left wall at
+    // `doorZ`, its window and shelf as for the bedroom): barrels in a corner of the right wall, crates in the other (one
+    // on another, but under the shelf), sacks of linen along the right wall between, a small chest by the door's other side.
+    private void Storeroom(List<Piece> into, float f, int window, float doorZ, int shelfTurn, int k)
+    {
+        float R(int salt) => Hash(k, salt, 950);
+        float upIn = UpIn, mid = Depth / 2f;
+        bool barrelsBack = R(1) < 0.5f;
+        float barrelZ = barrelsBack ? UpBack - 0.45f : UpFront + 0.45f, crateZ = barrelsBack ? UpFront + 0.4f : UpBack - 0.4f;
+        // The barrels: two, a third now and then, each of two drums bulging to the middle and three iron hoops.
+        int barrels = R(2) < 0.5f ? 2 : 3;
+        for (int i = 0; i < barrels; i++)
+        {
+            var at = new Vector3(upIn - 0.42f - (i == 2 ? 0.7f : 0f), f, barrelZ + (i == 1 ? (barrelsBack ? -0.7f : 0.7f) : 0f));
+            var wood = Grain with { Tint = 0.75f + 0.3f * R(10 + i) };
+            into.Add(new Piece(PieceKind.Drum, at, new(0.42f, 0f, 0f), 0.27f, 0.32f, 1, wood, wood with { Tint = wood.Tint * 0.9f }, true));
+            into.Add(new Piece(PieceKind.Drum, at + new Vector3(0f, 0.42f, 0f), new(0.42f, 0f, 0f), 0.32f, 0.27f, 1, wood, wood with { Tint = wood.Tint * 0.9f }, false));
+            foreach (float y in (ReadOnlySpan<float>)[0.12f, 0.42f, 0.72f])
+            {
+                float r = 0.27f + 0.05f * (1f - MathF.Abs(y - 0.42f) / 0.42f) + 0.012f;
+                into.Add(new Piece(PieceKind.Drum, at + new Vector3(0f, y - 0.03f, 0f), new(0.06f, 0f, 0f), r, r, 1, Iron, Iron, false));
+            }
+        }
+        // The crates: boards round a box, battens at its edges; one on another where the shelf is not over them.
+        bool underShelf = shelfTurn == 0 && !barrelsBack; // (the shelf on the back wall, by the right wall: the crates behind are under it)
+        int crates = underShelf ? 2 : 3;
+        for (int i = 0; i < crates; i++)
+        {
+            float size = 0.55f + 0.1f * R(20 + i), x = upIn - 0.05f - size / 2f - (i == 1 ? size + 0.08f : 0f), y = f + (i == 2 ? 0.6f : 0f);
+            float z = crateZ + (barrelsBack ? 1f : -1f) * 0.05f * R(25 + i);
+            var crate = Grain with { Tint = 0.62f + 0.3f * R(30 + i) };
+            into.Add(Box(new(x - size / 2f, y, z - size / 2f), new(x + size / 2f, y + size, z + size / 2f), crate, crate with { Tint = crate.Tint * 1.08f }, solid: i < 2));
+            foreach (float e in (ReadOnlySpan<float>)[-1f, 1f])
+                into.Add(Box(new(x + e * size / 2f - 0.035f, y + 0.02f, z - size / 2f - 0.015f), new(x + e * size / 2f + 0.035f, y + size - 0.02f, z + size / 2f + 0.015f), Timber with { Tint = 0.55f }, solid: false));
+        }
+        // Sacks along the right wall between: lumps of linen, slumped.
+        for (int i = 0; i < 3; i++)
+        {
+            float z = mid + (i - 1) * 0.55f + 0.1f * (R(40 + i) - 0.5f);
+            into.Add(Lean(new(upIn - 0.3f, f + 0.22f, z), new(0.24f, 0.22f, 0.2f), 0.12f * (R(45 + i) - 0.5f), Linen with { Tint = 0.8f + 0.2f * R(48 + i) }, 0.3f * R(50 + i), solid: false));
+            into.Add(Lean(new(upIn - 0.3f, f + 0.48f, z), new(0.1f, 0.06f, 0.08f), 0.3f, Linen with { Tint = 0.75f }, 0f, solid: false));
+        }
+        // A small chest on the left wall, past the door away from the wall it is nearer.
+        float chest = doorZ > mid ? UpFront + 0.6f : UpBack - 1.1f;
+        Cabinet(into, -upIn + 0.05f, -upIn + 0.5f, chest, chest + 0.5f, f, 0.5f, 960 + k);
+        // A picture on the wall across from the door: on the window's other side when the window is there.
+        float side = window == 3 ? (barrelsBack ? -1.3f : 1.3f) : 0f;
+        Picture(into, new(upIn, f + 1.55f, mid + side * Half / 3.4f), 2, 0.3f + 0.15f * R(60), 0.28f + 0.1f * R(61), 690 + k);
     }
 
     // A wooden leg (or post) standing on `foot`, `high` tall, its own section, a little askew.
