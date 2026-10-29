@@ -505,6 +505,11 @@ non si ricava dal codice.
   26 ottobre 2026: **correndo la mela deve muoversi col braccio** (la posa presa dall'idle teneva il braccio fermo) e **non
   era nella posizione giusta rispetto alla mano**. Fatto: braccio alzato e gomito piegato sopra l'animazione, che continua
   a oscillare; la mela sopra il pugno (centrata nella presa lo copriva del tutto). Visto da dietro, fermo; la corsa non vista. Da giudicare.
+  29 ottobre 2026: studio sulla torre come modello per **varianti sparse nella mappa a basso costo**. Piano approvato
+  (passi 1, 2, 3): **modelli salvati più variazioni dal seme**, **una torre ogni pochi minuti di cammino**, **stesso stile
+  del Bastione per ora** (si varierà con le abitazioni). Passo 1 fatto: torre costruita da un progetto (`TowerPlan`:
+  altezze dei piani, specchiata, ballatoio, balcone, tettoia, muri diroccati, pilastro, rovina, arredo, seme delle
+  irregolarità); la torre approvata è il modello "Bastione", verificata identica al millimetro.
   Poi: **"devo poter tenere la lanterna anche quando ho l'arco in mano"**. Fatto: la lanterna resta nella sinistra; tendendo
   segue la mano che tira la corda (braccio non alzato, per non rompere la posa). Visto in screenshot a riposo e teso. Da giudicare.
   Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,

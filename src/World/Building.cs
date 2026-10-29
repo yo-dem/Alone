@@ -25,6 +25,8 @@ public abstract class Building
     public Vector3 Middle { get; }
     /// <summary>The quarter turns from the building's frame to the world's.</summary>
     public int Quarter { get; }
+    /// <summary>Whether the frame goes to the world unmirrored: the building drawn the other way round, left for right.</summary>
+    public bool Flipped { get; }
     /// <summary>How far round its middle trees keep off.</summary>
     public float Room { get; }
     /// <summary>Everything but the doors, in the world.</summary>
@@ -145,9 +147,10 @@ public abstract class Building
 
     /// <param name="origin">Where the frame's origin is in the world.</param>
     /// <param name="middle">The body's middle, where the site is levelled to <paramref name="level"/> within <paramref name="flat"/> metres, meeting the land by <paramref name="meet"/>.</param>
-    protected Building(Vector3 origin, int quarter, float level, Vector2 middle, float flat, float meet, float room)
+    /// <param name="flipped">Drawn the other way round (left for right: a variant of a tower, 29 October 2026).</param>
+    protected Building(Vector3 origin, int quarter, float level, Vector2 middle, float flat, float meet, float room, bool flipped = false)
     {
-        (_origin, Quarter, Room) = (origin, quarter, room);
+        (_origin, Quarter, Room, Flipped) = (origin, quarter, room, flipped);
         _turn = Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f);
         _back = Matrix4x4.CreateRotationY(-quarter * MathF.PI / 2f);
         Middle = new Vector3(middle.X, level, middle.Y);
@@ -161,7 +164,8 @@ public abstract class Building
     protected void Assemble(List<Piece> pieces, List<Piece> door, Piece doorBlock, Vector3 hinge, Vector3 doorMiddle, Vector3 roomMin, Vector3 roomMax)
     {
         Pieces = pieces.Select(InWorld).ToArray();
-        AddDoor(door, doorBlock, hinge, doorMiddle);
+        // (Flipped, the turn that takes the door in would take it out: it opens toward the room's middle.)
+        AddDoor(door, doorBlock, hinge, doorMiddle, Flipped ? (roomMin + roomMax) / 2f : null);
         _doorLocal = doorMiddle;
         Vector3 a = Point(roomMin), b = Point(roomMax);
         RoomBox = (Vector3.Min(a, b), Vector3.Max(a, b));
@@ -476,9 +480,23 @@ public abstract class Building
         unchecked
         {
             uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1274126177);
+            if (_variant != 0) h = (h ^ (uint)_variant * 2246822519u) * 3266489917u; // (a variant's own stones and boards)
             h = (h ^ (h >> 13)) * 1274126177u;
             return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
         }
+    }
+
+    // A variant (29 October 2026, towers scattered over the world): while one is built, every irregularity its
+    // pieces take from Hash (stones, boards, rubble, tints) is its own; 0, the building as it was first made.
+    [ThreadStatic] private static int _variant;
+
+    /// <summary>Builds what follows (until disposed) as the variant <paramref name="seed"/> (0: as first made).</summary>
+    protected static IDisposable Varied(int seed) => new Variation(seed);
+    private sealed class Variation : IDisposable
+    {
+        private readonly int _was;
+        public Variation(int seed) => (_was, _variant) = (_variant, seed);
+        public void Dispose() => _variant = _was;
     }
 
     // ---- From the building's frame to the world -----------------------------------------------
@@ -486,14 +504,18 @@ public abstract class Building
     // (The frame is drawn as the builder sees the building from in front of it, the right on the
     // right: facing +z that right is −x, so the frame is mirrored across x on the way to the world;
     // the tower's first screenshot had the photograph's left and right swapped.)
-    protected Vector3 Point(Vector3 p) => _origin + Vector3.Transform(p with { X = -p.X }, _turn);
-    protected Vector3 Local(Vector3 p) => Vector3.Transform(p - _origin, _back) is var q ? q with { X = -q.X } : default;
+    // (Flipped: not mirrored, so the left goes to the right.)
+    protected Vector3 Point(Vector3 p) => _origin + Vector3.Transform(Flipped ? p : p with { X = -p.X }, _turn);
+    protected Vector3 Local(Vector3 p) => Vector3.Transform(p - _origin, _back) is var q ? (Flipped ? q : q with { X = -q.X }) : default;
 
     private Piece InWorld(Piece p)
     {
-        if (p.Kind is PieceKind.Tilted) p = p with { R0 = -p.R0 };
-        if (p.Kind is PieceKind.Leaning) p = p with { R0 = -p.R0, R1 = -p.R1 };
-        if (p.Kind is PieceKind.Ridge) p = p with { Axis = Piece.WayOf(Piece.Way(p.Axis) * new Vector3(-1f, 1f, 1f)) };
+        if (!Flipped)
+        {
+            if (p.Kind is PieceKind.Tilted) p = p with { R0 = -p.R0 };
+            if (p.Kind is PieceKind.Leaning) p = p with { R0 = -p.R0, R1 = -p.R1 };
+            if (p.Kind is PieceKind.Ridge) p = p with { Axis = Piece.WayOf(Piece.Way(p.Axis) * new Vector3(-1f, 1f, 1f)) };
+        }
         if (p.Kind != PieceKind.Box) return Turned(p, Quarter) with { A = Point(p.A) };
         Vector3 a = Point(p.A), b = Point(p.B);
         return p with { A = Vector3.Min(a, b), B = Vector3.Max(a, b) };
