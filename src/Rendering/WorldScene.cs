@@ -400,10 +400,11 @@ public sealed partial class WorldScene : IDisposable
     private Building[] Gallery(string which, Func<float, float, bool> taken)
     {
         var towers = new List<Building>();
-        for (int i = 0; i < 4; i++)
+        int count = which == "1" ? World.TowerPlan.Models.Length : 4; // (every kind, or four varied)
+        for (int i = 0; i < count; i++)
         {
             var plan = which == "1" ? World.TowerPlan.Models[i] : World.TowerPlan.Vary(Seed * 31 + i + 1);
-            var at = Spawn + new Vector2(GalleryAhead, (i - 1.5f) * GallerySpacing);
+            var at = Spawn + new Vector2(GalleryAhead, (i - (count - 1) / 2f) * GallerySpacing);
             bool Free(float x, float z) => taken(x, z) || towers.Any(t => t.Crowds(x, z));
             if (World.Tower.PlaceNear(TerrainField, at, Spawn, Free, plan, search: 24f) is { } t) towers.Add(t);
             Console.WriteLine($"Torre {i + 1}: {plan.Name}{(towers.Count > 0 && towers[^1] is World.Tower placed && placed.Plan == plan ? $" a {placed.Middle.X:0} {placed.Middle.Z:0}" : " senza posto")}");

@@ -15,9 +15,10 @@ static partial class Checks
         var terrain = new TerrainField(1337);
         var spawn = WorldScene.FindSpawn(terrain);
         var kinds = new HashSet<string>();
+        var kindsMet = new HashSet<string>();
         int tops = 0, two = 0;
         var plans = new List<TowerPlan> { TowerPlan.Bastion };
-        for (int seed = 1; seed <= 40; seed++) plans.Add(TowerPlan.Vary(seed));
+        for (int seed = 1; seed <= 60; seed++) plans.Add(TowerPlan.Vary(seed));
         foreach (var plan in plans)
         {
             var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
@@ -51,7 +52,7 @@ static partial class Checks
                 tops++;
             }
             else Near(climber.Y, tower.Middle.Y + tower.FloorAt(plan.Floors), 0.05f, $"{name}: la scala non porta all'ultimo piano");
-            Require(tower.Terrace is not null || plan.Roof, $"{name}: senza tetto, la scala non arriva in cima");
+            Require(tower.Terrace is not null || plan.Roof || plan.Collapsed, $"{name}: senza tetto, la scala non arriva in cima");
             // Off the stair one does not fall (the same evening: "è possibile cadere nonostante ci sia la protezione"): from
             // the middle of every stretch, walking away from the tower, or pushed off at the top of a jump, one stays on it.
             int stretches = path.Count - (tower.Terrace is null ? 1 : 4);
@@ -75,11 +76,23 @@ static partial class Checks
                     Require(landed > middle.Y - 0.6f, $"{name}: dalla scala si cade a {middle.Y - tower.Middle.Y:0.00} m ({(lift > 0f ? "saltando" : "camminando")}), fino a {landed - tower.Middle.Y:0.00} m");
                 }
             }
+            // Each kind as it should be (the same evening: "Vedetta, Fattoria, Presidio, Rudere", the Bastion a fifth).
+            var linen = tower.Pieces.Count(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone == Stone.Linen);
+            Require(plan.Name switch
+            {
+                "Vedetta" => plan.Floors is 2 or 3 && !plan.Roof && tower.Terrace is not null,
+                "Fattoria" => plan.Floors == 1 && plan.Roof && tower.Pen is not null && tower.Pieces.Any(p => p.Side.Stone == Stone.Hay),
+                "Presidio" => plan.Floors == 2 && linen >= 2 && tower.Pieces.Count(p => p.Side.Stone == Stone.Iron && p.Prop) > 10,
+                "Rudere" => plan.Floors is 1 or 2 && tower.Terrace is null && linen >= 1,
+                _ => plan.Floors is 1 or 2,
+            }, $"{name}: non è come il suo tipo ({plan.Floors} piani sopra, tetto {plan.Roof}, letti {linen})");
             if (plan.Floors == 2) two++;
+            kindsMet.Add(plan.Name);
             kinds.Add($"{plan.Floors} {plan.StairForward} {plan.Flipped}");
         }
+        Require(kindsMet.Count == TowerPlan.Models.Length, $"tipi di torre mancanti: {string.Join(", ", kindsMet)}");
         Require(kinds.Count >= 6 && two >= 8 && two <= plans.Count - 8, $"le scale e i piani variano poco: {kinds.Count} modi, {two} torri su {plans.Count} con due piani sopra");
-        Console.WriteLine($"        {plans.Count} torri salite: {tops} fino in cima, le altre fino all'ultimo piano sotto il tetto; {two} con due piani sopra; {kinds.Count} disposizioni");
+        Console.WriteLine($"        {plans.Count} torri salite: {tops} fino in cima, le altre fino all'ultimo piano (sotto un tetto, o in un rudere); {two} con due piani sopra; {kinds.Count} disposizioni");
     }
 
     // The pen behind the Bastion (29 October 2026: "in questa verandina sotto ci sia un recinto con dei maialini, e che quindi

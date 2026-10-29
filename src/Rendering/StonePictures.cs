@@ -232,6 +232,7 @@ public static class StonePictures
             case Stone.Wool: return Wool(x, y, n);
             case Stone.Linen: return Linen(x, y, n);
             case Stone.Canvas: return Canvas(x, y, n);
+            case Stone.Hay: return Hay(x, y, n);
             default:
             {
                 // A ledge's top: the stone, moss only in its joints (no longer in patches over it,
@@ -353,6 +354,18 @@ public static class StonePictures
         float weave = ((ux + uy) & 1) == 0 ? 1f : 0.93f;
         float fold = Cloud(x, y, 32, 472, Span);
         return (new Vector3(0.80f, 0.76f, 0.68f) * weave * (0.86f + 0.18f * fold) * (0.96f + 0.06f * n), 0.45f + 0.3f * fold + 0.03f * weave);
+    }
+
+    // Hay pressed in a bale (the farm's barn, 29 October 2026): straws along it, each its own gold from toasted to pale, a
+    // darker one here and there, a band of twine round it.
+    private static (Vector3 Color, float Height) Hay(float x, float y, float n)
+    {
+        int row = (int)(y * 1.5f);
+        float straw = Hash((int)((x + 7f * Hash(row, 0, 481)) / 5f), row, 482), patch = Cloud(x, y, 32, 483, Span);
+        var c = Vector3.Lerp(new Vector3(0.58f, 0.44f, 0.20f), new Vector3(0.86f, 0.74f, 0.42f), 0.35f + 0.65f * straw * (0.7f + 0.3f * patch));
+        if (Hash(row, (int)(x / 9f), 484) < 0.08f) c *= 0.7f;
+        float band = MathF.Abs(((y % 64f) + 64f) % 64f - 32f) < 1.2f ? 0.5f : 1f; // (the twine)
+        return (c * band * (0.94f + 0.08f * n), 0.35f + 0.4f * straw * band + 0.03f * n);
     }
 
     // A painted canvas: short strokes laid side by side, the colours of a landscape (sky blues, leaf greens, ochres, the

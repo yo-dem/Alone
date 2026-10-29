@@ -65,7 +65,8 @@ static partial class Checks
         {
             var plan = TowerPlan.Vary(seed);
             Require(plan == TowerPlan.Vary(seed), $"seme {seed}: la variante non è la stessa dallo stesso seme");
-            Require(plan.Seed != 0 && plan.FloorTop is >= 4.8f and <= 5.8f && plan.Upper is >= 5.4f and <= 8.6f && plan.Ruin is >= 0f and <= 0.95f
+            Require(plan.Seed != 0 && plan.FloorTop is >= 4.8f and <= 5.8f && plan.Upper is >= 4.0f and <= 12.0f && plan.Ruin is >= 0f and <= 0.95f
+                && plan.Floors >= 1 && plan.Floors <= 3 && plan.Upper / plan.Floors >= 3.6f
                 && (!plan.Balcony || plan.Hoarding), $"seme {seed}: variante fuori dai limiti ({plan})");
             met.Add(plan.Name);
         }
@@ -81,7 +82,7 @@ static partial class Checks
             Require(tower!.Pieces.Count != bastion.Pieces.Count || !tower.Pieces.SequenceEqual(bastion.Pieces), $"seme {seed}: la variante ha le pietre del Bastione");
             most = Math.Max(most, StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.WeatheredFar, tower.Middle.Y - 0.25f).Length / (13 * 3));
         }
-        Require(most < 22_000, $"una variante da lontano è di {most} triangoli");
+        Require(most < 30_000, $"una variante da lontano è di {most} triangoli");
         // Every variant furnished (30 October 2026: "devono... contenere sempre almeno gli arredamenti base, anche se disposti
         // diversamente"): the wardrobe's store, a bed's linen, chairs and table on their legs, rug and pictures' cloth; every
         // piece of furniture in the room; and the rooms set out in more than one way.
@@ -91,8 +92,8 @@ static partial class Checks
             var plan = TowerPlan.Vary(seed);
             var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
             var furniture = tower.Pieces.Where(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone is Stone.Linen or Stone.Wool or Stone.Canvas or Stone.Grain).ToList();
-            Require(tower.Stores.Count == 1 && furniture.Count(p => p.Side.Stone == Stone.Linen) >= 1 && furniture.Count(p => p.Side.Stone == Stone.Canvas) >= 3
-                && furniture.Count(p => p.Side.Stone == Stone.Wool) >= 3, $"seme {seed}: la torre ({plan.Name}) non ha l'arredo di base");
+            Require(tower.Stores.Count == 1 && furniture.Count(p => p.Side.Stone == Stone.Linen) >= 1 && furniture.Count(p => p.Side.Stone == Stone.Canvas) >= (plan.Collapsed ? 1 : 3)
+                && furniture.Count(p => p.Side.Stone == Stone.Wool) >= 2 && tower.Lamps.Count == 1 + plan.Floors, $"seme {seed}: la torre ({plan.Name}) non ha l'arredo di base (almeno il letto e una lanterna per piano)");
             foreach (var p in furniture)
                 Require(tower.Indoors(((p.A + p.B) / 2f) with { Y = MathF.Min((p.A.Y + p.B.Y) / 2f, tower.RoomBox.Max.Y - 1.5f) }), $"seme {seed}: un mobile fuori dalla stanza a {(p.A + p.B) / 2f}");
             var linen = furniture.First(p => p.Side.Stone == Stone.Linen);
@@ -166,7 +167,7 @@ static partial class Checks
             var leaf = (tower.DoorOpenBlock.A + tower.DoorOpenBlock.B) / 2f;
             Require(architecture.Inside(leaf) && !architecture.Inside(tower.DoorMiddle), $"seme {seed}: la porta aperta si attraversa, o chiude ancora il passaggio");
             // A lamp on a shelf on each floor, lit: the action key lights one or puts it out from near by on its floor, looking at it.
-            Require(tower.Lamps.Count == 2, $"seme {seed}: {tower.Lamps.Count} lanterne invece di una per piano");
+            Require(tower.Lamps.Count == 1 + plan.Floors, $"seme {seed}: {tower.Lamps.Count} lanterne invece di una per piano");
             float[] floors = [0.1f, tower.FloorTop];
             for (int i = 0; i < 2; i++)
             {
@@ -205,7 +206,7 @@ static partial class Checks
             Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             Near(climber.Y, tower.Middle.Y + tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
             // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
-            Require(tower.Doors.Count(d => !d.Prop) == 2, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di due");
+            Require(tower.Doors.Count(d => !d.Prop) == 1 + plan.Floors, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di una per piano");
             var upstairs = Frame(-1f, tower.UpDoorZ);
             Climb(upstairs);
             Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
@@ -248,7 +249,7 @@ static partial class Checks
             }
             // The wardrobe upstairs is a store: the action key looking at it from near by opens its two doors, swinging
             // out into the room; things put in it stay there with the bag shut (28 October 2026).
-            Require(tower.Stores.Count == 1 && tower.Doors.Count == 4, $"seme {seed}: l'armadio non ha ante o posti ({tower.Stores.Count} posti, {tower.Doors.Count} porte)");
+            Require(tower.Stores.Count == 1 && tower.Doors.Count == 3 + plan.Floors, $"seme {seed}: l'armadio non ha ante o posti ({tower.Stores.Count} posti, {tower.Doors.Count} porte)");
             {
                 var store = tower.Stores[0];
                 var facing = store.Middle with { Y = tower.Middle.Y + tower.FloorTop } + Vector3.Normalize(tower.Middle - store.Middle with { Y = tower.Middle.Y }) * 1.3f;

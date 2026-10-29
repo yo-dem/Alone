@@ -1294,3 +1294,13 @@ non si ricava dal codice.
   saltando, non le frecce (causa: il corpo si ferma solo contro ciò che sta fra 0,55 e 0,9 m sopra i piedi, e sulle rampe i
   piedi passavano sotto il corrimano; la verifica cadeva già dalla prima rampa, ora no). Con la scala più dolce gli angoli alti
   avevano pilastri di 2 m alti fino a 10 m: ora poggiano su mensole a gradoni. Visto in uno screenshot dal retro. Da giudicare.
+  Poi: **"funziona"** (scala larga, comoda e con la sponda: approvata). Brainstorming su modi migliori di fare varianti (anche
+  modelli Blender): ho sconsigliato Blender per la torre intera (stile, collisioni e interni da rifare, niente varietà dal
+  seme) e proposto di tenerlo solo per pezzi scolpiti. Sua decisione: **"la torre base resti come l'abbiamo fatta e tutte le
+  altre abbiano più o meno piani, magari Vedetta, Fattoria, Presidio, Rudere"**, **il Bastione come quinto tipo**, **"nessun
+  rudere è proprio senza arredi. Almeno il letto e una lampada ci deve essere sempre"**. Fatto (numeri e dettagli miei):
+  Vedetta stretta con 2-3 piani sopra, niente tetto, braciere in cima; Fattoria bassa e larga, 1 piano, tetto d'ardesia,
+  sempre il recinto dei maiali e un fienile di lato con covoni e legna (materiale nuovo: fieno); Presidio con 2 piani,
+  camerata con 2 letti e armeria (lance, spade, scudi); Rudere con 1-2 piani, ultimo piano col tetto mezzo crollato, arredi
+  pochi ma sempre letto, comodino, armadio e una lanterna per piano; Bastione nel mondo con 1-2 piani. Visti in screenshot i
+  cinque in fila e il fienile della Fattoria; braciere, armeria, camerata e tetto crollato solo nelle verifiche. Da giudicare.
