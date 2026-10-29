@@ -176,6 +176,19 @@ public abstract class Building
     }
 
     /// <summary>
+    /// A piece of furniture from a pack (29 October 2026: KayKit's, "usa questi, riempi le stanze"): its model's name, where
+    /// the middle of its foot stands, in the world, which way its front (the model's +z) looks (a turn about the upright
+    /// from +z toward +x), and how tall it is (or, <paramref name="ByLength"/>, how long along the ground; a long piece lies
+    /// along its z). Drawn, and made solid, by the scene.
+    /// </summary>
+    public readonly record struct Furnishing(string Model, Vector3 At, float Yaw, float Size, bool ByLength);
+    public IReadOnlyList<Furnishing> Furniture => _furniture;
+    private readonly List<Furnishing> _furniture = new();
+    /// <summary>Puts a piece of furniture at <paramref name="at"/> in the building's frame, its front turned by <paramref name="facing"/> there.</summary>
+    protected void Furnish(string model, Vector3 at, float facing, float size, bool byLength = false) =>
+        _furniture.Add(new(model, Point(at), (Flipped ? facing : -facing) + Quarter * MathF.PI / 2f, size, byLength));
+
+    /// <summary>
     /// What stops one without being seen, in the world: along a stair's handrail, as high as one jumps and more (29 October
     /// 2026, "è possibile cadere nonostante ci sia la protezione": a rail stops the body only between a step's height and
     /// the body's over the feet, and up a flight the feet pass under it; and a jump clears it). Walked against, never drawn.

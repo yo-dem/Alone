@@ -77,12 +77,12 @@ static partial class Checks
                 }
             }
             // Each kind as it should be (the same evening: "Vedetta, Fattoria, Presidio, Rudere", the Bastion a fifth).
-            var linen = tower.Pieces.Count(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone == Stone.Linen);
+            var linen = tower.Furniture.Count(f => f.Model.StartsWith("bed")); // (the beds)
             Require(plan.Name switch
             {
                 "Vedetta" => plan.Floors is 2 or 3 && !plan.Roof && tower.Terrace is not null,
                 "Fattoria" => plan.Floors == 1 && plan.Roof && tower.Pen is not null && tower.Pieces.Any(p => p.Side.Stone == Stone.Hay),
-                "Presidio" => plan.Floors == 2 && linen >= 2 && tower.Pieces.Count(p => p.Side.Stone == Stone.Iron && p.Prop) > 10,
+                "Presidio" => plan.Floors == 2 && linen >= 2 && tower.Furniture.Count(f => f.Model.StartsWith("sword_shield")) >= 2,
                 "Rudere" => plan.Floors is 1 or 2 && tower.Terrace is null && linen >= 1,
                 _ => plan.Floors is 1 or 2,
             }, $"{name}: non è come il suo tipo ({plan.Floors} piani sopra, tetto {plan.Roof}, letti {linen})");

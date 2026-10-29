@@ -84,21 +84,35 @@ static partial class Checks
         }
         Require(most < 30_000, $"una variante da lontano è di {most} triangoli");
         // Every variant furnished (30 October 2026: "devono... contenere sempre almeno gli arredamenti base, anche se disposti
-        // diversamente"): the wardrobe's store, a bed's linen, chairs and table on their legs, rug and pictures' cloth; every
-        // piece of furniture in the room; and the rooms set out in more than one way.
+        // diversamente"; KayKit's furniture since 29 October 2026, "usa questi, riempi le stanze"): the wardrobe's store, a
+        // bed, a table, chairs (but in a ruin), the rug and the pictures; every model there; every piece in the room, none
+        // through another; and the rooms set out in more than one way.
         var layouts = new HashSet<string>();
         for (int seed = 1; seed <= 24; seed++)
         {
             var plan = TowerPlan.Vary(seed);
             var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
-            var furniture = tower.Pieces.Where(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone is Stone.Linen or Stone.Wool or Stone.Canvas or Stone.Grain).ToList();
-            Require(tower.Stores.Count == 1 && furniture.Count(p => p.Side.Stone == Stone.Linen) >= 1 && furniture.Count(p => p.Side.Stone == Stone.Canvas) >= (plan.Collapsed ? 1 : 3)
-                && furniture.Count(p => p.Side.Stone == Stone.Wool) >= 2 && tower.Lamps.Count == 1 + plan.Floors, $"seme {seed}: la torre ({plan.Name}) non ha l'arredo di base (almeno il letto e una lanterna per piano)");
-            foreach (var p in furniture)
-                Require(tower.Indoors(((p.A + p.B) / 2f) with { Y = MathF.Min((p.A.Y + p.B.Y) / 2f, tower.RoomBox.Max.Y - 1.5f) }), $"seme {seed}: un mobile fuori dalla stanza a {(p.A + p.B) / 2f}");
-            var linen = furniture.First(p => p.Side.Stone == Stone.Linen);
-            var table = furniture.Where(p => p.Side.Stone == Stone.Grain && p.A.Y < tower.Middle.Y + 1f).OrderBy(p => p.A.Y).Last();
-            layouts.Add($"{MathF.Round(tower.InWorldAt(Vector3.Zero).X - linen.A.X)} {MathF.Round(tower.InWorldAt(Vector3.Zero).Z - linen.A.Z)} {MathF.Round(table.A.X - linen.A.X)}");
+            var cloth = tower.Pieces.Where(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone is Stone.Wool or Stone.Canvas).ToList();
+            var things = tower.Furniture;
+            int Count(string model) => things.Count(f => f.Model.StartsWith(model));
+            Require(tower.Stores.Count == 1 && Count("bed") >= 1 && Count("table") >= 1 && (plan.Collapsed || Count("chair") >= 2)
+                && cloth.Count(p => p.Side.Stone == Stone.Canvas) >= (plan.Collapsed ? 1 : 3) && (plan.Collapsed || cloth.Count(p => p.Side.Stone == Stone.Wool) >= 2)
+                && tower.Lamps.Count == 1 + plan.Floors, $"seme {seed}: la torre ({plan.Name}) non ha l'arredo di base (almeno il letto e una lanterna per piano): letti {Count("bed")}, tavoli {Count("table")}, sedie {Count("chair")}, quadri {cloth.Count(p => p.Side.Stone == Stone.Canvas)}, tappeto {cloth.Count(p => p.Side.Stone == Stone.Wool)}");
+            foreach (var f in things)
+            {
+                Require(File.Exists(PropRenderer.FileOf(f.Model)), $"manca il modello {f.Model}");
+                Require(tower.Indoors(f.At with { Y = MathF.Min(f.At.Y, tower.RoomBox.Max.Y - 1.5f) }), $"seme {seed}: {f.Model} fuori dalla stanza a {f.At}");
+            }
+            var blocks = WorldScene.FurnitureBlocks(tower).ToList();
+            for (int i = 0; i < blocks.Count; i++)
+            for (int j = i + 1; j < blocks.Count; j++)
+            {
+                Vector3 lo = Vector3.Max(blocks[i].A, blocks[j].A), hi = Vector3.Min(blocks[i].B, blocks[j].B);
+                Require(!(hi.X - lo.X > 0.02f && hi.Y - lo.Y > 0.02f && hi.Z - lo.Z > 0.02f), $"seme {seed} ({plan.Name}): due mobili uno dentro l'altro a {(lo + hi) / 2f - tower.Middle}");
+            }
+            var bed = things.First(f => f.Model.StartsWith("bed"));
+            var table = things.First(f => f.Model.StartsWith("table"));
+            layouts.Add($"{MathF.Round(tower.InWorldAt(Vector3.Zero).X - bed.At.X)} {MathF.Round(tower.InWorldAt(Vector3.Zero).Z - bed.At.Z)} {MathF.Round(table.At.X - bed.At.X)}");
         }
         Require(layouts.Count >= 6, $"le stanze sono disposte in {layouts.Count} modi soltanto");
         Console.WriteLine($"        modelli {string.Join(", ", met)}; da lontano al massimo {most} triangoli");

@@ -1,50 +1,76 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
+using Alone.World;
 using Silk.NET.OpenGL;
 
 namespace Alone.Rendering;
 
 /// <summary>
-/// Furniture from free packs, for a trial (29 October 2026: "prova adesso a cercare dei modelli online di sedie, letti, e
-/// altri oggetti medievali... sempre con licenza libera", then "procedi con la prova KayKit e Quaternius"; ALONE_PROPS):
-/// models of .gltf or .glb placed in the world once, their vertices in the world in the block layout (as the tower's
-/// mesh, <see cref="StructureRenderer"/>), their pictures each a layer of an array of its own on <see cref="Unit"/>, drawn
-/// through the block shader as the buildings are. KayKit's pack colours from one gradient picture; Quaternius' from
-/// trim sheets (wood, metal, cloth), which a colour baked into each vertex would lose: so the pictures, not the colours.
+/// The buildings' furniture from KayKit Dungeon Remastered (CC0; 29 October 2026, chosen after a trial against Quaternius'
+/// Fantasy Props: "kaikit decisamente. Usa questi, riempi le stanze"): the models of a building's <see cref="Building.Furniture"/>
+/// (.glb or .gltf, read once for all) placed in the world, their vertices in the block layout (as the tower's mesh,
+/// <see cref="StructureRenderer"/>), their pictures layers of an array on <see cref="Unit"/>, drawn through the block shader
+/// with the buildings. (The pictures, not colours baked into the vertices: Quaternius' trim sheets, in the trial, would
+/// have lost their grain.)
 /// </summary>
 public sealed unsafe class PropRenderer : IDisposable
 {
     public const int Unit = 15; // (the inactive village's KitAtlas unit)
-    private const int Size = 1024; // (each picture's side in the array: Quaternius' 2048 halved)
+    private const int Size = 1024; // (each picture's side in the array)
+    /// <summary>Where a model named in <see cref="Building.Furnishing"/> is.</summary>
+    public static string FileOf(string model) => Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "dungeon", model + ".glb");
     private readonly GL _gl;
     private readonly List<float> _vertices = new();
-    private readonly List<byte[]> _layers = new();
-    private readonly Dictionary<string, int> _layerOf = new();
+    private static readonly List<byte[]> _layers = new(); // (shared by all: the models are read once, their pictures numbered once)
+    private static readonly Dictionary<string, int> _layerOf = new();
     private uint _vao, _vbo, _texture;
     private int _count;
 
     public PropRenderer(GL gl) => _gl = gl;
 
-    // A model's triangles in its own frame: position, normal, picture (u, v, layer).
-    private readonly Dictionary<string, List<(Vector3 P, Vector3 N, Vector3 Uvw)>> _models = new();
-
-    /// <summary>
-    /// Puts the model of <paramref name="file"/> with its feet at <paramref name="feet"/>, its front (+z) turned by
-    /// <paramref name="yaw"/> about the upright, scaled so that its height (or, <paramref name="byLength"/>, its length
-    /// along the ground) is <paramref name="size"/>; a long piece lies with its length along its z (turned a quarter if
-    /// it was made the other way). Its bounds, in the world.
-    /// </summary>
-    public (Vector3 Min, Vector3 Max) Add(string file, Vector3 feet, float yaw, float size, bool byLength = false)
+    /// <summary>A building's furniture, ready to draw (none: null).</summary>
+    public static PropRenderer? Of(GL gl, Building building)
     {
-        var model = Load(file);
+        if (building.Furniture.Count == 0) return null;
+        var props = new PropRenderer(gl);
+        foreach (var f in building.Furniture) props.Add(FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
+        props.Upload();
+        return props;
+    }
+
+    // A model's triangles in its own frame: position, normal, picture (u, v, layer).
+    private static readonly Dictionary<string, List<(Vector3 P, Vector3 N, Vector3 Uvw)>> _models = new();
+
+    // How a model is put with its feet at `feet`, its front (+z) turned by `yaw` about the upright, scaled so that its height
+    // (or, by length, its length along the ground) is `size`; a long piece lies with its length along its z (turned a
+    // quarter if it was made the other way). Centred over its feet by its box.
+    private static Matrix4x4 Placing(List<(Vector3 P, Vector3 N, Vector3 Uvw)> model, Vector3 feet, float yaw, float size, bool byLength)
+    {
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
         foreach (var v in model) (low, high) = (Vector3.Min(low, v.P), Vector3.Max(high, v.P));
         var extent = high - low;
         var lay = byLength && extent.X > extent.Z ? Matrix4x4.CreateRotationY(MathF.PI / 2f) : Matrix4x4.Identity;
         float scale = size / MathF.Max(1e-4f, byLength ? MathF.Max(extent.X, extent.Z) : extent.Y);
         var middle = new Vector3((low.X + high.X) / 2f, low.Y, (low.Z + high.Z) / 2f);
-        var place = Matrix4x4.CreateTranslation(-middle) * lay * Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet);
+        return Matrix4x4.CreateTranslation(-middle) * lay * Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet);
+    }
+
+    /// <summary>Where a piece put so would stand, in the world (its box: what stops one walking into it), without drawing it.</summary>
+    public static (Vector3 Min, Vector3 Max) Bounds(string file, Vector3 feet, float yaw, float size, bool byLength = false)
+    {
+        var model = Load(file);
+        var place = Placing(model, feet, yaw, size, byLength);
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        foreach (var v in model) { var at = Vector3.Transform(v.P, place); (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at)); }
+        return (min, max);
+    }
+
+    /// <summary>Puts the model of <paramref name="file"/> so (as <see cref="Bounds"/>). Its bounds, in the world.</summary>
+    public (Vector3 Min, Vector3 Max) Add(string file, Vector3 feet, float yaw, float size, bool byLength = false)
+    {
+        var model = Load(file);
+        var place = Placing(model, feet, yaw, size, byLength);
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (var (p, n, uvw) in model)
         {
@@ -107,7 +133,7 @@ public sealed unsafe class PropRenderer : IDisposable
 
     // ---- Reading a model --------------------------------------------------------------------
 
-    private List<(Vector3 P, Vector3 N, Vector3 Uvw)> Load(string file)
+    private static List<(Vector3 P, Vector3 N, Vector3 Uvw)> Load(string file)
     {
         if (_models.TryGetValue(file, out var known)) return known;
         string directory = Path.GetDirectoryName(file)!;

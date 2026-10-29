@@ -118,8 +118,6 @@ public sealed class Tower : Building
     public const float DoorHalf = 0.7f, DoorSpring = 1.6f, DoorBow = 1.1f; // the doorway's half width, where its arch springs, its arcs' radius
     private const float Clear = 10f; // trees keep this far from the middle, and the ground within it is gentle enough to level
     public override string Name => "Torre";
-    /// <summary>A trial of furniture from free packs (ALONE_PROPS, 29 October 2026): towers made while it is set have nothing of their own on the ground floor.</summary>
-    public static bool BareGroundFloor { get; set; }
 
     private Tower(Vector3 origin, int quarter, float level, Vector2 middle, TowerPlan plan) : base(origin, quarter, level, middle, 9f, 18f, Clear, plan.Flipped)
     {
@@ -303,7 +301,7 @@ public sealed class Tower : Building
         Inside(into);
         Props(into, Shelf);
         Stair(into);
-        if (Plan.Furnished && !BareGroundFloor) Props(into, Furnish);
+        if (Plan.Furnished) Props(into, Furnish);
 
         // The body above, a hand narrower (Up), round a room since 28 October 2026 (it was solid), on some towers two since
         // 29 October 2026: each room's walls UpWall thick, its door from the outer stair, a barred pointed window where the
@@ -481,9 +479,11 @@ public sealed class Tower : Building
         _upLamps.Add(FacePoint(FacePoint(new Vector3(k == 1 && Plan.Seed == 0 ? UpShelfX : shelfX, y0 + ShelfTop, UpBack - ShelfDeep / 2f), shelfTurn), r));
         if (Plan.Furnished)
         {
+            _furnitureTurn = r;
             if (k == 1) Bedroom(room, window, doorZ, shelfTurn);
             else if (Plan.Armory && k == 2) Armoury(room, y0, window, doorZ, shelfTurn, k);
             else Storeroom(room, y0, window, doorZ, shelfTurn, k);
+            _furnitureTurn = 0;
         }
         for (int i = 0; i < room.Count; i++) room[i] = Face(room[i], r) with { Prop = true };
         into.AddRange(room);
@@ -1116,196 +1116,124 @@ public sealed class Tower : Building
     }
     private const float GuardHigh = 1.9f; // (over the line of the noses: a jump from a tread reaches 1.14 m, and the body steps up 0.55 over what is under it)
 
-    // The rooms furnished (28 October 2026: "aggiungi un letto, dei mobili, un tappeto e dei quadri per arredare la stanza
-    // sopra. Anche sotto inserisci un tavolo in legno e almeno 2 sedie"). Rough wood like the rest: boards and legs each
-    // their own size and shade, a little out of true. Below, by the left window: a table of three boards, a chair at each
-    // end, a stool. Above: a bed along the right wall (frame, linen mattress and pillow, a woollen blanket), a night table,
-    // a chest at its foot, a wardrobe against the left wall, a rug in the middle, three pictures in frames.
+    // ---- The furniture: KayKit's (29 October 2026) ------------------------------------------------------------------
+    // After a trial of two free packs ("kaikit decisamente. Usa questi, riempi le stanze, sostituisci tutti i mobili creati
+    // tranne l'armadio e i quadri"): every piece a model of KayKit Dungeon Remastered (CC0, assets/kaykit/dungeon), named
+    // and placed here (Building.Furnish), drawn and made solid by the scene. What stays made in code: the wardrobe, whose
+    // doors open; the pictures (the pack has none); the rugs (nor rugs); the lamps' shelves (where the lamps stand). The
+    // tables, chairs, stools, beds, chests, barrels and crates made of boards since 28 October 2026 are gone. Sizes from the
+    // pack's own scale, about Unit metres to its unit, so the pieces keep their proportions to one another.
+    // Put places a piece in the room's frame as it is set out (with its door in the left wall), turned with the room
+    // (FurnitureTurn quarter turns); its facing turns its front (the model's +z) from +z toward +x.
+    private const float Unit = 0.7f;
+    private int _furnitureTurn;
+    private void Put(string model, float x, float y, float z, float facing, float size, bool byLength = false) =>
+        Furnish(model, FacePoint(new Vector3(x, y, z), _furnitureTurn), facing + _furnitureTurn * MathF.PI / 2f, size, byLength);
+
+    // The ground floor (the floor's boards at 0.1; tops of tables at TableTop over it): a table with two chairs and a stool
+    // (along the left wall as on the first, along the right one under its window, or across by the back wall: the varied
+    // towers', by the seed), a candle, a plate and a bottle on it; barrels in the front corner across from the table, a crate
+    // in the one on the right, a chest by the back wall (or the right one), a banner on the front wall left of the door. A
+    // ruin's: a broken table, a stool, a barrel, a burnt-down candle.
+    private const float TableTop = 1f * Unit;
     private void Furnish(List<Piece> into)
     {
-        if (Plan.Seed != 0) { FurnishVaried(into); return; }
-        // Below: the floor's boards are at 0.1.
-        // (On the left, by its window: the lamp's shelf is on the right of the back wall. On the right at first, the user:
-        // "hai messo il tavolo nello stesso lato della lanterna. Le due cose non riempiono bene l'ambiente".)
-        Table(into, -1.65f, 3.3f, 0.42f, 0.66f, 0.1f, 600);
-        Chair(into, -1.65f, 2.3f, 1f, 0.1f, 610);
-        Chair(into, -1.65f, 4.3f, -1f, 0.1f, 620);
-        Stool(into, -0.85f, 3.15f, 0.1f, 630);
+        float inX = Half - Wall, near = Wall, far = Depth - Wall, mid = Depth / 2f, f = 0.1f, s = Half / 3.4f;
+        float R(int salt) => Hash(1, salt, 900);
+        int layout = Plan.Seed == 0 ? 0 : (int)(R(2) * 3f) % 3;
+        (float tx, float tz) = layout switch { 0 => (-inX + 0.85f, mid), 1 => (inX - 0.85f, mid), _ => (-inX + 1.05f, far - 0.85f) };
+        if (Plan.Collapsed)
+        {
+            Put("table_medium_broken", tx, f, tz, 0.3f, 0.68f);
+            Put("stool", tx + (layout == 1 ? -1.2f : 1.2f), f, tz - 0.4f, 0.6f, 0.5f * Unit);
+            Put("barrel_small", -inX + 0.5f, f, near + 0.5f, 0.4f, 0.71f);
+            Put("candle_melted", tx + (layout == 1 ? -0.9f : 0.9f), f, tz + 0.7f, 0f, 0.2f);
+            return;
+        }
+        Put("table_medium", tx, f, tz, 0f, TableTop);
+        if (layout == 2)
+        {
+            Put("chair", tx - 0.45f, f, tz - 1.05f, 0f, 1.23f * Unit);
+            Put("chair", tx + 0.45f, f, tz - 1.05f, 0.15f, 1.23f * Unit);
+        }
+        else
+        {
+            Put("chair", tx, f, tz - 1.05f, 0f, 1.23f * Unit);
+            Put("chair", tx, f, tz + 1.05f, MathF.PI, 1.23f * Unit);
+        }
+        Put("stool", layout == 1 ? tx - 1.15f : tx + 1.15f, f, tz - 0.2f, 0.4f, 0.5f * Unit);
+        Put("candle_lit", tx - 0.3f, f + TableTop, tz - 0.2f, 0f, 0.25f);
+        Put("plate_food_B", tx + 0.25f, f + TableTop, tz + 0.25f, 0.5f, 0.3f, byLength: true);
+        Put("bottle_A_brown", tx + 0.3f, f + TableTop, tz - 0.35f, 0f, 0.25f);
+        // (The barrels in the front corner across from the table, one behind the other along the side wall, clear of the
+        // door's leaf; a crate in the other. Side by side by the door, one barrel stood in the leaf's way, and crates
+        // stacked by the table met a chair in the narrow towers.)
+        float bx = layout == 1 ? -1f : 1f;
+        Put("barrel_large", bx * (inX - 0.5f), f, near + 0.5f, 0.3f, 1.0f);
+        Put("barrel_small", bx * (inX - 0.4f), f, near + 1.4f, 1.1f, 0.71f);
+        Put("box_small", -bx * (inX - 0.4f), f, near + 0.4f, 0.3f, 0.6f);
+        if (layout != 1) Put("keg", inX - 0.5f, f, mid + 0.5f, -MathF.PI / 2f, 1.0f); // (under the right window, the wall free of the table)
+        if (layout == 2) Put("trunk_medium_A", inX - 0.4f, f, far - 0.7f, -MathF.PI / 2f, 0.73f * Unit);
+        else Put("trunk_medium_A", -1.7f * s, f, far - 0.36f, MathF.PI, 0.73f * Unit);
+        Put(R(5) < 0.5f ? "banner_red" : "banner_green", -1.7f * s, f + 1.1f, near + 0.09f, 0f, 1.7f);
     }
 
-    // The room above the ground floor (its door in the left wall: the first landing's), the first's as approved: in its frame
-    // (x = ±2.6, z from 0.8 to 6.0).
+    // The room above the ground floor (its door in the left wall: the first landing's), the bedroom: in its frame (x across
+    // ±UpIn, z from UpFront to UpBack). The bed along the right wall at the back, its night table (the model's own) toward
+    // the room; a garrison's second bed at the front end; a chest at the foot of a single bed; the wardrobe on the left wall
+    // away from the door (made in code: its doors open, WardrobeDoors); the rug (made in code), its own size, between the
+    // wardrobe and the bed; three pictures on walls chosen among the free ones (not on the window, not by the shelf; one in a
+    // ruin, whose bed is a mattress on the floor under the roof left standing). Window: 0 front, 2 back, 3 right; -1 none.
     private void Bedroom(List<Piece> into, int window, float doorZ, int shelfTurn)
     {
         _props.Add(WardrobeDoors);
-        if (Plan.Seed != 0) { BedroomVaried(into, window, doorZ, shelfTurn); return; }
-        float f = FloorTop;
-        // The bed: its head against the front wall, its side against the right wall.
-        const float bx0 = 1.5f, bx1 = 2.55f, bz0 = 0.95f, bz1 = 3.05f;
-        Leg(into, new(bx0 + 0.05f, f, bz0 + 0.05f), 1.05f, 640); Leg(into, new(bx1 - 0.05f, f, bz0 + 0.05f), 1.08f, 641);
-        Leg(into, new(bx0 + 0.05f, f, bz1 - 0.05f), 0.7f, 642); Leg(into, new(bx1 - 0.05f, f, bz1 - 0.05f), 0.68f, 643);
-        into.Add(Box(new(bx0, f + 0.22f, bz0 + 0.02f), new(bx0 + 0.06f, f + 0.42f, bz1 - 0.02f), Timber with { Tint = 0.75f }));
-        into.Add(Box(new(bx1 - 0.06f, f + 0.22f, bz0 + 0.02f), new(bx1, f + 0.42f, bz1 - 0.02f), Timber with { Tint = 0.8f }));
-        for (int k = 0; k < 4; k++) // (the headboard's boards)
-            into.Add(Box(new(bx0 + 0.1f, f + 0.45f + k * 0.15f, bz0 + 0.01f), new(bx1 - 0.1f, f + 0.58f + k * 0.15f + 0.02f * Hash(k, 1, 645), bz0 + 0.07f + 0.02f * Hash(k, 2, 646)),
-                Grain with { Tint = 0.65f + 0.3f * Hash(k, 3, 647) }, solid: false));
-        into.Add(Box(new(bx0 + 0.1f, f + 0.45f, bz1 - 0.07f), new(bx1 - 0.1f, f + 0.62f, bz1 - 0.02f), Grain with { Tint = 0.72f }, solid: false));
-        into.Add(Box(new(bx0 + 0.07f, f + 0.42f, bz0 + 0.08f), new(bx1 - 0.07f, f + 0.6f, bz1 - 0.08f), Linen));
-        into.Add(Lean(new((bx0 + bx1) / 2f, f + 0.66f, bz0 + 0.33f), new(0.32f, 0.07f, 0.17f), 0.04f, Linen, 0.06f)); // (the pillow)
-        into.Add(Box(new(bx0 + 0.03f, f + 0.6f, bz0 + 0.75f), new(bx1 - 0.03f, f + 0.64f, bz1 - 0.04f), Wool, solid: false)); // (the blanket, over the side)
-        into.Add(Box(new(bx0 + 0.02f, f + 0.4f, bz0 + 0.75f), new(bx0 + 0.05f, f + 0.64f, bz1 - 0.04f), Wool, solid: false));
-        into.Add(Lean(new((bx0 + bx1) / 2f, f + 0.65f, bz0 + 0.8f), new(0.5f, 0.035f, 0.1f), 0f, Wool with { Tint = 0.85f }, 0f)); // (turned down)
-        // The night table, left of the head of the bed.
-        Cabinet(into, 0.95f, 1.25f, 1.0f, 1.4f, f, 0.58f, 650);
-        // The chest at the foot of the bed, iron bands round it.
-        Cabinet(into, 1.6f, 2.5f, 3.3f, 3.8f, f, 0.52f, 660);
-        foreach (float x in (ReadOnlySpan<float>)[1.75f, 2.35f])
-            into.Add(Box(new(x - 0.03f, f + 0.02f, 3.28f), new(x + 0.03f, f + 0.54f, 3.82f), Iron, solid: false));
-        // The wardrobe against the left wall, a cornice on top; its two doors, with iron handles, open (WardrobeDoors).
-        Cabinet(into, -2.6f, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
-        into.Add(Box(new(-2.6f, f + 1.95f, WardrobeFrom - 0.06f), new(-1.92f, f + 2.03f, WardrobeTo + 0.06f), Timber with { Tint = 0.6f }, solid: false));
-        // The rug: a border of a darker weave round the field.
-        const float rx0 = -1.15f, rx1 = 0.85f, rz0 = 2.3f, rz1 = 4.9f;
-        into.Add(Box(new(rx0 + 0.12f, f - 0.03f, rz0 + 0.12f), new(rx1 - 0.12f, f + 0.012f, rz1 - 0.12f), Wool, solid: false));
-        foreach (var (a, b) in (ReadOnlySpan<(Vector2, Vector2)>)[(new(rx0, rz0), new(rx1, rz0 + 0.12f)), (new(rx0, rz1 - 0.12f), new(rx1, rz1)),
-                     (new(rx0, rz0 + 0.12f), new(rx0 + 0.12f, rz1 - 0.12f)), (new(rx1 - 0.12f, rz0 + 0.12f), new(rx1, rz1 - 0.12f))])
-            into.Add(Box(new(a.X, f - 0.03f, a.Y), new(b.X, f + 0.014f, b.Y), Wool with { Tint = 0.55f }, solid: false));
-        // The pictures: on the left wall, over the bed on the right wall, beside the window on the front wall.
-        Picture(into, new(-1.3f, f + 1.65f, UpBack), 3, 0.55f, 0.4f, 680); // (on the back wall: the left one has the door and the wardrobe now)
-        Picture(into, new(2.6f, f + 1.45f, 2.0f), 2, 0.42f, 0.32f, 681);
-        Picture(into, new(-1.6f, f + 1.55f, UpFront), 1, 0.3f, 0.38f, 682);
-    }
-
-    // The rooms of a varied tower (30 October 2026: "devono... contenere sempre almeno gli arredamenti base, anche se
-    // disposti diversamente"): the same pieces as the first's, every one always there, set out by the seed. Below, the
-    // table with its two chairs and the stool along the left wall, under the right window, or across by the back wall
-    // (left of the shelf), and a small chest by a free wall. In the room's frame: across ±inX.
-    private void FurnishVaried(List<Piece> into)
-    {
-        float inX = Half - Wall, near = Wall, far = Depth - Wall, mid = Depth / 2f;
+        float f = FloorTop, upIn = UpIn, upBack = UpBack, mid = Depth / 2f, s = Half / 3.4f;
         float R(int salt) => Hash(1, salt, 900);
-        if (Plan.Collapsed)
+        bool sparse = Plan.Collapsed;
+        const float BedLong = 3.06f * Unit, BedWide = 2.61f * Unit; // (bed_decorated with its night table)
+        float bz0, bz1, bedX0;
+        if (sparse)
         {
-            // (A ruin: the table along the left wall, a stool, a chair fallen on its back.)
-            Table(into, -inX + 0.75f, mid, 0.42f, 0.66f, 0.1f, 600);
-            Stool(into, -inX + 1.55f, mid - 0.15f, 0.1f, 630);
-            var fallen = new List<Piece>();
-            Chair(fallen, 0f, 0f, 1f, 0f, 610);
-            var turn = Matrix4x4.CreateRotationZ(MathF.PI / 2f) * Matrix4x4.CreateRotationY(0.7f); // (as a leaning block is turned: Piece.Turn)
-            var at = new Vector3(0.6f, 0.32f, mid + 1.2f);
-            foreach (var p in fallen) // (each piece its middle turned, laid as a leaning block of its size)
-            {
-                var (middle, half) = p.Kind == PieceKind.Box ? ((p.A + p.B) / 2f, (p.B - p.A) / 2f) : (p.A, p.B);
-                var c = Vector3.Transform(middle, turn) + at;
-                into.Add(Lean(c, half, MathF.PI / 2f, p.Side, 0.7f));
-            }
-            return;
+            (bz0, bz1, bedX0) = (UpFront + 0.1f, UpFront + 0.1f + 2.0f, upIn - 1.05f);
+            Put("bed_floor", upIn - 0.55f, f, (bz0 + bz1) / 2f, 0f, 2.0f, byLength: true);
+            Put("candle_melted", upIn - 1.3f, f, bz0 + 0.3f, 0f, 0.2f);
         }
-        switch ((int)(R(2) * 3f) % 3)
+        else
         {
-            case 0: // (along the left wall, as the first's)
-                Table(into, -inX + 0.75f, mid, 0.42f, 0.66f, 0.1f, 600);
-                Chair(into, -inX + 0.75f, mid - 1.0f, 1f, 0.1f, 610);
-                Chair(into, -inX + 0.75f, mid + 1.0f, -1f, 0.1f, 620);
-                Stool(into, -inX + 1.55f, mid - 0.15f, 0.1f, 630);
-                Cabinet(into, inX - 0.55f, inX - 0.05f, near + 0.6f, near + 1.4f, 0.1f, 0.5f, 640);
-                break;
-            case 1: // (along the right wall, under its window)
-                Table(into, inX - 0.75f, mid, 0.42f, 0.66f, 0.1f, 600);
-                Chair(into, inX - 0.75f, mid - 1.0f, 1f, 0.1f, 610);
-                Chair(into, inX - 0.75f, mid + 1.0f, -1f, 0.1f, 620);
-                Stool(into, inX - 1.55f, mid + 0.2f, 0.1f, 630);
-                Cabinet(into, -inX + 0.05f, -inX + 0.55f, mid - 0.4f, mid + 0.4f, 0.1f, 0.5f, 640);
-                break;
-            default: // (across, by the back wall left of the shelf, the chairs before it)
-                float cx = -inX + 1.05f, cz = far - 0.65f;
-                Table(into, cx, cz, 0.66f, 0.42f, 0.1f, 600);
-                Chair(into, cx - 0.35f, cz - 0.8f, 1f, 0.1f, 610);
-                Chair(into, cx + 0.35f, cz - 0.8f, 1f, 0.1f, 620);
-                Stool(into, -inX + 0.45f, mid - 0.6f, 0.1f, 630);
-                Cabinet(into, inX - 0.55f, inX - 0.05f, near + 0.6f, near + 1.4f, 0.1f, 0.5f, 640);
-                break;
-        }
-    }
-
-    // The bedroom of a varied tower: the bed along the right wall with its head to the front or to the back (the night table
-    // by the head, the chest at the foot), the wardrobe on the left wall at the end away from the door, the rug its own size
-    // and place, three pictures on walls chosen among the free ones (not on the window, not by the shelf); blanket, rug and
-    // wood their own shades. In the room's frame, its door in the left wall at `doorZ`, its window on `window` (0 front, 2
-    // back, 3 right; -1 none), the shelf on the back wall (`shelfTurn` 0) or the front (2).
-    private void BedroomVaried(List<Piece> into, int window, float doorZ, int shelfTurn)
-    {
-        float f = FloorTop, upIn = UpIn, upBack = UpBack, mid = Depth / 2f;
-        float R(int salt) => Hash(1, salt, 900);
-        var wool = Wool with { Tint = 0.65f + 0.5f * R(1) };
-        bool sparse = Plan.Collapsed; // (a ruin: the bed, its night table, the wardrobe, one picture; under the roof left standing when it is the last room)
-        bool headFront = sparse && Plan.Floors == 1 || !sparse && R(3) < 0.5f;
-        float bx1 = upIn - 0.05f, bx0 = bx1 - 1.05f;
-        // A bed along the right wall, its head against the front wall or the back, the night table by the head. (Where it is.)
-        (float Z0, float Z1) Bed(bool front, int seed)
-        {
-            float bz0 = front ? UpFront + 0.05f : upBack - 2.15f, bz1 = bz0 + 2.1f;
-            float head = front ? bz0 : bz1, foot = front ? bz1 : bz0, way = front ? 1f : -1f;
-            Leg(into, new(bx0 + 0.05f, f, head + way * 0.05f), 1.05f, seed); Leg(into, new(bx1 - 0.05f, f, head + way * 0.05f), 1.08f, seed + 1);
-            Leg(into, new(bx0 + 0.05f, f, foot - way * 0.05f), 0.7f, seed + 2); Leg(into, new(bx1 - 0.05f, f, foot - way * 0.05f), 0.68f, seed + 3);
-            into.Add(Box(new(bx0, f + 0.22f, bz0 + 0.02f), new(bx0 + 0.06f, f + 0.42f, bz1 - 0.02f), Timber with { Tint = 0.75f }));
-            into.Add(Box(new(bx1 - 0.06f, f + 0.22f, bz0 + 0.02f), new(bx1, f + 0.42f, bz1 - 0.02f), Timber with { Tint = 0.8f }));
-            for (int k = 0; k < 4; k++) // (the headboard's boards)
-            {
-                float a = head + way * 0.01f, b = head + way * (0.07f + 0.02f * Hash(k, 2, 646));
-                into.Add(Box(new(bx0 + 0.1f, f + 0.45f + k * 0.15f, MathF.Min(a, b)), new(bx1 - 0.1f, f + 0.58f + k * 0.15f + 0.02f * Hash(k, 1, 645), MathF.Max(a, b)),
-                    Grain with { Tint = 0.65f + 0.3f * Hash(k, 3, 647) }, solid: false));
-            }
-            into.Add(Box(new(bx0 + 0.1f, f + 0.45f, MathF.Min(foot - way * 0.07f, foot - way * 0.02f)), new(bx1 - 0.1f, f + 0.62f, MathF.Max(foot - way * 0.07f, foot - way * 0.02f)), Grain with { Tint = 0.72f }, solid: false));
-            into.Add(Box(new(bx0 + 0.07f, f + 0.42f, bz0 + 0.08f), new(bx1 - 0.07f, f + 0.6f, bz1 - 0.08f), Linen));
-            into.Add(Lean(new((bx0 + bx1) / 2f, f + 0.66f, head + way * 0.33f), new(0.32f, 0.07f, 0.17f), 0.04f, Linen, 0.06f)); // (the pillow)
-            float cover0 = front ? bz0 + 0.75f : bz0 + 0.04f, cover1 = front ? bz1 - 0.04f : bz1 - 0.75f;
-            into.Add(Box(new(bx0 + 0.03f, f + 0.6f, cover0), new(bx1 - 0.03f, f + 0.64f, cover1), wool, solid: false)); // (the blanket, over the side)
-            into.Add(Box(new(bx0 + 0.02f, f + 0.4f, cover0), new(bx0 + 0.05f, f + 0.64f, cover1), wool, solid: false));
-            float nightZ = front ? bz0 + 0.05f : bz1 - 0.45f;
-            Cabinet(into, bx0 - 0.55f, bx0 - 0.25f, nightZ, nightZ + 0.4f, f, 0.58f, seed + 10);
-            return (bz0, bz1);
-        }
-        var (bz0, bz1) = Bed(headFront, 640);
-        // A garrison's second bed at the other end, head to the other wall (no chest then); else the chest at the foot.
-        if (Plan.Beds > 1) Bed(!headFront, 700);
-        else if (!sparse)
-        {
-            float chestZ = headFront ? bz1 + 0.25f : bz0 - 0.75f;
-            Cabinet(into, bx0 + 0.1f, bx1 - 0.05f, chestZ, chestZ + 0.5f, f, 0.52f, 660);
-            foreach (float x in (ReadOnlySpan<float>)[bx0 + 0.25f, bx1 - 0.2f])
-                into.Add(Box(new(x - 0.03f, f + 0.02f, chestZ - 0.02f), new(x + 0.03f, f + 0.54f, chestZ + 0.52f), Iron, solid: false));
+            (bz0, bz1, bedX0) = (upBack - BedLong - 0.05f, upBack - 0.05f, upIn - BedWide - 0.03f);
+            Put("bed_decorated", upIn - BedWide / 2f - 0.03f, f, (bz0 + bz1) / 2f, MathF.PI, BedLong, byLength: true);
+            if (Plan.Beds > 1) Put("bed_decorated", upIn - BedWide / 2f - 0.03f, f, UpFront + 0.05f + BedLong / 2f, MathF.PI, BedLong, byLength: true);
+            else Put("trunk_medium_A", upIn - 0.62f, f, bz0 - 0.42f, -MathF.PI / 2f, 0.73f * Unit);
         }
         // The wardrobe on the left wall away from the door; its two doors open (WardrobeDoors).
         Cabinet(into, -upIn, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
         into.Add(Box(new(-upIn, f + 1.95f, WardrobeFrom - 0.06f), new(WardrobeFront + 0.06f, f + 2.03f, WardrobeTo + 0.06f), Timber with { Tint = 0.6f }, solid: false));
         // The rug, its own size, between the wardrobe and the bed.
-        float rx0 = WardrobeFront + 0.45f + 0.3f * R(4), rx1 = bx0 - 0.6f - 0.2f * R(5);
+        var wool = Wool with { Tint = 0.65f + 0.5f * R(1) };
+        float rx0 = WardrobeFront + 0.3f + 0.2f * R(4), rx1 = bedX0 - 0.3f - 0.15f * R(5); // (narrower than it was: the bed with its night table is wider)
         float rz0 = UpFront + 1.0f + 0.6f * R(6), rz1 = upBack - 0.9f - 0.6f * R(7);
-        if (!sparse && rx1 - rx0 > 0.8f && rz1 - rz0 > 1.0f)
+        if (!sparse && rx1 - rx0 > 0.6f && rz1 - rz0 > 1.0f)
         {
             into.Add(Box(new(rx0 + 0.12f, f - 0.03f, rz0 + 0.12f), new(rx1 - 0.12f, f + 0.012f, rz1 - 0.12f), wool, solid: false));
             foreach (var (a, b) in (ReadOnlySpan<(Vector2, Vector2)>)[(new(rx0, rz0), new(rx1, rz0 + 0.12f)), (new(rx0, rz1 - 0.12f), new(rx1, rz1)),
                          (new(rx0, rz0 + 0.12f), new(rx0 + 0.12f, rz1 - 0.12f)), (new(rx1 - 0.12f, rz0 + 0.12f), new(rx1, rz1 - 0.12f))])
                 into.Add(Box(new(a.X, f - 0.03f, a.Y), new(b.X, f + 0.014f, b.Y), Wool with { Tint = 0.4f + 0.3f * R(8) }, solid: false));
         }
-        // Three pictures (one in a ruin), on walls chosen among the free ones: the back wall, the front either side of its
-        // middle, over the bed, the right wall's other end, the left wall between the wardrobe and the door.
-        float s = Half / 3.4f, between = WardrobeTo < doorZ ? (WardrobeTo + doorZ - UpDoorHalf) / 2f : (doorZ + UpDoorHalf + WardrobeFrom) / 2f;
-        float otherEnd = headFront ? upBack - 0.9f : UpFront + 0.9f;
+        // The pictures.
+        float between = WardrobeTo < doorZ ? (WardrobeTo + doorZ - UpDoorHalf) / 2f : (doorZ + UpDoorHalf + WardrobeFrom) / 2f;
         var spots = new List<(Vector3 At, int Wall)>
         {
             (new(-1.3f * s, f + 1.65f, upBack), 3),
-            (new(1.6f * s, f + 1.6f, upBack), 3),
-            (new(upIn, f + 1.45f, (bz0 + bz1) / 2f), 2),
+            (new(1.6f * s, f + 1.7f, upBack), 3),
+            (new(upIn, f + 1.55f, (bz0 + bz1) / 2f), 2),
             (new(-1.6f * s, f + 1.55f, UpFront), 1),
             (new(1.5f * s, f + 1.6f, UpFront), 1),
         };
-        if (Plan.Beds == 1) spots.Add((new(upIn, f + 1.55f, otherEnd), 2));
+        if (Plan.Beds == 1 && !sparse) spots.Add((new(upIn, f + 1.55f, UpFront + 0.9f), 2));
         if (MathF.Abs(WardrobeTo < doorZ ? doorZ - UpDoorHalf - WardrobeTo : WardrobeFrom - doorZ - UpDoorHalf) > 0.9f) spots.Add((new(-upIn, f + 1.5f, between), 0));
         // (Picture's walls: 0 left, 1 front, 2 right, 3 back; the room's faces: 0 front, 1 left, 2 back, 3 right.)
         static int FaceOf(int wall) => wall switch { 0 => 1, 1 => 0, 2 => 3, _ => 2 };
-        float shelfAt = shelfTurn == 0 ? UpShelfX * s : -UpShelfX * s;
+        float shelfAt = shelfTurn == 0 ? UpShelfX * (Plan.Seed == 0 ? 1f : s) : -UpShelfX * s;
         spots.RemoveAll(p =>
         {
             int face = FaceOf(p.Wall);
@@ -1321,55 +1249,60 @@ public sealed class Tower : Building
         }
     }
 
-    // The room above the bedroom on a tower of two floors above: a store room. In its frame (its door in the left wall at
-    // `doorZ`, its window and shelf as for the bedroom): barrels in a corner of the right wall, crates in the other (one
-    // on another, but under the shelf), sacks of linen along the right wall between, a small chest by the door's other side.
+    // The room above the bedroom on a tower of two floors or more above: a store room. In its frame (its door in the left
+    // wall at `doorZ`, its window and shelf as for the bedroom): barrels in a corner of the right wall, crates stacked in the
+    // other (low under the shelf), a stack of small barrels and a keg along the right wall between, a small chest on the
+    // left wall past the door, a picture across from the door. A ruin's: a barrel, a crate.
     private void Storeroom(List<Piece> into, float f, int window, float doorZ, int shelfTurn, int k)
     {
         float R(int salt) => Hash(k, salt, 950);
         float upIn = UpIn, mid = Depth / 2f;
-        bool barrelsBack = R(1) < 0.5f;
-        float barrelZ = barrelsBack ? UpBack - 0.45f : UpFront + 0.45f, crateZ = barrelsBack ? UpFront + 0.4f : UpBack - 0.4f;
-        // The barrels: two, a third now and then, each of two drums bulging to the middle and three iron hoops.
-        int barrels = Plan.Collapsed ? 1 : R(2) < 0.5f ? 2 : 3; // (a ruin's store room, bare but for a little)
-        for (int i = 0; i < barrels; i++)
-        {
-            var at = new Vector3(upIn - 0.42f - (i == 2 ? 0.7f : 0f), f, barrelZ + (i == 1 ? (barrelsBack ? -0.7f : 0.7f) : 0f));
-            var wood = Grain with { Tint = 0.75f + 0.3f * R(10 + i) };
-            into.Add(new Piece(PieceKind.Drum, at, new(0.42f, 0f, 0f), 0.27f, 0.32f, 1, wood, wood with { Tint = wood.Tint * 0.9f }, true));
-            into.Add(new Piece(PieceKind.Drum, at + new Vector3(0f, 0.42f, 0f), new(0.42f, 0f, 0f), 0.32f, 0.27f, 1, wood, wood with { Tint = wood.Tint * 0.9f }, false));
-            foreach (float y in (ReadOnlySpan<float>)[0.12f, 0.42f, 0.72f])
-            {
-                float r = 0.27f + 0.05f * (1f - MathF.Abs(y - 0.42f) / 0.42f) + 0.012f;
-                into.Add(new Piece(PieceKind.Drum, at + new Vector3(0f, y - 0.03f, 0f), new(0.06f, 0f, 0f), r, r, 1, Iron, Iron, false));
-            }
-        }
-        // The crates: boards round a box, battens at its edges; one on another where the shelf is not over them.
-        bool underShelf = shelfTurn == 0 && !barrelsBack; // (the shelf on the back wall, by the right wall: the crates behind are under it)
-        int crates = Plan.Collapsed ? 1 : underShelf ? 2 : 3;
-        for (int i = 0; i < crates; i++)
-        {
-            float size = 0.55f + 0.1f * R(20 + i), x = upIn - 0.05f - size / 2f - (i == 1 ? size + 0.08f : 0f), y = f + (i == 2 ? 0.6f : 0f);
-            float z = crateZ + (barrelsBack ? 1f : -1f) * 0.05f * R(25 + i);
-            var crate = Grain with { Tint = 0.62f + 0.3f * R(30 + i) };
-            into.Add(Box(new(x - size / 2f, y, z - size / 2f), new(x + size / 2f, y + size, z + size / 2f), crate, crate with { Tint = crate.Tint * 1.08f }, solid: i < 2));
-            foreach (float e in (ReadOnlySpan<float>)[-1f, 1f])
-                into.Add(Box(new(x + e * size / 2f - 0.035f, y + 0.02f, z - size / 2f - 0.015f), new(x + e * size / 2f + 0.035f, y + size - 0.02f, z + size / 2f + 0.015f), Timber with { Tint = 0.55f }, solid: false));
-        }
-        // Sacks along the right wall between: lumps of linen, slumped.
-        for (int i = 0; i < 3; i++)
-        {
-            float z = mid + (i - 1) * 0.55f + 0.1f * (R(40 + i) - 0.5f);
-            into.Add(Lean(new(upIn - 0.3f, f + 0.22f, z), new(0.24f, 0.22f, 0.2f), 0.12f * (R(45 + i) - 0.5f), Linen with { Tint = 0.8f + 0.2f * R(48 + i) }, 0.3f * R(50 + i), solid: false));
-            into.Add(Lean(new(upIn - 0.3f, f + 0.48f, z), new(0.1f, 0.06f, 0.08f), 0.3f, Linen with { Tint = 0.75f }, 0f, solid: false));
-        }
-        // A small chest on the left wall, past the door away from the wall it is nearer.
-        float chest = doorZ > mid ? UpFront + 0.6f : UpBack - 1.1f;
-        Cabinet(into, -upIn + 0.05f, -upIn + 0.5f, chest, chest + 0.5f, f, 0.5f, 960 + k);
+        // Along the right wall from one end: the barrels (never under the shelf when that is on the back wall: then at the
+        // front), at the other end the crates (low under the shelf), between them a stack of small barrels where it fits
+        // and the window is not over it; in a second row a third barrel and a keg.
+        bool barrelsBack = shelfTurn == 2 && R(1) < 0.5f, low = shelfTurn == 0 && !barrelsBack;
+        float along = barrelsBack ? -1f : 1f, barrelEnd = barrelsBack ? UpBack : UpFront, crateEnd = barrelsBack ? UpFront : UpBack;
+        int barrels = Plan.Collapsed ? 1 : R(2) < 0.5f ? 2 : 3;
+        for (int i = 0; i < Math.Min(barrels, 2); i++)
+            Put("barrel_large", upIn - 0.5f, f, barrelEnd + along * (0.5f + 0.95f * i), 0.7f * i + R(3), 1.0f);
+        bool crates = !low && !Plan.Collapsed;
+        float crateLong = crates ? 1.35f : 0.65f;
+        Put(crates ? "crates_stacked" : "box_small", upIn - (crates ? 0.68f : 0.4f), f, crateEnd - along * crateLong / 2f, -MathF.PI / 2f, crates ? 1.3f : 0.6f);
+        if (Plan.Collapsed) return;
+        if (barrels == 3) Put("barrel_large", upIn - 1.55f, f, barrelEnd + along * 0.5f, 1.9f, 1.0f);
+        Put("keg", upIn - 1.65f, f, barrelEnd + along * 1.55f, R(4) < 0.5f ? 0f : MathF.PI, 1.0f);
+        float from = barrelEnd + along * (0.05f + 0.95f * Math.Min(barrels, 2)), to = crateEnd - along * (crateLong + 0.05f);
+        if (window != 3 && MathF.Abs(to - from) > 1.3f) Put("barrel_small_stack", upIn - 0.34f, f, (from + to) / 2f, -MathF.PI / 2f, 1.77f * Unit);
+        float chest = doorZ > mid ? UpFront + 0.6f : UpBack - 0.6f;
+        Put("trunk_small_A", -upIn + 0.32f, f, chest, MathF.PI / 2f, 0.48f * Unit);
         // A picture on the wall across from the door: on the window's other side when the window is there.
-        float side = window == 3 ? (barrelsBack ? -1.3f : 1.3f) : 0f;
-        Picture(into, new(upIn, f + 1.55f, mid + side * Half / 3.4f), 2, 0.3f + 0.15f * R(60), 0.28f + 0.1f * R(61), 690 + k);
+        float side = window == 3 ? (barrelsBack ? -1.3f : 1.3f) : 0f; // (over the barrels or the crates when the window is in the middle)
+        Picture(into, new(upIn, f + 1.75f, mid + side * Half / 3.4f), 2, 0.3f + 0.15f * R(60), 0.28f + 0.1f * R(61), 690 + k);
     }
+
+    // The garrison's armoury, the room above the dormitory (in its frame: the door in the left wall at `doorZ`): swords
+    // crossed on shields hung on the right wall (on the back when the window is in the right wall), a big chest for arms
+    // along the left wall past the door, a table with a candle, a keg and a barrel in the corners.
+    private void Armoury(List<Piece> into, float f, int window, float doorZ, int shelfTurn, int k)
+    {
+        float upIn = UpIn, mid = Depth / 2f;
+        foreach (float dz in (ReadOnlySpan<float>)[-0.85f, 0.85f]) // (on the back: left of the shelf)
+        {
+            if (window == 3) Put("sword_shield", dz < 0f ? -1.4f : 0f, f + 0.65f, UpBack - 0.1f, MathF.PI, 1.67f * Unit * 0.85f);
+            else Put("sword_shield", upIn - 0.1f, f + 0.65f, mid + dz, -MathF.PI / 2f, 1.67f * Unit * 0.85f);
+        }
+        float near = doorZ > mid ? UpFront + 0.75f : UpBack - 0.75f, other = doorZ > mid ? UpBack - 0.7f : UpFront + 0.7f;
+        Put("trunk_large_A", -upIn + 0.5f, f, near, MathF.PI / 2f, TableTop);
+        Put("table_small", -0.3f, f, other, 0f, TableTop);
+        Put("candle_lit", -0.3f, f + TableTop, other, 0f, 0.25f);
+        Put("keg", upIn - 0.75f, f, other, 0f, 1.0f);
+        Put("barrel_small", upIn - 0.45f, f, near, 0.5f, 0.71f);
+        // A banner: on the right wall when the swords are on the back, else on the back wall left of the shelf, on the front when the window is behind.
+        if (window == 3) Put("banner_shield_red", upIn - 0.09f, f + 1.0f, mid - 1.6f, -MathF.PI / 2f, 1.7f);
+        else if (window != 2) Put("banner_red", -0.9f, f + 1.0f, UpBack - 0.09f, MathF.PI, 1.7f);
+        else Put("banner_red", 1.0f, f + 1.0f, UpFront + 0.09f, 0f, 1.7f);
+    }
+
 
     // The farm's barn (29 October 2026, the kinds of tower): a shed on the right face, open on its three sides, from
     // BarnFrom to BarnTo along it and BarnOut out: posts and beams, a roof of boards sloping from the wall over the ground
@@ -1453,103 +1386,6 @@ public sealed class Tower : Building
         for (int k = 0; k < 6; k++)
             Chunk(into, new(-UpIn + 0.5f + (UpIn - 0.8f) * Hash(k, 5, 805), f + 0.12f, cut + 0.4f + (UpBack - cut - 0.8f) * Hash(k, 6, 805)), new(0.24f, 0.13f, 0.2f),
                 Hash(k, 7, 805) * 3f, 0.3f * (Hash(k, 8, 805) - 0.5f), Rock(k, 806, 0.85f));
-    }
-
-    // The garrison's armoury, the room above the dormitory (in its frame: the door in the left wall at `doorZ`): a rack
-    // against the right wall (against the back when the window is in the right wall) with spears leaning in it and swords
-    // hanging point down; a table with two round shields lying on it; a chest bound with iron; a barrel.
-    private void Armoury(List<Piece> into, float f, int window, float doorZ, int shelfTurn, int k)
-    {
-        float R(int salt) => Hash(k, salt, 960);
-        float upIn = UpIn, mid = Depth / 2f;
-        var rack = new List<Piece>();
-        float rx = upIn - 0.12f, along = window == 3 ? 0.45f : 0f; // (built against the right wall, along z about mid + along)
-        foreach (float dz in (ReadOnlySpan<float>)[-1.0f, 1.0f])
-            rack.Add(Box(new(rx - 0.06f, f, mid + along + dz - 0.05f), new(rx + 0.06f, f + 1.8f, mid + along + dz + 0.05f), Timber));
-        foreach (float y in (ReadOnlySpan<float>)[0.35f, 1.55f])
-            rack.Add(Box(new(rx - 0.08f, f + y, mid + along - 1.0f), new(rx + 0.04f, f + y + 0.08f, mid + along + 1.0f), Timber with { Tint = 0.7f }, solid: false));
-        for (int i = 0; i < 4; i++) // (spears)
-        {
-            float z = mid + along - 0.75f + i * 0.3f, lean = 0.03f * (R(i) - 0.5f);
-            rack.Add(Lean(new(rx - 0.18f, f + 1.05f, z), new(0.018f, 1.05f, 0.018f), lean, Grain with { Tint = 0.7f + 0.2f * R(10 + i) }, MathF.PI / 2f, solid: false));
-            rack.Add(Box(new(rx - 0.2f, f + 2.1f, z - 0.03f), new(rx - 0.16f, f + 2.3f, z + 0.03f), Iron, solid: false));
-        }
-        foreach (float dz in (ReadOnlySpan<float>)[0.45f, 0.75f]) // (swords, point down)
-        {
-            float z = mid + along + dz;
-            rack.Add(Box(new(rx - 0.07f, f + 0.6f, z - 0.025f), new(rx - 0.06f, f + 1.35f, z + 0.025f), Iron with { Tint = 1.3f }, solid: false));
-            rack.Add(Box(new(rx - 0.09f, f + 1.33f, z - 0.09f), new(rx - 0.04f, f + 1.37f, z + 0.09f), Iron, solid: false));
-            rack.Add(Box(new(rx - 0.085f, f + 1.37f, z - 0.018f), new(rx - 0.045f, f + 1.55f, z + 0.018f), Timber with { Tint = 0.5f }, solid: false));
-        }
-        into.AddRange(window == 3 ? rack.Select(p => Face(p, 3)) : rack);
-        // The table, the shields on it; the chest by the left wall past the door; a barrel in a corner.
-        float tz = doorZ > mid ? UpFront + 1.0f : UpBack - 1.0f;
-        Table(into, -0.2f, tz, 0.66f, 0.42f, f, 970 + k);
-        foreach (float dx in (ReadOnlySpan<float>)[-0.3f, 0.3f])
-        {
-            into.Add(new Piece(PieceKind.Drum, new(-0.2f + dx, f + 0.8f, tz), new(0.04f, 0f, 0f), 0.3f, 0.3f, 1, Grain with { Tint = 0.6f + 0.3f * R(20) }, Grain with { Tint = 0.75f }, false));
-            into.Add(new Piece(PieceKind.Drum, new(-0.2f + dx, f + 0.84f, tz), new(0.04f, 0f, 0f), 0.08f, 0.06f, 1, Iron, Iron, false));
-        }
-        float chest = doorZ > mid ? UpFront + 0.6f : UpBack - 1.3f;
-        Cabinet(into, -upIn + 0.05f, -upIn + 0.6f, chest, chest + 0.7f, f, 0.55f, 980 + k);
-        foreach (float z in (ReadOnlySpan<float>)[chest + 0.15f, chest + 0.55f])
-            into.Add(Box(new(-upIn + 0.03f, f + 0.02f, z - 0.03f), new(-upIn + 0.62f, f + 0.57f, z + 0.03f), Iron, solid: false));
-        var barrel = new Vector3(upIn - 0.4f, f, doorZ > mid ? UpFront + 0.4f : UpBack - 0.4f);
-        into.Add(new Piece(PieceKind.Drum, barrel, new(0.42f, 0f, 0f), 0.27f, 0.32f, 1, Grain, Grain with { Tint = 0.9f }, true));
-        into.Add(new Piece(PieceKind.Drum, barrel + new Vector3(0f, 0.42f, 0f), new(0.42f, 0f, 0f), 0.32f, 0.27f, 1, Grain, Grain with { Tint = 0.9f }, false));
-    }
-
-    // A wooden leg (or post) standing on `foot`, `high` tall, its own section, a little askew.
-    private static void Leg(List<Piece> into, Vector3 foot, float high, int seed)
-    {
-        float w = 0.03f + 0.012f * Hash(seed, 1, 601);
-        into.Add(Lean(foot + new Vector3(0f, high / 2f, 0f), new(w, high / 2f, w + 0.005f * Hash(seed, 2, 602)), 0.02f * (Hash(seed, 3, 603) - 0.5f),
-            Grain with { Tint = 0.6f + 0.3f * Hash(seed, 4, 604) }, 0.1f * Hash(seed, 5, 605), solid: true));
-    }
-
-    // A table at (cx, cz), half `hx` by half `hz`: three boards of differing widths along z on four legs and a frame.
-    private static void Table(List<Piece> into, float cx, float cz, float hx, float hz, float floor, int seed)
-    {
-        float y = floor + 0.76f;
-        foreach (float sx in (ReadOnlySpan<float>)[-1f, 1f])
-        foreach (float sz in (ReadOnlySpan<float>)[-1f, 1f])
-            Leg(into, new(cx + sx * (hx - 0.08f), floor, cz + sz * (hz - 0.1f)), 0.72f, seed++);
-        into.Add(Box(new(cx - hx + 0.06f, y - 0.12f, cz - hz + 0.06f), new(cx + hx - 0.06f, y - 0.04f, cz + hz - 0.06f), Timber with { Tint = 0.6f }, solid: false));
-        float x = cx - hx;
-        for (int k = 0; k < 3; k++, seed++)
-        {
-            float w = k == 2 ? cx + hx - x : 2f * hx * (0.28f + 0.1f * Hash(seed, 1, 606));
-            into.Add(Box(new(x + 0.004f, y - 0.04f, cz - hz + 0.02f * Hash(seed, 2, 607)), new(x + w - 0.004f, y + 0.008f * Hash(seed, 3, 608), cz + hz - 0.03f * Hash(seed, 4, 609)),
-                Grain, Grain with { Tint = 0.7f + 0.28f * Hash(seed, 5, 610) }));
-            x += w;
-        }
-    }
-
-    // A chair at (cx, cz), facing along z by `facing` (+1: toward +z): a seat of two boards on four legs, the back's two
-    // posts rising from the back legs with two slats across.
-    private static void Chair(List<Piece> into, float cx, float cz, float facing, float floor, int seed)
-    {
-        const float h = 0.21f, seat = 0.45f;
-        float back = cz - facing * (h - 0.03f), front = cz + facing * (h - 0.03f);
-        Leg(into, new(cx - h + 0.03f, floor, front), seat, seed); Leg(into, new(cx + h - 0.03f, floor, front), seat, seed + 1);
-        Leg(into, new(cx - h + 0.03f, floor, back), 0.98f, seed + 2); Leg(into, new(cx + h - 0.03f, floor, back), 0.96f, seed + 3);
-        for (int k = 0; k < 2; k++)
-            into.Add(Box(new(cx - h + k * h + 0.003f, floor + seat, cz - h), new(cx + k * h - 0.003f, floor + seat + 0.045f + 0.01f * Hash(seed, k, 611), cz + h),
-                Grain, Grain with { Tint = 0.68f + 0.3f * Hash(seed, k + 2, 612) }));
-        foreach (float y in (ReadOnlySpan<float>)[0.68f, 0.86f])
-            into.Add(Box(new(cx - h + 0.03f, floor + y, back - 0.02f), new(cx + h - 0.03f, floor + y + 0.07f + 0.02f * Hash(seed, (int)(y * 10f), 613), back + 0.02f),
-                Grain with { Tint = 0.66f + 0.3f * Hash(seed, (int)(y * 10f), 614) }, solid: false));
-    }
-
-    // A three-legged stool.
-    private static void Stool(List<Piece> into, float cx, float cz, float floor, int seed)
-    {
-        for (int k = 0; k < 3; k++)
-        {
-            float a = k * MathF.Tau / 3f + 0.4f;
-            Leg(into, new(cx + 0.12f * MathF.Cos(a), floor, cz + 0.12f * MathF.Sin(a)), 0.42f, seed + k);
-        }
-        into.Add(new Piece(PieceKind.Drum, new(cx, floor + 0.42f, cz), new(0.05f, 0f, 0f), 0.18f, 0.18f, 1, Grain with { Tint = 0.75f }, Grain with { Tint = 0.82f }));
     }
 
     // A box of boards (a chest, a night table, a wardrobe) from x0 to x1, z0 to z1, `high` tall, its lid a little wider.

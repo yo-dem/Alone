@@ -1312,3 +1312,10 @@ non si ricava dal codice.
   gli stessi pezzi dei due pacchetti al posto di quelli fatti col codice (letto, baule, tavolo con due sedie, sgabello,
   candeliere e piatto, due botti, scaffale); Quaternius disegnato con le sue texture. Visti in screenshot dalla porta: KayKit
   tondeggiante e arancio saturo, Quaternius con le venature del legno. Solo una prova, fuori dal gioco normale. Da giudicare.
+  Giudizio: **"kaikit decisamente"**. Poi: **"usa questi, riempi le stanze, sostituisci tutti i mobili creati tranne
+  l'armadio e i quadri"** (l'armadio per le ante già pronte). Fatto: tutti i mobili delle torri sono modelli KayKit Dungeon
+  Remastered (letti col comodino, tavoli, sedie, sgabelli, bauli, botti, casse, barilotti, candele, bottiglie, piatti,
+  stendardi, spade con scudo nell'armeria, materasso a terra nel rudere); restano fatti col codice armadio, quadri, tappeto
+  (KayKit non ne ha: proposto di tenerlo) e mensole delle lanterne; i mobili sono solidi per il personaggio, non per la
+  telecamera né per le frecce; tolti i file Quaternius della prova. Visti in screenshot pianterreno e camera del Bastione;
+  ripostigli, armeria, rudere e stendardi solo nelle verifiche. Da giudicare.
