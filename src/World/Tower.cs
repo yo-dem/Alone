@@ -28,6 +28,48 @@ public sealed record TowerPlan(string Name, int Seed = 0, float FloorTop = 5.4f,
 {
     /// <summary>"La Torre" as the user approved it (the local git tag la-torre, and since).</summary>
     public static readonly TowerPlan Bastion = new("Bastione");
+
+    // The saved models (29 October 2026, step 2: "modelli salvati più variazioni", in the Bastion's style). A lookout,
+    // taller above, its hoarding whole, nothing about it but the low wall; a ruin, lower, its top bare and fallen, its
+    // rooms empty; a garrison post, a little lower, with balcony and lean-to, its walls about it gone.
+    public static readonly TowerPlan Lookout = new("Vedetta", FloorTop: 5.6f, Upper: 8.2f, Balcony: false, LeanTo: false, RuinedWall: false, Pillar: false, Ruin: 0.1f);
+    public static readonly TowerPlan Ruined = new("Rudere", FloorTop: 5.0f, Upper: 5.6f, Hoarding: false, Balcony: false, LeanTo: false, Ruin: 0.85f, Furnished: false);
+    public static readonly TowerPlan Garrison = new("Presidio", FloorTop: 5.2f, Upper: 6.0f, RuinedWall: false, LowWall: false, Pillar: false, Ruin: 0.3f);
+    public static readonly TowerPlan[] Models = [Bastion, Lookout, Ruined, Garrison];
+
+    /// <summary>
+    /// A tower of the family from <paramref name="seed"/> (never 0): one of the <see cref="Models"/>, varied within safe
+    /// bounds (the floors' heights by up to a few tens of centimetres, drawn either way round, now and then a part of it
+    /// standing or gone, the parapet a little more or less fallen) and with its own stones and boards.
+    /// </summary>
+    public static TowerPlan Vary(int seed)
+    {
+        float R(int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)(seed * 374761393 + salt * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+            }
+        }
+        var model = Models[(int)(R(1) * Models.Length) % Models.Length];
+        bool Now(bool was, int salt) => R(salt) < SwapChance ? !was : was;
+        return model with
+        {
+            Seed = seed == 0 ? 1 : seed,
+            FloorTop = Math.Clamp(model.FloorTop + 0.6f * (R(2) - 0.5f), 4.8f, 5.8f),
+            Upper = Math.Clamp(model.Upper + 0.8f * (R(3) - 0.5f), 5.4f, 8.6f),
+            Flipped = R(4) < 0.5f,
+            Balcony = Now(model.Balcony, 5) && model.Hoarding, // (the balcony stands out from the hoarding's floor)
+            LeanTo = Now(model.LeanTo, 6),
+            RuinedWall = Now(model.RuinedWall, 7),
+            LowWall = Now(model.LowWall, 8),
+            Pillar = Now(model.Pillar, 9),
+            Ruin = Math.Clamp(model.Ruin + 0.3f * (R(10) - 0.5f), 0f, 0.95f),
+        };
+    }
+    private const float SwapChance = 0.2f; // (how often a part of a model stands where it did not, or is gone)
 }
 
 public sealed class Tower : Building
@@ -124,6 +166,25 @@ public sealed class Tower : Building
             if (Level(terrain, at, taken, Clear, 4f) is not { } level) continue;
             int quarter = QuarterToward(at, start);
             return new Tower(OriginFor(at, level, quarter, new Vector3(0f, 0f, Depth / 2f)), quarter, level, at, plan ?? TowerPlan.Bastion);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A tower of <paramref name="plan"/> as near <paramref name="at"/> as the ground allows (within <paramref name="search"/> m,
+    /// on dry ground gentle enough to level, none where <paramref name="taken"/>), the door turned to <paramref name="toward"/>.
+    /// None if no place will do.
+    /// </summary>
+    public static Tower? PlaceNear(TerrainField terrain, Vector2 at, Vector2 toward, Func<float, float, bool> taken, TowerPlan plan, float search = 12f)
+    {
+        for (float r = 0f; r <= search; r += 3f)
+        for (int i = 0, n = r == 0f ? 1 : 12; i < n; i++)
+        {
+            float a = i * MathF.Tau / n;
+            var here = at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+            if (Level(terrain, here, taken, Clear, 4f) is not { } level) continue;
+            int quarter = QuarterToward(here, toward);
+            return new Tower(OriginFor(here, level, quarter, new Vector3(0f, 0f, Depth / 2f)), quarter, level, here, plan);
         }
         return null;
     }

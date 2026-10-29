@@ -52,6 +52,7 @@ var checks = new List<(string Name, Action Run)>
     ("impronte: dove si posa un piede (nessuna da fermi), un passo a ogni falcata per i branchi, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
     ("maialini: branchi dal seme, sempre all'asciutto e vicino a casa", Checks.PigHerdsBelongToPlaces),
     ("clima: le salite rallentano e le discese accelerano; salendo sui monti niente palme, fiori vivaci e maiali (alberi con la chioma, margherite, conigli)", Checks.ClimateOfTheHeights),
+    ("varianti della torre: dai quattro modelli, uguali dallo stesso seme, misure nei limiti, ognuna con le sue pietre", Checks.TowerVariants),
     ("torre: vicino alla partenza dal seme, sul terreno spianato, la porta verso la partenza; il tasto azione la apre solo vicino e puntandola, chiusa ferma, aperta si entra (la porta aperta non si attraversa) e si sta sulle assi; la lanterna sulla mensola si accende e spegne col tasto azione", Checks.TowerNearTheStart),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
     ("casetta: accanto alla torre e lontana dalla casa, alla stessa quota, la porta verso la torre; chiusa ferma, aperta si entra", Checks.CottageByTheTower),

@@ -8,6 +8,36 @@ static partial class Checks
     // The tower near the start (26 October 2026): from the seed, on dry levelled ground, its door
     // turned to the start; the right button opens it only near and aimed at it; shut it stops one in
     // the doorway, open one walks in and stands on the cobbles.
+    // Towers varied from seeds (29 October 2026): each from one of the saved models, the same from the same seed, the
+    // floors within bounds, every model met; built near the start, each its own stones (not the Bastion's), under the
+    // far mesh's budget.
+    public static void TowerVariants()
+    {
+        var met = new HashSet<string>();
+        for (int seed = 1; seed <= 200; seed++)
+        {
+            var plan = TowerPlan.Vary(seed);
+            Require(plan == TowerPlan.Vary(seed), $"seme {seed}: la variante non è la stessa dallo stesso seme");
+            Require(plan.Seed != 0 && plan.FloorTop is >= 4.8f and <= 5.8f && plan.Upper is >= 5.4f and <= 8.6f && plan.Ruin is >= 0f and <= 0.95f
+                && (!plan.Balcony || plan.Hoarding), $"seme {seed}: variante fuori dai limiti ({plan})");
+            met.Add(plan.Name);
+        }
+        Require(met.SetEquals(TowerPlan.Models.Select(m => m.Name)), $"le varianti non vengono da tutti i modelli: {string.Join(", ", met)}");
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        var bastion = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, TowerPlan.Bastion, 24f)!;
+        int most = 0;
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, TowerPlan.Vary(seed), 24f);
+            Require(tower is not null, $"seme {seed}: la variante non trova posto dove sta il Bastione");
+            Require(tower!.Pieces.Count != bastion.Pieces.Count || !tower.Pieces.SequenceEqual(bastion.Pieces), $"seme {seed}: la variante ha le pietre del Bastione");
+            most = Math.Max(most, StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.WeatheredFar, tower.Middle.Y - 0.25f).Length / (13 * 3));
+        }
+        Require(most < 20_000, $"una variante da lontano è di {most} triangoli");
+        Console.WriteLine($"        modelli {string.Join(", ", met)}; da lontano al massimo {most} triangoli");
+    }
+
     public static void TowerNearTheStart()
     {
         // (And a variant, 29 October 2026: lower, taller above, drawn the other way round, without balcony or lean-to, its

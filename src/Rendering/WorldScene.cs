@@ -22,6 +22,10 @@ public sealed partial class WorldScene : IDisposable
     // The kraft rooster and his hens are out of the game since 12 October 2026 (the chicks took
     // their place; "we may put it back"): true brings the flocks back.
     public static readonly bool KraftOn = false;
+    // A test view (ALONE_TOWERS=1: the four models of the tower side by side; =2: four towers varied from seeds),
+    // GalleryAhead metres from the start toward +x, GallerySpacing apart along z, the doors toward the start.
+    public static readonly string? TowerGallery = Environment.GetEnvironmentVariable("ALONE_TOWERS") is "1" or "2" ? Environment.GetEnvironmentVariable("ALONE_TOWERS") : null;
+    private const float GalleryAhead = 34f, GallerySpacing = 21f;
     // The chicks are out of the world for now (24 October 2026, "elimina momentaneamente le galline dal
     // mondo, lascia il codice"): true brings their broods back.
     public static readonly bool ChicksOn = false;
@@ -192,7 +196,7 @@ public sealed partial class WorldScene : IDisposable
         Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
         House = Tower is null || !HousesOn ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
         Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
-        Buildings = new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
+        Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
         TerrainField.SetSites(Buildings.Select(b => b.Site));
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
@@ -373,6 +377,20 @@ public sealed partial class WorldScene : IDisposable
 
     // (The shader's SnowLine, 150 m, less its ragged edge and a margin.)
     private const float PeaksSnowFrom = 120f;
+
+    private Building[] Gallery(string which, Func<float, float, bool> taken)
+    {
+        var towers = new List<Building>();
+        for (int i = 0; i < 4; i++)
+        {
+            var plan = which == "1" ? World.TowerPlan.Models[i] : World.TowerPlan.Vary(Seed * 31 + i + 1);
+            var at = Spawn + new Vector2(GalleryAhead, (i - 1.5f) * GallerySpacing);
+            bool Free(float x, float z) => taken(x, z) || towers.Any(t => t.Crowds(x, z));
+            if (World.Tower.PlaceNear(TerrainField, at, Spawn, Free, plan, search: 24f) is { } t) towers.Add(t);
+            Console.WriteLine($"Torre {i + 1}: {plan.Name}{(towers.Count > 0 && towers[^1] is World.Tower placed && placed.Plan == plan ? $" a {placed.Middle.X:0} {placed.Middle.Z:0}" : " senza posto")}");
+        }
+        return [.. towers];
+    }
 
     /// <summary>Drops what was built from the seed (GL buffers and workers), before building another world or closing.</summary>
     private void DisposeWorld()

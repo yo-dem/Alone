@@ -510,6 +510,9 @@ non si ricava dal codice.
   del Bastione per ora** (si varierà con le abitazioni). Passo 1 fatto: torre costruita da un progetto (`TowerPlan`:
   altezze dei piani, specchiata, ballatoio, balcone, tettoia, muri diroccati, pilastro, rovina, arredo, seme delle
   irregolarità); la torre approvata è il modello "Bastione", verificata identica al millimetro.
+  Passo 2 fatto: quattro modelli salvati (Bastione; Vedetta, più alta sopra; Rudere, senza ballatoio, crollato e vuoto;
+  Presidio, con balcone e tettoia) e variazioni dal seme (altezze, specchiata, parti presenti o no, rovina, pietre proprie).
+  Visti in fila in screenshot (`ALONE_TOWERS=1` e `=2`). Da giudicare.
   Poi: **"devo poter tenere la lanterna anche quando ho l'arco in mano"**. Fatto: la lanterna resta nella sinistra; tendendo
   segue la mano che tira la corda (braccio non alzato, per non rompere la posa). Visto in screenshot a riposo e teso. Da giudicare.
   Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,
