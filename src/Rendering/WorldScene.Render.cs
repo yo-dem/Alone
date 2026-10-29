@@ -161,7 +161,7 @@ public sealed partial class WorldScene
         {
             foreach (var d in _drawn)
             {
-                (d.Close ? d.Near : d.Far).Draw(view);
+                (d.Close && d.Near is { } near ? near : d.Far).Draw(view); // (a tower of the world far until its near mesh is made)
                 foreach (var door in d.Close ? d.Doors : d.DoorsFar) door.Draw(view);
             }
         }

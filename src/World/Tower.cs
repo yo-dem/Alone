@@ -175,19 +175,22 @@ public sealed class Tower : Building
     /// on dry ground gentle enough to level, none where <paramref name="taken"/>), the door turned to <paramref name="toward"/>.
     /// None if no place will do.
     /// </summary>
-    public static Tower? PlaceNear(TerrainField terrain, Vector2 at, Vector2 toward, Func<float, float, bool> taken, TowerPlan plan, float search = 12f)
+    /// <param name="natural">The ground read as made, without levelled sites (<see cref="TowerField"/>: chosen before any is known).</param>
+    public static Tower? PlaceNear(TerrainField terrain, Vector2 at, Vector2 toward, Func<float, float, bool> taken, TowerPlan plan, float search = 12f, bool natural = false, string? key = null)
     {
         for (float r = 0f; r <= search; r += 3f)
         for (int i = 0, n = r == 0f ? 1 : 12; i < n; i++)
         {
             float a = i * MathF.Tau / n;
             var here = at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
-            if (Level(terrain, here, taken, Clear, 4f) is not { } level) continue;
+            if (Level(terrain, here, taken, Clear, 4f, natural) is not { } level) continue;
             int quarter = QuarterToward(here, toward);
-            return new Tower(OriginFor(here, level, quarter, new Vector3(0f, 0f, Depth / 2f)), quarter, level, here, plan);
+            return new Tower(OriginFor(here, level, quarter, new Vector3(0f, 0f, Depth / 2f)), quarter, level, here, plan) { _key = key };
         }
         return null;
     }
+    private string? _key;
+    public override string? Key => _key;
 
     // A piece of the front face turned to another face: about the body's middle, by quarter turns.
     private static Piece Face(Piece p, int side) => TurnedAbout(p, side, new Vector3(0f, 0f, Depth / 2f));

@@ -19,6 +19,8 @@ public abstract class Building
 
     /// <summary>Its name, for the log.</summary>
     public abstract string Name { get; }
+    /// <summary>What it is known by in the save (its stores): none for the buildings by the start (kept by their order).</summary>
+    public virtual string? Key => null;
     /// <summary>The ground levelled under it.</summary>
     public TerrainField.FlatSite Site { get; }
     /// <summary>The middle of the body, on the ground.</summary>
@@ -438,7 +440,8 @@ public abstract class Building
     /// all dry, free (not <paramref name="taken"/>) and no more than <paramref name="relief"/> from
     /// highest to lowest.
     /// </summary>
-    protected static float? Level(TerrainField terrain, Vector2 at, Func<float, float, bool> taken, float room, float relief)
+    /// <param name="natural">Read the land as it is made, without the levelled sites (a site chosen before any is known: the towers of the world).</param>
+    protected static float? Level(TerrainField terrain, Vector2 at, Func<float, float, bool> taken, float room, float relief, bool natural = false)
     {
         float low = float.MaxValue, high = float.MinValue, sum = 0f;
         int count = 0;
@@ -446,7 +449,7 @@ public abstract class Building
         for (float x = -room; x <= room; x += 1f)
         {
             if (x * x + z * z > room * room) continue;
-            float px = at.X + x, pz = at.Y + z, h = terrain.Height(px, pz);
+            float px = at.X + x, pz = at.Y + z, h = natural ? terrain.NaturalHeight(px, pz) : terrain.Height(px, pz);
             if (h < TerrainField.WaterLevel + 1.5f || taken(px, pz)) return null;
             (low, high, sum, count) = (MathF.Min(low, h), MathF.Max(high, h), sum + h, count + 1);
         }

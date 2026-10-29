@@ -8,6 +8,8 @@ public sealed class Footpaths
     private readonly Func<float, float, float> _wear, _bare, _verge;
     /// <summary>The buildings whose yards count (set once they are placed: before, the paths alone).</summary>
     public IReadOnlyList<Building> Buildings { get; set; } = [];
+    /// <summary>A building of the world about (x, z) whose yard counts too, if any (the towers: <see cref="TowerField.At"/>).</summary>
+    public Func<float, float, Building?>? Nearby { get; set; }
     public Footpaths(Trail natural, AncientWorld? ancient = null)
     {
         _natural = natural;
@@ -20,8 +22,11 @@ public sealed class Footpaths
     {
         float v = none;
         foreach (var b in Buildings) v = join(v, read(b, x, z));
+        if (Nearby?.Invoke(x, z) is { } near) v = join(v, read(near, x, z));
         return v;
     }
+    /// <summary>The paths alone, without the yards (where a building of the world may not stand).</summary>
+    public float TrailBare(float x, float z) => MathF.Max(_natural.Bare(x, z), _ancient?.Bare(x, z) ?? 0f);
     public float Wear(float x, float z) => _wear(x, z);
     public float NaturalWear(float x, float z) => _wear(x, z);
     public float Bare(float x, float z) => _bare(x, z);

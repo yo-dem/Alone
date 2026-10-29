@@ -104,6 +104,8 @@ public sealed partial class WorldScene : IDisposable
     public Ground CameraGround { get; private set; } = null!;
     /// <summary>"La Torre", the ruined tower near the start (none if no place near it will do).</summary>
     public Tower? Tower { get; private set; }
+    /// <summary>The towers of the world (none in the gallery test view): known from the seed wherever asked, drawn when near (<see cref="StreamTowers"/>).</summary>
+    public TowerField? Towers { get; private set; }
     /// <summary>"La Casa", beside the tower (none without a tower, or a place by it).</summary>
     public House? House { get; private set; }
     /// <summary>"La Casetta", the simpler cottage by the tower (none without a tower, or a place by it).</summary>
@@ -113,17 +115,19 @@ public sealed partial class WorldScene : IDisposable
     // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
     // camera's distance from it: near under BuildingNear metres, far past BuildingFar (between, as it was).
     // (Each door its own meshes, near and far, turned on its hinges.)
-    private sealed class Drawn(Building building, StructureRenderer near, StructureRenderer far, StructureRenderer[] doors, StructureRenderer[] doorsFar)
+    // (A tower of the world has its near mesh only while the camera is about it, made on a worker thread: Near null till then.)
+    private sealed class Drawn(Building building, StructureRenderer? near, StructureRenderer far, StructureRenderer[] doors, StructureRenderer[] doorsFar)
     {
         public readonly Building Building = building;
-        public readonly StructureRenderer Near = near, Far = far;
+        public StructureRenderer? Near = near;
+        public readonly StructureRenderer Far = far;
         public readonly StructureRenderer[] Doors = doors, DoorsFar = doorsFar;
         public bool Close = true;
         public void PlaceDoor()
         {
             for (int i = 0; i < Doors.Length; i++) { Doors[i].Place(Building.Doors[i].Turn); DoorsFar[i].Place(Building.Doors[i].Turn); }
         }
-        public void Dispose() { Near.Dispose(); Far.Dispose(); foreach (var d in Doors.Concat(DoorsFar)) d.Dispose(); }
+        public void Dispose() { Near?.Dispose(); Far.Dispose(); foreach (var d in Doors.Concat(DoorsFar)) d.Dispose(); }
     }
     private readonly List<Drawn> _drawn = [];
     private StructureRenderer? _pictures; // (holds the buildings' stone pictures)
@@ -197,6 +201,12 @@ public sealed partial class WorldScene : IDisposable
         House = Tower is null || !HousesOn ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
         Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
         Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
+        _fixed = Buildings;
+        // The towers of the world, beside the old paths, known wherever anything asks: the land levels itself under each,
+        // the yards, grass, trees and stones keep off it (29 October 2026).
+        Towers = TowerGallery is null ? new TowerField(TerrainField, Antiquities, (x, z) => Footpaths.TrailBare(x, z) > 0f || Antiquities.Covers(x, z), seed, Spawn) : null;
+        TerrainField.MoreSites = Towers is null ? null : Towers.SiteAt;
+        Footpaths.Nearby = Towers is null ? null : Towers.At;
         TerrainField.SetSites(Buildings.Select(b => b.Site));
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
@@ -264,7 +274,7 @@ public sealed partial class WorldScene : IDisposable
         Grass.Thick = (x, z) => Footpaths.WallTuft(x, z) > 0f;
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
-        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || Buildings.Any(b => b.Crowds(x, z));
+        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || _fixed.Any(b => b.Crowds(x, z)) || Towers?.At(x, z) is { } t && t.Crowds(x, z);
         Creatures.Indoors = Blocks.Indoors;
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
@@ -276,7 +286,7 @@ public sealed partial class WorldScene : IDisposable
         _ripplersAt = double.NegativeInfinity;
     }
 
-    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || Buildings.Any(b => b.Covers(x, z));
+    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || _fixed.Any(b => b.Covers(x, z)) || Towers?.At(x, z) is { } t && t.Covers(x, z);
 
     // What one walks into and stands on: the buildings, their doors (shut in the doorway, or wide open in the room).
     private void BuildArchitecture()
@@ -292,9 +302,10 @@ public sealed partial class WorldScene : IDisposable
         }
     }
 
-    /// <summary>The buildings' doors swing (the action key sets them going: <see cref="Building.Toggle"/>).</summary>
-    public void UpdateBuildings(float dt)
+    /// <summary>The buildings' doors swing (the action key sets them going: <see cref="Building.Toggle"/>); the towers of the world about <paramref name="focus"/> come and go.</summary>
+    public void UpdateBuildings(float dt, Vector3 focus)
     {
+        StreamTowers(focus, dt);
         bool shutChanged = false;
         foreach (var d in _drawn)
         {
@@ -392,6 +403,97 @@ public sealed partial class WorldScene : IDisposable
         return [.. towers];
     }
 
+    // ---- The towers of the world, drawn when near (29 October 2026) ----------------------------------------------------
+    // Within ShowReach of the camera a tower is drawn, its far mesh made on a worker thread (some 18 ms); within NearReach
+    // its near one too (some 0.4 s, 24 MB: one or two at a time), let go past NearDrop; past ShowReach + ShowSlack the
+    // tower is let go. Every StreamEvery seconds a worker asks which are about (working out new squares there). The towers
+    // drawn are among the Buildings (collisions, doors, lamps, stores, the dim room) while drawn.
+    private const float ShowReach = 420f, ShowSlack = 60f, NearReach = 90f, NearDrop = 130f, StreamEvery = 0.5f;
+    private IReadOnlyList<Building> _fixed = [];
+    private sealed class Streamed(Tower tower)
+    {
+        public readonly Tower Tower = tower;
+        public Task<(float[] Far, float[][] DoorsNear, float[][] DoorsFar)>? FarJob;
+        public Task<float[]>? NearJob;
+        public Drawn? Drawn;
+    }
+    private readonly Dictionary<Tower, Streamed> _streamed = new();
+    private Task<List<Tower>>? _looking;
+    private List<Tower>? _nearby;
+    private float _sinceStream = float.MaxValue;
+    private int _streamGeneration;
+
+    private void StreamTowers(Vector3 focus, float dt)
+    {
+        if (Towers is not { } field) return;
+        _sinceStream += dt;
+        if (_looking is null && _sinceStream >= StreamEvery)
+        {
+            _sinceStream = 0f;
+            var (x, z) = (focus.X, focus.Z);
+            _looking = Task.Run(() => field.Near(x, z, ShowReach + ShowSlack).ToList());
+        }
+        if (_looking is { IsCompleted: true } looked)
+        {
+            _nearby = looked.IsCompletedSuccessfully ? looked.Result : _nearby;
+            _looking = null;
+        }
+        if (_nearby is null) return;
+        bool changed = false;
+        int generation = _streamGeneration;
+        foreach (var t in _nearby)
+        {
+            float away = Vector2.Distance(new(t.Middle.X, t.Middle.Z), new(focus.X, focus.Z));
+            if (away > ShowReach || _streamed.ContainsKey(t)) continue;
+            var s = new Streamed(t);
+            float ground = t.Middle.Y - 0.25f;
+            s.FarJob = Task.Run(() => (StructureRenderer.Vertices(t.Pieces, StructureRenderer.Finish.WeatheredFar, ground),
+                t.Doors.Select(d => StructureRenderer.Vertices(d.Pieces, StructureRenderer.Finish.Weathered, ground)).ToArray(),
+                t.Doors.Select(d => StructureRenderer.Vertices(d.Pieces, StructureRenderer.Finish.WeatheredFar, ground)).ToArray()));
+            _streamed.Add(t, s);
+        }
+        foreach (var s in _streamed.Values.ToList())
+        {
+            var t = s.Tower;
+            float away = Vector2.Distance(new(t.Middle.X, t.Middle.Z), new(focus.X, focus.Z));
+            if (away > ShowReach + ShowSlack)
+            {
+                s.Drawn?.Dispose();
+                if (s.Drawn is not null) { _drawn.Remove(s.Drawn); changed = true; }
+                _streamed.Remove(t);
+                continue;
+            }
+            if (s.Drawn is null && s.FarJob is { IsCompletedSuccessfully: true } far && generation == _streamGeneration)
+            {
+                var (mesh, doorsNear, doorsFar) = far.Result;
+                StructureRenderer Made(float[] v) { var r = new StructureRenderer(_gl, pictures: false); r.Set(v); return r; }
+                s.Drawn = new Drawn(t, null, Made(mesh), doorsNear.Select(Made).ToArray(), doorsFar.Select(Made).ToArray());
+                s.Drawn.PlaceDoor();
+                _drawn.Add(s.Drawn);
+                changed = true;
+            }
+            if (s.Drawn is not { } drawn) continue;
+            if (away < NearReach && drawn.Near is null && s.NearJob is null)
+            {
+                float ground = t.Middle.Y - 0.25f;
+                s.NearJob = Task.Run(() => StructureRenderer.Vertices(t.Pieces, StructureRenderer.Finish.Weathered, ground));
+            }
+            if (s.NearJob is { IsCompletedSuccessfully: true } near && drawn.Near is null)
+            {
+                drawn.Near = new StructureRenderer(_gl, pictures: false);
+                drawn.Near.Set(near.Result);
+            }
+            if (away > NearDrop && (drawn.Near is not null || s.NearJob is not null))
+            {
+                drawn.Near?.Dispose();
+                (drawn.Near, s.NearJob) = (null, null);
+            }
+        }
+        if (!changed) return;
+        Buildings = [.. _fixed, .. _streamed.Values.Where(s => s.Drawn is not null).Select(s => (Building)s.Tower)];
+        BuildArchitecture();
+    }
+
     /// <summary>Drops what was built from the seed (GL buffers and workers), before building another world or closing.</summary>
     private void DisposeWorld()
     {
@@ -406,6 +508,9 @@ public sealed partial class WorldScene : IDisposable
         Stones?.Dispose();
         foreach (var d in _drawn) d.Dispose();
         _drawn.Clear();
+        _streamed.Clear();
+        _streamGeneration++;
+        (_nearby, _looking) = (null, null);
         _pictures?.Dispose();
         _pictures = null;
     }

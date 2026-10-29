@@ -77,9 +77,11 @@ public sealed unsafe class StructureRenderer : IDisposable
     /// <summary>Builds the mesh of a world's architecture (replacing the last world's).</summary>
     /// <param name="finish">Plain; weathered (the tower near: blocks with rounded edges, everything cut and bent a little, <see cref="Weather"/>); or weathered for the distance (plain blocks, cut coarse and bent by the same field, so the change from one to the other hardly shows).</param>
     /// <param name="below">Nothing wholly lower than this is drawn (the walls' feet in the ground).</param>
-    public void Build(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity)
+    public void Build(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity) => Set(Vertices(pieces, finish, below));
+
+    /// <summary>A mesh made elsewhere (<see cref="Vertices"/>, on a worker thread: the towers of the world) taken in.</summary>
+    public void Set(float[] vertices)
     {
-        var vertices = Vertices(pieces, finish, below);
         if (_vao != 0)
         {
             _gl.DeleteBuffer(_vbo);

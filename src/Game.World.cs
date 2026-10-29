@@ -52,17 +52,32 @@ public sealed partial class Game
         _fruits.Load(world.PickedFruit);
         _dropped.Load(world.Dropped);
         // (What was kept in the stores; a tool kept there is one: not also on the belt or in the bag, where loading put any missing.)
+        // A tower of the world is known by its key and may be worked out only later: its stores wait in _keptStores until then.
+        _keptStores.Clear();
         foreach (var kept in world.Stores)
+        {
+            var slots = kept.Slots.Select(k => !k.Empty && Enum.IsDefined(k.Item) ? k : default).ToList();
+            foreach (var slot in slots) if (Carried.ToolOf(slot.Item) is not null) _carried.Things.Remove(slot.Item);
+            if (kept.Key is { } key) { _keptStores[(key, kept.Store)] = slots; continue; }
             if (kept.Building >= 0 && kept.Building < _scene.Buildings.Count && kept.Store >= 0 && kept.Store < _scene.Buildings[kept.Building].Stores.Count)
-            {
-                var slots = _scene.Buildings[kept.Building].Stores[kept.Store].Slots;
-                for (int i = 0; i < slots.Length; i++)
-                {
-                    var slot = i < kept.Slots.Count && !kept.Slots[i].Empty && Enum.IsDefined(kept.Slots[i].Item) ? kept.Slots[i] : default;
-                    slots[i] = slot;
-                    if (Carried.ToolOf(slot.Item) is not null) _carried.Things.Remove(slot.Item);
-                }
-            }
+                Fill(_scene.Buildings[kept.Building].Stores[kept.Store].Slots, slots);
+        }
+        if (_scene.Towers is { } towers)
+        {
+            towers.Made = RestoreStores;
+            foreach (var t in towers.Known) RestoreStores(t);
+        }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, int Store), List<Slot>> _keptStores = new();
+    private static void Fill(Slot[] slots, List<Slot> kept) { for (int i = 0; i < slots.Length; i++) slots[i] = i < kept.Count ? kept[i] : default; }
+
+    // A tower of the world worked out (on whichever thread): what its stores kept, from the save.
+    private void RestoreStores(Building b)
+    {
+        if (b.Key is not { } key) return;
+        for (int k = 0; k < b.Stores.Count; k++)
+            if (_keptStores.TryRemove((key, k), out var kept)) Fill(b.Stores[k].Slots, kept);
     }
 
     /// <summary>Writes the health and the world's changes to the save file.</summary>
@@ -87,8 +102,23 @@ public sealed partial class Game
             PlantedReeds = _treeField.SavePlantedReeds().Select(r => new PlantedReedSave(r.Position.X, r.Position.Y, r.Position.Z, r.At)).ToList(),
             PickedFruit = _fruits.Save(),
             Dropped = _dropped.Save(),
-            Stores = _scene.Buildings.SelectMany((b, i) => b.Stores.Select((s, k) => new StoreSave(i, k, [.. s.Slots]))).ToList(),
+            Stores = SavedStores(),
         };
+
+    // The stores: those of the buildings by the start by their order, those of the towers of the world worked out by their
+    // key (only what holds something), and those of towers kept from the save but not worked out again this time.
+    private List<StoreSave> SavedStores()
+    {
+        var saved = new List<StoreSave>();
+        var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
+        for (int i = 0; i < fixedOnes.Count; i++)
+            for (int k = 0; k < fixedOnes[i].Stores.Count; k++) saved.Add(new StoreSave(i, k, [.. fixedOnes[i].Stores[k].Slots]));
+        foreach (var t in _scene.Towers?.Known ?? [])
+            for (int k = 0; k < t.Stores.Count; k++)
+                if (t.Stores[k].Slots.Any(s => !s.Empty)) saved.Add(new StoreSave(-1, k, [.. t.Stores[k].Slots], t.Key));
+        foreach (var ((key, k), slots) in _keptStores) saved.Add(new StoreSave(-1, k, slots, key));
+        return saved;
+    }
 
     private const float PickaxeRestLift = -0.35f, PickaxeLift = -0.15f; // (moving too, a little: its point almost brushed the ground) // (radians, up: the arm with the pickaxe, standing still)
     private const float PickaxeGrip = 0.25f; // (the model's units: how much higher up the handle the hand holds the pickaxe)
@@ -114,6 +144,7 @@ public sealed partial class Game
         _save.Seed = seed;
         _save.World = null;
         _vitals.Reset();
+        _keptStores.Clear(); // (the old world's towers' stores)
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
         (_cameraZoom, _eyesChosen) = (1f, false); // (the usual view at every new game)

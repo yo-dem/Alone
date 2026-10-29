@@ -50,6 +50,8 @@ public sealed class TerrainField
     private FlatSite[] _sites = [];
     public IReadOnlyList<FlatSite> Sites => Volatile.Read(ref _sites);
     public void SetSites(IEnumerable<FlatSite> sites) => Volatile.Write(ref _sites, sites.ToArray());
+    /// <summary>The levelled site at (x, z) besides those set, if any (the towers of the world: <see cref="TowerField.SiteAt"/>, known from the seed wherever asked).</summary>
+    public Func<float, float, FlatSite?>? MoreSites { get; set; }
 
     /// <summary>A consistent view for a background build, independent of the next change to the world.</summary>
     public TerrainField Capture() => new(this);
@@ -60,6 +62,7 @@ public sealed class TerrainField
         _dunes = source._dunes; _detail = source._detail; _lakes = source._lakes; _mountains = source._mountains;
         _lakeCells = source._lakeCells;
         _sites = source._sites;
+        MoreSites = source.MoreSites;
         Antiquities = source.Antiquities;
     }
     public TerrainField(int seed)
@@ -97,6 +100,12 @@ public sealed class TerrainField
             if (d2 >= site.Outer * site.Outer) continue;
             float t = Math.Clamp((MathF.Sqrt(d2) - site.Inner) / (site.Outer - site.Inner), 0f, 1f);
             h = float.Lerp(site.Level, h, t * t * (3f - 2f * t));
+        }
+        if (MoreSites?.Invoke(x, z) is { } more)
+        {
+            float dx = x - more.X, dz = z - more.Z;
+            float t = Math.Clamp((MathF.Sqrt(dx * dx + dz * dz) - more.Inner) / (more.Outer - more.Inner), 0f, 1f);
+            h = float.Lerp(more.Level, h, t * t * (3f - 2f * t));
         }
         return h;
     }

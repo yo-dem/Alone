@@ -42,7 +42,8 @@ public sealed class WorldSave
 public readonly record struct PlantedReedSave(float X, float Y, float Z, long At);
 
 /// <summary>What is in a store of a building (their numbers in the scene), place by place.</summary>
-public sealed record StoreSave(int Building, int Store, List<Slot> Slots);
+/// <summary>What a store kept: a building by the start by its order (<paramref name="Building"/>), a tower of the world by its <paramref name="Key"/> (<see cref="World.Building.Key"/>).</summary>
+public sealed record StoreSave(int Building, int Store, List<Slot> Slots, string? Key = null);
 
 /// <summary>Something the player broke (by its exact position): it never comes back.</summary>
 public readonly record struct GatheredSave(float X, float Y, float Z);

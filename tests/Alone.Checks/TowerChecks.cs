@@ -11,6 +11,53 @@ static partial class Checks
     // Towers varied from seeds (29 October 2026): each from one of the saved models, the same from the same seed, the
     // floors within bounds, every model met; built near the start, each its own stones (not the Bastion's), under the
     // far mesh's budget.
+    // The towers of the world (29 October 2026): the squares about the start, worked out from several threads at once and
+    // again from scratch, give the same towers; none within TowerField.StartKeep of the start; far apart (a couple of
+    // minutes at a run between neighbours); each by a path and not on it; the land levelled under it once the field
+    // gives the terrain its sites; every model met.
+    public static void TowersOfTheWorld()
+    {
+        var terrain = new TerrainField(1337);
+        var start = WorldScene.FindSpawn(terrain);
+        var ancient = new AncientWorld(terrain, start, 1337);
+        terrain.Antiquities = ancient;
+        var paths = new Footpaths(ancient.FirstTrail, ancient);
+        TowerField Field() => new(terrain, ancient, (x, z) => paths.TrailBare(x, z) > 0f || ancient.Covers(x, z), 1337, start);
+        var field = Field();
+        int c0x = (int)MathF.Floor(start.X / TowerField.Cell), c0z = (int)MathF.Floor(start.Y / TowerField.Cell);
+        var cells = new List<(int X, int Z)>();
+        for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) cells.Add((c0x + dx, c0z + dz));
+        Parallel.ForEach(cells, c => field.At(c.X, c.Z)); // (as the grass, trees and terrain ask, from their threads)
+        var towers = cells.Select(c => field.At(c.X, c.Z)).OfType<Tower>().ToList();
+        var again = Field();
+        foreach (var c in cells)
+        {
+            var (a, b) = (field.At(c.X, c.Z), again.At(c.X, c.Z));
+            Require(a?.Middle == b?.Middle && a?.Plan == b?.Plan && a?.Quarter == b?.Quarter, $"il quadrato {c} non dà la stessa torre");
+        }
+        Require(towers.Count >= 15, $"solo {towers.Count} torri in {cells.Count} quadrati");
+        Vector2 Flat(Tower t) => new(t.Middle.X, t.Middle.Z);
+        float nearest = towers.Min(t => towers.Where(o => o != t).Min(o => Vector2.Distance(Flat(t), Flat(o))));
+        float mean = towers.Average(t => towers.Where(o => o != t).Min(o => Vector2.Distance(Flat(t), Flat(o))));
+        Require(nearest > 2f * TowerField.Margin && mean is > 450f and < 950f, $"torri vicine fino a {nearest:0} m, in media {mean:0} m");
+        Require(towers.All(t => Vector2.Distance(Flat(t), start) >= TowerField.StartKeep), "una torre accanto alla partenza");
+        foreach (var t in towers)
+        {
+            var near = new List<Trail>();
+            ancient.TrailsNear(Flat(t), 60f, near);
+            float onPath = paths.TrailBare(t.Middle.X, t.Middle.Z), fromPath = near.SelectMany(r => r.Points).Select(p => Vector2.Distance(p, Flat(t))).DefaultIfEmpty(float.PositiveInfinity).Min();
+            Require(onPath == 0f && fromPath is > 12f and < 30f, $"la torre a {Flat(t)} è a {fromPath:0.0} m dal sentiero (sul sentiero {onPath:0.00})");
+        }
+        terrain.MoreSites = field.SiteAt;
+        foreach (var t in towers)
+            Near(terrain.Height(t.Middle.X + 2f, t.Middle.Z - 1f), t.Middle.Y, 0.01f, $"il terreno non è spianato sotto la torre a {Flat(t)}");
+        Require(towers.Select(t => t.Plan.Name).Distinct().Count() == TowerPlan.Models.Length, "le torri del mondo non vengono da tutti i modelli");
+        terrain.MoreSites = null;
+        var first = towers.MinBy(t => Vector2.Distance(Flat(t), start))!;
+        Console.WriteLine($"        la più vicina alla partenza: {first.Plan.Name} a {first.Middle.X:0}, {first.Middle.Z:0} ({Vector2.Distance(Flat(first), start):0} m)");
+        Console.WriteLine($"        {towers.Count} torri in {cells.Count} quadrati di {TowerField.Cell} m; fra vicine almeno {nearest:0} m, in media {mean:0} m; {string.Join(", ", towers.GroupBy(t => t.Plan.Name).Select(g => $"{g.Key} {g.Count()}"))}");
+    }
+
     public static void TowerVariants()
     {
         var met = new HashSet<string>();

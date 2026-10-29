@@ -513,6 +513,10 @@ non si ricava dal codice.
   Passo 2 fatto: quattro modelli salvati (Bastione; Vedetta, più alta sopra; Rudere, senza ballatoio, crollato e vuoto;
   Presidio, con balcone e tettoia) e variazioni dal seme (altezze, specchiata, parti presenti o no, rovina, pietre proprie).
   Visti in fila in screenshot (`ALONE_TOWERS=1` e `=2`). Da giudicare.
+  Passo 3 fatto: torri sparse nel mondo (quadrati di 800 m, 70%, solo accanto ai sentieri, mai entro 220 m dalla
+  partenza): in media una ogni 650-680 m, un paio di minuti di corsa; terreno, erba, alberi e sassi le conoscono dal seme;
+  modelli costruiti in sottofondo solo vicino (dettaglio entro 90 m); armadi salvati per torre. Vista in gioco la prima
+  (Bastione a -553, -436). Prestazioni non misurate. Da giudicare.
   Poi: **"devo poter tenere la lanterna anche quando ho l'arco in mano"**. Fatto: la lanterna resta nella sinistra; tendendo
   segue la mano che tira la corda (braccio non alzato, per non rompere la posa). Visto in screenshot a riposo e teso. Da giudicare.
   Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,
