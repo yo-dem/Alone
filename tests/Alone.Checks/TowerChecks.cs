@@ -81,7 +81,25 @@ static partial class Checks
             Require(tower!.Pieces.Count != bastion.Pieces.Count || !tower.Pieces.SequenceEqual(bastion.Pieces), $"seme {seed}: la variante ha le pietre del Bastione");
             most = Math.Max(most, StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.WeatheredFar, tower.Middle.Y - 0.25f).Length / (13 * 3));
         }
-        Require(most < 20_000, $"una variante da lontano è di {most} triangoli");
+        Require(most < 22_000, $"una variante da lontano è di {most} triangoli");
+        // Every variant furnished (30 October 2026: "devono... contenere sempre almeno gli arredamenti base, anche se disposti
+        // diversamente"): the wardrobe's store, a bed's linen, chairs and table on their legs, rug and pictures' cloth; every
+        // piece of furniture in the room; and the rooms set out in more than one way.
+        var layouts = new HashSet<string>();
+        for (int seed = 1; seed <= 24; seed++)
+        {
+            var plan = TowerPlan.Vary(seed);
+            var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
+            var furniture = tower.Pieces.Where(p => p.Prop && p.Kind == PieceKind.Box && p.Side.Stone is Stone.Linen or Stone.Wool or Stone.Canvas or Stone.Grain).ToList();
+            Require(tower.Stores.Count == 1 && furniture.Count(p => p.Side.Stone == Stone.Linen) >= 1 && furniture.Count(p => p.Side.Stone == Stone.Canvas) == 3
+                && furniture.Count(p => p.Side.Stone == Stone.Wool) >= 3, $"seme {seed}: la torre ({plan.Name}) non ha l'arredo di base");
+            foreach (var p in furniture)
+                Require(tower.Indoors(((p.A + p.B) / 2f) with { Y = MathF.Min((p.A.Y + p.B.Y) / 2f, tower.RoomBox.Max.Y - 1.5f) }), $"seme {seed}: un mobile fuori dalla stanza a {(p.A + p.B) / 2f}");
+            var linen = furniture.First(p => p.Side.Stone == Stone.Linen);
+            var table = furniture.Where(p => p.Side.Stone == Stone.Grain && p.A.Y < tower.Middle.Y + 1f).OrderBy(p => p.A.Y).Last();
+            layouts.Add($"{MathF.Round(tower.InWorldAt(Vector3.Zero).X - linen.A.X)} {MathF.Round(tower.InWorldAt(Vector3.Zero).Z - linen.A.Z)} {MathF.Round(table.A.X - linen.A.X)}");
+        }
+        Require(layouts.Count >= 6, $"le stanze sono disposte in {layouts.Count} modi soltanto");
         Console.WriteLine($"        modelli {string.Join(", ", met)}; da lontano al massimo {most} triangoli");
     }
 
@@ -89,8 +107,11 @@ static partial class Checks
     {
         // (And a variant, 29 October 2026: lower, taller above, drawn the other way round, without balcony or lean-to, its
         // parapet fallen more, its stones its own: the same walks.)
+        // (And, since 30 October 2026, a narrow one and a wide one, their rooms furnished their own way.)
         var variant = new TowerPlan("Prova", Seed: 77, FloorTop: 4.9f, Upper: 6.8f, Flipped: true, Balcony: false, LeanTo: false, Ruin: 0.6f);
-        foreach (var (seed, plan) in new (int, TowerPlan)[] { (1337, TowerPlan.Bastion), (42, TowerPlan.Bastion), (2026, TowerPlan.Bastion), (1337, variant) })
+        var narrow = TowerPlan.Lookout with { Seed = 5, Half = 2.9f };
+        var wide = TowerPlan.Garrison with { Seed = 9, Half = 3.9f, Flipped = true };
+        foreach (var (seed, plan) in new (int, TowerPlan)[] { (1337, TowerPlan.Bastion), (42, TowerPlan.Bastion), (2026, TowerPlan.Bastion), (1337, variant), (42, narrow), (2026, wide) })
         {
             var terrain = new TerrainField(seed);
             var spawn = WorldScene.FindSpawn(terrain);
@@ -163,7 +184,7 @@ static partial class Checks
             // The stair, outside, out from the left face (along the back until 29 October 2026): from the ground up to the landing,
             // through the doorway, onto the floor above, with room for the head all the way. In the building's frame: left is −x, the back +z.
             Vector3 Frame(float x, float z) => tower.InWorldAt(new Vector3(x, 0f, z));
-            float onStair = Tower.StairMidX; // (the middle of the stair across, out from the left face; it runs along z)
+            float onStair = tower.StairMidX; // (the middle of the stair across, out from the left face; it runs along z)
             var climber = Frame(onStair, tower.StairFootZ - 0.8f) with { Y = tower.Middle.Y };
             climber.Y = ground.Height(climber.X, climber.Z, climber.Y + 0.5f);
             void Climb(Vector3 goal)
@@ -179,13 +200,13 @@ static partial class Checks
                     Require(!architecture.Overlaps(climber + new Vector3(-0.15f, 0.6f, -0.15f), climber + new Vector3(0.15f, 1.3f, 0.15f)), $"seme {seed}: sulla scala si batte la testa a {climber.Y - tower.Middle.Y:0.00} m");
                 }
             }
-            var landing = Frame(onStair, Tower.UpDoorZ);
+            var landing = Frame(onStair, tower.UpDoorZ);
             Climb(landing);
             Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             Near(climber.Y, tower.Middle.Y + tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
             // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
             Require(tower.Doors.Count(d => !d.Prop) == 2, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di due");
-            var upstairs = Frame(-1f, Tower.UpDoorZ);
+            var upstairs = Frame(-1f, tower.UpDoorZ);
             Climb(upstairs);
             Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
             var upDoor = tower.Doors[1].Middle;
@@ -200,7 +221,7 @@ static partial class Checks
             // on it on the whole; and it comes down smoothly, never rising again, never jerking.
             {
                 var runner = new Player { Position = landing with { Y = tower.Middle.Y + tower.FloorTop } };
-                var down = Frame(onStair, tower.StairFootZ) - Frame(onStair, Tower.LandingFrom);
+                var down = Frame(onStair, tower.StairFootZ) - Frame(onStair, tower.LandingFrom);
                 runner.Yaw = MathF.Atan2(down.Z, down.X);
                 runner.Pitch = 0f;
                 float highest = float.MinValue, sum = 0f, lastY = float.NaN, lastFall = float.NaN, rise = 0f, jerk = 0f;
@@ -208,7 +229,7 @@ static partial class Checks
                 for (int i = 0; i < 240 && Vector3.Dot(runner.Position - Frame(onStair, tower.StairFootZ + 0.6f), down) < 0f; i++)
                 {
                     runner.Update(ground, 1f / 60f, new Vector2(0f, 1f), false, false, false);
-                    if (Vector3.Dot(runner.Position - Frame(onStair, Tower.LandingFrom - 0.6f), down) <= 0f) continue;
+                    if (Vector3.Dot(runner.Position - Frame(onStair, tower.LandingFrom - 0.6f), down) <= 0f) continue;
                     float y = runner.VisualPosition.Y, under = ground.Height(runner.Position.X, runner.Position.Z, runner.Position.Y + 0.1f, 0f);
                     (highest, sum, frames) = (MathF.Max(highest, y - under), sum + (y - under), frames + 1);
                     if (!float.IsNaN(lastY))
@@ -263,9 +284,9 @@ static partial class Checks
             // The windows of the ground floor, on the right and (since 29 October 2026, the stair up the left face) at the back,
             // are open to the room; the walls whole round them.
             foreach (var (hole, whole) in (ReadOnlySpan<(Vector3, Vector3)>)[
-                (new(Tower.Half - Tower.Wall / 2f, Tower.SideSill + 0.5f, Tower.SideWindowZ), new(Tower.Half - Tower.Wall / 2f, Tower.SideSill + 0.5f, 4.6f)),
-                (new(0f, Tower.SideSill + 0.5f, Tower.Depth - Tower.Wall / 2f), new(2f, Tower.SideSill + 0.5f, Tower.Depth - Tower.Wall / 2f)),
-                (new(-(Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, Tower.SideWindowZ), new(-(Tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, Tower.SideWindowZ))])
+                (new(tower.Half - Tower.Wall / 2f, Tower.SideSill + 0.5f, tower.SideWindowZ), new(tower.Half - Tower.Wall / 2f, Tower.SideSill + 0.5f, 4.6f)),
+                (new(0f, Tower.SideSill + 0.5f, tower.Depth - Tower.Wall / 2f), new(2f, Tower.SideSill + 0.5f, tower.Depth - Tower.Wall / 2f)),
+                (new(-(tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, tower.SideWindowZ), new(-(tower.Half - Tower.Wall / 2f), Tower.SideSill + 0.5f, tower.SideWindowZ))])
             {
                 // (The last: where the left window was, the wall whole.)
                 bool open = hole != whole;
@@ -281,7 +302,7 @@ static partial class Checks
             // (Its boards: the solid leaning pieces over the lean-to, left of the body; the handrail and the furniture's legs lean too.)
             if (plan.LeanTo)
             {
-            var leanTo = tower.InWorldAt(new Vector3(-0.9f, 0f, Tower.Depth + 1.4f)); // (behind since 29 October 2026)
+            var leanTo = tower.InWorldAt(new Vector3(-0.9f, 0f, tower.Depth + 1.4f)); // (behind since 29 October 2026)
             var boards = tower.Pieces.Where(p => p.Kind == PieceKind.Leaning && p.Solid && new Vector2(p.A.X - leanTo.X, p.A.Z - leanTo.Z).Length() < 2.4f && p.A.Y > tower.Middle.Y + 2f).ToArray();
             Require(boards.Length > 8, $"seme {seed}: il tetto della tettoia non è di assi");
             var roof = boards[boards.Length / 2];
@@ -291,7 +312,7 @@ static partial class Checks
             // No two corner stones through each other (two sets in each corner made a glitch).
             // (The stones standing in the outer corners, as boxes: a leaning one as its middle and half sizes, a little askew.)
             static Vector3 Reach(Piece p) => Vector3.Abs(Vector3.TransformNormal(Vector3.UnitX, p.Turn) * p.B.X) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitY, p.Turn) * p.B.Y) + Vector3.Abs(Vector3.TransformNormal(Vector3.UnitZ, p.Turn) * p.B.Z);
-            bool AtCorner(Vector3 p) => MathF.Abs(MathF.Abs(p.X - tower.Middle.X) - Tower.Half) < 0.7f && MathF.Abs(MathF.Abs(p.Z - tower.Middle.Z) - Tower.Half) < 0.7f;
+            bool AtCorner(Vector3 p) => MathF.Abs(MathF.Abs(p.X - tower.Middle.X) - tower.Half) < 0.7f && MathF.Abs(MathF.Abs(p.Z - tower.Middle.Z) - tower.Half) < 0.7f;
             var big = tower.Pieces.Where(p => p.Kind is PieceKind.Box or PieceKind.Leaning && p.Side.Stone is Stone.Boulder or Stone.BoulderWarm)
                 .Select(p => p.Kind == PieceKind.Box ? (Min: p.A, Max: p.B) : (Min: p.A - Reach(p), Max: p.A + Reach(p)))
                 .Where(b => b.Min.Y > tower.Middle.Y + 0.25f && AtCorner((b.Min + b.Max) / 2f)).ToArray();
@@ -320,7 +341,7 @@ static partial class Checks
             {
                 using var trees = new TreeField(terrain, seed);
                 var arrows = new Arrows();
-                var mark = tower.Middle + ahead * Tower.Half + new Vector3(-ahead.Z, 0f, ahead.X) * 2f + new Vector3(0f, 3f, 0f);
+                var mark = tower.Middle + ahead * tower.Half + new Vector3(-ahead.Z, 0f, ahead.X) * 2f + new Vector3(0f, 3f, 0f);
                 var from = mark + ahead * 8f;
                 arrows.Loose(from, Arrows.Aim(from, mark, 42f), 1f, 1f, aided: false);
                 for (int i = 0; i < 50; i++) arrows.Update(0.02f, ground, trees, null, null, null);
@@ -328,7 +349,7 @@ static partial class Checks
                 arrows.Collect(seen);
                 Require(seen.Count == 1 && seen[0].Stuck, $"seme {seed}: la freccia non si pianta nel muro della torre");
                 float depth = Vector3.Dot(seen[0].Position - tower.Middle, ahead);
-                Require(depth > Tower.Half - Tower.Wall && depth < Tower.Half + 0.6f && MathF.Abs(seen[0].Position.Y - mark.Y) < 0.6f,
+                Require(depth > tower.Half - Tower.Wall && depth < tower.Half + 0.6f && MathF.Abs(seen[0].Position.Y - mark.Y) < 0.6f,
                     $"seme {seed}: la freccia è piantata a {depth:0.00} m dal centro e a {seen[0].Position.Y - mark.Y:0.00} m dal segno");
             }
             // Round it a yard of bare, pale ground, its edge wandering (28 October 2026), the meadow beyond.

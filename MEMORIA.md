@@ -517,6 +517,12 @@ non si ricava dal codice.
   partenza): in media una ogni 650-680 m, un paio di minuti di corsa; terreno, erba, alberi e sassi le conoscono dal seme;
   modelli costruiti in sottofondo solo vicino (dettaglio entro 90 m); armadi salvati per torre. Vista in gioco la prima
   (Bastione a -553, -436). Prestazioni non misurate. Da giudicare.
+  30 ottobre 2026: trovate altre 2 torri, **"tutte e 3 identiche"** e due **senza mobili, quadri, tappeti, armadi**
+  (era il modello Rudere, fatto vuoto da me: errore). Regole: **le torri devono essere diverse tra loro** e **contenere
+  sempre almeno gli arredi base, anche disposti diversamente**. Fatto: larghezza propria (2,9-3,9 m di mezza larghezza),
+  toni propri di pietra e legno, tetto a piramide d'ardesia su alcune (sempre sulla Vedetta stretta, mai sui ruderi),
+  arredo sempre completo e disposto in modi diversi (tavolo in tre posti, letto con la testa avanti o indietro, tappeto e
+  quadri variabili). La torre approvata resta identica. Visti in screenshot i modelli in fila e la stanza della Vedetta. Da giudicare.
   Poi: **"devo poter tenere la lanterna anche quando ho l'arco in mano"**. Fatto: la lanterna resta nella sinistra; tendendo
   segue la mano che tira la corda (braccio non alzato, per non rompere la posa). Visto in screenshot a riposo e teso. Da giudicare.
   Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,
