@@ -472,14 +472,17 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     }
 }
 
-/// <summary>Reads the RGBA8 palette supplied with the Kenney model, without platform image APIs.</summary>
+/// <summary>Reads the RGBA8 palette supplied with the Kenney model, without platform image APIs. (Also RGB, grey and palette pictures at 8 bits, from a file or from memory: the packs' furniture, 29 October 2026.)</summary>
 internal static class PngRgba
 {
-    public static byte[] Read(string path, out int width, out int height)
+    public static byte[] Read(string path, out int width, out int height) => Read(File.ReadAllBytes(path), out width, out height);
+
+    public static byte[] Read(byte[] png, out int width, out int height)
     {
-        byte[] png = File.ReadAllBytes(path);
         if (!png.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) throw new InvalidDataException("Not a PNG");
         width = height = 0;
+        int colour = 6;
+        byte[] palette = [], alpha = [];
         using var compressed = new MemoryStream();
         for (int offset = 8; offset < png.Length;)
         {
@@ -489,26 +492,30 @@ internal static class PngRgba
             {
                 width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset + 8));
                 height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset + 12));
-                if (png[offset + 16] != 8 || png[offset + 17] != 6) throw new InvalidDataException("Expected RGBA8 PNG");
+                colour = png[offset + 17];
+                if (png[offset + 16] != 8 || colour is not (0 or 2 or 3 or 4 or 6) || png[offset + 20] != 0) throw new InvalidDataException("Expected an 8-bit PNG, not interlaced");
             }
+            else if (type == "PLTE") palette = png.AsSpan(offset + 8, length).ToArray();
+            else if (type == "tRNS") alpha = png.AsSpan(offset + 8, length).ToArray();
             else if (type == "IDAT") compressed.Write(png, offset + 8, length);
             offset += length + 12;
             if (type == "IEND") break;
         }
-        int rowBytes = width * 4;
+        int channels = colour switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, _ => 4 };
+        int rowBytes = width * channels;
         var filtered = new byte[(rowBytes + 1) * height];
         compressed.Position = 0;
         using (var zlib = new ZLibStream(compressed, CompressionMode.Decompress)) zlib.ReadExactly(filtered);
-        var pixels = new byte[rowBytes * height];
+        var raw = new byte[rowBytes * height];
         for (int y = 0; y < height; y++)
         {
             int source = y * (rowBytes + 1), dest = y * rowBytes;
             byte filter = filtered[source++];
             for (int x = 0; x < rowBytes; x++)
             {
-                int left = x >= 4 ? pixels[dest + x - 4] : 0;
-                int up = y > 0 ? pixels[dest + x - rowBytes] : 0;
-                int upperLeft = y > 0 && x >= 4 ? pixels[dest + x - rowBytes - 4] : 0;
+                int left = x >= channels ? raw[dest + x - channels] : 0;
+                int up = y > 0 ? raw[dest + x - rowBytes] : 0;
+                int upperLeft = y > 0 && x >= channels ? raw[dest + x - rowBytes - channels] : 0;
                 int prediction = filter switch
                 {
                     0 => 0,
@@ -518,8 +525,21 @@ internal static class PngRgba
                     4 => Paeth(left, up, upperLeft),
                     _ => throw new InvalidDataException("Unknown PNG filter"),
                 };
-                pixels[dest + x] = unchecked((byte)(filtered[source + x] + prediction));
+                raw[dest + x] = unchecked((byte)(filtered[source + x] + prediction));
             }
+        }
+        if (colour == 6) return raw;
+        var pixels = new byte[width * height * 4];
+        for (int i = 0; i < width * height; i++)
+        {
+            (byte r, byte g, byte b, byte a) = colour switch
+            {
+                0 => (raw[i], raw[i], raw[i], (byte)255),
+                2 => (raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2], (byte)255),
+                3 => (palette[raw[i] * 3], palette[raw[i] * 3 + 1], palette[raw[i] * 3 + 2], raw[i] < alpha.Length ? alpha[raw[i]] : (byte)255),
+                _ => (raw[i * 2], raw[i * 2], raw[i * 2], raw[i * 2 + 1]),
+            };
+            (pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2], pixels[i * 4 + 3]) = (r, g, b, a);
         }
         return pixels;
     }

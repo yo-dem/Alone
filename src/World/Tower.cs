@@ -118,6 +118,8 @@ public sealed class Tower : Building
     public const float DoorHalf = 0.7f, DoorSpring = 1.6f, DoorBow = 1.1f; // the doorway's half width, where its arch springs, its arcs' radius
     private const float Clear = 10f; // trees keep this far from the middle, and the ground within it is gentle enough to level
     public override string Name => "Torre";
+    /// <summary>A trial of furniture from free packs (ALONE_PROPS, 29 October 2026): towers made while it is set have nothing of their own on the ground floor.</summary>
+    public static bool BareGroundFloor { get; set; }
 
     private Tower(Vector3 origin, int quarter, float level, Vector2 middle, TowerPlan plan) : base(origin, quarter, level, middle, 9f, 18f, Clear, plan.Flipped)
     {
@@ -301,7 +303,7 @@ public sealed class Tower : Building
         Inside(into);
         Props(into, Shelf);
         Stair(into);
-        if (Plan.Furnished) Props(into, Furnish);
+        if (Plan.Furnished && !BareGroundFloor) Props(into, Furnish);
 
         // The body above, a hand narrower (Up), round a room since 28 October 2026 (it was solid), on some towers two since
         // 29 October 2026: each room's walls UpWall thick, its door from the outer stair, a barred pointed window where the

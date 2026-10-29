@@ -1304,3 +1304,11 @@ non si ricava dal codice.
   camerata con 2 letti e armeria (lance, spade, scudi); Rudere con 1-2 piani, ultimo piano col tetto mezzo crollato, arredi
   pochi ma sempre letto, comodino, armadio e una lanterna per piano; Bastione nel mondo con 1-2 piani. Visti in screenshot i
   cinque in fila e il fienile della Fattoria; braciere, armeria, camerata e tetto crollato solo nelle verifiche. Da giudicare.
+  Poi: **cercare online modelli di sedie, letti e altri oggetti medievali per arredare le stanze, sempre con licenza
+  libera**. Trovati e confrontati (tutti CC0): KayKit Dungeon Remastered (gratis, stesso autore del viandante, ha anche i
+  letti), Quaternius Fantasy Props MegaKit Standard (gratis, 94 modelli con texture di legno, metallo, stoffa), Poly Haven
+  (troppo realistico e pesante), un pacchetto di 6 mobili decorati, mobili moderni (scartati). Sua scelta: **"procedi con la
+  prova KayKit e Quaternius"**. Fatto: `ALONE_PROPS=kaykit` / `=quaternius` arreda il pianterreno della torre di partenza con
+  gli stessi pezzi dei due pacchetti al posto di quelli fatti col codice (letto, baule, tavolo con due sedie, sgabello,
+  candeliere e piatto, due botti, scaffale); Quaternius disegnato con le sue texture. Visti in screenshot dalla porta: KayKit
+  tondeggiante e arancio saturo, Quaternius con le venature del legno. Solo una prova, fuori dal gioco normale. Da giudicare.

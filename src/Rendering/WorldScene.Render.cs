@@ -177,6 +177,7 @@ public sealed partial class WorldScene
             if (On("tower"))
             {
                 DrawBuildings(new Frustum(ShadowMap.LightViewProjection));
+                _props?.Draw();
             }
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
@@ -292,6 +293,12 @@ public sealed partial class WorldScene
             BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
             BlockShader.Set("uRelief", StructureRenderer.Relief);
             DrawBuildings(inView);
+            if (_props is not null)
+            {
+                _props.Bind();
+                BlockShader.Set("uBlockAtlas", PropRenderer.Unit);
+                _props.Draw();
+            }
             BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
             BlockShader.Set("uRelief", 0f);
         }

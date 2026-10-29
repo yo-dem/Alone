@@ -131,6 +131,7 @@ public sealed partial class WorldScene : IDisposable
     }
     private readonly List<Drawn> _drawn = [];
     private StructureRenderer? _pictures; // (holds the buildings' stone pictures)
+    private PropRenderer? _props; // (the trial of furniture from free packs: ALONE_PROPS)
     private const float BuildingNear = 38f, BuildingFar = 42f;
     /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
@@ -197,7 +198,11 @@ public sealed partial class WorldScene : IDisposable
         TrailMap = new TrailMap(_gl, Footpaths);
         // The tower, and the house by it, on ground levelled for them (before anything is built on the terrain's shape).
         bool Taken(float x, float z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z);
+        // (ALONE_PROPS: a trial of furniture from free packs on the tower's ground floor, in place of its own.)
+        string? propTrial = Environment.GetEnvironmentVariable("ALONE_PROPS");
+        World.Tower.BareGroundFloor = propTrial is "kaykit" or "quaternius";
         Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
+        World.Tower.BareGroundFloor = false;
         House = Tower is null || !HousesOn ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
         Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
         Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
@@ -221,6 +226,7 @@ public sealed partial class WorldScene : IDisposable
         BlockRenderer = new BlockRenderer(_gl);
         Cubes = new CubeRenderer(_gl);
         _pictures = new StructureRenderer(_gl);
+        _props = Tower is not null && propTrial is "kaykit" or "quaternius" ? PropTrial(propTrial!, Tower) : null;
         foreach (var b in Buildings)
         {
             // (The walls' feet in the levelled ground are left out.)
@@ -397,6 +403,37 @@ public sealed partial class WorldScene : IDisposable
     // (The shader's SnowLine, 150 m, less its ragged edge and a margin.)
     private const float PeaksSnowFrom = 120f;
 
+    // The trial of furniture from free packs (ALONE_PROPS=kaykit or quaternius, 29 October 2026): the tower's ground floor,
+    // bare of its own, set out the same with either pack, in the tower's frame (x across, z from the door inward; the floor's
+    // boards at 0.1): a bed along the left wall, a chest at its foot, a table with two chairs and a stool, a candlestick
+    // and a plate on it, two barrels in the front corner, shelves against the right wall by the door.
+    private PropRenderer PropTrial(string pack, World.Tower tower)
+    {
+        bool kay = pack == "kaykit";
+        string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", kay ? "kaykit" : "quaternius", kay ? "dungeon" : "props");
+        string Model(string kaykit, string quaternius) => System.IO.Path.Combine(folder, kay ? kaykit + ".glb" : quaternius + ".gltf");
+        var props = new PropRenderer(_gl);
+        void Put(string file, float x, float y, float z, float facing, float size, bool byLength = false)
+        {
+            var at = tower.InWorldAt(new Vector3(x, y, z));
+            var way = tower.InWorldAt(new Vector3(x + MathF.Sin(facing), y, z + MathF.Cos(facing))) - at;
+            props.Add(file, at, MathF.Atan2(way.X, way.Z), size, byLength);
+        }
+        Put(Model("bed_decorated", "Bed_Twin1"), -1.95f, 0.1f, 4.75f, 0f, 2.0f, byLength: true);
+        Put(Model("chest", "Chest_Wood"), -1.95f, 0.1f, 3.2f, MathF.PI / 2f, 0.55f);
+        Put(Model("table_medium", "Table_Large"), 0.9f, 0.1f, 2.9f, 0f, 1.5f, byLength: true); // (by its height the packs' tables came out over 3 m long)
+        Put(Model("chair", "Chair_1"), 0.9f, 0.1f, 1.95f, 0f, 0.95f);
+        Put(Model("chair", "Chair_1"), 0.9f, 0.1f, 3.85f, MathF.PI, 0.95f);
+        Put(Model("stool", "Stool"), 1.95f, 0.1f, 2.9f, 0f, 0.45f);
+        Put(Model("candle_triple", "CandleStick_Triple"), 0.7f, 0.88f, 2.8f, 0f, 0.3f);
+        Put(Model("plate_food_A", "Table_Plate"), 1.1f, 0.88f, 3.05f, 0f, 0.3f, byLength: true);
+        Put(Model("barrel_large", "Barrel"), -2.0f, 0.1f, 1.4f, 0f, 0.95f);
+        Put(Model("barrel_small", "Barrel"), -1.3f, 0.1f, 1.25f, 0.5f, 0.6f);
+        Put(Model("shelves", "Bookcase_2"), 2.2f, 0.1f, 1.6f, -MathF.PI / 2f, 1.8f);
+        props.Upload();
+        return props;
+    }
+
     private Building[] Gallery(string which, Func<float, float, bool> taken)
     {
         var towers = new List<Building>();
@@ -521,6 +558,8 @@ public sealed partial class WorldScene : IDisposable
         _streamGeneration++;
         (_nearby, _looking) = (null, null);
         _pictures?.Dispose();
+        _props?.Dispose();
+        _props = null;
         _pictures = null;
     }
 

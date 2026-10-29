@@ -1,0 +1,235 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Text.Json;
+using Silk.NET.OpenGL;
+
+namespace Alone.Rendering;
+
+/// <summary>
+/// Furniture from free packs, for a trial (29 October 2026: "prova adesso a cercare dei modelli online di sedie, letti, e
+/// altri oggetti medievali... sempre con licenza libera", then "procedi con la prova KayKit e Quaternius"; ALONE_PROPS):
+/// models of .gltf or .glb placed in the world once, their vertices in the world in the block layout (as the tower's
+/// mesh, <see cref="StructureRenderer"/>), their pictures each a layer of an array of its own on <see cref="Unit"/>, drawn
+/// through the block shader as the buildings are. KayKit's pack colours from one gradient picture; Quaternius' from
+/// trim sheets (wood, metal, cloth), which a colour baked into each vertex would lose: so the pictures, not the colours.
+/// </summary>
+public sealed unsafe class PropRenderer : IDisposable
+{
+    public const int Unit = 15; // (the inactive village's KitAtlas unit)
+    private const int Size = 1024; // (each picture's side in the array: Quaternius' 2048 halved)
+    private readonly GL _gl;
+    private readonly List<float> _vertices = new();
+    private readonly List<byte[]> _layers = new();
+    private readonly Dictionary<string, int> _layerOf = new();
+    private uint _vao, _vbo, _texture;
+    private int _count;
+
+    public PropRenderer(GL gl) => _gl = gl;
+
+    // A model's triangles in its own frame: position, normal, picture (u, v, layer).
+    private readonly Dictionary<string, List<(Vector3 P, Vector3 N, Vector3 Uvw)>> _models = new();
+
+    /// <summary>
+    /// Puts the model of <paramref name="file"/> with its feet at <paramref name="feet"/>, its front (+z) turned by
+    /// <paramref name="yaw"/> about the upright, scaled so that its height (or, <paramref name="byLength"/>, its length
+    /// along the ground) is <paramref name="size"/>; a long piece lies with its length along its z (turned a quarter if
+    /// it was made the other way). Its bounds, in the world.
+    /// </summary>
+    public (Vector3 Min, Vector3 Max) Add(string file, Vector3 feet, float yaw, float size, bool byLength = false)
+    {
+        var model = Load(file);
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        foreach (var v in model) (low, high) = (Vector3.Min(low, v.P), Vector3.Max(high, v.P));
+        var extent = high - low;
+        var lay = byLength && extent.X > extent.Z ? Matrix4x4.CreateRotationY(MathF.PI / 2f) : Matrix4x4.Identity;
+        float scale = size / MathF.Max(1e-4f, byLength ? MathF.Max(extent.X, extent.Z) : extent.Y);
+        var middle = new Vector3((low.X + high.X) / 2f, low.Y, (low.Z + high.Z) / 2f);
+        var place = Matrix4x4.CreateTranslation(-middle) * lay * Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet);
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        foreach (var (p, n, uvw) in model)
+        {
+            var at = Vector3.Transform(p, place);
+            var normal = Vector3.Normalize(Vector3.TransformNormal(n, place));
+            _vertices.AddRange([at.X, at.Y, at.Z, normal.X, normal.Y, normal.Z, 1f, 1f, 1f, 0f, uvw.X, uvw.Y, uvw.Z]);
+            (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
+        }
+        return (min, max);
+    }
+
+    /// <summary>Everything added, onto the GPU.</summary>
+    public void Upload()
+    {
+        _vao = _gl.GenVertexArray();
+        _vbo = _gl.GenBuffer();
+        _gl.BindVertexArray(_vao);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        var data = _vertices.ToArray();
+        fixed (float* p = data) _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
+        const int stride = 13;
+        foreach (var (location, size, offset) in (ReadOnlySpan<(uint, int, int)>)[(0u, 3, 0), (1u, 3, 3), (2u, 3, 6), (3u, 1, 9), (4u, 3, 10)])
+        {
+            _gl.VertexAttribPointer(location, size, VertexAttribPointerType.Float, false, stride * sizeof(float), (void*)(offset * sizeof(float)));
+            _gl.EnableVertexAttribArray(location);
+        }
+        _gl.BindVertexArray(0);
+        _count = data.Length / stride;
+
+        _texture = _gl.GenTexture();
+        _gl.ActiveTexture(TextureUnit.Texture0 + Unit);
+        _gl.BindTexture(TextureTarget.Texture2DArray, _texture);
+        var all = new byte[Size * Size * 4 * Math.Max(1, _layers.Count)];
+        for (int i = 0; i < _layers.Count; i++) _layers[i].CopyTo(all, i * Size * Size * 4);
+        fixed (byte* p = all)
+            _gl.TexImage3D(TextureTarget.Texture2DArray, 0, InternalFormat.Rgba8, Size, Size, (uint)Math.Max(1, _layers.Count), 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+        _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
+        _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+        _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
+        _gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
+        _gl.GenerateMipmap(TextureTarget.Texture2DArray);
+        _gl.ActiveTexture(TextureUnit.Texture0);
+    }
+
+    /// <summary>Binds the pictures to their unit (the block shader's <c>uBlockAtlas</c> is then pointed at it).</summary>
+    public void Bind()
+    {
+        _gl.ActiveTexture(TextureUnit.Texture0 + Unit);
+        _gl.BindTexture(TextureTarget.Texture2DArray, _texture);
+        _gl.ActiveTexture(TextureUnit.Texture0);
+    }
+
+    public void Draw()
+    {
+        if (_count == 0) return;
+        _gl.BindVertexArray(_vao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_count);
+        _gl.BindVertexArray(0);
+    }
+
+    // ---- Reading a model --------------------------------------------------------------------
+
+    private List<(Vector3 P, Vector3 N, Vector3 Uvw)> Load(string file)
+    {
+        if (_models.TryGetValue(file, out var known)) return known;
+        string directory = Path.GetDirectoryName(file)!;
+        byte[] buffer;
+        JsonDocument document;
+        if (file.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            // (A binary glTF: a header, a chunk of JSON, a chunk of the buffer.)
+            byte[] glb = File.ReadAllBytes(file);
+            int jsonLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(12));
+            document = JsonDocument.Parse(glb.AsMemory(20, jsonLength));
+            int bin = 20 + jsonLength;
+            int binLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(bin));
+            buffer = glb.AsSpan(bin + 8, binLength).ToArray();
+        }
+        else
+        {
+            document = JsonDocument.Parse(File.ReadAllBytes(file));
+            buffer = File.ReadAllBytes(Path.Combine(directory, document.RootElement.GetProperty("buffers")[0].GetProperty("uri").GetString()!));
+        }
+        using (document)
+        {
+            var root = document.RootElement;
+            var views = root.GetProperty("bufferViews");
+            var accessors = root.GetProperty("accessors");
+            (int Offset, int Count, int Stride, int Type) Accessor(int index, int bytes)
+            {
+                var accessor = accessors[index];
+                var view = views[accessor.GetProperty("bufferView").GetInt32()];
+                int offset = (view.TryGetProperty("byteOffset", out var a) ? a.GetInt32() : 0) + (accessor.TryGetProperty("byteOffset", out var b) ? b.GetInt32() : 0);
+                return (offset, accessor.GetProperty("count").GetInt32(), view.TryGetProperty("byteStride", out var stride) ? stride.GetInt32() : bytes, accessor.GetProperty("componentType").GetInt32());
+            }
+            float[] Floats(int index, int components)
+            {
+                var (offset, count, stride, _) = Accessor(index, components * 4);
+                var values = new float[count * components];
+                for (int i = 0; i < count; i++)
+                for (int c = 0; c < components; c++) values[i * components + c] = BitConverter.ToSingle(buffer, offset + i * stride + c * 4);
+                return values;
+            }
+            // The layer of a material's colour picture (registered once by where it comes from).
+            int LayerOf(int material)
+            {
+                if (material < 0) return -1;
+                var m = root.GetProperty("materials")[material];
+                if (!m.TryGetProperty("pbrMetallicRoughness", out var pbr) || !pbr.TryGetProperty("baseColorTexture", out var bct)) return -1;
+                int image = root.GetProperty("textures")[bct.GetProperty("index").GetInt32()].GetProperty("source").GetInt32();
+                var img = root.GetProperty("images")[image];
+                string key;
+                byte[] png;
+                if (img.TryGetProperty("uri", out var uri))
+                {
+                    key = Path.GetFullPath(Path.Combine(directory, uri.GetString()!));
+                    if (_layerOf.TryGetValue(key, out int seen)) return seen;
+                    png = File.ReadAllBytes(key);
+                }
+                else
+                {
+                    var view = views[img.GetProperty("bufferView").GetInt32()];
+                    int offset = view.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0, length = view.GetProperty("byteLength").GetInt32();
+                    png = buffer.AsSpan(offset, length).ToArray();
+                    key = $"{Path.GetFileName(directory)}#{png.Length}:{BitConverter.ToString(png, png.Length / 2, 8)}";
+                    if (_layerOf.TryGetValue(key, out int seen)) return seen;
+                }
+                var pixels = PngRgba.Read(png, out int width, out int height);
+                _layers.Add(Resized(pixels, width, height));
+                return _layerOf[key] = _layers.Count - 1;
+            }
+
+            var triangles = new List<(Vector3, Vector3, Vector3)>();
+            foreach (var node in root.GetProperty("nodes").EnumerateArray())
+            {
+                if (!node.TryGetProperty("mesh", out var meshIndex)) continue;
+                var local = Matrix4x4.Identity;
+                if (node.TryGetProperty("scale", out var s)) local *= Matrix4x4.CreateScale(s[0].GetSingle(), s[1].GetSingle(), s[2].GetSingle());
+                if (node.TryGetProperty("rotation", out var r)) local *= Matrix4x4.CreateFromQuaternion(new Quaternion(r[0].GetSingle(), r[1].GetSingle(), r[2].GetSingle(), r[3].GetSingle()));
+                if (node.TryGetProperty("translation", out var t)) local *= Matrix4x4.CreateTranslation(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle());
+                foreach (var primitive in root.GetProperty("meshes")[meshIndex.GetInt32()].GetProperty("primitives").EnumerateArray())
+                {
+                    int layer = LayerOf(primitive.TryGetProperty("material", out var mat) ? mat.GetInt32() : -1);
+                    var attributes = primitive.GetProperty("attributes");
+                    float[] positions = Floats(attributes.GetProperty("POSITION").GetInt32(), 3);
+                    float[] normals = Floats(attributes.GetProperty("NORMAL").GetInt32(), 3);
+                    float[] uv = attributes.TryGetProperty("TEXCOORD_0", out var tc) ? Floats(tc.GetInt32(), 2) : new float[positions.Length / 3 * 2];
+                    var (offset, count, _, type) = Accessor(primitive.GetProperty("indices").GetInt32(), 2);
+                    for (int i = 0; i < count; i++)
+                    {
+                        int v = type == 5125 ? (int)BitConverter.ToUInt32(buffer, offset + i * 4) : type == 5121 ? buffer[offset + i] : BitConverter.ToUInt16(buffer, offset + i * 2);
+                        var p = Vector3.Transform(new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]), local);
+                        var n = Vector3.Normalize(Vector3.TransformNormal(new Vector3(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), local));
+                        triangles.Add((p, n, new Vector3(uv[v * 2], uv[v * 2 + 1], layer)));
+                    }
+                }
+            }
+            return _models[file] = triangles;
+        }
+    }
+
+    // A picture to Size × Size (box-averaged down, nearest up).
+    private static byte[] Resized(byte[] pixels, int width, int height)
+    {
+        if (width == Size && height == Size) return pixels;
+        var result = new byte[Size * Size * 4];
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+        {
+            int x0 = x * width / Size, x1 = Math.Max(x0 + 1, (x + 1) * width / Size), y0 = y * height / Size, y1 = Math.Max(y0 + 1, (y + 1) * height / Size);
+            for (int c = 0; c < 4; c++)
+            {
+                int sum = 0;
+                for (int j = y0; j < y1; j++)
+                for (int i = x0; i < x1; i++) sum += pixels[(j * width + i) * 4 + c];
+                result[(y * Size + x) * 4 + c] = (byte)(sum / ((x1 - x0) * (y1 - y0)));
+            }
+        }
+        return result;
+    }
+
+    public void Dispose()
+    {
+        _gl.DeleteBuffer(_vbo);
+        _gl.DeleteVertexArray(_vao);
+        _gl.DeleteTexture(_texture);
+    }
+}
