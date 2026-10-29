@@ -1288,3 +1288,9 @@ non si ricava dal codice.
   secondo piano è un ripostiglio (botti, casse, sacchi); sulle torri col tetto la scala si ferma all'ultima stanza. Verifiche:
   41 torri salite fino in cima o all'ultimo piano senza battere la testa. Non visti in gioco: la cima, i piani alti, le
   torri variate (lo scatto è venuto nero: ancora la schermata d'apertura). Da giudicare.
+  Giudizio: **"la seconda rampa è troppo stretta, e non è semplice salire. In più è possibile cadere nonostante ci sia la
+  protezione"**. Fatto: rampe alte larghe 2 m (erano 1,3) e comode come la prima (pedata 0,27, alzata al massimo 0,25;
+  erano 0,25 e 0,29); dietro il corrimano una sponda invisibile alta 1,9 m sopra i gradini che ferma il corpo camminando e
+  saltando, non le frecce (causa: il corpo si ferma solo contro ciò che sta fra 0,55 e 0,9 m sopra i piedi, e sulle rampe i
+  piedi passavano sotto il corrimano; la verifica cadeva già dalla prima rampa, ora no). Con la scala più dolce gli angoli alti
+  avevano pilastri di 2 m alti fino a 10 m: ora poggiano su mensole a gradoni. Visto in uno screenshot dal retro. Da giudicare.

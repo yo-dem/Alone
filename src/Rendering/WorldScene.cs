@@ -304,6 +304,7 @@ public sealed partial class WorldScene : IDisposable
         {
             Architecture.Add(b.Pieces);
             Architecture.Add(b.Doors.Select(d => d.Stop));
+            Architecture.AddGuards(b.Guards);
             CameraWalls.Add(b.Pieces.Where(p => !p.Prop));
             CameraWalls.Add(b.Doors.Where(d => !d.Wide && !d.Prop).Select(d => d.Stop));
         }

@@ -25,6 +25,7 @@ static partial class Checks
             var architecture = new Structures();
             architecture.Add(tower.Pieces);
             architecture.Add(tower.Doors.Select(d => d.Stop));
+            architecture.AddGuards(tower.Guards);
             var ground = new Ground(terrain, new Blocks(terrain), architecture);
             string name = $"{plan.Name} {plan.Seed}";
             Require(tower.Doors.Count(d => !d.Prop) == 1 + plan.Floors && tower.Lamps.Count == 1 + plan.Floors, $"{name}: non una porta e una lanterna per piano");
@@ -51,6 +52,29 @@ static partial class Checks
             }
             else Near(climber.Y, tower.Middle.Y + tower.FloorAt(plan.Floors), 0.05f, $"{name}: la scala non porta all'ultimo piano");
             Require(tower.Terrace is not null || plan.Roof, $"{name}: senza tetto, la scala non arriva in cima");
+            // Off the stair one does not fall (the same evening: "è possibile cadere nonostante ci sia la protezione"): from
+            // the middle of every stretch, walking away from the tower, or pushed off at the top of a jump, one stays on it.
+            int stretches = path.Count - (tower.Terrace is null ? 1 : 4);
+            for (int i = 0; i < stretches; i++)
+            {
+                var middle = (path[i] + path[i + 1]) / 2f;
+                middle.Y = ground.Height(middle.X, middle.Z, MathF.Max(path[i].Y, path[i + 1].Y) + 0.3f);
+                var off = new Vector3(middle.X - tower.Middle.X, 0f, middle.Z - tower.Middle.Z);
+                off = MathF.Abs(off.X) > MathF.Abs(off.Z) ? new Vector3(MathF.Sign(off.X), 0f, 0f) : new Vector3(0f, 0f, MathF.Sign(off.Z));
+                foreach (float lift in (ReadOnlySpan<float>)[0f, Player.JumpSpeed * Player.JumpSpeed / (2f * 28f)])
+                {
+                    var feet = middle + Vector3.UnitY * lift;
+                    for (int step = 0; step < 100; step++)
+                    {
+                        var velocity = off * 3f;
+                        feet += velocity * 0.02f;
+                        if (lift == 0f) feet.Y = ground.Height(feet.X, feet.Z, feet.Y + 0.5f);
+                        architecture.ResolveCollision(ref feet, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
+                    }
+                    float landed = ground.Height(feet.X, feet.Z, feet.Y + 0.1f);
+                    Require(landed > middle.Y - 0.6f, $"{name}: dalla scala si cade a {middle.Y - tower.Middle.Y:0.00} m ({(lift > 0f ? "saltando" : "camminando")}), fino a {landed - tower.Middle.Y:0.00} m");
+                }
+            }
             if (plan.Floors == 2) two++;
             kinds.Add($"{plan.Floors} {plan.StairForward} {plan.Flipped}");
         }

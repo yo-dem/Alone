@@ -133,7 +133,7 @@ static partial class Checks
             Require(Vector3.Dot(Vector3.Normalize(outward), Vector3.Normalize(toStart)) > 0.6f, $"seme {seed}: la porta non guarda la partenza");
 
             var architecture = new Structures();
-            void Rebuild() { architecture.Clear(); architecture.Add(tower.Pieces); architecture.Add(tower.Doors.Select(d => d.Stop)); }
+            void Rebuild() { architecture.Clear(); architecture.Add(tower.Pieces); architecture.Add(tower.Doors.Select(d => d.Stop)); architecture.AddGuards(tower.Guards); }
             Rebuild();
             var ground = new Ground(terrain, new Blocks(terrain), architecture);
             var ahead = Vector3.Normalize(new Vector3(outward.X, 0f, outward.Z));
@@ -326,12 +326,12 @@ static partial class Checks
             // The light's room holds the room, not the shut door's outer face.
             bool InRoom(Vector3 p) => p.X > tower.RoomBox.Min.X && p.X < tower.RoomBox.Max.X && p.Y > tower.RoomBox.Min.Y && p.Y < tower.RoomBox.Max.Y && p.Z > tower.RoomBox.Min.Z && p.Z < tower.RoomBox.Max.Z;
             Require(InRoom(tower.Middle + Vector3.UnitY) && !InRoom(tower.DoorMiddle + ahead * 0.09f), $"seme {seed}: la stanza buia non è la stanza");
-            // Drawn near, weathered, the tower stays under 170k triangles (252k once, with cuts along every axis; 150k until the
-            // furniture, the handrail and the second door of 28 October 2026, some 28k more; the stair round to the top, 13k more).
+            // Drawn near, weathered, the tower stays under 180k triangles (252k once, with cuts along every axis; 150k until the
+            // furniture, the handrail and the second door of 28 October 2026, some 28k more; the stair round to the top, 17k more).
             if (seed == 1337 && plan == TowerPlan.Bastion)
             {
                 int triangles = StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);
-                Require(triangles < 170_000, $"la torre vicina è di {triangles} triangoli");
+                Require(triangles < 180_000, $"la torre vicina è di {triangles} triangoli");
                 int wooden = StructureRenderer.Vertices(tower.Pieces.Where(p => p.Side.Stone is Stone.Grain or Stone.Timber or Stone.Wool or Stone.Linen or Stone.Canvas or Stone.Iron), StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f).Length / (13 * 3);
                 Console.WriteLine($"        torre vicina: {triangles} triangoli, di cui {wooden} di legno, ferro e stoffa");
             }

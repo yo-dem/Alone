@@ -175,6 +175,16 @@ public abstract class Building
         _footprint = new Lazy<Footprint>(MakeFootprint);
     }
 
+    /// <summary>
+    /// What stops one without being seen, in the world: along a stair's handrail, as high as one jumps and more (29 October
+    /// 2026, "è possibile cadere nonostante ci sia la protezione": a rail stops the body only between a step's height and
+    /// the body's over the feet, and up a flight the feet pass under it; and a jump clears it). Walked against, never drawn.
+    /// </summary>
+    public IReadOnlyList<Piece> Guards => _guards;
+    private readonly List<Piece> _guards = new();
+    /// <summary>Adds a guard, in the building's frame.</summary>
+    protected void AddGuard(Piece guard) => _guards.Add(InWorld(guard with { Solid = true }));
+
     /// <summary>Another door, in the building's frame: its pieces, what stands for it shut, the hinge's foot, its middle (opening toward <paramref name="toward"/>; a <paramref name="prop"/>'s, a wardrobe's). Its number among the doors.</summary>
     protected int AddDoor(List<Piece> door, Piece block, Vector3 hinge, Vector3 middle, Vector3? toward = null, bool prop = false)
     {

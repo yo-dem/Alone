@@ -808,7 +808,9 @@ public sealed class Tower : Building
     // Laid out (Lay) as stretches along the faces, each in its face's own frame turned to the front: t along it the way the
     // stair climbs (x = Dir t), out from the wall (z = -out).
     public const float StairWide = 2.3f, StairTread = 0.27f, UpDoorHalf = 0.5f;
-    private const float UpperWide = 1.3f, UpperTread = 0.25f, UpperRise = 0.29f, UpperGentle = 0.235f, UpperPace = 0.26f;
+    // (1.3 wide, 0.25 treads rising up to 0.29 at first, the same evening: "la seconda rampa è troppo stretta, e non è
+    // semplice salire": now nearly as wide as the first flight, and as easy.)
+    private const float UpperWide = 2.0f, UpperTread = 0.27f, UpperRise = 0.25f, UpperGentle = 0.225f, UpperPace = 0.245f;
     private const float DoorLanding = 1.5f, Arrival = 1.2f, DoorClear = 0.6f, StepDeep = 0.45f;
     public float UpDoorZ => Depth - 1.7f; // (5.1 for the first)
     private int StairSteps => (int)MathF.Round(FloorTop / (5.4f / 22f)) - 1; // (21 for the first, the rise kept: steps added or taken off with the floor's height)
@@ -821,6 +823,7 @@ public sealed class Tower : Building
     private float StairRise => FloorTop / (StairSteps + 1);
     private int Dir => Plan.StairForward ? 1 : -1;
     private int Next(int face) => Dir < 0 ? (face + 1) % 4 : (face + 3) % 4;
+    private bool HighCorner(Stretch s) => s.Corner && s.Y0 > FloorTop + 1.5f; // (on a bracket, not a pier from the ground)
 
     // A stretch of the stair along a face: Steps treads from T0 to T1, each Rise over the one before from Y0 (the level it
     // starts from), or none: flat at Y0 (a landing; Corner, the square past the face's end toward the next face).
@@ -902,7 +905,7 @@ public sealed class Tower : Building
         // What stands on the ground: the first flight and landing, the corners' piers.
         foreach (var s in _stair)
         {
-            if (!s.Solid && !s.Corner) continue;
+            if (!s.Solid && !(s.Corner && !HighCorner(s))) continue;
             Vector3 a = OnFace(s.Face, s.T0, 0f, 0f), b = OnFace(s.Face, s.T1, s.Wide, 0f);
             _stairFeet.Add((new(MathF.Min(a.X, b.X), MathF.Min(a.Z, b.Z)), new(MathF.Max(a.X, b.X), MathF.Max(a.Z, b.Z))));
         }
@@ -984,8 +987,19 @@ public sealed class Tower : Building
                     part.Add(Block(a, a + s.Tread, s.Solid ? Low : top - StepDeep, top, Rock(s.Solid ? s.Steps - 1 - i : seed, 480, 0.85f)));
                     if (!s.Solid && i % 3 == 1) Corbel(part, a + s.Tread / 2f, top - StepDeep, s.Wide, seed);
                 }
-            else if (s.Solid || s.Corner)
-                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, 0.85f), s.Corner)); // (the first landing, a corner's pier: built up from the ground)
+            else if (s.Solid || s.Corner && !HighCorner(s))
+                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, 0.85f), s.Corner)); // (the first landing, a low corner's pier: built up from the ground)
+            else if (s.Corner)
+            {
+                // A corner above the first floor: a slab on a bracket of stones stepping out of the tower's corner (piers of
+                // 2 m up to 10 m high looked like a second tower, 29 October 2026).
+                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, 0.85f), true));
+                foreach (var (reach, drop, k) in (ReadOnlySpan<(float, float, int)>)[(1.25f, 0.45f, 0), (0.8f, 0.9f, 1), (0.4f, 1.3f, 2)])
+                {
+                    float x0 = Dir * Half, x1 = Dir * (Half + reach);
+                    part.Add(Box(new(MathF.Min(x0, x1), s.Y0 - StepDeep - drop, -reach), new(MathF.Max(x0, x1), s.Y0 - StepDeep - drop + 0.45f, 0f), RubbleFace, Rock(seed, 487 + k, 0.8f), solid: false));
+                }
+            }
             else
             {
                 part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, 0.85f)));
@@ -1063,8 +1077,22 @@ public sealed class Tower : Building
             Vector3 a = points[i].Foot with { Y = Height(i) }, b = points[i + 1].Foot with { Y = Height(i + 1) };
             Rail(a - new Vector3(0f, 0.05f, 0f), b - new Vector3(0f, 0.05f, 0f), 0.045f, solid: true);
             if (Hash(i, 7, 519) > 0.2f) Rail(a - new Vector3(0f, 0.5f, 0f), b - new Vector3(0f, 0.5f, 0f), 0.03f, solid: false);
+            // The guard behind it, unseen: in slices along it, each from under the treads to GuardHigh over the line of the
+            // noses (the rail stopped the body only while it stood within a step's height and the body's of the feet).
+            Vector3 p = points[i].Foot, q = points[i + 1].Foot;
+            float lp = points[i].Line, lq = points[i + 1].Line, length = Vector2.Distance(new(p.X, p.Z), new(q.X, q.Z));
+            int slices = Math.Max(1, (int)MathF.Ceiling(length / 0.25f));
+            for (int k = 0; k < slices; k++)
+            {
+                Vector3 s0 = Vector3.Lerp(p, q, k / (float)slices), s1 = Vector3.Lerp(p, q, (k + 1f) / slices);
+                float low = MathF.Min(float.Lerp(lp, lq, k / (float)slices), float.Lerp(lp, lq, (k + 1f) / slices)), high = MathF.Max(float.Lerp(lp, lq, k / (float)slices), float.Lerp(lp, lq, (k + 1f) / slices));
+                var min = Vector3.Min(s0, s1) - new Vector3(0.04f, 0f, 0.04f);
+                var max = Vector3.Max(s0, s1) + new Vector3(0.04f, 0f, 0.04f);
+                AddGuard(Box(min with { Y = low - 0.35f }, max with { Y = high + GuardHigh }, Grain));
+            }
         }
     }
+    private const float GuardHigh = 1.9f; // (over the line of the noses: a jump from a tread reaches 1.14 m, and the body steps up 0.55 over what is under it)
 
     // The rooms furnished (28 October 2026: "aggiungi un letto, dei mobili, un tappeto e dei quadri per arredare la stanza
     // sopra. Anche sotto inserisci un tavolo in legno e almeno 2 sedie"). Rough wood like the rest: boards and legs each

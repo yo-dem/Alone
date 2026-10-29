@@ -170,10 +170,16 @@ public sealed class Structures
     private readonly List<Box> _scratch = new();
 
     public int Count => _boxes.Count;
-    public void Clear() { _boxes.Clear(); _grid.Clear(); _scratch.Clear(); }
+    public void Clear() { _boxes.Clear(); _grid.Clear(); _scratch.Clear(); _unhit.Clear(); }
+    private readonly HashSet<int> _unhit = new(); // (guards: they stop bodies, not arrows: Hit passes through them)
 
     /// <summary>Adds what a building is made of.</summary>
-    public void Add(IEnumerable<Piece> pieces)
+    public void Add(IEnumerable<Piece> pieces) => Add(pieces, hit: true);
+
+    /// <summary>Adds what stops bodies only (a stair's guards, Building.Guards): <see cref="Hit"/> passes through it.</summary>
+    public void AddGuards(IEnumerable<Piece> pieces) => Add(pieces, hit: false);
+
+    private void Add(IEnumerable<Piece> pieces, bool hit)
     {
         foreach (var piece in pieces)
         {
@@ -182,6 +188,7 @@ public sealed class Structures
             foreach (var box in _scratch)
             {
                 int index = _boxes.Count;
+                if (!hit) _unhit.Add(index);
                 _boxes.Add(box);
                 for (int z = At(box.Min.Z); z <= At(box.Max.Z); z++)
                 for (int x = At(box.Min.X); x <= At(box.Max.X); x++)
@@ -241,6 +248,7 @@ public sealed class Structures
             if (!_grid.TryGetValue((cx, cz), out var list)) continue;
             foreach (int i in list)
             {
+                if (_unhit.Contains(i)) continue;
                 // (Slabs: the part of the segment between each pair of faces; it enters where all three overlap.)
                 var box = _boxes[i];
                 float enter = 0f, leave = 1f;
