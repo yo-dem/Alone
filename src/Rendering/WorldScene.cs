@@ -112,8 +112,6 @@ public sealed partial class WorldScene : IDisposable
     public Cottage? Cottage { get; private set; }
     /// <summary>All the buildings, the tower first.</summary>
     public IReadOnlyList<Building> Buildings { get; private set; } = [];
-    /// <summary>The tables, chairs and stools of the buildings about, that can be moved.</summary>
-    public Movables Movables { get; private set; } = null!;
     // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
     // camera's distance from it: near under BuildingNear metres, far past BuildingFar (between, as it was).
     // (Each door its own meshes, near and far, turned on its hinges.)
@@ -254,12 +252,7 @@ public sealed partial class WorldScene : IDisposable
         bool open = Environment.GetEnvironmentVariable("ALONE_DOOR") == "open";
         foreach (var b in Buildings) { b.Reset(); if (open) b.OpenAtOnce(); }
         foreach (var d in _drawn) d.PlaceDoor();
-        Movables = new Movables(Architecture, f => PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength))
-        {
-            Moved = (b, i) => _drawn.Find(d => d.Building == b)?.Furniture?.Place(i, b.Furniture[i]),
-        };
         BuildArchitecture();
-        FurnitureRestored();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         CameraGround = new Ground(TerrainField, Blocks, CameraWalls);
         Creatures = new Creatures(TerrainField);
@@ -321,19 +314,10 @@ public sealed partial class WorldScene : IDisposable
             Architecture.Add(b.Pieces);
             Architecture.Add(b.Doors.Select(d => d.Stop));
             Architecture.AddGuards(b.Guards);
+            Architecture.AddGuards(FurnitureBlocks(b));
             CameraWalls.Add(b.Pieces.Where(p => !p.Prop));
             CameraWalls.Add(b.Doors.Where(d => !d.Wide && !d.Prop).Select(d => d.Stop));
         }
-        Movables.Refresh(Buildings); // (and what moves: not in the grid)
-    }
-
-    /// <summary>The furniture drawn and made solid where it now stands (back in its place, or as the save has it).</summary>
-    public void FurnitureRestored()
-    {
-        Movables.Refresh(Buildings);
-        foreach (var d in _drawn)
-            if (d.Furniture is { } furniture)
-                for (int i = 0; i < d.Building.Furniture.Count; i++) furniture.Place(i, d.Building.Furniture[i]);
     }
 
     /// <summary>The buildings' doors swing (the action key sets them going: <see cref="Building.Toggle"/>); the towers of the world about <paramref name="focus"/> come and go.</summary>
@@ -431,7 +415,7 @@ public sealed partial class WorldScene : IDisposable
     {
         foreach (var f in building.Furniture)
         {
-            if (!Movables.Moves(f.Model)) continue;
+            if (f.Model.StartsWith("banner") || f.Model.StartsWith("sword_shield") || f.Model.StartsWith("candle") || f.Model.StartsWith("bottle") || f.Model.StartsWith("plate")) continue;
             var (min, max) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
             var inset = new Vector3(0.06f, 0f, 0.06f);
             yield return new Piece(PieceKind.Box, min + inset, max - inset, 0f, 0f, 1, default, default, true);

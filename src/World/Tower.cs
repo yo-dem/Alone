@@ -1159,11 +1159,13 @@ public sealed class Tower : Building
 
     // The ground floor (the floor's boards at 0.1; tops of tables at TableTop over it): a table with two chairs, never more
     // and both turned to it (31 October 2026: "i tavoli... al massimo 2 sedie"; the stool beside it went)
+    // Everything stands straight against a wall, with room to walk (the same day: "in modo da non impedire il passaggio del
+    // personaggio e da non sembrare disposti male (tranne nelle torri diroccate)"): a narrow room has no crate, small barrel or keg.
     // (along the left wall as on the first, along the right one under its window, or across by the back wall: the varied
     // towers', by the seed), a candle, a plate and a bottle on it; barrels in the front corner across from the table, a crate
     // in the one on the right, a chest by the back wall (or the right one), a banner on the front wall left of the door. A
     // ruin's: a broken table, a stool, a barrel, a burnt-down candle.
-    private const float TableTop = 1f * Unit;
+    private const float TableTop = 1f * Unit, TightRoom = 2.4f;
     private void Furnish(List<Piece> into)
     {
         float inX = Half - Wall, near = Wall, far = Depth - Wall, mid = Depth / 2f, f = 0.1f, s = Half / 3.4f;
@@ -1174,7 +1176,7 @@ public sealed class Tower : Building
         {
             Put("table_medium_broken", tx, f, tz, 0.3f, 0.68f);
             Put("stool", tx + (layout == 1 ? -1.2f : 1.2f), f, tz, 0f, 0.5f * Unit);
-            Put("barrel_small", -inX + 0.5f, f, near + 0.5f, 0.4f, 0.71f);
+            Put("barrel_small", (layout == 1 ? -1f : 1f) * (inX - 0.5f), f, near + 0.5f, 0.4f, 0.71f);
             Put("candle_melted", tx + (layout == 1 ? -0.9f : 0.9f), f, tz + 0.7f, 0f, 0.2f);
             return;
         }
@@ -1196,12 +1198,13 @@ public sealed class Tower : Building
         // door's leaf; a crate in the other. Side by side by the door, one barrel stood in the leaf's way, and crates
         // stacked by the table met a chair in the narrow towers.)
         float bx = layout == 1 ? -1f : 1f;
+        bool narrow = inX < TightRoom;
         Put("barrel_large", bx * (inX - 0.5f), f, near + 0.5f, 0.3f, 1.0f);
-        Put("barrel_small", bx * (inX - 0.4f), f, near + 1.4f, 1.1f, 0.71f);
-        Put("box_small", -bx * (inX - 0.4f), f, near + 0.4f, 0.3f, 0.6f);
-        if (layout != 1) Put("keg", inX - 0.5f, f, mid + 0.5f, -MathF.PI / 2f, 1.0f); // (under the right window, the wall free of the table)
+        if (!narrow) Put("barrel_small", bx * (inX - 0.4f), f, near + 1.4f, 1.1f, 0.71f);
+        if (!narrow) Put("box_small", bx * (inX - 1.35f), f, near + 0.4f, 0f, 0.6f); // (beside the barrel: in the other corner it left a hole behind the chair)
+        if (layout != 1 && !narrow) Put("keg", inX - 0.5f, f, mid + 0.5f, -MathF.PI / 2f, 1.0f); // (under the right window, the wall free of the table)
         if (layout == 2) Put("trunk_medium_A", inX - 0.4f, f, far - 0.7f, -MathF.PI / 2f, 0.73f * Unit);
-        else Put("trunk_medium_A", -1.7f * s, f, far - 0.36f, MathF.PI, 0.73f * Unit);
+        else Put("trunk_medium_A", bx * 1.1f * s, f, far - 0.36f, MathF.PI, 0.73f * Unit); // (across the room from the table: behind its chair it left a hole)
         Put(R(5) < 0.5f ? "banner_red" : "banner_green", -1.7f * s, f + 1.1f, near + 0.09f, 0f, 1.7f);
     }
 
@@ -1230,7 +1233,7 @@ public sealed class Tower : Building
             (bz0, bz1, bedX0) = (upBack - BedLong - 0.05f, upBack - 0.05f, upIn - BedWide - 0.03f);
             Put("bed_decorated", upIn - BedWide / 2f - 0.03f, f, (bz0 + bz1) / 2f, MathF.PI, BedLong, byLength: true);
             if (Plan.Beds > 1) Put("bed_decorated", upIn - BedWide / 2f - 0.03f, f, UpFront + 0.05f + BedLong / 2f, MathF.PI, BedLong, byLength: true);
-            else Put("trunk_medium_A", upIn - 0.62f, f, bz0 - 0.42f, -MathF.PI / 2f, 0.73f * Unit);
+            else Put("trunk_medium_A", upIn - 0.45f, f, bz0 - 0.42f, -MathF.PI / 2f, 0.73f * Unit);
         }
         // The wardrobe on the left wall away from the door; its two doors open (WardrobeDoors).
         Cabinet(into, -upIn, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
@@ -1278,27 +1281,25 @@ public sealed class Tower : Building
 
     // The room above the bedroom on a tower of two floors or more above: a store room. In its frame (its door in the left
     // wall at `doorZ`, its window and shelf as for the bedroom): barrels in a corner of the right wall, crates stacked in the
-    // other (low under the shelf), a stack of small barrels and a keg along the right wall between, a small chest on the
-    // left wall past the door, a picture across from the door. A ruin's: a barrel, a crate.
+    // other (low under the shelf), a stack of small barrels along the right wall between, a small chest on the left wall
+    // past the door, a picture across from the door. A ruin's: a barrel, a crate.
     private void Storeroom(List<Piece> into, float f, int window, float doorZ, int shelfTurn, int k)
     {
         float R(int salt) => Hash(k, salt, 950);
         float upIn = UpIn, mid = Depth / 2f;
         // Along the right wall from one end: the barrels (never under the shelf when that is on the back wall: then at the
         // front), at the other end the crates (low under the shelf), between them a stack of small barrels where it fits
-        // and the window is not over it; in a second row a third barrel and a keg.
+        // and the window is not over it. (A second row, a third barrel and a keg, stood in the middle of the room.)
         bool barrelsBack = shelfTurn == 2 && R(1) < 0.5f, low = shelfTurn == 0 && !barrelsBack;
         float along = barrelsBack ? -1f : 1f, barrelEnd = barrelsBack ? UpBack : UpFront, crateEnd = barrelsBack ? UpFront : UpBack;
-        int barrels = Plan.Collapsed ? 1 : R(2) < 0.5f ? 2 : 3;
-        for (int i = 0; i < Math.Min(barrels, 2); i++)
+        int barrels = Plan.Collapsed ? 1 : 2;
+        for (int i = 0; i < barrels; i++)
             Put("barrel_large", upIn - 0.5f, f, barrelEnd + along * (0.5f + 0.95f * i), 0.7f * i + R(3), 1.0f);
         bool crates = !low && !Plan.Collapsed;
         float crateLong = crates ? 1.35f : 0.65f;
         Put(crates ? "crates_stacked" : "box_small", upIn - (crates ? 0.68f : 0.4f), f, crateEnd - along * crateLong / 2f, -MathF.PI / 2f, crates ? 1.3f : 0.6f);
         if (Plan.Collapsed) return;
-        if (barrels == 3) Put("barrel_large", upIn - 1.55f, f, barrelEnd + along * 0.5f, 1.9f, 1.0f);
-        Put("keg", upIn - 1.65f, f, barrelEnd + along * 1.55f, R(4) < 0.5f ? 0f : MathF.PI, 1.0f);
-        float from = barrelEnd + along * (0.05f + 0.95f * Math.Min(barrels, 2)), to = crateEnd - along * (crateLong + 0.05f);
+        float from = barrelEnd + along * (0.05f + 0.95f * barrels), to = crateEnd - along * (crateLong + 0.05f);
         if (window != 3 && MathF.Abs(to - from) > 1.3f) Put("barrel_small_stack", upIn - 0.34f, f, (from + to) / 2f, -MathF.PI / 2f, 1.77f * Unit);
         float chest = doorZ > mid ? UpFront + 0.6f : UpBack - 0.6f;
         Put("trunk_small_A", -upIn + 0.32f, f, chest, MathF.PI / 2f, 0.48f * Unit);
@@ -1318,12 +1319,13 @@ public sealed class Tower : Building
             if (window == 3) Put("sword_shield", dz < 0f ? -1.4f : 0f, f + 0.65f, UpBack - 0.1f, MathF.PI, 1.67f * Unit * 0.85f);
             else Put("sword_shield", upIn - 0.1f, f + 0.65f, mid + dz, -MathF.PI / 2f, 1.67f * Unit * 0.85f);
         }
-        float near = doorZ > mid ? UpFront + 0.75f : UpBack - 0.75f, other = doorZ > mid ? UpBack - 0.7f : UpFront + 0.7f;
+        float near = doorZ > mid ? UpFront + 0.75f : UpBack - 0.75f, other = doorZ > mid ? UpBack - 0.5f : UpFront + 0.5f;
+        float corner = doorZ > mid ? UpFront + 0.45f : UpBack - 0.45f;
         Put("trunk_large_A", -upIn + 0.5f, f, near, MathF.PI / 2f, TableTop);
         Put("table_small", -0.3f, f, other, 0f, TableTop);
         Put("candle_lit", -0.3f, f + TableTop, other, 0f, 0.25f);
-        Put("keg", upIn - 0.75f, f, other, 0f, 1.0f);
-        Put("barrel_small", upIn - 0.45f, f, near, 0.5f, 0.71f);
+        Put("keg", upIn - 0.5f, f, other, 0f, 1.0f);
+        Put("barrel_small", upIn - 0.45f, f, corner, 0.5f, 0.71f);
         // A banner: on the right wall when the swords are on the back, else on the back wall left of the shelf, on the front when the window is behind.
         if (window == 3) Put("banner_shield_red", upIn - 0.09f, f + 1.0f, mid - 1.6f, -MathF.PI / 2f, 1.7f);
         else if (window != 2) Put("banner_red", -0.9f, f + 1.0f, UpBack - 0.09f, MathF.PI, 1.7f);

@@ -67,7 +67,7 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 |---|---|
 | Mouse | Guarda intorno |
 | Tasto destro tenuto | Visuale libera: il personaggio resta, la telecamera gira attorno a lui. Con la spada in mano il destro alza la guardia |
-| E (tasto azione) | Puntando un mobile e tenendo premuto: lo sposti col mouse (si spostano anche camminandoci contro; in casa si può guardare fino ai piedi); vicino a una porta o al cancelletto di un recinto, guardandoli: li apre o li chiude; vicino a una lanterna, guardandola: la accende o la spegne; vicino all'armadio della torre, guardandolo: lo apre insieme alla borsa, per riporci armi, attrezzi e mele (si chiude con TAB, Esc o di nuovo E) |
+| E (tasto azione) | Vicino a una porta o al cancelletto di un recinto, guardandoli: li apre o li chiude; vicino a una lanterna, guardandola: la accende o la spegne; vicino all'armadio della torre, guardandolo: lo apre insieme alla borsa, per riporci armi, attrezzi e mele (si chiude con TAB, Esc o di nuovo E) |
 | W A S D | Muoviti (il personaggio corre sempre, più veloce a mani nude) |
 | W due volte | Scatto, finché tieni premuto W |
 | Spazio | Salta (in volo: sali; in acqua: torna in superficie) |
@@ -78,7 +78,7 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 | 1 … 5 | Prendi in mano quello che c'è nel posto con quel numero, nella colonna a sinistra (all'inizio spada, arco, ascia, piccone, mano libera) |
 | Rotellina | Passa da un posto all'altro della colonna, uno scatto alla volta |
 | F | Accendi o spegni la lanterna nella mano sinistra |
-| Ctrl + rotellina | Avvicina o allontana la telecamera; oltre lo zoom minimo passa alla prima persona |
+| Ctrl + rotellina | Il gioco parte in prima persona: indietro passa alla telecamera dietro il personaggio, che si avvicina o allontana; oltre lo zoom minimo torna alla prima persona |
 | T (tenuto) | Fai scorrere il tempo più veloce |
 | R (tenuto) | Fai scorrere il tempo all'indietro, alla stessa velocità di T |
 | N | Porta il tempo a mezzanotte (debug) |

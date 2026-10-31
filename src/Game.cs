@@ -15,7 +15,9 @@ public sealed partial class Game : IDisposable
     private const double AutosaveSeconds = 20;
     private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
-    private const float EyesFieldOfView = 85f * MathF.PI / 180f; // (through the eyes a wider view: the user's wish, 14 October 2026)
+    // Through the eyes the view of a 50 mm lens on a 24 mm high frame, "un 50mm di obiettivo" (31 October 2026): some 27 degrees
+    // top to bottom, 47 across a wide screen. (85 degrees from 14 October 2026.)
+    private const float EyesFieldOfView = 27f * MathF.PI / 180f;
     /// <summary>The vertical angle of the view now: wider through the eyes.</summary>
     private float ViewAngle => float.Lerp(float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased),
         2f * MathF.Atan(MathF.Tan(EyesFieldOfView / 2f) / _scopeZoom), ScopeEased);
@@ -61,7 +63,10 @@ public sealed partial class Game : IDisposable
     // shows low on the right and swings quickly (MineSwing). Nothing takes it there by itself any
     // more (TestPersona, 15 October 2026: the pickaxe in the hand did for a while; before, cover,
     // a cavity or looking down at a block).
-    private float _firstView; // 0 behind the character, 1 at its eyes
+    // The game starts at the eyes until there is a character of ours, on the same skeleton and animations: then false, the
+    // view behind again ("Per ora stiamo in prima", 31 October 2026). Ctrl + wheel still goes behind.
+    private const bool EyesFirst = true;
+    private float _firstView = EyesFirst ? 1f : 0f; // 0 behind the character, 1 at its eyes
     private float _inRoom; // 0 out, 1 in a room: the camera close behind (UpdateCamera)
     private float _cameraReach = 100f, _cameraLift; // how far out the camera may go and how far its boom is lifted, as the last updates left them (CatCameraEye)
     // With something that breaks in the hand, from behind, the view aims past the character (at a
@@ -71,7 +76,7 @@ public sealed partial class Game : IDisposable
     private const float AimSeconds = 0.3f, AimAhead = 1.6f, AimHeight = 1.1f;
     private const float AimClearHead = 1.45f, AimClearAngle = 0.07f; // (the top of the head over the feet, and how far over it the middle of the screen stays: radians)
     private float AimingEased => _aiming * _aiming * (3f - 2f * _aiming);
-    private bool _eyesChosen; // (Ctrl + wheel past the nearest: the first person, under cover or not)
+    private bool _eyesChosen = EyesFirst; // (Ctrl + wheel past the nearest: the first person, under cover or not)
     // The bow's sight (22 October 2026, the user's wish, to aim better): with the bow in hand the right
     // button looks through the eyes (in ScopeSeconds), nearer: the view _scopeZoom times narrower,
     // ScopeZoomStart at first, the wheel bringing it nearer or farther (ScopeZoomStep a notch, kept for

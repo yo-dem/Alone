@@ -191,25 +191,7 @@ public abstract class Building
         // stood side on to its table, "sedie sparse a caso", 31 October 2026.)
         float front = model == "chair" ? MathF.PI / 2f : 0f;
         _furniture.Add(new(model, Point(at), (Flipped ? facing : -facing) + Quarter * MathF.PI / 2f + front, size, byLength));
-        _furnitureHomes.Add(Point(at));
     }
-    private readonly List<Vector3> _furnitureHomes = new();
-    /// <summary>A piece of furniture moved by <paramref name="by"/> (<see cref="Movables"/>).</summary>
-    public void MoveFurniture(int index, Vector3 by) => _furniture[index] = _furniture[index] with { At = _furniture[index].At + by };
-    /// <summary>A piece of furniture put back where it was saved at.</summary>
-    public void PlaceFurniture(int index, Vector3 at) { if (index >= 0 && index < _furniture.Count) _furniture[index] = _furniture[index] with { At = at }; }
-    /// <summary>The pieces that are not where the building was made with them, and where they are.</summary>
-    public IEnumerable<(int Index, Vector3 At)> MovedFurniture() =>
-        Enumerable.Range(0, _furniture.Count).Where(i => _furniture[i].At != _furnitureHomes[i]).Select(i => (i, _furniture[i].At));
-    /// <summary>Whether a point (world x, z) is well inside the room's walls, on any floor: how far a piece of furniture may go.</summary>
-    public bool InRoom(Vector2 at) => InRoom(at, 0.3f);
-    /// <summary>The same, <paramref name="margin"/> in from its sides (0: anywhere inside its walls).</summary>
-    public bool InRoom(Vector2 at, float margin)
-    {
-        var p = Local(new Vector3(at.X, 0f, at.Y));
-        return p.X > _room.Min.X + margin && p.X < _room.Max.X - margin && p.Z > _room.Min.Z + margin + RoomFrontEdge - 0.3f && p.Z < _room.Max.Z - margin;
-    }
-    private const float RoomFrontEdge = 0.8f; // (the room's box starts outside the door: a piece stops short of the doorway)
 
     /// <summary>
     /// What stops one without being seen, in the world: along a stair's handrail, as high as one jumps and more (29 October
@@ -264,12 +246,11 @@ public abstract class Building
         foreach (int d in store.DoorIndices) _doors[d].Set(open);
     }
 
-    /// <summary>The doors shut again, the lamps lit and the furniture back in its place, as at a new game.</summary>
+    /// <summary>The doors shut again and the lamps lit, as at a new game.</summary>
     public void Reset()
     {
         foreach (var d in _doors) d.Reset();
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
-        for (int i = 0; i < _furniture.Count; i++) _furniture[i] = _furniture[i] with { At = _furnitureHomes[i] };
     }
 
     /// <summary>The doors open at once (a test view: ALONE_DOOR=open).</summary>

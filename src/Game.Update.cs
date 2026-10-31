@@ -107,24 +107,7 @@ public sealed partial class Game
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        // (Moving a piece of furniture the view goes to the eyes and looks at it, the body standing still: "deve cambiare la
-        // visuale per rendere totalmente agevole spostare le cose". The mouse is the piece's meanwhile, OnMouseMove.)
-        bool moving = _scene.Movables.Holding;
-        if (moving) move = Vector2.Zero;
-        if (_scene.Movables.HeldAt is { } piece)
-        {
-            var toPiece = piece + new Vector3(0f, HeldLookUp, 0f) - EyesAt;
-            float turn = 1f - MathF.Exp(-HeldLookRate * dt);
-            _player.Yaw += MathF.IEEERemainder(MathF.Atan2(toPiece.Z, toPiece.X) - _player.Yaw, MathF.Tau) * turn;
-            _player.Pitch += (MathF.Atan2(toPiece.Y, new Vector2(toPiece.X, toPiece.Z).Length()) - _player.Pitch) * turn;
-        }
-        // Under a roof the eyes may look down to the feet (the limit is for the open, where the ground shows they are missing),
-        // and looking well down from behind the view comes to the eyes: from behind the body covers what stands at its feet
-        // ("devo poter cliccare precisamente l'oggetto che è anche sotto di me").
-        var flat = new Vector2(_player.Position.X, _player.Position.Z);
-        _underRoof = _scene.Buildings.Any(b => b.InRoom(flat, 0f));
-        _lookingDown = _underRoof && _player.Pitch < (_lookingDown ? LookDownOut : LookDownIn);
-        bool scoping = Scoping, atEyes = (_eyesChosen || scoping || moving || _lookingDown) && !_vitals.Dead;
+        bool scoping = Scoping, atEyes = (_eyesChosen || scoping) && !_vitals.Dead;
         if (scoping && !_wasScoping)
         {
             var toAim = _bowAim - EyesAt;
@@ -142,7 +125,7 @@ public sealed partial class Game
         _firstView = Math.Clamp(_firstView + (atEyes ? dt / (quickly ? ScopeSeconds : FirstViewSeconds) : -dt / (quickly ? ScopeSeconds : FirstViewOutSeconds)), 0f, 1f);
         _scope = Math.Clamp(_scope + (scoping ? dt : -dt) / ScopeSeconds, 0f, 1f);
         // (Gone in looking lower than the eyes may, the view is brought up to it, quickly but not in a jump.)
-        if (ThroughEyes && !_underRoof && _player.Pitch < LowestEyesPitch)
+        if (ThroughEyes && _player.Pitch < LowestEyesPitch)
             _player.Pitch = float.Lerp(_player.Pitch, LowestEyesPitch, 1f - MathF.Exp(-12f * dt));
         float stride = new Vector2(_player.Velocity.X, _player.Velocity.Z).Length();
         bool walking = !_player.Flying && !_player.Swimming && _player.OnGround && stride > 0.3f;
@@ -167,8 +150,8 @@ public sealed partial class Game
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
         _player.EmptyHanded = _carried.EmptyHand;
         _player.Update(_ground, dt, move,
-            up: playing && !moving && _keyboard.IsKeyPressed(Key.Space),
-            down: playing && !moving && _keyboard.IsKeyPressed(Key.ShiftLeft),
+            up: playing && _keyboard.IsKeyPressed(Key.Space),
+            down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
             // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
             sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
 
@@ -189,15 +172,6 @@ public sealed partial class Game
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
-        // The furniture: held with the action key the mouse moves it, walked into it slides ahead.
-        if (TestGrab && !_testGrabbed && IntroOver && _time > 14f) { var aim = HandsNow(true); _testGrabbed = _scene.Movables.Grab(_player.Position, aim.Eye, aim.Look); }
-        if (_scene.Movables.Holding)
-        {
-            if (playing && !_bagOpen && (_keyboard.IsKeyPressed(Key.E) || TestGrab)) _scene.Movables.Carry(_player.Position, Player.BodyRadius, dt);
-            else _scene.Movables.Release();
-        }
-        if (playing && _player.OnGround) _scene.Movables.Push(_player.Position, _player.MoveDirection, Player.BodyRadius, dt);
-        if (_scene.Movables.TakeChanged()) _dirty = true;
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
         // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
@@ -362,11 +336,6 @@ public sealed partial class Game
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
-    private static readonly bool TestGrab = Environment.GetEnvironmentVariable("ALONE_GRAB") == "1"; // (a test view: the piece looked at held)
-    private bool _testGrabbed;
-    private bool _underRoof, _lookingDown;
-    private const float LookDownIn = -0.6f, LookDownOut = -0.45f; // (radians: looking under this, in a room, the view goes to the eyes; back over the other)
-    private const float HeldLookUp = 0.4f, HeldLookRate = 7f; // (a piece of furniture held: how high over its floor the view looks at it; how fast it follows)
 
     private Hands HandsNow(bool playing)
     {

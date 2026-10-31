@@ -62,23 +62,12 @@ public sealed partial class Game
             if (kept.Building >= 0 && kept.Building < _scene.Buildings.Count && kept.Store >= 0 && kept.Store < _scene.Buildings[kept.Building].Stores.Count)
                 Fill(_scene.Buildings[kept.Building].Stores[kept.Store].Slots, slots);
         }
-        // (The furniture moved, the same way.)
-        _keptMoved.Clear();
-        var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
-        foreach (var moved in world.Moved)
-        {
-            if (moved.Key is { } key) _keptMoved.GetOrAdd(key, _ => new()).Add(moved);
-            else if (moved.Building >= 0 && moved.Building < fixedOnes.Count) fixedOnes[moved.Building].PlaceFurniture(moved.Index, new(moved.X, moved.Y, moved.Z));
-        }
         if (_scene.Towers is { } towers)
         {
             towers.Made = RestoreStores;
             foreach (var t in towers.Known) RestoreStores(t);
         }
-        _scene.FurnitureRestored();
     }
-
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<MovedSave>> _keptMoved = new();
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, int Store), List<Slot>> _keptStores = new();
     private static void Fill(Slot[] slots, List<Slot> kept) { for (int i = 0; i < slots.Length; i++) slots[i] = i < kept.Count ? kept[i] : default; }
@@ -89,8 +78,6 @@ public sealed partial class Game
         if (b.Key is not { } key) return;
         for (int k = 0; k < b.Stores.Count; k++)
             if (_keptStores.TryRemove((key, k), out var kept)) Fill(b.Stores[k].Slots, kept);
-        if (_keptMoved.TryRemove(key, out var moved))
-            foreach (var m in moved) b.PlaceFurniture(m.Index, new(m.X, m.Y, m.Z));
     }
 
     /// <summary>Writes the health and the world's changes to the save file.</summary>
@@ -116,21 +103,7 @@ public sealed partial class Game
             PickedFruit = _fruits.Save(),
             Dropped = _dropped.Save(),
             Stores = SavedStores(),
-            Moved = SavedMoved(),
         };
-
-    // The furniture moved: as the stores (SavedStores).
-    private List<MovedSave> SavedMoved()
-    {
-        var saved = new List<MovedSave>();
-        var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
-        for (int i = 0; i < fixedOnes.Count; i++)
-            foreach (var (index, at) in fixedOnes[i].MovedFurniture()) saved.Add(new MovedSave(i, index, at.X, at.Y, at.Z));
-        foreach (var t in _scene.Towers?.Known ?? [])
-            foreach (var (index, at) in t.MovedFurniture()) saved.Add(new MovedSave(-1, index, at.X, at.Y, at.Z, t.Key));
-        foreach (var kept in _keptMoved.Values) saved.AddRange(kept);
-        return saved;
-    }
 
     // The stores: those of the buildings by the start by their order, those of the towers of the world worked out by their
     // key (only what holds something), and those of towers kept from the save but not worked out again this time.
@@ -172,10 +145,9 @@ public sealed partial class Game
         _save.World = null;
         _vitals.Reset();
         _keptStores.Clear(); // (the old world's towers' stores)
-        _keptMoved.Clear();
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
-        (_cameraZoom, _eyesChosen) = (1f, false); // (the usual view at every new game)
+        (_cameraZoom, _eyesChosen, _firstView) = (1f, EyesFirst, EyesFirst ? 1f : 0f); // (the usual view at every new game)
         _shown = Chosen;
         BuildWorld();
         Respawn();

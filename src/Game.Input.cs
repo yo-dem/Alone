@@ -11,12 +11,11 @@ namespace Alone;
 
 public sealed partial class Game
 {
-    /// <summary>The action key (E): the piece of furniture under the cross, near by, is taken hold of while the key is down, else the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts.</summary>
+    /// <summary>The action key (E): the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts.</summary>
     private void Act()
     {
         if (_vitals.Dead || Dying || !_mouseCaptured) return;
         var hands = HandsNow(playing: true);
-        if (_scene.Movables.Grab(_player.Position, hands.Eye, hands.Look)) return;
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
             if (b.AimedStore(_player.Position, hands.Eye, hands.Look) is { } store) { OpenStore(b, store); return; }
@@ -121,8 +120,7 @@ public sealed partial class Game
         {
             // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
             var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);
-            if (_scene.Movables.Holding) _scene.Movables.Drag(delta);
-            else if (FreeLook)
+            if (FreeLook)
             {
                 _orbitYaw += delta.X * MouseSensitivity;
                 _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);
@@ -131,7 +129,7 @@ public sealed partial class Game
             {
                 float before = _player.Pitch;
                 _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
-                if (ThroughEyes && !_underRoof && _player.Pitch < LowestEyesPitch) _player.Pitch = MathF.Max(_player.Pitch, MathF.Min(before, LowestEyesPitch));
+                if (ThroughEyes && _player.Pitch < LowestEyesPitch) _player.Pitch = MathF.Max(_player.Pitch, MathF.Min(before, LowestEyesPitch));
             }
         }
         _lastMouse = position;
