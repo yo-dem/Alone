@@ -66,6 +66,11 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     /// <summary>Whether this is something to break things with (not the lantern).</summary>
     public static bool Breaks(Weapon? tool) => tool is Weapon.Sword or Weapon.Pickaxe or Weapon.Axe;
 
+    /// <summary>The furniture that breaks (none: nothing but trees and blocks).</summary>
+    public Smashing? Furniture { get; set; }
+    /// <summary>What falls out of a thing broken: what, how many, from where, how high.</summary>
+    public Action<Item, int, Vector3, float>? Spilled { get; set; }
+
     private object? _struck; // the tree or the block the last blows landed on
     private float _blows; // (in blows of the axe: a quicker blow, as the sword's, is worth less than one)
     private int _blowsNeeded;
@@ -109,7 +114,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
     }
 
     /// <summary>Whether a blow from here would land on something (a tree or a block): with nothing there the axe and the pickaxe are not swung.</summary>
-    public bool CanStrike(in Hands hands, Weapon tool) => hands.Active && hands.Look != default && Breaks(tool) && (Target(hands, out BlockHit? block) is not null || block is not null);
+    public bool CanStrike(in Hands hands, Weapon tool) => hands.Active && hands.Look != default && Breaks(tool) && (Target(hands, out BlockHit? block) is not null || block is not null || Furniture?.Aimed(hands.Eye, hands.Look, StrikeReach) is not null);
 
     /// <summary>
     /// What a blow from here lands on, whatever the tool: a tree straight ahead within
@@ -306,6 +311,8 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
         if (!hands.Active || hands.Look == default || !Breaks(tool)) return false;
         Vector3 eye = hands.Eye, look = hands.Look;
         var tree = Target(hands, out BlockHit? block);
+        if (Furniture?.Aimed(eye, look, StrikeReach) is { } piece && (tree is null || piece.Distance < tree.Value.Distance) && (block is null || piece.Distance < block.Value.Distance))
+            return StrikeFurniture(hands, piece, tool, worth);
         object? key = tree?.Tree ?? (object?)block?.Block;
         if (key is null)
         {
@@ -351,6 +358,7 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             var yield = broken.Yield;
             debris.Burst(broken.Tree.Position, yield.PickHeight * 1.5f, yield.PickRadius * 1.5f, 40 + 10 * Math.Min(yield.Amount.Count, 8), chip, chip2);
             trees.Gather(broken.Tree);
+            if (yield.Amount.Resource == Resource.Wood) Spilled?.Invoke(Item.Wood, yield.Amount.Count, broken.Tree.Position, 1f); // (the cubes of wood, back since 31 October 2026)
         }
         else
         {
@@ -359,6 +367,27 @@ public sealed class Interaction(TerrainField terrain, Blocks blocks, Debris debr
             blocks.Remove(at);
             debris.Burst(at.Center - new Vector3(0, 0.5f, 0), 1f, 0.5f, 40, chip, chip2);
         }
+        _struck = null;
+        _changed = true;
+        return true;
+    }
+
+    // A blow on a piece of furniture: chips, and once it has taken its blows (twice as many without the axe) it bursts and leaves its wood.
+    private bool StrikeFurniture(in Hands hands, in Smashing.Target piece, Weapon tool, float worth)
+    {
+        var key = (object)(piece.Building, piece.Index);
+        if (!Equals(key, _struck) || hands.Time - _struckAt > BlowsKeptSeconds) (_struck, _blows) = (key, 0);
+        _blows += worth;
+        _struckAt = hands.Time;
+        var (chip, chip2) = WoodChips;
+        var middle = (piece.Min + piece.Max) / 2f;
+        _barAt = middle with { Y = piece.Max.Y };
+        debris.Chips(hands.Eye + hands.Look * piece.Distance, -hands.Look, 10, chip, chip2);
+        _blowsNeeded = piece.Blows * Slowness(tool, tree: true);
+        if (_blows < _blowsNeeded - 0.01f) return true;
+        debris.Burst(middle with { Y = piece.Min.Y }, piece.Max.Y - piece.Min.Y, MathF.Max(piece.Max.X - piece.Min.X, piece.Max.Z - piece.Min.Z) / 2f, 40, chip, chip2);
+        Furniture!.Break(piece);
+        Spilled?.Invoke(Item.Wood, piece.Wood, middle with { Y = piece.Min.Y }, 0.3f);
         _struck = null;
         _changed = true;
         return true;

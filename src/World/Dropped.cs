@@ -43,6 +43,20 @@ public sealed class Dropped
         _heaps.Add(new Heap { Item = thrown.Item, Count = thrown.Count, Position = from, Velocity = velocity, Lain = -1f, Turn = _heaps.Count * 1.7f });
     }
 
+    /// <summary>What was broken falls about where it stood: little heaps of the thing, in cubes, gathered by walking over them (31 October 2026, the cubes of wood).</summary>
+    public void Spill(Item item, int count, Vector3 foot, float height)
+    {
+        int heaps = Math.Clamp(count, 1, SpillMost);
+        for (int k = 0; k < heaps; k++)
+        {
+            float a = (_heaps.Count + k) * 2.4f, flung = 0.7f + 0.5f * MathF.Abs(MathF.Sin(a * 3.1f));
+            var outward = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+            int share = count / heaps + (k < count % heaps ? 1 : 0);
+            _heaps.Add(new Heap { Item = item, Count = share, Position = foot + Vector3.UnitY * height + outward * 0.15f, Velocity = outward * flung + Vector3.UnitY * 3f, Lain = -1f, Turn = a });
+        }
+    }
+    private const int SpillMost = 8;
+
     public void Update(float dt, Ground ground)
     {
         for (int i = 0; i < _heaps.Count; i++)
@@ -96,7 +110,7 @@ public sealed class Dropped
         }
     }
 
-    private static int? ModelOf(Item item) => item == Item.Apple ? Debris.ModelOf(Resource.Fruit) : null;
+    private static int? ModelOf(Item item) => item switch { Item.Apple => Debris.ModelOf(Resource.Fruit), Item.Wood => Debris.ModelOf(Resource.Wood), _ => null };
 
     public List<DroppedSave> Save() => _heaps.Select(h => new DroppedSave(h.Item, h.Count, h.Position.X, h.Position.Y, h.Position.Z)).ToList();
 

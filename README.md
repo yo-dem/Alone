@@ -76,6 +76,7 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 | Passare sopra una mela | La raccogli: si unisce alle altre mele, ovunque siano, o finisce nella borsa |
 | TAB | Apre e chiude la borsa (il mondo va avanti, il personaggio resta fermo). Clic sinistro: prendi un oggetto, un altro clic lo posa (o lo scambia); clic destro: prendi metà pila, o con un oggetto preso ne lasci uno; clic fuori dalla borsa: getti l'oggetto a terra davanti a te (lo riprendi passandoci sopra) |
 | 1 … 5 | Prendi in mano quello che c'è nel posto con quel numero, nella colonna a sinistra (all'inizio spada, arco, ascia, piccone, mano libera) |
+| Tasto sinistro | Con l'ascia abbatte gli alberi e con ogni attrezzo spacca sedie, sgabelli, tavoli, botti e barilotti: la legna resta a terra e si raccoglie passandoci sopra |
 | Rotellina | Passa da un posto all'altro della colonna, uno scatto alla volta: in su sale, in giù scende |
 | F | Accendi o spegni la lanterna nella mano sinistra |
 | Ctrl + rotellina | Il gioco parte in prima persona: indietro passa alla telecamera dietro il personaggio, che si avvicina o allontana; oltre lo zoom minimo torna alla prima persona |

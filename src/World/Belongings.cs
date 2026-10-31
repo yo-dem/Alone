@@ -4,7 +4,7 @@ namespace Alone.World;
 /// among them until 24 October 2026: not held in the hand, they are only the bow's count, <see cref="Carried.Arrows"/>.)
 /// Since 25 October 2026 the tools are things too, in the places like the rest ("nessuna distinzione tra
 /// un'accetta o una mela"): one to a place.</summary>
-public enum Item { None, Apple = 2, Sword = 10, Bow = 11, Axe = 12, Pickaxe = 13 }
+public enum Item { None, Apple = 2, Wood = 3, Sword = 10, Bow = 11, Axe = 12, Pickaxe = 13 }
 
 /// <summary>A place for things: what is in it and how many (none: <see cref="Item.None"/>, 0).</summary>
 public record struct Slot(Item Item, int Count)

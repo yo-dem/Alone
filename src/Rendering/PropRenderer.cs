@@ -28,13 +28,31 @@ public sealed unsafe class PropRenderer : IDisposable
     private int _count;
 
     public PropRenderer(GL gl) => _gl = gl;
+    private readonly List<(int Start, int Count)> _ranges = new(); // (each piece's floats among the vertices)
+
+    /// <summary>Piece number <paramref name="index"/> of the building no longer drawn (it was broken).</summary>
+    public void Hide(int index)
+    {
+        var (start, count) = _ranges[index];
+        if (count == 0) return;
+        var empty = new float[count];
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        fixed (float* p = empty) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, (nint)(start * sizeof(float)), (nuint)(count * sizeof(float)), p);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
+    }
 
     /// <summary>A building's furniture, ready to draw (none: null).</summary>
     public static PropRenderer? Of(GL gl, Building building)
     {
         if (building.Furniture.Count == 0) return null;
         var props = new PropRenderer(gl);
-        foreach (var f in building.Furniture) props.Add(FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
+        for (int i = 0; i < building.Furniture.Count; i++)
+        {
+            var f = building.Furniture[i];
+            int start = props._vertices.Count;
+            if (!building.IsBroken(i)) props.Add(FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
+            props._ranges.Add((start, props._vertices.Count - start));
+        }
         props.Upload();
         return props;
     }

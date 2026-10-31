@@ -177,6 +177,72 @@ static partial class Checks
         tower.Reset();
     }
 
+    // Trees give wood again and furniture breaks (31 October 2026: "abbattere alberi per procurare legna... sedie, tavoli e
+    // botti possano essere spaccati"): chips at every blow, the cubes on the ground, walked over into the bag; never through a wall.
+    public static void TreesAndFurnitureGiveWood()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, TowerPlan.Bastion, 24f)!;
+        terrain.SetSites([tower.Site]);
+        var solid = new Structures();
+        solid.Add(tower.Pieces);
+        solid.Add(tower.Doors.Where(d => !d.Prop).Select(d => d.Stop));
+        solid.AddGuards(WorldScene.FurnitureBlocks(tower));
+        var ground = new Ground(terrain, new Blocks(terrain), solid);
+        var blocks = new Blocks(terrain);
+        var debris = new Debris();
+        using var trees = new TreeField(terrain, 1337);
+        var dropped = new Dropped();
+        var gone = new List<int>();
+        var smashing = new Smashing(solid, f => PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength), () => [tower]) { Gone = (_, pieces) => gone.AddRange(pieces) };
+        var hands = new Interaction(terrain, blocks, debris, new Fruits(), trees, new Vitals()) { Furniture = smashing, Spilled = (item, n, at, high) => dropped.Spill(item, n, at, high) };
+        Hands Aim(Vector3 eye, Vector3 at, double time) => new(eye with { Y = eye.Y - 1.5f }, true, time, eye, eye, eye, Vector3.Normalize(at - eye), -0.5f, Sighted: true);
+        var room = (tower.RoomBox.Min + tower.RoomBox.Max) / 2f;
+        // The table, with what stands on it.
+        int table = tower.Furniture.ToList().FindIndex(f => f.Model == "table_medium");
+        var top = tower.Furniture[table].At + new Vector3(0f, 0.6f, 0f);
+        var eye = top + Vector3.Normalize((room - top) with { Y = 0f }) * 1.6f + new Vector3(0f, 0.8f, 0f);
+        int blows = 0;
+        while (!tower.IsBroken(table) && blows < 12) { Require(hands.Blow(Aim(eye, top, blows * 0.5), Weapon.Axe), "il colpo non arriva al tavolo"); blows++; }
+        Require(tower.IsBroken(table) && blows == 4, $"il tavolo si rompe in {blows} colpi d'ascia");
+        Require(gone.Count >= 4, $"col tavolo vanno via {gone.Count} pezzi: restano candela, piatto o bottiglia per aria");
+        Require(!WorldScene.FurnitureBlocks(tower).Any(p => Vector3.Distance(((p.A + p.B) / 2f) with { Y = top.Y }, top) < 0.1f), "il tavolo rotto è ancora solido");
+        var things = new Belongings();
+        var feet = tower.Furniture[table].At;
+        for (int i = 0; i < 120; i++) dropped.Update(1f / 60f, ground);
+        Require(dropped.Count == 3 && dropped.Gather(feet, 3f, things) && things.Find(Item.Wood) >= 0 && things[things.Find(Item.Wood)].Count == 3, "dal tavolo non si raccolgono 3 di legno");
+        // Not through the wall.
+        int chair = tower.Furniture.ToList().FindIndex(f => f.Model == "chair");
+        var seat = tower.Furniture[chair].At + new Vector3(0f, 0.3f, 0f);
+        var outside = seat + (seat - room) with { Y = 0f } * 3f;
+        Require(smashing.Aimed(outside, Vector3.Normalize(seat - outside), 30f) is null, "un mobile si colpisce attraverso il muro");
+        // What is not wood-work stays.
+        Require(Smashing.Worth("banner_red") is null && Smashing.Worth("bed_decorated") is null, "si rompe ciò che non doveva");
+        // A tree gives its wood.
+        var tree = TreeNear(trees, spawn);
+        var yield = TreeModels.YieldOf(tree.Variant, tree.Scale)!.Value;
+        var at = tree.Position + new Vector3(0f, 1.2f, 0f);
+        var from = at + new Vector3(1f, 0.3f, 0f);
+        int before = dropped.Count;
+        for (int i = 0; i < 60 && dropped.Count == before; i++) hands.Blow(Aim(from, at, 10 + i * 0.5), Weapon.Axe);
+        Require(dropped.Count > before, "l'albero abbattuto non lascia legna");
+        Console.WriteLine($"        tavolo in {blows} colpi; {yield.Name}: {yield.Amount.Count} di legno");
+    }
+
+    private static TreeInstance TreeNear(TreeField trees, Vector2 at)
+    {
+        for (float r = 5f; r < 400f; r += 5f)
+            for (float a = 0f; a < MathF.Tau; a += 0.1f)
+            {
+                var p = at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+                var o = new Vector3(p.X, 0f, p.Y);
+                trees.Update(o);
+                if (trees.Pick(o + new Vector3(0f, 500f, 0f), -Vector3.UnitY, 1000f) is { } hit && TreeModels.YieldOf(hit.Tree.Variant, hit.Tree.Scale)?.Amount.Resource == Resource.Wood) return hit.Tree;
+            }
+        throw new InvalidOperationException("nessun albero per la prova");
+    }
+
     // The pen's gate (31 October 2026): the action key near by opens it; shut it stops one, open one walks in.
     public static void PenGateOpens()
     {

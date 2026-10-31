@@ -61,6 +61,7 @@ var checks = new List<(string Name, Action Run)>
     ("tavoli: al massimo due sedie, tutte rivolte al tavolo", Checks.ChairsFaceTheirTable),
     ("mobili: dalla porta si arriva a tutta la stanza, su ogni piano di ogni tipo di torre", Checks.FurnitureLeavesTheWayFree),
     ("porte: saltando davanti gli occhi restano fuori dal muro, la freccia piantata gira con la porta", Checks.DoorKeepsEyesAndArrows),
+    ("legna: alberi abbattuti e mobili spaccati lasciano cubetti di legno da raccogliere; mai attraverso i muri", Checks.TreesAndFurnitureGiveWood),
     ("cose appese: drappi, spade e scudi fuori dai muri", Checks.HungThingsClearTheWalls),
     ("animali e farfalle fuori da torri, scale, recinti e fienili", Checks.AnimalsKeepOutOfBuildings),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),

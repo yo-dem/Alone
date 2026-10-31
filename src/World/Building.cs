@@ -187,6 +187,13 @@ public abstract class Building
     public readonly record struct Furnishing(string Model, Vector3 At, float Yaw, float Size, bool ByLength);
     public IReadOnlyList<Furnishing> Furniture => _furniture;
     private readonly List<Furnishing> _furniture = new();
+    private readonly HashSet<int> _broken = new();
+    /// <summary>A piece of furniture broken by the player (<see cref="Smashing"/>): not drawn, not solid.</summary>
+    public void Break(int index) { if (index >= 0 && index < _furniture.Count) _broken.Add(index); }
+    public bool IsBroken(int index) => _broken.Contains(index);
+    public IEnumerable<int> BrokenFurniture => _broken;
+    /// <summary>How far a piece of furniture may stand from its middle, on the ground.</summary>
+    public float Reach2D => new Vector2(_room.Max.X - _room.Min.X, _room.Max.Z - _room.Min.Z).Length();
     /// <summary>Puts a piece of furniture at <paramref name="at"/> in the building's frame, its front turned by <paramref name="facing"/> there.</summary>
     protected void Furnish(string model, Vector3 at, float facing, float size, bool byLength = false)
     {
@@ -249,11 +256,12 @@ public abstract class Building
         foreach (int d in store.DoorIndices) _doors[d].Set(open);
     }
 
-    /// <summary>The doors shut again and the lamps lit, as at a new game.</summary>
+    /// <summary>The doors shut again, the lamps lit and the furniture whole, as at a new game.</summary>
     public void Reset()
     {
         foreach (var d in _doors) d.Reset();
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
+        _broken.Clear();
     }
 
     /// <summary>The doors open at once (a test view: ALONE_DOOR=open).</summary>

@@ -101,6 +101,8 @@ public sealed partial class WorldScene : IDisposable
     public Structures Architecture { get; } = new();
     /// <summary>What the camera stops at: the architecture without its props (furniture, shelves, handrails) and without doors swung open; and the ground it rises over (28 October 2026: near the furniture, turning, the camera jumped over the head).</summary>
     public Structures CameraWalls { get; } = new();
+    /// <summary>The furniture a blow breaks.</summary>
+    public Smashing Smashing { get; private set; } = null!;
     public Ground CameraGround { get; private set; } = null!;
     /// <summary>"La Torre", the ruined tower near the start (none if no place near it will do).</summary>
     public Tower? Tower { get; private set; }
@@ -252,6 +254,10 @@ public sealed partial class WorldScene : IDisposable
         bool open = Environment.GetEnvironmentVariable("ALONE_DOOR") == "open";
         foreach (var b in Buildings) { b.Reset(); if (open) b.OpenAtOnce(); }
         foreach (var d in _drawn) d.PlaceDoor();
+        Smashing = new Smashing(Architecture, f => PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength), () => Buildings)
+        {
+            Gone = (b, pieces) => { foreach (int i in pieces) _drawn.Find(d => d.Building == b)?.Furniture?.Hide(i); BuildArchitecture(); },
+        };
         BuildArchitecture();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         CameraGround = new Ground(TerrainField, Blocks, CameraWalls);
@@ -293,6 +299,15 @@ public sealed partial class WorldScene : IDisposable
     {
         foreach (var t in _fixed.OfType<Tower>().Concat(Towers?.Near(at.X, at.Y, reach) ?? []))
             if (t.Pen is { } pen && Vector2.Distance((pen.Min + pen.Max) / 2f, at) < reach) yield return pen;
+    }
+
+    /// <summary>What the save has broken taken out of what is drawn and solid.</summary>
+    public void FurnitureRestored()
+    {
+        foreach (var d in _drawn)
+            if (d.Furniture is { } furniture)
+                foreach (int i in d.Building.BrokenFurniture) furniture.Hide(i);
+        BuildArchitecture();
     }
 
     /// <summary>The door standing at a point of the world, among the buildings about (what strikes it there goes with it).</summary>
@@ -422,8 +437,10 @@ public sealed partial class WorldScene : IDisposable
     /// </summary>
     public static IEnumerable<Piece> FurnitureBlocks(Building building)
     {
-        foreach (var f in building.Furniture)
+        for (int i = 0; i < building.Furniture.Count; i++)
         {
+            var f = building.Furniture[i];
+            if (building.IsBroken(i)) continue;
             if (f.Model.StartsWith("banner") || f.Model.StartsWith("sword_shield") || f.Model.StartsWith("candle") || f.Model.StartsWith("bottle") || f.Model.StartsWith("plate")) continue;
             var (min, max) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
             var inset = new Vector3(0.06f, 0f, 0.06f);

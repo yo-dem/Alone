@@ -31,7 +31,7 @@ public sealed partial class Game
     private void BuildWorld()
     {
         _scene.Build(_save.Seed);
-        _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals);
+        _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals) { Furniture = _scene.Smashing, Spilled = (item, count, at, high) => _dropped.Spill(item, count, at, high) };
         BuildSkeletons();
         LoadWorldState();
     }
@@ -62,14 +62,24 @@ public sealed partial class Game
             if (kept.Building >= 0 && kept.Building < _scene.Buildings.Count && kept.Store >= 0 && kept.Store < _scene.Buildings[kept.Building].Stores.Count)
                 Fill(_scene.Buildings[kept.Building].Stores[kept.Store].Slots, slots);
         }
+        // (The furniture broken, the same way.)
+        _keptBroken.Clear();
+        var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
+        foreach (var broken in world.Broken)
+        {
+            if (broken.Key is { } key) _keptBroken.GetOrAdd(key, _ => new()).Add(broken.Index);
+            else if (broken.Building >= 0 && broken.Building < fixedOnes.Count) fixedOnes[broken.Building].Break(broken.Index);
+        }
         if (_scene.Towers is { } towers)
         {
             towers.Made = RestoreStores;
             foreach (var t in towers.Known) RestoreStores(t);
         }
+        _scene.FurnitureRestored();
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, int Store), List<Slot>> _keptStores = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<int>> _keptBroken = new();
     private static void Fill(Slot[] slots, List<Slot> kept) { for (int i = 0; i < slots.Length; i++) slots[i] = i < kept.Count ? kept[i] : default; }
 
     // A tower of the world worked out (on whichever thread): what its stores kept, from the save.
@@ -78,6 +88,8 @@ public sealed partial class Game
         if (b.Key is not { } key) return;
         for (int k = 0; k < b.Stores.Count; k++)
             if (_keptStores.TryRemove((key, k), out var kept)) Fill(b.Stores[k].Slots, kept);
+        if (_keptBroken.TryRemove(key, out var broken))
+            foreach (int i in broken) b.Break(i);
     }
 
     /// <summary>Writes the health and the world's changes to the save file.</summary>
@@ -103,7 +115,21 @@ public sealed partial class Game
             PickedFruit = _fruits.Save(),
             Dropped = _dropped.Save(),
             Stores = SavedStores(),
+            Broken = SavedBroken(),
         };
+
+    // The furniture broken: as the stores (SavedStores).
+    private List<BrokenSave> SavedBroken()
+    {
+        var saved = new List<BrokenSave>();
+        var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
+        for (int i = 0; i < fixedOnes.Count; i++)
+            foreach (int piece in fixedOnes[i].BrokenFurniture) saved.Add(new BrokenSave(i, piece));
+        foreach (var t in _scene.Towers?.Known ?? [])
+            foreach (int piece in t.BrokenFurniture) saved.Add(new BrokenSave(-1, piece, t.Key));
+        foreach (var (key, pieces) in _keptBroken) saved.AddRange(pieces.Select(p => new BrokenSave(-1, p, key)));
+        return saved;
+    }
 
     // The stores: those of the buildings by the start by their order, those of the towers of the world worked out by their
     // key (only what holds something), and those of towers kept from the save but not worked out again this time.
@@ -145,6 +171,7 @@ public sealed partial class Game
         _save.World = null;
         _vitals.Reset();
         _keptStores.Clear(); // (the old world's towers' stores)
+        _keptBroken.Clear();
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
         (_cameraZoom, _eyesChosen, _firstView) = (1f, EyesFirst, EyesFirst ? 1f : 0f); // (the usual view at every new game)
