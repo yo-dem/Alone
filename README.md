@@ -67,7 +67,7 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 |---|---|
 | Mouse | Guarda intorno |
 | Tasto destro tenuto | Visuale libera: il personaggio resta, la telecamera gira attorno a lui. Con la spada in mano il destro alza la guardia |
-| E (tasto azione) | Guardando un tavolo o una sedia e tenendo premuto: lo sposti con la visuale (si spostano anche camminandoci contro); vicino a una porta o al cancelletto di un recinto, guardandoli: li apre o li chiude; vicino a una lanterna, guardandola: la accende o la spegne; vicino all'armadio della torre, guardandolo: lo apre insieme alla borsa, per riporci armi, attrezzi e mele (si chiude con TAB, Esc o di nuovo E) |
+| E (tasto azione) | Puntando un mobile e tenendo premuto: lo sposti col mouse (si spostano anche camminandoci contro; in casa si può guardare fino ai piedi); vicino a una porta o al cancelletto di un recinto, guardandoli: li apre o li chiude; vicino a una lanterna, guardandola: la accende o la spegne; vicino all'armadio della torre, guardandolo: lo apre insieme alla borsa, per riporci armi, attrezzi e mele (si chiude con TAB, Esc o di nuovo E) |
 | W A S D | Muoviti (il personaggio corre sempre, più veloce a mani nude) |
 | W due volte | Scatto, finché tieni premuto W |
 | Spazio | Salta (in volo: sali; in acqua: torna in superficie) |

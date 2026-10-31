@@ -63,8 +63,7 @@ Qui si aggiunge una riga solo se è una regola permanente.
   degli scheletri al sole. Scheletri: incontro raro, vicino a strutture; niente proposte per riempire le notti.
 - **Arco**: frecce incendiate, scie o luci di fuoco, frecce luminose, colori diversi fra frecce, numero sul
   mirino, arco a piatto in prima persona.
-- **Blocchi**: muri trasparenti o tagliati, faccia illuminata, prima persona automatica (nelle strutture
-  e col piccone), blocchi e pinnacoli nel mondo. Prima persona solo con Ctrl + rotellina (niente tasto V né menu).
+- **Blocchi**: muri trasparenti o tagliati, faccia illuminata, prima persona automatica (nelle strutture e col piccone; eccezioni chieste: spostando un mobile e guardando in basso in una stanza), blocchi e pinnacoli nel mondo. Prima persona solo con Ctrl + rotellina (niente tasto V né menu).
 - **Personaggio**: altezza 1,25 m approvata, non cambiarla; sempre opaco; niente scelta del personaggio.
 - **Architetture**: niente Minecraft, blocchi, moduli o "costruibile dal giocatore" nelle costruzioni del
   mondo; si esplorano soltanto. Regola per ogni architettura: pietra grigia (muschio solo nelle fughe), niente

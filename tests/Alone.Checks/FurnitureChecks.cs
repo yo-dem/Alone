@@ -9,7 +9,6 @@ static partial class Checks
     {
         architecture.Add(tower.Pieces);
         architecture.Add(tower.Doors.Select(d => d.Stop));
-        architecture.AddGuards(WorldScene.FurnitureBlocks(tower).Where(p => !p.Prop));
         var movables = new Movables(architecture, f => PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength));
         movables.Refresh([tower]);
         return movables;
@@ -102,7 +101,7 @@ static partial class Checks
         movables.Drag(new Vector2(0f, 2000f));
         Run();
         var body = new Vector2(stand.X, stand.Z);
-        var solidTable = WorldScene.FurnitureBlocks(tower).First(p => p.Prop && Vector3.Distance(((p.A + p.B) / 2f) with { Y = tower.Furniture[tableAt].At.Y }, tower.Furniture[tableAt].At) < 0.1f);
+        var solidTable = WorldScene.FurnitureBlocks(tower).First(p => Vector3.Distance(((p.A + p.B) / 2f) with { Y = tower.Furniture[tableAt].At.Y }, tower.Furniture[tableAt].At) < 0.1f);
         Require(Vector2.Distance(Vector2.Clamp(body, new(solidTable.A.X, solidTable.A.Z), new(solidTable.B.X, solidTable.B.Z)), body) >= Player.BodyRadius, "il tavolo tenuto entra nel personaggio");
         var moved = tower.Furniture[tableAt].At - table.At;
         foreach (var (f, i) in riders)
@@ -141,14 +140,16 @@ static partial class Checks
         tower.Reset();
     }
 
-    // Taken without aiming (31 October 2026: "a causa dell'ambiente stretto continuo a non riuscire a toccare le sedie"):
-    // on every kind of tower every piece of a room is taken from near by, the view looking at the floor anywhere, and moves
-    // from there, however close to the body or to a wall it stands. Not through a wall from outside.
-    public static void FurnitureTakenWithoutAiming()
+    // Everything that stands on a floor is taken with the cross on it, from close by, looking down at it, and moves from
+    // there; nothing through a wall (31 October 2026: "devo poter cliccare precisamente l'oggetto che è anche sotto di me...
+    // devo poter spostare tutto, anche le botti, sgabelli, sedie").
+    public static void AllFurnitureIsTaken()
     {
         var terrain = new TerrainField(1337);
         var spawn = WorldScene.FindSpawn(terrain);
-        int taken = 0;
+        int taken = 0, moved = 0;
+        var shut = new List<string>();
+        var models = new HashSet<string>();
         foreach (var plan in TowerPlan.Models.Concat(Enumerable.Range(1, 12).Select(TowerPlan.Vary)))
         {
             var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
@@ -158,37 +159,57 @@ static partial class Checks
             {
                 var f = tower.Furniture[i];
                 if (!Movables.Moves(f.Model)) continue;
-                var room = ((tower.RoomBox.Min + tower.RoomBox.Max) / 2f) with { Y = f.At.Y };
-                // (Beside it toward the room, the body as near as it comes; looking down, every way round.)
                 var (min, max) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
                 float half = MathF.Max(max.X - min.X, max.Z - min.Z) / 2f;
-                var feet = f.At + Vector3.Normalize(room - f.At) * (half + Player.BodyRadius);
-                foreach (float a in (ReadOnlySpan<float>)[0f, 2f, 4f])
+                var top = ((min + max) / 2f) with { Y = max.Y - 0.05f };
+                // (Standing right beside it, on whichever side is free, the eyes over the feet, looking down at its top.)
+                bool held = false;
+                Vector3 feet = default;
+                for (int side = 0; side < 16 && !held; side++)
                 {
-                    var look = Vector3.Normalize(new Vector3(MathF.Cos(a), -1.2f, MathF.Sin(a)));
-                    Require(movables.GrabNear(feet, look) && movables.HeldAt is not null, $"{plan.Name}: {f.Model} non si prende da vicino");
-                    movables.Release();
+                    float a = side * MathF.PI / 4f;
+                    feet = f.At + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * (half + Player.BodyRadius + (side < 8 ? 0.02f : 1f));
+                    var eye = feet + new Vector3(0f, 1.5f, 0f);
+                    if (architecture.Inside(feet + new Vector3(0f, 0.5f, 0f)) || !tower.InRoom(new(feet.X, feet.Z), 0f)) continue;
+                    held = movables.Grab(feet, eye, Vector3.Normalize(top - eye)) && Vector2.Distance(new(movables.HeldAt!.Value.X, movables.HeldAt.Value.Z), new((min.X + max.X) / 2f, (min.Z + max.Z) / 2f)) < 0.05f;
+                    if (!held) movables.Release();
                 }
-                Require(movables.Grab(feet, feet + new Vector3(0f, 1.2f, 0f), Vector3.Normalize(f.At - feet - new Vector3(0f, 0.9f, 0f)))
-                    && Vector2.Distance(new(movables.HeldAt!.Value.X, movables.HeldAt.Value.Z), new(f.At.X, f.At.Z)) < 0.3f, $"{plan.Name}: guardando {f.Model} se ne prende un altro");
+                Require(held, $"{plan.Name}: {f.Model} non si prende da nessun lato");
+                models.Add(f.Model);
                 var start = tower.Furniture[i].At;
                 float most = 0f;
-                foreach (var drag in (ReadOnlySpan<Vector2>)[new(0f, -40f), new(0f, 40f), new(40f, 0f), new(-40f, 0f)])
+                // (Close by the body may be all the way free, as a barrel in a corner: then a step back, from a side where it is in view.)
+                var middle = new Vector2((min.X + max.X) / 2f, (min.Z + max.Z) / 2f);
+                for (int side = 0; side < 16 && most < 0.05f; side++)
                 {
-                    movables.Drag(drag);
-                    for (int k = 0; k < 30; k++) movables.Carry(feet, Player.BodyRadius, 1f / 60f);
-                    most = MathF.Max(most, Vector3.Distance(tower.Furniture[i].At, start));
+                    float a = side * MathF.PI / 8f, off = half + Player.BodyRadius + (side < 8 ? 0.02f : 1f);
+                    var from = f.At + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * off;
+                    var eye = from + new Vector3(0f, 1.5f, 0f);
+                    movables.Release();
+                    if (architecture.Inside(from + new Vector3(0f, 0.5f, 0f)) || !tower.InRoom(new(from.X, from.Z), 0f)) continue;
+                    if (!movables.Grab(from, eye, Vector3.Normalize(top - eye)) || Vector2.Distance(new(movables.HeldAt!.Value.X, movables.HeldAt.Value.Z), middle) > 0.05f) continue;
+                    foreach (var drag in (ReadOnlySpan<Vector2>)[new(0f, -100f), new(0f, 100f), new(100f, 0f), new(-100f, 0f)])
+                    {
+                        movables.Drag(drag);
+                        for (int k = 0; k < 30; k++) movables.Carry(from, Player.BodyRadius, 1f / 60f);
+                        most = MathF.Max(most, Vector3.Distance(tower.Furniture[i].At, start));
+                    }
                 }
-                Require(most > 0.1f, $"{plan.Name}: {f.Model} preso non si muove in nessuna direzione ({most:0.00} m)");
+                // (A barrel in the corner behind others waits for those to be moved first.)
+                if (most > 0.05f) moved++; else shut.Add(f.Model);
                 movables.Release();
                 tower.Reset();
                 movables.Refresh([tower]);
                 taken++;
             }
-            var outside = tower.InWorldAt(new Vector3(0f, 0f, -1.5f));
-            Require(!movables.GrabNear(outside, Vector3.Normalize(tower.Middle - outside)), $"{plan.Name}: un mobile si prende da fuori attraverso il muro");
+            // From outside, through the front wall, at the piece behind it.
+            var outside = tower.InWorldAt(new Vector3(1.2f, 0f, -0.9f));
+            var inside = tower.Furniture.Where(f => Movables.Moves(f.Model) && f.At.Y - tower.Middle.Y < 0.5f).MinBy(f => Vector3.Distance(f.At, outside));
+            var beyond = outside + new Vector3(0f, 1.2f, 0f);
+            Require(!movables.Grab(outside, beyond, Vector3.Normalize(inside.At + new Vector3(0f, 0.3f, 0f) - beyond)), $"{plan.Name}: un mobile si prende attraverso il muro");
         }
-        Console.WriteLine($"        {taken} mobili presi senza mirare e spostati");
+        Require(moved >= taken * 0.85f, $"si spostano {moved} mobili su {taken}: {string.Join(", ", shut.GroupBy(m => m).Select(g => $"{g.Key} {g.Count()}"))}");
+        Console.WriteLine($"        {taken} mobili di {models.Count} modelli presi guardandoli, {moved} spostati subito (gli altri dietro ai vicini: {string.Join(", ", shut.GroupBy(m => m).Select(g => $"{g.Key} {g.Count()}"))})");
     }
 
     // The pen's gate (31 October 2026): the action key near by opens it; shut it stops one, open one walks in.

@@ -4,7 +4,7 @@ namespace Alone.World;
 
 /// <summary>
 /// The furniture that moves (31 October 2026: "fosse possibile spostarle spingendole o tenendo il tasto E e muovendo il
-/// mouse. Questo sia per i tavoli che per le sedie"): tables, chairs and stools of the buildings near by. Walked into they
+/// mouse. Questo sia per i tavoli che per le sedie"): the furniture standing on the floors of the buildings near by. Walked into they
 /// slide before the body (<see cref="Push"/>); held with the action key the body stands still and the mouse moves them
 /// (<see cref="Grab"/>, <see cref="Drag"/>, <see cref="Carry"/>). They stay upright, on their floor, in the room, and stop at whatever is solid;
 /// what stands on a table goes with it. Their boxes are <see cref="Structures.Loose"/>: this class keeps them there.
@@ -13,12 +13,13 @@ namespace Alone.World;
 public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector3 Min, Vector3 Max)> boxOf)
 {
     private const float PushSpeed = 1.3f, CarrySpeed = 5f, Touch = 0.05f, Lift = 0.04f, GrabSlack = 0.12f;
-    private const float NearGrab = 2.2f, BehindCost = 0.5f; // (how far from the body a piece is taken without aiming; what being behind counts for, in metres at the most twice)
     private const float PerPixel = 0.005f, Slack = 0.2f, BodyClear = 0.08f, InFront = 0.3f; // (metres a pixel of the mouse; how far the mouse may run ahead of a piece stopped; how far it keeps from the body; how far ahead of the feet its middle stays)
     private const float FloorBelow = 0.3f, FloorAbove = 0.6f; // (the feet this near the floor a piece stands on: only then it is pushed)
 
     /// <summary>Whether a model of the furniture can be moved.</summary>
-    public static bool Moves(string model) => model.StartsWith("chair") || model.StartsWith("table") || model.StartsWith("stool");
+    /// (Everything standing on a floor, 31 October 2026: "devo poter spostare tutto, anche le botti, sgabelli, sedie": all but what hangs on a wall and the small things, that ride on what they stand on.)
+    public static bool Moves(string model) =>
+        !(model.StartsWith("banner") || model.StartsWith("sword_shield") || model.StartsWith("candle") || model.StartsWith("bottle") || model.StartsWith("plate"));
 
     private sealed class Item
     {
@@ -81,7 +82,11 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
             float front = Vector2.Dot(Centre(t) - body.At, body.Ahead), after = Vector2.Dot(Centre(t) + step - body.At, body.Ahead);
             if (after < InFront && after < front) return false;
         }
-        return t.Building.InRoom(Centre(t) + step) && !solid.Overlaps(t.Min + by + new Vector3(0f, Lift, 0f), t.Max + by, skipLoose: k);
+        // (A piece set close to a wall may stand in its rough stones, or nearer than the room's edge: it may still go inward.)
+        var lift = new Vector3(0f, Lift, 0f);
+        bool inward = Vector2.Dot(step, Flat(t.Building.RoomBox.Min + t.Building.RoomBox.Max) / 2f - Centre(t)) > 0f;
+        if (!t.Building.InRoom(Centre(t) + step) && (t.Building.InRoom(Centre(t)) || !inward)) return false;
+        return !solid.Overlaps(t.Min + by + lift, t.Max + by, skipLoose: k) || inward && solid.Overlaps(t.Min + lift, t.Max, skipLoose: k);
     }
 
     // Goes by `step`, or along whichever of its two axes is free (sliding along a wall). Whether it moved.
@@ -126,7 +131,7 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
         }
     }
 
-    /// <summary>The action key pressed: the piece the view falls on, within reach of the body, is taken hold of. Whether one was.</summary>
+    /// <summary>The action key pressed: the piece under the cross, within reach of the body and with no wall or floor in between, is taken hold of. Whether one was.</summary>
     public bool Grab(Vector3 feet, Vector3 eye, Vector3 look)
     {
         Item? best = null;
@@ -134,34 +139,7 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
         foreach (var t in _items)
         {
             if (Vector2.Distance(Flat(feet), Centre(t)) > Building.Reach + 0.5f || MathF.Abs(t.Min.Y - feet.Y) > Building.LampRise) continue;
-            if (Along(eye, look, t.Min - new Vector3(GrabSlack), t.Max + new Vector3(GrabSlack)) is { } along && along < nearest) (best, nearest) = (t, along);
-        }
-        if (best is null) return false;
-        Take(best, feet);
-        return true;
-    }
-
-    /// <summary>
-    /// The action key pressed with nothing else at hand: the piece of the room nearest the body is taken hold of, without
-    /// aiming at it, those on the side one looks at first (31 October 2026: "a causa dell'ambiente stretto continuo a non
-    /// riuscire a toccare le sedie o gli oggetti che sono sotto un certo valore"). Whether one was.
-    /// </summary>
-    public bool GrabNear(Vector3 feet, Vector3 look)
-    {
-        var body = Flat(feet);
-        var view = Flat(look);
-        view = view == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(view);
-        Item? best = null;
-        float least = float.MaxValue;
-        foreach (var t in _items)
-        {
-            // (On this floor, from inside the room: not through a wall or a ceiling.)
-            if (MathF.Abs(t.Min.Y - feet.Y) > FloorAbove || !t.Building.InRoom(body, 0f)) continue;
-            float away = Vector2.Distance(Vector2.Clamp(body, Flat(t.Min), Flat(t.Max)), body);
-            if (away > NearGrab) continue;
-            var off = Centre(t) - body;
-            float behind = off.LengthSquared() > 1e-4f ? 1f - Vector2.Dot(view, Vector2.Normalize(off)) : 0f, score = away + BehindCost * behind;
-            if (score < least) (best, least) = (t, score);
+            if (Along(eye, look, t.Min - new Vector3(GrabSlack), t.Max + new Vector3(GrabSlack)) is { } along && along < nearest && solid.Hit(eye, eye + look * along) is null) (best, nearest) = (t, along);
         }
         if (best is null) return false;
         Take(best, feet);

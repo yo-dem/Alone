@@ -203,7 +203,7 @@ public abstract class Building
         Enumerable.Range(0, _furniture.Count).Where(i => _furniture[i].At != _furnitureHomes[i]).Select(i => (i, _furniture[i].At));
     /// <summary>Whether a point (world x, z) is well inside the room's walls, on any floor: how far a piece of furniture may go.</summary>
     public bool InRoom(Vector2 at) => InRoom(at, 0.3f);
-    /// <summary>The same, <paramref name="margin"/> in from its sides.</summary>
+    /// <summary>The same, <paramref name="margin"/> in from its sides (0: anywhere inside its walls).</summary>
     public bool InRoom(Vector2 at, float margin)
     {
         var p = Local(new Vector3(at.X, 0f, at.Y));

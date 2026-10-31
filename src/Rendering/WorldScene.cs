@@ -321,7 +321,6 @@ public sealed partial class WorldScene : IDisposable
             Architecture.Add(b.Pieces);
             Architecture.Add(b.Doors.Select(d => d.Stop));
             Architecture.AddGuards(b.Guards);
-            Architecture.AddGuards(FurnitureBlocks(b).Where(p => !p.Prop));
             CameraWalls.Add(b.Pieces.Where(p => !p.Prop));
             CameraWalls.Add(b.Doors.Where(d => !d.Wide && !d.Prop).Select(d => d.Stop));
         }
@@ -432,11 +431,10 @@ public sealed partial class WorldScene : IDisposable
     {
         foreach (var f in building.Furniture)
         {
-            if (f.Model.StartsWith("banner") || f.Model.StartsWith("sword_shield") || f.Model.StartsWith("candle") || f.Model.StartsWith("bottle") || f.Model.StartsWith("plate")) continue;
+            if (!Movables.Moves(f.Model)) continue;
             var (min, max) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
             var inset = new Vector3(0.06f, 0f, 0.06f);
-            // (Prop: what moves, kept apart from the rest in Movables.)
-            yield return new Piece(PieceKind.Box, min + inset, max - inset, 0f, 0f, 1, default, default, true, Prop: Movables.Moves(f.Model));
+            yield return new Piece(PieceKind.Box, min + inset, max - inset, 0f, 0f, 1, default, default, true);
         }
     }
 

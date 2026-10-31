@@ -11,7 +11,7 @@ namespace Alone;
 
 public sealed partial class Game
 {
-    /// <summary>The action key (E): a table or chair looked at near by is taken hold of while the key is down, else the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts, else the table or chair nearest the body is taken hold of.</summary>
+    /// <summary>The action key (E): the piece of furniture under the cross, near by, is taken hold of while the key is down, else the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts.</summary>
     private void Act()
     {
         if (_vitals.Dead || Dying || !_mouseCaptured) return;
@@ -20,8 +20,7 @@ public sealed partial class Game
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
             if (b.AimedStore(_player.Position, hands.Eye, hands.Look) is { } store) { OpenStore(b, store); return; }
-        if (_scene.Buildings.Any(b => b.Toggle(_player.Position, hands.Eye, hands.Look))) return;
-        _scene.Movables.GrabNear(_player.Position, hands.Look); // (nothing aimed at: the piece near by, no aiming in a narrow room)
+        _scene.Buildings.Any(b => b.Toggle(_player.Position, hands.Eye, hands.Look));
     }
 
     private void OnKeyDown(IKeyboard keyboard, Key key, int scancode)
@@ -132,7 +131,7 @@ public sealed partial class Game
             {
                 float before = _player.Pitch;
                 _player.Look(delta.X * MouseSensitivity, -delta.Y * MouseSensitivity);
-                if (ThroughEyes && _player.Pitch < LowestEyesPitch) _player.Pitch = MathF.Max(_player.Pitch, MathF.Min(before, LowestEyesPitch));
+                if (ThroughEyes && !_underRoof && _player.Pitch < LowestEyesPitch) _player.Pitch = MathF.Max(_player.Pitch, MathF.Min(before, LowestEyesPitch));
             }
         }
         _lastMouse = position;
