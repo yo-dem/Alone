@@ -29,7 +29,7 @@ static partial class Checks
             architecture.AddGuards(tower.Guards);
             var ground = new Ground(terrain, new Blocks(terrain), architecture);
             string name = $"{plan.Name} {plan.Seed}";
-            Require(tower.Doors.Count(d => !d.Prop) == 1 + plan.Floors && tower.Lamps.Count == 1 + plan.Floors, $"{name}: non una porta e una lanterna per piano");
+            Require(tower.Doors.Count(d => !d.Prop) == 1 + plan.Floors + (tower.Pen is null ? 0 : 1) && tower.Lamps.Count == 1 + plan.Floors, $"{name}: non una porta e una lanterna per piano");
             var path = tower.StairPath;
             var climber = path[0] with { Y = ground.Height(path[0].X, path[0].Z, path[0].Y + 0.5f) };
             foreach (var goal in path.Skip(1))
@@ -106,6 +106,7 @@ static partial class Checks
         terrain.SetSites([tower.Site]);
         var architecture = new Structures();
         architecture.Add(tower.Pieces);
+        architecture.Add(tower.Doors.Select(d => d.Stop)); // (the gate, shut)
         var ground = new Ground(terrain, new Blocks(terrain), architecture);
         var pen = tower.Pen!.Value;
         var middle = (pen.Min + pen.Max) / 2f;

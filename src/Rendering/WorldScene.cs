@@ -112,6 +112,8 @@ public sealed partial class WorldScene : IDisposable
     public Cottage? Cottage { get; private set; }
     /// <summary>All the buildings, the tower first.</summary>
     public IReadOnlyList<Building> Buildings { get; private set; } = [];
+    /// <summary>The tables, chairs and stools of the buildings about, that can be moved.</summary>
+    public Movables Movables { get; private set; } = null!;
     // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
     // camera's distance from it: near under BuildingNear metres, far past BuildingFar (between, as it was).
     // (Each door its own meshes, near and far, turned on its hinges.)
@@ -252,14 +254,19 @@ public sealed partial class WorldScene : IDisposable
         bool open = Environment.GetEnvironmentVariable("ALONE_DOOR") == "open";
         foreach (var b in Buildings) { b.Reset(); if (open) b.OpenAtOnce(); }
         foreach (var d in _drawn) d.PlaceDoor();
+        Movables = new Movables(Architecture, f => PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength))
+        {
+            Moved = (b, i) => _drawn.Find(d => d.Building == b)?.Furniture?.Place(i, b.Furniture[i]),
+        };
         BuildArchitecture();
+        FurnitureRestored();
         Ground = new Ground(TerrainField, Blocks, Architecture);
         CameraGround = new Ground(TerrainField, Blocks, CameraWalls);
         Creatures = new Creatures(TerrainField);
         Chickens = new Chickens(TerrainField, Ground);
-        Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn, Pens = PensNear };
-        Rabbits = new Pigs(TerrainField, Ground, Seed, World.Pigs.Rabbit) { TrunkIn = TreeField.TrunkIn };
-        Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn };
+        Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn, Pens = PensNear, KeptOut = p => Built(p.X, p.Y) };
+        Rabbits = new Pigs(TerrainField, Ground, Seed, World.Pigs.Rabbit) { TrunkIn = TreeField.TrunkIn, KeptOut = p => Built(p.X, p.Y) };
+        Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn, KeptOut = p => Built(p.X, p.Y) };
         Shootable = [Pigs, Rabbits];
         Walkers = new Walkers(Ground, Blocks);
         // Prints are kept where snow may lie: the snowy lands, fallen snow, the peaks (from a little
@@ -277,7 +284,7 @@ public sealed partial class WorldScene : IDisposable
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
         TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || _fixed.Any(b => b.Crowds(x, z)) || Towers?.At(x, z) is { } t && t.Crowds(x, z);
-        Creatures.Indoors = Blocks.Indoors;
+        Creatures.Indoors = p => Blocks.Indoors(p) || Built(p.X, p.Z); // (no butterfly in a tower or over its stairs)
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
             : Interaction.GrassAt(TerrainField, Blocks, new Vector3(x, TerrainField.Height(x, z), z));
@@ -295,6 +302,13 @@ public sealed partial class WorldScene : IDisposable
             if (t.Pen is { } pen && Vector2.Distance((pen.Min + pen.Max) / 2f, at) < reach) yield return pen;
     }
 
+    // Whether a building among those about stands on (x, z), with its stairs, pen and barn.
+    private bool Built(float x, float z)
+    {
+        foreach (var b in Buildings) if (b.Covers(x, z)) return true;
+        return false;
+    }
+
     private bool Covered(float x, float z) => Antiquities.Covers(x, z) || _fixed.Any(b => b.Covers(x, z)) || Towers?.At(x, z) is { } t && t.Covers(x, z);
 
     // What one walks into and stands on: the buildings, their doors (shut in the doorway, or wide open in the room).
@@ -307,10 +321,20 @@ public sealed partial class WorldScene : IDisposable
             Architecture.Add(b.Pieces);
             Architecture.Add(b.Doors.Select(d => d.Stop));
             Architecture.AddGuards(b.Guards);
-            Architecture.AddGuards(FurnitureBlocks(b));
+            Architecture.AddGuards(FurnitureBlocks(b).Where(p => !p.Prop));
             CameraWalls.Add(b.Pieces.Where(p => !p.Prop));
             CameraWalls.Add(b.Doors.Where(d => !d.Wide && !d.Prop).Select(d => d.Stop));
         }
+        Movables.Refresh(Buildings); // (and what moves: not in the grid)
+    }
+
+    /// <summary>The furniture drawn and made solid where it now stands (back in its place, or as the save has it).</summary>
+    public void FurnitureRestored()
+    {
+        Movables.Refresh(Buildings);
+        foreach (var d in _drawn)
+            if (d.Furniture is { } furniture)
+                for (int i = 0; i < d.Building.Furniture.Count; i++) furniture.Place(i, d.Building.Furniture[i]);
     }
 
     /// <summary>The buildings' doors swing (the action key sets them going: <see cref="Building.Toggle"/>); the towers of the world about <paramref name="focus"/> come and go.</summary>
@@ -411,7 +435,8 @@ public sealed partial class WorldScene : IDisposable
             if (f.Model.StartsWith("banner") || f.Model.StartsWith("sword_shield") || f.Model.StartsWith("candle") || f.Model.StartsWith("bottle") || f.Model.StartsWith("plate")) continue;
             var (min, max) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
             var inset = new Vector3(0.06f, 0f, 0.06f);
-            yield return new Piece(PieceKind.Box, min + inset, max - inset, 0f, 0f, 1, default, default, true);
+            // (Prop: what moves, kept apart from the rest in Movables.)
+            yield return new Piece(PieceKind.Box, min + inset, max - inset, 0f, 0f, 1, default, default, true, Prop: Movables.Moves(f.Model));
         }
     }
 

@@ -161,6 +161,9 @@ public sealed class Pigs
 
     /// <summary>Whether a trunk stands in the rectangle min..max (xz): pigs walk round them.</summary>
     public Func<Vector2, Vector2, bool>? TrunkIn { get; set; }
+    /// <summary>Where nothing of the herds goes (31 October 2026: "gli animali non avessero la possibilità di salire le scale o di entrare negli ambienti della torre"): what the buildings stand on. A pen's herd is at home there.</summary>
+    public Func<Vector2, bool>? KeptOut { get; set; }
+    private bool _penned; // (the herd being moved lives in a pen)
 
     /// <summary>The pigs about, this frame.</summary>
     public IReadOnlyList<Pig> All => _shown;
@@ -414,6 +417,7 @@ public sealed class Pigs
         var pigs = new List<Pig>(count);
         var minds = new List<Mind>(count);
         float homeY = pen is null ? _terrain.Height(home.X, home.Y) : GroundAt(home, _terrain.Height(home.X, home.Y) + 0.5f);
+        _penned = pen is not null;
         for (int k = 0; k < count; k++)
         {
             float a = random.NextSingle() * MathF.Tau, r = 0.8f + 2.2f * MathF.Sqrt(random.NextSingle());
@@ -437,6 +441,7 @@ public sealed class Pigs
 
     private void UpdatePig(Herd herd, int index, Vector2 player, float dt)
     {
+        _penned = herd.Pen is not null;
         ref var p = ref herd.Pigs[index];
         ref var m = ref herd.Minds[index];
         var random = herd.Random;
@@ -619,6 +624,7 @@ public sealed class Pigs
     // Two pigs of a herd standing in one another ease apart.
     private void KeepApart(Herd herd, float dt)
     {
+        _penned = herd.Pen is not null;
         for (int i = 0; i < herd.Pigs.Length; i++)
         for (int j = i + 1; j < herd.Pigs.Length; j++)
         {
@@ -646,7 +652,7 @@ public sealed class Pigs
 
     // Dry ground clear of trunks, at height y.
     private bool Standable(Vector2 p, float y) =>
-        y > TerrainField.WaterLevel + 0.25f && TrunkIn?.Invoke(p - new Vector2(0.2f), p + new Vector2(0.2f)) != true;
+        y > TerrainField.WaterLevel + 0.25f && TrunkIn?.Invoke(p - new Vector2(0.2f), p + new Vector2(0.2f)) != true && (_penned || KeptOut?.Invoke(p) != true);
 
     // Where a herd may live and its centre wander: dry, gentle ground out of the snow and the
     // desert, with no spire, nothing built and no trunk on it.
@@ -659,6 +665,7 @@ public sealed class Pigs
             && GroundMaterials.Desert(p.X, p.Y, h) < _kind.Desert
             && _terrain.Normal(p.X, p.Y).Y > 0.9f
             && GroundAt(p, h) - h < 0.05f
+            && KeptOut?.Invoke(p) != true
             && TrunkIn?.Invoke(p - new Vector2(0.5f), p + new Vector2(0.5f)) != true;
     }
 

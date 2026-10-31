@@ -170,7 +170,9 @@ public sealed class Structures
     private readonly List<Box> _scratch = new();
 
     public int Count => _boxes.Count;
-    public void Clear() { _boxes.Clear(); _grid.Clear(); _scratch.Clear(); _unhit.Clear(); }
+    public void Clear() { _boxes.Clear(); _grid.Clear(); _scratch.Clear(); _unhit.Clear(); Loose.Clear(); }
+    /// <summary>Boxes that move (the furniture that can be pushed, <see cref="Movables"/>): out of the grid, few, stopping bodies only.</summary>
+    public List<Box> Loose { get; } = new();
     private readonly HashSet<int> _unhit = new(); // (guards: they stop bodies, not arrows: Hit passes through them)
 
     /// <summary>Adds what a building is made of.</summary>
@@ -209,7 +211,10 @@ public sealed class Structures
     public bool GroundBelow(float x, float z, float y, out float top, float radius = 0.2f)
     {
         top = float.MinValue;
-        if (_boxes.Count == 0) return false;
+        foreach (var box in Loose)
+            if (box.Min.Y <= y && box.Min.X <= x + radius && box.Max.X > x - radius && box.Min.Z <= z + radius && box.Max.Z > z - radius)
+                top = MathF.Max(top, box.Max.Y);
+        if (_boxes.Count == 0) return top > float.MinValue;
         for (int cz = At(z - radius); cz <= At(z + radius); cz++)
         for (int cx = At(x - radius); cx <= At(x + radius); cx++)
         {
@@ -227,6 +232,8 @@ public sealed class Structures
     /// <summary>Whether a point is inside the architecture.</summary>
     public bool Inside(Vector3 p)
     {
+        foreach (var box in Loose)
+            if (p.X >= box.Min.X && p.X < box.Max.X && p.Y >= box.Min.Y && p.Y < box.Max.Y && p.Z >= box.Min.Z && p.Z < box.Max.Z) return true;
         if (!_grid.TryGetValue((At(p.X), At(p.Z)), out var list)) return false;
         foreach (int i in list)
         {
@@ -269,9 +276,14 @@ public sealed class Structures
 
     private static float Axis(Vector3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
 
-    /// <summary>Whether an axis-aligned body overlaps the architecture; touching faces are allowed.</summary>
-    public bool Overlaps(Vector3 min, Vector3 max)
+    /// <summary>Whether an axis-aligned body overlaps the architecture; touching faces are allowed. (<paramref name="skipLoose"/>: one of the <see cref="Loose"/> not counted, the piece asking.)</summary>
+    public bool Overlaps(Vector3 min, Vector3 max, int skipLoose = -1)
     {
+        for (int k = 0; k < Loose.Count; k++)
+        {
+            var box = Loose[k];
+            if (k != skipLoose && max.X > box.Min.X && min.X < box.Max.X && max.Y > box.Min.Y && min.Y < box.Max.Y && max.Z > box.Min.Z && min.Z < box.Max.Z) return true;
+        }
         if (_boxes.Count == 0) return false;
         for (int cz = At(min.Z); cz <= At(max.Z); cz++)
         for (int cx = At(min.X); cx <= At(max.X); cx++)
@@ -293,43 +305,45 @@ public sealed class Structures
     /// </summary>
     public void ResolveCollision(ref Vector3 feet, ref Vector3 velocity, float radius, float height, float climb)
     {
+        foreach (var box in Loose) Against(box, ref feet, ref velocity, radius, height, climb);
         if (_boxes.Count == 0) return;
         for (int cz = At(feet.Z - radius); cz <= At(feet.Z + radius); cz++)
         for (int cx = At(feet.X - radius); cx <= At(feet.X + radius); cx++)
         {
             if (!_grid.TryGetValue((cx, cz), out var list)) continue;
-            foreach (int i in list)
-            {
-                var box = _boxes[i];
-                float bottom = box.Min.Y, top = box.Max.Y;
-                if (top <= feet.Y + climb || bottom >= feet.Y + height) continue;
-                float nx = Math.Clamp(feet.X, box.Min.X, box.Max.X), nz = Math.Clamp(feet.Z, box.Min.Z, box.Max.Z);
-                float ox = feet.X - nx, oz = feet.Z - nz, d2 = ox * ox + oz * oz;
-                if (d2 >= radius * radius) continue;
-                if (velocity.Y > 0 && bottom > feet.Y + height - 0.45f)
-                {
-                    // Head against it while rising: stop under it.
-                    feet.Y = bottom - height;
-                    velocity.Y = 0;
-                    continue;
-                }
-                if (d2 > 1e-8f)
-                {
-                    float d = MathF.Sqrt(d2);
-                    feet.X = nx + ox / d * radius;
-                    feet.Z = nz + oz / d * radius;
-                }
-                else
-                {
-                    // Inside the box: out the nearest side.
-                    float left = feet.X - box.Min.X, right = box.Max.X - feet.X, back = feet.Z - box.Min.Z, front = box.Max.Z - feet.Z;
-                    float least = MathF.Min(MathF.Min(left, right), MathF.Min(back, front));
-                    if (least == left) feet.X = box.Min.X - radius;
-                    else if (least == right) feet.X = box.Max.X + radius;
-                    else if (least == back) feet.Z = box.Min.Z - radius;
-                    else feet.Z = box.Max.Z + radius;
-                }
-            }
+            foreach (int i in list) Against(_boxes[i], ref feet, ref velocity, radius, height, climb);
+        }
+    }
+
+    private static void Against(in Box box, ref Vector3 feet, ref Vector3 velocity, float radius, float height, float climb)
+    {
+        float bottom = box.Min.Y, top = box.Max.Y;
+        if (top <= feet.Y + climb || bottom >= feet.Y + height) return;
+        float nx = Math.Clamp(feet.X, box.Min.X, box.Max.X), nz = Math.Clamp(feet.Z, box.Min.Z, box.Max.Z);
+        float ox = feet.X - nx, oz = feet.Z - nz, d2 = ox * ox + oz * oz;
+        if (d2 >= radius * radius) return;
+        if (velocity.Y > 0 && bottom > feet.Y + height - 0.45f)
+        {
+            // Head against it while rising: stop under it.
+            feet.Y = bottom - height;
+            velocity.Y = 0;
+            return;
+        }
+        if (d2 > 1e-8f)
+        {
+            float d = MathF.Sqrt(d2);
+            feet.X = nx + ox / d * radius;
+            feet.Z = nz + oz / d * radius;
+        }
+        else
+        {
+            // Inside the box: out the nearest side.
+            float left = feet.X - box.Min.X, right = box.Max.X - feet.X, back = feet.Z - box.Min.Z, front = box.Max.Z - feet.Z;
+            float least = MathF.Min(MathF.Min(left, right), MathF.Min(back, front));
+            if (least == left) feet.X = box.Min.X - radius;
+            else if (least == right) feet.X = box.Max.X + radius;
+            else if (least == back) feet.Z = box.Min.Z - radius;
+            else feet.Z = box.Max.Z + radius;
         }
     }
 }

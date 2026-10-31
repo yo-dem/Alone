@@ -693,6 +693,28 @@ public sealed class Tower : Building
             return (new(MathF.Min(a.X, b.X), MathF.Min(a.Z, b.Z)), new(MathF.Max(a.X, b.X), MathF.Max(a.Z, b.Z)));
         }
     }
+    // The gate (31 October 2026: "i recinti coi maialini avessero un cancelletto che se voglio posso aprire col tasto E"): in
+    // the middle of the fence's outer side, swinging out; two rails and slats on them, an iron latch. The pigs stay in by
+    // themselves (Pigs, Pen), open or not.
+    private const float GateHalf = 0.55f;
+    private static float GateFrom => (PenNear + PenFar) / 2f - GateHalf;
+    private static float GateTo => (PenNear + PenFar) / 2f + GateHalf;
+    private void PenGate()
+    {
+        float x = -Half - PenOut, a = GateFrom + 0.08f, b = GateTo - 0.08f;
+        var leaf = new List<Piece>();
+        foreach (float y in (ReadOnlySpan<float>)[0.32f, 0.86f])
+            leaf.Add(Box(new(x - 0.04f, y, a), new(x + 0.04f, y + 0.11f, b), Timber with { Tint = 0.8f + 0.2f * Hash((int)(y * 10f), 1, 479) }, solid: false));
+        for (int k = 0; k < 5; k++)
+        {
+            float z = a + 0.06f + (b - a - 0.12f) * k / 4f, w = 0.04f + 0.02f * Hash(k, 2, 480);
+            leaf.Add(Box(new(x - 0.025f, 0.12f, z - w), new(x + 0.025f, 1.04f + 0.08f * Hash(k, 3, 481), z + w), Grain with { Tint = 0.72f + 0.25f * Hash(k, 4, 482) }, solid: false));
+        }
+        leaf.Add(Box(new(x - 0.055f, 0.74f, b - 0.14f), new(x + 0.055f, 0.8f, b + 0.03f), Iron, solid: false));
+        var block = Box(new(x - 0.07f, 0f, a), new(x + 0.07f, 1.12f, b), Grain);
+        AddDoor(leaf.Select(p => Shaded(Face(p, 1))).ToList(), Face(block, 1), FacePoint(new(x, 0f, GateFrom + 0.04f), 1),
+            FacePoint(new(x, 0.6f, (PenNear + PenFar) / 2f), 1), FacePoint(new(x - 2f, 0.6f, (PenNear + PenFar) / 2f), 1));
+    }
     private void PenBehind(List<Piece> into)
     {
         float H = Half;
@@ -734,7 +756,12 @@ public sealed class Tower : Building
                 pen.Add(Box(new Vector3(p.X, 0.02f, p.Y) + outward - half, new Vector3(p.X, top, p.Y) + outward + half, Grain with { Tint = 0.7f + 0.3f * Hash(seed, 4, 464) }, solid: false));
             }
         }
-        Fence(new(Lx, PenNear + 0.1f), new(Lx, PenFar - 0.1f), posts: false);
+        // (The outer side parted by the gate: its two posts, the gate itself a door of its own, PenGate.)
+        Fence(new(Lx, PenNear + 0.1f), new(Lx, GateFrom), posts: false);
+        Fence(new(Lx, GateTo), new(Lx, PenFar - 0.1f), posts: false);
+        foreach (float z in (ReadOnlySpan<float>)[GateFrom, GateTo])
+            pen.Add(Box(new(Lx - 0.07f, -0.2f, z - 0.07f), new(Lx + 0.07f, 1.28f, z + 0.07f), Grain with { Tint = 0.72f }));
+        _props.Add(PenGate);
         Fence(new(-H - 0.05f, PenNear), new(Lx + 0.1f, PenNear), posts: true);
         Fence(new(-H - 0.05f, PenFar), new(Lx + 0.1f, PenFar), posts: true);
         // The trough along the wall: a box of boards, dark inside.
@@ -1130,7 +1157,8 @@ public sealed class Tower : Building
     private void Put(string model, float x, float y, float z, float facing, float size, bool byLength = false) =>
         Furnish(model, FacePoint(new Vector3(x, y, z), _furnitureTurn), facing + _furnitureTurn * MathF.PI / 2f, size, byLength);
 
-    // The ground floor (the floor's boards at 0.1; tops of tables at TableTop over it): a table with two chairs and a stool
+    // The ground floor (the floor's boards at 0.1; tops of tables at TableTop over it): a table with two chairs, never more
+    // and both turned to it (31 October 2026: "i tavoli... al massimo 2 sedie"; the stool beside it went)
     // (along the left wall as on the first, along the right one under its window, or across by the back wall: the varied
     // towers', by the seed), a candle, a plate and a bottle on it; barrels in the front corner across from the table, a crate
     // in the one on the right, a chest by the back wall (or the right one), a banner on the front wall left of the door. A
@@ -1145,7 +1173,7 @@ public sealed class Tower : Building
         if (Plan.Collapsed)
         {
             Put("table_medium_broken", tx, f, tz, 0.3f, 0.68f);
-            Put("stool", tx + (layout == 1 ? -1.2f : 1.2f), f, tz - 0.4f, 0.6f, 0.5f * Unit);
+            Put("stool", tx + (layout == 1 ? -1.2f : 1.2f), f, tz, 0f, 0.5f * Unit);
             Put("barrel_small", -inX + 0.5f, f, near + 0.5f, 0.4f, 0.71f);
             Put("candle_melted", tx + (layout == 1 ? -0.9f : 0.9f), f, tz + 0.7f, 0f, 0.2f);
             return;
@@ -1154,14 +1182,13 @@ public sealed class Tower : Building
         if (layout == 2)
         {
             Put("chair", tx - 0.45f, f, tz - 1.05f, 0f, 1.23f * Unit);
-            Put("chair", tx + 0.45f, f, tz - 1.05f, 0.15f, 1.23f * Unit);
+            Put("chair", tx + 0.45f, f, tz - 1.05f, 0f, 1.23f * Unit);
         }
         else
         {
             Put("chair", tx, f, tz - 1.05f, 0f, 1.23f * Unit);
             Put("chair", tx, f, tz + 1.05f, MathF.PI, 1.23f * Unit);
         }
-        Put("stool", layout == 1 ? tx - 1.15f : tx + 1.15f, f, tz - 0.2f, 0.4f, 0.5f * Unit);
         Put("candle_lit", tx - 0.3f, f + TableTop, tz - 0.2f, 0f, 0.25f);
         Put("plate_food_B", tx + 0.25f, f + TableTop, tz + 0.25f, 0.5f, 0.3f, byLength: true);
         Put("bottle_A_brown", tx + 0.3f, f + TableTop, tz - 0.35f, 0f, 0.25f);

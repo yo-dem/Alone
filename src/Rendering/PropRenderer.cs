@@ -26,6 +26,8 @@ public sealed unsafe class PropRenderer : IDisposable
     private static readonly Dictionary<string, int> _layerOf = new();
     private uint _vao, _vbo, _texture;
     private int _count;
+    private const int Stride = 13;
+    private readonly List<(int Start, int Count)> _ranges = new(); // (each piece's floats among the vertices)
 
     public PropRenderer(GL gl) => _gl = gl;
 
@@ -72,6 +74,7 @@ public sealed unsafe class PropRenderer : IDisposable
         var model = Load(file);
         var place = Placing(model, feet, yaw, size, byLength);
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        _ranges.Add((_vertices.Count, model.Count * Stride));
         foreach (var (p, n, uvw) in model)
         {
             var at = Vector3.Transform(p, place);
@@ -80,6 +83,37 @@ public sealed unsafe class PropRenderer : IDisposable
             (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
         }
         return (min, max);
+    }
+
+    /// <summary>Piece number <paramref name="index"/> (in the order added: a building's furniture's) drawn where it now stands.</summary>
+    public void Place(int index, Building.Furnishing f)
+    {
+        var (start, count) = _ranges[index];
+        var model = Load(FileOf(f.Model));
+        var place = Placing(model, f.At, f.Yaw, f.Size, f.ByLength);
+        var data = new float[count];
+        for (int i = 0; i < model.Count; i++)
+        {
+            var at = Vector3.Transform(model[i].P, place);
+            var normal = Vector3.Normalize(Vector3.TransformNormal(model[i].N, place));
+            var uvw = model[i].Uvw;
+            int k = i * Stride;
+            (data[k], data[k + 1], data[k + 2], data[k + 3], data[k + 4], data[k + 5]) = (at.X, at.Y, at.Z, normal.X, normal.Y, normal.Z);
+            (data[k + 6], data[k + 7], data[k + 8], data[k + 9], data[k + 10], data[k + 11], data[k + 12]) = (1f, 1f, 1f, 0f, uvw.X, uvw.Y, uvw.Z);
+        }
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        fixed (float* p = data) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, (nint)(start * sizeof(float)), (nuint)(count * sizeof(float)), p);
+        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
+    }
+
+    /// <summary>Where the high part of a model stands, put so, in the world (the back of a chair: the checks).</summary>
+    public static Vector3 HighPart(string file, Vector3 feet, float yaw, float size)
+    {
+        var model = Load(file);
+        var place = Placing(model, feet, yaw, size, false);
+        float top = model.Max(v => v.P.Y), low = model.Min(v => v.P.Y), from = low + 0.7f * (top - low);
+        var high = model.Where(v => v.P.Y > from).Select(v => Vector3.Transform(v.P, place)).ToList();
+        return high.Aggregate(Vector3.Zero, (a, b) => a + b) / high.Count;
     }
 
     /// <summary>Everything added, onto the GPU.</summary>
@@ -91,7 +125,7 @@ public sealed unsafe class PropRenderer : IDisposable
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         var data = _vertices.ToArray();
         fixed (float* p = data) _gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Length * sizeof(float)), p, BufferUsageARB.StaticDraw);
-        const int stride = 13;
+        const int stride = Stride;
         foreach (var (location, size, offset) in (ReadOnlySpan<(uint, int, int)>)[(0u, 3, 0), (1u, 3, 3), (2u, 3, 6), (3u, 1, 9), (4u, 3, 10)])
         {
             _gl.VertexAttribPointer(location, size, VertexAttribPointerType.Float, false, stride * sizeof(float), (void*)(offset * sizeof(float)));

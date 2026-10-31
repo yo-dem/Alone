@@ -185,8 +185,29 @@ public abstract class Building
     public IReadOnlyList<Furnishing> Furniture => _furniture;
     private readonly List<Furnishing> _furniture = new();
     /// <summary>Puts a piece of furniture at <paramref name="at"/> in the building's frame, its front turned by <paramref name="facing"/> there.</summary>
-    protected void Furnish(string model, Vector3 at, float facing, float size, bool byLength = false) =>
-        _furniture.Add(new(model, Point(at), (Flipped ? facing : -facing) + Quarter * MathF.PI / 2f, size, byLength));
+    protected void Furnish(string model, Vector3 at, float facing, float size, bool byLength = false)
+    {
+        // (The pack's chair looks along its −x, not its +z: its back stands on the +x side. Turned as the others, every chair
+        // stood side on to its table, "sedie sparse a caso", 31 October 2026.)
+        float front = model == "chair" ? MathF.PI / 2f : 0f;
+        _furniture.Add(new(model, Point(at), (Flipped ? facing : -facing) + Quarter * MathF.PI / 2f + front, size, byLength));
+        _furnitureHomes.Add(Point(at));
+    }
+    private readonly List<Vector3> _furnitureHomes = new();
+    /// <summary>A piece of furniture moved by <paramref name="by"/> (<see cref="Movables"/>).</summary>
+    public void MoveFurniture(int index, Vector3 by) => _furniture[index] = _furniture[index] with { At = _furniture[index].At + by };
+    /// <summary>A piece of furniture put back where it was saved at.</summary>
+    public void PlaceFurniture(int index, Vector3 at) { if (index >= 0 && index < _furniture.Count) _furniture[index] = _furniture[index] with { At = at }; }
+    /// <summary>The pieces that are not where the building was made with them, and where they are.</summary>
+    public IEnumerable<(int Index, Vector3 At)> MovedFurniture() =>
+        Enumerable.Range(0, _furniture.Count).Where(i => _furniture[i].At != _furnitureHomes[i]).Select(i => (i, _furniture[i].At));
+    /// <summary>Whether a point (world x, z) is well inside the room's walls, on any floor: how far a piece of furniture may go.</summary>
+    public bool InRoom(Vector2 at)
+    {
+        var p = Local(new Vector3(at.X, 0f, at.Y));
+        return p.X > _room.Min.X + 0.3f && p.X < _room.Max.X - 0.3f && p.Z > _room.Min.Z + RoomFrontEdge && p.Z < _room.Max.Z - 0.3f;
+    }
+    private const float RoomFrontEdge = 0.8f; // (the room's box starts outside the door: a piece stops short of the doorway)
 
     /// <summary>
     /// What stops one without being seen, in the world: along a stair's handrail, as high as one jumps and more (29 October
@@ -241,11 +262,12 @@ public abstract class Building
         foreach (int d in store.DoorIndices) _doors[d].Set(open);
     }
 
-    /// <summary>The doors shut again and the lamps lit, as at a new game.</summary>
+    /// <summary>The doors shut again, the lamps lit and the furniture back in its place, as at a new game.</summary>
     public void Reset()
     {
         foreach (var d in _doors) d.Reset();
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
+        for (int i = 0; i < _furniture.Count; i++) _furniture[i] = _furniture[i] with { At = _furnitureHomes[i] };
     }
 
     /// <summary>The doors open at once (a test view: ALONE_DOOR=open).</summary>
@@ -419,6 +441,7 @@ public abstract class Building
     // WallTuftFrom off every piece at the foot, and none in front of the door.
     private const float WallTuftFrom = 0.3f, WallTuftReach = 0.95f, WallTuftShare = 0.62f, WallTuftHeight = 1f;
     private const float DoorKeep = 3.5f, DoorKeepHalf = 1.6f; // (no tuft this far out in front of the door, this far to either side)
+    private const float GateKeep = 2.4f;
 
     /// <summary>How tall a tuft grows at the walls' feet at (x, z), against the meadow's height; 0 none.</summary>
     public float WallTuft(float x, float z)
@@ -432,6 +455,7 @@ public abstract class Building
         var p = Local(new Vector3(x, 0f, z));
         if (p.X > _room.Min.X - 0.1f && p.X < _room.Max.X + 0.1f && p.Z > _room.Min.Z - 0.1f && p.Z < _room.Max.Z + 0.1f || Earth(p)) return 0f;
         if (p.Z < _doorLocal.Z && p.Z > _doorLocal.Z - DoorKeep && MathF.Abs(p.X - _doorLocal.X) < DoorKeepHalf) return 0f;
+        foreach (var d in _doors) if (!d.Prop && new Vector2(x - d.Middle.X, z - d.Middle.Z).LengthSquared() < GateKeep * GateKeep) return 0f; // (nor round a gate)
         return WallTuftHeight * (0.6f + 0.8f * Trail.Smooth(1f - WallTuftShare, 1f, patch));
     }
 
@@ -613,6 +637,8 @@ public abstract class Building
     // heights in each corner, through each other: the user saw the glitch, 26 October 2026.)
     // (Later the same day, "la simmetria degli angoli è totale e stona con... una rovina": each stone
     // its own length, standing out its own amount, a little askew; some gone, more of them higher up.)
+    // (31 October 2026: "le pietre in rilievo che stanno lì ai bordi della torre... leggermente più scure".)
+    private const float QuoinShade = 0.78f;
     protected static void Quoins(List<Piece> into, float half, float front, float from, float to, int seed)
     {
         float y = from;
@@ -629,7 +655,7 @@ public abstract class Building
             float x0 = half + outSide, x1 = half - along, z0 = front - outFront, z1 = front + deep;
             var middle = new Vector3((x0 + x1) / 2f, y + (h - 0.035f) / 2f, (z0 + z1) / 2f);
             var size = new Vector3((x0 - x1) / 2f, (h - 0.035f) / 2f, (z1 - z0) / 2f);
-            into.Add(Lean(middle, size, 0.07f * (Rand(6) - 0.5f), Rock(k, seed * 7 + 1), 0.07f * (Rand(7) - 0.5f)));
+            into.Add(Lean(middle, size, 0.07f * (Rand(6) - 0.5f), Rock(k, seed * 7 + 1, QuoinShade), 0.07f * (Rand(7) - 0.5f)));
             float back = x0 - 0.035f, end = x1 - 0.035f;
             into.Add(Box(new(end, y - 0.005f, z0 + 0.035f), new(back, y + h, z1 + 0.035f), Mortar, solid: false));
             y += h;

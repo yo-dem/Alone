@@ -11,11 +11,12 @@ namespace Alone;
 
 public sealed partial class Game
 {
-    /// <summary>The action key (E): the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door looked at near by opens or shuts.</summary>
+    /// <summary>The action key (E): a table or chair looked at near by is taken hold of while the key is down, else the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts.</summary>
     private void Act()
     {
         if (_vitals.Dead || Dying || !_mouseCaptured) return;
         var hands = HandsNow(playing: true);
+        if (_scene.Movables.Grab(_player.Position, hands.Eye, hands.Look)) return;
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
             if (b.AimedStore(_player.Position, hands.Eye, hands.Look) is { } store) { OpenStore(b, store); return; }

@@ -57,6 +57,10 @@ var checks = new List<(string Name, Action Run)>
     ("torre: vicino alla partenza dal seme, sul terreno spianato, la porta verso la partenza; il tasto azione la apre solo vicino e puntandola, chiusa ferma, aperta si entra (la porta aperta non si attraversa) e si sta sulle assi; la lanterna sulla mensola si accende e spegne col tasto azione", Checks.TowerNearTheStart),
     ("scala della torre: dal piede, pianerottolo dopo pianerottolo senza battere la testa, fino in cima dal varco nel parapetto (sotto un tetto, all'ultimo piano); una porta e una lanterna per piano; scale e piani diversi fra le torri", Checks.TowerStairs),
     ("recinto della torre: terra nuda, la staccionata ferma, due o tre maialini di cui uno piccolo che non ne escono", Checks.TowerPen),
+    ("recinto: il cancelletto si apre col tasto azione, chiuso ferma, aperto si entra", Checks.PenGateOpens),
+    ("tavoli: al massimo due sedie, tutte rivolte al tavolo", Checks.ChairsFaceTheirTable),
+    ("mobili: tavoli e sedie si spingono e si prendono col tasto azione, restano nella stanza, ciò che sta sul tavolo li segue, si salvano", Checks.FurnitureMoves),
+    ("animali e farfalle fuori da torri, scale, recinti e fienili", Checks.AnimalsKeepOutOfBuildings),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
     ("casetta: accanto alla torre e lontana dalla casa, alla stessa quota, la porta verso la torre; chiusa ferma, aperta si entra", Checks.CottageByTheTower),
 };

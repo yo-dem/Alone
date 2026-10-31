@@ -220,7 +220,7 @@ static partial class Checks
             Require(new Vector2(landing.X - climber.X, landing.Z - climber.Z).Length() < 0.1f, $"seme {seed}: sulla scala ci si ferma a {climber.Y - tower.Middle.Y:0.00} m");
             Near(climber.Y, tower.Middle.Y + tower.FloorTop, 0.05f, $"seme {seed}: la scala non porta al pianerottolo");
             // The door up there (28 October 2026): shut, it stops one; the action key from the landing opens it.
-            Require(tower.Doors.Count(d => !d.Prop) == 1 + plan.Floors, $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di una per piano");
+            Require(tower.Doors.Count(d => !d.Prop) == 1 + plan.Floors + (tower.Pen is null ? 0 : 1), $"seme {seed}: {tower.Doors.Count(d => !d.Prop)} porte invece di una per piano");
             var upstairs = Frame(-1f, tower.UpDoorZ);
             Climb(upstairs);
             Require(!tower.Indoors(climber), $"seme {seed}: la porta di sopra chiusa non ferma");
@@ -263,7 +263,7 @@ static partial class Checks
             }
             // The wardrobe upstairs is a store: the action key looking at it from near by opens its two doors, swinging
             // out into the room; things put in it stay there with the bag shut (28 October 2026).
-            Require(tower.Stores.Count == 1 && tower.Doors.Count == 3 + plan.Floors, $"seme {seed}: l'armadio non ha ante o posti ({tower.Stores.Count} posti, {tower.Doors.Count} porte)");
+            Require(tower.Stores.Count == 1 && tower.Doors.Count == 3 + plan.Floors + (tower.Pen is null ? 0 : 1), $"seme {seed}: l'armadio non ha ante o posti ({tower.Stores.Count} posti, {tower.Doors.Count} porte)");
             {
                 var store = tower.Stores[0];
                 var facing = store.Middle with { Y = tower.Middle.Y + tower.FloorTop } + Vector3.Normalize(tower.Middle - store.Middle with { Y = tower.Middle.Y }) * 1.3f;

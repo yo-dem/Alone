@@ -172,6 +172,14 @@ public sealed partial class Game
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+        // The furniture: held with the action key it follows the view, walked into it slides ahead.
+        if (_scene.Movables.Holding)
+        {
+            if (playing && !_bagOpen && _keyboard.IsKeyPressed(Key.E)) _scene.Movables.Carry(_player.Position, HandsNow(playing).Look, dt);
+            else _scene.Movables.Release();
+        }
+        if (playing && _player.OnGround) _scene.Movables.Push(_player.Position, _player.MoveDirection, Player.BodyRadius, dt);
+        if (_scene.Movables.TakeChanged()) _dirty = true;
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
         // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
