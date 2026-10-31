@@ -1166,6 +1166,8 @@ public sealed class Tower : Building
     // in the one on the right, a chest by the back wall (or the right one), a banner on the front wall left of the door. A
     // ruin's: a broken table, a stool, a barrel, a burnt-down candle.
     private const float TableTop = 1f * Unit, TightRoom = 2.4f;
+    private const float HungOff = 0.14f; // (what hangs: its middle off the wall, past its own thickness and the bulges)
+    private const float BannerWide = 0.5f; // (a banner's width to its height)
     private void Furnish(List<Piece> into)
     {
         float inX = Half - Wall, near = Wall, far = Depth - Wall, mid = Depth / 2f, f = 0.1f, s = Half / 3.4f;
@@ -1205,7 +1207,9 @@ public sealed class Tower : Building
         if (layout != 1 && !narrow) Put("keg", inX - 0.5f, f, mid + 0.5f, -MathF.PI / 2f, 1.0f); // (under the right window, the wall free of the table)
         if (layout == 2) Put("trunk_medium_A", inX - 0.4f, f, far - 0.7f, -MathF.PI / 2f, 0.73f * Unit);
         else Put("trunk_medium_A", bx * 1.1f * s, f, far - 0.36f, MathF.PI, 0.73f * Unit); // (across the room from the table: behind its chair it left a hole)
-        Put(R(5) < 0.5f ? "banner_red" : "banner_green", -1.7f * s, f + 1.1f, near + 0.09f, 0f, 1.7f);
+        // (The banner in the middle of the wall between the doorway and the corner's stones, as wide as that leaves.)
+        float bannerFrom = DoorHalf + 0.25f, bannerTo = inX - 0.4f;
+        Put(R(5) < 0.5f ? "banner_red" : "banner_green", -(bannerFrom + bannerTo) / 2f, f + 1.1f, near + HungOff, 0f, MathF.Min(1.7f, (bannerTo - bannerFrom) / BannerWide));
     }
 
     // The room above the ground floor (its door in the left wall: the first landing's), the bedroom: in its frame (x across
@@ -1316,8 +1320,8 @@ public sealed class Tower : Building
         float upIn = UpIn, mid = Depth / 2f;
         foreach (float dz in (ReadOnlySpan<float>)[-0.85f, 0.85f]) // (on the back: left of the shelf)
         {
-            if (window == 3) Put("sword_shield", dz < 0f ? -1.4f : 0f, f + 0.65f, UpBack - 0.1f, MathF.PI, 1.67f * Unit * 0.85f);
-            else Put("sword_shield", upIn - 0.1f, f + 0.65f, mid + dz, -MathF.PI / 2f, 1.67f * Unit * 0.85f);
+            if (window == 3) Put("sword_shield", dz < 0f ? -1.4f : 0f, f + 0.65f, UpBack - HungOff, MathF.PI, 1.67f * Unit * 0.85f);
+            else Put("sword_shield", upIn - HungOff, f + 0.65f, mid + dz, -MathF.PI / 2f, 1.67f * Unit * 0.85f);
         }
         float near = doorZ > mid ? UpFront + 0.75f : UpBack - 0.75f, other = doorZ > mid ? UpBack - 0.5f : UpFront + 0.5f;
         float corner = doorZ > mid ? UpFront + 0.45f : UpBack - 0.45f;
@@ -1327,9 +1331,9 @@ public sealed class Tower : Building
         Put("keg", upIn - 0.5f, f, other, 0f, 1.0f);
         Put("barrel_small", upIn - 0.45f, f, corner, 0.5f, 0.71f);
         // A banner: on the right wall when the swords are on the back, else on the back wall left of the shelf, on the front when the window is behind.
-        if (window == 3) Put("banner_shield_red", upIn - 0.09f, f + 1.0f, mid - 1.6f, -MathF.PI / 2f, 1.7f);
-        else if (window != 2) Put("banner_red", -0.9f, f + 1.0f, UpBack - 0.09f, MathF.PI, 1.7f);
-        else Put("banner_red", 1.0f, f + 1.0f, UpFront + 0.09f, 0f, 1.7f);
+        if (window == 3) Put("banner_shield_red", upIn - HungOff, f + 1.0f, mid - 1.6f, -MathF.PI / 2f, 1.7f);
+        else if (window != 2) Put("banner_red", -0.9f, f + 1.0f, UpBack - HungOff, MathF.PI, 1.7f);
+        else Put("banner_red", 1.0f, f + 1.0f, UpFront + HungOff, 0f, 1.7f);
     }
 
 

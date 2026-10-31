@@ -291,9 +291,9 @@ public sealed partial class Game
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
         bool bow = playing && _carried.Held == Weapon.Bow && _hands.EatProgress is null && !_player.Swimming;
-        _strikeReaches = bow || _aimedBlock is not null || _hands.AimedTree(HandsNow(playing)) is not null;
-        // (With the bow, where the arrow would go.)
-        _strikeMark = bow ? _bowAim : playing && Interaction.Breaks(_carried.Held) && _hands.EatProgress is null && !_player.Swimming ? _hands.SightPoint(HandsNow(playing)) : null;
+        // (With the bow, where the arrow would go. The cross is always there, whole, whatever is in the hand: "si è persa la
+        // crocetta/mirino che mi piaceva tanto", 31 October 2026, when through the eyes it was faint with nothing in reach.)
+        _strikeMark = bow ? _bowAim : playing ? _hands.SightPoint(HandsNow(playing)) : null;
         _strikeWas = strike;
         _hands.Update(HandsNow(playing));
         if (_hands.TakeChanged()) _dirty = true;

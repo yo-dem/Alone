@@ -671,13 +671,15 @@ public sealed unsafe class StructureRenderer : IDisposable
         }
         for (int i = 0; i < cut.Count; i += Floats)
         {
-            var p = new Vector3(cut[i], cut[i + 1], cut[i + 2]);
-            var bend = new Vector3(Bend(p, 0), Bend(p, 1) * BendUp, Bend(p, 2));
-            (cut[i], cut[i + 1], cut[i + 2]) = (p.X + bend.X, p.Y + bend.Y, p.Z + bend.Z);
+            var p = Bent(new Vector3(cut[i], cut[i + 1], cut[i + 2]));
+            (cut[i], cut[i + 1], cut[i + 2]) = (p.X, p.Y, p.Z);
         }
         vertices.Clear();
         vertices.AddRange(cut);
     }
+
+    /// <summary>Where the walls' bending puts a point of the world (what hangs on them goes with them: <see cref="PropRenderer"/>).</summary>
+    public static Vector3 Bent(Vector3 p) => p + new Vector3(Bend(p, 0), Bend(p, 1) * BendUp, Bend(p, 2));
 
     // One axis of the bending field at p, in metres.
     // (Slow up and down, some 8 m: two blocks side by side, cut at different heights along the edge

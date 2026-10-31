@@ -92,15 +92,14 @@ public sealed partial class Game
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 
-        // Where the blow lands: a small cross where the view meets what a blow would reach (the
-        // middle of the screen, through the eyes and from behind: the blow goes along the view).
+        // A small cross where the view meets what a blow would reach (the middle of the screen,
+        // through the eyes and from behind: the blow goes along the view).
         if (_strikeMark is { } mark && Vector4.Transform(new Vector4(mark, 1f), _viewProjection) is { W: > 0.1f } at)
         {
             float cx = MathF.Round((at.X / at.W * 0.5f + 0.5f) * width), cy = MathF.Round((0.5f - at.Y / at.W * 0.5f) * height);
             float arm = 5 * s, thick = Math.Max(2, s);
-            float strength = _strikeReaches ? 1f : 0.35f;
-            var shade = new Vector4(0.08f, 0.05f, 0.14f, 0.6f * strength);
-            var cross = new Vector4(1f, 1f, 1f, 0.9f * strength);
+            var shade = new Vector4(0.08f, 0.05f, 0.14f, 0.6f);
+            var cross = new Vector4(1f, 1f, 1f, 0.9f);
             _hud.Rect(cx - arm - 1, cy - thick / 2f - 1, 2 * arm + 2, thick + 2, shade);
             _hud.Rect(cx - thick / 2f - 1, cy - arm - 1, thick + 2, 2 * arm + 2, shade);
             _hud.Rect(cx - arm, cy - thick / 2f, 2 * arm, thick, cross);

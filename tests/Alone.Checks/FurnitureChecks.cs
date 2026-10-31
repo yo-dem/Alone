@@ -103,6 +103,31 @@ static partial class Checks
         Console.WriteLine($"        {rooms} stanze percorribili dalla porta");
     }
 
+    // What hangs on a wall stands clear of it (31 October 2026, a banner half inside the stones): on its box no wall, on every
+    // kind of tower; and drawn it bends as the walls do (PropRenderer.Hung).
+    public static void HungThingsClearTheWalls()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        int hung = 0;
+        float most = 0f;
+        foreach (var plan in TowerPlan.Models.Concat(Enumerable.Range(1, 60).Select(TowerPlan.Vary)))
+        {
+            var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
+            var walls = new Structures();
+            walls.Add(tower.Pieces);
+            foreach (var f in tower.Furniture.Where(f => PropRenderer.Hung(PropRenderer.FileOf(f.Model))))
+            {
+                var (a, b) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
+                var clear = new Vector3(0.03f, 0f, 0.03f);
+                Require(!walls.Overlaps(a - clear, b + clear), $"{plan.Name} (seme {plan.Seed}): {f.Model} entra nel muro");
+                most = MathF.Max(most, MathF.Min(b.X - a.X, b.Z - a.Z));
+                hung++;
+            }
+        }
+        Console.WriteLine($"        {hung} cose appese, tutte fuori dai muri (spessore massimo {most:0.00} m)");
+    }
+
     // The pen's gate (31 October 2026): the action key near by opens it; shut it stops one, open one walks in.
     public static void PenGateOpens()
     {

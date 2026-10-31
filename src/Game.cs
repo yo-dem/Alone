@@ -425,7 +425,6 @@ public sealed partial class Game : IDisposable
     private const float ToolLandsAt = 0.9f; // how far through a blow the point (or the blade) comes down
     private BlockHit? _aimedBlock; // the block the next blow would land on
     private Vector3? _strikeMark; // where the small cross is drawn (DrawHud): where the view meets what a blow would reach
-    private bool _strikeReaches; // (whether a blow would land on something: the cross is faint when not)
 
     private void Toast(string text, Vector4 color) => _toasts.Add((text, color, _time + 2.2));
 

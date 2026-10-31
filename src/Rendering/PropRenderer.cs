@@ -75,11 +75,41 @@ public sealed unsafe class PropRenderer : IDisposable
         foreach (var (p, n, uvw) in model)
         {
             var at = Vector3.Transform(p, place);
-            var normal = Vector3.Normalize(Vector3.TransformNormal(n, place));
-            _vertices.AddRange([at.X, at.Y, at.Z, normal.X, normal.Y, normal.Z, 1f, 1f, 1f, 0f, uvw.X, uvw.Y, uvw.Z]);
             (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
         }
+        bool hung = Hung(file);
+        for (int i = 0; i + 2 < model.Count; i += 3)
+        {
+            (Vector3 At, Vector3 N, Vector3 Uvw) Placed((Vector3 P, Vector3 N, Vector3 Uvw) v) => (Vector3.Transform(v.P, place), Vector3.Normalize(Vector3.TransformNormal(v.N, place)), v.Uvw);
+            Triangle(Placed(model[i]), Placed(model[i + 1]), Placed(model[i + 2]), hung);
+        }
         return (min, max);
+    }
+
+    /// <summary>Whether a piece hangs on a wall: it is bent with the wall, or the wall's bulges come through it.</summary>
+    public static bool Hung(string file)
+    {
+        string name = Path.GetFileNameWithoutExtension(file);
+        return name.StartsWith("banner") || name.StartsWith("sword_shield");
+    }
+
+    // (Cut small enough to follow the wall, HungEdge: the field turns over some 1.3 m and a banner's faces are longer.)
+    private const float HungEdge = 0.2f;
+    private void Triangle((Vector3 At, Vector3 N, Vector3 Uvw) a, (Vector3 At, Vector3 N, Vector3 Uvw) b, (Vector3 At, Vector3 N, Vector3 Uvw) c, bool hung)
+    {
+        static (Vector3, Vector3, Vector3) Mid((Vector3 At, Vector3 N, Vector3 Uvw) p, (Vector3 At, Vector3 N, Vector3 Uvw) q) =>
+            ((p.At + q.At) / 2f, Vector3.Normalize(p.N + q.N), (p.Uvw + q.Uvw) / 2f);
+        if (hung && MathF.Max(Vector3.Distance(a.At, b.At), MathF.Max(Vector3.Distance(b.At, c.At), Vector3.Distance(c.At, a.At))) > HungEdge)
+        {
+            var ab = Mid(a, b); var bc = Mid(b, c); var ca = Mid(c, a);
+            Triangle(a, ab, ca, true); Triangle(ab, b, bc, true); Triangle(ca, bc, c, true); Triangle(ab, bc, ca, true);
+            return;
+        }
+        foreach (var (at, n, uvw) in (ReadOnlySpan<(Vector3 At, Vector3 N, Vector3 Uvw)>)[a, b, c])
+        {
+            var p = hung ? StructureRenderer.Bent(at) : at;
+            _vertices.AddRange([p.X, p.Y, p.Z, n.X, n.Y, n.Z, 1f, 1f, 1f, 0f, uvw.X, uvw.Y, uvw.Z]);
+        }
     }
 
     /// <summary>Where the high part of a model stands, put so, in the world (the back of a chair: the checks).</summary>
