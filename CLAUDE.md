@@ -2,7 +2,7 @@
 
 Guidance for Claude Code in this repository. Keep this file short: it is read in full at every session. It holds only what every task needs; how each part works is in `docs/engine/` (read the one file for the area you touch, and update it with your change).
 
-The user's standing rules and tastes (reply in Italian, commit after every task but never push, how to test, what they approved or rejected) are in MEMORIA.md:
+The user's standing rules and tastes (reply in Italian, commit after every task but never push, how to test, what must not be proposed again) are in MEMORIA.md; the full record of their requests and verdicts is in `docs/decisioni/` (one file per area, not loaded: read the area's file before touching anything they have already seen):
 
 @MEMORIA.md
 
@@ -81,4 +81,4 @@ Render (`Game.OnRender` asks `WorldScene.Render` with a `WorldScene.Frame`: came
 
 ## Keeping the docs
 
-When a change alters how something works, update the matching file in `docs/engine/` in the same commit (what it does, its constants, what was tried and rejected, in a sentence or two), and MEMORIA.md when the user approves or rejects something. Add to this file only a new area, command or rule that every session needs; never paste measurements or step-by-step history here.
+When a change alters how something works, update the matching file in `docs/engine/` in the same commit (what it does, its constants, what was tried and rejected, in a sentence or two), and the area's file in `docs/decisioni/` when the user approves or rejects something (MEMORIA.md only for a permanent rule; it stays under 8 KB). Add to this file only a new area, command or rule that every session needs; never paste measurements or step-by-step history here.

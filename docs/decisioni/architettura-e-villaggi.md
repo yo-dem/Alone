@@ -1,0 +1,70 @@
+# Architetture, rovine e villaggi
+
+Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non sempre di data; `[gg/10]` è il giorno di ottobre 2026. Una voce può superare quelle prima: conta l'ultima.
+
+- [16/10] Giudizio: **"il modello mi è sembrato privo di carattere. Un giocattolo"**; ha chiesto **le collisioni ai muri** (fatte: si
+  entra solo dalla porta, larga 0,8 m) e se sia complesso un villaggio nello stile della foto del pacchetto.
+  Gli ho stimato circa una settimana (texture vere, case con carattere, villaggio, interni) e proposto prima una sola
+  casa ricalcata sulla foto: **"sì"**. Fatta: texture vere del pacchetto (array sull'unità 15), casa a due piani a scala
+  piena (pianterreno di pietra, piano a graticcio, ante aperte, balcone, tetto lungo con comignolo, cordolo). Da giudicare
+  prima di proseguire con le altre case e il villaggio.
+- [16/10] Poi **"prova il villaggio"**: fatto, cinque case diverse (1-2 piani, pietra o intonaco, balconi) ai lati di una strada
+  lastricata di 34 m, carri, casse, steccati, a 30 m dalla partenza. Da giudicare.
+- [8/10] Direzione emersa dal brainstorming dell'8 ottobre 2026 (ancora da consolidare, l'utente era "nel
+  pallone"): gli piace trovare un posto, un villaggio, esplorarlo, trovarci storie e oggetti utili o
+  meno "che altrove non troverei", e una macchina grossa che volendo si fa muovere (nave,
+  mongolfiera). Riferimenti citati da lui: Fallout 3/4, Tomb Raider. I villaggi li immagina "come
+  dei lego", con tante forme per blocco da permettere belle architetture. Piano approvato a passi:
+  1) lastra e scala (fatto l'8 ottobre: tasto Q, la forma si vede in mano, ogni forma costa un
+  blocco; non ancora provato dall'utente); 2) pilastro, parete sottile, due o tre materiali nuovi
+  (intonaco, tegola, legno scuro); 3) salvare una costruzione come modello e piantare il primo
+  villaggio; 4) il cuneo per i tetti, se i gradoni non bastano. Chiedere prima di ogni passo.
+  Proposte mie non ancora confermate: villaggi abbandonati, la macchina come casa, gli oggetti
+  unici esposti a bordo.
+  Lo stesso giorno l'utente ha temuto una "piega semplicistica dove i villaggi sono scatole, senza
+  alcuna bellezza architetturale" e ha chiesto di essere smentito: ho costruito un villaggio vicino
+  alla partenza (`ALONE_VILLAGE=1`: torre campanaria con scala a chiocciola e cristallo, sala con
+  portico, casa a sbalzo, casetta, capanna, pozzo, portale, lanterne), anticipando mensola, palo e
+  i tre materiali (intonaco, tegole, assi). **Non ancora giudicato dall'utente**: la bellezza delle
+  architetture è il criterio con cui guarderà ogni villaggio, non la quantità. Costa circa mezzo
+  millisecondo a fotogramma quando è tutto in vista (da ridurre disegnando ogni faccia come un
+  solo quadrato). Restano da fare: storie e oggetti nelle case, parete sottile, cuneo, salvare una
+  costruzione fatta in gioco come modello.
+- [8/10] Sempre l'8 ottobre l'utente ha chiesto: più tipi di blocco se il metro limita, diversi materiali,
+  cura ("pavimenti con piastrelle o legni diversi da quelli per il soffitto, armonia nelle
+  costruzioni, maggiore risoluzione per le texture"). Fatto: ogni faccia porta il disegno del suo
+  materiale a 16 texel per metro (prima erano 4 quadratini), nove forme (in più parete sottile,
+  trave, falda e angolo di falda), sette materiali in più (mattoni, pietra squadrata, selciato,
+  piastrelle, parquet, ardesia, legno dipinto), villaggio rifatto con un solo modo di costruire
+  (basamento in pietra, telaio scuro con intonaco arretrato, tetti a falda vera, tegole sulle case
+  e ardesia sul resto, persiane verde acqua, pavimenti diversi dai soffitti). **Da giudicare
+  dall'utente.** Cura e armonia sono il metro: meglio pochi edifici rifiniti che tanti generici.
+  Primo ritocco concordato ("sì partiamo da lì"): il legno scuro pesava troppo, quindi soffitti in
+  assi chiare su travi scure e fascia d'intonaco sotto le gronde al posto del cordolo scuro. Restano
+  nella mia lista: porte senza anta, materiali del villaggio ottenibili solo smontandolo, nessuna
+  storia né oggetti da trovare. I timpani sono stati sistemati su richiesta ("vai col secondo
+  punto"): l'intonaco ora arriva alle tegole senza buchi; resta un dentello di mezzo metro, che è
+  lo spessore del tetto.
+- [8/10] **Cambio di mentalità dell'8 ottobre 2026 (decisione dell'utente, dopo aver visto il villaggio a
+  blocchi rifinito): "continua a non piacermi, stiamo facendo Minecraft".** Il limite era che le
+  costruzioni dovessero poterle creare anche lui: quel limite va tolto. Le cose che si trovano nel
+  mondo si esplorano soltanto, non si distruggono né si costruiscono; non devono essere per forza
+  di blocchi né "craftabili da zero". Scavo e costruzione restano solo nei pinnacoli, per farsi
+  ogni tanto un rifugio, e "potrebbe presto diventare una meccanica obsoleta". Vuole trovare "già
+  un vero castello o un vero villaggio". Riferimenti dati: un tempio colossale invaso dal verde
+  con un grande rosone circolare e una statua gigantesca; le rovine Dwemer di Elder Scrolls Online
+  (archi e pilastri massicci di pietra, fregi di bronzo, statue, lanterne). Quindi: scala
+  monumentale, rovina, ornamento, niente estetica da gioco a cubetti. Non proporre più forme o
+  materiali di blocchi per le architetture; il villaggio a blocchi non è piaciuto.
+  Risposte dell'utente al piano: sì al corredo di pezzi generato dal codice (i modelli importati
+  solo più avanti, per le statue); cosa fare per primo l'ha lasciato a me; il villaggio a blocchi
+  andava eliminato e sostituito "con questi nuovi esperimenti". Fatto lo stesso giorno: una rovina
+  monumentale vicino alla partenza (`ALONE_RUIN=1`), un fronte di tempio con scalinata, colonnato
+  scanalato, grande arco, anello luminoso, torri, sala a cielo aperto con un cristallo in fondo.
+- [8/10] Giudizio dell'utente sulla prima rovina (8 ottobre, dopo averla vista di notte in gioco): "credo
+  sia la direzione giusta". Ha chiesto altre costruzioni in zona, percorribili all'interno con
+  scale, e di eliminare la compenetrazione fra pietra e terreno alla base (da un suo screenshot).
+  Fatto: il terreno sotto le architetture ora viene spianato, e attorno al tempio c'è un recinto
+  con porta e mura camminabili, viale di colonne, torre a quattro piani da salire fino al tetto,
+  archivio con scalone e galleria. Da giudicare. Mancano ancora: vegetazione sulla pietra (c'è
+  solo muschio dipinto), statue, rovine altrove nel mondo, storie e oggetti.

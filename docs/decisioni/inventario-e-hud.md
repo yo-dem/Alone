@@ -1,0 +1,100 @@
+# Inventario, borsa e HUD
+
+Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non sempre di data; `[gg/10]` è il giorno di ottobre 2026. Una voce può superare quelle prima: conta l'ultima.
+
+- [24/10] Poi, **interfaccia** (discussa prima del codice): la colonna dei riquadri non è un inventario. Deciso: **la fila degli
+  attrezzi sparisce** (compare 1,6 s quando si cambia attrezzo o lanterna, poi scivola fuori a sinistra), **frecce
+  rimaste vicino al mirino**; **sacca col TAB** per i collezionabili (mele, blocchi quando torneranno, drop di scheletri e
+  animali cacciati): **le mele si raccolgono passandoci sopra**, dalla sacca si mettono nello **slot "in mano"** come
+  pila e **si mangiano col sinistro**; la mano si ricarica solo finché la pila in mano ha altre mele (alla Minecraft).
+  Fatta la prima parte (vista in uno screenshot); la sacca è il passo successivo.
+- [24/10] Giudizio: **"non mi piace il numero sul mirino"** (non riproporlo); **gli attrezzi sempre visibili in alto** (fila in
+  alto a sinistra coi 4 attrezzi e la lanterna, riquadro su quello in uso; supera la fila che sparisce), **la mela della
+  salute a destra come prima**, **a sinistra la colonna degli oggetti, sempre visibile** (per ora solo le 10 frecce),
+  **passando su una mela finisce lì e la si mangia selezionandola (in mano) col sinistro**; selezione con la rotellina,
+  dopo gli attrezzi (sue risposte). Il TAB per ora non serve. Fatto: tasto E tolto (scelta mia: la raccolta lo
+  sostituisce); la mela in mano si vede nella mano destra. Visto il HUD in uno screenshot; raccolta e mangiare solo nelle
+  verifiche. Da giudicare.
+- [24/10] Giudizio: **"non mi piace ancora la gestione del menu"**. Nuovo disegno suo (supera i due precedenti): **attrezzi a sinistra
+  come prima, nell'ordine spada, arco, accetta, piccone** (tasti 1-4), **staccata la lanterna**; **in basso 4 caselle in
+  orizzontale per gli oggetti raccolti, all'inizio 10 frecce e 5 mele**; **TAB apre una finestra con 20 posti vuoti, gioco in
+  pausa**, si spostano gli oggetti fra le caselle in basso e la sacca **col mouse, che compare solo lì, con un cursore in
+  stile del gioco** (non quello del sistema). Fatto: cursore a freccetta di pixel; un clic prende, posa, unisce o scambia; la
+  rotellina dopo gli attrezzi passa alle caselle piene in basso (scelta mia, come deciso prima per le mele); l'arco usa le
+  frecce ovunque siano (come Minecraft, scelta mia). Vista la sacca aperta in uno screenshot (`ALONE_BAG=1`). Da giudicare.
+- [24/10] Poi, alla mia domanda se la colonna degli attrezzi fosse ridondante: **"mi convince"** la **barra unica in basso** come in
+  Minecraft (attrezzi, stacco, 4 caselle degli oggetti, la lanterna in una casella più piccola in fondo: scelta mia), con
+  **quadrati più piccoli e più in basso** e **la terza persona che mostri meglio il personaggio, senza che la barra lo
+  copra**. Fatto: caselle 21 invece di 26, a 4 px dal bordo; telecamera più indietro (2,8 invece di 2,2 per lo zoom), con
+  la stessa distanza minima e massima di Ctrl + rotellina. Visto in uno screenshot: il personaggio intero sopra la barra. Da giudicare.
+- [25/10] Poi: **l'oggetto trascinato non deve spostarsi rispetto al mouse**: resta nel punto in cui l'ho preso. **Inventario in mano
+  uniforme, "nessuna distinzione tra un'accetta o una mela"**: anche l'arco, con le sue frecce, si sposta o va in sacca come
+  tutto il resto; **numerate tutte le caselline**. Fatto: 8 caselle uguali in basso numerate 1-8 (all'inizio spada, arco,
+  ascia, piccone, mele), poi la lanterna (F); tasti 1-8 per le caselle, quindi **i tasti di prova stella, pioggia, neve, volo
+  passano a F5-F8** (scelta mia); gli attrezzi non si impilano (si scambiano); il numero delle frecce sta sull'arco ovunque
+  sia. Visto in uno screenshot (sacca aperta, mele trascinate). Da giudicare.
+- [25/10] Poi: **"se alcune icone non sono assolutamente ben visibili ingrandiamo tutto"**. Fatto: caselle della barra 36 (erano 31),
+  della sacca 30 (erano 26), modellini più grandi nelle caselle; l'arco (disteso col lato lungo verso l'occhio, quasi
+  invisibile) ora è dritto di piatto e dondola invece di girare. Visto in screenshot. Da giudicare.
+- [25/10] Poi: **nella sacca un oggetto conservato deve essere perfettamente di profilo, intero e riconoscibile al volo**
+  (la spada girando si vedeva di taglio), **e anche durante il trascinamento** come starebbe nella sacca. Fatto: nella sacca
+  e trascinati gli oggetti sono fermi, di profilo pieno, in diagonale con la testa in alto a destra (come le icone di
+  Minecraft: scelta mia); nella barra continuano a girare (non chiesto di cambiarla). Visto in uno screenshot. Da giudicare.
+- [25/10] Poi: **ferme e di profilo anche le icone della barra** (fatto, anche la lanterna); **con la mela in mano il braccio si
+  piega** (sembrava l'idle con la mela attaccata alla mano: ora braccio avanti e gomito piegato, mela sollevata al fianco);
+  **gesto di riporre/prendere anche fra mano libera e mela**, come fra gli attrezzi (fatto; mangiata l'ultima la mano si
+  svuota senza gesto: scelta mia). Visto da dietro in uno screenshot (`ALONE_APPLE=1`); il gesto non visto. Da giudicare.
+- [26/10] 26 ottobre 2026: **correndo la mela deve muoversi col braccio** (la posa presa dall'idle teneva il braccio fermo) e **non
+  era nella posizione giusta rispetto alla mano**. Fatto: braccio alzato e gomito piegato sopra l'animazione, che continua
+  a oscillare; la mela sopra il pugno (centrata nella presa lo copriva del tutto). Visto da dietro, fermo; la corsa non vista. Da giudicare.
+- [30/10] Poi: **"cambiamo paradigma"**: **colonna verticale a sinistra di 5 posti**, **spada, arco, ascia e piccone fuori dalla sacca,
+  sempre nei posti 1-4, scambiabili fra loro trascinandoli**; **il 5 è la mano libera o un oggetto preso dalla sacca**;
+  **lanterna F come ultimo riquadro**. Supera la barra di 8 caselle in basso. Fatto (scelte mie): all'inizio la mano è libera e
+  le 5 mele stanno nella sacca; le mele raccolte vanno con quelle in mano, se ci sono, altrimenti nella sacca (mai da sole nella
+  mano libera); tasti 1-5, rotellina sui cinque posti; colonna centrata in altezza. Vista in screenshot (colonna e sacca aperta). Da giudicare.
+- [30/10] Poi: **gli oggetti gettati cadono a terra davanti, abbastanza lontani da non rientrare al volo** e **niente drag and drop:
+  un clic seleziona l'oggetto, un altro clic lo posa** (supera il drag and drop chiesto stamattina). Fatto (numeri e scelte
+  mie): cadono a 2,4 m davanti ai piedi (si raccolgono entro 0,9 m), con un arco di mezzo secondo, fermi dove toccano terra;
+  si riprendono passandoci sopra dopo 0,6 s a terra; restano nel salvataggio; volano quando si chiude la sacca (il gioco è
+  in pausa). Clic sinistro prende tutto, destro metà; con un oggetto preso il sinistro lo posa, il destro ne lascia uno, il
+  sinistro fuori da sacca e colonna lo getta. Gli attrezzi ancora non si gettano. Solo nelle verifiche: il gioco non è
+  partito (Windows ha bloccato `Alone.dll`, "criterio di controllo dell'applicazione"). Da giudicare.
+  Causa: Smart App Control di Windows attivo (blocca i file non firmati senza reputazione); gli ho indicato come
+  disattivarlo, decisione sua. Poi: **anche i posti 1-4 accettano mele e altri collezionabili, e gli attrezzi vanno in
+  qualunque posto**; **aprendo la sacca il gioco non va in pausa**. Fatto (scelte mie): a nuova partita gli attrezzi
+  stanno ancora in 1-4 e il 5 è la mano libera; le cose raccolte si uniscono a una pila uguale ovunque, altrimenti
+  vanno nella sacca, mai in un posto vuoto della colonna (potrebbe essere la mano tenuta libera); con la sacca aperta
+  il mondo va avanti ma il personaggio resta fermo; morendo la sacca si chiude. Solo nelle verifiche. Da giudicare.
+- [30/10] Poi: **anche il tasto E apre la sacca** (TAB resta) e **sullo schermo si chiama BORSA**. Fatto; README aggiornato.
+- [30/10] Poi: **finita una mela, se nella pila ce ne sono altre, il gesto di prendere la successiva** ("se no sembra strano").
+  Fatto: la mano resta vuota un attimo e il gesto del cambio porta avanti la mela nuova. Non visto in gioco. Da giudicare.
+- [30/10] Poi: **nella borsa, posando un oggetto preso su un altro, il secondo resta preso sul cursore** (come Minecraft), non va
+  dove stava il primo. Fatto; anche quanto non entra in una pila resta preso (scelta mia). Solo nelle verifiche. Da giudicare.
+
+
+- [10/10] Decisione dell'utente del 10 ottobre 2026: **niente più inventario**. Le mele si mangiano da terra con il
+  tasto sinistro "che preme la mela, come per raccoglierla": il gattino la consuma a morsi finché sparisce.
+  La mela non finita torna intera e non dà vita; alla morte non esistono più i meccanismi di prima (niente
+  da lasciare a terra). Sostituisce quanto scritto sotto su inventario, tasto destro e metà dei materiali.
+  I primi maialini non si trovavano (piccoli, nell'erba alta): ora stanno sui prati bassi e sono più grandi.
+
+- [15/10] Subito dopo: **riquadri degli attrezzi di nuovo a sinistra, col riquadro della lanterna accanto**, e gli
+  attrezzi nei riquadri **tridimensionali che ruotano lentamente** (fatto). Poi: "crea un primo esempio di
+  sentiero... vicino allo spawn point. Devo capire se mi piace un'idea che ho in mente": fatto un sentiero di terra
+  battuta che parte 4 m davanti alla partenza e serpeggia per circa 260 m fino al bosco (larghezza, colore e
+  sassolini scelti da me). Da giudicare: chiedergli qual è l'idea prima di estenderlo.
+- [6/10] Sopravvivenza (tappa 1, fatta in forma minima il 6 ottobre 2026 con carta bianca: l'utente non
+  l'ha ancora provata né approvata nei dettagli): una sola mela in alto a destra, il modello
+  a cubetti del frutto che ruota come in inventario, con accanto la percentuale di salute, piccole come le icone e i numeri dell'inventario (scelta
+  dell'utente del 6 ottobre 2026). Le dieci mele in fila, sia in rilievo frontale sia a cubetti di
+  tre quarti, sono state rifiutate. Nessuna barra, cuoricino o valore separato di fame.
+  La salute non cala col tempo né si rigenera da sola: diminuisce per danni e si ripristina
+  mangiando frutti; in futuro potranno esserci erbe mediche e altre cure. L'utente ha rifiutato
+  i vassoi negli angoli, le due file in basso troppo simili a Minecraft e la barra della salute.
+  Frutti corallo sotto la chioma di un albero su tre. Richieste dell'utente del 7 ottobre 2026:
+  devono ondeggiare con le fronde e stare attaccati alla chioma (non galleggiare accanto), si
+  staccano uno a uno con un paio di colpi come un blocco (scuotere il tronco fa ancora cadere
+  quelli rimasti), e mangiare ha un'animazione: mela davanti alla bocca, morsi, briciole che
+  volano; alla fine la mela non rimpicciolisce ma si ingrandisce venendo verso la testa e sparisce dietro. Tasto destro per mangiare; morte con metà dei materiali a terra e risveglio alla partenza.
+- La mela resta a cubetti ("pixellosa"): la prova della mela tonda, anche rossa e lucida, è stata
+  rifiutata il 7 ottobre 2026 ("molto meglio quelle di prima") e tolta dal codice.
