@@ -192,49 +192,64 @@ public sealed partial class Game
         if (held == _sword)
         {
             float hit = _swordSwing.ImpactSeconds / _swordSwing.Duration;
-            p = p < hit ? p / hit * 0.4f : 0.4f + (p - hit) / (1f - hit) * 0.6f;
+            return SwordThroughEyes(p < hit ? p / hit * 0.4f : 0.4f + (p - hit) / (1f - hit) * 0.6f, _swordSwing.Cut, p <= 0f ? _guardShown : 0f);
         }
         float f = MathF.Sin(p * p * MathF.PI), f1 = MathF.Sin(MathF.Sqrt(p) * MathF.PI);
-        float low = held == _axe ? FirstViewLowAxe : held == _sword ? FirstViewLowSword : FirstViewLow;
-        if (held == _sword) size *= FirstViewSword;
-        var lean = held == _sword ? Matrix4x4.CreateRotationX(-SwordLeanAhead) * Matrix4x4.CreateRotationZ(-SwordLeanOut)
-            : held == _axe ? Matrix4x4.CreateRotationZ(-AxeLeanOut) * Matrix4x4.CreateRotationX(-AxeLeanDown) : Matrix4x4.Identity;
-        var offset = new Vector3((held == _sword ? FirstViewSwordAside : 0.56f) - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
-        float down = 80f, across = 20f, yaw = 0f;
-        if (held == _sword && _swordSwing.Cut == SwordCut.Horizontal)
-        {
-            down = 5f; across = 85f; yaw = -65f * f1;
-            offset.X -= 0.35f * f1;
-        }
-        else if (held == _sword && _swordSwing.Cut == SwordCut.Backhand)
-        {
-            // (The horizontal the other way: from the right across to the left.)
-            down = 5f; across = -60f; yaw = 65f * (1f - f1) - 30f;
-            offset.X -= 0.35f * (1f - f1);
-        }
-        else if (held == _sword && _swordSwing.Cut == SwordCut.Stab)
-        {
-            // (The thrust: straight ahead and back.)
-            down = 70f; across = 0f;
-            offset.Z -= 0.35f * f1;
-            offset.X -= 0.15f * f1;
-        }
-        else if (held == _sword && _swordSwing.Cut == SwordCut.Overhead)
-        {
-            down = 110f; across = 5f;
-            offset.X += 0.2f * f1;
-            offset.Y += 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau);
-        }
-        if (held == _sword && _guardShown > 0.001f && p <= 0f)
-        {
-            // On guard: the blade raised across before the eyes.
-            f1 = _guardShown; down = 10f; across = 70f; yaw = -35f * f1;
-            offset.X -= 0.3f * f1; offset.Y += 0.12f * f1;
-        }
+        float low = held == _axe ? FirstViewLowAxe : FirstViewLow;
+        var lean = held == _axe ? Matrix4x4.CreateRotationZ(-AxeLeanOut) * Matrix4x4.CreateRotationX(-AxeLeanDown) : Matrix4x4.Identity;
+        var offset = new Vector3(0.56f - 0.4f * f1, low + 0.2f * MathF.Sin(MathF.Sqrt(p) * MathF.Tau), -0.72f - 0.2f * MathF.Sin(p * MathF.PI));
+        const float down = 80f, across = 20f;
         return Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateRotationY(held == _pickaxe ? MathF.PI : 0f) * Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(-45f * deg)
             * Matrix4x4.CreateRotationZ(25f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
-            * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-down * deg * f1) * Matrix4x4.CreateRotationZ(-across * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f + yaw) * deg)
+            * Matrix4x4.CreateRotationY(-45f * deg) * Matrix4x4.CreateRotationX(-down * deg * f1) * Matrix4x4.CreateRotationZ(-across * deg * f1) * Matrix4x4.CreateRotationY((45f - 20f * f) * deg)
             * lean * Matrix4x4.CreateTranslation(offset + HeldSway) * _viewWorld;
+    }
+
+    /// <summary>
+    /// The sword through the eyes (31 October 2026: "voglio sempre far capire che la mano che opera la spada è la destra quindi è da li
+    /// che deve arrivare ogni colpo ed è da li che dovrebbe essere centrata la spada"; until then the hand itself crossed to the left of
+    /// the screen, as Minecraft's tools). The hand stays low on the right, moving only a little; the blade turns about it: from
+    /// where the stroke starts, through the middle of the screen as it lands, to where it ends, and back. <paramref name="q"/> is 0.4 on impact.
+    /// </summary>
+    private Matrix4x4 SwordThroughEyes(float q, SwordCut cut, float guard)
+    {
+        const float deg = MathF.PI / 180f;
+        var rest = Matrix4x4.CreateTranslation(0f, -FirstViewGrip, 0f) * Matrix4x4.CreateScale(_cat.UnitScale * FirstViewSize * FirstViewSword)
+            * Matrix4x4.CreateRotationZ(-20f * deg) * Matrix4x4.CreateRotationY(-90f * deg) * Matrix4x4.CreateTranslation(0.07f, 0.2f, 0.07f)
+            * Matrix4x4.CreateRotationX(-SwordLeanAhead) * Matrix4x4.CreateRotationZ(-SwordLeanOut) * Matrix4x4.CreateTranslation(FirstViewSwordAside, FirstViewLowSword, -0.72f);
+        var hand = Vector3.Transform(new Vector3(0f, FirstViewGrip, 0f), rest);
+        var blade = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, rest));
+        var (from, to, handFrom, handTo) = SwordStroke(cut, hand);
+        float S(float t) { t = Math.Clamp(t, 0f, 1f); return t * t * (3f - 2f * t); }
+        float wind = S(q / StrokeStart), sweep = S((q - StrokeStart) / (StrokeEnd - StrokeStart)), back = S((q - StrokeBack) / (1f - StrokeBack));
+        Quaternion turnFrom = Between(blade, from), turnTo = Between(blade, to);
+        var turn = Quaternion.Slerp(Quaternion.Slerp(Quaternion.Slerp(Quaternion.Identity, turnFrom, wind), turnTo, sweep), Quaternion.Identity, back);
+        var move = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(Vector3.Zero, handFrom, wind), handTo, sweep), Vector3.Zero, back);
+        if (guard > 0.001f)
+        {
+            // On guard: the blade raised across before the eyes, the hand still on the right.
+            turn = Quaternion.Slerp(turn, Between(blade, Vector3.Normalize(new Vector3(-0.85f, 0.42f, -0.3f))), guard);
+            move += new Vector3(-0.04f, 0.14f, -0.05f) * guard;
+        }
+        return rest * Matrix4x4.CreateTranslation(-hand) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(hand + move + HeldSway) * _viewWorld;
+    }
+
+    // Each stroke: where the blade points at its start and end (in the eye's frame), and how far the hand has moved there, never across the screen.
+    private static (Vector3 From, Vector3 To, Vector3 HandFrom, Vector3 HandTo) SwordStroke(SwordCut cut, Vector3 hand) => cut switch
+    {
+        SwordCut.Horizontal => (Vector3.Normalize(new(0.9f, 0.3f, -0.35f)), Vector3.Normalize(new(-0.85f, 0.35f, -0.5f)), new(0.04f, 0.12f, 0.05f), new(-0.08f, 0.16f, -0.12f)),
+        SwordCut.Backhand => (Vector3.Normalize(new(-0.85f, 0.4f, -0.5f)), Vector3.Normalize(new(0.9f, 0.25f, -0.35f)), new(-0.08f, 0.16f, -0.1f), new(0.04f, 0.12f, 0.04f)),
+        SwordCut.Overhead => (Vector3.Normalize(new(0.3f, 0.95f, 0.1f)), Vector3.Normalize(new(-0.5f, 0.05f, -0.85f)), new(0f, 0.2f, 0.08f), new(-0.08f, 0.08f, -0.15f)),
+        SwordCut.Stab => (Vector3.Normalize(new Vector3(0f, 0.1f, -2.2f) - hand), Vector3.Normalize(new Vector3(0f, 0.1f, -3f) - hand), new(0.03f, 0.06f, 0.2f), new(-0.08f, 0.16f, -0.32f)),
+        _ => (Vector3.Normalize(new(0.75f, 0.75f, -0.05f)), Vector3.Normalize(new(-0.7f, 0.0f, -0.7f)), new(0.02f, 0.18f, 0.05f), new(-0.08f, 0.1f, -0.12f)),
+    };
+    private const float StrokeStart = 0.18f, StrokeEnd = 0.52f, StrokeBack = 0.58f; // (of the stroke, 0.4 on impact)
+
+    // The shortest turn from one direction to another.
+    private static Quaternion Between(Vector3 from, Vector3 to)
+    {
+        var axis = Vector3.Cross(from, to);
+        return Quaternion.Normalize(new Quaternion(axis, 1f + Vector3.Dot(from, to)));
     }
 
     // How the sword and the axe lean through the eyes, as from behind (radians: out to the right, down ahead).

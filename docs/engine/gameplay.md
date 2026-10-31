@@ -42,8 +42,9 @@ rig's bones: the hand from 1.38 high on the right (x -0.77), blade up, across to
 (x +0.27), blade down-left. The first version, without the chest's turn (the hand only 0.7 across),
 read as almost upright. The pack has no one-handed cut that way, and mirroring a clip
 would put the sword in the left hand), the thrust (`Stab`, its 1.6 s clip in 0.9 s, impact 0.3), the diagonal
-from high (`Slice_Diagonal`, 0.85 s, impact 0.34). Through the eyes the thrust goes straight ahead and the backhand
-sweeps the other way.
+from high (`Slice_Diagonal`, 0.85 s, impact 0.34). Through the eyes (`Game.SwordThroughEyes`, 31 October 2026) the hand stays low on the right, its grip under the
+screen's edge, and the blade turns about it: each stroke (`SwordStroke`) has where the blade points at its start and end and how
+little the hand moves. Until then the hand crossed the screen on the Minecraft path the other tools keep.
 
 The guard: holding the right button with the sword, once no stroke plays (`Game._guarding`), the
 left button does nothing, the character walks at `Player.GuardSpeed` 2.2 m/s at most and faces
