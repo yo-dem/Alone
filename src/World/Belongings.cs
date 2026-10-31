@@ -91,16 +91,27 @@ public sealed class Belongings
 
     /// <summary>
     /// Things collected: on a place with the same first (the belt before the bag), then the first
-    /// empty one in the bag (an empty place of the belt stays empty: it may be the hand, held free). Returns how many found no room.
+    /// empty one in the bag (an empty place of the belt stays empty: it may be the hand, held free). The pieces of what one breaks go
+    /// on the belt first, on one like them or an empty place, then as the rest (31 October 2026: "deve finire in uno slot disponibile
+    /// del mio inventario a mano. Se non ce ne sono disponibili deve finire nella borsa"). Returns how many found no room.
     /// </summary>
     public int Add(Item item, int count = 1)
     {
+        if (BeltFirst(item))
+        {
+            for (int i = 0; i < BeltSize && count > 0; i++)
+                if (_places[i].Item == item && _places[i].Count < StackOf(item)) count -= Put(i, item, count);
+            for (int i = 0; i < BeltSize && count > 0; i++)
+                if (_places[i].Empty) count -= Put(i, item, count);
+        }
         for (int i = 0; i < _places.Length && count > 0; i++)
             if (_places[i].Item == item && _places[i].Count < StackOf(item)) count -= Put(i, item, count);
         for (int i = BeltSize; i < _places.Length && count > 0; i++)
             if (_places[i].Empty) count -= Put(i, item, count);
         return count;
     }
+
+    private static bool BeltFirst(Item item) => item == Item.Wood; // (a stone, when there is one, beside it)
 
     private int Put(int place, Item item, int count)
     {

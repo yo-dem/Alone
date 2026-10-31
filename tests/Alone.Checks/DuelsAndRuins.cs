@@ -7,6 +7,22 @@ static partial class Checks
 {
     // What each thing in the hand is worth against a skeleton (31 October 2026): the sword most, then the axe, the pickaxe, and last
     // what else is held; nothing for the apple, the bow and the empty hand.
+    // The pieces of what one breaks (31 October 2026): on the belt, on an empty place if there is no pile, past 100 on the next empty
+    // one; the belt full, in the bag. Apples keep to their rule: never alone on an empty place of the belt.
+    public static void PiecesGoToTheBelt()
+    {
+        var things = new Belongings();
+        Require(things.Add(Item.Wood, 3) == 0 && things[Belongings.HandPlace] == new Slot(Item.Wood, 3), "la legna non va nel posto libero della colonna");
+        things.Add(Item.Wood, 4);
+        Require(things[Belongings.HandPlace].Count == 7 && things.Total(Item.Wood) == 7, "la legna non si unisce alla sua pila");
+        things.Add(Item.Wood, 95);
+        Require(things[Belongings.HandPlace].Count == 100 && things.Total(Item.Wood) == 102 && things.Find(Item.Wood) == Belongings.HandPlace, "oltre i 100 la legna si perde");
+        Require(Enumerable.Range(Belongings.BeltSize, Belongings.BagSize).Any(p => things[p] == new Slot(Item.Wood, 2)), "colonna piena: la legna non va nella borsa");
+        var apples = new Belongings();
+        apples.Add(Item.Apple, 2);
+        Require(apples[Belongings.HandPlace].Empty, "le mele vanno nella mano libera");
+    }
+
     public static void HarmOfThings()
     {
         Require(Skeletons.Harm(Item.Sword) > Skeletons.Harm(Item.Axe) && Skeletons.Harm(Item.Axe) > Skeletons.Harm(Item.Pickaxe)

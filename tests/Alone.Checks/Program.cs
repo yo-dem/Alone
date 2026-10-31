@@ -57,6 +57,7 @@ var checks = new List<(string Name, Action Run)>
     ("torre: vicino alla partenza dal seme, sul terreno spianato, la porta verso la partenza; il tasto azione la apre solo vicino e puntandola, chiusa ferma, aperta si entra (la porta aperta non si attraversa) e si sta sulle assi; la lanterna sulla mensola si accende e spegne col tasto azione", Checks.TowerNearTheStart),
     ("scala della torre: dal piede, pianerottolo dopo pianerottolo senza battere la testa, fino in cima dal varco nel parapetto (sotto un tetto, all'ultimo piano); una porta e una lanterna per piano; scale e piani diversi fra le torri", Checks.TowerStairs),
     ("armi: spada, ascia, piccone e oggetti in mano contro gli scheletri, in ordine decrescente", Checks.HarmOfThings),
+    ("pezzi di ciò che si spacca: nel posto libero della colonna, poi nella borsa; le mele no", Checks.PiecesGoToTheBelt),
     ("cime delle torri: pilastri e staccionate lasciano vedere attorno, non si cade, i legni poggiano sul pavimento e non interrompono il passaggio", Checks.TowerTops),
     ("buchi nelle torri: nessuna fessura di muri, porte, pavimenti e soffitti lascia vedere fuori", Checks.TowerHoles),
     ("recinto della torre: terra nuda, la staccionata ferma, due o tre maialini di cui uno piccolo che non ne escono", Checks.TowerPen),
