@@ -311,7 +311,6 @@ public sealed partial class Game
         // (And what was thrown out of the bag, once it has landed and lain a moment.)
         if (playing && !_vitals.Dead && !_player.Flying && _dropped.Gather(_player.Position, AppleGatherReach, _carried.Things)) _dirty = true;
         _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm ? (AppleInHand(), _hands.Bitten) : null;
-        _dropped.Held = _shown.Thing == Item.Wood && !_vitals.Dead && _cat.HasArm ? WoodInHand() : null;
         // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
         {
@@ -414,19 +413,6 @@ public sealed partial class Game
     // out of the fist), so the fingers close under it (26 October 2026: at the grip itself it swallowed
     // the hand, "non mi sembra nella posizione giusta rispetto alla mano").
     private const float AppleOverFist = 0.12f;
-
-    // The cube of wood in the hand (31 October 2026: "possa vedere in mano il pezzo di legno se lo seleziono"): from behind on the
-    // hand as the apple; through the eyes, where the arm is not drawn, low on the right of the view, turned with it.
-    private const float WoodAhead = 0.55f, WoodRight = 0.32f, WoodDown = 0.28f, WoodEyesSize = 0.12f, WoodHandSize = 0.2f;
-    private (Vector3, Quaternion, float) WoodInHand()
-    {
-        var turn = Quaternion.CreateFromYawPitchRoll(MathF.PI / 2f - _player.Yaw + 0.5f, 0.25f, 0f);
-        if (!ThroughEyes) return (AppleInHand(), turn, WoodHandSize);
-        var look = _player.LookDirection;
-        var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY));
-        var up = Vector3.Cross(right, look);
-        return (EyesAt + look * WoodAhead + right * WoodRight - up * WoodDown, turn, WoodEyesSize);
-    }
 
     private Vector3 AppleInHand()
     {

@@ -94,12 +94,8 @@ public sealed class Dropped
     }
 
     /// <summary>What to draw: each heap as its thing's cube model, turning (a heap of several, a few side by side).</summary>
-    /// <summary>The cube of wood in the hand, while it is held: where, how turned, how big.</summary>
-    public (Vector3 At, Quaternion Turn, float Size)? Held { get; set; }
-
     public void Collect(List<DebrisCube> into, float time)
     {
-        if (Held is { } held) into.Add(new DebrisCube(Debris.ModelOf(Resource.Wood), held.At, held.Turn, held.Size, Vector3.One));
         foreach (var h in _heaps)
         {
             if (ModelOf(h.Item) is not { } model) continue;

@@ -38,6 +38,9 @@ public sealed partial class WorldScene
         public (Vector2 Feet, Vector2 Velocity)? Wake;
         public Action<Matrix4x4>? ShadowCasters;
         public Action<Shader>? Actors;
+        /// <summary>A cube held through the eyes (over everything, with the view of <see cref="HandViewProjection"/>), or in the hand from behind.</summary>
+        public DebrisCube? HeldCube, HandCube;
+        public Matrix4x4 HandViewProjection;
         public Action? BeforePost;
         /// <summary>How opaque the black over everything is (the opening's), which the grade keeps black.</summary>
         public float Black;
@@ -309,6 +312,16 @@ public sealed partial class WorldScene
         Fruits.Collect(TreeField, TerrainField, eye, _cubeList, time);
         Dropped.Collect(_cubeList, time);
         Walkers.Collect(_cubeList, time);
+        if (frame.HandCube is { } handCube) _cubeList.Add(handCube);
+        if (frame.HeldCube is { } heldCube)
+        {
+            CubeShader.Use();
+            SetWorldUniforms(CubeShader, frame.HandViewProjection, eye, atmosphere, time);
+            CubeShader.Set("uGlass", 0f);
+            _gl.DepthRange(0.0, 0.02);
+            Cubes.Draw([heldCube]);
+            _gl.DepthRange(0.0, 1.0);
+        }
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(CubeShader, viewProjection, eye, atmosphere, time);

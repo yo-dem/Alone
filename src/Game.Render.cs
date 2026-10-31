@@ -56,6 +56,18 @@ public sealed partial class Game
 
         var f = _frame;
         (f.Eye, f.Look, f.View, f.Projection, f.FieldOfView, f.Width, f.Height) = (eye, look, view, projection, ViewAngle, size.X, size.Y);
+        (f.HeldCube, f.HandCube) = (null, null);
+        if (HeldWood)
+        {
+            if (ThroughEyes)
+            {
+                f.HeldCube = new DebrisCube(Debris.ModelOf(Resource.Wood), Vector3.Transform(BlockInEyes + HeldSway, _viewWorld),
+                    Quaternion.CreateFromRotationMatrix(_viewWorld) * Quaternion.CreateFromYawPitchRoll(0.6f, -0.15f, 0f), BlockInEyesSize, Vector3.One);
+                f.HandViewProjection = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
+            }
+            else f.HandCube = new DebrisCube(Debris.ModelOf(Resource.Wood), _cat.Bone("handslot.r", CatFeet, _catHeading).Translation + new Vector3(0f, HeldBlockSize * 0.3f, 0f),
+                Quaternion.CreateFromYawPitchRoll(MathF.PI / 2f - _catHeading, 0f, 0f), HeldBlockSize, Vector3.One);
+        }
         (f.Time, f.DeltaTime, f.Ripples) = (_time, deltaTime, !Paused);
         f.ShadowCenter = f.Walker = _player.Position;
         f.GrassTrail = GrassTrail();
@@ -145,6 +157,12 @@ public sealed partial class Game
 
     /// <summary>Where the world is seen from: behind the character, or (under cover) on the way to its eyes and at them.</summary>
     private Vector3 ViewEye() => _firstView > 0f ? Vector3.Lerp(CatCameraEye(), EyesAt, FirstViewEased) : CatCameraEye();
+
+    // The cube of wood in the hand: as the blocks were held until 15 October 2026, the same sizes and place, big enough to hide
+    // that no hand is drawn, drawn over everything with the tools' own view and sway (31 October 2026: "proprio come era tempo fa").
+    private bool HeldWood => _shown.Thing == Item.Wood && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null;
+    private static readonly Vector3 BlockInEyes = new(0.42f, -0.36f, -0.7f);
+    private const float BlockInEyesSize = 0.3f, HeldBlockSize = 0.22f;
 
     // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).
     private const float FirstViewSize = 1.5f, FirstViewGrip = 0.3f;
