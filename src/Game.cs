@@ -15,9 +15,9 @@ public sealed partial class Game : IDisposable
     private const double AutosaveSeconds = 20;
     private const float FastTimeScale = 60f;     // hold T/R to advance/reverse the day
     private const float FieldOfView = 70f * MathF.PI / 180f;
-    // Through the eyes the view of a 50 mm lens on a 24 mm high frame, "un 50mm di obiettivo" (31 October 2026): some 27 degrees
-    // top to bottom, 47 across a wide screen. (85 degrees from 14 October 2026.)
-    private const float EyesFieldOfView = 27f * MathF.PI / 180f;
+    // Through the eyes as from 14 October 2026 (85 degrees), "APPENA piu' zoomata" (31 October 2026). A 50 mm lens, 27 degrees,
+    // was tried the same day: "sembra quasi sia zoomato".
+    private const float EyesFieldOfView = 78f * MathF.PI / 180f;
     /// <summary>The vertical angle of the view now: wider through the eyes.</summary>
     private float ViewAngle => float.Lerp(float.Lerp(FieldOfView, EyesFieldOfView, FirstViewEased),
         2f * MathF.Atan(MathF.Tan(EyesFieldOfView / 2f) / _scopeZoom), ScopeEased);
