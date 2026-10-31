@@ -10,6 +10,92 @@ static partial class Checks
     // Bastion and on varied towers, walked from its foot along its middle, landing by landing, with room for the head all
     // the way, onto the top through the gap in the parapet (under a roof, to the last door); a door and a lamp for every
     // floor above; the stairs laid out in several ways, with one floor above or two.
+    // The top looked out from (31 October 2026: "i muretti attorno permettano di vedere meglio tutto intorno alla torre") and
+    // the split timbers ("non ci siano legni attaccati al vuoto", "ostacoli che però non siano bloccanti"): from the middle of
+    // the top most of the round is open at the height of the eyes; every timber has its foot on the floor; the floor all
+    // joins up, from where the stair arrives; walking or jumping toward each side of the top one stays on it.
+    public static void TowerTops()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        int tops = 0, timbers = 0;
+        float least = 1f;
+        var plans = new List<TowerPlan> { TowerPlan.Bastion, TowerPlan.Lookout, TowerPlan.Garrison, TowerPlan.Farm, TowerPlan.Ruined };
+        for (int seed = 1; seed <= 60; seed++) plans.Add(TowerPlan.Vary(seed));
+        foreach (var plan in plans)
+        {
+            var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
+            terrain.SetSites([tower.Site]);
+            var bare = new Structures();
+            bare.Add(tower.Pieces);
+            var architecture = new Structures();
+            architecture.Add(tower.Pieces);
+            architecture.AddGuards(tower.Guards);
+            string name = $"{plan.Name} {plan.Seed}";
+            float floor = tower.Middle.Y + tower.Top;
+            foreach (var foot in tower.TimberFeet)
+            {
+                timbers++;
+                var inward = Vector3.Normalize(new Vector3(tower.Middle.X - foot.X, 0f, tower.Middle.Z - foot.Z));
+                var hit = bare.Hit(foot + inward * 0.25f + Vector3.UnitY * 0.5f, foot + inward * 0.25f - Vector3.UnitY * 0.5f);
+                Require(hit is { } h && MathF.Abs(h.Y - foot.Y) < 0.1f, $"{name}: un legno non poggia sul pavimento");
+            }
+            if (tower.Terrace is not { } terrace) continue;
+            tops++;
+            var eye = tower.Middle with { Y = floor + 1.5f };
+            int seen = 0;
+            const int Rays = 180;
+            for (int i = 0; i < Rays; i++)
+            {
+                float a = i * MathF.Tau / Rays;
+                if (bare.Hit(eye, eye + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * 14f) is null) seen++;
+            }
+            least = MathF.Min(least, seen / (float)Rays);
+            Require(seen >= Rays * 6 / 10, $"{name}: dalla cima si vede solo il {100 * seen / Rays}% del giro");
+            // The floor joined up: from where the stair arrives, cells of 0.2 m where the body fits.
+            const float Cell = 0.2f;
+            int across = (int)(2f * tower.Half / Cell) + 2;
+            var free = new HashSet<(int, int)>();
+            for (int x = -across; x <= across; x++)
+                for (int z = -across; z <= across; z++)
+                {
+                    var feet = tower.Middle + new Vector3(x * Cell, 0f, z * Cell) with { Y = 0f } + Vector3.UnitY * (floor - tower.Middle.Y);
+                    if (MathF.Max(MathF.Abs(feet.X - tower.Middle.X), MathF.Abs(feet.Z - tower.Middle.Z)) > tower.Half) continue;
+                    var body = new Vector3(Player.BodyRadius, 0f, Player.BodyRadius);
+                    if (!bare.GroundBelow(feet.X, feet.Z, floor + 0.3f, out float top) || MathF.Abs(top - floor) > 0.05f) continue;
+                    if (!architecture.Overlaps(feet - body + Vector3.UnitY * 0.25f, feet + body + Vector3.UnitY * 1.3f)) free.Add((x, z));
+                }
+            (int, int) start = ((int)MathF.Round((terrace.X - tower.Middle.X) / Cell), (int)MathF.Round((terrace.Z - tower.Middle.Z) / Cell));
+            Require(free.Contains(start), $"{name}: dove arriva la scala non c'è posto");
+            var reached = new HashSet<(int, int)> { start };
+            var waves = new Queue<(int X, int Z)>([start]);
+            while (waves.TryDequeue(out var c))
+                foreach (var next in (ReadOnlySpan<(int, int)>)[(c.X + 1, c.Z), (c.X - 1, c.Z), (c.X, c.Z + 1), (c.X, c.Z - 1)])
+                    if (free.Contains(next) && reached.Add(next)) waves.Enqueue(next);
+            Require(reached.Count == free.Count, $"{name}: in cima il passaggio è interrotto, {reached.Count} celle su {free.Count}");
+            var ground = new Ground(terrain, new Blocks(terrain), architecture);
+            foreach (var way in (ReadOnlySpan<Vector3>)[Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ])
+                foreach (float lane in (ReadOnlySpan<float>)[-1.2f, 0f, 1.2f])
+                foreach (float lift in (ReadOnlySpan<float>)[0f, Player.JumpSpeed * Player.JumpSpeed / (2f * 28f)])
+                {
+                    // (Not the lane through the gap where the stair arrives: that one is open.)
+                    var side = new Vector3(-way.Z, 0f, way.X);
+                    var toStair = terrace - tower.Middle;
+                    if (Vector3.Dot(way, toStair) > 0.5f && MathF.Abs(Vector3.Dot(side, toStair) - lane) < 1.1f) continue;
+                    var feet = (tower.Middle + side * lane) with { Y = floor + lift };
+                    for (int step = 0; step < 200; step++)
+                    {
+                        var velocity = way * 3f;
+                        feet += velocity * 0.02f;
+                        architecture.ResolveCollision(ref feet, ref velocity, Player.BodyRadius, Player.Height, 0.55f);
+                    }
+                    Require(ground.Height(feet.X, feet.Z, feet.Y + 0.1f) > floor - 0.3f, $"{name}: dalla cima si cade ({(lift > 0f ? "saltando" : "camminando")})");
+                }
+        }
+        Require(tops >= 20 && timbers >= 20, $"poche cime: {tops}, {timbers} legni");
+        Console.WriteLine($"      {tops} cime, {timbers} legni; visuale libera almeno {100f * least:0}% del giro");
+    }
+
     public static void TowerStairs()
     {
         var terrain = new TerrainField(1337);

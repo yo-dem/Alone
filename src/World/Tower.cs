@@ -368,24 +368,59 @@ public sealed class Tower : Building
         }
 
         // The broken parapet: courses of differing heights, crenels, slabs over some, fallen stones; a gap where the outer
-        // stair comes up to the top (29 October 2026: "una scala che possa arrivare anche nell'ultimo piano").
+        // stair comes up to the top (29 October 2026: "una scala che possa arrivare anche nell'ultimo piano"). Where one can
+        // stand on the top, stone piers with stretches of fence between (31 October 2026: "intervallando ai muri delle
+        // staccionate in modo da avere molto più spazio di visuale"); an unseen guard behind, as on the stair: no fall.
+        // The two split timbers stand on the floor with their heads on a pier, each with its side of the top but the one where
+        // the stair arrives (the same day: they hung in the air, in the way, and let one through).
+        const float W = 0.56f;
+        bool railed = _arrival is not null && !Plan.Roof;
+        int blocks = (int)MathF.Round((2f * (H - Up)) / W), bays = Math.Max(1, (int)MathF.Round((blocks - 1) / RailBay));
+        bool Pier(int k) => k == (int)MathF.Round(MathF.Round(k * bays / (blocks - 1f)) * (blocks - 1f) / bays);
+        bool Pillared(int side, int k) => side == 0 && k is 4 or 5 && PillarStands;
+        bool Fallen(int side, int k) => side == 3 && k < blocks / 2 && BalconyStands; // (where the balcony is)
+        bool Fenced(int side, int k) => railed && !Pier(k) && !Pillared(side, k) && !Fallen(side, k);
+        bool OnBalcony(float x) => FacePoint(new(x, Top, Up), 3).Z is var z && z > 1.2f * Depth / 6.8f && z < 5f * Depth / 6.8f; // (the fallen stones before it)
+        int Central() => Enumerable.Range(0, blocks).Where(Pier).MinBy(k => MathF.Abs(k - (blocks - 1) / 2f));
+        var props = new Dictionary<int, int>();
+        if (!Plan.Roof && Plan.Collapsed) props[0] = blocks - 3; // (only the front part of the floor stands)
+        else if (!Plan.Roof)
+            foreach (int side in (ReadOnlySpan<int>)[2, 1, 3, 0])
+                if (props.Count < 2 && _arrival?.Face != side && !(side == 0 && PillarStands) && !(side == 3 && BalconyStands)) props[side] = Central();
         for (int side = 0; side < 4; side++)
         {
             var wall = new List<Piece>();
-            const float W = 0.56f;
-            int n = (int)MathF.Round((2f * (H - Up)) / W);
+            int n = blocks;
             for (int k = 0; k < n; k++)
             {
                 float x0 = -H + Up + k * W, x1 = x0 + W;
                 if (Gap(side, x0 + W / 2f)) continue;
+                if (railed && (!Fallen(side, k) || !OnBalcony(x0 + W / 2f))) AddGuard(Face(Box(new(x0, Top + 0.15f, Up), new(x1, Top + 0.2f + GuardHigh, Up + 0.2f), Grain), side));
+                if (Fenced(side, k))
+                {
+                    float end = x1;
+                    while (k + 1 < n && Fenced(side, k + 1) && !Gap(side, end + W / 2f))
+                    {
+                        k++;
+                        AddGuard(Face(Box(new(end, Top + 0.15f, Up), new(end + W, Top + 0.2f + GuardHigh, Up + 0.2f), Grain), side));
+                        end += W;
+                    }
+                    Fence(wall, x0, end, side * 20 + k);
+                    continue;
+                }
                 float rise = 1.0f + 1.0f * Hash(side, k, 331);
-                if (k % 3 == 1 && Hash(side, k, 332) < 0.7f && !Plan.Roof) rise = 0.45f; // a crenel
+                if (k % 3 == 1 && Hash(side, k, 332) < 0.7f && !Plan.Roof && !railed) rise = 0.45f; // a crenel
                 if (Plan.Roof) rise = RoofWall + 0.06f * Hash(side, k, 339); // (under a roof: a low wall all round, whole, the eaves on it)
                 if (side == 3 && k < n / 2 && BalconyStands) rise *= 0.35f; // fallen where the balcony is (the right side: three quarter turns from the front)
                 if (side == 0 && k is 4 or 5 && PillarStands) rise = 4.6f + 0.6f * Hash(side, k, 333); // the pillar
                 if (side == 2 && !Plan.Roof) rise *= 0.7f;
                 // (A ruin: the parapet down toward its foot here and there, more the more ruined.)
                 if (Plan.Ruin > 0f && rise != 0.45f && rise < 4f && !Plan.Roof) rise *= 1f - Plan.Ruin * (0.4f + 0.55f * Hash(side, k, 338));
+                if (props.TryGetValue(side, out int propped) && propped == k)
+                {
+                    rise = MathF.Max(rise, PropOn);
+                    PropTimber(wall, x0 + W / 2f, rise, side, side == 2 ? 1.6f : 1.3f, side == 2 ? 0.09f : 0.08f);
+                }
                 wall.Add(Box(new(x0, Top + 0.15f, Up), new(x1, Top + 0.15f + rise, Up + 0.7f), rubble, MossTop));
                 if (rise == 0.45f && k > 0 && Hash(side, k, 334) < 0.6f)
                     wall.Add(Box(new(x0 - 0.1f, Top + 1.0f, Up - 0.05f), new(x1 + 0.1f, Top + 1.18f, Up + 0.75f), Rock(side, k), MossTop, solid: false));
@@ -401,11 +436,6 @@ public sealed class Tower : Building
             into.Add(Box(new(-0.7f, Top + 0.15f, 0.0f), new(-0.55f, Top + 3.6f, 0.14f), Grain with { Tint = 0.85f }, solid: false));
         }
         if (Plan.Roof) Roof(into);
-        else
-        {
-            into.Add(Tilt(new(2.4f, Top + 2.0f, D - 0.9f), new(0.09f, 1.6f, 0.09f), 0.4f, 0.35f, Grain));
-            into.Add(Tilt(new(H - 0.4f, Top + 1.6f, 1.6f), new(0.08f, 1.3f, 0.08f), 0.9f, -0.3f, Grain));
-        }
 
         if (BalconyStands) Balcony(into);
         if (Plan.RuinedWall) RuinedWall(into);
@@ -413,6 +443,45 @@ public sealed class Tower : Building
         if (Plan.LeanTo) PenBehind(into);
         if (Plan.Barn) Barn(into);
         if (Plan.Brazier && !Plan.Roof) Brazier(into);
+    }
+
+    // A stretch of the top's parapet that is a fence (the frame turned to the front): a low sill of boards, on it
+    // posts and two rails of rough wood, each its own section, shade and a little out of true, all under the eyes.
+    private const float RailBay = 4f, FenceHigh = 0.95f, KerbHigh = 0.18f, KerbDeep = 0.32f, FenceBack = 0.14f;
+    private void Fence(List<Piece> into, float x0, float x1, int seed)
+    {
+        into.Add(Box(new(x0, Top, Up), new(x1, Top + KerbHigh, Up + KerbDeep), Timber, Planks));
+        float foot = Top + KerbHigh, z = Up + FenceBack, length = x1 - x0;
+        int spans = Math.Max(1, (int)MathF.Round(length / 1.15f));
+        for (int i = 0; i <= spans; i++, seed++)
+        {
+            float x = x0 + (length - 0.16f) * i / spans + 0.08f, top = foot + FenceHigh + 0.1f * Hash(seed, 2, 521);
+            into.Add(Lean(new(x, (foot + top) / 2f, z), new(0.05f + 0.02f * Hash(seed, 3, 522), (top - foot) / 2f, 0.05f + 0.02f * Hash(seed, 4, 523)), 0.05f * (Hash(seed, 5, 524) - 0.5f),
+                Grain with { Tint = 0.62f + 0.3f * Hash(seed, 6, 525) }, 0.2f * (Hash(seed, 7, 526) - 0.5f)));
+        }
+        foreach (float y in (ReadOnlySpan<float>)[0.45f, 0.86f])
+        {
+            seed++;
+            float thick = 0.035f + 0.015f * Hash(seed, 1, 527);
+            into.Add(Lean(new((x0 + x1) / 2f, foot + y + 0.03f * (Hash(seed, 2, 528) - 0.5f), z + 0.06f), new(length / 2f, thick, thick), 0.03f * (Hash(seed, 3, 529) - 0.5f),
+                Grain with { Tint = 0.6f + 0.32f * Hash(seed, 4, 530) }, 0.02f * (Hash(seed, 5, 531) - 0.5f)));
+        }
+    }
+
+    // A split timber on the top: its foot on the floor PropOut from the stones, its side on their edge at `rise`, its head past
+    // them. Only seen (solid, its slices were a stair): the guard round its lower part is the obstacle one walks round.
+    private const float PropOn = 1.5f, PropOut = 0.55f, PropGuard = 2.4f;
+    private readonly List<Vector3> _timberFeet = new();
+    /// <summary>Where the timbers leaning on the top's stones stand, in the world.</summary>
+    public IReadOnlyList<Vector3> TimberFeet => _timberFeet;
+    private void PropTimber(List<Piece> into, float x, float rise, int side, float half, float thick)
+    {
+        float steep = MathF.Atan2(rise + 0.1f, PropOut), z = Up + 0.7f + PropOut;
+        var foot = new Vector3(x, Top, z);
+        var along = new Vector3(0f, MathF.Sin(steep), -MathF.Cos(steep));
+        into.Add(Lean(foot + along * half, new(half, thick, thick), steep, Grain, MathF.PI / 2f + 0.05f));
+        AddGuard(Face(Box(new(x - 0.14f, Top, Up + 0.68f), new(x + 0.14f, Top + PropGuard, z + 0.14f), Grain), side));
+        _timberFeet.Add(Point(FacePoint(foot, side)));
     }
 
     // A room above (k from 1), from FloorAt(k) to FloorAt(k + 1): its four walls (its door where the stair's landing is,
@@ -628,6 +697,12 @@ public sealed class Tower : Building
         into.Add(Box(new(Bx - 0.22f, Top + 1.22f, 1.2f * k), new(Bx + 0.02f, Top + 1.38f, 5.0f * k), Timber, solid: false));
         into.Add(Box(new(Bx - 0.2f, Top + 0.42f, 1.2f * k), new(Bx, Top + 0.52f, 5.0f * k), Timber, solid: false));
         into.Add(Box(new(H + 0.6f, Top + 1.22f, 1.18f * k), new(Bx, Top + 1.38f, 1.4f * k), Timber, solid: false));
+        into.Add(Box(new(H + 0.6f, Top + 0.1f, 4.8f * k), new(H + 0.8f, Top + 1.4f, 5.0f * k), Grain, solid: false)); // (and the end across)
+        into.Add(Box(new(H + 0.6f, Top + 1.22f, 4.8f * k), new(Bx, Top + 1.38f, 5.02f * k), Timber, solid: false));
+        // Guards round it (31 October 2026): the low stones let one out onto it, and through its rails, down off the tower.
+        AddGuard(Box(new(Bx - 0.2f, Top, 1.2f * k), new(Bx, Top + 2.1f, 5.0f * k), Grain));
+        foreach (float z in (ReadOnlySpan<float>)[1.2f * k, 5.0f * k])
+            AddGuard(Box(new(H + 0.1f, Top, z - 0.1f), new(Bx, Top + 2.1f, z + 0.1f), Grain));
         foreach (var (z0, z1) in (ReadOnlySpan<(float, float)>)[(1.3f * k, 3.1f * k), (3.1f * k, 4.9f * k)])
         {
             float dz = z1 - z0, dy = 1.1f, len = MathF.Sqrt(dz * dz + dy * dy), a = MathF.Atan2(dz, dy);
