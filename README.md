@@ -97,9 +97,9 @@ sfumano l'uno nell'altro: deserto di sabbia calda, prateria, colline, isole e te
 Nel menu ci sono **Nuova partita** (con un seme a scelta), **Carica partita**, **Grafica**
 (sincronizzazione verticale, schermo intero) e **Settings** (salvataggio del mondo).
 
-Il gioco salva da solo la salute, ciò che hai in mano e i frutti colti. Con l'opzione
-**Salva il mondo** attiva in Settings, anche le modifiche al mondo (frutti colti, alberi abbattuti)
-restano salvate; se è disattivata vengono dimenticate.
+Con **Salvataggio del mondo** attivo in Settings il gioco salva da solo la salute, ciò che porti e le
+modifiche al mondo (frutti colti, alberi abbattuti, mobili spaccati). Se è disattivato, a ogni avvio
+riparti da zero, come in una nuova partita.
 
 ## Avvio
 

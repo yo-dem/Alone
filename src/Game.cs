@@ -307,8 +307,8 @@ public sealed partial class Game : IDisposable
         _icons = new IconRenderer(_gl);
         // The saved game: the health now, each world's changes as it is built.
         if (SaveGame.Load() is { } save) _save = save;
-        if (_save.Vitals is { } vitals) _vitals.Load(vitals);
-        _carried.Load(_save.Carried);
+        if (_save.Options.SaveWorld && _save.Vitals is { } vitals) _vitals.Load(vitals);
+        _carried.Load(_save.Options.SaveWorld ? _save.Carried : null);
         _arrows.Store = _carried;
         _shown = Chosen;
         _scene = new WorldScene(_gl);

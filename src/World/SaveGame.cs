@@ -22,7 +22,7 @@ public sealed class SaveData
 public sealed class GameOptions
 {
     public bool? VSync { get; set; }
-    public bool SaveWorld { get; set; } = true; // off: nothing of the world is kept, each start is a fresh world
+    public bool SaveWorld { get; set; } = true; // off: nothing is kept but the options, each start is as a new game
 }
 
 /// <summary>What the player changed in the world.</summary>

@@ -95,11 +95,13 @@ public sealed partial class Game
     /// <summary>Writes the health and the world's changes to the save file.</summary>
     private void SaveState()
     {
-        _save.Vitals = _vitals.Save();
-        _save.Carried = _carried.Save();
-        _save.Carried.Arrows += _arrows.Count; // (those about are not saved: they come back)
-        // With world saving off nothing of the world is kept: the next start finds it as it was generated.
-        _save.World = !_save.Options.SaveWorld ? null : CaptureWorld();
+        // With world saving off nothing is kept: the next start finds all as at a new game (31 October 2026: "devo trovare tutto
+        // di default"; until then the health and what one carried stayed, and the wood taken from a world forgotten with them).
+        bool keep = _save.Options.SaveWorld;
+        _save.Vitals = keep ? _vitals.Save() : null;
+        _save.Carried = keep ? _carried.Save() : null;
+        if (_save.Carried is { } carried) carried.Arrows += _arrows.Count; // (those about are not saved: they come back)
+        _save.World = keep ? CaptureWorld() : null;
         SaveGame.Write(_save);
         _dirty = false;
         _sinceSave = 0;
