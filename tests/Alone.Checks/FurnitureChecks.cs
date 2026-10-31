@@ -116,6 +116,8 @@ static partial class Checks
         Require(movables.Grab(chairStand, chairEye, Vector3.Normalize(freeAt + new Vector3(0f, 0.4f, 0f) - chairEye)), "la sedia guardata non si prende");
         var ahead = Vector3.Normalize((freeAt - chairStand) with { Y = 0f });
         var side = new Vector3(-ahead.Z, 0f, ahead.X);
+        // (First off the wall it was pushed to: against one it slides along the wall, as it should.)
+        for (int i = 0; i < 40; i++) { movables.Drag(new Vector2(0f, 2f)); movables.Carry(chairStand, Player.BodyRadius, 1f / 60f); }
         foreach (float way2 in (ReadOnlySpan<float>)[1f, -2f])
         {
             var from = Chair();
