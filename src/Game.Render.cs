@@ -61,7 +61,7 @@ public sealed partial class Game
         {
             if (ThroughEyes)
             {
-                f.HeldCube = new DebrisCube(Debris.ModelOf(Resource.Wood), Vector3.Transform(BlockInEyes + HeldSway, _viewWorld),
+                f.HeldCube = new DebrisCube(Debris.ModelOf(Resource.Wood), Vector3.Transform(BlockInEyes + HeldSway + ThingBlow, _viewWorld),
                     Quaternion.CreateFromRotationMatrix(_viewWorld) * Quaternion.CreateFromYawPitchRoll(0.6f, -0.15f, 0f), BlockInEyesSize, Vector3.One);
                 f.HandViewProjection = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
             }
@@ -162,6 +162,8 @@ public sealed partial class Game
     // that no hand is drawn, drawn over everything with the tools' own view and sway (31 October 2026: "proprio come era tempo fa").
     private bool HeldWood => _shown.Thing == Item.Wood && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null;
     private static readonly Vector3 BlockInEyes = new(0.42f, -0.36f, -0.7f);
+    // (A blow with it, through the eyes: forward and in, and back.)
+    private Vector3 ThingBlow => new Vector3(-0.14f, 0.1f, -0.32f) * (_cat.StrikeProgress >= 0f ? MathF.Sin(_cat.StrikeProgress * MathF.PI) : 0f);
     private const float BlockInEyesSize = 0.3f, HeldBlockSize = 0.22f;
 
     // What is held, seen through the eyes: how much bigger than in the hand, and how far up its handle its middle is (the model's units).

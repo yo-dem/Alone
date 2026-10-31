@@ -5,6 +5,15 @@ using Alone.World;
 
 static partial class Checks
 {
+    // What each thing in the hand is worth against a skeleton (31 October 2026): the sword most, then the axe, the pickaxe, and last
+    // what else is held; nothing for the apple, the bow and the empty hand.
+    public static void HarmOfThings()
+    {
+        Require(Skeletons.Harm(Item.Sword) > Skeletons.Harm(Item.Axe) && Skeletons.Harm(Item.Axe) > Skeletons.Harm(Item.Pickaxe)
+            && Skeletons.Harm(Item.Pickaxe) > Skeletons.Harm(Item.Wood) && Skeletons.Harm(Item.Wood) > 0f, "colpi agli scheletri non in ordine decrescente");
+        Require(Skeletons.Harm(Item.Apple) == 0f && Skeletons.Harm(Item.Bow) == 0f && Skeletons.Harm(Item.None) == 0f, "colpi agli scheletri con ciò che non colpisce");
+    }
+
     public static void AncientDestinations()
     {
         foreach (int seed in new[] { 1337, 42, 2026 })

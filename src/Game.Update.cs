@@ -277,19 +277,24 @@ public sealed partial class Game
         _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld ? AppleLift : 0f;
         _pickaxeTilt = float.Lerp(_pickaxeTilt, _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestTilt : 0f, 1f - MathF.Exp(-12f * dt));
         bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
-        // (Axe and pickaxe are swung only at what they can break: a tree, a block. The sword is a gesture.)
-        if (striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && !_hands.CanStrike(HandsNow(playing), _carried.Held.Value)) striking = false;
-        _cat.StrikeHeld = striking && _carried.Held is Weapon.Pickaxe or Weapon.Axe && _hands.EatProgress is null || BowAiming;
+        // (Axe and pickaxe are swung only at what they can break: a tree, a block, or at a skeleton in reach, as what else is held that
+        // can hit one. The sword is a gesture.)
+        bool fighter = _carried.HeldItem is not Item.Sword && Skeletons.Harm(_carried.HeldItem) > 0f;
+        bool foeNear = fighter && _skeletons.Nearest(_player.Position, ToolReach) is not null;
+        if (striking && !foeNear && (_carried.Held is not (Weapon.Pickaxe or Weapon.Axe) ? fighter : !_hands.CanStrike(HandsNow(playing), _carried.Held.Value))) striking = false;
+        _cat.StrikeHeld = striking && fighter && _hands.EatProgress is null || BowAiming;
         // (Through the eyes the swings are quick, each worth as much less: the time to break a thing stays what it was.
         // From behind the pickaxe and the axe keep the same pace, so digging goes as it does under cover: the user's wish,
         // 15 October 2026. The sword's slashes and the gesture of putting away keep their own.)
         float usual = PickaxeSeconds;
-        bool quick = ThroughEyes || _carried.Held is Weapon.Pickaxe or Weapon.Axe && !changing && !Stowing;
+        bool quick = ThroughEyes || fighter && !changing && !Stowing;
         _cat.StrikeSpeed = _carried.Held == Weapon.Sword ? 1f : quick ? usual / MineSwing : 1f;
         if (striking && _carried.Held != Weapon.Sword) Strike();
         float strike = _cat.StrikeProgress;
         float lands = ThroughEyes ? MineLandsAt : ToolLandsAt;
-        if (_carried.Held is Weapon.Pickaxe or Weapon.Axe && !Stowing && !_stowGesture && _strikeWas < lands && strike >= lands && _strikeWas >= 0f)
+        if (foeNear && _strikeWas < 0f && strike >= 0f && _skeletons.Nearest(_player.Position, ToolReach) is { } seen)
+            _skeletons.PlayerSwings(_player.Position, MathF.Atan2(seen.Position.Z - _player.Position.Z, seen.Position.X - _player.Position.X));
+        if (fighter && !Stowing && !_stowGesture && _strikeWas < lands && strike >= lands && _strikeWas >= 0f && !ToolStrikesFoe() && _carried.Held is Weapon.Pickaxe or Weapon.Axe)
             _hands.Blow(HandsNow(playing), _carried.Held!.Value, 1f / _cat.StrikeSpeed);
         // The block a blow from here would land on, with something to break it in the hand: it shows a little brighter.
         _aimedBlock = playing && Interaction.Breaks(_carried.Held) && !changing && !Stowing && _hands.EatProgress is null ? _hands.AimedBlock(HandsNow(playing)) : null;
@@ -424,7 +429,8 @@ public sealed partial class Game
     private void Strike()
     {
         if (_hands.EatProgress is not null || _vitals.Dead) return;
-        if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
+        if (_carried.HeldItem == Item.Wood) _cat.Strike(AxeBlow);
+        else if (_carried.Held == Weapon.Pickaxe) _cat.Strike(AxeBlow); // (the axe's blow: the pickaxe's own clip looked unnatural beside it, the user said)
         else if (_carried.Held == Weapon.Axe) _cat.Strike(AxeBlow);
     }
 

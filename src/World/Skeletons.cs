@@ -26,6 +26,13 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     public enum Kind { Minion, Warrior, Rogue, Mage }
     public enum State { Rising, Idle, Marching, Chasing, Attacking, Returning, Staggered, KnockedDown, GettingUp, Hiding, Guarding, Dodging, Burning, Burnt, Vanishing, Dying, Gone }
 
+    /// <summary>
+    /// What a blow with a thing in the hand is worth against a skeleton, the sword's being 1 (31 October 2026: "la spada massima, l'ascia
+    /// al secondo posto poi il piccone e infine a egual posto i colpi di oggetti tenuti in mano come legno o pietra"). The apple is eaten, the
+    /// bow shoots, the empty hand does nothing.
+    /// </summary>
+    public static float Harm(Item item) => item switch { Item.Sword => 1f, Item.Axe => 0.6f, Item.Pickaxe => 0.4f, Item.Wood => 0.2f, _ => 0f };
+
     public const float Health = 10f;                     // (blows of the sword)
     public const float BlowDamage = Vitals.Max / 5f;     // (five blows take all the player's health)
     public const float SightRange = 20f, LoseRange = 50f;

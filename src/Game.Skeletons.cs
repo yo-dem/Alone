@@ -46,10 +46,23 @@ public sealed partial class Game
         if (hit) { _swordSwing.ConfirmHit(); StrikeSparks(_skeletons.LastStruck!, _swordSwing.Power, _skeletons.LastBlocked); }
         if (!hit) _hands.Blow(HandsNow(playing), Weapon.Sword, _swordSwing.Duration / PickaxeSeconds);
     }
+    // A blow of what else is held, landing on the nearest skeleton in reach. Each worth as much less as the swing is quick, as
+    // against trees: through the eyes an axe swings in 0.3 s, a sword in 0.85, and would otherwise be the better weapon.
+    private const float ToolReach = 2f;
+    private bool ToolStrikesFoe()
+    {
+        if (_skeletons.Nearest(_player.Position, ToolReach) is not { } foe) return false;
+        float heading = MathF.Atan2(foe.Position.Z - _player.Position.Z, foe.Position.X - _player.Position.X);
+        if (!_skeletons.Strike(_player.Position, heading, ToolReach, Skeletons.Harm(_carried.HeldItem) / _cat.StrikeSpeed)) return false;
+        StrikeSparks(_skeletons.LastStruck!, 0f, _skeletons.LastBlocked, _carried.Held is null ? ThingSparks : 1f);
+        return true;
+    }
+
     // The light of the strokes (20 October 2026, the user's wish): the blade leaves a trail of
     // light through the air and lights what is round it while it moves fast; a hit on a skeleton
-    // throws sparks and a short warm flash. Only in third person (through the eyes the sword is
-    // drawn apart, over everything: the sparks and the flash still show).
+    // throws sparks and a short warm flash. With the axe too, and through the eyes since 31 October 2026 ("in prima persona non vedo
+    // gli effetti di luce della spada"): there what is held is drawn apart, over everything, so the trail is kept in the eye's frame,
+    // turning with the view, and widened to the world's angle of view so that it lies on the blade drawn at the tools' own.
     private readonly Sparks _sparks = new();
     private SlashRenderer _slash = null!;
     private readonly List<(double At, Vector3 Root, Vector3 Tip, float Speed)> _bladePath = new();
@@ -59,20 +72,23 @@ public sealed partial class Game
     private Vector3 _flashAt;
     private const float BladeTrailSeconds = 0.14f;            // (how long a place of the blade stays lit behind it)
     private const float BladeRoot = 0.45f, BladeTip = 1.38f; // (along the sword model's blade, its own units)
+    private const float AxeHead = 0.62f; // (of the axe's length, where its head starts)
+    private const float ThingSparks = 0.35f; // (a piece of wood on bone: fewer sparks)
+    private bool _bladeInEyes;
     private const float GlowFrom = 2f, GlowFull = 7f;    // (metres a second of the tip: slower, no trail)
     private const float FlashSeconds = 0.14f, FlashRadius = 5f, BladeLightRadius = 4f;
     private static readonly Vector3 BladeLight = new(0.55f, 0.75f, 1.25f), FlashLight = new(3.2f, 2f, 1f);
 
     /// <summary>Sparks and a flash where the sword met <paramref name="foe"/>: on its body, toward the player.</summary>
-    private void StrikeSparks(Skeletons.Skeleton foe, float power, bool blocked = false)
+    private void StrikeSparks(Skeletons.Skeleton foe, float power, bool blocked = false, float share = 1f)
     {
         var toMe = new Vector3(_player.Position.X - foe.Position.X, 0f, _player.Position.Z - foe.Position.Z);
         toMe = toMe.LengthSquared() > 1e-4f ? Vector3.Normalize(toMe) : Vector3.UnitX;
-        float height = _swordSwing.Cut == SwordCut.Overhead ? 1.05f : 0.8f;
+        float height = _carried.Held == Weapon.Sword && _swordSwing.Cut == SwordCut.Overhead ? 1.05f : 0.8f;
         var at = foe.Position + toMe * 0.3f + new Vector3(0f, height + foe.Lift, 0f);
         // (On its guard: blade on blade, fewer sparks, a little higher.)
         if (blocked) at += new Vector3(0f, 0.15f, 0f);
-        _sparks.Burst(at, toMe, (int)((22 + (int)(24f * power)) * (blocked ? 0.6f : 1f)), power);
+        _sparks.Burst(at, toMe, (int)((22 + (int)(24f * power)) * (blocked ? 0.6f : 1f) * share), power);
         (_flashAt, _flashLeft) = (at, FlashSeconds * (1f + power));
     }
 
@@ -84,17 +100,28 @@ public sealed partial class Game
     {
         _bladePath.RemoveAll(p => _time - p.At > BladeTrailSeconds);
         float speed = 0f;
-        if (_swordSwing.Active && HeldModel == _sword && !ThroughEyes)
+        bool eyes = ThroughEyes;
+        if (eyes != _bladeInEyes) { _bladePath.Clear(); _bladeInEyes = eyes; }
+        var blade = HeldModel is { } held && (held == _sword && _swordSwing.Active || held == _axe && _cat.StrikeProgress >= 0f) ? held : null;
+        Matrix4x4.Invert(_viewWorld, out var toEye);
+        if (blade is not null)
         {
-            var m = HeldPlaced(feet);
-            Vector3 root = Vector3.Transform(new Vector3(0f, BladeRoot, 0f), m), tip = Vector3.Transform(new Vector3(0f, BladeTip, 0f), m);
+            var m = eyes ? HeldThroughEyes(blade) * toEye : HeldPlaced(feet);
+            float along = blade == _axe ? blade.Bounds.Max.Y : 1f;
+            Vector3 root = Vector3.Transform(new Vector3(0f, blade == _axe ? along * AxeHead : BladeRoot, 0f), m), tip = Vector3.Transform(new Vector3(0f, blade == _axe ? along : BladeTip, 0f), m);
+            if (eyes)
+            {
+                float wider = MathF.Tan(ViewAngle / 2f) / MathF.Tan(FieldOfView / 2f);
+                root *= new Vector3(wider, wider, 1f);
+                tip *= new Vector3(wider, wider, 1f);
+            }
             if (_bladePath.Count == 0 || _time > _bladePath[^1].At + 1e-4)
             {
                 if (_bladePath.Count > 0) speed = Vector3.Distance(tip, _bladePath[^1].Tip) / (float)(_time - _bladePath[^1].At);
                 _bladePath.Add((_time, root, tip, speed));
             }
         }
-        else if (!_swordSwing.Active) _bladePath.Clear();
+        else _bladePath.Clear();
         float glow = Math.Clamp((speed - GlowFrom) / (GlowFull - GlowFrom), 0f, 1f);
         _bladeGlow = MathF.Max(glow, _bladeGlow - dt * 6f);
         _bladeTrail.Clear();
@@ -102,12 +129,15 @@ public sealed partial class Game
         {
             float fade = 1f - (float)(_time - at) / BladeTrailSeconds;
             float bright = Math.Clamp((s - GlowFrom) / (GlowFull - GlowFrom), 0f, 1f);
-            _bladeTrail.Add(new SlashRenderer.TrailPoint(root, tip, fade * fade * bright));
+            _bladeTrail.Add(new SlashRenderer.TrailPoint(eyes ? Vector3.Transform(root, _viewWorld) : root, eyes ? Vector3.Transform(tip, _viewWorld) : tip, fade * fade * bright));
         }
         _flashLeft = MathF.Max(0f, _flashLeft - dt);
         if (_flashLeft > 0f) lights.Insert(0, new PointLight(_flashAt, FlashLight * MathF.Min(1f, _flashLeft / FlashSeconds), FlashRadius));
         if (_bladeGlow > 0.02f && _bladePath.Count > 0)
-            lights.Insert(0, new PointLight((_bladePath[^1].Root + _bladePath[^1].Tip) * 0.5f, BladeLight * _bladeGlow, BladeLightRadius));
+            {
+            var middle = (_bladePath[^1].Root + _bladePath[^1].Tip) * 0.5f;
+            lights.Insert(0, new PointLight(eyes ? Vector3.Transform(middle, _viewWorld) : middle, BladeLight * _bladeGlow, BladeLightRadius));
+        }
     }
 
     /// <summary>The trail of the blade and the sparks, into the HDR scene (after everything else).</summary>
