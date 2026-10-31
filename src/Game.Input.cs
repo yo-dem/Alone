@@ -196,7 +196,7 @@ public sealed partial class Game
         double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
         if (now - _lastScroll < ScrollMinInterval) return;
         _lastScroll = now;
-        _carried.Scroll(Math.Sign(wheel.Y)); // (wheel up: the next one; the other way round until 11 October 2026)
+        _carried.Scroll(-Math.Sign(wheel.Y)); // (wheel up: up the column, to the one before; "movimento inverso", 31 October 2026; the next one from 11 October)
         CarriedChanged();
     }
 

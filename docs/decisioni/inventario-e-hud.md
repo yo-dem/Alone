@@ -99,3 +99,4 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 - La mela resta a cubetti ("pixellosa"): la prova della mela tonda, anche rossa e lucida, è stata
   rifiutata il 7 ottobre 2026 ("molto meglio quelle di prima") e tolta dal codice.
 - [31/10] **"si è persa la crocetta/mirino che mi piaceva tanto. Ripristinala"**. Causa: compariva solo con un attrezzo o l'arco, ed era tenue al 35% se nulla era a portata; in prima persona all'aperto quasi non si vedeva. Fatto: sempre visibile e piena, anche a mani vuote e in acqua. Scelta mia: ho inteso la crocetta al centro, non la vista dello zoom dell'arco (che non è cambiata). Da giudicare.
+- [31/10] **"Quando muovo la rotella mi aspetto un movimento inverso"**: invertita; rotella in su sale nella colonna, in giù scende. Non provata in gioco (aperto dall'utente). Da giudicare.
