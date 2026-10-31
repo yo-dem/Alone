@@ -10,3 +10,4 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
   ciclo intero era di 20 minuti).
 - [2/10] Questo repository (`yo-dem/Alone`, privato) parte dallo stato del 2 ottobre 2026, rinominato.
 - I salvataggi vecchi non contano più: il formato si può cambiare senza preoccuparsi di loro.
+- [31/10] **"Questa è la seconda volta che mentre ho il gioco aperto si chiude silenziosamente"**. Nel registro di Windows 4 crash dal 29/10, tutti nel driver NVIDIA, stesso punto, stesso indirizzo di shader, da 1 a 3 minuti dall'avvio. Fatto: blindato l'unico indice calcolato da dati negli shader (colori della zuppa nell'acqua). Causa non dimostrata: il crash non si riproduce a comando. Consigliato aggiornare il driver, fermo a febbraio 2023. Da giudicare col tempo.

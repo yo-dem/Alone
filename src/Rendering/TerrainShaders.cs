@@ -1237,10 +1237,11 @@ public static class TerrainShaders
         {
             const vec3 hues[6] = vec3[6](vec3(1.0, 0.3, 0.8), vec3(1.0, 0.15, 0.25), vec3(1.0, 0.65, 0.15),
                                          vec3(0.15, 0.9, 1.0), vec3(0.3, 0.25, 1.0), vec3(0.75, 0.25, 1.0));
-            float x = hue * 6.0;
-            int i = int(floor(x));
+            // (Never out of the array, even for a NaN, which fails every comparison: the card stopped on a register out of range, 31 October 2026.)
+            float x = hue >= 0.0 && hue < 1.0 ? hue * 6.0 : 0.0;
+            int i = clamp(int(floor(x)), 0, 5);
             float f = smoothstep(0.0, 1.0, x - floor(x));
-            return mix(hues[i % 6], hues[(i + 1) % 6], f);
+            return mix(hues[i], hues[(i + 1) % 6], f);
         }
 
         vec3 soup(vec2 p)
