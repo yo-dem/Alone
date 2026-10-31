@@ -128,6 +128,55 @@ static partial class Checks
         Console.WriteLine($"        {hung} cose appese, tutte fuori dai muri (spessore massimo {most:0.00} m)");
     }
 
+    // Jumping before a door the eyes stay out of the stones over the arch (31 October 2026: "riesco a vedere l'interno della
+    // torre, come se penetrassi nel muro"); an arrow stuck in the door swings with it ("resta appesa nel nulla").
+    public static void DoorKeepsEyesAndArrows()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, TowerPlan.Bastion, 24f)!;
+        terrain.SetSites([tower.Site]);
+        var walls = new Structures();
+        walls.Add(tower.Pieces);
+        walls.Add(tower.Doors.Where(d => !d.Prop).Select(d => d.Stop));
+        var door = tower.Doors[0];
+        var outward = Vector3.Normalize(new Vector3(door.Middle.X - tower.Middle.X, 0f, door.Middle.Z - tower.Middle.Z));
+        // (Against the boards, on the outer side, the body's radius off them, at the top of the jump.)
+        var shut = (door.Block.A + door.Block.B) / 2f;
+        float boards = MathF.Abs(Vector3.Dot(door.Block.B - door.Block.A, outward)) / 2f;
+        var feet = (shut + outward * (boards + Player.BodyRadius + 0.01f)) with { Y = tower.Middle.Y + 1.14f };
+        const float Eyes = 1.5f;
+        float top = feet.Y + Eyes + 0.15f;
+        Require(walls.Inside(feet + new Vector3(0f, Eyes, 0f)), "la prova non mette gli occhi nel muro sopra la porta: non riproduce il difetto");
+        float room = walls.Headroom(feet + new Vector3(0f, Player.Height, 0f), top, 0.2f);
+        Require(room < top && !walls.Inside(new Vector3(feet.X, room - 0.15f, feet.Z)), $"gli occhi restano nel muro sopra la porta ({top:0.00} contro {room:0.00})");
+        // Loosed at the door from outside, then the door opened.
+        var solid = new Structures();
+        solid.Add(tower.Pieces);
+        solid.Add(tower.Doors.Where(d => !d.Prop).Select(d => d.Stop));
+        var ground = new Ground(terrain, new Blocks(terrain), solid);
+        using var trees = new TreeField(terrain, 1337);
+        var arrows = new Arrows();
+        var mark = shut + new Vector3(0.2f * outward.Z, 0f, -0.2f * outward.X);
+        var from = mark + outward * 3f;
+        arrows.Loose(from, Arrows.Aim(from, mark, 42f), 1f, 1f, aided: false);
+        Building.Doorway? DoorAt(Vector3 at) => tower.Doors.FirstOrDefault(d => d.Holds(at, 0.2f));
+        for (int i = 0; i < 30; i++) arrows.Update(0.02f, ground, trees, null, null, null, null, DoorAt);
+        var seen = new List<ArrowView>();
+        arrows.Collect(seen);
+        Require(seen.Count == 1 && seen[0].Stuck, "la freccia non si pianta nella porta");
+        var before = seen[0].Position;
+        float hinge = Vector2.Distance(new(before.X, before.Z), new(door.Hinge.X, door.Hinge.Z));
+        var stand = shut + outward * 1.5f;
+        Require(tower.Toggle(stand, stand + new Vector3(0f, 1.1f, 0f), Vector3.Normalize(door.Middle - (stand + new Vector3(0f, 1.1f, 0f)))), "la porta non si apre");
+        for (int i = 0; i < 60; i++) { tower.Update(0.02f, out _); arrows.Update(0.02f, ground, trees, null, null, null, null, DoorAt); }
+        seen.Clear();
+        arrows.Collect(seen);
+        Require(door.Wide && Vector3.Distance(seen[0].Position, before) > 0.3f, $"la freccia resta dov'era, a {Vector3.Distance(seen[0].Position, before):0.00} m");
+        Require(MathF.Abs(Vector2.Distance(new(seen[0].Position.X, seen[0].Position.Z), new(door.Hinge.X, door.Hinge.Z)) - hinge) < 0.01f, "la freccia si stacca dalla porta che gira");
+        tower.Reset();
+    }
+
     // The pen's gate (31 October 2026): the action key near by opens it; shut it stops one, open one walks in.
     public static void PenGateOpens()
     {

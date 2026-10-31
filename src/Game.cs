@@ -111,7 +111,11 @@ public sealed partial class Game : IDisposable
     // UnderfootClear: the angle off straight down the body takes, seen from the eyes (some 0.3 m at 1.5 m).
     private const float UnderfootClear = 12f * MathF.PI / 180f;
     private float LowestEyesPitch => -(MathF.PI / 2f - UnderfootClear - ViewAngle / 2f);
-    private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes, 0f);
+    private Vector3 EyesAt => _player.VisualPosition + new Vector3(0f, FirstViewEyes - _eyesDown, 0f);
+    // The body stops 0.9 m over the feet and the eyes are at 1.5: jumping in a doorway's recess they went up into the stones over
+    // the arch, and the room showed ("come se penetrassi nel muro", 31 October 2026). Under anything the view stays EyesClear below it.
+    private const float EyesClear = 0.15f, EyesSpread = 0.2f, EyesBackRate = 10f;
+    private float _eyesDown;
     private Vector3 CameraRight
     {
         get

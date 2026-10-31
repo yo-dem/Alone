@@ -38,7 +38,7 @@ public sealed class Skeletons(TerrainField terrain, Ground ground, TreeField tre
     // (Since 23 October on the paths, below: SpawnFar is left for those summoned, wandering.)
     public const float SpawnNear = 24f, SpawnFar = 64f;
     public const int PackMost = 4;
-    private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5.5 with a tool, 7.5 empty-handed)
+    private const float ChaseSpeed = 4.5f, WalkSpeed = 1.4f, FleeSpeed = 5f; // (metres a second: the player runs at 5 with a tool, 6.8 empty-handed)
     public const float TouchRange = 0.8f, TouchInterval = 1.25f;
     public const float RecoilDistance = 2.4f, RecoilSeconds = 0.5f, RecoilHeight = 0.65f;
     public const float AssistRange = 2.7f;

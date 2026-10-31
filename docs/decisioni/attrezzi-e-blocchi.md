@@ -194,3 +194,4 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
   Fatto: tolti sassi e asse dal pavimento, sulle pareti interne toppe di muretto a blocchi sporgenti; immagini a 256; il rilievo
   si legge anche all'ombra. Misurato: nessuna differenza di FPS con e senza torre. Visti fuori (pietre bombate, contorni fini);
   dentro solo al buio. Assi e travi del soffitto restano (scelta mia). Da giudicare.
+- [31/10] **"Se piazzo una freccia sulla porta e poi apro la porta la freccia resta appesa nel nulla"**: la freccia piantata in una porta ora gira con la porta, anche nelle ante dell'armadio e nel cancelletto. Verificato solo nelle verifiche, gioco aperto dall'utente. Da giudicare.

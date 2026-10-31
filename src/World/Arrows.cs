@@ -29,7 +29,8 @@ public sealed class Arrows
     private const float Step = 0.3f;   // (metres at most an arrow goes in one test)
     public const float Sink = 0.12f;  // (how far past the place it strikes an arrow stuck there is kept)
     private struct Arrow { public Vector3 Position, Velocity, Direction; public float Age, Damage, Power; public bool Stuck, Spent, Gathering, Aided; public int Id;
-        public int Pig; public Vector3 OnPig, PigWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame: Pigs.ArrowSpot)
+        public int Pig; public Vector3 OnPig, PigWay;
+        public Building.Doorway? Door; public Vector3 OnDoor, DoorWay; } // (Pig: the pig it is stuck in, 0 none; where and which way, in the pig's frame: Pigs.ArrowSpot)
     private int _serial;
     private readonly List<Arrow> _arrows = new();
     // The aid to the aim (the user's wish, 22 October 2026: "un meccanismo di aiuto alla mira che
@@ -168,7 +169,7 @@ public sealed class Arrows
     }
 
     /// <summary>A step: the arrows fly, strike, stick; those stuck near <paramref name="gatherer"/> (the player's chest; null: none gathered) come back.</summary>
-    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, IReadOnlyList<Pigs>? herds = null)
+    public void Update(float dt, Ground ground, TreeField trees, Blocks? blocks, Skeletons? skeletons, Vector3? gatherer, IReadOnlyList<Pigs>? herds = null, Func<Vector3, Building.Doorway?>? doorAt = null)
     {
         Hits.Clear();
         _marks.Clear();
@@ -185,6 +186,12 @@ public sealed class Arrows
                 if (FindIn(herds, a.Pig) is not { } pig) { _arrows.RemoveAt(i); GiveBack(); continue; }
                 a.Position = Pigs.OnBody(pig, a.OnPig);
                 a.Direction = Pigs.OnBodyWay(pig, a.PigWay);
+            }
+            // (Stuck in a door, it swings with the door: "la freccia resta appesa nel nulla", 31 October 2026.)
+            if (a.Stuck && a.Door is { } door && !a.Gathering)
+            {
+                a.Position = Vector3.Transform(a.OnDoor, door.Turn);
+                a.Direction = Vector3.Normalize(Vector3.TransformNormal(a.DoorWay, door.Turn));
             }
             if (a.Stuck && !a.Gathering && a.Age > GatherAfter && gatherer is { } near
                 && Vector2.DistanceSquared(new(a.Position.X, a.Position.Z), new(near.X, near.Z)) < GatherReach * GatherReach && MathF.Abs(a.Position.Y - near.Y) < GatherHeight)
@@ -254,6 +261,8 @@ public sealed class Arrows
                 {
                     a.Position = at + a.Direction * Sink;
                     a.Stuck = true;
+                    if (doorAt?.Invoke(at) is { } leaf && Matrix4x4.Invert(leaf.Turn, out var back))
+                        (a.Door, a.OnDoor, a.DoorWay) = (leaf, Vector3.Transform(a.Position, back), Vector3.TransformNormal(a.Direction, back));
                     // (Come down near animals, it startles them: Pigs.Startled.)
                     if (herds is not null) foreach (var herd in herds) herd.Startled(at);
                     a.Age = 0f;

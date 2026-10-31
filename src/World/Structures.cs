@@ -269,6 +269,14 @@ public sealed class Structures
 
     private static float Axis(Vector3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
 
+    /// <summary>How high one may go straight up from <paramref name="from"/>, to <paramref name="top"/> at most, in a column <paramref name="spread"/> round it: the eyes are over the top of the body, which stops nothing up there.</summary>
+    public float Headroom(Vector3 from, float top, float spread)
+    {
+        foreach (var off in (ReadOnlySpan<Vector3>)[Vector3.Zero, new(spread, 0f, 0f), new(-spread, 0f, 0f), new(0f, 0f, spread), new(0f, 0f, -spread)])
+            if (Hit(from + off, (from + off) with { Y = top }) is { } hit) top = hit.Y;
+        return top;
+    }
+
     /// <summary>Whether an axis-aligned body overlaps the architecture; touching faces are allowed.</summary>
     public bool Overlaps(Vector3 min, Vector3 max)
     {

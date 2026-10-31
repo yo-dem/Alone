@@ -60,6 +60,7 @@ var checks = new List<(string Name, Action Run)>
     ("recinto: il cancelletto si apre col tasto azione, chiuso ferma, aperto si entra", Checks.PenGateOpens),
     ("tavoli: al massimo due sedie, tutte rivolte al tavolo", Checks.ChairsFaceTheirTable),
     ("mobili: dalla porta si arriva a tutta la stanza, su ogni piano di ogni tipo di torre", Checks.FurnitureLeavesTheWayFree),
+    ("porte: saltando davanti gli occhi restano fuori dal muro, la freccia piantata gira con la porta", Checks.DoorKeepsEyesAndArrows),
     ("cose appese: drappi, spade e scudi fuori dai muri", Checks.HungThingsClearTheWalls),
     ("animali e farfalle fuori da torri, scale, recinti e fienili", Checks.AnimalsKeepOutOfBuildings),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
@@ -397,7 +398,7 @@ static partial class Checks
             }
             float travelled = new Vector2(player.Position.X - start.X, player.Position.Z - start.Z).Length();
             Require(worst < 0.04f, $"{name}{(jumping ? " saltando" : "")} il corpo si stacca dal terreno di {worst} m");
-            Require(travelled > (name == "in salita" ? 2f * 2f : 2f * 5.5f), $"{name}{(jumping ? " saltando" : "")} si avanza solo di {travelled} m in due secondi");
+            Require(travelled > (name == "in salita" ? 2f * 2f : 2f * 5f), $"{name}{(jumping ? " saltando" : "")} si avanza solo di {travelled} m in due secondi");
         }
     }
 

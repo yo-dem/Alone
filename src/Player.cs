@@ -22,9 +22,9 @@ public sealed class Player
     private const float MaxFallSpeed = 50f;
     private const float WalkSpeed = 3f;
     private const float SneakSpeed = 0.9f;
-    private const float SprintSpeed = 5.5f;
+    private const float SprintSpeed = 5f; // (5.5 until "troppo alta, scendila di un pochino", 31 October 2026; still over a skeleton's chase, 4.5)
     private const float DashFactor = 1.6f; // the sprint (two taps of W, while the breath lasts) over the ordinary run
-    private const float EmptyHandedSprintSpeed = 7.5f; // with nothing in the hand the run is plainly faster
+    private const float EmptyHandedSprintSpeed = 6.8f; // with nothing in the hand the run is plainly faster
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;
     private const float EyeLerpRate = 15f; // how fast the camera drops/rises when sneaking

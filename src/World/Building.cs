@@ -104,6 +104,9 @@ public abstract class Building
             return Block with { A = low, B = high };
         }
 
+        /// <summary>Whether a point is on the door, as it now stands to what meets it (<see cref="Stop"/>).</summary>
+        public bool Holds(Vector3 at, float slack = 0.05f) => Vector3.Clamp(at, Vector3.Min(Stop.A, Stop.B) - new Vector3(slack), Vector3.Max(Stop.A, Stop.B) + new Vector3(slack)) == at;
+
         /// <summary>The door set to open or to shut (a wardrobe's, with the store behind it).</summary>
         public void Set(bool open) => Open = open;
 

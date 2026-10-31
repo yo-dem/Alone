@@ -295,6 +295,15 @@ public sealed partial class WorldScene : IDisposable
             if (t.Pen is { } pen && Vector2.Distance((pen.Min + pen.Max) / 2f, at) < reach) yield return pen;
     }
 
+    /// <summary>The door standing at a point of the world, among the buildings about (what strikes it there goes with it).</summary>
+    public Building.Doorway? DoorAt(Vector3 at)
+    {
+        foreach (var b in Buildings)
+            foreach (var d in b.Doors)
+                if (d.Holds(at)) return d;
+        return null;
+    }
+
     // Whether a building among those about stands on (x, z), with its stairs, pen and barn.
     private bool Built(float x, float z)
     {

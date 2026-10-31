@@ -172,6 +172,9 @@ public sealed partial class Game
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
+        float eyesTop = _player.VisualPosition.Y + FirstViewEyes + EyesClear;
+        float eyesDown = eyesTop - _scene.CameraWalls.Headroom(_player.VisualPosition + new Vector3(0f, Player.Height, 0f), eyesTop, EyesSpread);
+        _eyesDown = eyesDown >= _eyesDown ? eyesDown : float.Lerp(_eyesDown, eyesDown, 1f - MathF.Exp(-EyesBackRate * dt));
         var catMotion = new Vector2(_player.Velocity.X, _player.Velocity.Z);
         // Striking, the tree the blow will land on (the aim is helped to one near
         // by) is faced before anything else: also while walking, as when leaning on the keys to stay
