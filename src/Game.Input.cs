@@ -121,7 +121,8 @@ public sealed partial class Game
         {
             // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
             var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);
-            if (FreeLook)
+            if (_scene.Movables.Holding) _scene.Movables.Drag(delta);
+            else if (FreeLook)
             {
                 _orbitYaw += delta.X * MouseSensitivity;
                 _orbitPitch = Math.Clamp(_orbitPitch - delta.Y * MouseSensitivity, -OrbitPitchLimit - _player.Pitch, OrbitPitchLimit - _player.Pitch);

@@ -5,15 +5,15 @@ namespace Alone.World;
 /// <summary>
 /// The furniture that moves (31 October 2026: "fosse possibile spostarle spingendole o tenendo il tasto E e muovendo il
 /// mouse. Questo sia per i tavoli che per le sedie"): tables, chairs and stools of the buildings near by. Walked into they
-/// slide before the body (<see cref="Push"/>); held with the action key they go to the point of their floor the view falls on
-/// (<see cref="Grab"/>, <see cref="Carry"/>). They stay upright, on their floor, in the room, and stop at whatever is solid;
+/// slide before the body (<see cref="Push"/>); held with the action key the body stands still and the mouse moves them
+/// (<see cref="Grab"/>, <see cref="Drag"/>, <see cref="Carry"/>). They stay upright, on their floor, in the room, and stop at whatever is solid;
 /// what stands on a table goes with it. Their boxes are <see cref="Structures.Loose"/>: this class keeps them there.
 /// Pure rules: the piece's place is <see cref="Building.Furniture"/>'s, what was moved is told to <see cref="Moved"/>.
 /// </summary>
 public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector3 Min, Vector3 Max)> boxOf)
 {
-    private const float HoldFar = 2.8f, HoldClear = 0.35f; // (the most from the feet a piece is sent; how far past its half it keeps from them)
-    private const float PushSpeed = 1.3f, CarrySpeed = 5f, Touch = 0.05f, Lift = 0.04f, GrabSlack = 0.12f, LetGo = Building.Reach + 1f;
+    private const float PushSpeed = 1.3f, CarrySpeed = 5f, Touch = 0.05f, Lift = 0.04f, GrabSlack = 0.12f;
+    private const float PerPixel = 0.005f, Slack = 0.2f, BodyClear = 0.08f, InFront = 0.3f; // (metres a pixel of the mouse; how far the mouse may run ahead of a piece stopped; how far it keeps from the body; how far ahead of the feet its middle stays)
     private const float FloorBelow = 0.3f, FloorAbove = 0.6f; // (the feet this near the floor a piece stands on: only then it is pushed)
 
     /// <summary>Whether a model of the furniture can be moved.</summary>
@@ -28,7 +28,7 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
     }
     private readonly List<Item> _items = new();
     private (Building Building, int Index)? _held;
-    private Vector2 _grip; // (where its middle is from the point of the floor looked at, as it was taken)
+    private Vector2 _wanted, _ahead, _right; // (where the mouse has taken it; the two ways it goes, fixed as it was taken: ahead of the body and to the right)
 
     /// <summary>A piece moved: its building and its number among the furniture (to be drawn there).</summary>
     public Action<Building, int>? Moved { get; set; }
@@ -37,6 +37,9 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
     private bool _changed;
     /// <summary>Whether a piece is held with the action key.</summary>
     public bool Holding => _held is not null;
+    /// <summary>The middle of the piece held, on its floor (none held: nothing).</summary>
+    public Vector3? HeldAt => HeldIndex() is var k and >= 0 ? (_items[k].Min + _items[k].Max with { Y = _items[k].Min.Y }) / 2f : null;
+    private int HeldIndex() => _held is { } held ? _items.FindIndex(t => t.Building == held.Building && t.Index == held.Index) : -1;
 
     /// <summary>The pieces of these buildings, where they are now, among what is solid.</summary>
     public void Refresh(IEnumerable<Building> buildings)
@@ -68,6 +71,11 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
     {
         var t = _items[k];
         var by = new Vector3(step.X, 0f, step.Y);
+        if (_body is { } body)
+        {
+            var near = Vector2.Clamp(body.At, Flat(t.Min) + step, Flat(t.Max) + step);
+            if (Vector2.Distance(near, body.At) < body.Radius || Vector2.Dot(Centre(t) + step - body.At, body.Ahead) < InFront) return false;
+        }
         return t.Building.InRoom(Centre(t) + step) && !solid.Overlaps(t.Min + by + new Vector3(0f, Lift, 0f), t.Max + by, skipLoose: k);
     }
 
@@ -125,18 +133,11 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
         }
         if (best is null) return false;
         _held = (best.Building, best.Index);
-        _grip = Centre(best) - Aimed(feet, eye, look, best.Min.Y);
+        _wanted = Centre(best);
+        var off = Centre(best) - Flat(feet);
+        _ahead = off.LengthSquared() > 1e-4f ? Vector2.Normalize(off) : Vector2.UnitX;
+        _right = new Vector2(-_ahead.Y, _ahead.X);
         return true;
-    }
-
-    // The point of the floor at `floor` the view falls on, within HoldFar of the feet (looking level or up: as far as that).
-    private static Vector2 Aimed(Vector3 feet, Vector3 eye, Vector3 look, float floor)
-    {
-        var body = Flat(feet);
-        var way = Flat(look);
-        var point = look.Y < -0.01f && eye.Y > floor ? Flat(eye + look * ((floor - eye.Y) / look.Y)) : body + (way == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(way)) * HoldFar;
-        var off = point - body;
-        return off.Length() > HoldFar ? body + Vector2.Normalize(off) * HoldFar : point;
     }
 
     // How far along the ray it enters the box (slabs).
@@ -156,31 +157,30 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
     }
 
     /// <summary>
-    /// The piece held goes to the point of its floor the view falls on (31 October 2026: "non riesco a spostare bene le sedie
-    /// o il tavolo se non lateralmente": held at one distance from the body the mouse took it only round it): turning moves it
-    /// aside, looking down brings it near, looking up sends it off, its height never changing. It keeps clear of the body,
-    /// stops at what is solid, and is let go if left behind.
+    /// The mouse moved by <paramref name="pixels"/> with a piece held (31 October 2026: "si sposta seguendo un arco e non
+    /// verticalmente o orizzontalmente a seconda del mio movimento"): up and down the screen ahead and back, left and right
+    /// aside, in straight lines fixed as it was taken (it followed the view at first, and the view turns round the body).
     /// </summary>
-    public void Carry(Vector3 feet, Vector3 eye, Vector3 look, float dt)
+    public void Drag(Vector2 pixels)
     {
-        if (_held is not { } held) return;
-        int k = _items.FindIndex(t => t.Building == held.Building && t.Index == held.Index);
+        if (Holding) _wanted += (_right * pixels.X - _ahead * pixels.Y) * PerPixel;
+    }
+
+    /// <summary>The piece held goes where the mouse took it, stopping at what is solid and at the body, always ahead of it.</summary>
+    public void Carry(Vector3 feet, float radius, float dt)
+    {
+        int k = HeldIndex();
         if (k < 0) { _held = null; return; }
-        var t = _items[k];
-        var body = Flat(feet);
-        var target = Aimed(feet, eye, look, t.Min.Y) + _grip;
-        // (Clear of the body: past its own half and the body's radius; on the side it is on, if the view falls under the feet.)
-        float least = MathF.Max(t.Max.X - t.Min.X, t.Max.Z - t.Min.Z) / 2f + HoldClear, from = (target - body).Length();
-        if (from < least)
-        {
-            var side = from > 0.01f ? target - body : Centre(t) - body;
-            target = body + Vector2.Normalize(side) * least;
-        }
-        var step = target - Centre(t);
+        _body = (Flat(feet), radius + BodyClear, _ahead);
+        var step = _wanted - Centre(_items[k]);
         float length = step.Length(), most = CarrySpeed * dt;
         Slide(k, length > most ? step / length * most : step);
-        if (Vector2.Distance(Centre(_items[k]), Flat(feet)) > LetGo) _held = null;
+        _body = null;
+        // (Stopped by something, the mouse does not run on: turning back it answers at once.)
+        var left = _wanted - Centre(_items[k]);
+        if (left.Length() > Slack) _wanted = Centre(_items[k]) + Vector2.Normalize(left) * Slack;
     }
+    private (Vector2 At, float Radius, Vector2 Ahead)? _body; // (the body a piece held keeps clear of)
 
     /// <summary>The action key let go.</summary>
     public void Release() => _held = null;

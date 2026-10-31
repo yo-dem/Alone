@@ -125,7 +125,7 @@ public sealed partial class Game
         objectShader.Set("uViewProj", handView);
         // (In the bow's sight too, since 24 October 2026: "quando... premo il tasto destro che zooma,
         // voglio vedere anche la mano"; until then the bow was hidden there.)
-        if (HeldModel is { } held)
+        if (HeldModel is { } held && !_scene.Movables.Holding) // (moving furniture, nothing in the way of the view)
         {
             if (held == _bowModel) DrawBowThroughEyes(objectShader);
             else held.Draw(objectShader, HeldThroughEyes(held));

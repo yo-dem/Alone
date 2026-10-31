@@ -90,29 +90,42 @@ static partial class Checks
         var stand = table.At + inward * 1.5f;
         var eye = stand + new Vector3(0f, 1.1f, 0f);
         Require(movables.Grab(stand, eye, Vector3.Normalize(table.At + new Vector3(0f, 0.5f, 0f) - eye)), "il tavolo guardato non si prende");
-        // Held, it goes to the point of the floor looked at, nearer, farther and aside, at one height.
-        Vector2 Flat(Vector3 p) => new(p.X, p.Z);
-        float Off() => Vector2.Distance(Flat(tower.Furniture[tableAt].At), Flat(stand));
+        // Held, the mouse moves it straight back and aside, at one height, and it stays clear of the body.
         var toTable = Vector3.Normalize((table.At - stand) with { Y = 0f });
-        var aside = new Vector3(-toTable.Z, 0f, toTable.X);
-        void Hold(Vector3 point) { for (int i = 0; i < 120; i++) movables.Carry(stand, eye, Vector3.Normalize(point - eye), 1f / 60f); }
-        float was = Off();
-        Hold((stand + toTable * 0.2f) with { Y = table.At.Y });
-        float nearer = Off();
-        Require(nearer < was - 0.1f, $"guardando più in basso il tavolo non si avvicina (da {was:0.00} a {nearer:0.00} m)");
-        Require(nearer > Player.BodyRadius, "il tavolo tenuto entra nel personaggio");
-        Require(tower.Furniture[tableAt].At.Y == table.At.Y, "il tavolo tenuto si stacca dal pavimento");
-        Hold((stand + toTable * 2.5f) with { Y = table.At.Y + 2f });
-        Require(tower.Furniture[tableAt].At.Y == table.At.Y, "guardando in alto il tavolo si stacca dal pavimento");
-        Require(Off() > nearer + 0.1f, $"guardando più in alto il tavolo non si allontana (da {nearer:0.00} a {Off():0.00} m)");
-        var before = tower.Furniture[tableAt].At;
-        Hold((stand + (toTable + aside) * 1.1f) with { Y = table.At.Y });
-        Require(MathF.Abs(Vector3.Dot(tower.Furniture[tableAt].At - before, aside)) > 0.1f, "il tavolo tenuto non si sposta di lato");
+        void Run() { for (int i = 0; i < 60; i++) movables.Carry(stand, Player.BodyRadius, 1f / 60f); }
+        movables.Drag(new Vector2(0f, 40f)); // (down the screen: 0.2 m toward the body)
+        Run();
+        var drawn = tower.Furniture[tableAt].At - table.At;
+        Require(Vector3.Dot(drawn, -toTable) > 0.15f, $"il mouse in basso non avvicina il tavolo ({Vector3.Dot(drawn, -toTable):0.00} m)");
+        Require(MathF.Abs(drawn.Y) < 1e-4f, "il tavolo tenuto si stacca dal pavimento");
+        Require(MathF.Abs(Vector3.Dot(drawn, new Vector3(-toTable.Z, 0f, toTable.X))) < 0.01f, $"il tavolo tenuto non va dritto ({drawn})");
+        movables.Drag(new Vector2(0f, 2000f));
+        Run();
+        var body = new Vector2(stand.X, stand.Z);
+        var solidTable = WorldScene.FurnitureBlocks(tower).First(p => p.Prop && Vector3.Distance(((p.A + p.B) / 2f) with { Y = tower.Furniture[tableAt].At.Y }, tower.Furniture[tableAt].At) < 0.1f);
+        Require(Vector2.Distance(Vector2.Clamp(body, new(solidTable.A.X, solidTable.A.Z), new(solidTable.B.X, solidTable.B.Z)), body) >= Player.BodyRadius, "il tavolo tenuto entra nel personaggio");
         var moved = tower.Furniture[tableAt].At - table.At;
         foreach (var (f, i) in riders)
             Require(Vector3.Distance(tower.Furniture[i].At - f.At, moved) < 1e-3f, $"{f.Model} resta indietro quando il tavolo si sposta");
         movables.Release();
         Require(!movables.Holding, "il tavolo resta preso");
+        // A chair in the open goes in a straight line aside, not round the body.
+        var freeAt = Chair();
+        var chairStand = (room with { Y = freeAt.Y }) + Vector3.Normalize((room - freeAt) with { Y = 0f }) * 0.3f;
+        var chairEye = chairStand + new Vector3(0f, 1.2f, 0f);
+        Require(movables.Grab(chairStand, chairEye, Vector3.Normalize(freeAt + new Vector3(0f, 0.4f, 0f) - chairEye)), "la sedia guardata non si prende");
+        var ahead = Vector3.Normalize((freeAt - chairStand) with { Y = 0f });
+        var side = new Vector3(-ahead.Z, 0f, ahead.X);
+        foreach (float way2 in (ReadOnlySpan<float>)[1f, -2f])
+        {
+            var from = Chair();
+            for (int i = 0; i < 30; i++) { movables.Drag(new Vector2(way2 * 2f, 0f)); movables.Carry(chairStand, Player.BodyRadius, 1f / 60f); }
+            var off = Chair() - from;
+            Require(MathF.Abs(Vector3.Dot(off, ahead)) < 0.02f, $"la sedia tenuta segue un arco ({Vector3.Dot(off, ahead):0.00} m avanti su {Vector3.Dot(off, side):0.00} di lato)");
+        }
+        Require(Vector3.Distance(Chair(), freeAt) > 0.1f, "la sedia tenuta non si sposta di lato");
+        movables.Release();
+        there = Chair();
         // Saved, put back.
         var saved = tower.MovedFurniture().ToList();
         Require(saved.Count >= riders.Count + 2, $"{saved.Count} mobili da salvare");

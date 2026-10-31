@@ -107,7 +107,18 @@ public sealed partial class Game
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
         _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
-        bool scoping = Scoping, atEyes = (_eyesChosen || scoping) && !_vitals.Dead;
+        // (Moving a piece of furniture the view goes to the eyes and looks at it, the body standing still: "deve cambiare la
+        // visuale per rendere totalmente agevole spostare le cose". The mouse is the piece's meanwhile, OnMouseMove.)
+        bool moving = _scene.Movables.Holding;
+        if (moving) move = Vector2.Zero;
+        if (_scene.Movables.HeldAt is { } piece)
+        {
+            var toPiece = piece + new Vector3(0f, HeldLookUp, 0f) - EyesAt;
+            float turn = 1f - MathF.Exp(-HeldLookRate * dt);
+            _player.Yaw += MathF.IEEERemainder(MathF.Atan2(toPiece.Z, toPiece.X) - _player.Yaw, MathF.Tau) * turn;
+            _player.Pitch += (MathF.Max(MathF.Atan2(toPiece.Y, new Vector2(toPiece.X, toPiece.Z).Length()), LowestEyesPitch) - _player.Pitch) * turn;
+        }
+        bool scoping = Scoping, atEyes = (_eyesChosen || scoping || moving) && !_vitals.Dead;
         if (scoping && !_wasScoping)
         {
             var toAim = _bowAim - EyesAt;
@@ -150,8 +161,8 @@ public sealed partial class Game
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
         _player.EmptyHanded = _carried.EmptyHand;
         _player.Update(_ground, dt, move,
-            up: playing && _keyboard.IsKeyPressed(Key.Space),
-            down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
+            up: playing && !moving && _keyboard.IsKeyPressed(Key.Space),
+            down: playing && !moving && _keyboard.IsKeyPressed(Key.ShiftLeft),
             // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
             sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
 
@@ -172,10 +183,11 @@ public sealed partial class Game
         _treeField.ResolveCollision(ref _player.Position, Player.BodyRadius);
         _scene.Architecture.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
         _blocks.ResolveCollision(ref _player.Position, ref _player.Velocity, Player.BodyRadius, Player.Height, 0.55f);
-        // The furniture: held with the action key it follows the view, walked into it slides ahead.
+        // The furniture: held with the action key the mouse moves it, walked into it slides ahead.
+        if (TestGrab && !_testGrabbed && IntroOver && _time > 14f) { var aim = HandsNow(true); _testGrabbed = _scene.Movables.Grab(_player.Position, aim.Eye, aim.Look); }
         if (_scene.Movables.Holding)
         {
-            if (playing && !_bagOpen && _keyboard.IsKeyPressed(Key.E)) { var hands = HandsNow(playing); _scene.Movables.Carry(_player.Position, hands.Eye, hands.Look, dt); }
+            if (playing && !_bagOpen && (_keyboard.IsKeyPressed(Key.E) || TestGrab)) _scene.Movables.Carry(_player.Position, Player.BodyRadius, dt);
             else _scene.Movables.Release();
         }
         if (playing && _player.OnGround) _scene.Movables.Push(_player.Position, _player.MoveDirection, Player.BodyRadius, dt);
@@ -344,6 +356,10 @@ public sealed partial class Game
     }
 
     /// <summary>Where the cat stands and whether the game is being played, for <see cref="Interaction"/>.</summary>
+    private static readonly bool TestGrab = Environment.GetEnvironmentVariable("ALONE_GRAB") == "1"; // (a test view: the piece looked at held)
+    private bool _testGrabbed;
+    private const float HeldLookUp = 0.4f, HeldLookRate = 7f; // (a piece of furniture held: how high over its floor the view looks at it; how fast it follows)
+
     private Hands HandsNow(bool playing)
     {
         var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
