@@ -65,7 +65,7 @@ Qui si aggiunge una riga solo se è una regola permanente.
   mirino, arco a piatto in prima persona.
 - **Blocchi**: muri trasparenti o tagliati, faccia illuminata, prima persona automatica (nelle strutture e col piccone), blocchi e pinnacoli nel mondo.
 - **Personaggio**: altezza 1,25 m approvata, non cambiarla; sempre opaco; niente scelta del personaggio. Visuale: prima persona predefinita (obiettivo da 50 mm) finché non ci sarà un nostro modello 3D con lo stesso scheletro e le stesse animazioni, poi di nuovo terza (`Game.EyesFirst`); Ctrl + rotellina per cambiare, niente tasto V né menu.
-- **Mobili**: non si spostano (spostamento provato e tolto il 31/10), niente presa senza mira.
+- **Mobili**: non si spostano (provato e tolto il 31/10).
 - **Architetture**: niente Minecraft, blocchi, moduli o "costruibile dal giocatore" nelle costruzioni del
   mondo; si esplorano soltanto. Regola per ogni architettura: pietra grigia (muschio solo nelle fughe), niente
   mosaico di colori, niente spigoli verticali vivi, niente perfettamente dritto; muri diroccati a blocchi,
