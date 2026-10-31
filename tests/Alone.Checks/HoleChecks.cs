@@ -15,7 +15,7 @@ static partial class Checks
         var spawn = WorldScene.FindSpawn(terrain);
         var plans = new List<TowerPlan> { TowerPlan.Bastion, TowerPlan.Lookout, TowerPlan.Garrison, TowerPlan.Farm, TowerPlan.Ruined };
         
-        const int Grazes = 3;
+        const int Grazes = 4;
         long rays = 0;
         int holes = 0;
         var report = new List<string>();
@@ -77,7 +77,7 @@ static partial class Checks
             foreach (var (eye, way) in escaped)
                 {
                     if (way.Y < -0.3f) continue; // (down into the ground, where the mesh stops: the land is there)
-                    if (bare.Hit(eye, eye + way * 60f) is not { } wall || wall.Y < tower.Middle.Y + 0.45f || !bare.Inside(wall + way * 0.3f + Vector3.UnitY * 0.08f)) continue;
+                    if (bare.Hit(eye, eye + way * 60f) is not { } wall || wall.Y < tower.Middle.Y + 0.45f || !bare.Inside(wall + way * 0.3f + Vector3.UnitY * 0.15f)) continue;
                     var u = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY)) * 0.05f;
                     var v = Vector3.Normalize(Vector3.Cross(way, u)) * 0.05f;
                     // (At least 6 mm wide: a hair between two faces that share an edge does not show.)
