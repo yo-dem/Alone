@@ -295,7 +295,11 @@ public sealed partial class WorldScene
             _pictures.Bind();
             BlockShader.Set("uBlockAtlas", StructureRenderer.Unit);
             BlockShader.Set("uRelief", StructureRenderer.Relief);
+            // (Both sides: the rounded and bent edges of stones part by millimetres, and faces inside the walling are left out; through such a
+            // crack the sky showed, right through the wall, 31 October 2026: "buchi". Seen from behind a face stops the view, dark.)
+            _gl.Disable(EnableCap.CullFace);
             DrawBuildings(inView);
+            _gl.Enable(EnableCap.CullFace);
             // (Their furniture, KayKit's, with its own pictures: PropRenderer.)
             BlockShader.Set("uBlockAtlas", PropRenderer.Unit);
             foreach (var d in _drawn)
