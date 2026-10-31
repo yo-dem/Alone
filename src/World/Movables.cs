@@ -13,6 +13,7 @@ namespace Alone.World;
 public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector3 Min, Vector3 Max)> boxOf)
 {
     private const float PushSpeed = 1.3f, CarrySpeed = 5f, Touch = 0.05f, Lift = 0.04f, GrabSlack = 0.12f;
+    private const float NearGrab = 2.2f, BehindCost = 0.5f; // (how far from the body a piece is taken without aiming; what being behind counts for, in metres at the most twice)
     private const float PerPixel = 0.005f, Slack = 0.2f, BodyClear = 0.08f, InFront = 0.3f; // (metres a pixel of the mouse; how far the mouse may run ahead of a piece stopped; how far it keeps from the body; how far ahead of the feet its middle stays)
     private const float FloorBelow = 0.3f, FloorAbove = 0.6f; // (the feet this near the floor a piece stands on: only then it is pushed)
 
@@ -73,8 +74,12 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
         var by = new Vector3(step.X, 0f, step.Y);
         if (_body is { } body)
         {
-            var near = Vector2.Clamp(body.At, Flat(t.Min) + step, Flat(t.Max) + step);
-            if (Vector2.Distance(near, body.At) < body.Radius || Vector2.Dot(Centre(t) + step - body.At, body.Ahead) < InFront) return false;
+            // (What is already too near may still go away: only drawing nearer is refused, or a piece touching the body stuck.)
+            float now = Vector2.Distance(Vector2.Clamp(body.At, Flat(t.Min), Flat(t.Max)), body.At);
+            float then = Vector2.Distance(Vector2.Clamp(body.At, Flat(t.Min) + step, Flat(t.Max) + step), body.At);
+            if (then < body.Radius && then < now) return false;
+            float front = Vector2.Dot(Centre(t) - body.At, body.Ahead), after = Vector2.Dot(Centre(t) + step - body.At, body.Ahead);
+            if (after < InFront && after < front) return false;
         }
         return t.Building.InRoom(Centre(t) + step) && !solid.Overlaps(t.Min + by + new Vector3(0f, Lift, 0f), t.Max + by, skipLoose: k);
     }
@@ -132,12 +137,44 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
             if (Along(eye, look, t.Min - new Vector3(GrabSlack), t.Max + new Vector3(GrabSlack)) is { } along && along < nearest) (best, nearest) = (t, along);
         }
         if (best is null) return false;
+        Take(best, feet);
+        return true;
+    }
+
+    /// <summary>
+    /// The action key pressed with nothing else at hand: the piece of the room nearest the body is taken hold of, without
+    /// aiming at it, those on the side one looks at first (31 October 2026: "a causa dell'ambiente stretto continuo a non
+    /// riuscire a toccare le sedie o gli oggetti che sono sotto un certo valore"). Whether one was.
+    /// </summary>
+    public bool GrabNear(Vector3 feet, Vector3 look)
+    {
+        var body = Flat(feet);
+        var view = Flat(look);
+        view = view == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(view);
+        Item? best = null;
+        float least = float.MaxValue;
+        foreach (var t in _items)
+        {
+            // (On this floor, from inside the room: not through a wall or a ceiling.)
+            if (MathF.Abs(t.Min.Y - feet.Y) > FloorAbove || !t.Building.InRoom(body, 0f)) continue;
+            float away = Vector2.Distance(Vector2.Clamp(body, Flat(t.Min), Flat(t.Max)), body);
+            if (away > NearGrab) continue;
+            var off = Centre(t) - body;
+            float behind = off.LengthSquared() > 1e-4f ? 1f - Vector2.Dot(view, Vector2.Normalize(off)) : 0f, score = away + BehindCost * behind;
+            if (score < least) (best, least) = (t, score);
+        }
+        if (best is null) return false;
+        Take(best, feet);
+        return true;
+    }
+
+    private void Take(Item best, Vector3 feet)
+    {
         _held = (best.Building, best.Index);
         _wanted = Centre(best);
         var off = Centre(best) - Flat(feet);
         _ahead = off.LengthSquared() > 1e-4f ? Vector2.Normalize(off) : Vector2.UnitX;
         _right = new Vector2(-_ahead.Y, _ahead.X);
-        return true;
     }
 
     // How far along the ray it enters the box (slabs).

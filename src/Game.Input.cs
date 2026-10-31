@@ -11,7 +11,7 @@ namespace Alone;
 
 public sealed partial class Game
 {
-    /// <summary>The action key (E): a table or chair looked at near by is taken hold of while the key is down, else the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts.</summary>
+    /// <summary>The action key (E): a table or chair looked at near by is taken hold of while the key is down, else the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the door or gate looked at near by opens or shuts, else the table or chair nearest the body is taken hold of.</summary>
     private void Act()
     {
         if (_vitals.Dead || Dying || !_mouseCaptured) return;
@@ -20,7 +20,8 @@ public sealed partial class Game
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
             if (b.AimedStore(_player.Position, hands.Eye, hands.Look) is { } store) { OpenStore(b, store); return; }
-        _scene.Buildings.Any(b => b.Toggle(_player.Position, hands.Eye, hands.Look));
+        if (_scene.Buildings.Any(b => b.Toggle(_player.Position, hands.Eye, hands.Look))) return;
+        _scene.Movables.GrabNear(_player.Position, hands.Look); // (nothing aimed at: the piece near by, no aiming in a narrow room)
     }
 
     private void OnKeyDown(IKeyboard keyboard, Key key, int scancode)

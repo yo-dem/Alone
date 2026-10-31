@@ -202,10 +202,12 @@ public abstract class Building
     public IEnumerable<(int Index, Vector3 At)> MovedFurniture() =>
         Enumerable.Range(0, _furniture.Count).Where(i => _furniture[i].At != _furnitureHomes[i]).Select(i => (i, _furniture[i].At));
     /// <summary>Whether a point (world x, z) is well inside the room's walls, on any floor: how far a piece of furniture may go.</summary>
-    public bool InRoom(Vector2 at)
+    public bool InRoom(Vector2 at) => InRoom(at, 0.3f);
+    /// <summary>The same, <paramref name="margin"/> in from its sides.</summary>
+    public bool InRoom(Vector2 at, float margin)
     {
         var p = Local(new Vector3(at.X, 0f, at.Y));
-        return p.X > _room.Min.X + 0.3f && p.X < _room.Max.X - 0.3f && p.Z > _room.Min.Z + RoomFrontEdge && p.Z < _room.Max.Z - 0.3f;
+        return p.X > _room.Min.X + margin && p.X < _room.Max.X - margin && p.Z > _room.Min.Z + margin + RoomFrontEdge - 0.3f && p.Z < _room.Max.Z - margin;
     }
     private const float RoomFrontEdge = 0.8f; // (the room's box starts outside the door: a piece stops short of the doorway)
 

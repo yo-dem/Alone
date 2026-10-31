@@ -141,6 +141,56 @@ static partial class Checks
         tower.Reset();
     }
 
+    // Taken without aiming (31 October 2026: "a causa dell'ambiente stretto continuo a non riuscire a toccare le sedie"):
+    // on every kind of tower every piece of a room is taken from near by, the view looking at the floor anywhere, and moves
+    // from there, however close to the body or to a wall it stands. Not through a wall from outside.
+    public static void FurnitureTakenWithoutAiming()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        int taken = 0;
+        foreach (var plan in TowerPlan.Models.Concat(Enumerable.Range(1, 12).Select(TowerPlan.Vary)))
+        {
+            var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
+            var architecture = new Structures();
+            var movables = MovablesOf(tower, architecture);
+            for (int i = 0; i < tower.Furniture.Count; i++)
+            {
+                var f = tower.Furniture[i];
+                if (!Movables.Moves(f.Model)) continue;
+                var room = ((tower.RoomBox.Min + tower.RoomBox.Max) / 2f) with { Y = f.At.Y };
+                // (Beside it toward the room, the body as near as it comes; looking down, every way round.)
+                var (min, max) = PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength);
+                float half = MathF.Max(max.X - min.X, max.Z - min.Z) / 2f;
+                var feet = f.At + Vector3.Normalize(room - f.At) * (half + Player.BodyRadius);
+                foreach (float a in (ReadOnlySpan<float>)[0f, 2f, 4f])
+                {
+                    var look = Vector3.Normalize(new Vector3(MathF.Cos(a), -1.2f, MathF.Sin(a)));
+                    Require(movables.GrabNear(feet, look) && movables.HeldAt is not null, $"{plan.Name}: {f.Model} non si prende da vicino");
+                    movables.Release();
+                }
+                Require(movables.Grab(feet, feet + new Vector3(0f, 1.2f, 0f), Vector3.Normalize(f.At - feet - new Vector3(0f, 0.9f, 0f)))
+                    && Vector2.Distance(new(movables.HeldAt!.Value.X, movables.HeldAt.Value.Z), new(f.At.X, f.At.Z)) < 0.3f, $"{plan.Name}: guardando {f.Model} se ne prende un altro");
+                var start = tower.Furniture[i].At;
+                float most = 0f;
+                foreach (var drag in (ReadOnlySpan<Vector2>)[new(0f, -40f), new(0f, 40f), new(40f, 0f), new(-40f, 0f)])
+                {
+                    movables.Drag(drag);
+                    for (int k = 0; k < 30; k++) movables.Carry(feet, Player.BodyRadius, 1f / 60f);
+                    most = MathF.Max(most, Vector3.Distance(tower.Furniture[i].At, start));
+                }
+                Require(most > 0.1f, $"{plan.Name}: {f.Model} preso non si muove in nessuna direzione ({most:0.00} m)");
+                movables.Release();
+                tower.Reset();
+                movables.Refresh([tower]);
+                taken++;
+            }
+            var outside = tower.InWorldAt(new Vector3(0f, 0f, -1.5f));
+            Require(!movables.GrabNear(outside, Vector3.Normalize(tower.Middle - outside)), $"{plan.Name}: un mobile si prende da fuori attraverso il muro");
+        }
+        Console.WriteLine($"        {taken} mobili presi senza mirare e spostati");
+    }
+
     // The pen's gate (31 October 2026): the action key near by opens it; shut it stops one, open one walks in.
     public static void PenGateOpens()
     {

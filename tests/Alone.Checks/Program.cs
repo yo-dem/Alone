@@ -60,6 +60,7 @@ var checks = new List<(string Name, Action Run)>
     ("recinto: il cancelletto si apre col tasto azione, chiuso ferma, aperto si entra", Checks.PenGateOpens),
     ("tavoli: al massimo due sedie, tutte rivolte al tavolo", Checks.ChairsFaceTheirTable),
     ("mobili: tavoli e sedie si spingono e si prendono col tasto azione, restano nella stanza, ciò che sta sul tavolo li segue, si salvano", Checks.FurnitureMoves),
+    ("mobili: si prendono da vicino senza mirare, anche in una stanza stretta, e da lì si muovono; non attraverso i muri", Checks.FurnitureTakenWithoutAiming),
     ("animali e farfalle fuori da torri, scale, recinti e fienili", Checks.AnimalsKeepOutOfBuildings),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
     ("casetta: accanto alla torre e lontana dalla casa, alla stessa quota, la porta verso la torre; chiusa ferma, aperta si entra", Checks.CottageByTheTower),
