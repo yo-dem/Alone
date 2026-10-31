@@ -90,13 +90,24 @@ static partial class Checks
         var stand = table.At + inward * 1.5f;
         var eye = stand + new Vector3(0f, 1.1f, 0f);
         Require(movables.Grab(stand, eye, Vector3.Normalize(table.At + new Vector3(0f, 0.5f, 0f) - eye)), "il tavolo guardato non si prende");
-        for (int i = 0; i < 90; i++)
-        {
-            float turn = 0.2f * MathF.Sin(i * 0.2f);
-            var off = Vector3.Normalize(table.At - stand);
-            movables.Carry(stand + new Vector3(0.01f * i * off.Z, 0f, 0f), new Vector3(off.X * MathF.Cos(turn) - off.Z * MathF.Sin(turn), 0f, off.Z * MathF.Cos(turn) + off.X * MathF.Sin(turn)), 1f / 60f);
-        }
-        Require(Vector3.Distance(tower.Furniture[tableAt].At, table.At) > 0.02f, "il tavolo preso non segue la visuale");
+        // Held, it goes to the point of the floor looked at, nearer, farther and aside, at one height.
+        Vector2 Flat(Vector3 p) => new(p.X, p.Z);
+        float Off() => Vector2.Distance(Flat(tower.Furniture[tableAt].At), Flat(stand));
+        var toTable = Vector3.Normalize((table.At - stand) with { Y = 0f });
+        var aside = new Vector3(-toTable.Z, 0f, toTable.X);
+        void Hold(Vector3 point) { for (int i = 0; i < 120; i++) movables.Carry(stand, eye, Vector3.Normalize(point - eye), 1f / 60f); }
+        float was = Off();
+        Hold((stand + toTable * 0.2f) with { Y = table.At.Y });
+        float nearer = Off();
+        Require(nearer < was - 0.1f, $"guardando più in basso il tavolo non si avvicina (da {was:0.00} a {nearer:0.00} m)");
+        Require(nearer > Player.BodyRadius, "il tavolo tenuto entra nel personaggio");
+        Require(tower.Furniture[tableAt].At.Y == table.At.Y, "il tavolo tenuto si stacca dal pavimento");
+        Hold((stand + toTable * 2.5f) with { Y = table.At.Y + 2f });
+        Require(tower.Furniture[tableAt].At.Y == table.At.Y, "guardando in alto il tavolo si stacca dal pavimento");
+        Require(Off() > nearer + 0.1f, $"guardando più in alto il tavolo non si allontana (da {nearer:0.00} a {Off():0.00} m)");
+        var before = tower.Furniture[tableAt].At;
+        Hold((stand + (toTable + aside) * 1.1f) with { Y = table.At.Y });
+        Require(MathF.Abs(Vector3.Dot(tower.Furniture[tableAt].At - before, aside)) > 0.1f, "il tavolo tenuto non si sposta di lato");
         var moved = tower.Furniture[tableAt].At - table.At;
         foreach (var (f, i) in riders)
             Require(Vector3.Distance(tower.Furniture[i].At - f.At, moved) < 1e-3f, $"{f.Model} resta indietro quando il tavolo si sposta");

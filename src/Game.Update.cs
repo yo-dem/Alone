@@ -175,7 +175,7 @@ public sealed partial class Game
         // The furniture: held with the action key it follows the view, walked into it slides ahead.
         if (_scene.Movables.Holding)
         {
-            if (playing && !_bagOpen && _keyboard.IsKeyPressed(Key.E)) _scene.Movables.Carry(_player.Position, HandsNow(playing).Look, dt);
+            if (playing && !_bagOpen && _keyboard.IsKeyPressed(Key.E)) { var hands = HandsNow(playing); _scene.Movables.Carry(_player.Position, hands.Eye, hands.Look, dt); }
             else _scene.Movables.Release();
         }
         if (playing && _player.OnGround) _scene.Movables.Push(_player.Position, _player.MoveDirection, Player.BodyRadius, dt);

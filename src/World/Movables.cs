@@ -5,13 +5,14 @@ namespace Alone.World;
 /// <summary>
 /// The furniture that moves (31 October 2026: "fosse possibile spostarle spingendole o tenendo il tasto E e muovendo il
 /// mouse. Questo sia per i tavoli che per le sedie"): tables, chairs and stools of the buildings near by. Walked into they
-/// slide before the body (<see cref="Push"/>); held with the action key they follow the view round the body
+/// slide before the body (<see cref="Push"/>); held with the action key they go to the point of their floor the view falls on
 /// (<see cref="Grab"/>, <see cref="Carry"/>). They stay upright, on their floor, in the room, and stop at whatever is solid;
 /// what stands on a table goes with it. Their boxes are <see cref="Structures.Loose"/>: this class keeps them there.
 /// Pure rules: the piece's place is <see cref="Building.Furniture"/>'s, what was moved is told to <see cref="Moved"/>.
 /// </summary>
 public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector3 Min, Vector3 Max)> boxOf)
 {
+    private const float HoldFar = 2.8f, HoldClear = 0.35f; // (the most from the feet a piece is sent; how far past its half it keeps from them)
     private const float PushSpeed = 1.3f, CarrySpeed = 5f, Touch = 0.05f, Lift = 0.04f, GrabSlack = 0.12f, LetGo = Building.Reach + 1f;
     private const float FloorBelow = 0.3f, FloorAbove = 0.6f; // (the feet this near the floor a piece stands on: only then it is pushed)
 
@@ -27,7 +28,7 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
     }
     private readonly List<Item> _items = new();
     private (Building Building, int Index)? _held;
-    private float _heldAt, _bearing; // (how far from the feet it is held, and how far round from the view)
+    private Vector2 _grip; // (where its middle is from the point of the floor looked at, as it was taken)
 
     /// <summary>A piece moved: its building and its number among the furniture (to be drawn there).</summary>
     public Action<Building, int>? Moved { get; set; }
@@ -124,11 +125,18 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
         }
         if (best is null) return false;
         _held = (best.Building, best.Index);
-        var off = Centre(best) - Flat(feet);
-        var view = Flat(look);
-        _heldAt = off.Length();
-        _bearing = MathF.Atan2(off.Y, off.X) - MathF.Atan2(view.Y, view.X);
+        _grip = Centre(best) - Aimed(feet, eye, look, best.Min.Y);
         return true;
+    }
+
+    // The point of the floor at `floor` the view falls on, within HoldFar of the feet (looking level or up: as far as that).
+    private static Vector2 Aimed(Vector3 feet, Vector3 eye, Vector3 look, float floor)
+    {
+        var body = Flat(feet);
+        var way = Flat(look);
+        var point = look.Y < -0.01f && eye.Y > floor ? Flat(eye + look * ((floor - eye.Y) / look.Y)) : body + (way == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(way)) * HoldFar;
+        var off = point - body;
+        return off.Length() > HoldFar ? body + Vector2.Normalize(off) * HoldFar : point;
     }
 
     // How far along the ray it enters the box (slabs).
@@ -147,15 +155,28 @@ public sealed class Movables(Structures solid, Func<Building.Furnishing, (Vector
         return enter <= leave ? enter : null;
     }
 
-    /// <summary>The piece held follows the view round the body, at the distance it was taken at; it stops at what is solid, and is let go if left behind.</summary>
-    public void Carry(Vector3 feet, Vector3 look, float dt)
+    /// <summary>
+    /// The piece held goes to the point of its floor the view falls on (31 October 2026: "non riesco a spostare bene le sedie
+    /// o il tavolo se non lateralmente": held at one distance from the body the mouse took it only round it): turning moves it
+    /// aside, looking down brings it near, looking up sends it off, its height never changing. It keeps clear of the body,
+    /// stops at what is solid, and is let go if left behind.
+    /// </summary>
+    public void Carry(Vector3 feet, Vector3 eye, Vector3 look, float dt)
     {
         if (_held is not { } held) return;
         int k = _items.FindIndex(t => t.Building == held.Building && t.Index == held.Index);
         if (k < 0) { _held = null; return; }
-        float angle = MathF.Atan2(look.Z, look.X) + _bearing;
-        var target = Flat(feet) + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * _heldAt;
-        var step = target - Centre(_items[k]);
+        var t = _items[k];
+        var body = Flat(feet);
+        var target = Aimed(feet, eye, look, t.Min.Y) + _grip;
+        // (Clear of the body: past its own half and the body's radius; on the side it is on, if the view falls under the feet.)
+        float least = MathF.Max(t.Max.X - t.Min.X, t.Max.Z - t.Min.Z) / 2f + HoldClear, from = (target - body).Length();
+        if (from < least)
+        {
+            var side = from > 0.01f ? target - body : Centre(t) - body;
+            target = body + Vector2.Normalize(side) * least;
+        }
+        var step = target - Centre(t);
         float length = step.Length(), most = CarrySpeed * dt;
         Slide(k, length > most ? step / length * most : step);
         if (Vector2.Distance(Centre(_items[k]), Flat(feet)) > LetGo) _held = null;
