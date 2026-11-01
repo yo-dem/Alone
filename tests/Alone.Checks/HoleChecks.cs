@@ -110,7 +110,7 @@ static partial class Checks
         var tower = Tower.Place(terrain, spawn, Taken, 1337)!;
         foreach (var plan in new[] { DwellingPlan.Trial, DwellingPlan.Trial with { Floors = 1, Veranda = false } })
         {
-            var home = Dwelling.Place(terrain, tower, spawn, Taken, 1337, plan)!;
+            var home = Dwelling.Hamlet(terrain, tower, spawn, Taken, paths.TrailBare, 1337, plan)!.Value.Houses[0];
             var mesh = new DrawnMesh(StructureRenderer.Vertices(home.Pieces, StructureRenderer.Finish.Weathered, home.Middle.Y - 0.25f));
             float inX = plan.Half - Dwelling.Wall, near = Dwelling.Wall, far = plan.Depth - Dwelling.Wall;
             for (int k = 0; k < plan.Floors; k++)

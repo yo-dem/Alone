@@ -5,13 +5,13 @@ using Alone.World;
 
 static partial class Checks
 {
-    // The houses of the set (1 November 2026): beside the first tower, the way of cobbles between the doors; in by the door, past the
-    // furniture; up the outer stair and in by the door above when there is a floor above; a bed, a table with two chairs, a lamp a floor.
+    // The hamlet (1 November 2026): at least three houses square to a lane straight out from the tower's door, their doors to it; in by
+    // the door, past the furniture; up the outer stair and in by the door above; a bed, a table with two chairs, a lamp a floor.
     public static void DwellingsByTheTower()
     {
         int two = 0, one = 0, verandas = 0;
         foreach (int seed in (ReadOnlySpan<int>)[1337, 7, 42, 2024])
-        foreach (var plan in new[] { DwellingPlan.Trial, DwellingPlan.Trial with { Floors = 1, Veranda = false }, DwellingPlan.Vary(seed), DwellingPlan.Vary(seed + 1) })
+        foreach (var first in new[] { DwellingPlan.Trial, DwellingPlan.Trial with { Floors = 1, Veranda = false } })
         {
             var terrain = new TerrainField(seed);
             var spawn = WorldScene.FindSpawn(terrain);
@@ -21,18 +21,28 @@ static partial class Checks
             bool Taken(float x, float z) => paths.Bare(x, z) > 0f || ancient.Covers(x, z);
             var tower = Tower.Place(terrain, spawn, Taken, seed);
             if (tower is null) continue;
-            var home = Dwelling.Place(terrain, tower, spawn, Taken, seed, plan);
-            Require(home is not null, $"seme {seed}: nessun posto per la casa accanto alla torre");
-            terrain.SetSites([tower.Site, home!.Site]);
-            if (seed == 1337 && plan == DwellingPlan.Trial)
-                Console.WriteLine($"        casa di prova: mezzo {home.Middle} quarto {home.Quarter} porta {home.Threshold(0f)} davanti {home.Threshold(4f)} torre {tower.Threshold(0f)} partenza {spawn}");
-            Require(Vector3.Distance(home.Middle, tower.Middle) < 30f, $"seme {seed}: la casa è lontana dalla torre");
-            Near(home.Middle.Y, tower.Middle.Y, 0.01f, $"seme {seed}: la casa non è alla quota della torre");
-            var walk = home.Walk(tower, seed);
-            Require(walk.Stones > 40, $"seme {seed}: il vialetto ha {walk.Stones} ciottoli");
-            Require(walk.Bare(walk.Points[walk.Points.Count / 2].X, walk.Points[walk.Points.Count / 2].Y) > 0.5f, $"seme {seed}: il vialetto non consuma il terreno");
-            Require(Vector2.Distance(walk.Points[0], tower.Threshold(0f)) < 1f && Vector2.Distance(walk.Points[^1], home.Threshold(0f)) < 1f, $"seme {seed}: il vialetto non arriva alle porte");
-
+            var hamlet = Dwelling.Hamlet(terrain, tower, spawn, Taken, paths.TrailBare, seed, first);
+            Require(hamlet is not null, $"seme {seed}: nessun posto per il borgo accanto alla torre");
+            var (houses, walk) = hamlet!.Value;
+            Console.WriteLine($"        seme {seed}: {houses.Count} case, {walk.Stones} ciottoli");
+            Require(houses.Count >= 3, $"seme {seed}: solo {houses.Count} case lungo il viale");
+            terrain.SetSites(new[] { tower.Site }.Concat(houses.Select(h => h.Site)));
+            // The lane: from the tower's door, nearly straight along the way it looks, worn, cobbled.
+            Vector2 door = tower.Threshold(0f), ahead = Vector2.Normalize(tower.Threshold(1f) - door), across = new(-ahead.Y, ahead.X);
+            Require(Vector2.Distance(walk.Points[0], door) < 1f, $"seme {seed}: il viale non parte dalla porta della torre");
+            foreach (var p in walk.Points) Require(MathF.Abs(Vector2.Dot(p - door, across)) < 0.6f, $"seme {seed}: il viale non è dritto");
+            Require(walk.Bare(walk.Points[walk.Points.Count / 2].X, walk.Points[walk.Points.Count / 2].Y) > 0.5f, $"seme {seed}: il viale non consuma il terreno");
+            Require(walk.Stones > 200, $"seme {seed}: il viale ha {walk.Stones} ciottoli");
+            foreach (var p in walk.Points) Require(!tower.Covers(p.X, p.Y) && !houses.Any(h => h.Covers(p.X, p.Y)) || Vector2.Distance(p, door) < 1f, $"seme {seed}: il viale passa sotto una costruzione");
+            foreach (var home in houses)
+            {
+            var plan = home.Plan;
+            // Square to the lane, its door to it.
+            var look = Vector2.Normalize(home.Threshold(1f) - home.Threshold(0f));
+            var off = new Vector2(home.Middle.X, home.Middle.Z) - door;
+            Require(MathF.Abs(Vector2.Dot(look, ahead)) < 0.01f && Vector2.Dot(look, across) * Vector2.Dot(off, across) < 0f, $"seme {seed}: una casa non guarda il viale");
+            foreach (var other in houses) Require(other == home || Vector3.Distance(other.Middle, home.Middle) > 10f, $"seme {seed}: due case troppo vicine");
+            Near(terrain.Height(home.Threshold(0.3f).X, home.Threshold(0.3f).Y), home.Middle.Y, 0.15f, $"seme {seed}: la porta non è a livello del terreno");
             var architecture = new Structures();
             void Rebuild()
             {
@@ -90,11 +100,12 @@ static partial class Checks
                 verandas++;
                 Require(architecture.Inside(at(plan.Half + 1f, 0.08f, plan.Depth / 2f)), $"seme {seed}: la veranda non ha pavimento");
             }
-            if (seed == 1337 && plan == DwellingPlan.Trial)
+            if (seed == 1337 && home == houses[0] && first == DwellingPlan.Trial)
             {
                 int triangles = StructureRenderer.Vertices(home.Pieces, StructureRenderer.Finish.Weathered, home.Middle.Y - 0.25f).Length / (13 * 3);
-                Console.WriteLine($"        casa vicina: {triangles} triangoli, {walk.Stones} ciottoli");
+                Console.WriteLine($"        casa vicina: {triangles} triangoli");
                 Require(triangles < 150_000, $"la casa vicina è di {triangles} triangoli");
+            }
             }
         }
         Require(two > 0 && one > 0 && verandas > 0, "il gruppo di case non varia");

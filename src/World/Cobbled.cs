@@ -3,104 +3,107 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// A way of cobbles between two doors (1 November 2026: "un sentiero con ciottoli che collegano gli ingressi, non troppo netto"): a
-/// band of worn ground, its edge frayed, the meadow low beside it (read with the paths and the yards by <see cref="Footpaths"/>), and
-/// on it real stones, laid by <see cref="Stones"/>, thicker in the middle, thinning to the edges, with gaps. Not another
-/// path of the world's: short, narrower, and it ends at the doors. Pure; from the two ends and the seed.
+/// The cobbled lane of a hamlet (1 November 2026: "rendi il sentiero come una sorta di vialetto centrale e le varie case stanno
+/// ortogonalmente o quasi a quello"; at first a curve from door to door, "fatto per" joining the two): a nearly straight way out from
+/// the tower's door, and a short straight way from each house's door to it. A band of worn ground, its edge frayed, the meadow low
+/// beside it (read with the paths and the yards by <see cref="Footpaths"/>), and on it real stones, laid by <see cref="Stones"/>,
+/// thicker in the middle, thinning to the edges, with gaps ("non troppo netto"). Pure; from its ends and the seed.
 /// </summary>
 public sealed class Cobbled
 {
-    public const float FromDoor = 0.5f; // (where it starts before a door)
-    private const float HalfWide = 0.85f, WidthWander = 0.25f, Fray = 0.3f, Lane = 0.5f, Every = 0.32f;
-    private readonly Vector2[] _line;
+    public const float FromDoor = 0.5f; // (where a way starts before a door)
+    public const float LaneHalf = 1.1f, SpurHalf = 0.6f;
+    private const float WidthWander = 0.2f, Fray = 0.3f, Lane = 0.5f, Every = 0.32f, Wander = 0.45f, FadeOut = 5f;
+
+    /// <summary>One way: from, to, its half width, whether it thins out at its end.</summary>
+    public readonly record struct Way(Vector2 From, Vector2 To, float Half, bool Fades = false);
+    private sealed record Strand(Vector2[] Line, float[] Along, float Half, bool Fades);
+    private readonly Strand[] _strands;
     private readonly int _seed;
     private readonly Vector2 _min, _max;
     private readonly List<(Vector2 At, float Size, float R1, float R2, float R3, float R4)> _laid = new();
     /// <summary>How many stones it has.</summary>
     public int Stones => _laid.Count;
-    /// <summary>The line along it.</summary>
-    public IReadOnlyList<Vector2> Points => _line;
+    /// <summary>The line along the lane, the first of the ways.</summary>
+    public IReadOnlyList<Vector2> Points => _strands[0].Line;
 
-    public Cobbled(Vector2 from, Vector2 fromOut, Vector2 to, Vector2 toOut, int seed)
+    public Cobbled(IReadOnlyList<Way> ways, int seed)
     {
         _seed = seed;
-        // (A slow wander off the line, none at the ends.)
-        var line = Line(from, fromOut, to, toOut).ToArray();
-        for (int i = 1; i + 1 < line.Length; i++)
-        {
-            float t = i / (line.Length - 1f), fade = MathF.Sin(t * MathF.PI);
-            var way = Vector2.Normalize(line[i + 1] - line[i - 1]);
-            line[i] += new Vector2(-way.Y, way.X) * fade * 1.1f * (Trail.Noise2(t * 3f, 0.5f, seed + 3) * 2f - 1f);
-        }
-        _line = line;
-        (_min, _max) = (line[0], line[0]);
-        foreach (var p in line) (_min, _max) = (Vector2.Min(_min, p), Vector2.Max(_max, p));
-        Lay();
+        _strands = ways.Select((w, i) => Make(w, i)).ToArray();
+        (_min, _max) = (_strands[0].Line[0], _strands[0].Line[0]);
+        foreach (var s in _strands)
+            foreach (var p in s.Line) (_min, _max) = (Vector2.Min(_min, p), Vector2.Max(_max, p));
+        for (int i = 0; i < _strands.Length; i++) Lay(_strands[i], i);
     }
 
-    /// <summary>The line between two doors, each left straight toward its point out: a curve in steps of about half a metre.</summary>
-    public static IEnumerable<Vector2> Line(Vector2 from, Vector2 fromOut, Vector2 to, Vector2 toOut)
+    // A way in steps of about half a metre, wandering a little off the straight if it is long enough to (none at its ends).
+    private Strand Make(Way w, int index)
     {
-        int steps = Math.Max(4, (int)(Vector2.Distance(from, to) / Lane));
+        float length = Vector2.Distance(w.From, w.To);
+        int steps = Math.Max(2, (int)(length / Lane));
+        var across = new Vector2(-(w.To - w.From).Y, (w.To - w.From).X) / MathF.Max(length, 1e-4f);
+        float wander = length > 12f ? Wander : 0f;
+        var line = new Vector2[steps + 1];
+        var along = new float[steps + 1];
         for (int i = 0; i <= steps; i++)
         {
-            float t = i / (float)steps, u = 1f - t;
-            yield return u * u * u * from + 3f * u * u * t * fromOut + 3f * u * t * t * toOut + t * t * t * to;
+            float t = i / (float)steps;
+            line[i] = Vector2.Lerp(w.From, w.To, t) + across * wander * MathF.Sin(t * MathF.PI) * (Trail.Noise2(t * length * 0.09f, index * 3.1f, _seed + 3) * 2f - 1f);
+            if (i > 0) along[i] = along[i - 1] + Vector2.Distance(line[i - 1], line[i]);
         }
+        return new Strand(line, along, w.Half, w.Fades);
     }
 
-    private float R(int i, int k) => Trail.Noise2(i * 0.731f, k * 0.417f, _seed + 5 + k) is var n ? Fraction(n * 97.13f + i * 0.618f + k * 0.37f) : 0f;
+    private float R(int i, int k) => Fraction(Trail.Noise2(i * 0.731f, k * 0.417f, _seed + 5 + k) * 97.13f + i * 0.618f + k * 0.37f);
     private static float Fraction(float v) => v - MathF.Floor(v);
 
+    // How wide a way is here: its own, wandering, and thinning over its last metres if it fades.
+    private float HalfAt(Strand s, Vector2 p, float along) =>
+        (s.Half + WidthWander * (Trail.Noise2(p.X * 0.25f, p.Y * 0.25f, _seed + 9) * 2f - 1f)) * (s.Fades ? Math.Clamp((s.Along[^1] - along) / FadeOut, 0f, 1f) : 1f);
+
     // Stones across the band at each step along it: their chance falling to the edges and in patches, nearest the middle the biggest.
-    private void Lay()
+    private void Lay(Strand s, int index)
     {
-        float along = 0f;
-        for (int i = 0; i + 1 < _line.Length; i++)
+        for (float along = 0f; along < s.Along[^1]; along += Every)
         {
-            Vector2 a = _line[i], b = _line[i + 1], way = b - a;
-            float length = way.Length();
-            if (length < 1e-4f) continue;
-            way /= length;
-            var across = new Vector2(-way.Y, way.X);
-            for (; along < length; along += Every)
+            int i = Array.FindLastIndex(s.Along, a => a <= along);
+            if (i + 1 >= s.Line.Length) break;
+            Vector2 a = s.Line[i], way = Vector2.Normalize(s.Line[i + 1] - a), across = new(-way.Y, way.X), middle = a + way * (along - s.Along[i]);
+            float half = HalfAt(s, middle, along);
+            if (half < 0.15f) continue;
+            int row = (int)(along * 3f) + index * 5000;
+            for (float c = -half; c <= half; c += Every)
             {
-                int row = i * 100 + (int)(along * 10f);
-                var middle = a + way * along;
-                float half = HalfAt(middle);
-                for (float c = -half; c <= half; c += Every)
-                {
-                    int key = row * 40 + (int)((c + 2f) * 10f);
-                    float keep = (1f - 0.75f * c * c / (half * half)) * (0.5f + 1.1f * Trail.Noise2(middle.X * 0.7f, middle.Y * 0.7f, _seed + 7));
-                    if (R(key, 0) > keep) continue;
-                    var at = middle + way * (0.2f * (R(key, 1) - 0.5f)) + across * (c + 0.2f * (R(key, 2) - 0.5f));
-                    _laid.Add((at, 0.2f + 0.24f * R(key, 3) * (1f - 0.5f * MathF.Abs(c) / half), R(key, 4), R(key, 5), R(key, 6), R(key, 7)));
-                }
+                int key = row * 40 + (int)((c + 3f) * 10f);
+                float keep = (1f - 0.75f * c * c / (half * half)) * (0.68f + 1.1f * Trail.Noise2(middle.X * 0.7f, middle.Y * 0.7f, _seed + 7));
+                if (R(key, 0) > keep) continue;
+                var at = middle + way * (0.2f * (R(key, 1) - 0.5f)) + across * (c + 0.2f * (R(key, 2) - 0.5f));
+                _laid.Add((at, 0.2f + 0.24f * R(key, 3) * (1f - 0.5f * MathF.Abs(c) / half), R(key, 4), R(key, 5), R(key, 6), R(key, 7)));
             }
-            along -= length;
         }
     }
-
-    private float HalfAt(Vector2 p) => HalfWide + WidthWander * (Trail.Noise2(p.X * 0.25f, p.Y * 0.25f, _seed + 9) * 2f - 1f);
 
     /// <summary>What is laid in the cell (x, z) of <see cref="World.Stones"/>.</summary>
     public IEnumerable<(Vector2 At, float Size, float R1, float R2, float R3, float R4)> In(int x, int z) =>
         _laid.Where(s => World.Stones.Cell(s.At.X) == x && World.Stones.Cell(s.At.Y) == z);
 
-    // How far (x, z) is from the band's frayed edge (negative inside); far off, a long way.
+    // How far (x, z) is from the frayed edge of the nearest way (negative inside); far off, a long way.
     private float Past(float x, float z)
     {
         const float Margin = 4f;
         if (x < _min.X - Margin || x > _max.X + Margin || z < _min.Y - Margin || z > _max.Y + Margin) return 100f;
         var q = new Vector2(x, z);
-        float best = float.MaxValue;
-        for (int i = 0; i + 1 < _line.Length; i++)
-        {
-            Vector2 a = _line[i], ab = _line[i + 1] - a;
-            float t = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
-            best = MathF.Min(best, Vector2.DistanceSquared(q, a + ab * t));
-        }
-        return MathF.Sqrt(best) - HalfAt(q) + Fray * (Trail.Noise2(x * 0.9f, z * 0.9f, _seed + 11) * 2f - 1f);
+        float best = 100f;
+        foreach (var s in _strands)
+            for (int i = 0; i + 1 < s.Line.Length; i++)
+            {
+                Vector2 a = s.Line[i], ab = s.Line[i + 1] - a;
+                float t = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
+                float d = Vector2.Distance(q, a + ab * t);
+                if (d - 1.6f < best) best = MathF.Min(best, d - HalfAt(s, q, float.Lerp(s.Along[i], s.Along[i + 1], t)));
+            }
+        return best + Fray * (Trail.Noise2(x * 0.9f, z * 0.9f, _seed + 11) * 2f - 1f);
     }
 
     /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge.</summary>

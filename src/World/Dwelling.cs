@@ -42,7 +42,7 @@ public sealed class Dwelling : Building
 {
     public const float Wall = 0.7f, FloorTop = 3.4f, Upper = 3.0f; // the walls' thickness, the ground floor's ceiling, the floor above's height
     private const float Up = 0.1f, UpWall = 0.6f; // (the walls above: a hand in, a little thinner, their inner faces over those below)
-    private const float Low = -1.5f, Clear = 10f;
+    private const float Low = -1.5f, Clear = 8f;
     public const float DoorX = -0.9f, DoorHalf = Tower.DoorHalf;
     private const float DoorFront = Wall - 0.18f, DoorBack = Wall - 0.04f, DoorZ = (DoorFront + DoorBack) / 2f; // (the tower's door in a thinner wall)
     public const float StairWide = 1.7f, StairTread = 0.27f, UpDoorHalf = 0.5f;
@@ -69,7 +69,7 @@ public sealed class Dwelling : Building
     private readonly record struct Hole(float At, float Half, float Sill, float Spring, float Bow, bool Door, int Seed);
     private readonly List<Vector3> _lamps = new();
 
-    private Dwelling(Vector3 origin, int quarter, float level, Vector2 middle, DwellingPlan plan) : base(origin, quarter, level, middle, 9.5f, 15f, Clear, plan.Flipped)
+    private Dwelling(Vector3 origin, int quarter, float level, Vector2 middle, DwellingPlan plan) : base(origin, quarter, level, middle, 6.5f, 11f, Clear, plan.Flipped)
     {
         Plan = plan;
         using var variant = Varied(plan.Seed);
@@ -95,44 +95,56 @@ public sealed class Dwelling : Building
     private float UpDoorAt => Half - UpDoorZ; // (along the left face)
 
     /// <summary>
-    /// Where a house stands by <paramref name="tower"/>: 16 to 24 m from it, on ground about as high as the tower's (levelled to
-    /// the tower's own level), free and dry, not over the start, before the tower's face if it can, its door turned to the tower,
-    /// and a way between the two doors that passes through neither. None if no place will do.
+    /// The hamlet under <paramref name="tower"/> (1 November 2026: "un vialetto centrale e le varie case stanno ortogonalmente... almeno 3
+    /// case e rendere la torre il bastione fortificato che le difende"): the lane runs straight out from the tower's door, past the last
+    /// house to a path of the world (<paramref name="trail"/>) if one is near, or a little way, where it thins out; never into the water; the houses stand on either side of it by turns, square to it, their doors to it, each on its own level, the first
+    /// as <paramref name="first"/>, a short way from each door to the lane. Up to <see cref="MostHouses"/>, wherever the ground will do. None if there is none.
     /// </summary>
-    public static Dwelling? Place(TerrainField terrain, Tower tower, Vector2 start, Func<float, float, bool> taken, int seed, DwellingPlan plan)
+    public static (List<Dwelling> Houses, Cobbled Lane)? Hamlet(TerrainField terrain, Tower tower, Vector2 start, Func<float, float, bool> taken, Func<float, float, float> trail, int seed, DwellingPlan first)
     {
-        var at0 = new Vector2(tower.Middle.X, tower.Middle.Z);
         var door = tower.Threshold(0f);
         var ahead = Vector2.Normalize(tower.Threshold(1f) - door);
-        float first = Hash(seed, 1, 801) * MathF.Tau;
-        foreach (bool before in (ReadOnlySpan<bool>)[true, false])
-        foreach (float distance in (ReadOnlySpan<float>)[16f, 19f, 22f, 24f])
-        for (int i = 0; i < 16; i++)
-        {
-            float a = first + i * MathF.Tau / 16f;
-            var at = at0 + new Vector2(MathF.Cos(a), MathF.Sin(a)) * distance;
-            if (Vector2.Distance(at, start) < 12f || before && Vector2.Dot(at - door, ahead) < 2f) continue;
-            if (Level(terrain, at, (x, z) => taken(x, z) || tower.Covers(x, z), Clear, 3f) is not { } mean || MathF.Abs(mean - tower.Middle.Y) > 1.5f) continue;
-            // (Its door to the tower's own if the way can go so, else turned; the way leaving each door straight for longer to get round a corner.)
-            int toward = QuarterToward(at, door);
-            foreach (int turn in (ReadOnlySpan<int>)[0, 1, 3, 2])
+        var aside = new Vector2(-ahead.Y, ahead.X);
+        // (As far as it can go; how far it does is settled once the houses stand.)
+        float length = 8f, past = 0f;
+        while (length < LaneMost && terrain.Height((door + ahead * (length + 1f)).X, (door + ahead * (length + 1f)).Y) >= TerrainField.WaterLevel + 0.4f) length += 1f;
+        var houses = new List<Dwelling>();
+        float side = Hash(seed, 2, 802) < 0.5f ? -1f : 1f;
+        // (Each side by turns, the first places along it that will do; a little farther off the lane, on rougher ground, if too few do.)
+        foreach (var (setback, relief) in (ReadOnlySpan<(float, float)>)[(Setback, 3f), (Setback + 2f, 4f), (Setback + 4f, 4.5f)])
+            for (float along = FirstHouse; along < length - 2f && houses.Count < (setback == Setback ? MostHouses : LeastHouses); along += 2f)
             {
-                int quarter = (toward + turn) % 4;
-                var house = new Dwelling(OriginFor(at, tower.Middle.Y, quarter, new Vector3(0f, 0f, plan.Depth / 2f)), quarter, tower.Middle.Y, at, plan);
-                foreach (float leave in (ReadOnlySpan<float>)[5f, 8f, 11f])
+                var plan = houses.Count == 0 ? first : DwellingPlan.Vary(seed * 31 + houses.Count * 7 + 1);
+                foreach (float turn in (ReadOnlySpan<float>)[side, -side])
                 {
-                    house._leave = leave;
-                    if (!house.WayTo(tower).Any(p => tower.Covers(p.X, p.Y) || house.Covers(p.X, p.Y) || terrain.Height(p.X, p.Y) < TerrainField.WaterLevel + 0.3f)) return house;
+                    var lane = door + ahead * along;
+                    var at = lane + aside * turn * (setback + plan.Depth / 2f);
+                    if (Vector2.Distance(at, start) < 12f || houses.Any(h => Vector2.Distance(at, new(h.Middle.X, h.Middle.Z)) < HouseEvery - 1.5f)) continue;
+                    if (Level(terrain, at, (x, z) => taken(x, z) || tower.Covers(x, z), 7.5f, relief) is not { } level) continue;
+                    int quarter = QuarterToward(at, lane);
+                    houses.Add(new Dwelling(OriginFor(at, level, quarter, new Vector3(0f, 0f, plan.Depth / 2f)), quarter, level, at, plan));
+                    past = MathF.Max(past, along);
+                    side = -turn;
+                    break;
                 }
             }
+        if (houses.Count == 0) return null;
+        // (On past the last house to a path of the world, if there is one near, or a little way, thinning out.)
+        float end = MathF.Min(length, past + LanePast);
+        bool joins = false;
+        for (float l = past + 3f; l <= MathF.Min(length, past + LaneToPath) && !joins; l += 1f)
+            if (trail((door + ahead * l).X, (door + ahead * l).Y) > 0.3f) (end, joins) = (l, true);
+        length = end;
+        var ways = new List<Cobbled.Way> { new(tower.Threshold(Cobbled.FromDoor), door + ahead * length, Cobbled.LaneHalf, !joins) };
+        foreach (var h in houses)
+        {
+            var from = h.Threshold(Cobbled.FromDoor);
+            ways.Add(new(from, door + ahead * Vector2.Dot(from - door, ahead), Cobbled.SpurHalf));
         }
-        return null;
+        return (houses, new Cobbled(ways, seed));
     }
-
-    private float _leave = 5f; // (how far the way leaves each door straight)
-    private IEnumerable<Vector2> WayTo(Tower tower) => Cobbled.Line(tower.Threshold(Cobbled.FromDoor), tower.Threshold(Cobbled.FromDoor + _leave), Threshold(Cobbled.FromDoor), Threshold(Cobbled.FromDoor + _leave));
-    /// <summary>The way of cobbles from the door of <paramref name="tower"/> to this one.</summary>
-    public Cobbled Walk(Tower tower, int seed) => new(tower.Threshold(Cobbled.FromDoor), tower.Threshold(Cobbled.FromDoor + _leave), Threshold(Cobbled.FromDoor), Threshold(Cobbled.FromDoor + _leave), seed);
+    private const float LaneMost = 60f, LanePast = 9f, LaneToPath = 16f, FirstHouse = 13f, HouseEvery = 13f, Setback = 4f;
+    private const int MostHouses = 4, LeastHouses = 3;
 
     protected override bool Covers(Vector3 p)
     {
