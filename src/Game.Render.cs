@@ -142,13 +142,13 @@ public sealed partial class Game
             if (held == _bowModel) DrawBowThroughEyes(objectShader);
             else held.Draw(objectShader, HeldThroughEyes(held));
         }
-        if (LanternShown)
+        if (_lanternUp > 0f)
         {
             // The lantern on the left, in the character's own left hand: the right arm's mesh mirrored.
             _lantern.Draw(objectShader, LanternThroughEyes());
             _gl.Disable(EnableCap.CullFace); // (mirrored, its faces turn the other way)
             _cat.DrawArm(objectShader, Matrix4x4.CreateScale(ArmThick, ArmThick, ArmLong) * Matrix4x4.CreateRotationX(ArmDown) * Matrix4x4.CreateRotationY(ArmAside)
-                * Matrix4x4.CreateScale(-1f, 1f, 1f) * Matrix4x4.CreateTranslation(LeftLanternInEyes + ArmGrip with { X = -ArmGrip.X } + HeldSway) * _viewWorld);
+                * Matrix4x4.CreateScale(-1f, 1f, 1f) * Matrix4x4.CreateTranslation(LeftLanternInEyes + ArmGrip with { X = -ArmGrip.X } + LanternSway) * _viewWorld);
             _gl.Enable(EnableCap.CullFace);
         }
         objectShader.Set("uViewProj", _viewProjection);
@@ -293,8 +293,8 @@ public sealed partial class Game
     {
         var swing = LanternSwing;
         return Matrix4x4.CreateTranslation(0f, -LanternHandle, 0f) * Matrix4x4.CreateScale(_cat.UnitScale * FirstViewSize * LanternSize * LanternInEyesSize)
-            * Matrix4x4.CreateRotationX(-swing.X * 0.6f) * Matrix4x4.CreateRotationZ(swing.Y - HeldSway.X * 2f)
-            * Matrix4x4.CreateTranslation(LeftLanternInEyes + HeldSway) * _viewWorld;
+            * Matrix4x4.CreateRotationX(-swing.X * 0.6f) * Matrix4x4.CreateRotationZ(swing.Y - Sway.X * 2f)
+            * Matrix4x4.CreateTranslation(LeftLanternInEyes + LanternSway) * _viewWorld;
     }
 
     // Where the lantern's handle is through the eyes (the eye's frame), and the hand holding it.
@@ -308,25 +308,35 @@ public sealed partial class Game
     private const float ArmThick = 1.15f, ArmLong = 1.7f; // (the model's arm is thin for a hand seen so near: thicker round, and long enough that its cut end is off the screen)
     private static readonly Vector3 ArmGrip = new(0.02f, 0.04f, 0f); // (where the hand is, from the handle)
 
-    /// <summary>How far what is held through the eyes is moved by the sway (the eye's frame, metres).</summary>
-    private Vector3 HeldSway
+    /// <summary>How far what is held through the eyes is moved by the steps, the breath and the turns (the eye's frame, metres).</summary>
+    private Vector3 Sway
     {
         get
         {
             float s = MathF.Sin(_bobPhase), breath = Breath * MathF.Sin((float)_time * 1.7f);
             float turnX = Math.Clamp(MathF.IEEERemainder(_player.Yaw - _lagYaw, MathF.Tau) * LagReach, -LagMost, LagMost); // (turning left, what is held is left behind to the right)
             float turnY = Math.Clamp((_lagPitch - _player.Pitch) * LagReach, -LagMost, LagMost);
-            // A change: what was held goes down out of sight in the first half, what is taken comes up in the second.
+            return new Vector3(BobSide * s * _bobWeight + turnX, -BobUp * MathF.Abs(s) * _bobWeight + breath + turnY, 0f);
+        }
+    }
+
+    /// <summary>The right hand's: the sway, and a change: what was held goes down out of sight in the first half, what is taken comes up in the second.</summary>
+    private Vector3 HeldSway
+    {
+        get
+        {
             float stow = (float)(_time - _stowSince) / StowSeconds, down = 0f;
             if (stow is >= 0f and < 1f)
             {
                 float t = Math.Clamp(1f - MathF.Abs(stow - 0.5f) * 2f, 0f, 1f);
                 down = StowDrop * t * t * (3f - 2f * t);
             }
-            return new Vector3(BobSide * s * _bobWeight + turnX, -BobUp * MathF.Abs(s) * _bobWeight + breath + turnY - down, 0f);
+            return Sway - new Vector3(0f, down, 0f);
         }
     }
 
+    /// <summary>The left hand's: the sway, and the lantern coming up when taken and going down when put away; a change in the right hand leaves it where it is.</summary>
+    private Vector3 LanternSway => Sway - new Vector3(0f, StowDrop * (1f - _lanternUp * _lanternUp * (3f - 2f * _lanternUp)), 0f);
 
     /// <summary>
     /// The way the view looks from <paramref name="eye"/>. It aims at the character. Looking up,

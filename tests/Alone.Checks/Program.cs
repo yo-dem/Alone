@@ -61,6 +61,7 @@ var checks = new List<(string Name, Action Run)>
     ("cime delle torri: pilastri e staccionate lasciano vedere attorno, non si cade, i legni poggiano sul pavimento e non interrompono il passaggio", Checks.TowerTops),
     ("buchi nelle torri: nessuna fessura di muri, porte, pavimenti e soffitti lascia vedere fuori", Checks.TowerHoles),
     ("recinto della torre: terra nuda, la staccionata ferma, due o tre maialini di cui uno piccolo che non ne escono", Checks.TowerPen),
+    ("pavimenti: in ogni stanza di sopra le assi arrivano sotto il piede dei muri", Checks.FloorsReachTheWalls),
     ("recinto: il cancelletto si apre col tasto azione, chiuso ferma, aperto si entra", Checks.PenGateOpens),
     ("tavoli: al massimo due sedie, tutte rivolte al tavolo", Checks.ChairsFaceTheirTable),
     ("mobili: dalla porta si arriva a tutta la stanza, su ogni piano di ogni tipo di torre", Checks.FurnitureLeavesTheWayFree),

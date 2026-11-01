@@ -247,6 +247,7 @@ public sealed partial class Game
             _stowGesture = true;
         }
         if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
+        _lanternUp = Math.Clamp(_lanternUp + (LanternShown ? dt : -dt) / (StowSeconds / 2f), 0f, 1f);
         // (Under the surface the pace counts the way down and up too: a dive is swum, not trodden.)
         _cat.Submerged = Math.Clamp((TerrainField.WaterLevel - Player.FloatDepth - _player.VisualPosition.Y) / SurfaceFade, 0f, 1f);
         _cat.SwimSpeed = (_player.Swimming ? float.Lerp(new Vector2(_player.Velocity.X, _player.Velocity.Z).Length(), _player.Velocity.Length(), _cat.Submerged) : -1f);

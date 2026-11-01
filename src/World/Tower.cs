@@ -501,6 +501,9 @@ public sealed class Tower : Building
         {
             var wall = new List<Piece>();
             UpperWall(wall, face % 2 == 0 ? Half - Up : UpIn, y0, y1, face == doorFace ? Dir * doorT : null, face == windowFace ? sill : null, spring, (k - 1) * 100);
+            // The edge of the floor along this wall: a board over the ledge left by the thicker wall below and under this
+            // wall's foot; without it the ledge, lit stone, and the joint showed as a crack (1 November 2026).
+            wall.Add(Box(new(-UpIn - 0.02f, y0 - 0.08f, UpFront - 0.06f), new(UpIn + 0.02f, y0 + 0.01f, Wall + 0.05f), Grain with { Tint = 0.7f + 0.3f * Hash(face, k, 405) }, solid: false));
             into.AddRange(wall.Select(p => Face(p, face)));
         }
         float spread = Depth / 6.8f; // (the first's depth: wider or narrower towers spread their beams and balcony with it)

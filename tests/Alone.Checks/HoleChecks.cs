@@ -98,6 +98,32 @@ static partial class Checks
         Require(holes == 0, $"{holes} punti delle torri con un buco");
     }
 
+    /// <summary>Round every room above, what is seen at the foot of a wall is the floor's own edge, never past the wall's face (the ledge or the joint under it).</summary>
+    public static void FloorsReachTheWalls()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        foreach (var plan in new[] { TowerPlan.Bastion, TowerPlan.Lookout, TowerPlan.Garrison, TowerPlan.Farm, TowerPlan.Ruined })
+        {
+            var tower = Tower.PlaceNear(terrain, spawn + new Vector2(34f, 0f), spawn, (_, _) => false, plan, 24f)!;
+            var mesh = new DrawnMesh(StructureRenderer.Vertices(tower.Pieces, StructureRenderer.Finish.Weathered, tower.Middle.Y - 0.25f));
+            float face = tower.Half - 0.8f; // (the rooms' inner faces, from the middle; past them by up to 1.6 cm with the stones' bending, by 4.5 without the floor's edge)
+            for (int k = 1; k <= plan.Floors; k++)
+            {
+                float y = tower.Middle.Y + tower.FloorAt(k);
+                var eye = tower.Middle with { Y = y + 1.5f };
+                for (float a = -face + 0.2f; a < face - 0.1f; a += 0.1f)
+                    foreach (var foot in (ReadOnlySpan<Vector2>)[new(a, face), new(a, -face), new(face, a), new(-face, a)])
+                    {
+                        var aim = new Vector3(tower.Middle.X + foot.X, y - 0.005f, tower.Middle.Z + foot.Y);
+                        var way = aim - eye;
+                        float length = way.Length(), hit = mesh.Nearest(eye, way / length);
+                        Require(hit < length + 0.025f, $"{plan.Name}, piano {k}: a {foot.X:0.0} {foot.Y:0.0} il pavimento non arriva al muro ({hit - length:0.00} m oltre)");
+                    }
+            }
+        }
+    }
+
     // The triangles in cells of half a metre, the rays walked through them.
     private sealed class DrawnMesh
     {
@@ -131,6 +157,25 @@ static partial class Checks
         }
 
         private static (int, int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / Cell), (int)MathF.Floor(p.Y / Cell), (int)MathF.Floor(p.Z / Cell));
+
+        /// <summary>How far along a ray the first triangle is, of them all (slow: for a few rays).</summary>
+        public float Nearest(Vector3 from, Vector3 way)
+        {
+            float best = float.MaxValue;
+            for (int t = 0; t + 2 < _points.Length; t += 3)
+            {
+                Vector3 a = _points[t], e1 = _points[t + 1] - a, e2 = _points[t + 2] - a, h = Vector3.Cross(way, e2);
+                float det = Vector3.Dot(e1, h);
+                if (MathF.Abs(det) < 1e-9f) continue;
+                var s = from - a;
+                float u = Vector3.Dot(s, h) / det;
+                if (u is < 0f or > 1f) continue;
+                var q = Vector3.Cross(s, e1);
+                float v = Vector3.Dot(way, q) / det, d = Vector3.Dot(e2, q) / det;
+                if (v >= 0f && u + v <= 1f && d > 0f) best = MathF.Min(best, d);
+            }
+            return best;
+        }
 
         /// <summary>Whether a ray meets a triangle.</summary>
         public bool Stops(Vector3 from, Vector3 way)
