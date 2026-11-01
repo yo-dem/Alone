@@ -378,6 +378,32 @@ static partial class Checks
                 for (int i = 0; i < 50; i++) close.Update(0.02f, ground, trees, null, null, null);
                 close.Collect(seen);
                 Require(seen.Count == 1 && seen[0].Stuck && MathF.Abs(seen[0].Position.Y - eye.Y) < 0.3f, $"seme {seed}: a bruciapelo la freccia si pianta {seen[0].Position.Y - eye.Y:0.00} m sopra gli occhi");
+                // Flying close under a ceiling it stays under it (1 November 2026: "vola in alto e si conficca sul tetto o sul piano superiore":
+                // anything within half a metre over the arrow counted as ground, and the arrow was set on top of it).
+                var inner = tower.DoorMiddle - ahead * 1.5f;
+                var ceiling = ground.Architecture(inner, inner + Vector3.UnitY * 8f);
+                Require(ceiling is not null, $"seme {seed}: la stanza non ha soffitto");
+                var under = inner with { Y = ceiling!.Value.Y - 0.3f };
+                var low = new Arrows();
+                low.Loose(under, -ahead * 42f, 1f, 1f, aided: false);
+                for (int i = 0; i < 50; i++) low.Update(0.02f, ground, trees, null, null, null);
+                low.Collect(seen);
+                Require(seen.Count == 1 && seen[0].Stuck && seen[0].Position.Y < ceiling.Value.Y, $"seme {seed}: sotto il soffitto la freccia finisce {seen[0].Position.Y - ceiling.Value.Y:0.00} m sopra di esso");
+                // And through the door standing open, just under its lintel.
+                tower.Doors[0].Set(true);
+                for (int i = 0; i < 200; i++) tower.Update(0.02f, out _);
+                Rebuild();
+                var lintel = ground.Architecture(tower.DoorMiddle, tower.DoorMiddle + Vector3.UnitY * 4f);
+                Require(lintel is not null, $"seme {seed}: la porta non ha architrave");
+                var porch = tower.DoorMiddle with { Y = lintel!.Value.Y - 0.25f } + ahead * 2f;
+                var through = new Arrows();
+                through.Loose(porch, -ahead * 42f, 1f, 1f, aided: false);
+                for (int i = 0; i < 50; i++) through.Update(0.02f, ground, trees, null, null, null);
+                through.Collect(seen);
+                Require(seen.Count == 1 && seen[0].Stuck && seen[0].Position.Y < lintel.Value.Y, $"seme {seed}: dalla porta aperta la freccia finisce {seen[0].Position.Y - lintel.Value.Y:0.00} m sopra l'architrave");
+                tower.Doors[0].Set(false);
+                for (int i = 0; i < 200; i++) tower.Update(0.02f, out _);
+                Rebuild();
             }
             // Round it a yard of bare, pale ground, its edge wandering (28 October 2026), the meadow beyond.
             paths.Buildings = [tower];

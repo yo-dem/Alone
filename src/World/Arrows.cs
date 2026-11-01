@@ -255,12 +255,12 @@ public sealed class Arrows
                     && (met is null || Vector3.DistanceSquared(a.Position, block.Point) < Vector3.DistanceSquared(a.Position, met.Value)))
                     met = block.Point;
                 // The tower's walls too (the user's wish, 28 October 2026: "sulla torre permetti alle frecce di
-                // conficcarsi nei muri"). The ground under the step's end is then taken right under it: with the
-                // player's 0.2 m round, an arrow grazing a wall was set on the wall's top.
+                // conficcarsi nei muri"). Whatever stands on the land is met along the way, by those tests: under the step alone there is the land (1 November 2026:
+                // the ground asked with some room overhead, an arrow near a ceiling was set on top of it, on the floor above or the roof).
                 if (ground.Architecture(a.Position, next) is { } wall
                     && (met is null || Vector3.DistanceSquared(a.Position, wall) < Vector3.DistanceSquared(a.Position, met.Value)))
                     met = wall;
-                float floor = ground.Height(next.X, next.Z, a.Position.Y + 0.5f, 0f);
+                float floor = ground.Land(next.X, next.Z);
                 if (met is null && next.Y <= floor) met = next with { Y = floor };
                 if (met is { } at)
                 {
