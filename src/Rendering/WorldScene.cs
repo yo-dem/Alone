@@ -110,6 +110,10 @@ public sealed partial class WorldScene : IDisposable
     public TowerField? Towers { get; private set; }
     /// <summary>"La Casa", beside the tower (none without a tower, or a place by it).</summary>
     public House? House { get; private set; }
+    /// <summary>The house tried beside the first tower (1 November 2026), joined to it by a way of cobbles (<see cref="Footpaths.Walk"/>).</summary>
+    public Dwelling? Home { get; private set; }
+    // (A test view, ALONE_HOME=1: the house of one storey without its veranda.)
+    private static readonly DwellingPlan HomeTried = Environment.GetEnvironmentVariable("ALONE_HOME") == "1" ? DwellingPlan.Trial with { Floors = 1, Veranda = false } : DwellingPlan.Trial;
     /// <summary>"La Casetta", the simpler cottage by the tower (none without a tower, or a place by it).</summary>
     public Cottage? Cottage { get; private set; }
     /// <summary>All the buildings, the tower first.</summary>
@@ -203,7 +207,9 @@ public sealed partial class WorldScene : IDisposable
         Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
         House = Tower is null || !HousesOn ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
         Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
-        Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage }.OfType<Building>().ToArray();
+        Home = Tower is null || TowerGallery is not null ? null : Dwelling.Place(TerrainField, Tower, Spawn, Taken, seed, HomeTried);
+        Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage, Home }.OfType<Building>().ToArray();
+        Footpaths.Walk = Home?.Walk(Tower!, seed);
         _fixed = Buildings;
         // The towers of the world, beside the old paths, known wherever anything asks: the land levels itself under each,
         // the yards, grass, trees and stones keep off it (29 October 2026).
@@ -212,7 +218,7 @@ public sealed partial class WorldScene : IDisposable
         Footpaths.Nearby = Towers is null ? null : Towers.At;
         TerrainField.SetSites(Buildings.Select(b => b.Site));
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
+        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered, Walk = Footpaths.Walk };
         Architecture.Clear();
         CameraWalls.Clear();
         Stones = new StoneRenderer(_gl, StoneField);

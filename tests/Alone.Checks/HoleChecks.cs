@@ -98,6 +98,50 @@ static partial class Checks
         Require(holes == 0, $"{holes} punti delle torri con un buco");
     }
 
+    /// <summary>In the houses, from the middle of each room: the floor reaches the walls, and nothing shows through the ceiling or along its edges.</summary>
+    public static void DwellingsWhole()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        var ancient = new AncientWorld(terrain, spawn, 1337);
+        terrain.Antiquities = ancient;
+        var paths = new Footpaths(ancient.FirstTrail, ancient);
+        bool Taken(float x, float z) => paths.Bare(x, z) > 0f || ancient.Covers(x, z);
+        var tower = Tower.Place(terrain, spawn, Taken, 1337)!;
+        foreach (var plan in new[] { DwellingPlan.Trial, DwellingPlan.Trial with { Floors = 1, Veranda = false } })
+        {
+            var home = Dwelling.Place(terrain, tower, spawn, Taken, 1337, plan)!;
+            var mesh = new DrawnMesh(StructureRenderer.Vertices(home.Pieces, StructureRenderer.Finish.Weathered, home.Middle.Y - 0.25f));
+            float inX = plan.Half - Dwelling.Wall, near = Dwelling.Wall, far = plan.Depth - Dwelling.Wall;
+            for (int k = 0; k < plan.Floors; k++)
+            {
+                float floor = k == 0 ? 0.1f : Dwelling.FloorTop, ceiling = k == 0 && plan.Floors == 2 ? Dwelling.FloorTop - 0.09f : home.Eaves;
+                var eye = home.InWorldAt(new Vector3(0f, floor + 1.5f, plan.Depth / 2f));
+                void Sees(float x, float y, float z, float slack, string what)
+                {
+                    var way = home.InWorldAt(new Vector3(x, y, z)) - eye;
+                    float length = way.Length(), hit = mesh.Nearest(eye, way / length);
+                    Require(hit < length + slack, $"{what}, piano {k}, a {x:0.00} {z:0.00}: {hit - length:0.00} m oltre");
+                }
+                for (float a = -inX + 0.15f; a < inX - 0.1f; a += 0.1f)
+                    foreach (float z in (ReadOnlySpan<float>)[near, far])
+                    {
+                        if (!(k == 0 && z == near && MathF.Abs(a - Dwelling.DoorX) < 0.9f)) Sees(a, floor - 0.005f, z, 0.025f, "il pavimento non arriva al muro");
+                        Sees(a, ceiling + 0.02f, z, 0.06f, "si vede oltre il soffitto, lungo il muro");
+                    }
+                for (float a = near + 0.15f; a < far - 0.1f; a += 0.1f)
+                    foreach (float x in (ReadOnlySpan<float>)[-inX, inX])
+                    {
+                        if (!(k == 1 && x < 0f && MathF.Abs(a - home.UpDoorZ) < 0.7f)) Sees(x, floor - 0.005f, a, 0.025f, "il pavimento non arriva al muro");
+                        Sees(x, ceiling + 0.02f, a, 0.06f, "si vede oltre il soffitto, lungo il muro");
+                    }
+                for (float x = -inX + 0.05f; x < inX; x += 0.043f)
+                    for (float z = near + 0.05f; z < far; z += 0.11f)
+                        Sees(x, ceiling + 0.02f, z, 0.06f, "si vede oltre il soffitto");
+            }
+        }
+    }
+
     /// <summary>Round every room above, what is seen at the foot of a wall is the floor's own edge, never past the wall's face (the ledge or the joint under it).</summary>
     public static void FloorsReachTheWalls()
     {

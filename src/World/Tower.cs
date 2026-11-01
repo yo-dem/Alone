@@ -872,7 +872,7 @@ public sealed class Tower : Building
     private const float ShelfX = 1.2f, ShelfTop = 1.05f, ShelfDeep = 0.34f, ShelfHalf = 0.55f;
     private void Shelf(List<Piece> into) => Shelf(into, ShelfX, ShelfTop, Depth - Wall);
     // (A shelf on a back wall whose inner face is at `far`, its middle `x` across, its top at `top`.)
-    private static void Shelf(List<Piece> into, float ShelfX, float ShelfTop, float far)
+    internal static void Shelf(List<Piece> into, float ShelfX, float ShelfTop, float far)
     {
         into.Add(Box(new(ShelfX - ShelfHalf, ShelfTop - 0.07f, far - ShelfDeep), new(ShelfX + ShelfHalf, ShelfTop, far + 0.05f), Grain with { Tint = 0.8f }, solid: false));
         // (Only seen: the character passes under it, and the camera, held up by it, rose over the head and through the
@@ -1643,7 +1643,7 @@ public sealed class Tower : Building
     // battens behind. What stops one in the doorway. (Any doorway of the tower: `half` wide each side,
     // its arch springing at `spring` with arcs of `bow`, standing on `floor`, the boards from `front` to `back`.)
     private static Piece Door(List<Piece> into) => Door(into, DoorHalf, DoorSpring, DoorBow, 0f, 0.72f, 0.86f, 0.1f);
-    private static Piece Door(List<Piece> into, float half, float spring, float bow, float floor, float Front, float Back, float foot)
+    internal static Piece Door(List<Piece> into, float half, float spring, float bow, float floor, float Front, float Back, float foot)
     {
         var arch = new Piece(PieceKind.ArchWall, new(0f, spring, 0f), default, half, bow, 2, RubbleFace, RubbleFace);
         int Boards = (int)MathF.Round(half * 10f);

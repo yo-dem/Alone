@@ -343,6 +343,8 @@ public abstract class Building
 
     /// <summary>A point of the building's frame in the world (for the checks).</summary>
     public Vector3 InWorldAt(Vector3 local) => Point(local);
+    /// <summary>The point <paramref name="out"/> metres before the outer face of the door, on the ground, in the world.</summary>
+    public Vector2 Threshold(float @out) { var p = Point(_doorLocal with { Y = 0f, Z = -@out }); return new(p.X, p.Z); }
 
     /// <summary>Whether a tree at (x, z) would stand too near.</summary>
     public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room;

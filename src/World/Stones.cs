@@ -24,6 +24,8 @@ public sealed class Stones
     public Footpaths? Paths { get; set; }
     /// <summary>Where no natural stone lies (under a building: Village.Covers).</summary>
     public Func<float, float, bool>? Excluded { get; set; }
+    /// <summary>A way of cobbles to lay among them.</summary>
+    public Cobbled? Walk { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell
 
     public Stones(TerrainField terrain, Trail? trail, int seed, int variants)
@@ -97,6 +99,11 @@ public sealed class Stones
         }
         if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
         if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
+        // (Cobbles: flat, a little over the ground, hardly tilted.)
+        if (Walk is { } walk)
+            foreach (var (at, size, r1, r2, r3, r4) in walk.In(x, z))
+                if (Place(at, size, r1, r2, r3, r4) is { } cobble)
+                    stones.Add(cobble with { At = cobble.At with { Y = _terrain.Height(at.X, at.Y) + 0.01f }, Tilt = cobble.Tilt * 0.3f, Scale = cobble.Scale with { Y = size * (0.3f + 0.2f * r2) }, Shade = 0.72f + 0.3f * r3 });
         if (Excluded is { } excluded) stones.RemoveAll(s => excluded(s.At.X, s.At.Z));
         return stones;
     }

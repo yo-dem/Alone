@@ -257,3 +257,4 @@ or second game launch. No new render pass was added and charge-label text drawin
 Capture FPS: 35 samples, median 55, range 43–59. No matching baseline, so no performance delta
 is claimed. Scripted input and sampled frames do not certify subjective hardware-input feel;
 other platforms and every first-person style were not exhaustively verified.
+- 1 November 2026, the house beside La Torre: Release, RTX 2060, `ALONE_POS=-778,-300 ALONE_HEIGHT=0 ALONE_YAW=-0.4 ALONE_TIME=0.5`, house and tower in view: 300 FPS without, 275 with (some 9%).
