@@ -108,11 +108,17 @@ static partial class Checks
             }
         var things = new Belongings();
         Require(things.Find(Item.Steel) >= Belongings.BeltSize && things[0].Item == Item.Bow, "a inizio partita l'acciarino non è nella borsa");
-        // Brought to a torch it lights it; from far off not; lit already, nothing.
+        // The action key: with the steel it lights the torch looked at, near by; the empty hand does not, but it puts one out; from far off, or looking away, nothing.
         var one = tower.Torches[0];
-        Require(tower.Ignite(one.Head + new Vector3(3f, -0.8f, 3f), 1.7f) is null && !one.Lit, "una torcia si accende da lontano");
-        Require(tower.Ignite(one.Head + new Vector3(0.5f, -0.8f, -0.8f), 1.7f) == one && one.Lit, "l'acciarino non accende la torcia");
-        Require(tower.Ignite(one.Head + new Vector3(0.5f, -0.8f, -0.8f), 1.7f) is null, "una torcia accesa si riaccende");
+        var eye = one.Head + new Vector3(0.5f, -0.8f, -0.8f);
+        var feet = eye - new Vector3(0f, 1.1f, 0f);
+        var look = Vector3.Normalize(one.Head - eye);
+        Require(tower.ToggleTorch(feet, eye, look, false) is null && !one.Lit, "una torcia si accende senza acciarino");
+        Require(tower.ToggleTorch(feet, eye, -look, true) is null && !one.Lit, "una torcia si accende guardando altrove");
+        Require(tower.ToggleTorch(feet + new Vector3(6f, 0f, 6f), eye + new Vector3(6f, 0f, 6f), look, true) is null && !one.Lit, "una torcia si accende da lontano");
+        Require(tower.ToggleTorch(feet, eye, look, true) == one && one.Lit, "l'acciarino non accende la torcia");
+        Require(tower.ToggleTorch(feet, eye, look, false) == one && !one.Lit, "l'azione non spegne la torcia a mani vuote");
+        Require(tower.ToggleTorch(feet, eye, look, true) == one && tower.ToggleTorch(feet, eye, look, true) == one && !one.Lit, "l'azione non spegne la torcia con l'acciarino in mano");
         var older = new Belongings();
         older.Load([new Slot(Item.Bow, 1), new Slot(Item.Sword, 1)]);
         Require(older.Find(Item.Steel) >= 0, "un vecchio salvataggio resta senza acciarino");

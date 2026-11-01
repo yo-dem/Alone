@@ -215,8 +215,8 @@ public sealed partial class Game
             $"Scheletri: {count} arrivano sul sentiero a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
 
-    // The torches: the fire steel in the hand brought to one lights it (a burst of sparks); those lit near by burn.
-    private const float TorchReach = 1.7f, TorchFlames = 45f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
+    // The torches lit near by burn (the action key lights them and puts them out: Act).
+    private const float TorchFlames = 45f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
     private static readonly bool TestTorches = Environment.GetEnvironmentVariable("ALONE_TORCHES") == "lit", TestSteel = Environment.GetEnvironmentVariable("ALONE_STEEL") == "1"; // (test views: all lit; the fire steel in the hand)
     private void UpdateTorches(float dt)
     {
@@ -225,15 +225,9 @@ public sealed partial class Game
             _carried.Things.Load([new Slot(Item.Bow, 1), default, default, default, new Slot(Item.Steel, 1)]);
             _carried.Hold(Belongings.HandPlace);
         }
-        bool steel = _carried.HeldItem == Item.Steel && _shown == Chosen && !_vitals.Dead;
         var eye = EyesAt;
         foreach (var b in _scene.Buildings)
         {
-            if (steel && b.Ignite(eye, TorchReach) is { } caught)
-            {
-                _dirty = true;
-                _sparks.Burst(caught.Head, eye - caught.Head, 18, 0.3f);
-            }
             foreach (var t in b.Torches)
             {
                 float away = Vector3.Distance(t.Head, eye);

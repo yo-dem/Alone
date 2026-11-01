@@ -340,7 +340,7 @@ public abstract class Building
     protected void PlaceLamp(Vector3 foot) { _lamps.Add(Point(foot)); _lit.Add(true); }
 
     // Torches outside (1 November 2026: "accendere fuochi esterni su torce che piazzerai appese alle case in punti precisi e da me raggiungibili...
-    // qualcuna su appositi paletti spessi"): out at a new game, lit for good when the fire steel is brought to one.
+    // qualcuna su appositi paletti spessi"): out at a new game, lit with the fire steel in the hand and the action key, put out with the key alone.
     /// <summary>A torch, out or lit: where its head is, in the world.</summary>
     public sealed class Torch(Vector3 head)
     {
@@ -353,12 +353,24 @@ public abstract class Building
     public IEnumerable<int> LitTorches => Enumerable.Range(0, _torches.Count).Where(i => _torches[i].Lit);
     /// <summary>A torch lit, from the save.</summary>
     public void LightTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = true; }
-    /// <summary>The fire steel at <paramref name="at"/>: the first torch out within <paramref name="reach"/> is lit (returned).</summary>
-    public Torch? Ignite(Vector3 at, float reach)
+    /// <summary>
+    /// The action key pressed (1 November 2026: "per accendere devo non solo avvicinarlo ma premere azione. Azione su una torcia accesa la
+    /// spegne"): the nearest torch one stands within <see cref="LampReach"/> of and looks at is put out, whatever is in the hand, or lit if
+    /// <paramref name="steel"/> is. The torch that changed, if any.
+    /// </summary>
+    public Torch? ToggleTorch(Vector3 feet, Vector3 eye, Vector3 look, bool steel)
     {
+        Torch? best = null;
+        float nearest = float.MaxValue;
         foreach (var t in _torches)
-            if (!t.Lit && Vector3.Distance(t.Head, at) < reach) { t.Lit = true; return t; }
-        return null;
+        {
+            if (new Vector2(feet.X - t.Head.X, feet.Z - t.Head.Z).Length() > LampReach || MathF.Abs(t.Head.Y - eye.Y) > LampRise) continue;
+            float along = Vector3.Dot(t.Head - eye, look);
+            if (along <= 0f || Vector3.Distance(eye + look * along, t.Head) > LampAimSlack || along >= nearest || !t.Lit && !steel) continue;
+            (best, nearest) = (t, along);
+        }
+        if (best is not null) best.Lit = !best.Lit;
+        return best;
     }
     /// <summary>A torch at <paramref name="head"/>, in the building's frame.</summary>
     protected void AddTorch(Vector3 head) => _torches.Add(new Torch(Point(head)));
