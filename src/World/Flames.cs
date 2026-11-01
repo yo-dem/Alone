@@ -24,7 +24,8 @@ public sealed class Flames
     /// <paramref name="count"/> tongues over a body standing at <paramref name="feet"/>, up to
     /// <paramref name="height"/> and <paramref name="radius"/> round; <paramref name="size"/> about how tall each is.
     /// </summary>
-    public void Wrap(Vector3 feet, float height, float radius, int count, float size)
+    /// <param name="rise">How fast they go up, of a body on fire's (a torch's are short).</param>
+    public void Wrap(Vector3 feet, float height, float radius, int count, float size, float rise = 1f)
     {
         for (int i = 0; i < count; i++)
         {
@@ -34,7 +35,7 @@ public sealed class Flames
             _tongues.Add(new Tongue
             {
                 Position = feet + new Vector3(MathF.Cos(a) * r, y, MathF.Sin(a) * r),
-                Velocity = new Vector3((_random.NextSingle() - 0.5f) * 0.4f, 1.1f + 1.1f * _random.NextSingle(), (_random.NextSingle() - 0.5f) * 0.4f),
+                Velocity = new Vector3((_random.NextSingle() - 0.5f) * 0.4f, (1.1f + 1.1f * _random.NextSingle()) * rise, (_random.NextSingle() - 0.5f) * 0.4f),
                 Size = size * (0.6f + 0.7f * _random.NextSingle()),
                 Life = 0.3f + 0.35f * _random.NextSingle(),
                 Sway = _random.NextSingle() * MathF.Tau,

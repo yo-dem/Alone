@@ -47,4 +47,74 @@ static partial class Checks
         Require(hangings > 20 && lamps > 40, $"solo {hangings} drappi e {lamps} lampade");
         Console.WriteLine($"        {hangings} drappi, {lamps} lampade");
     }
+
+    // Every tower of the world has a house or two: by its lane, on its level, on dry ground, not on a path; the worlds still have their towers.
+    public static void TowersHaveHouses()
+    {
+        foreach (int seed in (ReadOnlySpan<int>)[1337, 7, 42])
+        {
+            var terrain = new TerrainField(seed);
+            var spawn = WorldScene.FindSpawn(terrain);
+            var ancient = new AncientWorld(terrain, spawn, seed);
+            terrain.Antiquities = ancient;
+            var paths = new Footpaths(ancient.FirstTrail, ancient);
+            var field = new TowerField(terrain, ancient, (x, z) => paths.TrailBare(x, z) > 0f || ancient.Covers(x, z), paths.TrailBare, seed, spawn);
+            terrain.MoreSites = field.SitesAt;
+            int towers = 0, one = 0, two = 0;
+            for (int cz = -3; cz < 3; cz++)
+            for (int cx = -3; cx < 3; cx++)
+            {
+                if (field.At(cx, cz) is not { } tower) continue;
+                towers++;
+                var s = field.SettlementAt(tower.Middle.X, tower.Middle.Z)!;
+                Require(s.Houses.Count is 1 or 2, $"seme {seed}: {s.Houses.Count} case accanto a una torre");
+                if (s.Houses.Count == 1) one++; else two++;
+                foreach (var h in s.Houses)
+                {
+                    float apart = Vector3.Distance(h.Middle, tower.Middle);
+                    Require(apart < 33f && h.Key is not null, $"seme {seed}: una casa lontana dalla sua torre ({apart:0} m)");
+                    Near(h.Middle.Y, tower.Middle.Y, 0.001f, $"seme {seed}: una casa non è alla quota della torre");
+                    Require(!tower.Covers(h.Middle.X, h.Middle.Z), $"seme {seed}: una casa nella torre");
+                    Near(terrain.Height(h.Threshold(0.3f).X, h.Threshold(0.3f).Y), h.Middle.Y, 0.15f, $"seme {seed}: la porta di una casa non è a terra");
+                }
+                if (s.Houses.Count == 2) Require(Vector3.Distance(s.Houses[0].Middle, s.Houses[1].Middle) >= 16f, $"seme {seed}: le due case troppo vicine");
+                Require(s.Lane.Flags > 5, $"seme {seed}: una torre senza viale");
+            }
+            Console.WriteLine($"        seme {seed}: {towers} torri, {one} con una casa, {two} con due");
+            Require(towers > 10, $"seme {seed}: solo {towers} torri");
+        }
+    }
+
+    // The torches: on every tower and house, within reach from the ground, out at the start; posts along the lane; the fire steel in the bag at a new game and given to an old save.
+    public static void TorchesAndSteel()
+    {
+        var terrain = new TerrainField(1337);
+        var spawn = WorldScene.FindSpawn(terrain);
+        var ancient = new AncientWorld(terrain, spawn, 1337);
+        terrain.Antiquities = ancient;
+        var paths = new Footpaths(ancient.FirstTrail, ancient);
+        bool Taken(float x, float z) => paths.Bare(x, z) > 0f || ancient.Covers(x, z);
+        var tower = Tower.Place(terrain, spawn, Taken, 1337)!;
+        var (houses, _, flat) = Dwelling.Hamlet(terrain, tower, spawn, Taken, paths.TrailBare, 1337, DwellingPlan.Trial)!.Value;
+        terrain.SetSites(new[] { tower.Site }.Concat(houses.Select(h => h.Site)).Concat(flat));
+        Require(tower.Torches.Count == 2, "la torre senza torce ai lati della porta");
+        Require(houses.Sum(h => h.Torches.Count) >= 3 * 2 + 3, $"{houses.Sum(h => h.Torches.Count)} torce sulle case e sui paletti");
+        foreach (var b in houses.Cast<Building>().Append(tower))
+            foreach (var t in b.Torches)
+            {
+                Require(!t.Lit, "una torcia accesa a inizio partita");
+                float over = t.Head.Y - terrain.Height(t.Head.X, t.Head.Z);
+                Require(over is > 1.5f and < 2.3f, $"{b.Name}: una torcia a {over:0.00} m da terra: non si raggiunge");
+            }
+        var things = new Belongings();
+        Require(things.Find(Item.Steel) >= Belongings.BeltSize && things[0].Item == Item.Bow, "a inizio partita l'acciarino non è nella borsa");
+        // Brought to a torch it lights it; from far off not; lit already, nothing.
+        var one = tower.Torches[0];
+        Require(tower.Ignite(one.Head + new Vector3(3f, -0.8f, 3f), 1.7f) is null && !one.Lit, "una torcia si accende da lontano");
+        Require(tower.Ignite(one.Head + new Vector3(0.5f, -0.8f, -0.8f), 1.7f) == one && one.Lit, "l'acciarino non accende la torcia");
+        Require(tower.Ignite(one.Head + new Vector3(0.5f, -0.8f, -0.8f), 1.7f) is null, "una torcia accesa si riaccende");
+        var older = new Belongings();
+        older.Load([new Slot(Item.Bow, 1), new Slot(Item.Sword, 1)]);
+        Require(older.Find(Item.Steel) >= 0, "un vecchio salvataggio resta senza acciarino");
+    }
 }

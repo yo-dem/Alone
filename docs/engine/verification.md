@@ -260,3 +260,4 @@ other platforms and every first-person style were not exhaustively verified.
 - 1 November 2026, the house beside La Torre: Release, RTX 2060, `ALONE_POS=-778,-300 ALONE_HEIGHT=0 ALONE_YAW=-0.4 ALONE_TIME=0.5`, house and tower in view: 300 FPS without, 275 with (some 9%).
 - 1 November 2026, the hamlet: Release, RTX 2060, `ALONE_POS=-755.7,-327 ALONE_HEIGHT=0 ALONE_YAW=-1.57 ALONE_TIME=0.5`, on the lane, four houses and the tower about: 310 FPS with one house, 250 with four (some 19%).
 - 1 November 2026, the hamlet of three houses on flat ground: same view as the one of four, Release: circa 270 FPS, erano 250 con quattro case.
+- 1 November 2026, the houses by every tower, flags and torches: Release, night, beside the first house, fire steel in the hand, torches out, about 215 FPS (no earlier figure for that view); not measured with many torches lit.

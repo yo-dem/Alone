@@ -22,7 +22,7 @@ static partial class Checks
         var ancient = new AncientWorld(terrain, start, 1337);
         terrain.Antiquities = ancient;
         var paths = new Footpaths(ancient.FirstTrail, ancient);
-        TowerField Field() => new(terrain, ancient, (x, z) => paths.TrailBare(x, z) > 0f || ancient.Covers(x, z), 1337, start);
+        TowerField Field() => new(terrain, ancient, (x, z) => paths.TrailBare(x, z) > 0f || ancient.Covers(x, z), paths.TrailBare, 1337, start);
         var field = Field();
         int c0x = (int)MathF.Floor(start.X / TowerField.Cell), c0z = (int)MathF.Floor(start.Y / TowerField.Cell);
         var cells = new List<(int X, int Z)>();
@@ -48,7 +48,7 @@ static partial class Checks
             float onPath = paths.TrailBare(t.Middle.X, t.Middle.Z), fromPath = near.SelectMany(r => r.Points).Select(p => Vector2.Distance(p, Flat(t))).DefaultIfEmpty(float.PositiveInfinity).Min();
             Require(onPath == 0f && fromPath is > 12f and < 30f, $"la torre a {Flat(t)} è a {fromPath:0.0} m dal sentiero (sul sentiero {onPath:0.00})");
         }
-        terrain.MoreSites = field.SiteAt;
+        terrain.MoreSites = field.SitesAt;
         foreach (var t in towers)
             Near(terrain.Height(t.Middle.X + 2f, t.Middle.Z - 1f), t.Middle.Y, 0.01f, $"il terreno non è spianato sotto la torre a {Flat(t)}");
         Require(towers.Select(t => t.Plan.Name).Distinct().Count() == TowerPlan.Models.Length, "le torri del mondo non vengono da tutti i modelli");

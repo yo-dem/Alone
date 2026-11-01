@@ -50,8 +50,8 @@ public sealed class TerrainField
     private FlatSite[] _sites = [];
     public IReadOnlyList<FlatSite> Sites => Volatile.Read(ref _sites);
     public void SetSites(IEnumerable<FlatSite> sites) => Volatile.Write(ref _sites, sites.ToArray());
-    /// <summary>The levelled site at (x, z) besides those set, if any (the towers of the world: <see cref="TowerField.SiteAt"/>, known from the seed wherever asked).</summary>
-    public Func<float, float, FlatSite?>? MoreSites { get; set; }
+    /// <summary>The levelled sites about (x, z) besides those set, if any (the towers of the world and their houses: <see cref="TowerField.SitesAt"/>, known from the seed wherever asked).</summary>
+    public Func<float, float, IReadOnlyList<FlatSite>?>? MoreSites { get; set; }
 
     /// <summary>A consistent view for a background build, independent of the next change to the world.</summary>
     public TerrainField Capture() => new(this);
@@ -94,20 +94,18 @@ public sealed class TerrainField
     public float SmoothHeight(float x, float z)
     {
         float h = NaturalHeight(x, z);
-        foreach (var site in Volatile.Read(ref _sites))
-        {
-            float dx = x - site.X, dz = z - site.Z, d2 = dx * dx + dz * dz;
-            if (d2 >= site.Outer * site.Outer) continue;
-            float t = Math.Clamp((MathF.Sqrt(d2) - site.Inner) / (site.Outer - site.Inner), 0f, 1f);
-            h = float.Lerp(site.Level, h, t * t * (3f - 2f * t));
-        }
+        foreach (var site in Volatile.Read(ref _sites)) h = Levelled(site, x, z, h);
         if (MoreSites?.Invoke(x, z) is { } more)
-        {
-            float dx = x - more.X, dz = z - more.Z;
-            float t = Math.Clamp((MathF.Sqrt(dx * dx + dz * dz) - more.Inner) / (more.Outer - more.Inner), 0f, 1f);
-            h = float.Lerp(more.Level, h, t * t * (3f - 2f * t));
-        }
+            foreach (var site in more) h = Levelled(site, x, z, h);
         return h;
+    }
+
+    private static float Levelled(in FlatSite site, float x, float z, float h)
+    {
+        float dx = x - site.X, dz = z - site.Z, d2 = dx * dx + dz * dz;
+        if (d2 >= site.Outer * site.Outer) return h;
+        float t = Math.Clamp((MathF.Sqrt(d2) - site.Inner) / (site.Outer - site.Inner), 0f, 1f);
+        return float.Lerp(site.Level, h, t * t * (3f - 2f * t));
     }
 
     /// <summary>The procedural surface, including the clearings of the antiquities.</summary>

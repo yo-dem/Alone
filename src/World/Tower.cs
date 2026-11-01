@@ -128,10 +128,14 @@ public sealed class Tower : Building
         var pieces = new List<Piece>();
         Build(pieces);
         if (plan.StoneShade != 1f || plan.WoodShade != 1f) for (int i = 0; i < pieces.Count; i++) pieces[i] = Shaded(pieces[i]);
+        // A torch either side of the door.
+        float torchAt = MathF.Min(1.75f, Half - 1f);
+        foreach (float x in (ReadOnlySpan<float>)[-torchAt, torchAt]) WallTorch(pieces, new Vector3(x, TorchHigh, -0.24f), 0f);
         var door = new List<Piece>();
         var block = Door(door);
         Assemble(pieces, door, block, new Vector3(-DoorHalf + 0.08f, 0f, 0.79f), new Vector3(0f, 1.3f, 0.79f),
             new Vector3(-Half + Wall - 0.3f, -0.3f, Wall - 0.12f), new Vector3(Half - Wall + 0.3f, Top - 0.2f, Depth - Wall + 0.3f)); // (every floor, since 28 October 2026; above the ground floor's ceiling once: between its boards what is over them showed lit; under the roof's top since 29 October, the terrace out in the light)
+        foreach (float x in (ReadOnlySpan<float>)[-torchAt, torchAt]) AddTorch(new Vector3(x, TorchHigh, -0.24f));
         PlaceLamp(new Vector3(ShelfX, ShelfTop, Depth - Wall - ShelfDeep / 2f));
         foreach (var lamp in _upLamps) PlaceLamp(lamp);
         // The door of each floor above (28 October 2026, "dai una porta anche al piano di sopra"), in the doorway from the

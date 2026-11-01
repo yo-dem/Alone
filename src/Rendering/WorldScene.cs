@@ -214,12 +214,13 @@ public sealed partial class WorldScene : IDisposable
         _fixed = Buildings;
         // The towers of the world, beside the old paths, known wherever anything asks: the land levels itself under each,
         // the yards, grass, trees and stones keep off it (29 October 2026).
-        Towers = TowerGallery is null ? new TowerField(TerrainField, Antiquities, (x, z) => Footpaths.TrailBare(x, z) > 0f || Antiquities.Covers(x, z), seed, Spawn) : null;
-        TerrainField.MoreSites = Towers is null ? null : Towers.SiteAt;
-        Footpaths.Nearby = Towers is null ? null : Towers.At;
+        Towers = TowerGallery is null ? new TowerField(TerrainField, Antiquities, (x, z) => Footpaths.TrailBare(x, z) > 0f || Antiquities.Covers(x, z), Footpaths.TrailBare, seed, Spawn) : null;
+        TerrainField.MoreSites = Towers is null ? null : Towers.SitesAt;
+        Footpaths.Nearby = Towers is null ? null : Towers.BuildingsAt;
+        Footpaths.NearbyWalk = Towers is null ? null : (x, z) => Towers.SettlementAt(x, z)?.Lane;
         TerrainField.SetSites(Buildings.Select(b => b.Site).Concat(hamlet?.Ground ?? []));
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered, Walk = Footpaths.Walk };
+        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered, Walk = Footpaths.Walk, NearbyWalk = Footpaths.NearbyWalk };
         Architecture.Clear();
         CameraWalls.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
@@ -289,7 +290,7 @@ public sealed partial class WorldScene : IDisposable
         Grass.Thick = (x, z) => Footpaths.WallTuft(x, z) > 0f;
         Grass.Planted = Blocks.Planted;
         TreeField.Covered = (x, z) => Blocks.GrassGrowth(x, z) < 1f || Footpaths.Bare(x, z) > 0.05f || Covered(x, z);
-        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || _fixed.Any(b => b.Crowds(x, z)) || Towers?.At(x, z) is { } t && t.Crowds(x, z);
+        TreeField.Cleared = (x, z) => Footpaths.ClearTree(x, z) || _fixed.Any(b => b.Crowds(x, z)) || AboutHere(x, z, static (b, x, z) => b.Crowds(x, z));
         Creatures.Indoors = p => Blocks.Indoors(p) || Built(p.X, p.Z); // (no butterfly in a tower or over its stairs)
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
@@ -333,7 +334,15 @@ public sealed partial class WorldScene : IDisposable
         return false;
     }
 
-    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || _fixed.Any(b => b.Covers(x, z)) || Towers?.At(x, z) is { } t && t.Covers(x, z);
+    private bool Covered(float x, float z) => Antiquities.Covers(x, z) || _fixed.Any(b => b.Covers(x, z)) || AboutHere(x, z, static (b, x, z) => b.Covers(x, z));
+
+    // Whether it holds of a tower or house of the world about (x, z).
+    private bool AboutHere(float x, float z, Func<Building, float, float, bool> holds)
+    {
+        if (Towers?.BuildingsAt(x, z) is { } about)
+            foreach (var b in about) if (holds(b, x, z)) return true;
+        return false;
+    }
 
     // What one walks into and stands on: the buildings, their doors (shut in the doorway, or wide open in the room).
     private void BuildArchitecture()
@@ -477,16 +486,16 @@ public sealed partial class WorldScene : IDisposable
     // drawn are among the Buildings (collisions, doors, lamps, stores, the dim room) while drawn.
     private const float ShowReach = 420f, ShowSlack = 60f, NearReach = 90f, NearDrop = 130f, StreamEvery = 0.5f;
     private IReadOnlyList<Building> _fixed = [];
-    private sealed class Streamed(Tower tower)
+    private sealed class Streamed(Building building)
     {
-        public readonly Tower Tower = tower;
+        public readonly Building Tower = building;
         public Task<(float[] Far, float[][] DoorsNear, float[][] DoorsFar)>? FarJob;
         public Task<float[]>? NearJob;
         public Drawn? Drawn;
     }
-    private readonly Dictionary<Tower, Streamed> _streamed = new();
-    private Task<List<Tower>>? _looking;
-    private List<Tower>? _nearby;
+    private readonly Dictionary<Building, Streamed> _streamed = new();
+    private Task<List<Building>>? _looking;
+    private List<Building>? _nearby;
     private float _sinceStream = float.MaxValue;
     private int _streamGeneration;
 
@@ -498,7 +507,7 @@ public sealed partial class WorldScene : IDisposable
         {
             _sinceStream = 0f;
             var (x, z) = (focus.X, focus.Z);
-            _looking = Task.Run(() => field.Near(x, z, ShowReach + ShowSlack).ToList());
+            _looking = Task.Run(() => field.BuildingsNear(x, z, ShowReach + ShowSlack).ToList());
         }
         if (_looking is { IsCompleted: true } looked)
         {
@@ -560,7 +569,7 @@ public sealed partial class WorldScene : IDisposable
             }
         }
         if (!changed) return;
-        Buildings = [.. _fixed, .. _streamed.Values.Where(s => s.Drawn is not null).Select(s => (Building)s.Tower)];
+        Buildings = [.. _fixed, .. _streamed.Values.Where(s => s.Drawn is not null).Select(s => s.Tower)];
         BuildArchitecture();
     }
 

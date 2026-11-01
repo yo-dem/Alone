@@ -8,23 +8,26 @@ public sealed class Footpaths
     private readonly Func<float, float, float> _wear, _bare, _verge;
     /// <summary>The buildings whose yards count (set once they are placed: before, the paths alone).</summary>
     public IReadOnlyList<Building> Buildings { get; set; } = [];
-    /// <summary>A building of the world about (x, z) whose yard counts too, if any (the towers: <see cref="TowerField.At"/>).</summary>
-    public Func<float, float, Building?>? Nearby { get; set; }
+    /// <summary>The buildings of the world about (x, z) whose yards count too, if any (<see cref="TowerField.BuildingsAt"/>).</summary>
+    public Func<float, float, IReadOnlyList<Building>?>? Nearby { get; set; }
+    /// <summary>The lane of the buildings of the world about (x, z), if any.</summary>
+    public Func<float, float, Cobbled?>? NearbyWalk { get; set; }
     /// <summary>The way of cobbles between two doors, if any.</summary>
     public Cobbled? Walk { get; set; }
     public Footpaths(Trail natural, AncientWorld? ancient = null)
     {
         _natural = natural;
         _ancient = ancient;
-        _wear = (x, z) => MathF.Max(MathF.Max(natural.Wear(x, z), ancient?.Wear(x, z) ?? 0f), MathF.Max(Walk?.Wear(x, z) ?? 0f, Yards(x, z, static (b, x, z) => b.YardWear(x, z), 0f, MathF.Max)));
-        _bare = (x, z) => MathF.Max(MathF.Max(natural.Bare(x, z), ancient?.Bare(x, z) ?? 0f), MathF.Max(Walk?.Bare(x, z) ?? 0f, Yards(x, z, static (b, x, z) => b.YardBare(x, z), 0f, MathF.Max)));
-        _verge = (x, z) => MathF.Min(MathF.Min(natural.Verge(x, z), ancient?.Verge(x, z) ?? 1f), MathF.Min(Walk?.Verge(x, z) ?? 1f, Yards(x, z, static (b, x, z) => b.YardVerge(x, z), 1f, MathF.Min)));
+        _wear = (x, z) => MathF.Max(MathF.Max(natural.Wear(x, z), ancient?.Wear(x, z) ?? 0f), MathF.Max(MathF.Max(Walk?.Wear(x, z) ?? 0f, NearbyWalk?.Invoke(x, z)?.Wear(x, z) ?? 0f), Yards(x, z, static (b, x, z) => b.YardWear(x, z), 0f, MathF.Max)));
+        _bare = (x, z) => MathF.Max(MathF.Max(natural.Bare(x, z), ancient?.Bare(x, z) ?? 0f), MathF.Max(MathF.Max(Walk?.Bare(x, z) ?? 0f, NearbyWalk?.Invoke(x, z)?.Bare(x, z) ?? 0f), Yards(x, z, static (b, x, z) => b.YardBare(x, z), 0f, MathF.Max)));
+        _verge = (x, z) => MathF.Min(MathF.Min(natural.Verge(x, z), ancient?.Verge(x, z) ?? 1f), MathF.Min(MathF.Min(Walk?.Verge(x, z) ?? 1f, NearbyWalk?.Invoke(x, z)?.Verge(x, z) ?? 1f), Yards(x, z, static (b, x, z) => b.YardVerge(x, z), 1f, MathF.Min)));
     }
     private float Yards(float x, float z, Func<Building, float, float, float> read, float none, Func<float, float, float> join)
     {
         float v = none;
         foreach (var b in Buildings) v = join(v, read(b, x, z));
-        if (Nearby?.Invoke(x, z) is { } near) v = join(v, read(near, x, z));
+        if (Nearby?.Invoke(x, z) is { } near)
+            foreach (var b in near) v = join(v, read(b, x, z));
         return v;
     }
     /// <summary>The paths alone, without the yards (where a building of the world may not stand).</summary>

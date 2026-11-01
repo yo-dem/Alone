@@ -24,7 +24,7 @@ static partial class Checks
             var hamlet = Dwelling.Hamlet(terrain, tower, spawn, Taken, paths.TrailBare, seed, first);
             Require(hamlet is not null, $"seme {seed}: nessun posto per il borgo accanto alla torre");
             var (houses, walk, flat) = hamlet!.Value;
-            Console.WriteLine($"        seme {seed}: {houses.Count} case, {walk.Stones} ciottoli");
+            Console.WriteLine($"        seme {seed}: {houses.Count} case, {walk.Flags} pietre su {walk.Places}");
             Require(houses.Count == 3, $"seme {seed}: {houses.Count} case lungo il viale, non 3");
             Vector2 door = tower.Threshold(0f), ahead = Vector2.Normalize(tower.Threshold(1f) - door), across = new(-ahead.Y, ahead.X);
             float[] natural = [.. houses.Select(h => terrain.Height(h.Middle.X, h.Middle.Z))];
@@ -50,7 +50,7 @@ static partial class Checks
             Require(Vector2.Distance(walk.Points[0], door) < 1f, $"seme {seed}: il viale non parte dalla porta della torre");
             foreach (var p in walk.Points) Require(MathF.Abs(Vector2.Dot(p - door, across)) < 0.6f, $"seme {seed}: il viale non è dritto");
             Require(walk.Bare(walk.Points[walk.Points.Count / 2].X, walk.Points[walk.Points.Count / 2].Y) > 0.5f, $"seme {seed}: il viale non consuma il terreno");
-            Require(walk.Stones > 200, $"seme {seed}: il viale ha {walk.Stones} ciottoli");
+            Require(walk.Flags > 60 && walk.Flags < walk.Places * 0.8f, $"seme {seed}: il viale ha {walk.Flags} pietre su {walk.Places}");
             foreach (var p in walk.Points) Require(!tower.Covers(p.X, p.Y) && !houses.Any(h => h.Covers(p.X, p.Y)) || Vector2.Distance(p, door) < 1f, $"seme {seed}: il viale passa sotto una costruzione");
             foreach (var home in houses)
             {

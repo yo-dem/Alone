@@ -272,7 +272,13 @@ public static class TerrainShaders
         // Point lights are weaker in daylight, where the sun would drown them out anyway (not in a room).
         float pointLightScale() { return mix(0.35, 1.0, uNight); }
 
-        bool inLightBox(int i, vec3 pos) { return all(greaterThan(pos, uPointMin[i])) && all(lessThan(pos, uPointMax[i])); }
+        // (Min over Max: the box turned inside out, the light stays out of it: a torch out of the room behind its wall.)
+        bool inLightBox(int i, vec3 pos)
+        {
+            vec3 low = uPointMin[i], high = uPointMax[i];
+            bool inside = all(greaterThan(pos, min(low, high))) && all(lessThan(pos, max(low, high)));
+            return inside != (low.x > high.x);
+        }
 
         // Light from lanterns, torches and crystals: smooth falloff to zero at the radius,
         // slightly wrapped so it spills softly over the shapes it touches.

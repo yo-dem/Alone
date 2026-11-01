@@ -81,6 +81,12 @@ public sealed partial class Game
             if (broken.Key is { } key) _keptBroken.GetOrAdd(key, _ => new()).Add(broken.Index);
             else if (broken.Building >= 0 && broken.Building < fixedOnes.Count) fixedOnes[broken.Building].Break(broken.Index);
         }
+        _keptTorches.Clear();
+        foreach (var torch in world.Torches)
+        {
+            if (torch.Key is { } key) _keptTorches.GetOrAdd(key, _ => new()).Add(torch.Index);
+            else if (torch.Building >= 0 && torch.Building < fixedOnes.Count) fixedOnes[torch.Building].LightTorch(torch.Index);
+        }
         if (_scene.Towers is { } towers)
         {
             towers.Made = RestoreStores;
@@ -91,6 +97,7 @@ public sealed partial class Game
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, int Store), List<Slot>> _keptStores = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<int>> _keptBroken = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<int>> _keptTorches = new();
     private static void Fill(Slot[] slots, List<Slot> kept) { for (int i = 0; i < slots.Length; i++) slots[i] = i < kept.Count ? kept[i] : default; }
 
     // A tower of the world worked out (on whichever thread): what its stores kept, from the save.
@@ -101,6 +108,8 @@ public sealed partial class Game
             if (_keptStores.TryRemove((key, k), out var kept)) Fill(b.Stores[k].Slots, kept);
         if (_keptBroken.TryRemove(key, out var broken))
             foreach (int i in broken) b.Break(i);
+        if (_keptTorches.TryRemove(key, out var lit))
+            foreach (int i in lit) b.LightTorch(i);
     }
 
     /// <summary>Writes the health and the world's changes to the save file.</summary>
@@ -129,6 +138,7 @@ public sealed partial class Game
             Dropped = _dropped.Save(),
             Stores = SavedStores(),
             Broken = SavedBroken(),
+            Torches = SavedTorches(),
         };
 
     // The furniture broken: as the stores (SavedStores).
@@ -141,6 +151,19 @@ public sealed partial class Game
         foreach (var t in _scene.Towers?.Known ?? [])
             foreach (int piece in t.BrokenFurniture) saved.Add(new BrokenSave(-1, piece, t.Key));
         foreach (var (key, pieces) in _keptBroken) saved.AddRange(pieces.Select(p => new BrokenSave(-1, p, key)));
+        return saved;
+    }
+
+    // The torches lit: as the furniture broken.
+    private List<BrokenSave> SavedTorches()
+    {
+        var saved = new List<BrokenSave>();
+        var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
+        for (int i = 0; i < fixedOnes.Count; i++)
+            foreach (int torch in fixedOnes[i].LitTorches) saved.Add(new BrokenSave(i, torch));
+        foreach (var t in _scene.Towers?.Known ?? [])
+            foreach (int torch in t.LitTorches) saved.Add(new BrokenSave(-1, torch, t.Key));
+        foreach (var (key, torches) in _keptTorches) saved.AddRange(torches.Select(p => new BrokenSave(-1, p, key)));
         return saved;
     }
 
@@ -184,6 +207,7 @@ public sealed partial class Game
         _save.World = null;
         _vitals.Reset();
         _keptStores.Clear(); // (the old world's towers' stores)
+        _keptTorches.Clear();
         _keptBroken.Clear();
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);

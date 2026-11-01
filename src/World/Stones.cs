@@ -16,7 +16,10 @@ public sealed class Stones
     private const float BigChance = 0.12f;       // (of a cluster's first stone being a big one)
 
     /// <summary>A stone: which model, where (its middle, about on the ground: half of it is sunk), turned, tilted, how big each way (metres across), how light its colour.</summary>
-    public readonly record struct Stone(int Variant, Vector3 At, float Yaw, float Tilt, Vector3 Scale, float Shade);
+    /// <param name="Moss">A patch of moss, green, not a stone.</param>
+    public readonly record struct Stone(int Variant, Vector3 At, float Yaw, float Tilt, Vector3 Scale, float Shade, bool Moss = false);
+    /// <summary>The squared flags among the models, after the round rocks (each with its own corners gone: StoneRenderer).</summary>
+    public const int FlagVariants = 4;
 
     private readonly TerrainField _terrain;
     private readonly Trail? _trail;
@@ -26,6 +29,8 @@ public sealed class Stones
     public Func<float, float, bool>? Excluded { get; set; }
     /// <summary>A way of cobbles to lay among them.</summary>
     public Cobbled? Walk { get; set; }
+    /// <summary>The lane of the buildings of the world about a point, if any.</summary>
+    public Func<float, float, Cobbled?>? NearbyWalk { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell
 
     public Stones(TerrainField terrain, Trail? trail, int seed, int variants)
@@ -99,13 +104,23 @@ public sealed class Stones
         }
         if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
         if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
-        // (Cobbles: flat, a little over the ground, hardly tilted.)
-        if (Walk is { } walk)
-            foreach (var (at, size, r1, r2, r3, r4) in walk.In(x, z))
-                if (Place(at, size, r1, r2, r3, r4) is { } cobble)
-                    stones.Add(cobble with { At = cobble.At with { Y = _terrain.Height(at.X, at.Y) + 0.01f }, Tilt = cobble.Tilt * 0.3f, Scale = cobble.Scale with { Y = size * (0.3f + 0.2f * r2) }, Shade = 0.72f + 0.3f * r3 });
+        // (The lane's flags, low in the ground, and the moss flat on it.)
+        if (Walk is { } walk) stones.AddRange(Laid(walk, x, z));
+        if (NearbyWalk?.Invoke((x + 0.5f) * CellSize, (z + 0.5f) * CellSize) is { } lane) stones.AddRange(Laid(lane, x, z));
         if (Excluded is { } excluded) stones.RemoveAll(s => excluded(s.At.X, s.At.Z));
         return stones;
+    }
+
+    private IEnumerable<Stone> Laid(Cobbled walk, int x, int z)
+    {
+        foreach (var l in walk.In(x, z))
+        {
+            float y = _terrain.Height(l.At.X, l.At.Y);
+            if (y < TerrainField.WaterLevel + 0.25f) continue;
+            yield return l.Flag
+                ? new Stone(_variants + (int)(l.R1 * FlagVariants) % FlagVariants, new Vector3(l.At.X, y + 0.015f + 0.02f * l.R3, l.At.Y), l.Yaw, 0.04f * (l.R2 - 0.5f), new Vector3(l.Size, 0.1f, l.Size * (0.85f + 0.3f * l.R2)), 0.68f + 0.34f * l.R3)
+                : new Stone((int)(l.R1 * _variants) % _variants, new Vector3(l.At.X, y + 0.012f, l.At.Y), l.R2 * MathF.Tau, 0f, new Vector3(l.Size, 0.035f, l.Size * (0.7f + 0.5f * l.R3)), 0.75f + 0.4f * l.R2, Moss: true);
+        }
     }
 
     // A stone about `size` metres across at `at`, flattened and tilted a little, sunk more on a slope.

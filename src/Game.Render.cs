@@ -126,6 +126,7 @@ public sealed partial class Game
         {
             _cat.Draw(objectShader, feet, _catHeading);
             HeldModel?.Draw(objectShader, HeldPlaced(feet));
+            if (HeldSteel) _steelModel.Draw(objectShader, Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation));
             if (LanternShown) _lantern.Draw(objectShader, LanternPlaced(feet));
             return;
         }
@@ -142,6 +143,7 @@ public sealed partial class Game
             if (held == _bowModel) DrawBowThroughEyes(objectShader);
             else held.Draw(objectShader, HeldThroughEyes(held));
         }
+        if (HeldSteel) _steelModel.Draw(objectShader, Matrix4x4.CreateScale(SteelInEyesSize) * Matrix4x4.CreateRotationY(0.5f) * Matrix4x4.CreateRotationX(0.35f) * Matrix4x4.CreateTranslation(BlockInEyes + HeldSway + ThingBlow) * _viewWorld);
         if (_lanternUp > 0f)
         {
             // The lantern on the left, in the character's own left hand: the right arm's mesh mirrored.
@@ -161,6 +163,8 @@ public sealed partial class Game
     // The cube of wood in the hand: as the blocks were held until 15 October 2026, the same sizes and place, big enough to hide
     // that no hand is drawn, drawn over everything with the tools' own view and sway (31 October 2026: "proprio come era tempo fa").
     private bool HeldWood => _shown.Thing == Item.Wood && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null;
+    private bool HeldSteel => _shown.Thing == Item.Steel && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null;
+    private const float SteelInEyesSize = 1.2f;
     private static readonly Vector3 BlockInEyes = new(0.42f, -0.36f, -0.7f);
     // (A blow with it, through the eyes: forward and in, and back.)
     private Vector3 ThingBlow => new Vector3(-0.14f, 0.1f, -0.32f) * (_cat.StrikeProgress >= 0f ? MathF.Sin(_cat.StrikeProgress * MathF.PI) : 0f);
@@ -271,7 +275,9 @@ public sealed partial class Game
     }
 
     // (The lights cast no shadows: each lamp's stays in its room, Building.LampRoom. The nearest few light; the rest of the 16 are the world's.)
-    private const int MostLamps = 8;
+    private const int MostLamps = 10;
+    private static readonly Vector3 TorchLight = new(2.7f, 1.35f, 0.55f);
+    private const float TorchRadius = 10f;
     private readonly List<(float Away, PointLight Light)> _lampsNear = new();
     private void LampLights(List<PointLight> into)
     {
@@ -284,6 +290,15 @@ public sealed partial class Game
                 if (!b.LampLit(i) || away >= LampDrawn) continue;
                 var (min, max) = b.LampRoom(i);
                 _lampsNear.Add((away, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight, LanternRadius, min, max)));
+            }
+        // (The torches' stays out of their building's rooms: the box inside out.)
+        foreach (var b in _scene.Buildings)
+            foreach (var t in b.Torches)
+            {
+                float away = Vector3.Distance(t.Head, _player.Position);
+                if (!t.Lit || away >= LampDrawn) continue;
+                float flicker = 0.9f + 0.1f * MathF.Sin((float)_time * 11f + t.Head.X) * MathF.Sin((float)_time * 7.3f + t.Head.Z);
+                _lampsNear.Add((away, new PointLight(t.Head + new Vector3(0f, 0.2f, 0f), TorchLight * flicker, TorchRadius, b.RoomBox.Max, b.RoomBox.Min)));
             }
         _lampsNear.Sort((a, b) => a.Away.CompareTo(b.Away));
         for (int i = Math.Min(_lampsNear.Count, MostLamps) - 1; i >= 0; i--) into.Insert(0, _lampsNear[i].Light);

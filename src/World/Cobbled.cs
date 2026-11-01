@@ -5,15 +5,17 @@ namespace Alone.World;
 /// <summary>
 /// The cobbled lane of a hamlet (1 November 2026: "rendi il sentiero come una sorta di vialetto centrale e le varie case stanno
 /// ortogonalmente o quasi a quello"; at first a curve from door to door, "fatto per" joining the two): a nearly straight way out from
-/// the tower's door, and a short straight way from each house's door to it. A band of worn ground, its edge frayed, the meadow low
-/// beside it (read with the paths and the yards by <see cref="Footpaths"/>), and on it real stones, laid by <see cref="Stones"/>,
-/// thicker in the middle, thinning to the edges, with gaps ("non troppo netto"). Pure; from its ends and the seed.
+// the tower's door, and a short straight way from each house's door to it. Barely there ("appena accennato, invece che con un acciottolato
+/// poni delle pietre quadrate e in mezzo metti del verde muschio. Le pietre non devono essere complete e perfette, in molti punti possono
+/// mancare"): a band hardly worn, the meadow low beside it (read with the paths and the yards by <see cref="Footpaths"/>), and on it
+/// square flags in courses, chipped, askew, many missing, moss between them, laid by <see cref="Stones"/>. Pure; from its ends and the seed.
 /// </summary>
 public sealed class Cobbled
 {
     public const float FromDoor = 0.5f; // (where a way starts before a door)
-    public const float LaneHalf = 1.1f, SpurHalf = 0.6f;
-    private const float WidthWander = 0.2f, Fray = 0.3f, Lane = 0.5f, Every = 0.32f, Wander = 0.45f, FadeOut = 5f;
+    public const float LaneHalf = 0.85f, SpurHalf = 0.5f;
+    private const float WidthWander = 0.12f, Fray = 0.3f, Lane = 0.5f, Wander = 0.45f, FadeOut = 5f;
+    private const float Course = 0.62f, FlagSize = 0.52f, FlagsKept = 0.62f, HardlyWorn = 0.3f; // (a course's length and a flag's width, how many stay)
 
     /// <summary>One way: from, to, its half width, whether it thins out at its end.</summary>
     public readonly record struct Way(Vector2 From, Vector2 To, float Half, bool Fades = false);
@@ -21,9 +23,14 @@ public sealed class Cobbled
     private readonly Strand[] _strands;
     private readonly int _seed;
     private readonly Vector2 _min, _max;
-    private readonly List<(Vector2 At, float Size, float R1, float R2, float R3, float R4)> _laid = new();
-    /// <summary>How many stones it has.</summary>
-    public int Stones => _laid.Count;
+    /// <summary>What is laid: a flag (<paramref name="Flag"/>, square, turned by <paramref name="Yaw"/>) or a patch of moss.</summary>
+    public readonly record struct Laid(Vector2 At, float Size, float Yaw, bool Flag, float R1, float R2, float R3);
+    private readonly List<Laid> _laid = new();
+    private int _places;
+    /// <summary>How many flags it has.</summary>
+    public int Flags => _laid.Count(l => l.Flag);
+    /// <summary>How many flags it could have: the rest are missing.</summary>
+    public int Places => _places;
     /// <summary>The line along the lane, the first of the ways.</summary>
     public IReadOnlyList<Vector2> Points => _strands[0].Line;
 
@@ -62,30 +69,40 @@ public sealed class Cobbled
     private float HalfAt(Strand s, Vector2 p, float along) =>
         (s.Half + WidthWander * (Trail.Noise2(p.X * 0.25f, p.Y * 0.25f, _seed + 9) * 2f - 1f)) * (s.Fades ? Math.Clamp((s.Along[^1] - along) / FadeOut, 0f, 1f) : 1f);
 
-    // Stones across the band at each step along it: their chance falling to the edges and in patches, nearest the middle the biggest.
+    // Courses across the band, each a half flag on from the last, some flags gone, in patches; moss in every joint and where a flag is missing.
     private void Lay(Strand s, int index)
     {
-        for (float along = 0f; along < s.Along[^1]; along += Every)
+        for (float along = 0f; along < s.Along[^1]; along += Course)
         {
             int i = Array.FindLastIndex(s.Along, a => a <= along);
             if (i + 1 >= s.Line.Length) break;
             Vector2 a = s.Line[i], way = Vector2.Normalize(s.Line[i + 1] - a), across = new(-way.Y, way.X), middle = a + way * (along - s.Along[i]);
             float half = HalfAt(s, middle, along);
-            if (half < 0.15f) continue;
-            int row = (int)(along * 3f) + index * 5000;
-            for (float c = -half; c <= half; c += Every)
+            if (half < 0.2f) continue;
+            int row = (int)(along / Course), flags = Math.Max(1, (int)MathF.Round(2f * half / Course));
+            float yaw = MathF.Atan2(way.X, way.Y);
+            for (int c = 0; c < flags; c++)
             {
-                int key = row * 40 + (int)((c + 3f) * 10f);
-                float keep = (1f - 0.75f * c * c / (half * half)) * (0.68f + 1.1f * Trail.Noise2(middle.X * 0.7f, middle.Y * 0.7f, _seed + 7));
-                if (R(key, 0) > keep) continue;
-                var at = middle + way * (0.2f * (R(key, 1) - 0.5f)) + across * (c + 0.2f * (R(key, 2) - 0.5f));
-                _laid.Add((at, 0.2f + 0.24f * R(key, 3) * (1f - 0.5f * MathF.Abs(c) / half), R(key, 4), R(key, 5), R(key, 6), R(key, 7)));
+                int key = (row + index * 5000) * 8 + c;
+                float off = (c - (flags - 1) / 2f) * Course + (row % 2 == 0 ? 0.12f : -0.12f);
+                var at = middle + across * (off + 0.08f * (R(key, 2) - 0.5f)) + way * (0.08f * (R(key, 1) - 0.5f));
+                float keep = FlagsKept * (0.55f + 0.9f * Trail.Noise2(middle.X * 0.45f, middle.Y * 0.45f, _seed + 7));
+                _places++;
+                if (R(key, 0) <= keep)
+                    _laid.Add(new(at, FlagSize * (0.8f + 0.3f * R(key, 3)), yaw + 0.22f * (R(key, 4) - 0.5f), true, R(key, 5), R(key, 6), R(key, 7)));
+                for (int m = 0; m < 3; m++)
+                {
+                    int moss = key * 4 + m + 100000;
+                    if (R(moss, 0) > 0.8f) continue;
+                    var patch = at + way * (0.62f * (R(moss, 1) - 0.5f)) + across * (0.62f * (R(moss, 2) - 0.5f));
+                    _laid.Add(new(patch, 0.3f + 0.35f * R(moss, 3), 0f, false, R(moss, 4), R(moss, 5), R(moss, 6)));
+                }
             }
         }
     }
 
     /// <summary>What is laid in the cell (x, z) of <see cref="World.Stones"/>.</summary>
-    public IEnumerable<(Vector2 At, float Size, float R1, float R2, float R3, float R4)> In(int x, int z) =>
+    public IEnumerable<Laid> In(int x, int z) =>
         _laid.Where(s => World.Stones.Cell(s.At.X) == x && World.Stones.Cell(s.At.Y) == z);
 
     // How far (x, z) is from the frayed edge of the nearest way (negative inside); far off, a long way.
@@ -108,11 +125,11 @@ public sealed class Cobbled
 
     /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge.</summary>
     public float Bare(float x, float z) => 1f - Trail.Smooth(-0.15f, 0.25f, Past(x, z));
-    /// <summary>How worn the ground looks: the band, then a fade past its edge.</summary>
+    /// <summary>How worn the ground looks: hardly, the band fading past its edge.</summary>
     public float Wear(float x, float z)
     {
         float past = Past(x, z);
-        return MathF.Max(1f - Trail.Smooth(-0.15f, 0.25f, past), 0.55f * (1f - Trail.Smooth(0.2f, 1.6f, past)));
+        return HardlyWorn * (1f - Trail.Smooth(-0.1f, 0.7f, past));
     }
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
     public float Verge(float x, float z) => float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z)));

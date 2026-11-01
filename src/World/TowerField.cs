@@ -12,7 +12,9 @@ namespace Alone.World;
 /// the square's own; none within <see cref="StartKeep"/> of the start (its own tower stands there). A square's tower is
 /// worked out the first time anything asks about it, from any thread, and kept: the land levels itself under it
 /// (<see cref="SiteAt"/>), the yards, grass, trees and stones know of it (<see cref="At"/>) whenever they are made, so
-/// nothing grows inside one met later. Pure rules: drawing is the renderer's (WorldScene, near ones only).
+/// nothing grows inside one met later. Pure rules: drawing is the renderer's (WorldScene, near ones only). Every tower has a house or two by it
+/// along a short lane ("attorno alle torri ci deve essere sempre almeno una o due casette": <see cref="Dwelling.Hamlet"/>, <see cref="HamletRule.Beside"/>):
+/// a place with no room for one is passed over.
 /// </summary>
 public sealed class TowerField
 {
@@ -22,35 +24,42 @@ public sealed class TowerField
     private readonly TerrainField _terrain;
     private readonly AncientWorld? _ancient;
     private readonly Func<float, float, bool> _taken;
+    private readonly Func<float, float, float> _trail;
     private readonly int _seed;
     private readonly Vector2 _start;
-    private readonly ConcurrentDictionary<(int X, int Z), Lazy<Tower?>> _cells = new();
-    private readonly ConcurrentQueue<Tower> _made = new();
+    private readonly ConcurrentDictionary<(int X, int Z), Lazy<Settlement?>> _cells = new();
+    private readonly ConcurrentQueue<Building> _made = new();
+
+    /// <summary>A tower, its house or two, their lane and the ground levelled for them.</summary>
+    public sealed record Settlement(Tower Tower, IReadOnlyList<Dwelling> Houses, Cobbled Lane, IReadOnlyList<TerrainField.FlatSite> Sites)
+    {
+        /// <summary>The tower and its houses.</summary>
+        public IReadOnlyList<Building> Buildings { get; } = [Tower, .. Houses];
+    }
 
     /// <param name="taken">Where none may stand (the paths, the clearings), as the ground is made.</param>
-    public TowerField(TerrainField terrain, AncientWorld? ancient, Func<float, float, bool> taken, int seed, Vector2 start)
-        => (_terrain, _ancient, _taken, _seed, _start) = (terrain, ancient, taken, seed, start);
+    /// <param name="trail">How bare a path is at a point (the lanes end on them).</param>
+    public TowerField(TerrainField terrain, AncientWorld? ancient, Func<float, float, bool> taken, Func<float, float, float> trail, int seed, Vector2 start)
+        => (_terrain, _ancient, _taken, _trail, _seed, _start) = (terrain, ancient, taken, trail, seed, start);
 
-    /// <summary>Called once for each tower as it is worked out (from whichever thread asked): the game gives it what its stores kept.</summary>
-    public Action<Tower>? Made { get; set; }
-    /// <summary>The towers worked out so far.</summary>
-    public IEnumerable<Tower> Known => _made;
+    /// <summary>Called once for each tower and house as it is worked out (from whichever thread asked): the game gives it what its stores kept.</summary>
+    public Action<Building>? Made { get; set; }
+    /// <summary>The towers and houses worked out so far.</summary>
+    public IEnumerable<Building> Known => _made;
 
     /// <summary>The tower of the square (<paramref name="cx"/>, <paramref name="cz"/>), if it has one.</summary>
-    public Tower? At(int cx, int cz) =>
-        _cells.GetOrAdd((cx, cz), key => new Lazy<Tower?>(() => Make(key.X, key.Z), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    public Tower? At(int cx, int cz) => Of(cx, cz)?.Tower;
 
-    /// <summary>The tower of the square (x, z) is in, if any (all of a tower is in its own square).</summary>
-    public Tower? At(float x, float z) => At((int)MathF.Floor(x / Cell), (int)MathF.Floor(z / Cell));
+    private Settlement? Of(int cx, int cz) =>
+        _cells.GetOrAdd((cx, cz), key => new Lazy<Settlement?>(() => Make(key.X, key.Z), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    private Settlement? Of(float x, float z) => Of((int)MathF.Floor(x / Cell), (int)MathF.Floor(z / Cell));
+    /// <summary>The settlement of the square (x, z) is in, if any.</summary>
+    public Settlement? SettlementAt(float x, float z) => Of(x, z);
+    /// <summary>The tower and houses of the square (x, z) is in, if any.</summary>
+    public IReadOnlyList<Building>? BuildingsAt(float x, float z) => Of(x, z)?.Buildings;
 
-    /// <summary>The levelled site of the tower about (x, z), if (x, z) is within its reach.</summary>
-    public TerrainField.FlatSite? SiteAt(float x, float z)
-    {
-        if (At(x, z) is not { } t) return null;
-        var s = t.Site;
-        float dx = x - s.X, dz = z - s.Z;
-        return dx * dx + dz * dz < s.Outer * s.Outer ? s : null;
-    }
+    /// <summary>The levelled sites of the tower and houses about (x, z), if any.</summary>
+    public IReadOnlyList<TerrainField.FlatSite>? SitesAt(float x, float z) => Of(x, z)?.Sites;
 
     /// <summary>The towers whose middle is within <paramref name="reach"/> of (x, z) (those of the squares about it).</summary>
     public IEnumerable<Tower> Near(float x, float z, float reach)
@@ -60,6 +69,9 @@ public sealed class TowerField
             if (At(cx, cz) is { } t && Vector2.DistanceSquared(new(t.Middle.X, t.Middle.Z), new(x, z)) < reach * reach)
                 yield return t;
     }
+
+    /// <summary>The towers and houses of the settlements whose tower is within <paramref name="reach"/> of (x, z).</summary>
+    public IEnumerable<Building> BuildingsNear(float x, float z, float reach) => Near(x, z, reach).SelectMany(t => BuildingsAt(t.Middle.X, t.Middle.Z)!);
 
     private float Hash(int x, int z, int salt)
     {
@@ -71,7 +83,7 @@ public sealed class TowerField
         }
     }
 
-    private Tower? Make(int cx, int cz)
+    private Settlement? Make(int cx, int cz)
     {
         if (Hash(cx, cz, 1) >= Chance || _ancient is null) return null;
         float x0 = cx * Cell + Margin, z0 = cz * Cell + Margin, x1 = (cx + 1) * Cell - Margin, z1 = (cz + 1) * Cell - Margin;
@@ -95,9 +107,15 @@ public sealed class TowerField
             var at = on + across * (Aside + AsideMore * Hash(cx, cz, 70 + k));
             if (at.X < x0 || at.X > x1 || at.Y < z0 || at.Y > z1 || Vector2.Distance(at, _start) < StartKeep) continue;
             if (Tower.PlaceNear(_terrain, at, on, _taken, plan, search: 0f, natural: true, key: $"torre {cx} {cz}") is not { } tower) continue;
-            _made.Enqueue(tower);
-            Made?.Invoke(tower);
-            return tower;
+            int seed = (int)(Hash(cx, cz, 3) * 1_000_000f) + 1;
+            if (Dwelling.Hamlet(_terrain, tower, _start, _taken, _trail, seed, DwellingPlan.Vary(seed), HamletRule.Beside) is not { } hamlet) continue;
+            var settlement = new Settlement(tower, hamlet.Houses, hamlet.Lane, [tower.Site, .. hamlet.Houses.Select(h => h.Site), .. hamlet.Ground]);
+            foreach (var b in settlement.Buildings)
+            {
+                _made.Enqueue(b);
+                Made?.Invoke(b);
+            }
+            return settlement;
         }
         return null;
     }

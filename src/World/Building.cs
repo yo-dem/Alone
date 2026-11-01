@@ -278,6 +278,7 @@ public abstract class Building
     {
         foreach (var d in _doors) d.Reset();
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
+        foreach (var t in _torches) t.Lit = false;
         _broken.Clear();
     }
 
@@ -337,6 +338,58 @@ public abstract class Building
     private const float LampOverFloor = 1.2f; // (a lamp's foot over the floor, its shelf's 1.05, and a little: the boards under one's feet are lit from above)
     /// <summary>Puts a lamp at <paramref name="foot"/>, in the building's frame.</summary>
     protected void PlaceLamp(Vector3 foot) { _lamps.Add(Point(foot)); _lit.Add(true); }
+
+    // Torches outside (1 November 2026: "accendere fuochi esterni su torce che piazzerai appese alle case in punti precisi e da me raggiungibili...
+    // qualcuna su appositi paletti spessi"): out at a new game, lit for good when the fire steel is brought to one.
+    /// <summary>A torch, out or lit: where its head is, in the world.</summary>
+    public sealed class Torch(Vector3 head)
+    {
+        public Vector3 Head { get; } = head;
+        public bool Lit { get; set; }
+    }
+    private readonly List<Torch> _torches = new();
+    public IReadOnlyList<Torch> Torches => _torches;
+    /// <summary>The torches lit (their numbers).</summary>
+    public IEnumerable<int> LitTorches => Enumerable.Range(0, _torches.Count).Where(i => _torches[i].Lit);
+    /// <summary>A torch lit, from the save.</summary>
+    public void LightTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = true; }
+    /// <summary>The fire steel at <paramref name="at"/>: the first torch out within <paramref name="reach"/> is lit (returned).</summary>
+    public Torch? Ignite(Vector3 at, float reach)
+    {
+        foreach (var t in _torches)
+            if (!t.Lit && Vector3.Distance(t.Head, at) < reach) { t.Lit = true; return t; }
+        return null;
+    }
+    /// <summary>A torch at <paramref name="head"/>, in the building's frame.</summary>
+    protected void AddTorch(Vector3 head) => _torches.Add(new Torch(Point(head)));
+    public const float TorchHigh = 1.85f;
+    // The torch itself, its head at `head`, in an iron ring.
+    private static void TorchBody(List<Piece> into, Vector3 head)
+    {
+        into.Add(Lean(head - new Vector3(0f, 0.32f, 0f), new(0.03f, 0.32f, 0.03f), 0f, Timber with { Tint = 0.7f }));
+        into.Add(Lean(head - new Vector3(0f, 0.05f, 0f), new(0.055f, 0.09f, 0.055f), 0f, Timber with { Tint = 0.22f }));
+        into.Add(Box(head + new Vector3(-0.05f, -0.4f, -0.05f), head + new Vector3(0.05f, -0.36f, 0.05f), Iron, solid: false));
+    }
+    /// <summary>A torch on an iron arm out of a front wall (out is −z), its head `head`, in the frame the pieces are then turned from.</summary>
+    protected static void WallTorch(List<Piece> into, Vector3 head, float wall)
+    {
+        TorchBody(into, head);
+        into.Add(Box(head + new Vector3(-0.02f, -0.4f, 0f), new(head.X + 0.02f, head.Y - 0.36f, wall + 0.03f), Iron, solid: false));
+        into.Add(Box(new(head.X - 0.06f, head.Y - 0.56f, wall - 0.03f), new(head.X + 0.06f, head.Y - 0.22f, wall + 0.02f), Iron, solid: false));
+    }
+    /// <summary>A thick post planted at <paramref name="foot"/>, in the world, a torch on it (the lanes': <see cref="Dwelling.Hamlet"/>).</summary>
+    public void PlantPost(Vector3 foot, int seed)
+    {
+        var at = Local(foot);
+        const float Top = TorchHigh - 0.3f;
+        var post = new List<Piece>();
+        post.Add(Lean(at + new Vector3(0f, (Top - 0.3f) / 2f, 0f), new(0.13f, (Top + 0.3f) / 2f, 0.13f), 0.04f * (Hash(seed, 1, 871) - 0.5f), Timber with { Tint = 0.65f + 0.3f * Hash(seed, 2, 872) }, Hash(seed, 3, 873), solid: true));
+        post.Add(Box(at + new Vector3(-0.15f, Top - 0.2f, -0.15f), at + new Vector3(0.15f, Top - 0.13f, 0.15f), Iron, solid: false));
+        var head = at + new Vector3(0f, TorchHigh, 0f);
+        TorchBody(post, head);
+        Pieces = Pieces.Concat(post.Select(InWorld)).ToArray();
+        AddTorch(head);
+    }
 
     /// <summary>The action key pressed: the nearest lamp one stands within <see cref="LampReach"/> of and looks at is lit or put out. Whether one was.</summary>
     public bool ToggleLamp(Vector3 feet, Vector3 eye, Vector3 look)

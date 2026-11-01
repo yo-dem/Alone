@@ -28,6 +28,18 @@ public sealed record DwellingPlan(int Seed = 0, int Floors = 2, bool Veranda = t
 }
 
 /// <summary>
+/// How a hamlet is laid out: how many houses, how far along the lane the first, how far apart at least; <paramref name="Natural"/>: on the
+/// land as made, its sites not yet known, and always on the tower's level (the towers of the world: <see cref="TowerField"/>).
+/// </summary>
+public sealed record HamletRule(int Most, float First, float Apart, bool Natural)
+{
+    /// <summary>The hamlet under the first tower.</summary>
+    public static readonly HamletRule Under = new(3, 15f, 20f, false);
+    /// <summary>The house or two by every other tower ("attorno alle torri ci deve essere sempre almeno una o due casette"): the path is near.</summary>
+    public static readonly HamletRule Beside = new(2, 10.5f, 16f, true);
+}
+
+/// <summary>
 /// The houses of the world (1 November 2026: "nello stesso identico stile della torre... un set di case, da uno o 2 piani. Scala
 /// esterna quando c'è il secondo piano, tetto a spiovere sui due lati, porta identica a quella della torre e mensola... un
 /// lettino e un tavolo a muro con 2 sedie. Possono esserci diverse mensole, una ha la lampada, tappeti, drappi... pietre in rilievo
@@ -68,6 +80,7 @@ public sealed class Dwelling : Building
     private bool HasStair => Plan.Floors == 2;
     private readonly record struct Hole(float At, float Half, float Sill, float Spring, float Bow, bool Door, int Seed);
     private readonly List<Vector3> _lamps = new();
+    private readonly List<Vector3> _torchHeads = new();
 
     private Dwelling(Vector3 origin, int quarter, float level, Vector2 middle, DwellingPlan plan) : base(origin, quarter, level, middle, 6.5f, 11f, Clear, plan.Flipped)
     {
@@ -81,6 +94,7 @@ public sealed class Dwelling : Building
         Assemble(pieces, door.Select(p => Shifted(p, across)).ToList(), Shifted(block, across), new Vector3(DoorX - DoorHalf + 0.08f, 0f, DoorZ), new Vector3(DoorX, 1.3f, DoorZ),
             new Vector3(-InX - 0.3f, -0.3f, Near - 0.12f), new Vector3(InX + 0.3f, Eaves - 0.2f, Far + 0.3f));
         foreach (var lamp in _lamps) PlaceLamp(lamp);
+        foreach (var head in _torchHeads) AddTorch(head);
         if (HasStair)
         {
             var upper = new List<Piece>();
@@ -98,41 +112,47 @@ public sealed class Dwelling : Building
     /// The hamlet under <paramref name="tower"/> (1 November 2026: "un vialetto centrale e le varie case stanno ortogonalmente... rendere la
     /// torre il bastione fortificato che le difende"; then "troppe e non sono in un terreno spianato... nasce con case ben spaziate le une
     /// dalle altre e su terreno piatto"): the lane runs straight out from the tower's door, past the last house to a path of the world
-    /// (<paramref name="trail"/>) if one is near, or a little way, where it thins out; never into the water. <see cref="MostHouses"/> houses
-    /// stand on either side of it by turns, at least <see cref="HousesApart"/> m apart, square to it, their doors to it, the first as
+    /// (<paramref name="trail"/>) if one is near, or a little way, where it thins out; never into the water. <paramref name="rule"/>'s houses (<see cref="HamletRule.Under"/> if none is given)
+    /// stand on either side of it by turns, far enough apart, square to it, their doors to it, the first as
     /// <paramref name="first"/>, a short way from each door to the lane. All of it on one level, the tower's or, where the tower stands on
     /// a rise, that of the land below it, the lane coming down to it first: Ground, the flat sites along the lane, go with the houses' to
     /// <see cref="TerrainField.SetSites"/>. None if there is no place.
     /// </summary>
-    public static (List<Dwelling> Houses, Cobbled Lane, List<TerrainField.FlatSite> Ground)? Hamlet(TerrainField terrain, Tower tower, Vector2 start, Func<float, float, bool> taken, Func<float, float, float> trail, int seed, DwellingPlan first)
+    public static (List<Dwelling> Houses, Cobbled Lane, List<TerrainField.FlatSite> Ground)? Hamlet(TerrainField terrain, Tower tower, Vector2 start, Func<float, float, bool> taken, Func<float, float, float> trail, int seed, DwellingPlan first, HamletRule? rule = null)
     {
+        var how = rule ?? HamletRule.Under;
+        Func<float, float, float> height = how.Natural ? terrain.NaturalHeight : terrain.Height;
         var door = tower.Threshold(0f);
         var ahead = Vector2.Normalize(tower.Threshold(1f) - door);
         var aside = new Vector2(-ahead.Y, ahead.X);
         float below = 0f;
         foreach (float along in (ReadOnlySpan<float>)[15f, 27f, 39f])
             foreach (float turn in (ReadOnlySpan<float>)[-1f, 1f])
-                below += terrain.Height((door + ahead * along + aside * turn * 8f).X, (door + ahead * along + aside * turn * 8f).Y) / 6f;
-        bool onRise = MathF.Abs(below - tower.Middle.Y) > MostBank;
+                below += height((door + ahead * along + aside * turn * 8f).X, (door + ahead * along + aside * turn * 8f).Y) / 6f;
+        bool onRise = !how.Natural && MathF.Abs(below - tower.Middle.Y) > MostBank;
         float level = onRise ? below : tower.Middle.Y;
         // (As far as it can go; how far it does is settled once the houses stand.)
         float length = 8f, past = 0f;
-        while (length < LaneMost && terrain.Height((door + ahead * (length + 1f)).X, (door + ahead * (length + 1f)).Y) >= TerrainField.WaterLevel + 0.4f) length += 1f;
+        while (length < LaneMost && height((door + ahead * (length + 1f)).X, (door + ahead * (length + 1f)).Y) >= TerrainField.WaterLevel + 0.4f) length += 1f;
+        // (By another tower, on this side of the path it stands by.)
+        float lastHouse = how.Natural ? MathF.Min(length - 2f, how.First + 12f) : length - 2f;
+        for (float l = how.First; how.Natural && l < lastHouse; l += 1f)
+            if (trail((door + ahead * l).X, (door + ahead * l).Y) > 0f) lastHouse = l - 1f;
         var houses = new List<Dwelling>();
         float side = Hash(seed, 2, 802) < 0.5f ? -1f : 1f;
         // (Each side by turns, the first places along it that will do: ground not far from the level, so the banks stay low; a little farther off the lane if a path is in the way.)
         foreach (float setback in (ReadOnlySpan<float>)[Setback, Setback + 2f, Setback + 4f])
-            for (float along = onRise ? FirstHouseBelow : FirstHouse; along < length - 2f && houses.Count < MostHouses; along += 1f)
+            for (float along = onRise ? FirstHouseBelow : how.First; along < lastHouse && houses.Count < how.Most; along += 1f)
             {
                 var plan = houses.Count == 0 ? first : DwellingPlan.Vary(seed * 31 + houses.Count * 7 + 1);
                 foreach (float turn in (ReadOnlySpan<float>)[side, -side])
                 {
                     var lane = door + ahead * along;
                     var at = lane + aside * turn * (setback + plan.Depth / 2f);
-                    if (Vector2.Distance(at, start) < 12f || houses.Any(h => Vector2.Distance(at, new(h.Middle.X, h.Middle.Z)) < HousesApart)) continue;
-                    if (Level(terrain, at, (x, z) => taken(x, z) || tower.Covers(x, z), 6f, 5f) is not { } mean || MathF.Abs(mean - level) > MostBank) continue;
+                    if (Vector2.Distance(at, start) < 12f || houses.Any(h => Vector2.Distance(at, new(h.Middle.X, h.Middle.Z)) < how.Apart)) continue;
+                    if (Level(terrain, at, (x, z) => taken(x, z) || tower.Covers(x, z), 6f, 5f, how.Natural) is not { } mean || MathF.Abs(mean - level) > MostBank) continue;
                     int quarter = QuarterToward(at, lane);
-                    houses.Add(new Dwelling(OriginFor(at, level, quarter, new Vector3(0f, 0f, plan.Depth / 2f)), quarter, level, at, plan));
+                    houses.Add(new Dwelling(OriginFor(at, level, quarter, new Vector3(0f, 0f, plan.Depth / 2f)), quarter, level, at, plan) { _key = tower.Key is { } key ? $"{key} casa {houses.Count}" : null });
                     past = MathF.Max(past, along);
                     side = -turn;
                     break;
@@ -151,15 +171,29 @@ public sealed class Dwelling : Building
             var from = h.Threshold(Cobbled.FromDoor);
             ways.Add(new(from, door + ahead * Vector2.Dot(from - door, ahead), Cobbled.SpurHalf));
         }
+        // (Thick posts with torches: along the lane, each side by turns, and by some of the houses, past their corners.)
+        void Post(Vector2 at, int key)
+        {
+            if (tower.Covers(at.X, at.Y) || taken(at.X, at.Y) || houses.Any(h => h.Covers(at.X, at.Y))) return;
+            houses.MinBy(h => Vector2.Distance(at, new(h.Middle.X, h.Middle.Z)))!.PlantPost(new Vector3(at.X, level, at.Y), key);
+        }
+        int posts = 0;
+        for (float along = (onRise ? FirstHouseBelow : how.First) - 4f; along <= past + 5f; along += PostEvery, posts++)
+            Post(door + ahead * along + aside * (posts % 2 == 0 ? side : -side) * PostOff, posts);
+        foreach (var h in houses)
+            if (Hash(seed, ++posts, 803) < 0.7f)
+                Post(new Vector2(h.Middle.X, h.Middle.Z) + ahead * (Hash(seed, posts, 804) < 0.5f ? -1f : 1f) * (h.Half + 3f) + Vector2.Normalize(h.Threshold(1f) - h.Threshold(0f)) * (h.Depth / 2f + 1f), posts);
         // (Discs along the lane, one level: where they overlap there is no seam.)
         var ground = new List<TerrainField.FlatSite>();
         for (float along = onRise ? FirstGroundBelow : 0f; along < past + GroundEvery; along += GroundEvery)
             ground.Add(new TerrainField.FlatSite((door + ahead * along).X, (door + ahead * along).Y, GroundFlat, GroundFlat + GroundMeet, level));
         return (houses, new Cobbled(ways, seed), ground);
     }
-    private const float LaneMost = 70f, LanePast = 9f, LaneToPath = 16f, FirstHouse = 15f, FirstHouseBelow = 33f, HousesApart = 20f, Setback = 5f, MostBank = 3f;
-    private const float GroundEvery = 12f, FirstGroundBelow = 35f, GroundFlat = 19f, GroundMeet = 14f;
-    private const int MostHouses = 3;
+    private const float LaneMost = 70f, LanePast = 9f, LaneToPath = 16f, FirstHouseBelow = 33f, Setback = 5f, MostBank = 3f;
+    private const float PostEvery = 11f, PostOff = 1.9f, GroundEvery = 12f, FirstGroundBelow = 35f, GroundFlat = 19f, GroundMeet = 14f;
+
+    private string? _key;
+    public override string? Key => _key;
 
     protected override bool Covers(Vector3 p)
     {
@@ -251,6 +285,15 @@ public sealed class Dwelling : Building
         if (!two) Band(into, top, 0f, [1, 3], 2, true);
 
         Props(into, FurnishRooms);
+        // A torch by the door, between it and the window, another on the back wall.
+        foreach (var (x, side) in (ReadOnlySpan<(float, int)>)[(DoorX + 1.6f, 0), (0.4f, 2)])
+        {
+            var torch = new List<Piece>();
+            var head = new Vector3(x, TorchHigh, -0.24f);
+            WallTorch(torch, head, 0f);
+            into.AddRange(torch.Select(p => Face(p, side)));
+            _torchHeads.Add(FacePoint(head, side));
+        }
         Roof(into);
         if (HasStair) { Stair(into); Props(into, Handrail); }
         if (Plan.Veranda) Veranda(into);

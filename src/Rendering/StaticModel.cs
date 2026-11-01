@@ -17,10 +17,12 @@ public sealed unsafe class StaticModel : IDisposable
     private readonly uint _vao, _vbo;
     private readonly int _count;
 
-    public StaticModel(GL gl, string file, string? glow = null)
+    public StaticModel(GL gl, string file, string? glow = null) : this(gl, ReadVertices(file, glow)) { }
+
+    /// <summary>A model from its triangles (<see cref="ReadVertices"/>' layout).</summary>
+    public StaticModel(GL gl, List<float> vertices)
     {
         _gl = gl;
-        var vertices = ReadVertices(file, glow);
         _count = vertices.Count / Stride;
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
         for (int i = 0; i < vertices.Count; i += Stride)
