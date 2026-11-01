@@ -126,7 +126,7 @@ public sealed partial class Game
         {
             _cat.Draw(objectShader, feet, _catHeading);
             HeldModel?.Draw(objectShader, HeldPlaced(feet));
-            if (HeldTorch) DrawTorchHeld(objectShader, Matrix4x4.CreateRotationZ(0.2f) * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation));
+            if (HeldTorch) _torchModel.Draw(objectShader, TorchInHand);
             if (LanternShown) _lantern.Draw(objectShader, LanternPlaced(feet));
             return;
         }
@@ -143,7 +143,7 @@ public sealed partial class Game
             if (held == _bowModel) DrawBowThroughEyes(objectShader);
             else held.Draw(objectShader, HeldThroughEyes(held));
         }
-        if (HeldTorch) DrawTorchHeld(objectShader, TorchInEyes);
+        if (HeldTorch) _torchModel.Draw(objectShader, TorchInEyes * _viewWorld);
         if (_lanternUp > 0f)
         {
             // The lantern on the left, in the character's own left hand: the right arm's mesh mirrored.
@@ -163,17 +163,21 @@ public sealed partial class Game
     // The cube of wood in the hand: as the blocks were held until 15 October 2026, the same sizes and place, big enough to hide
     // that no hand is drawn, drawn over everything with the tools' own view and sway (31 October 2026: "proprio come era tempo fa").
     private bool HeldWood => _shown.Thing == Item.Wood && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null;
-    // The torch in the hand burns as soon as it is out (not in the water): its flame, shining, stirs by itself, and it lights what is about.
+    // The torch in the hand burns as soon as it is out (not in the water) and lights what is about. Its fire is the walls' torches' (Flames: "molto
+    // meglio quella che usi sulle vere torce"; a mesh of its own until then), but kept about its top as it moves (UpdateTorches, DrawSlash).
     private bool HeldTorch => _shown.Thing == Item.Torch && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null && !_player.Swimming;
     private static readonly Vector3 TorchHandInEyes = new(0.5f, -0.6f, -1f);
-    private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f) * Matrix4x4.CreateRotationX(-0.12f) * Matrix4x4.CreateTranslation(TorchHandInEyes + HeldSway + ThingBlow) * _viewWorld;
-    private Vector3 TorchHeldFlame => ThroughEyes ? Vector3.Transform(new Vector3(0f, TorchModel.FlameFoot + 0.15f, 0f), TorchInEyes)
-        : _cat.Bone("handslot.r", CatFeet, _catHeading).Translation + new Vector3(0f, TorchModel.FlameFoot + 0.15f, 0f);
-    private void DrawTorchHeld(Shader shader, Matrix4x4 place)
+    private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f) * Matrix4x4.CreateRotationX(-0.12f) * Matrix4x4.CreateTranslation(TorchHandInEyes + HeldSway + ThingBlow); // (in the eye's frame)
+    private Matrix4x4 TorchInHand => Matrix4x4.CreateRotationZ(0.2f) * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
+    // What is held is drawn with a narrower view than the world's (DrawCharacter): how much bigger a thing in the world must be, through the eyes, to look as it.
+    private float TorchFireSize => ThroughEyes ? MathF.Tan(ViewAngle / 2f) / MathF.Tan(FieldOfView / 2f) : 1f;
+    // Where the fire shows, in the world: over the head on the screen, through the eyes.
+    private Vector3 TorchFireAt()
     {
-        float t = (float)_time, wide = 0.72f + 0.1f * MathF.Sin(t * 13f), tall = 1f + 0.2f * MathF.Sin(t * 9.1f) * MathF.Sin(t * 5.3f);
-        _torchModel.Draw(shader, place);
-        _torchFlame.Draw(shader, Matrix4x4.CreateTranslation(0f, -TorchModel.FlameFoot, 0f) * Matrix4x4.CreateScale(wide, tall, wide) * Matrix4x4.CreateTranslation(0f, TorchModel.FlameFoot, 0f) * place);
+        var top = new Vector3(0f, TorchModel.Top - 0.12f, 0f);
+        if (!ThroughEyes) return Vector3.Transform(top, TorchInHand);
+        var seen = Vector3.Transform(top, TorchInEyes);
+        return Vector3.Transform(seen * new Vector3(TorchFireSize, TorchFireSize, 1f), _viewWorld);
     }
     private static readonly Vector3 BlockInEyes = new(0.42f, -0.36f, -0.7f);
     // (A blow with it, through the eyes: forward and in, and back.)
@@ -312,7 +316,7 @@ public sealed partial class Game
             }
         _lampsNear.Sort((a, b) => a.Away.CompareTo(b.Away));
         for (int i = Math.Min(_lampsNear.Count, MostLamps) - 1; i >= 0; i--) into.Insert(0, _lampsNear[i].Light);
-        if (HeldTorch) into.Insert(0, new PointLight(TorchHeldFlame, TorchLight * (0.9f + 0.1f * MathF.Sin((float)_time * 11f)), TorchRadius));
+        if (HeldTorch) into.Insert(0, new PointLight(TorchFireAt() + new Vector3(0f, 0.15f, 0f), TorchLight * (0.9f + 0.1f * MathF.Sin((float)_time * 11f)), TorchRadius));
     }
 
     /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>

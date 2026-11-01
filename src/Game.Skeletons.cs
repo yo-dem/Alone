@@ -145,6 +145,14 @@ public sealed partial class Game
     {
         _sparks.Collect(_sparkList);
         _flames.Collect(_flameList);
+        if (HeldTorch)
+        {
+            // (Those of the torch held, kept about it, from a list of their own.)
+            _heldFlames.Collect(_heldFlameList);
+            float size = TorchFireSize;
+            var at = TorchFireAt();
+            foreach (var f in _heldFlameList) _flameList.Add(f with { Position = at + f.Position * size, Size = f.Size * size });
+        }
         _slash.Draw(_viewProjection, eye, _bladeTrail, _sparkList, _arrowStreaksNow, _flameList);
     }
 
@@ -220,6 +228,9 @@ public sealed partial class Game
     private static readonly bool TestTorches = Environment.GetEnvironmentVariable("ALONE_TORCHES") == "lit", TestTorch = Environment.GetEnvironmentVariable("ALONE_HAND_TORCH") == "1"; // (test views: all lit; the fire steel in the hand)
     private void UpdateTorches(float dt)
     {
+        _heldFlames.Update(dt);
+        if (HeldTorch) _heldFlames.Wrap(Vector3.Zero, 0.08f, 0.05f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
+        else _heldFlames.Clear();
         if (TestTorch && _carried.HeldItem != Item.Torch)
         {
             _carried.Things.Load([new Slot(Item.Bow, 1), default, default, default, new Slot(Item.Torch, 1)]);
@@ -389,7 +400,8 @@ public sealed partial class Game
     private static float Charred(float burn) => Smooth(0.05f, 1f, burn);
     private static float Smooth(float a, float b, float x) { float t = Math.Clamp((x - a) / (b - a), 0f, 1f); return t * t * (3f - 2f * t); }
     private readonly Flames _flames = new();
-    private readonly List<Flame> _flameList = new();
+    private readonly List<Flame> _flameList = new(), _heldFlameList = new();
+    private readonly Flames _heldFlames = new();
     private const float FlameRate = 180f, FlameSize = 0.5f, FlameHeight = 1.15f, FlameRadius = 0.28f;
     private float _emberWait;
     private static readonly Vector3 BoneColor = new(0.82f, 0.78f, 0.68f), CharredColor = new(0.12f, 0.1f, 0.09f), EarthColor = new(0.36f, 0.27f, 0.18f);

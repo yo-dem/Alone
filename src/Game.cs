@@ -220,7 +220,7 @@ public sealed partial class Game : IDisposable
     private Hand Chosen => new(_carried.Held, _carried.HeldItem);
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
-    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _lanternDark = null!, _bowModel = null!, _arrowModel = null!, _torchModel = null!, _torchFlame = null!;
+    private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _lanternDark = null!, _bowModel = null!, _arrowModel = null!, _torchModel = null!;
     // A wheel sends one event a notch, of a size that grows with the speed of the roll (0.1 to ~9
     // on a smooth-scrolling mouse, never two within 12 ms): every event is a step, whatever its size.
     private const double ScrollMinInterval = 0.012; // seconds, on the real clock; nearer events are the same notch
@@ -328,7 +328,6 @@ public sealed partial class Game : IDisposable
         _bowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "bow_withString.gltf"));
         _arrowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "arrow_bow.gltf"));
         _torchModel = new StaticModel(_gl, TorchModel.Vertices());
-        _torchFlame = new StaticModel(_gl, TorchModel.Flame());
         LoadSkeletons();
         if (_save.Options.VSync is { } vsync && Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1") _window.VSync = vsync;
 
@@ -488,7 +487,6 @@ public sealed partial class Game : IDisposable
         _lantern?.Dispose();
         _lanternDark?.Dispose();
         _torchModel?.Dispose();
-        _torchFlame?.Dispose();
         _bowModel?.Dispose();
         _arrowModel?.Dispose();
         DisposeSkeletons();
