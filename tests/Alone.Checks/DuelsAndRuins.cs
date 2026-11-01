@@ -5,6 +5,17 @@ using Alone.World;
 
 static partial class Checks
 {
+    // An arrow shot with the target almost at the start goes along the view, never up the wall (1 November 2026).
+    public static void ArrowAtCloseQuarters()
+    {
+        var look = Vector3.Normalize(new Vector3(1f, 0f, 0.3f));
+        var from = new Vector3(0f, 2f, 0f);
+        var way = Arrows.Aim(from, from + Vector3.UnitY * 0.08f, 40f, look);
+        Require(Vector3.Distance(way, look * 40f) < 1e-3f, "col bersaglio addosso la freccia non segue la vista");
+        var far = from + look * 20f;
+        Require(Vector3.Distance(Arrows.Aim(from, far, 40f, look), look * 40f) < 1e-2f, "col bersaglio lontano la freccia non va al bersaglio");
+    }
+
     // What the checks of the belt start from: the tools on it, the hand free, the apples in the bag.
     public static Belongings AtHand()
     {

@@ -86,6 +86,11 @@ public sealed class Arrows
         return d.LengthSquared() < 1e-6f ? Vector3.UnitY * speed : Vector3.Normalize(d) * speed;
     }
 
+    /// <summary>As <see cref="Aim(Vector3, Vector3, float)"/>, but a target not ahead of the start, or almost at it, gives no line: it goes along <paramref name="look"/>.</summary>
+    public static Vector3 Aim(Vector3 from, Vector3 target, float speed, Vector3 look) =>
+        Vector3.Dot(target - from, look) < AimLeast ? look * speed : Aim(from, target, speed);
+    private const float AimLeast = 0.3f;
+
     /// <summary>
     /// The air's hold on a flying arrow: it loses Drag of its speed a second (Minecraft's 1% a tick,
     /// -ln 0.99 × 20). Until 22 October 2026 it slowed by 0.04 × speed², and gravity was off for the

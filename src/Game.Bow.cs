@@ -121,8 +121,12 @@ public sealed partial class Game
         {
             // (In the sight or through the eyes, from just under the eyes along the view: the arrow goes
             // down the middle of the screen; the hand from behind is not where the bow is seen then.)
-            var from = scoping || ThroughEyes ? EyesAt + _player.LookDirection * 0.5f - Vector3.UnitY * 0.08f : ArrowFrom();
-            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed);
+            // (Pressed to a wall, it leaves on this side of it.)
+            bool eyes = scoping || ThroughEyes;
+            var look = eyes ? _player.LookDirection : ViewLook(ViewEye());
+            var from = eyes ? EyesAt + look * 0.5f - Vector3.UnitY * 0.08f : ArrowFrom();
+            if (eyes && _ground.Architecture(EyesAt, from) is { } close) from = close - look * 0.05f;
+            var velocity = Arrows.Aim(from, _bowAim, _bow.ArrowSpeed, look);
             _arrows.Loose(from, velocity, _bow.Damage, _bow.Power, scattered: true);
             _bowAimHeld = false;
             _cat.StrikeHeld = false;
@@ -189,9 +193,11 @@ public sealed partial class Game
     // Where the bow is held: the right hand.
     private Vector3 BowHand() => _cat.Bone(BowHandBone, CatFeet, _catHeading).Translation;
 
-    // What the middle of the screen looks at: the ground, a trunk or a skeleton on the way, or the
+    // What the middle of the screen looks at: the ground, a wall, a block, a trunk or a skeleton on the way, or the
     // point that far along it (from abreast of the character: nothing between camera and character
-    // counts). The arrow leaves the hand, lower and aside of the view, for that point: aimed past a
+    // counts). (Walls met along the line since 1 November 2026, "si conficca in alto su un punto inaccessibile della facciata": until
+    // then asked of Ground.Height, whose column stands as high as all a wall, so that near one the view stopped at once, half a metre
+    // ahead, just over the arrow's start, and the arrow went straight up.) The arrow leaves the hand, lower and aside of the view, for that point: aimed past a
     // trunk it met the trunk by the hand, at its foot when shot up close (22 October 2026).
     private Vector3 BowAimPoint()
     {
@@ -201,16 +207,18 @@ public sealed partial class Game
         {
             // (The trunks a stretch at a time, the ground and the skeletons every half metre of it.)
             float stretchEnd = MathF.Min(d + AimTrunkStretch, end);
-            Vector3? trunk = _treeField.TrunkHit(eye + look * d, eye + look * stretchEnd);
-            float trunkAt = trunk is { } t ? Vector3.Dot(t - eye, look) : float.MaxValue;
+            Vector3? met = _treeField.TrunkHit(eye + look * d, eye + look * stretchEnd);
+            float At(Vector3? point) => point is { } q ? Vector3.Dot(q - eye, look) : float.MaxValue;
+            if (_ground.Architecture(eye + look * d, eye + look * stretchEnd) is { } wall && At(wall) < At(met)) met = wall;
+            if (_blocks.Raycast(eye + look * d, look, stretchEnd - d) is { } block && At(block.Point) < At(met)) met = block.Point;
             for (float e = d; e < stretchEnd; e += 0.5f)
             {
-                if (e >= trunkAt) return trunk!.Value;
+                if (e >= At(met)) return met!.Value;
                 var p = eye + look * e;
-                if (p.Y <= _ground.Height(p.X, p.Z, p.Y + 1f)) return p;
+                if (p.Y <= _ground.Land(p.X, p.Z)) return p;
                 if (_skeletons.Nearest(p - new Vector3(0f, 0.9f, 0f), 0.45f) is not null) return p;
             }
-            if (trunk is { } met) return met;
+            if (met is not null) return met.Value;
         }
         return eye + look * end;
     }

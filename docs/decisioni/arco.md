@@ -136,3 +136,4 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
   ricorda più). Fatto: attrezzi 36, oggetti e lanterna 29 (lanterna con gli oggetti: scelta mia), stacco largo fra i due gruppi;
   numero delle frecce in basso a destra nella casella dell'arco (rosso a zero); lo zoom del mirino dell'arco resta ricordato
   durante la sessione (scelta mia). Non visto in gioco: stava giocando. Da giudicare.
+- [01/11] **(Con screenshot, davanti a una porta) "Se lancio una freccia in questo punto, lei si conficca in alto su un punto inaccessibile della facciata"**. Causa: vicino a un muro il punto mirato finiva mezzo metro davanti agli occhi, appena sopra la partenza della freccia, che così partiva dritta in su. Fatto: la mira incontra davvero muri e blocchi lungo la vista; se il bersaglio è addosso la freccia segue la vista; premuti contro un muro parte al di qua. Da giudicare.

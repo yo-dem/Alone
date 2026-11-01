@@ -366,6 +366,18 @@ static partial class Checks
                 float depth = Vector3.Dot(seen[0].Position - tower.Middle, ahead);
                 Require(depth > tower.Half - Tower.Wall && depth < tower.Half + 0.6f && MathF.Abs(seen[0].Position.Y - mark.Y) < 0.6f,
                     $"seme {seed}: la freccia è piantata a {depth:0.00} m dal centro e a {seen[0].Position.Y - mark.Y:0.00} m dal segno");
+                // Shot from right against the wall it sticks in front of the eyes, not high up the facade (1 November 2026: the aim, stopped
+                // half a metre ahead by the wall's column, lay just over the arrow's start and it flew straight up).
+                var eye = mark + ahead * 0.6f;
+                var near = eye - ahead * 0.5f;
+                var wall = ground.Architecture(eye, eye - ahead * 4f);
+                Require(wall is not null, $"seme {seed}: la vista non incontra il muro");
+                var start = near - Vector3.UnitY * 0.08f;
+                var close = new Arrows();
+                close.Loose(start, Arrows.Aim(start, wall!.Value, 42f, -ahead), 1f, 1f, aided: false);
+                for (int i = 0; i < 50; i++) close.Update(0.02f, ground, trees, null, null, null);
+                close.Collect(seen);
+                Require(seen.Count == 1 && seen[0].Stuck && MathF.Abs(seen[0].Position.Y - eye.Y) < 0.3f, $"seme {seed}: a bruciapelo la freccia si pianta {seen[0].Position.Y - eye.Y:0.00} m sopra gli occhi");
             }
             // Round it a yard of bare, pale ground, its edge wandering (28 October 2026), the meadow beyond.
             paths.Buildings = [tower];
