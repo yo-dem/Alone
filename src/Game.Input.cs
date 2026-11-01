@@ -16,9 +16,9 @@ public sealed partial class Game
     {
         if (_vitals.Dead || Dying || !_mouseCaptured) return;
         var hands = HandsNow(playing: true);
-        bool steel = _carried.HeldItem == Item.Steel && _shown == Chosen;
+        bool fire = HeldTorch && _shown == Chosen;
         foreach (var b in _scene.Buildings)
-            if (b.ToggleTorch(_player.Position, hands.Eye, hands.Look, steel) is { } torch)
+            if (b.ToggleTorch(_player.Position, hands.Eye, hands.Look, fire) is { } torch)
             {
                 _dirty = true;
                 if (torch.Lit) _sparks.Burst(torch.Head, hands.Eye - torch.Head, 18, 0.3f);

@@ -85,8 +85,8 @@ static partial class Checks
         }
     }
 
-    // The torches: on every tower and house, within reach from the ground, out at the start; posts along the lane; the fire steel in the bag at a new game and given to an old save.
-    public static void TorchesAndSteel()
+    // The torches: on every tower and house, within reach from the ground, out at the start; posts along the lane; the torch in the bag at a new game and given to an old save.
+    public static void TorchesAndTheTorchHeld()
     {
         var terrain = new TerrainField(1337);
         var spawn = WorldScene.FindSpawn(terrain);
@@ -107,20 +107,20 @@ static partial class Checks
                 Require(over is > 1.5f and < 2.3f, $"{b.Name}: una torcia a {over:0.00} m da terra: non si raggiunge");
             }
         var things = new Belongings();
-        Require(things.Find(Item.Steel) >= Belongings.BeltSize && things[0].Item == Item.Bow, "a inizio partita l'acciarino non è nella borsa");
-        // The action key: with the steel it lights the torch looked at, near by; the empty hand does not, but it puts one out; from far off, or looking away, nothing.
+        Require(things.Find(Item.Torch) >= Belongings.BeltSize && things[0].Item == Item.Bow, "a inizio partita la torcia non è nella borsa");
+        // The action key: with the torch held it lights the torch looked at, near by; the empty hand does not, but it puts one out; from far off, or looking away, nothing.
         var one = tower.Torches[0];
         var eye = one.Head + new Vector3(0.5f, -0.8f, -0.8f);
         var feet = eye - new Vector3(0f, 1.1f, 0f);
         var look = Vector3.Normalize(one.Head - eye);
-        Require(tower.ToggleTorch(feet, eye, look, false) is null && !one.Lit, "una torcia si accende senza acciarino");
+        Require(tower.ToggleTorch(feet, eye, look, false) is null && !one.Lit, "una torcia si accende senza fuoco in mano");
         Require(tower.ToggleTorch(feet, eye, -look, true) is null && !one.Lit, "una torcia si accende guardando altrove");
         Require(tower.ToggleTorch(feet + new Vector3(6f, 0f, 6f), eye + new Vector3(6f, 0f, 6f), look, true) is null && !one.Lit, "una torcia si accende da lontano");
-        Require(tower.ToggleTorch(feet, eye, look, true) == one && one.Lit, "l'acciarino non accende la torcia");
+        Require(tower.ToggleTorch(feet, eye, look, true) == one && one.Lit, "la torcia in mano non accende le altre");
         Require(tower.ToggleTorch(feet, eye, look, false) == one && !one.Lit, "l'azione non spegne la torcia a mani vuote");
-        Require(tower.ToggleTorch(feet, eye, look, true) == one && tower.ToggleTorch(feet, eye, look, true) == one && !one.Lit, "l'azione non spegne la torcia con l'acciarino in mano");
+        Require(tower.ToggleTorch(feet, eye, look, true) == one && tower.ToggleTorch(feet, eye, look, true) == one && !one.Lit, "l'azione non spegne la torcia con la torcia in mano");
         var older = new Belongings();
         older.Load([new Slot(Item.Bow, 1), new Slot(Item.Sword, 1)]);
-        Require(older.Find(Item.Steel) >= 0, "un vecchio salvataggio resta senza acciarino");
+        Require(older.Find(Item.Torch) >= 0, "un vecchio salvataggio resta senza torcia");
     }
 }

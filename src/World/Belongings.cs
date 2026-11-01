@@ -4,7 +4,7 @@ namespace Alone.World;
 /// among them until 24 October 2026: not held in the hand, they are only the bow's count, <see cref="Carried.Arrows"/>.)
 /// Since 25 October 2026 the tools are things too, in the places like the rest ("nessuna distinzione tra
 /// un'accetta o una mela"): one to a place.</summary>
-public enum Item { None, Apple = 2, Wood = 3, Sword = 10, Bow = 11, Axe = 12, Pickaxe = 13, Steel = 14 }
+public enum Item { None, Apple = 2, Wood = 3, Sword = 10, Bow = 11, Axe = 12, Pickaxe = 13, Torch = 14 }
 
 /// <summary>A place for things: what is in it and how many (none: <see cref="Item.None"/>, 0).</summary>
 public record struct Slot(Item Item, int Count)
@@ -61,8 +61,8 @@ public sealed class Belongings
     public Slot Lifted { get; private set; }
     private int _liftedFrom = -1;
 
-    /// <summary>The tools, one of each to a place, in their order on the belt at a new game; last the fire steel, in the bag (1 November 2026: "crea un oggetto acciarino nella mia borsa").</summary>
-    public static readonly Item[] Tools = [Item.Sword, Item.Bow, Item.Axe, Item.Pickaxe, Item.Steel];
+    /// <summary>The tools, one of each to a place, in their order on the belt at a new game; last the torch, in the bag (1 November 2026: "una torcia che teniamo in inventario").</summary>
+    public static readonly Item[] Tools = [Item.Sword, Item.Bow, Item.Axe, Item.Pickaxe, Item.Torch];
 
     /// <summary>How many of a thing one place holds: a tool alone.</summary>
     public static int StackOf(Item item) => Tools.Contains(item) ? 1 : StackMost;
@@ -73,7 +73,7 @@ public sealed class Belongings
     {
         Array.Clear(_places);
         _places[0] = new(Item.Bow, 1);
-        _places[^1] = new(Item.Steel, 1);
+        _places[^1] = new(Item.Torch, 1);
         (Lifted, _liftedFrom) = (default, -1);
     }
 
@@ -92,7 +92,7 @@ public sealed class Belongings
         Array.Clear(_places);
         for (int i = 0; i < ToolPlaces; i++) _places[i] = new(Tools[i], 1);
         _places[BeltSize] = new(Item.Apple, StartApples);
-        _places[^1] = new(Item.Steel, 1);
+        _places[^1] = new(Item.Torch, 1);
         (Lifted, _liftedFrom) = (default, -1);
     }
 

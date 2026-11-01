@@ -273,7 +273,7 @@ public sealed partial class Game
         if (item == Item.Apple) _icons.Draw(Resource.Fruit, 1, x, y, size * 0.62f, StillApple);
         else if (item == Item.Wood) _icons.Draw(Resource.Wood, 1, x, y, size * 0.62f, StillApple);
         // (A little under the box: the pickaxe's wide head, across it, stood out of it at 1.05.)
-        else if (item == Item.Steel) _icons.DrawProfile(_steelModel, x, y, size * ProfileSize, 0f);
+        else if (item == Item.Torch) _icons.DrawProfile(_torchModel, x, y, size * ProfileSize, ProfileRoll);
         else if (item == Item.Bow) _icons.DrawProfile(_bowModel, x, y, size * ProfileSize, ProfileRoll, Matrix4x4.CreateRotationX(-MathF.PI / 2f));
         else if (Carried.ToolOf(item) is { } tool && ToolModel(tool) is { } model) _icons.DrawProfile(model, x, y, size * ProfileSize, ProfileRoll);
     }

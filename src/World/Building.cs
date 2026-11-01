@@ -340,7 +340,7 @@ public abstract class Building
     protected void PlaceLamp(Vector3 foot) { _lamps.Add(Point(foot)); _lit.Add(true); }
 
     // Torches outside (1 November 2026: "accendere fuochi esterni su torce che piazzerai appese alle case in punti precisi e da me raggiungibili...
-    // qualcuna su appositi paletti spessi"): out at a new game, lit with the fire steel in the hand and the action key, put out with the key alone.
+    // qualcuna su appositi paletti spessi"): out at a new game, lit with the torch in the hand and the action key (until then with a fire steel, the same day), put out with the key alone.
     /// <summary>A torch, out or lit: where its head is, in the world.</summary>
     public sealed class Torch(Vector3 head)
     {
@@ -356,9 +356,9 @@ public abstract class Building
     /// <summary>
     /// The action key pressed (1 November 2026: "per accendere devo non solo avvicinarlo ma premere azione. Azione su una torcia accesa la
     /// spegne"): the nearest torch one stands within <see cref="LampReach"/> of and looks at is put out, whatever is in the hand, or lit if
-    /// <paramref name="steel"/> is. The torch that changed, if any.
+    /// <paramref name="fire"/> is (the torch held). The torch that changed, if any.
     /// </summary>
-    public Torch? ToggleTorch(Vector3 feet, Vector3 eye, Vector3 look, bool steel)
+    public Torch? ToggleTorch(Vector3 feet, Vector3 eye, Vector3 look, bool fire)
     {
         Torch? best = null;
         float nearest = float.MaxValue;
@@ -366,7 +366,7 @@ public abstract class Building
         {
             if (new Vector2(feet.X - t.Head.X, feet.Z - t.Head.Z).Length() > LampReach || MathF.Abs(t.Head.Y - eye.Y) > LampRise) continue;
             float along = Vector3.Dot(t.Head - eye, look);
-            if (along <= 0f || Vector3.Distance(eye + look * along, t.Head) > LampAimSlack || along >= nearest || !t.Lit && !steel) continue;
+            if (along <= 0f || Vector3.Distance(eye + look * along, t.Head) > LampAimSlack || along >= nearest || !t.Lit && !fire) continue;
             (best, nearest) = (t, along);
         }
         if (best is not null) best.Lit = !best.Lit;

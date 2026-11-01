@@ -72,7 +72,7 @@ var checks = new List<(string Name, Action Run)>
     ("animali e farfalle fuori da torri, scale, recinti e fienili", Checks.AnimalsKeepOutOfBuildings),
     ("drappi senza pietre attraverso, luce delle lampade dentro la propria stanza", Checks.HangingsAndLamps),
     ("case accanto a ogni torre del mondo", Checks.TowersHaveHouses),
-    ("torce su torri, case e paletti, raggiungibili; acciarino nella borsa", Checks.TorchesAndSteel),
+    ("torce su torri, case e paletti, raggiungibili; torcia nella borsa", Checks.TorchesAndTheTorchHeld),
     ("abitazioni intere: pavimenti fino ai muri, niente fessure nei soffitti", Checks.DwellingsWhole),
     ("abitazioni: accanto alla torre, vialetto di ciottoli fra le porte, si entra, si sale la scala, letto, tavolo con due sedie, una lampada per piano", Checks.DwellingsByTheTower),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
@@ -597,11 +597,11 @@ static partial class Checks
         // the bag; the wheel goes through all five; the number keys take a place; the lantern is not
         // among them but in the left hand (F), whatever the right one holds.
         var carried = new Carried();
-        Require(carried.Held == Weapon.Bow && Enumerable.Range(1, carried.Things.Count - 1).All(p => carried.Things[p].Empty || carried.Things[p].Item == Item.Steel) && carried.Arrows == Carried.StartArrows,
+        Require(carried.Held == Weapon.Bow && Enumerable.Range(1, carried.Things.Count - 1).All(p => carried.Things[p].Empty || carried.Things[p].Item == Item.Torch) && carried.Arrows == Carried.StartArrows,
             "non si parte col solo arco in mano e le sue frecce");
         var wardrobe = new Slot[Building.StoreSize];
         carried.Things.Stock(wardrobe);
-        Require(wardrobe.Count(s => !s.Empty) == 4 && Belongings.Tools.All(t => t is Item.Bow or Item.Steel || wardrobe.Contains(new Slot(t, 1))) && wardrobe.Contains(new Slot(Item.Apple, 1)),
+        Require(wardrobe.Count(s => !s.Empty) == 4 && Belongings.Tools.All(t => t is Item.Bow or Item.Torch || wardrobe.Contains(new Slot(t, 1))) && wardrobe.Contains(new Slot(Item.Apple, 1)),
             "nell'armadio della prima torre non ci sono gli attrezzi e una mela");
         carried.Things.AllAtHand();
         carried.Hold(0);
@@ -609,7 +609,7 @@ static partial class Checks
         int bag = Belongings.BeltSize, hand = Belongings.HandPlace;
         Require(carried.Held == Weapon.Sword && carried.Owned.Contains(Weapon.Lantern) && !carried.LanternLit
             && Enumerable.Range(0, start.Length).All(p => carried.Things[p].Item == start[p]) && carried.Things[bag] == new Slot(Item.Apple, Belongings.StartApples)
-            && Enumerable.Range(bag + 1, carried.Things.Count - bag - 1).All(p => carried.Things[p].Empty || carried.Things[p].Item == Item.Steel) && carried.Arrows == Carried.StartArrows,
+            && Enumerable.Range(bag + 1, carried.Things.Count - bag - 1).All(p => carried.Things[p].Empty || carried.Things[p].Item == Item.Torch) && carried.Arrows == Carried.StartArrows,
             "non si parte con spada in mano, arco, ascia, piccone, la mano libera, 5 mele nella sacca, 10 frecce e la lanterna spenta");
         Weapon?[] wheel = [Weapon.Bow, Weapon.Axe, Weapon.Pickaxe];
         foreach (var next in wheel)
