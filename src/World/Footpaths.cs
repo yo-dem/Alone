@@ -38,8 +38,9 @@ public sealed class Footpaths
     public float Verge(float x, float z) => _verge(x, z);
     /// <summary>How much of a building's darker inner yard is at (x, z) (<see cref="Building.YardDark"/>).</summary>
     public float Dark(float x, float z) => Yards(x, z, static (b, x, z) => b.YardDark(x, z), 0f, MathF.Max);
-    /// <summary>How tall a tuft grows at a building's walls at (x, z) (<see cref="Building.WallTuft"/>); 0 none.</summary>
-    public float WallTuft(float x, float z) => Yards(x, z, static (b, x, z) => b.WallTuft(x, z), 0f, MathF.Max);
+    /// <summary>How tall a tuft grows at a building's walls (<see cref="Building.WallTuft"/>) or on a lane (<see cref="Cobbled.Tuft"/>) at (x, z); 0 none.</summary>
+    public float WallTuft(float x, float z) =>
+        MathF.Max(Yards(x, z, static (b, x, z) => b.WallTuft(x, z), 0f, MathF.Max), MathF.Max(Walk?.Tuft(x, z) ?? 0f, NearbyWalk?.Invoke(x, z)?.Tuft(x, z) ?? 0f));
     public bool ClearTree(float x, float z) => (_ancient?.Cleared(x, z) ?? false) ||
         MathF.Min(_natural.Distance(x, z), _ancient?.Distance(x, z) ?? float.PositiveInfinity) < 5.5f;
 }

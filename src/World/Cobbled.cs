@@ -7,15 +7,19 @@ namespace Alone.World;
 /// ortogonalmente o quasi a quello"; at first a curve from door to door, "fatto per" joining the two): a nearly straight way out from
 // the tower's door, and a short straight way from each house's door to it. Barely there ("appena accennato, invece che con un acciottolato
 /// poni delle pietre quadrate e in mezzo metti del verde muschio. Le pietre non devono essere complete e perfette, in molti punti possono
-/// mancare"): a band hardly worn, the meadow low beside it (read with the paths and the yards by <see cref="Footpaths"/>), and on it
-/// square flags in courses, chipped, askew, many missing, moss between them, laid by <see cref="Stones"/>. Pure; from its ends and the seed.
+/// mancare"; then, the moss rejected, "qualche ciuffo di erba e una sorta di fuga verde tra le pietre, che devono essere di dimensioni più
+/// varie"): a band hardly worn, the meadow low beside it (read with the paths and the yards by <see cref="Footpaths"/>), and on it flags of
+/// many sizes in courses, chipped, askew, many missing, a green bed showing in their joints, laid by <see cref="Stones"/>, and tufts of the
+/// meadow's own grass where a flag is missing and in some joints (<see cref="Tuft"/>). Pure; from its ends and the seed.
 /// </summary>
 public sealed class Cobbled
 {
     public const float FromDoor = 0.5f; // (where a way starts before a door)
     public const float LaneHalf = 0.85f, SpurHalf = 0.5f;
     private const float WidthWander = 0.12f, Fray = 0.3f, Lane = 0.5f, Wander = 0.45f, FadeOut = 5f;
-    private const float Course = 0.62f, FlagSize = 0.52f, FlagsKept = 0.62f, HardlyWorn = 0.3f; // (a course's length and a flag's width, how many stay)
+    private const float CourseLeast = 0.42f, CourseMore = 0.5f, WidthLeast = 0.34f, WidthMore = 0.66f; // (a course's length and the width of a place in it)
+    private const float JointGap = 0.09f, BedOver = 0f, FlagsKept = 0.62f, HardlyWorn = 0.3f; // (the joint, how far the green bed passes its place, how many flags stay)
+    private const float GapTuft = 0.75f, JointTuft = 0.14f; // (how often one grows where a flag is missing, and at a flag's corner)
 
     /// <summary>One way: from, to, its half width, whether it thins out at its end.</summary>
     public readonly record struct Way(Vector2 From, Vector2 To, float Half, bool Fades = false);
@@ -23,9 +27,10 @@ public sealed class Cobbled
     private readonly Strand[] _strands;
     private readonly int _seed;
     private readonly Vector2 _min, _max;
-    /// <summary>What is laid: a flag (<paramref name="Flag"/>, square, turned by <paramref name="Yaw"/>) or a patch of moss.</summary>
-    public readonly record struct Laid(Vector2 At, float Size, float Yaw, bool Flag, float R1, float R2, float R3);
+    /// <summary>What is laid: a flag (<paramref name="Flag"/>, turned by <paramref name="Yaw"/>, its length along the way) or the green bed under one.</summary>
+    public readonly record struct Laid(Vector2 At, float Width, float Length, float Yaw, bool Flag, float R1, float R2, float R3);
     private readonly List<Laid> _laid = new();
+    private readonly Dictionary<(int X, int Z), List<(Vector2 At, float Radius, float Tall)>> _tufts = new(); // (by the metre)
     private int _places;
     /// <summary>How many flags it has.</summary>
     public int Flags => _laid.Count(l => l.Flag);
@@ -69,36 +74,65 @@ public sealed class Cobbled
     private float HalfAt(Strand s, Vector2 p, float along) =>
         (s.Half + WidthWander * (Trail.Noise2(p.X * 0.25f, p.Y * 0.25f, _seed + 9) * 2f - 1f)) * (s.Fades ? Math.Clamp((s.Along[^1] - along) / FadeOut, 0f, 1f) : 1f);
 
-    // Courses across the band, each a half flag on from the last, some flags gone, in patches; moss in every joint and where a flag is missing.
+    // Courses of their own lengths across the band, cut into places of their own widths: a flag in most, in patches, on its green bed, a little
+    // short of its place so that no course shows a straight joint; where it is missing, the bare ground and most often a tuft.
     private void Lay(Strand s, int index)
     {
-        for (float along = 0f; along < s.Along[^1]; along += Course)
+        int row = 0;
+        for (float along = 0f; along < s.Along[^1]; row++)
         {
-            int i = Array.FindLastIndex(s.Along, a => a <= along);
-            if (i + 1 >= s.Line.Length) break;
-            Vector2 a = s.Line[i], way = Vector2.Normalize(s.Line[i + 1] - a), across = new(-way.Y, way.X), middle = a + way * (along - s.Along[i]);
-            float half = HalfAt(s, middle, along);
+            float course = CourseLeast + CourseMore * R(row + index * 5000, 8), mid = along + course / 2f;
+            along += course;
+            int i = Array.FindLastIndex(s.Along, a => a <= mid);
+            if (i < 0 || i + 1 >= s.Line.Length) break;
+            Vector2 a = s.Line[i], way = Vector2.Normalize(s.Line[i + 1] - a), across = new(-way.Y, way.X), middle = a + way * (mid - s.Along[i]);
+            float half = HalfAt(s, middle, mid);
             if (half < 0.2f) continue;
-            int row = (int)(along / Course), flags = Math.Max(1, (int)MathF.Round(2f * half / Course));
-            float yaw = MathF.Atan2(way.X, way.Y);
-            for (int c = 0; c < flags; c++)
+            float yaw = MathF.Atan2(way.X, way.Y), keep = FlagsKept * (0.55f + 0.9f * Trail.Noise2(middle.X * 0.45f, middle.Y * 0.45f, _seed + 7));
+            int c = 0;
+            for (float left = -half; left < half - 0.01f; c++)
             {
-                int key = (row + index * 5000) * 8 + c;
-                float off = (c - (flags - 1) / 2f) * Course + (row % 2 == 0 ? 0.12f : -0.12f);
-                var at = middle + across * (off + 0.08f * (R(key, 2) - 0.5f)) + way * (0.08f * (R(key, 1) - 0.5f));
-                float keep = FlagsKept * (0.55f + 0.9f * Trail.Noise2(middle.X * 0.45f, middle.Y * 0.45f, _seed + 7));
+                int key = (row + index * 5000) * 16 + c;
+                float pick = R(key, 3), width = WidthLeast + WidthMore * pick * pick;
+                if (half - left - width < WidthLeast) width = half - left;
+                var at = middle + across * (left + width / 2f + 0.05f * (R(key, 2) - 0.5f)) + way * (0.05f * (R(key, 1) - 0.5f));
+                left += width;
                 _places++;
-                if (R(key, 0) <= keep)
-                    _laid.Add(new(at, FlagSize * (0.8f + 0.3f * R(key, 3)), yaw + 0.22f * (R(key, 4) - 0.5f), true, R(key, 5), R(key, 6), R(key, 7)));
-                for (int m = 0; m < 3; m++)
+                if (R(key, 0) > keep)
                 {
-                    int moss = key * 4 + m + 100000;
-                    if (R(moss, 0) > 0.8f) continue;
-                    var patch = at + way * (0.62f * (R(moss, 1) - 0.5f)) + across * (0.62f * (R(moss, 2) - 0.5f));
-                    _laid.Add(new(patch, 0.3f + 0.35f * R(moss, 3), 0f, false, R(moss, 4), R(moss, 5), R(moss, 6)));
+                    if (R(key, 9) < GapTuft) AddTuft(at + way * (0.2f * (R(key, 10) - 0.5f)), 0.13f + 0.17f * R(key, 11), 0.6f + 0.4f * R(key, 12));
+                    continue;
                 }
+                float turn = 0.14f * (R(key, 4) - 0.5f);
+                _laid.Add(new(at, width + BedOver, course + BedOver, yaw + turn * 0.5f, false, R(key, 13), R(key, 14), R(key, 15)));
+                _laid.Add(new(at, (width - JointGap) * (0.92f + 0.08f * R(key, 16)), (course - JointGap) * (0.88f + 0.12f * R(key, 17)), yaw + turn, true, R(key, 5), R(key, 6), R(key, 7)));
+                if (R(key, 18) < JointTuft)
+                    AddTuft(at + across * (width * (R(key, 19) < 0.5f ? -0.5f : 0.5f)) + way * (course * (R(key, 20) < 0.5f ? -0.5f : 0.5f)), 0.07f + 0.06f * R(key, 21), 0.45f + 0.35f * R(key, 22));
             }
         }
+    }
+
+    private void AddTuft(Vector2 at, float radius, float tall)
+    {
+        var cell = ((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y));
+        if (!_tufts.TryGetValue(cell, out var list)) _tufts[cell] = list = new();
+        list.Add((at, radius, tall));
+    }
+
+    /// <summary>How tall a tuft of grass grows on the way at (x, z), against the meadow; 0 none.</summary>
+    public float Tuft(float x, float z)
+    {
+        const float Margin = 1f;
+        if (x < _min.X - Margin || x > _max.X + Margin || z < _min.Y - Margin || z > _max.Y + Margin) return 0f;
+        int cx = (int)MathF.Floor(x), cz = (int)MathF.Floor(z);
+        var q = new Vector2(x, z);
+        float tallest = 0f;
+        for (int w = cz - 1; w <= cz + 1; w++)
+        for (int u = cx - 1; u <= cx + 1; u++)
+            if (_tufts.TryGetValue((u, w), out var list))
+                foreach (var t in list)
+                    if (Vector2.DistanceSquared(q, t.At) < t.Radius * t.Radius) tallest = MathF.Max(tallest, t.Tall * (1f - 0.5f * Vector2.Distance(q, t.At) / t.Radius));
+        return tallest;
     }
 
     /// <summary>What is laid in the cell (x, z) of <see cref="World.Stones"/>.</summary>
