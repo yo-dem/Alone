@@ -217,7 +217,7 @@ public sealed partial class WorldScene : IDisposable
         Towers = TowerGallery is null ? new TowerField(TerrainField, Antiquities, (x, z) => Footpaths.TrailBare(x, z) > 0f || Antiquities.Covers(x, z), seed, Spawn) : null;
         TerrainField.MoreSites = Towers is null ? null : Towers.SiteAt;
         Footpaths.Nearby = Towers is null ? null : Towers.At;
-        TerrainField.SetSites(Buildings.Select(b => b.Site));
+        TerrainField.SetSites(Buildings.Select(b => b.Site).Concat(hamlet?.Ground ?? []));
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
         StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered, Walk = Footpaths.Walk };
         Architecture.Clear();
