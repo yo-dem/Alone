@@ -39,8 +39,19 @@ public sealed partial class Game
     /// <summary>Restores what the player built and gathered in this world (before anything around is generated).</summary>
     private void LoadWorldState()
     {
-        if (!_save.Options.SaveWorld || _save.World is not { } world) return;
-        RestoreWorldState(world);
+        if (_save.Options.SaveWorld && _save.World is { } world) RestoreWorldState(world);
+        else StockFirstStore();
+    }
+
+    // A world starting from nothing (with world saving off, always): what one does not carry waits in the wardrobe of the first
+    // tower. Should a seed have no tower to stand by the start, nothing may be lost: it goes in the bag.
+    private void StockFirstStore()
+    {
+        var tower = _scene.Buildings.FirstOrDefault(b => b.Stores.Count > 0);
+        var store = tower?.Stores[0].Slots ?? new Slot[Building.StoreSize];
+        _carried.Things.Stock(store);
+        if (tower is not null) return;
+        foreach (var slot in store) if (!slot.Empty) _carried.Things.Add(slot.Item, slot.Count);
     }
 
     private void RestoreWorldState(WorldSave world)

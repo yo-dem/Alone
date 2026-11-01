@@ -223,7 +223,7 @@ public abstract class Building
     // Stores (28 October 2026: the wardrobe upstairs "deve potersi aprire e fornire nuovo spazio per inserire oggetti, come
     // le armi i tools o le mele"): places for things behind doors of their own; the action key, looking at one from near
     // by, opens its doors and the bag beside it (the game's), and shutting the bag shuts them. What is in a store is saved
-    // (WorldSave.Stores); a new game finds them empty.
+    // (WorldSave.Stores); a new game finds them empty, but for the first tower's (Game.StockFirstStore).
     public const int StoreSize = 10;
     public sealed class Store(Vector3 middle, int[] doors)
     {

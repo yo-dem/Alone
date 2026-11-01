@@ -102,7 +102,7 @@ public sealed class Carried
     public CarriedSave Save() => new() { Owned = [.. _owned], Held = _held, Lantern = LanternLit, Things = Things.Save(), Arrows = Arrows };
 
     /// <summary>
-    /// A save without this is a fresh start: the sword, in the hand. The lantern is owned whatever the
+    /// A save without this is a fresh start: the bow alone, in the hand. The lantern is owned whatever the
     /// save says; every tool is on some place (<see cref="Belongings.Load"/>).
     /// </summary>
     public void Load(CarriedSave? save)

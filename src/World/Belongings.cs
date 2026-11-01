@@ -15,8 +15,7 @@ public record struct Slot(Item Item, int Count)
 /// <summary>
 /// What the player has (24 October 2026, the user's design; since 25 October, "cambiamo paradigma"):
 /// <see cref="BeltSize"/> places always shown in a column on the left, numbered (the number keys and
-/// the wheel take them in the hand): at a new game the first <see cref="ToolPlaces"/> hold the tools
-/// and the last (<see cref="HandPlace"/>) is the empty hand; and a bag of <see cref="BagSize"/> opened
+/// the wheel take them in the hand), the last (<see cref="HandPlace"/>) set a little apart; and a bag of <see cref="BagSize"/> opened
 /// with TAB. Any thing may lie on any place (since 25 October 2026, evening: "anche gli slot usati per i
 /// tool possano essere usati per le mele... anche i tool possono essere messi a piacere in ciascuno
 /// slot"; until then the first four took only tools). Things are moved with clicks: clicked on a
@@ -24,12 +23,12 @@ public record struct Slot(Item Item, int Count)
 /// <see cref="LiftHalf"/>), clicked on another it is put down, joined to the same thing up to
 /// <see cref="StackMost"/> or swapped (<see cref="Drop"/>); while taken up, the right button leaves one
 /// (<see cref="PutOne"/>); clicked out of the bag it is thrown to the ground (<see cref="Throw"/>, <see cref="Dropped"/>).
-/// One starts with the tools on the belt, the hand empty
-/// and <see cref="StartApples"/> apples in the bag.
+/// One starts with the bow alone, in the hand; the other tools and an apple wait in the wardrobe of the first tower
+/// (<see cref="Stock"/>; until 1 November 2026 one started with all of it on the belt and in the bag).
 /// </summary>
 public sealed class Belongings
 {
-    public const int BeltSize = 5, BagSize = 20, StackMost = 100, StartApples = 5; // (BeltSize 4 until the tools joined it, then 8 for an afternoon; StackMost 64, as Minecraft, until 25 October 2026)
+    public const int BeltSize = 5, BagSize = 20, StackMost = 100, StartApples = 5, WardrobeApples = 1; // (BeltSize 4 until the tools joined it, then 8 for an afternoon; StackMost 64, as Minecraft, until 25 October 2026)
     public const int ToolPlaces = 4, HandPlace = ToolPlaces;
     private readonly Slot[] _places = new Slot[BeltSize + BagSize]; // (the belt first, then the bag)
     // (A store opened beside the bag, its places after the bag's: the wardrobe of the tower, 28 October 2026, "deve potersi
@@ -69,8 +68,25 @@ public sealed class Belongings
     public static int StackOf(Item item) => Tools.Contains(item) ? 1 : StackMost;
 
 
-    /// <summary>As at a new game: the tools on the belt, the hand empty, the apples in the bag.</summary>
+    /// <summary>As at a new game (1 November 2026: "si deve partire con solo l'arco in mano"): the bow on the first place, nothing else.</summary>
     public void Reset()
+    {
+        Array.Clear(_places);
+        _places[0] = new(Item.Bow, 1);
+        (Lifted, _liftedFrom) = (default, -1);
+    }
+
+    /// <summary>A store filled at a new game ("tutti i tool e una mela devono essere nell'armadio della prima torre"): every tool not carried, and an apple.</summary>
+    public void Stock(Slot[] store)
+    {
+        Array.Clear(store);
+        int at = 0;
+        foreach (var tool in Tools) if (Find(tool) < 0) store[at++] = new(tool, 1);
+        store[at] = new(Item.Apple, WardrobeApples);
+    }
+
+    /// <summary>Everything at hand, as one started until 1 November 2026: the tools on the belt, the hand empty, the apples in the bag (the checks and the test views).</summary>
+    public void AllAtHand()
     {
         Array.Clear(_places);
         for (int i = 0; i < Tools.Length; i++) _places[i] = new(Tools[i], 1);

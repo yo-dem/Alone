@@ -309,6 +309,7 @@ public sealed partial class Game : IDisposable
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Options.SaveWorld && _save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Options.SaveWorld ? _save.Carried : null);
+        if (TestBag || TestApple || TestSword is not null) _carried.Things.AllAtHand(); // (what those views need in the hand)
         _arrows.Store = _carried;
         _shown = Chosen;
         _scene = new WorldScene(_gl);

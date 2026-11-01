@@ -283,7 +283,7 @@ static partial class Checks
                 tower.OpenStore(store, false);
                 for (int i = 0; i < 40; i++) tower.Update(0.02f, out _);
                 Require(store.DoorIndices.All(d => tower.Doors[d].Shut), $"seme {seed}: le ante dell'armadio non si richiudono");
-                var things = new Belongings();
+                var things = AtHand();
                 things.Attach(store.Slots);
                 Require(things.Count == things.OwnCount + Building.StoreSize, $"seme {seed}: la borsa non mostra i posti dell'armadio");
                 int apples = things.Find(Item.Apple), sword = things.Find(Item.Sword);

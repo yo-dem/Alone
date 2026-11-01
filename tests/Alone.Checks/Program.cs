@@ -591,6 +591,14 @@ static partial class Checks
         // the bag; the wheel goes through all five; the number keys take a place; the lantern is not
         // among them but in the left hand (F), whatever the right one holds.
         var carried = new Carried();
+        Require(carried.Held == Weapon.Bow && Enumerable.Range(1, carried.Things.Count - 1).All(p => carried.Things[p].Empty) && carried.Arrows == Carried.StartArrows,
+            "non si parte col solo arco in mano e le sue frecce");
+        var wardrobe = new Slot[Building.StoreSize];
+        carried.Things.Stock(wardrobe);
+        Require(wardrobe.Count(s => !s.Empty) == 4 && Belongings.Tools.All(t => t == Item.Bow || wardrobe.Contains(new Slot(t, 1))) && wardrobe.Contains(new Slot(Item.Apple, 1)),
+            "nell'armadio della prima torre non ci sono gli attrezzi e una mela");
+        carried.Things.AllAtHand();
+        carried.Hold(0);
         Item[] start = [Item.Sword, Item.Bow, Item.Axe, Item.Pickaxe, Item.None];
         int bag = Belongings.BeltSize, hand = Belongings.HandPlace;
         Require(carried.Held == Weapon.Sword && carried.Owned.Contains(Weapon.Lantern) && !carried.LanternLit
@@ -629,7 +637,7 @@ static partial class Checks
         carried.AteApple();
         Require(!carried.HoldsApple && carried.EmptyHand && carried.Things.Total(Item.Apple) == 0, "mangiata l'ultima, la mano non resta vuota");
         // Collected: on the same thing first (the hand before the bag), then an empty place in the bag, never the empty hand.
-        var things = new Belongings();
+        var things = AtHand();
         things.Add(Item.Apple, 3);
         Require(things[bag].Count == Belongings.StartApples + 3 && things[hand].Empty, "una mela raccolta non va con le altre nella sacca");
         things.Click(bag); // (the apples taken up)
@@ -673,7 +681,7 @@ static partial class Checks
         things.Add(Item.Apple, 96);
         Require(things[bag + 7].Count == Belongings.StackMost && things[bag] == new Slot(Item.Apple, 6) && things[2].Empty, "le mele raccolte riempiono un posto vuoto della colonna");
         // Heaps up to 100; the right button takes half (the larger), and with something taken up leaves one on a place.
-        var heap = new Belongings();
+        var heap = AtHand();
         Require(heap.Add(Item.Apple, 150) == 0 && heap[bag].Count == Belongings.StackMost && heap[bag + 1].Count == 55, "le mele non si ammucchiano fino a 100");
         heap.LiftHalf(bag + 1);
         Require(heap.Lifted.Count == 28 && heap[bag + 1].Count == 27, "il destro non prende metà");
@@ -743,9 +751,9 @@ static partial class Checks
         again.Load(JsonSerializer.Deserialize<CarriedSave>(JsonSerializer.Serialize(carried.Save())));
         Require(again.HeldIndex == -1, "la mano vuota non si salva");
         again.Load(null);
-        Require(again.Held == Weapon.Sword && !again.LanternLit && again.Things.Total(Item.Apple) == Belongings.StartApples, "un salvataggio senza armi non riparte dalla spada e da quanto si ha all'inizio");
+        Require(again.Held == Weapon.Bow && !again.LanternLit && again.Things.Total(Item.Apple) == 0, "un salvataggio senza armi non riparte dal solo arco");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
-        Require(again.Held == Weapon.Sword, "un salvataggio vecchio non riparte dalla spada");
+        Require(again.Held == Weapon.Bow, "un salvataggio vecchio non riparte dall'arco");
     }
 
     public static void VillageTest()
