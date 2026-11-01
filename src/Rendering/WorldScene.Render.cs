@@ -75,6 +75,8 @@ public sealed partial class WorldScene
     private readonly Vector3[] _pointPos = new Vector3[TerrainShaders.MaxPointLights];
     private readonly Vector3[] _pointColor = new Vector3[TerrainShaders.MaxPointLights];
     private readonly float[] _pointRadius = new float[TerrainShaders.MaxPointLights];
+    private readonly Vector3[] _pointMin = new Vector3[TerrainShaders.MaxPointLights];
+    private readonly Vector3[] _pointMax = new Vector3[TerrainShaders.MaxPointLights];
     private int _lightCount;
     private readonly List<DebrisCube> _cubeList = new();
 
@@ -453,7 +455,11 @@ public sealed partial class WorldScene
         if (first is { } light) _lightCandidates.Insert(0, light);
         int count = Math.Min(_lightCandidates.Count, _pointPos.Length);
         for (int i = 0; i < count; i++)
-            (_pointPos[i], _pointColor[i], _pointRadius[i]) = (_lightCandidates[i].Position, _lightCandidates[i].Color, _lightCandidates[i].Radius);
+        {
+            var l = _lightCandidates[i];
+            (_pointPos[i], _pointColor[i], _pointRadius[i]) = (l.Position, l.Color, l.Radius);
+            (_pointMin[i], _pointMax[i]) = l.Min == l.Max ? (new Vector3(-1e7f), new Vector3(1e7f)) : (l.Min, l.Max); // (no box: everywhere)
+        }
         return count;
     }
 
@@ -503,5 +509,7 @@ public sealed partial class WorldScene
         shader.Set("uPointPos", _pointPos.AsSpan(0, _lightCount));
         shader.Set("uPointColor", _pointColor.AsSpan(0, _lightCount));
         shader.Set("uPointRadius", _pointRadius.AsSpan(0, _lightCount));
+        shader.Set("uPointMin", _pointMin.AsSpan(0, _lightCount));
+        shader.Set("uPointMax", _pointMax.AsSpan(0, _lightCount));
     }
 }

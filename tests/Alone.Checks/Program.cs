@@ -70,6 +70,7 @@ var checks = new List<(string Name, Action Run)>
     ("legna: alberi abbattuti e mobili spaccati lasciano cubetti di legno da raccogliere; mai attraverso i muri", Checks.TreesAndFurnitureGiveWood),
     ("cose appese: drappi, spade e scudi fuori dai muri", Checks.HungThingsClearTheWalls),
     ("animali e farfalle fuori da torri, scale, recinti e fienili", Checks.AnimalsKeepOutOfBuildings),
+    ("drappi senza pietre attraverso, luce delle lampade dentro la propria stanza", Checks.HangingsAndLamps),
     ("abitazioni intere: pavimenti fino ai muri, niente fessure nei soffitti", Checks.DwellingsWhole),
     ("abitazioni: accanto alla torre, vialetto di ciottoli fra le porte, si entra, si sale la scala, letto, tavolo con due sedie, una lampada per piano", Checks.DwellingsByTheTower),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),

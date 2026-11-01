@@ -168,7 +168,7 @@ public abstract class Building
     /// </summary>
     protected void Assemble(List<Piece> pieces, List<Piece> door, Piece doorBlock, Vector3 hinge, Vector3 doorMiddle, Vector3 roomMin, Vector3 roomMax)
     {
-        Pieces = pieces.Select(InWorld).ToArray();
+        Pieces = pieces.Select(InWorld).Where(p => !_furniture.Any(f => Pierces(p, f))).ToArray();
         // (Flipped, the turn that takes the door in would take it out: it opens toward the room's middle.)
         AddDoor(door, doorBlock, hinge, doorMiddle, Flipped ? (roomMin + roomMax) / 2f : null);
         _doorLocal = doorMiddle;
@@ -212,6 +212,23 @@ public abstract class Building
     private readonly List<Piece> _guards = new();
     /// <summary>Adds a guard, in the building's frame.</summary>
     protected void AddGuard(Piece guard) => _guards.Add(InWorld(guard with { Solid = true }));
+
+    // Whether a stone of the walling comes through a hanging (1 November 2026: "i drappi appesi al muro non devono mai essere
+    // trapassati dalle pietre sotto"): small pieces of the building, not its walls or props, across the cloth and in front of the wall.
+    private const float HangingWide = 0.25f, HangingMargin = 0.1f, HangingDepth = 0.3f, StoneMost = 0.75f;
+    /// <summary>Whether a piece of furniture is cloth on a wall.</summary>
+    public static bool Hangs(Furnishing f) => f.Model.StartsWith("banner");
+    /// <summary>Whether a small stone of the building stands through the hanging <paramref name="f"/>.</summary>
+    public static bool Pierces(Piece p, Furnishing f)
+    {
+        if (!Hangs(f) || p.Prop || p.Kind is not (PieceKind.Box or PieceKind.Leaning or PieceKind.Tilted)) return false;
+        Vector3 middle = p.Kind == PieceKind.Box ? (p.A + p.B) / 2f : p.A, half = p.Kind == PieceKind.Box ? (p.B - p.A) / 2f : p.B;
+        if (MathF.Max(half.X, MathF.Max(half.Y, half.Z)) > StoneMost) return false;
+        var off = middle - f.At;
+        float reach = MathF.Sqrt(half.X * half.X + half.Z * half.Z), out_ = off.X * MathF.Sin(f.Yaw) + off.Z * MathF.Cos(f.Yaw), along = off.X * MathF.Cos(f.Yaw) - off.Z * MathF.Sin(f.Yaw);
+        return MathF.Abs(out_) < HangingDepth + reach && MathF.Abs(along) < f.Size * HangingWide + HangingMargin + reach
+            && middle.Y + half.Y > f.At.Y - HangingMargin && middle.Y - half.Y < f.At.Y + f.Size + HangingMargin;
+    }
 
     /// <summary>Another door, in the building's frame: its pieces, what stands for it shut, the hinge's foot, its middle (opening toward <paramref name="toward"/>; a <paramref name="prop"/>'s, a wardrobe's). Its number among the doors.</summary>
     protected int AddDoor(List<Piece> door, Piece block, Vector3 hinge, Vector3 middle, Vector3? toward = null, bool prop = false)
@@ -306,6 +323,18 @@ public abstract class Building
     public IReadOnlyList<Vector3> Lamps => _lamps;
     /// <summary>Whether lamp <paramref name="i"/> is lit.</summary>
     public bool LampLit(int i) => _lit[i];
+    /// <summary>
+    /// The room lamp <paramref name="i"/> lights (1 November 2026: "la lampada accesa fa luce anche oltre il muro. Se non c'è una
+    /// finestra questo non deve accadere"; the lights cast no shadows): the building's inside, within the walls, on its own floor.
+    /// </summary>
+    public (Vector3 Min, Vector3 Max) LampRoom(int i)
+    {
+        float Floor(Vector3 lamp) => lamp.Y - LampOverFloor;
+        float bottom = Floor(_lamps[i]), top = RoomBox.Max.Y;
+        foreach (var other in _lamps) if (Floor(other) > bottom + 1f) top = MathF.Min(top, Floor(other));
+        return (RoomBox.Min with { Y = bottom }, RoomBox.Max with { Y = top });
+    }
+    private const float LampOverFloor = 1.2f; // (a lamp's foot over the floor, its shelf's 1.05, and a little: the boards under one's feet are lit from above)
     /// <summary>Puts a lamp at <paramref name="foot"/>, in the building's frame.</summary>
     protected void PlaceLamp(Vector3 foot) { _lamps.Add(Point(foot)); _lit.Add(true); }
 

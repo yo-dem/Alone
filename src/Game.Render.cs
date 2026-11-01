@@ -270,22 +270,23 @@ public sealed partial class Game
                     (b.LampLit(i) ? _lantern : _lanternDark).Draw(shader, LampPlaced(b.Lamps[i]));
     }
 
-    // (The lights cast no shadows: a lamp on the floor above would light the room below through its boards. So a lamp
-    // lights only while one is about its floor, fading out from LampFloorNear to LampFloorFar metres down; up, from
-    // LampAboveNear to LampAboveFar over its foot, the next floor's boards: rooms of 3.5 m since 29 October 2026.)
-    private const float LampFloorNear = 2.4f, LampFloorFar = 4f, LampAboveNear = 1.2f, LampAboveFar = 2f;
+    // (The lights cast no shadows: each lamp's stays in its room, Building.LampRoom. The nearest few light; the rest of the 16 are the world's.)
+    private const int MostLamps = 8;
+    private readonly List<(float Away, PointLight Light)> _lampsNear = new();
     private void LampLights(List<PointLight> into)
     {
+        _lampsNear.Clear();
         foreach (var b in _scene.Buildings)
             for (int i = 0; i < b.Lamps.Count; i++)
             {
                 var foot = b.Lamps[i];
-                float above = _player.Position.Y - foot.Y;
-                float floor = above > 0f ? 1f - Math.Clamp((above - LampAboveNear) / (LampAboveFar - LampAboveNear), 0f, 1f)
-                    : 1f - Math.Clamp((-above - LampFloorNear) / (LampFloorFar - LampFloorNear), 0f, 1f);
-                if (b.LampLit(i) && floor > 0f && Vector3.Distance(foot, _player.Position) < LampDrawn)
-                    into.Insert(0, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight * floor, LanternRadius));
+                float away = Vector3.Distance(foot, _player.Position);
+                if (!b.LampLit(i) || away >= LampDrawn) continue;
+                var (min, max) = b.LampRoom(i);
+                _lampsNear.Add((away, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight, LanternRadius, min, max)));
             }
+        _lampsNear.Sort((a, b) => a.Away.CompareTo(b.Away));
+        for (int i = Math.Min(_lampsNear.Count, MostLamps) - 1; i >= 0; i--) into.Insert(0, _lampsNear[i].Light);
     }
 
     /// <summary>The lantern in the left hand through the eyes: on the left, half in sight, swinging with the steps and the turns.</summary>

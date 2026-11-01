@@ -219,6 +219,8 @@ public static class TerrainShaders
         uniform vec3 uPointPos[MAX_POINT_LIGHTS];
         uniform vec3 uPointColor[MAX_POINT_LIGHTS]; // colour times intensity
         uniform float uPointRadius[MAX_POINT_LIGHTS];
+        uniform vec3 uPointMin[MAX_POINT_LIGHTS]; // the box a light stays in (WorldScene.CollectLights)
+        uniform vec3 uPointMax[MAX_POINT_LIGHTS];
 
         // 1 = fully lit, 0 = in shadow; 3x3 PCF taps for soft edges, fading out
         // toward the border of the area covered by the shadow map.
@@ -270,6 +272,8 @@ public static class TerrainShaders
         // Point lights are weaker in daylight, where the sun would drown them out anyway (not in a room).
         float pointLightScale() { return mix(0.35, 1.0, uNight); }
 
+        bool inLightBox(int i, vec3 pos) { return all(greaterThan(pos, uPointMin[i])) && all(lessThan(pos, uPointMax[i])); }
+
         // Light from lanterns, torches and crystals: smooth falloff to zero at the radius,
         // slightly wrapped so it spills softly over the shapes it touches.
         vec3 pointLighting(vec3 pos, vec3 n)
@@ -279,7 +283,7 @@ public static class TerrainShaders
             {
                 vec3 toLight = uPointPos[i] - pos;
                 float d2 = dot(toLight, toLight), r2 = uPointRadius[i] * uPointRadius[i];
-                if (d2 >= r2) continue; // out of reach: no light at all
+                if (d2 >= r2 || !inLightBox(i, pos)) continue; // out of reach: no light at all
                 float d = sqrt(d2);
                 float edge = 1.0 - d2 / r2;
                 float falloff = edge * edge / (1.0 + d * d * 0.15);
@@ -301,7 +305,7 @@ public static class TerrainShaders
                 float miss2 = dot(missed, missed);
                 // Past 8 m the glow is a few ten-thousandths: skipped, and lowered by its value
                 // there so it still fades smoothly to nothing.
-                if (miss2 >= 64.0) continue;
+                if (miss2 >= 64.0 || !inLightBox(i, ro)) continue;
                 float glow = 0.05 / (1.0 + miss2 * 1.2) + 0.06 / (1.0 + miss2 * 30.0) - 0.00067;
                 float fade = 1.0 / (1.0 + length(toLight) * 0.04);
                 sum += uPointColor[i] * glow * fade;
