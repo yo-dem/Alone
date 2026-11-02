@@ -9,7 +9,7 @@ namespace Alone.Rendering;
 public static class TerrainShaders
 {
     /// <summary>Most lights the shaders take at once (the nearest ones are sent).</summary>
-    public const int MaxPointLights = 16;
+    public const int MaxPointLights = 32; // (16 until 3 November 2026: a hamlet has some twenty torches, and those past the nearest few lit nothing; keep MAX_POINT_LIGHTS the same)
 
     /// <summary>
     /// Wind displacement for something rooted at <c>p</c>: a few travelling waves plus slow gusts
@@ -214,7 +214,7 @@ public static class TerrainShaders
         uniform float uVeilStart;   // where it begins (metres)
         uniform float uUnderwater;  // 1 while the camera is below the water surface
 
-        #define MAX_POINT_LIGHTS 16
+        #define MAX_POINT_LIGHTS 32
         uniform int uPointCount;
         uniform vec3 uPointPos[MAX_POINT_LIGHTS];
         uniform vec3 uPointColor[MAX_POINT_LIGHTS]; // colour times intensity

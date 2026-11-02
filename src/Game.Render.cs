@@ -319,8 +319,8 @@ public sealed partial class Game
     // (The lights cast no shadows: each lamp's stays in its room, Building.LampRoom. The few that light are those the view can see, nearest the
     // eye first: until 2 November 2026 the nearest to the player, even behind, cut off past 40 then 90 m, and the user saw the light round the
     // torches go out walking away. A light fades over the last LightFade of its reach, and, past MostLamps, the farthest taken fade out as the
-    // first left out comes within RankFade of them, so none goes out at once. The rest of the 16 are the world's.)
-    private const int MostLamps = 12;
+    // first left out comes within RankFade of them, so none goes out at once. The rest of the 32 are the world's.)
+    private const int MostLamps = 28; // (12 until 3 November 2026: of a hamlet's twenty torches those past the twelfth went dark, "vedo spegnersi improvvisamente l'illuminazione attorno alle fiaccole")
     private static readonly Vector3 TorchLight = new(1.75f, 0.88f, 0.36f); // (2.7, 1.35, 0.55 until 2 November 2026: "rendi meno forte la luce delle fiaccole")
     private const float TorchRadius = 10f;
     private readonly List<(float Away, PointLight Light)> _lampsNear = new();
