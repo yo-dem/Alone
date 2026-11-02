@@ -504,9 +504,6 @@ public static class TerrainShaders
         // The path's ground: one pale yellow everywhere, greenish here and there in broad patches (darker by
         // 15% since 24 October 2026: at noon it was blinding; it was 0.60, 0.52, 0.34 and 0.50, 0.53, 0.33).
         const vec3 TrailYellow = vec3(0.51, 0.44, 0.29), TrailGreen = vec3(0.43, 0.45, 0.28), TrailDark = vec3(0.7, 0.63, 0.55);
-        // The lanes' green halo (TrailMap's blue): a mossy olive in two tones, by patches.
-        const vec3 LaneGreenDark = vec3(0.19, 0.25, 0.13), LaneGreenLight = vec3(0.29, 0.34, 0.18);
-
         out vec4 FragColor;
 
         // Light from the floors under the water: along some of the lines where the floor crosses
@@ -594,7 +591,7 @@ public static class TerrainShaders
             vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
-                vec3 trail = texture(uTrail, trailUv).rgb;
+                vec2 trail = texture(uTrail, trailUv).rg;
                 float worn = trail.r;
                 // Far away it fades a little into the land, but stays in sight.
                 float far = mix(1.0, 0.55, smoothstep(30.0, 150.0, dist));
@@ -610,16 +607,6 @@ public static class TerrainShaders
                     float weave = (texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 0.6
                                  + texture(uGroundHay, mat2(0.6, 0.8, -0.8, 0.6) * xz / (uGroundHayMetres * 1.1)).r * 0.4) * 255.0 / 128.0 - 1.0;
                     albedo *= max(1.0 + weave * 1.4 * onPath * (1.0 - smoothstep(50.0, 120.0, dist)), 0.25);
-                }
-                // Along a lane, in the joints and gaps of its flags and a little past its edge, a greenish halo of its own
-                // ("un alone un po' come quello che c'è attorno alle costruzioni, basato su una texture verdastra"): two
-                // tones of moss by patches, with the hay's fibres through it.
-                if (trail.b > 0.0)
-                {
-                    vec3 moss = mix(LaneGreenDark, LaneGreenLight, smoothstep(0.3, 0.7, noise2(xz * 0.8, 21.0) * 0.7 + noise2(xz * 3.1, 22.0) * 0.3));
-                    float fibres = texture(uGroundHay, xz / (uGroundHayMetres * 0.5)).r * 255.0 / 128.0 - 1.0;
-                    moss *= max(1.0 + fibres * 0.9 * (1.0 - smoothstep(30.0, 90.0, dist)), 0.35);
-                    albedo = mix(albedo, moss * (0.9 + 0.2 * mid), smoothstep(0.0, 1.0, trail.b) * far);
                 }
             }
             return albedo * (0.75 + 0.5 * fine);

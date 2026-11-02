@@ -40,33 +40,7 @@ public sealed unsafe class StoneRenderer : IDisposable
             for (int i = 0; i < model.Count; i += StaticModel.Stride)
                 for (int c = 0; c < 3; c++) model[i + c] *= 0.5f / extent;
             return model;
-        }).Concat(Enumerable.Range(0, Stones.FlagVariants).Select(Flag)).ToArray();
-    }
-
-    // A square flag of a metre across and high, each of its own corners gone (the lane's, Cobbled: "non devono essere complete e perfette").
-    private static List<float> Flag(int variant)
-    {
-        ReadOnlySpan<float> cuts = [0.3f, 0f, 0.16f, 0f, 0f, 0.34f, 0f, 0.2f, 0.12f, 0.24f, 0.3f, 0f, 0.36f, 0f, 0.1f, 0.22f];
-        var outline = new List<Vector2>();
-        for (int c = 0; c < 4; c++)
-        {
-            // (Each corner, going round, cut by its amount: two points where it is cut.)
-            float cut = cuts[variant * 4 + c], a = c * MathF.PI / 2f;
-            Vector2 corner = new Vector2(MathF.Cos(a) - MathF.Sin(a), MathF.Sin(a) + MathF.Cos(a)) * 0.5f, from = new(MathF.Sin(a), -MathF.Cos(a)), to = new(-MathF.Cos(a), -MathF.Sin(a));
-            if (cut <= 0f) outline.Add(corner);
-            else { outline.Add(corner + from * cut * 1.1f); outline.Add(corner + to * cut * 0.8f); }
-        }
-        var flag = new List<float>();
-        void Vertex(Vector3 p, Vector3 n) => flag.AddRange([p.X, p.Y, p.Z, n.X, n.Y, n.Z, 0.3f, 0.31f, 0.31f, 0f]);
-        for (int i = 0; i < outline.Count; i++)
-        {
-            Vector2 a = outline[i], b = outline[(i + 1) % outline.Count];
-            Vertex(new(0f, 0.5f, 0f), Vector3.UnitY); Vertex(new(b.X, 0.5f, b.Y), Vector3.UnitY); Vertex(new(a.X, 0.5f, a.Y), Vector3.UnitY);
-            var side = Vector3.Normalize(new Vector3(a.X + b.X, 0.12f, a.Y + b.Y));
-            Vertex(new(a.X, 0.5f, a.Y), side); Vertex(new(b.X, 0.5f, b.Y), side); Vertex(new(b.X, -0.5f, b.Y), side);
-            Vertex(new(a.X, 0.5f, a.Y), side); Vertex(new(b.X, -0.5f, b.Y), side); Vertex(new(a.X, -0.5f, a.Y), side);
-        }
-        return flag;
+        }).ToArray();
     }
 
     /// <summary>Makes the cells come near the eye (a few a frame) and lets go of those left far behind.</summary>

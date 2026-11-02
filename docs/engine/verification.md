@@ -262,4 +262,4 @@ other platforms and every first-person style were not exhaustively verified.
 - 1 November 2026, the hamlet of three houses on flat ground: same view as the one of four, Release: circa 270 FPS, erano 250 con quattro case.
 - 1 November 2026, the houses by every tower, flags and torches: Release, night, beside the first house, fire steel in the hand, torches out, about 215 FPS (no earlier figure for that view); not measured with many torches lit.
 - 1 November 2026, the lane of flags of many sizes, green joints and tufts, the torch of baked wood: Release, night, in the hamlet, torch in the hand, 259-267 FPS (about 255 before).
-- 2 November 2026, the lane's green halo painted on the ground (beds gone) and the square torch: Release, night, on the lane of La Torre, torch in the hand, 267-273 FPS (259-267 on 1 November).
+- 2 November 2026, the lane's green halo painted on the ground (beds gone) and the square torch: Release, night, on the lane of La Torre, torch in the hand, 267-273 FPS (259-267 on 1 November). (the halo was removed the same day with the flags)

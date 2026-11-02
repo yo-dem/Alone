@@ -220,7 +220,7 @@ public sealed partial class WorldScene : IDisposable
         Footpaths.NearbyWalk = Towers is null ? null : (x, z) => Towers.SettlementAt(x, z)?.Lane;
         TerrainField.SetSites(Buildings.Select(b => b.Site).Concat(hamlet?.Ground ?? []));
         Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered, Walk = Footpaths.Walk, NearbyWalk = Footpaths.NearbyWalk };
+        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         CameraWalls.Clear();
         Stones = new StoneRenderer(_gl, StoneField);

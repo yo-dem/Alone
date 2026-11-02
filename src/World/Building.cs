@@ -354,11 +354,11 @@ public abstract class Building
     /// <summary>A torch lit, from the save.</summary>
     public void LightTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = true; }
     /// <summary>
-    /// The action key pressed (1 November 2026: "per accendere devo non solo avvicinarlo ma premere azione. Azione su una torcia accesa la
-    /// spegne"): the nearest torch one stands within <see cref="LampReach"/> of and looks at is put out, whatever is in the hand, or lit if
-    /// <paramref name="fire"/> is (the torch held). The torch that changed, if any.
+    /// A button of the mouse with the torch in the hand (2 November 2026: "se ho la torcia in mano sia il mouse a far accendere le altre torce
+    /// o spegnerle. Magari tasto sinistro per accendere e destro per spegnere"; until then the action key): the nearest torch one stands within
+    /// <see cref="LampReach"/> of and looks at, not yet so, is lit (<paramref name="lit"/>) or put out. The torch that changed, if any.
     /// </summary>
-    public Torch? ToggleTorch(Vector3 feet, Vector3 eye, Vector3 look, bool fire)
+    public Torch? SetTorch(Vector3 feet, Vector3 eye, Vector3 look, bool lit)
     {
         Torch? best = null;
         float nearest = float.MaxValue;
@@ -366,10 +366,10 @@ public abstract class Building
         {
             if (new Vector2(feet.X - t.Head.X, feet.Z - t.Head.Z).Length() > LampReach || MathF.Abs(t.Head.Y - eye.Y) > LampRise) continue;
             float along = Vector3.Dot(t.Head - eye, look);
-            if (along <= 0f || Vector3.Distance(eye + look * along, t.Head) > LampAimSlack || along >= nearest || !t.Lit && !fire) continue;
+            if (along <= 0f || Vector3.Distance(eye + look * along, t.Head) > LampAimSlack || along >= nearest || t.Lit == lit) continue;
             (best, nearest) = (t, along);
         }
-        if (best is not null) best.Lit = !best.Lit;
+        if (best is not null) best.Lit = lit;
         return best;
     }
     /// <summary>A torch at <paramref name="head"/>, in the building's frame.</summary>

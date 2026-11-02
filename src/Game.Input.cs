@@ -16,14 +16,6 @@ public sealed partial class Game
     {
         if (_vitals.Dead || Dying || !_mouseCaptured) return;
         var hands = HandsNow(playing: true);
-        bool fire = HeldTorch && _shown == Chosen;
-        foreach (var b in _scene.Buildings)
-            if (b.ToggleTorch(_player.Position, hands.Eye, hands.Look, fire) is { } torch)
-            {
-                _dirty = true;
-                if (torch.Lit) _sparks.Burst(torch.Head, hands.Eye - torch.Head, 18, 0.3f);
-                return;
-            }
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
             if (b.AimedStore(_player.Position, hands.Eye, hands.Look) is { } store) { OpenStore(b, store); return; }
@@ -161,6 +153,18 @@ public sealed partial class Game
             SetMouseCaptured(true);
             _swordSwing.Reset(held: true);
             return;
+        }
+        // (The torch in the hand: the left button lights the torch looked at, the right one puts it out.)
+        if (button is MouseButton.Left or MouseButton.Right && HeldTorch && _shown == Chosen && !Dying && !_vitals.Dead)
+        {
+            var hands = HandsNow(playing: true);
+            foreach (var b in _scene.Buildings)
+                if (b.SetTorch(_player.Position, hands.Eye, hands.Look, button == MouseButton.Left) is { } torch)
+                {
+                    _dirty = true;
+                    if (torch.Lit) _sparks.Burst(torch.Head, hands.Eye - torch.Head, 18, 0.3f);
+                    return;
+                }
         }
         // (An apple in the hand: eaten, the next in the hand if any is left.)
         if (button == MouseButton.Left && _carried.HoldsApple && !_vitals.Dead && !Stowing)

@@ -78,7 +78,7 @@ static partial class Checks
                     Near(terrain.Height(h.Threshold(0.3f).X, h.Threshold(0.3f).Y), h.Middle.Y, 0.15f, $"seme {seed}: la porta di una casa non è a terra");
                 }
                 if (s.Houses.Count == 2) Require(Vector3.Distance(s.Houses[0].Middle, s.Houses[1].Middle) >= 16f, $"seme {seed}: le due case troppo vicine");
-                Require(s.Lane.Flags > 5, $"seme {seed}: una torre senza viale");
+                Require(s.Lane.Points.Count > 5, $"seme {seed}: una torre senza viale");
             }
             Console.WriteLine($"        seme {seed}: {towers} torri, {one} con una casa, {two} con due");
             Require(towers > 10, $"seme {seed}: solo {towers} torri");
@@ -108,17 +108,17 @@ static partial class Checks
             }
         var things = new Belongings();
         Require(things.Find(Item.Torch) >= Belongings.BeltSize && things[0].Item == Item.Bow, "a inizio partita la torcia non è nella borsa");
-        // The action key: with the torch held it lights the torch looked at, near by; the empty hand does not, but it puts one out; from far off, or looking away, nothing.
+        // The mouse with the torch held: the left button lights the torch looked at, near by, the right one puts it out; from far off, or looking away, nothing.
         var one = tower.Torches[0];
         var eye = one.Head + new Vector3(0.5f, -0.8f, -0.8f);
         var feet = eye - new Vector3(0f, 1.1f, 0f);
         var look = Vector3.Normalize(one.Head - eye);
-        Require(tower.ToggleTorch(feet, eye, look, false) is null && !one.Lit, "una torcia si accende senza fuoco in mano");
-        Require(tower.ToggleTorch(feet, eye, -look, true) is null && !one.Lit, "una torcia si accende guardando altrove");
-        Require(tower.ToggleTorch(feet + new Vector3(6f, 0f, 6f), eye + new Vector3(6f, 0f, 6f), look, true) is null && !one.Lit, "una torcia si accende da lontano");
-        Require(tower.ToggleTorch(feet, eye, look, true) == one && one.Lit, "la torcia in mano non accende le altre");
-        Require(tower.ToggleTorch(feet, eye, look, false) == one && !one.Lit, "l'azione non spegne la torcia a mani vuote");
-        Require(tower.ToggleTorch(feet, eye, look, true) == one && tower.ToggleTorch(feet, eye, look, true) == one && !one.Lit, "l'azione non spegne la torcia con la torcia in mano");
+        Require(tower.SetTorch(feet, eye, look, false) is null && !one.Lit, "il tasto destro cambia una torcia spenta");
+        Require(tower.SetTorch(feet, eye, -look, true) is null && !one.Lit, "una torcia si accende guardando altrove");
+        Require(tower.SetTorch(feet + new Vector3(6f, 0f, 6f), eye + new Vector3(6f, 0f, 6f), look, true) is null && !one.Lit, "una torcia si accende da lontano");
+        Require(tower.SetTorch(feet, eye, look, true) == one && one.Lit, "il tasto sinistro non accende la torcia guardata");
+        Require(tower.SetTorch(feet, eye, look, true) is null && one.Lit, "il tasto sinistro spegne una torcia accesa");
+        Require(tower.SetTorch(feet, eye, look, false) == one && !one.Lit, "il tasto destro non spegne la torcia guardata");
         var older = new Belongings();
         older.Load([new Slot(Item.Bow, 1), new Slot(Item.Sword, 1)]);
         Require(older.Find(Item.Torch) >= 0, "un vecchio salvataggio resta senza torcia");
