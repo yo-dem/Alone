@@ -255,7 +255,7 @@ public sealed partial class Game
             _trail.Add((_player.Position, _time));
         _trail.RemoveAll(p => _time - p.Time >= TrailSeconds || _time < p.Time);
         _afloat = float.Lerp(_afloat, _player.Swimming ? 1f : 0f, 1f - MathF.Exp(-6f * dt));
-        _cat.CarryOut = (_shown.Tool is null or Weapon.Bow) && !HeldTorch || _guarding ? 0f : HeldOut; // (the bow is in the left hand; the torch out as the sword)
+        _cat.CarryOut = (_shown.Tool is null or Weapon.Bow) && !HeldTorch || _guarding ? 0f : HeldTorch && _shown.Tool is null ? TorchHoldOut : HeldOut; // (the bow is in the left hand; the torch carried ahead, a little out)
         // (The pack's own Melee_Blocking raises the left arm, a shield's, and leaves the sword down.)
         // (An apple in the hand: the arm a little ahead and the elbow bent, the apple held before the
         // waist, on top of what the arm does, so it swings with the run (26 October 2026: held in the
@@ -265,7 +265,7 @@ public sealed partial class Game
         _cat.Carry = _guarding ? GuardPose : null;
         _cat.CarryAt = GuardPoseAt;
         _cat.CarryTurn = GuardTurn;
-        _cat.RightBend = appleHeld ? AppleBend : 0f;
+        _cat.RightBend = appleHeld ? AppleBend : HeldTorch ? float.Lerp(TorchHoldBend, 0.3f, _torchReach) : 0f; // (the torch carried before the body, the forearm ahead; pushed out, the arm nearly straight)
         _cat.Crouch = _guarding ? GuardCrouch : 0f;
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));

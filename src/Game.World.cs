@@ -19,7 +19,7 @@ public sealed partial class Game
         var spawn = SpawnAt ?? _scene.Spawn;
         _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
         _player.Velocity = Vector3.Zero;
-        _catHeading = _player.Yaw;
+        _catHeading = _player.Yaw + TestTurn; // (ALONE_TURN: the character turned from the view, to see it from aside)
         _player.Flying = SpawnHeight > 0f && !afterDeath;
         if (_player.Flying) _player.Position += new Vector3(0, SpawnHeight, 0);
     }

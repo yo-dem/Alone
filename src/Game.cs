@@ -67,6 +67,7 @@ public sealed partial class Game : IDisposable
     // view behind again ("Per ora stiamo in prima", 31 October 2026). Ctrl + wheel still goes behind.
     private const bool EyesFirst = true;
     private static readonly bool TestBehind = Environment.GetEnvironmentVariable("ALONE_BEHIND") == "1"; // (test views: start behind the character)
+    private static readonly float TestTurn = float.TryParse(Environment.GetEnvironmentVariable("ALONE_TURN"), System.Globalization.CultureInfo.InvariantCulture, out float turn) ? turn : 0f;
     private static bool StartsAtEyes => EyesFirst && !TestBehind;
     private float _firstView = StartsAtEyes ? 1f : 0f; // 0 behind the character, 1 at its eyes
     private float _inRoom; // 0 out, 1 in a room: the camera close behind (UpdateCamera)

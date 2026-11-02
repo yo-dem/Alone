@@ -172,7 +172,7 @@ public sealed partial class Game
     // from behind the arm raised before the chest, Game.Update, and the torch leaning the way one looks.)
     // (Pushed out its foot stays under the screen's edge, or it would show that no hand holds it: "non si deve vedere la sua fine".)
     private static readonly Vector3 TorchReachInEyes = new(0.2f, -0.52f, -1.3f);
-    private const float TorchReachLean = 0.45f, TorchReachLift = -1.2f, TorchHoldLift = -0.45f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
+    private const float TorchReachLean = 0.45f, TorchReachLift = -1.2f, TorchHoldLift = -0.35f, TorchHoldBend = 1.0f, TorchHoldOut = -0.25f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
     private Vector3 _viewLook = -Vector3.UnitZ;
     private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f * (1f - _torchReach)) * Matrix4x4.CreateRotationX(-0.12f - TorchReachLean * _torchReach)
         * Matrix4x4.CreateTranslation(Vector3.Lerp(TorchHandInEyes, TorchReachInEyes, _torchReach) + HeldSway + ThingBlow); // (in the eye's frame)
