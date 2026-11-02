@@ -38,9 +38,13 @@ public sealed class DayCycle
     /// <param name="Sun">Direct sunlight, also tints the glow around the sun.</param>
     /// <param name="Haze">0..1: how thick the coloured haze is.</param>
     private readonly record struct Keyframe(
-        float Time, Vector3 Zenith, Vector3 Horizon, Vector3 SunHorizon, Vector3 Sun, Vector3 Ambient, float Haze);
+        float Time, Vector3 Zenith, Vector3 Horizon, Vector3 SunHorizon, Vector3 Sun, Vector3 Ambient, float Haze, float Moon = 1f);
 
-    private static readonly Keyframe Night = new(0, Rgb(8, 4, 30), Rgb(42, 18, 84), Rgb(70, 30, 110), Vector3.Zero, Rgb(52, 34, 104), 0.3f);
+    // (The night darker by some 12% since 2 November 2026, "rendi la notte un po' più buia, più oscura. C'è troppa luce", the ambient
+    // 52, 34, 104 until then; and darker still after midnight until the dawn, DeepNight: "scurisci un po' dopo la mezzanotte fino alle 5",
+    // its ambient some half the night's, its moonlight half, its sky a little deeper; the stars and the galaxy as they were.)
+    private static readonly Keyframe Night = new(0, Rgb(8, 4, 30), Rgb(42, 18, 84), Rgb(70, 30, 110), Vector3.Zero, Rgb(46, 30, 92), 0.3f);
+    private static readonly Keyframe DeepNight = new(0, Rgb(4, 2, 17), Rgb(26, 11, 54), Rgb(44, 19, 72), Vector3.Zero, Rgb(24, 16, 50), 0.3f, 0.5f);
     private static readonly Keyframe Dawn = new(0, Rgb(30, 14, 72), Rgb(120, 48, 140), Rgb(255, 90, 130), Rgb(235, 95, 125), Rgb(88, 54, 128), 0.6f);
     private static readonly Keyframe Twilight = new(0, Rgb(48, 30, 116), Rgb(196, 92, 172), Rgb(255, 160, 95), Rgb(255, 176, 128), Rgb(126, 88, 156), 0.75f);
     // Clear blue daylight between the saturated sunrise and sunset; keep the warm sun on the land.
@@ -52,7 +56,8 @@ public sealed class DayCycle
     private static readonly Keyframe[] Keyframes =
     [
         Night with { Time = 0f },
-        Night with { Time = 4f / 24f },
+        DeepNight with { Time = 1.5f / 24f },
+        DeepNight with { Time = 4f / 24f },
         Dawn with { Time = SunriseHour / 24f },
         Twilight with { Time = 6f / 24f },
         Day with { Time = 8f / 24f },
@@ -65,7 +70,7 @@ public sealed class DayCycle
         Night with { Time = 1f },
     ];
 
-    private static readonly Vector3 MoonLight = Rgb(80, 66, 150);
+    private static readonly Vector3 MoonLight = Rgb(72, 59, 135); // (80, 66, 150 until the night was darkened, 2 November 2026)
 
     public float TimeOfDay = 10f / 24f; // the game starts at ten in the morning (the user's wish, 14 October 2026; it used to start at the real local time)
 
@@ -114,7 +119,7 @@ public sealed class DayCycle
         var sunColor = Vector3.Lerp(a.Sun, b.Sun, t);
         bool sunUp = sun.Y >= 0;
         var lightDirection = sunUp ? sun : moon;
-        var lightColor = (sunUp ? sunColor : MoonLight) * SmoothStep(sunUp ? 0f : -0.02f, 0.1f, lightDirection.Y);
+        var lightColor = (sunUp ? sunColor : MoonLight * float.Lerp(a.Moon, b.Moon, t)) * SmoothStep(sunUp ? 0f : -0.02f, 0.1f, lightDirection.Y);
         // Clear diffuse daylight without the old high-sun amplification that washed out the ground.
         if (sunUp) lightColor *= 1.15f;
         else lightColor *= 1f - SmoothStep(-0.15f, 0f, sun.Y);

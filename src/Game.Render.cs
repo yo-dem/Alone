@@ -321,7 +321,7 @@ public sealed partial class Game
     // torches go out walking away. A light fades over the last LightFade of its reach, and, past MostLamps, the farthest taken fade out as the
     // first left out comes within RankFade of them, so none goes out at once. The rest of the 16 are the world's.)
     private const int MostLamps = 12;
-    private static readonly Vector3 TorchLight = new(2.7f, 1.35f, 0.55f);
+    private static readonly Vector3 TorchLight = new(1.75f, 0.88f, 0.36f); // (2.7, 1.35, 0.55 until 2 November 2026: "rendi meno forte la luce delle fiaccole")
     private const float TorchRadius = 10f;
     private readonly List<(float Away, PointLight Light)> _lampsNear = new();
     private const float LampLit = 60f, TorchLit = 250f, LightFade = 0.35f, RankFade = 4f;
