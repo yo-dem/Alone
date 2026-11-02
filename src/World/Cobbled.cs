@@ -87,33 +87,11 @@ public sealed class Cobbled
     }
     // Patches inside where the ground keeps its own colour (2 November 2026: "il sentiero è molto regolare, ci devono essere dei punti interni
     // dove il colore è normale, quasi fossero delle chiazze"): 1 worn, toward 0 in a patch, some PatchShare of the ground, half a metre to two.
-    // Then "più a macchia di leopardo" (the same day): round spots strewn as a leopard's, one in most cells of SpotCell, off its middle,
-    // SpotLeast to SpotLeast + SpotMore across in radius, their edges soft over SpotEdge; some a third of the band. (The ground's colours are
-    // baked at half a metre a texel, TrailMap: smaller spots would melt away.)
-    private const float SpotCell = 1.6f, SpotChance = 0.8f, SpotLeast = 0.45f, SpotMore = 0.3f, SpotEdge = 0.12f;
+    private const float PatchShare = 0.3f;
     private float Patches(float x, float z)
     {
-        int cx = (int)MathF.Floor(x / SpotCell), cz = (int)MathF.Floor(z / SpotCell);
-        float spot = 0f;
-        for (int j = cz - 1; j <= cz + 1; j++)
-        for (int i = cx - 1; i <= cx + 1; i++)
-        {
-            if (Spot(i, j, 0) > SpotChance) continue;
-            float mx = (i + 0.2f + 0.6f * Spot(i, j, 1)) * SpotCell, mz = (j + 0.2f + 0.6f * Spot(i, j, 2)) * SpotCell;
-            float r = SpotLeast + SpotMore * Spot(i, j, 3), d = MathF.Sqrt((x - mx) * (x - mx) + (z - mz) * (z - mz));
-            spot = MathF.Max(spot, 1f - Trail.Smooth(r - SpotEdge, r + SpotEdge, d));
-        }
-        return 1f - spot;
-    }
-    // A number in [0, 1) for a cell and a use, from the seed.
-    private float Spot(int i, int j, int k)
-    {
-        unchecked
-        {
-            uint h = (uint)(i * 73856093) ^ (uint)(j * 19349663) ^ (uint)(k * 83492791) ^ (uint)(_seed * 2654435761u);
-            h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
-            return (h & 0xFFFFFF) / 16777216f;
-        }
+        float n = 0.65f * Trail.Noise2(x * 0.75f, z * 0.75f, _seed + 21) + 0.35f * Trail.Noise2(x * 1.9f, z * 1.9f, _seed + 23);
+        return 1f - Trail.Smooth(1f - PatchShare - 0.08f, 1f - PatchShare + 0.08f, n);
     }
     /// <summary>How much of the yards' darker earth it has (2 November 2026, the pale path unseen among the yards and the hay: "va bene anche
     /// solo il colore più scuro"): whole on it, fading just past its edge.</summary>

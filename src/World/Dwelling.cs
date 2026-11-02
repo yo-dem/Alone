@@ -281,7 +281,7 @@ public sealed class Dwelling : Building
         }
         // The timber band, iron straps on it; under the eaves a plate front and back.
         if (two) Band(into, FloorTop, 0f, [0, 1, 2, 3], 0, true);
-        Band(into, top, two ? Up : 0f, [0, 2], 1, false);
+        Band(into, top, two ? Up : 0f, [0, 2], 1, false, dormer: two);
         if (!two) Band(into, top, 0f, [1, 3], 2, true);
 
         Props(into, FurnishRooms);
@@ -440,7 +440,7 @@ public sealed class Dwelling : Building
     }
 
     // The band of timber round a storey: boards end to end, each its own length, height and shade, iron straps down from it.
-    private void Band(List<Piece> into, float y, float front, ReadOnlySpan<int> sides, int seed, bool straps)
+    private void Band(List<Piece> into, float y, float front, ReadOnlySpan<int> sides, int seed, bool straps, bool dormer = false)
     {
         foreach (int side in sides)
         {
@@ -451,6 +451,9 @@ public sealed class Dwelling : Building
                 int j = side * 8 + (int)((x + 10f) * 3f) + 64 * seed;
                 float length = MathF.Min(2.2f + 1.6f * Hash(j, 1, 451), to + 0.16f - x), tall = 0.3f + 0.08f * Hash(j, 2, 452), deep = 0.13f + 0.04f * Hash(j, 3, 453);
                 if (to + 0.16f - x - length < 0.8f) length = to + 0.16f - x;
+                // (Not across the dormer's window, Dormer.)
+                if (dormer && side == 0 && x >= DormerX - DormerHalf - 0.01f && x < DormerX + DormerHalf) { x = DormerX + DormerHalf; continue; }
+                if (dormer && side == 0 && x < DormerX - DormerHalf && x + length > DormerX - DormerHalf) length = DormerX - DormerHalf - x;
                 band.Add(Lean(new(x + length / 2f, y + 0.02f - tall / 2f - 0.02f * Hash(j, 4, 454), front + 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
                     0.02f * (Hash(j, 5, 455) - 0.5f), Timber with { Tint = 0.8f + 0.3f * Hash(j, 6, 456) }, 0.01f * (Hash(j, 7, 457) - 0.5f)));
                 x += length;
@@ -472,22 +475,39 @@ public sealed class Dwelling : Building
         foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
         foreach (int way in (ReadOnlySpan<int>)[1, 3])
             into.Add(new Piece(PieceKind.Ridge, new(s * (W - thick / 2f), Eaves, zc), new(run, rise, thick), rise - 0.05f, 0f, way, RubbleFace, RubbleFace, true, Wander: 0f));
+        // (With a floor above, the front slope is open under the dormer's roof, Dormer: its overhang before the dormer's face, and its boards
+        // where the dormer's slopes stand over them, the opening narrowing up the slope to the valleys where the two roofs meet.)
+        bool dormer = Plan.Floors == 2;
+        float x0 = DormerX - DormerHalf, x1 = DormerX + DormerHalf, dFace = run / MathF.Cos(RoofPitch);
         foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
         {
             float tip = s * RoofPitch;
+            bool open = dormer && s < 0f;
             Vector3 Along(float d, float lift) => new(0f, ridge - d * MathF.Sin(RoofPitch) + lift * MathF.Cos(RoofPitch), zc + s * (d * MathF.Cos(RoofPitch) + lift * MathF.Sin(RoofPitch)));
-            into.Add(Tilt(Along(length / 2f, -0.02f) with { X = 0f }, new(reach - 0.05f, 0.04f, length / 2f), 0f, tip, Planks with { Tint = 0.55f }));
+            if (!open) into.Add(Tilt(Along(length / 2f, -0.02f) with { X = 0f }, new(reach - 0.05f, 0.04f, length / 2f), 0f, tip, Planks with { Tint = 0.55f }));
+            else
+            {
+                into.Add(Tilt(Along(dFace / 2f, -0.02f) with { X = 0f }, new(reach - 0.05f, 0.04f, dFace / 2f), 0f, tip, Planks with { Tint = 0.55f }));
+                float lower = length - dFace;
+                into.Add(Tilt(Along(dFace + lower / 2f, -0.02f) with { X = (-reach + 0.05f + x0) / 2f }, new((x0 + reach - 0.05f) / 2f, 0.04f, lower / 2f), 0f, tip, Planks with { Tint = 0.55f }));
+                into.Add(Tilt(Along(dFace + lower / 2f, -0.02f) with { X = (x1 + reach - 0.05f) / 2f }, new((reach - 0.05f - x1) / 2f, 0.04f, lower / 2f), 0f, tip, Planks with { Tint = 0.55f }));
+            }
             for (float x = -W + 0.15f; x < W; x += 0.85f)
-                into.Add(Tilt(Along(length - 0.45f, -0.12f) with { X = x }, new(0.06f, 0.08f, 0.45f), 0f, tip, Timber with { Tint = 0.65f }));
+                if (!open || x < x0 - 0.08f || x > x1 + 0.08f)
+                    into.Add(Tilt(Along(length - 0.45f, -0.12f) with { X = x }, new(0.06f, 0.08f, 0.45f), 0f, tip, Timber with { Tint = 0.65f }));
             int courses = (int)MathF.Ceiling(length / RoofCourse);
             for (int c = 0; c < courses; c++)
             {
                 float d = length - (c + 0.5f) * RoofCourse;
+                float open0 = open ? DormerX - DormerOpen(run - d * MathF.Cos(RoofPitch)) : 0f, open1 = 2f * DormerX - open0;
+                bool cut = open && open1 > open0 + 0.02f;
                 for (float x = -reach; x < reach - 0.05f;)
                 {
                     int key = c * 31 + (int)((x + 10f) * 10f) + (s > 0 ? 7000 : 0);
                     float w = MathF.Min(0.8f + 0.7f * Hash(key, 1, 561), reach - x);
                     if (reach - x - w < 0.4f) w = reach - x;
+                    if (cut && x >= open0 - 0.01f && x < open1) { x = open1; continue; } // (under the dormer's roof)
+                    if (cut && x < open0 && x + w > open0) w = open0 - x;
                     into.Add(Tilt(Along(d, 0.03f + 0.012f * (c % 2)) with { X = x + w / 2f }, new(w / 2f - 0.01f, 0.035f, 0.25f),
                         0.03f * (Hash(key, 3, 563) - 0.5f), tip + 0.04f * (Hash(key, 4, 564) - 0.5f), Grain with { Tint = 0.55f + 0.25f * Hash(key, 5, 565) }));
                     x += w;
@@ -498,6 +518,59 @@ public sealed class Dwelling : Building
                 into.Add(Tilt(Along(length / 2f, 0f) with { X = side * (reach + 0.02f) }, new(0.05f, 0.14f, length / 2f), 0f, tip, Timber with { Tint = 0.72f }));
         }
         into.Add(Lean(new(0f, ridge + 0.05f, zc), new(reach + 0.06f, 0.1f, 0.13f), 0.01f, Timber with { Tint = 0.7f }));
+        if (dormer) Dormer(into, off, thick);
+    }
+
+    // The dormer over the front window of the floor above (3 November 2026: the window's arch and its stones came up through the eaves, "la
+    // finestra sfonda il tetto. Sistema per esempio facendo in modo che dalle finestre si crei un altro tettuccio", the user's choice among a
+    // lower window and a taller floor): the front wall goes on up DormerCheek over the eaves, DormerHalf either side of the window, to a small
+    // stone gable; over it two slopes of boards at DormerPitch, their ridge running back into the main roof (DormerDeep, where the main roof
+    // reaches it); the main roof's boards stop under them, the opening narrowing to the valleys where the two roofs meet (DormerOpen), and
+    // two low stone cheeks close the sides between the main roof and the dormer's eaves. (At first a box cut out of the main roof as deep
+    // as the ridge, its sides stone up to the main slope: from above they showed as pale strips round it.)
+    private const float DormerX = 0.9f, DormerHalf = 0.95f, DormerCheek = 0.5f, DormerPitch = 0.65f, DormerOver = 0.22f;
+    private static float DormerGable => DormerHalf * MathF.Tan(DormerPitch);
+    private static float DormerDeep => (DormerCheek + DormerGable) / MathF.Tan(RoofPitch);
+    // How far either side of the dormer's middle its slopes stand over the main roof, `along` behind the front face.
+    private static float DormerOpen(float along) =>
+        along < 0f ? DormerHalf : Math.Clamp((DormerCheek + DormerGable - along * MathF.Tan(RoofPitch)) / MathF.Tan(DormerPitch), 0f, DormerHalf);
+    private void Dormer(List<Piece> into, float front, float thick)
+    {
+        float x0 = DormerX - DormerHalf, x1 = DormerX + DormerHalf, eave = Eaves + DormerCheek, gable = DormerGable, top = eave + gable, deep = DormerDeep;
+        var stone = RubbleFace;
+        // The face over the eaves, and its gable.
+        into.Add(Box(new(x0, Eaves - 0.04f, front), new(x1, eave, front + thick), stone, solid: false));
+        foreach (int way in (ReadOnlySpan<int>)[0, 2])
+            into.Add(new Piece(PieceKind.Ridge, new(DormerX, eave, front + thick / 2f), new(DormerHalf, gable, thick), gable - 0.04f, 0f, way, stone, stone, false, Wander: 0f));
+        // The cheeks: from the face back to where the main roof rises to the dormer's eaves (below the main roof they are out of sight).
+        float under = DormerCheek / MathF.Tan(RoofPitch);
+        foreach (float x in (ReadOnlySpan<float>)[x0 + 0.07f, x1 - 0.07f])
+            into.Add(new Piece(PieceKind.Ridge, new(x, Eaves - 0.04f, front), new(under + 0.04f, DormerCheek + 0.04f, 0.14f), 0f, 0f, 1, stone, stone, false, Wander: 0f));
+        // Its two slopes: boards over a layer of planks, from DormerOver before the face to a little past where its ridge meets the main roof.
+        float z0 = front - DormerOver, z1 = front + deep + 0.15f, slope = (DormerHalf + DormerOver) / MathF.Cos(DormerPitch);
+        foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
+        {
+            float lean = -side * DormerPitch;
+            Vector3 Down(float t, float lift) => new(DormerX + side * (t * MathF.Cos(DormerPitch) - lift * MathF.Sin(DormerPitch)), top - t * MathF.Sin(DormerPitch) + lift * MathF.Cos(DormerPitch), (z0 + z1) / 2f);
+            into.Add(Lean(Down(slope / 2f, -0.02f), new(slope / 2f, 0.035f, (z1 - z0) / 2f), lean, Planks with { Tint = 0.55f }));
+            int courses = (int)MathF.Ceiling(slope / RoofCourse);
+            for (int c = 0; c < courses; c++)
+            {
+                float t = slope - (c + 0.5f) * RoofCourse;
+                for (float z = z0; z < z1 - 0.05f;)
+                {
+                    int key = c * 37 + (int)((z + 10f) * 10f) + (side > 0 ? 9100 : 9000);
+                    float w = MathF.Min(0.6f + 0.5f * Hash(key, 1, 571), z1 - z);
+                    if (z1 - z - w < 0.3f) w = z1 - z;
+                    into.Add(Lean(Down(t, 0.03f + 0.012f * (c % 2)) with { Z = z + w / 2f }, new(0.25f, 0.035f, w / 2f - 0.01f),
+                        lean + 0.04f * (Hash(key, 4, 574) - 0.5f), Grain with { Tint = 0.55f + 0.25f * Hash(key, 5, 575) }, 0.03f * (Hash(key, 3, 573) - 0.5f)));
+                    z += w;
+                }
+            }
+            // (A board along the front edge of each slope.)
+            into.Add(Lean(Down(slope / 2f, 0f) with { Z = z0 - 0.02f }, new(slope / 2f, 0.12f, 0.05f), lean, Timber with { Tint = 0.72f }));
+        }
+        into.Add(Box(new(DormerX - 0.09f, top - 0.02f, z0), new(DormerX + 0.09f, top + 0.1f, front + deep - 0.12f), Timber with { Tint = 0.7f }, solid: false)); // (the ridge board stops where the ridge meets the main roof)
     }
 
     // The stair up the left face, stone built up from below the ground, to a landing before the door of the floor above.
