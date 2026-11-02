@@ -16,7 +16,6 @@ public sealed unsafe class StoneRenderer : IDisposable
     private static readonly string[] Models = ["Rock_3_A", "Rock_3_B", "Rock_3_C", "Rock_3_D", "Rock_3_E", "Rock_3_F", "Rock_3_G", "Rock_3_H", "Rock_3_I", "Rock_3_J"];
     private const string Folder = "assets/kaykit/forest";
     private static readonly Vector3 Tint = new(0.97f, 0.91f, 0.86f); // (the pack's grey, toward the warm grey of the footpath's stones)
-    private static readonly Vector3 JointGreen = new(0.11f, 0.15f, 0.07f);
     private const float Near = 140f, Far = 190f;
     private const int BuildsPerFrame = 4;
 
@@ -114,7 +113,7 @@ public sealed unsafe class StoneRenderer : IDisposable
             {
                 var p = Vector3.Transform(new Vector3(model[i], model[i + 1], model[i + 2]), place);
                 var n = Vector3.Normalize(Vector3.TransformNormal(new Vector3(model[i + 3], model[i + 4], model[i + 5]), normals));
-                var c = stone.Bed ? JointGreen * stone.Shade : new Vector3(model[i + 6], model[i + 7], model[i + 8]) * tint;
+                var c = new Vector3(model[i + 6], model[i + 7], model[i + 8]) * tint;
                 vertices.AddRange([p.X, p.Y, p.Z, n.X, n.Y, n.Z, c.X, c.Y, c.Z, model[i + 9]]);
             }
         }

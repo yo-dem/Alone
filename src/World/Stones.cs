@@ -16,8 +16,7 @@ public sealed class Stones
     private const float BigChance = 0.12f;       // (of a cluster's first stone being a big one)
 
     /// <summary>A stone: which model, where (its middle, about on the ground: half of it is sunk), turned, tilted, how big each way (metres across), how light its colour.</summary>
-    /// <param name="Bed">The green of a flag's bed, not a stone.</param>
-    public readonly record struct Stone(int Variant, Vector3 At, float Yaw, float Tilt, Vector3 Scale, float Shade, bool Bed = false);
+    public readonly record struct Stone(int Variant, Vector3 At, float Yaw, float Tilt, Vector3 Scale, float Shade);
     /// <summary>The squared flags among the models, after the round rocks (each with its own corners gone: StoneRenderer).</summary>
     public const int FlagVariants = 4;
 
@@ -104,7 +103,7 @@ public sealed class Stones
         }
         if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
         if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
-        // (The lane's flags, low in the ground, on their beds.)
+        // (The lane's flags, low in the ground.)
         if (Walk is { } walk) stones.AddRange(Laid(walk, x, z));
         if (NearbyWalk?.Invoke((x + 0.5f) * CellSize, (z + 0.5f) * CellSize) is { } lane) stones.AddRange(Laid(lane, x, z));
         if (Excluded is { } excluded) stones.RemoveAll(s => excluded(s.At.X, s.At.Z));
@@ -118,9 +117,7 @@ public sealed class Stones
             float y = _terrain.Height(l.At.X, l.At.Y);
             if (y < TerrainField.WaterLevel + 0.25f) continue;
             int flag = _variants + (int)(l.R1 * FlagVariants) % FlagVariants;
-            yield return l.Flag
-                ? new Stone(flag, new Vector3(l.At.X, y + 0.015f + 0.02f * l.R3, l.At.Y), l.Yaw, 0.04f * (l.R2 - 0.5f), new Vector3(l.Width, 0.1f, l.Length), 0.68f + 0.34f * l.R3)
-                : new Stone(flag, new Vector3(l.At.X, y + 0.006f + 0.012f * l.R3, l.At.Y), l.Yaw, 0f, new Vector3(l.Width, 0.05f, l.Length), 0.8f + 0.4f * l.R2, Bed: true);
+            yield return new Stone(flag, new Vector3(l.At.X, y + 0.015f + 0.02f * l.R3, l.At.Y), l.Yaw, 0.04f * (l.R2 - 0.5f), new Vector3(l.Width, 0.1f, l.Length), 0.68f + 0.34f * l.R3);
         }
     }
 

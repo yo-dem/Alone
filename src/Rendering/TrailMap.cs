@@ -22,7 +22,7 @@ public sealed unsafe class TrailMap : IDisposable
         _gl = gl; _paths = paths;
         _texture = gl.GenTexture();
         Bind();
-        gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.RG8, Resolution, Resolution, 0, PixelFormat.RG, PixelType.UnsignedByte, (void*)0);
+        gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, Resolution, Resolution, 0, PixelFormat.Rgba, PixelType.UnsignedByte, (void*)0);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
@@ -35,7 +35,7 @@ public sealed unsafe class TrailMap : IDisposable
         {
             var result = done.GetAwaiter().GetResult(); _task = null;
             Bind(); _gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
-            fixed (byte* p = result.Data) _gl.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, Resolution, Resolution, PixelFormat.RG, PixelType.UnsignedByte, p);
+            fixed (byte* p = result.Data) _gl.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, Resolution, Resolution, PixelFormat.Rgba, PixelType.UnsignedByte, p);
             _gl.PixelStore(PixelStoreParameter.UnpackAlignment, 4);
             Origin = result.Origin;
         }
@@ -48,16 +48,18 @@ public sealed unsafe class TrailMap : IDisposable
 
     private static byte[] Fill(Footpaths paths, Vector2 origin, int width, int height)
     {
-        // (Red the wear, green the darker inner yards round the buildings.)
-        var data = new byte[width * height * 2];
+        // (Red the wear, green the darker inner yards round the buildings, blue the lanes' green halo.)
+        var data = new byte[width * height * 4];
         const float step = Extent / Resolution;
         static byte Byte(float v) => (byte)Math.Clamp((int)MathF.Round(255f * v), 0, 255);
         for (int z = 0; z < height; z++)
         for (int x = 0; x < width; x++)
         {
             float wx = origin.X + (x + 0.5f) * step, wz = origin.Y + (z + 0.5f) * step;
-            data[(z * width + x) * 2] = Byte(paths.Wear(wx, wz));
-            data[(z * width + x) * 2 + 1] = Byte(paths.Dark(wx, wz));
+            int i = (z * width + x) * 4;
+            data[i] = Byte(paths.Wear(wx, wz));
+            data[i + 1] = Byte(paths.Dark(wx, wz));
+            data[i + 2] = Byte(paths.Green(wx, wz));
         }
         return data;
     }

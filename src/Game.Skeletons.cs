@@ -229,7 +229,7 @@ public sealed partial class Game
     private void UpdateTorches(float dt)
     {
         _heldFlames.Update(dt);
-        if (HeldTorch) _heldFlames.Wrap(Vector3.Zero, 0.08f, 0.05f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
+        if (HeldTorch) _heldFlames.Wrap(Vector3.Zero, 0.08f, 0.035f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
         else _heldFlames.Clear();
         if (TestTorch && _carried.HeldItem != Item.Torch)
         {

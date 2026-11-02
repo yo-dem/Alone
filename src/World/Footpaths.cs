@@ -38,6 +38,8 @@ public sealed class Footpaths
     public float Verge(float x, float z) => _verge(x, z);
     /// <summary>How much of a building's darker inner yard is at (x, z) (<see cref="Building.YardDark"/>).</summary>
     public float Dark(float x, float z) => Yards(x, z, static (b, x, z) => b.YardDark(x, z), 0f, MathF.Max);
+    /// <summary>How much of a lane's green halo is at (x, z) (<see cref="Cobbled.Green"/>).</summary>
+    public float Green(float x, float z) => MathF.Max(Walk?.Green(x, z) ?? 0f, NearbyWalk?.Invoke(x, z)?.Green(x, z) ?? 0f);
     /// <summary>How tall a tuft grows at a building's walls (<see cref="Building.WallTuft"/>) or on a lane (<see cref="Cobbled.Tuft"/>) at (x, z); 0 none.</summary>
     public float WallTuft(float x, float z) =>
         MathF.Max(Yards(x, z, static (b, x, z) => b.WallTuft(x, z), 0f, MathF.Max), MathF.Max(Walk?.Tuft(x, z) ?? 0f, NearbyWalk?.Invoke(x, z)?.Tuft(x, z) ?? 0f));

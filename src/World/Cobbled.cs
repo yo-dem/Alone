@@ -8,9 +8,11 @@ namespace Alone.World;
 // the tower's door, and a short straight way from each house's door to it. Barely there ("appena accennato, invece che con un acciottolato
 /// poni delle pietre quadrate e in mezzo metti del verde muschio. Le pietre non devono essere complete e perfette, in molti punti possono
 /// mancare"; then, the moss rejected, "qualche ciuffo di erba e una sorta di fuga verde tra le pietre, che devono essere di dimensioni più
-/// varie"): a band hardly worn, the meadow low beside it (read with the paths and the yards by <see cref="Footpaths"/>), and on it flags of
-/// many sizes in courses, chipped, askew, many missing, a green bed showing in their joints, laid by <see cref="Stones"/>, and tufts of the
-/// meadow's own grass where a flag is missing and in some joints (<see cref="Tuft"/>). Pure; from its ends and the seed.
+/// varie"; then, the green beds under the flags "davvero brutto", "un alone un po' come quello che c'è attorno alle costruzioni, basato su
+/// una texture verdastra"): a band hardly worn, the meadow low beside it (read with the paths and the yards by <see cref="Footpaths"/>),
+/// a greenish halo painted on the ground along it (<see cref="Green"/>, showing in the joints and the gaps), and on it flags of many sizes
+/// in courses, chipped, askew, many missing, laid by <see cref="Stones"/>, and tufts of the meadow's own grass where a flag is missing and
+/// in some joints (<see cref="Tuft"/>). Pure; from its ends and the seed.
 /// </summary>
 public sealed class Cobbled
 {
@@ -18,7 +20,8 @@ public sealed class Cobbled
     public const float LaneHalf = 0.85f, SpurHalf = 0.5f;
     private const float WidthWander = 0.12f, Fray = 0.3f, Lane = 0.5f, Wander = 0.45f, FadeOut = 5f;
     private const float CourseLeast = 0.42f, CourseMore = 0.5f, WidthLeast = 0.34f, WidthMore = 0.66f; // (a course's length and the width of a place in it)
-    private const float JointGap = 0.09f, BedOver = 0f, FlagsKept = 0.62f, HardlyWorn = 0.3f; // (the joint, how far the green bed passes its place, how many flags stay)
+    private const float JointGap = 0.09f, FlagsKept = 0.62f, HardlyWorn = 0.3f; // (the joint, how many flags stay)
+    private const float GreenOut = 0.9f, GreenWander = 0.6f; // (how far the green halo reaches past the edge, more or less by its own lobes)
     private const float GapTuft = 0.75f, JointTuft = 0.14f; // (how often one grows where a flag is missing, and at a flag's corner)
 
     /// <summary>One way: from, to, its half width, whether it thins out at its end.</summary>
@@ -27,13 +30,13 @@ public sealed class Cobbled
     private readonly Strand[] _strands;
     private readonly int _seed;
     private readonly Vector2 _min, _max;
-    /// <summary>What is laid: a flag (<paramref name="Flag"/>, turned by <paramref name="Yaw"/>, its length along the way) or the green bed under one.</summary>
-    public readonly record struct Laid(Vector2 At, float Width, float Length, float Yaw, bool Flag, float R1, float R2, float R3);
+    /// <summary>A flag laid, turned by <paramref name="Yaw"/>, its length along the way.</summary>
+    public readonly record struct Laid(Vector2 At, float Width, float Length, float Yaw, float R1, float R2, float R3);
     private readonly List<Laid> _laid = new();
     private readonly Dictionary<(int X, int Z), List<(Vector2 At, float Radius, float Tall)>> _tufts = new(); // (by the metre)
     private int _places;
     /// <summary>How many flags it has.</summary>
-    public int Flags => _laid.Count(l => l.Flag);
+    public int Flags => _laid.Count;
     /// <summary>How many flags it could have: the rest are missing.</summary>
     public int Places => _places;
     /// <summary>The line along the lane, the first of the ways.</summary>
@@ -104,8 +107,7 @@ public sealed class Cobbled
                     continue;
                 }
                 float turn = 0.14f * (R(key, 4) - 0.5f);
-                _laid.Add(new(at, width + BedOver, course + BedOver, yaw + turn * 0.5f, false, R(key, 13), R(key, 14), R(key, 15)));
-                _laid.Add(new(at, (width - JointGap) * (0.92f + 0.08f * R(key, 16)), (course - JointGap) * (0.88f + 0.12f * R(key, 17)), yaw + turn, true, R(key, 5), R(key, 6), R(key, 7)));
+                _laid.Add(new(at, (width - JointGap) * (0.92f + 0.08f * R(key, 16)), (course - JointGap) * (0.88f + 0.12f * R(key, 17)), yaw + turn, R(key, 5), R(key, 6), R(key, 7)));
                 if (R(key, 18) < JointTuft)
                     AddTuft(at + across * (width * (R(key, 19) < 0.5f ? -0.5f : 0.5f)) + way * (course * (R(key, 20) < 0.5f ? -0.5f : 0.5f)), 0.07f + 0.06f * R(key, 21), 0.45f + 0.35f * R(key, 22));
             }
@@ -164,6 +166,14 @@ public sealed class Cobbled
     {
         float past = Past(x, z);
         return HardlyWorn * (1f - Trail.Smooth(-0.1f, 0.7f, past));
+    }
+    /// <summary>How green the ground is: whole on the band, in patches, fading out past its edge by lobes of its own.</summary>
+    public float Green(float x, float z)
+    {
+        float past = Past(x, z);
+        if (past > GreenOut + GreenWander) return 0f;
+        float reach = GreenOut + GreenWander * (Trail.Noise2(x * 0.35f, z * 0.35f, _seed + 13) * 2f - 1f);
+        return (1f - Trail.Smooth(-0.3f, reach, past)) * (0.7f + 0.3f * Trail.Noise2(x * 1.3f, z * 1.3f, _seed + 15));
     }
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
     public float Verge(float x, float z) => float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z)));

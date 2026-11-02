@@ -166,7 +166,7 @@ public sealed partial class Game
     // The torch in the hand burns as soon as it is out (not in the water) and lights what is about. Its fire is the walls' torches' (Flames: "molto
     // meglio quella che usi sulle vere torce"; a mesh of its own until then), but kept about its top as it moves (UpdateTorches, DrawSlash).
     private bool HeldTorch => _shown.Thing == Item.Torch && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null && !_player.Swimming;
-    private static readonly Vector3 TorchHandInEyes = new(0.5f, -0.6f, -1f);
+    private static readonly Vector3 TorchHandInEyes = new(0.5f, -0.45f, -1f);
     private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f) * Matrix4x4.CreateRotationX(-0.12f) * Matrix4x4.CreateTranslation(TorchHandInEyes + HeldSway + ThingBlow); // (in the eye's frame)
     private Matrix4x4 TorchInHand => Matrix4x4.CreateRotationZ(0.2f) * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
     // What is held is drawn with a narrower view than the world's (DrawCharacter): how much bigger a thing in the world must be, through the eyes, to look as it.
@@ -174,7 +174,7 @@ public sealed partial class Game
     // Where the fire shows, in the world: over the head on the screen, through the eyes.
     private Vector3 TorchFireAt()
     {
-        var top = new Vector3(0f, TorchModel.Top - 0.12f, 0f);
+        var top = new Vector3(0f, TorchModel.Top - 0.04f, 0f);
         if (!ThroughEyes) return Vector3.Transform(top, TorchInHand);
         var seen = Vector3.Transform(top, TorchInEyes);
         return Vector3.Transform(seen * new Vector3(TorchFireSize, TorchFireSize, 1f), _viewWorld);
