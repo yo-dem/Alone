@@ -284,7 +284,7 @@ public static class TerrainShaders
         // slightly wrapped so it spills softly over the shapes it touches.
         vec3 pointLighting(vec3 pos, vec3 n)
         {
-            vec3 sum = vec3(0.0);
+            vec3 sum = vec3(0.0), brightest = vec3(0.0);
             for (int i = 0; i < uPointCount; i++)
             {
                 vec3 toLight = uPointPos[i] - pos;
@@ -294,15 +294,22 @@ public static class TerrainShaders
                 float edge = 1.0 - d2 / r2;
                 float falloff = edge * edge / (1.0 + d * d * 0.15);
                 float facing = max(dot(n, toLight / max(d, 1e-3)) * 0.8 + 0.2, 0.0);
-                sum += uPointColor[i] * falloff * facing;
+                vec3 one = uPointColor[i] * falloff * facing;
+                sum += one;
+                if (dot(one, vec3(0.3, 0.59, 0.11)) > dot(brightest, vec3(0.3, 0.59, 0.11))) brightest = one;
             }
+            // Lights near one another do not simply add up (2 November 2026, the lantern and a torch in the hands, or the lantern
+            // by a skeleton's fire: "la luce si moltiplica troppo, rendendo accecante la scena"): the brightest whole, the others
+            // a share, PointOverlap, of theirs.
+            const float PointOverlap = 0.3;
+            sum = brightest + (sum - brightest) * PointOverlap;
             return sum * mix(pointLightScale(), 1.0, sheltered(pos));
         }
 
         // Glowing halos in the air around the lights: how close the view ray passes to each one.
         vec3 lightHalos(vec3 ro, vec3 rd, float dist)
         {
-            vec3 sum = vec3(0.0);
+            vec3 sum = vec3(0.0), brightest = vec3(0.0);
             for (int i = 0; i < uPointCount; i++)
             {
                 vec3 toLight = uPointPos[i] - ro;
@@ -314,9 +321,11 @@ public static class TerrainShaders
                 if (miss2 >= 64.0 || !inLightBox(i, ro)) continue;
                 float glow = 0.05 / (1.0 + miss2 * 1.2) + 0.06 / (1.0 + miss2 * 30.0) - 0.00067;
                 float fade = 1.0 / (1.0 + length(toLight) * 0.04);
-                sum += uPointColor[i] * glow * fade;
+                vec3 one = uPointColor[i] * glow * fade;
+                sum += one;
+                if (dot(one, vec3(0.3, 0.59, 0.11)) > dot(brightest, vec3(0.3, 0.59, 0.11))) brightest = one;
             }
-            return sum * mix(0.25, 1.0, uNight);
+            return (brightest + (sum - brightest) * 0.3) * mix(0.25, 1.0, uNight); // (as pointLighting's PointOverlap)
         }
 
         // Shade of the clouds drifting between the surface and the sun (or the moon).

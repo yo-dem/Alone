@@ -170,8 +170,9 @@ public sealed partial class Game
     private static readonly Vector3 TorchHandInEyes = new(0.5f, -0.45f, -1f);
     // (Pushed out toward a torch to light it, ReachWithTorch: through the eyes forward toward the middle of the view, its top leaning ahead;
     // from behind the arm raised before the chest, Game.Update, and the torch leaning the way one looks.)
-    private static readonly Vector3 TorchReachInEyes = new(0.2f, -0.28f, -1.3f);
-    private const float TorchReachLean = 0.7f, TorchReachLift = -1.2f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
+    // (Pushed out its foot stays under the screen's edge, or it would show that no hand holds it: "non si deve vedere la sua fine".)
+    private static readonly Vector3 TorchReachInEyes = new(0.2f, -0.52f, -1.3f);
+    private const float TorchReachLean = 0.45f, TorchReachLift = -1.2f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
     private Vector3 _viewLook = -Vector3.UnitZ;
     private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f * (1f - _torchReach)) * Matrix4x4.CreateRotationX(-0.12f - TorchReachLean * _torchReach)
         * Matrix4x4.CreateTranslation(Vector3.Lerp(TorchHandInEyes, TorchReachInEyes, _torchReach) + HeldSway + ThingBlow); // (in the eye's frame)
@@ -181,11 +182,15 @@ public sealed partial class Game
         {
             var ahead = new Vector3(_viewLook.X, 0f, _viewLook.Z);
             var lean = ahead.LengthSquared() > 1e-6f ? Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, ahead)), TorchReachLean * _torchReach) : Matrix4x4.Identity;
-            return Matrix4x4.CreateRotationZ(0.2f * (1f - _torchReach)) * lean * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
+            return Matrix4x4.CreateTranslation(0f, TorchGripUp, 0f) * Matrix4x4.CreateScale(TorchBehindSize) * Matrix4x4.CreateRotationZ(0.2f * (1f - _torchReach)) * lean
+                * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
         }
     }
     // What is held is drawn with a narrower view than the world's (DrawCharacter): how much bigger a thing in the world must be, through the eyes, to look as it.
-    private float TorchFireSize => ThroughEyes ? MathF.Tan(ViewAngle / 2f) / MathF.Tan(FieldOfView / 2f) : 1f;
+    private float TorchFireSize => ThroughEyes ? MathF.Tan(ViewAngle / 2f) / MathF.Tan(FieldOfView / 2f) : TorchBehindSize;
+    // (From behind smaller, and held near its foot rather than its middle: "in terza persona la torcia è troppo grande e agganciata alla mano da
+    // troppo in basso", 2 November 2026; the model's units, before the size.)
+    private const float TorchBehindSize = 0.55f, TorchGripUp = 0.24f;
     // Where the fire shows, in the world: over the head on the screen, through the eyes.
     private Vector3 TorchFireAt()
     {
