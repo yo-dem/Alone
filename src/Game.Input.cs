@@ -154,15 +154,14 @@ public sealed partial class Game
             _swordSwing.Reset(held: true);
             return;
         }
-        // (The torch in the hand: the left button lights the torch looked at, the right one puts it out.)
-        if (button is MouseButton.Left or MouseButton.Right && HeldTorch && _shown == Chosen && !Dying && !_vitals.Dead)
+        // (The right button puts out the torch looked at, whatever is in the hand; the torch in the hand lights them pushed out: ReachWithTorch.)
+        if (button == MouseButton.Right && !Dying && !_vitals.Dead)
         {
             var hands = HandsNow(playing: true);
             foreach (var b in _scene.Buildings)
-                if (b.SetTorch(_player.Position, hands.Eye, hands.Look, button == MouseButton.Left) is { } torch)
+                if (b.SetTorch(_player.Position, hands.Eye, hands.Look, false) is not null)
                 {
                     _dirty = true;
-                    if (torch.Lit) _sparks.Burst(torch.Head, hands.Eye - torch.Head, 18, 0.3f);
                     return;
                 }
         }

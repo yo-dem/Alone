@@ -275,7 +275,7 @@ public sealed partial class Game
         _cat.RightOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the bow in the right hand held off the legs)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
-        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld ? AppleLift : 0f;
+        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld ? AppleLift : HeldTorch ? TorchReachLift * _torchReach : 0f;
         _pickaxeTilt = float.Lerp(_pickaxeTilt, _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestTilt : 0f, 1f - MathF.Exp(-12f * dt));
         bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block, or at a skeleton in reach, as what else is held that

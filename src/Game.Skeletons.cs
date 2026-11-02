@@ -223,11 +223,30 @@ public sealed partial class Game
             $"Scheletri: {count} arrivano sul sentiero a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
 
-    // The torches lit near by burn (the action key lights them and puts them out: Act).
-    private const float TorchFlames = 90f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
+    // The torches lit burn. With the torch in the hand the left button held pushes it forward, toward the torch looked at (2 November 2026:
+    // "la mia mano deve spingere la torcia verso l'innesco, una animazione semplice, che resta in posa finché tengo il pulsante premuto"),
+    // and once it is out (TorchReachLights) lights that torch; the right button puts one out, whatever is in the hand (OnMouseDown).
+    private const float TorchFlames = 250f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
+    private const float TorchReachRate = 9f, TorchReachLights = 0.85f;
+    private float _torchReach; // (0 at rest, 1 pushed out)
+    private void ReachWithTorch(float dt)
+    {
+        bool pushing = HeldTorch && _shown == Chosen && !Dying && _mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left));
+        _torchReach = float.Lerp(_torchReach, pushing ? 1f : 0f, 1f - MathF.Exp(-TorchReachRate * dt));
+        if (!pushing || _torchReach < TorchReachLights) return;
+        var hands = HandsNow(playing: true);
+        foreach (var b in _scene.Buildings)
+            if (b.SetTorch(_player.Position, hands.Eye, hands.Look, true) is { } torch)
+            {
+                _dirty = true;
+                _sparks.Burst(torch.Head, hands.Eye - torch.Head, 18, 0.3f);
+                return;
+            }
+    }
     private static readonly bool TestTorches = Environment.GetEnvironmentVariable("ALONE_TORCHES") == "lit", TestTorch = Environment.GetEnvironmentVariable("ALONE_HAND_TORCH") == "1"; // (test views: all lit; the fire steel in the hand)
     private void UpdateTorches(float dt)
     {
+        ReachWithTorch(dt);
         _heldFlames.Update(dt);
         if (HeldTorch) _heldFlames.Wrap(Vector3.Zero, 0.08f, 0.05f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
         else _heldFlames.Clear();

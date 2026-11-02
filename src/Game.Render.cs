@@ -27,6 +27,7 @@ public sealed partial class Game
 
         var eye = ViewEye();
         var look = ViewLook(eye);
+        _viewLook = look;
         var view = Matrix4x4.CreateLookAt(eye, eye + look, Vector3.UnitY);
         Matrix4x4.Invert(view, out _viewWorld);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(ViewAngle, (float)size.X / size.Y, NearPlane, FarPlane);
@@ -76,7 +77,7 @@ public sealed partial class Game
         f.Light = LanternLit();
         SkeletonLights(f.Lights);
         UpdateBlade(CatFeet, (float)deltaTime * (Paused ? 0f : 1f), f.Lights);
-        LampLights(f.Lights);
+        LampLights(f.Lights, eye, look, (float)size.X / size.Y);
         _arrowStreaksNow = ArrowStreaks();
         f.Wake = _inWater ? (new Vector2(_player.Position.X, _player.Position.Z), new Vector2(_player.Velocity.X, _player.Velocity.Z)) : null;
         f.ShadowCasters = DrawCharacterShadow;
@@ -167,8 +168,22 @@ public sealed partial class Game
     // meglio quella che usi sulle vere torce"; a mesh of its own until then), but kept about its top as it moves (UpdateTorches, DrawSlash).
     private bool HeldTorch => _shown.Thing == Item.Torch && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null && !_player.Swimming;
     private static readonly Vector3 TorchHandInEyes = new(0.5f, -0.45f, -1f);
-    private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f) * Matrix4x4.CreateRotationX(-0.12f) * Matrix4x4.CreateTranslation(TorchHandInEyes + HeldSway + ThingBlow); // (in the eye's frame)
-    private Matrix4x4 TorchInHand => Matrix4x4.CreateRotationZ(0.2f) * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
+    // (Pushed out toward a torch to light it, ReachWithTorch: through the eyes forward toward the middle of the view, its top leaning ahead;
+    // from behind the arm raised before the chest, Game.Update, and the torch leaning the way one looks.)
+    private static readonly Vector3 TorchReachInEyes = new(0.2f, -0.28f, -1.3f);
+    private const float TorchReachLean = 0.7f, TorchReachLift = -1.2f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
+    private Vector3 _viewLook = -Vector3.UnitZ;
+    private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f * (1f - _torchReach)) * Matrix4x4.CreateRotationX(-0.12f - TorchReachLean * _torchReach)
+        * Matrix4x4.CreateTranslation(Vector3.Lerp(TorchHandInEyes, TorchReachInEyes, _torchReach) + HeldSway + ThingBlow); // (in the eye's frame)
+    private Matrix4x4 TorchInHand
+    {
+        get
+        {
+            var ahead = new Vector3(_viewLook.X, 0f, _viewLook.Z);
+            var lean = ahead.LengthSquared() > 1e-6f ? Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, ahead)), TorchReachLean * _torchReach) : Matrix4x4.Identity;
+            return Matrix4x4.CreateRotationZ(0.2f * (1f - _torchReach)) * lean * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
+        }
+    }
     // What is held is drawn with a narrower view than the world's (DrawCharacter): how much bigger a thing in the world must be, through the eyes, to look as it.
     private float TorchFireSize => ThroughEyes ? MathF.Tan(ViewAngle / 2f) / MathF.Tan(FieldOfView / 2f) : 1f;
     // Where the fire shows, in the world: over the head on the screen, through the eyes.
@@ -277,7 +292,7 @@ public sealed partial class Game
 
     // The buildings' lamps (Building.Lamp): the lantern carried, as big, standing on its foot; lit, its glass shines
     // and it lights the room as the lantern in the hand does.
-    private const float LampDrawn = 40f; // (metres: past this it is neither drawn nor lit)
+    private const float LampDrawn = 60f; // (metres: past this it is neither drawn nor lit, LampLit)
     private Matrix4x4 LampPlaced(Vector3 foot) => Matrix4x4.CreateScale(_cat.UnitScale * LanternSize) * Matrix4x4.CreateTranslation(foot);
 
     private void DrawLamps(Shader shader)
@@ -288,38 +303,51 @@ public sealed partial class Game
                     (b.LampLit(i) ? _lantern : _lanternDark).Draw(shader, LampPlaced(b.Lamps[i]));
     }
 
-    // (The lights cast no shadows: each lamp's stays in its room, Building.LampRoom. The nearest few light; the rest of the 16 are the world's.)
-    private const int MostLamps = 10;
+    // (The lights cast no shadows: each lamp's stays in its room, Building.LampRoom. The few that light are those the view can see, nearest the
+    // eye first: until 2 November 2026 the nearest to the player, even behind, cut off past 40 then 90 m, and the user saw the light round the
+    // torches go out walking away. A light fades over the last LightFade of its reach, and, past MostLamps, the farthest taken fade out as the
+    // first left out comes within RankFade of them, so none goes out at once. The rest of the 16 are the world's.)
+    private const int MostLamps = 12;
     private static readonly Vector3 TorchLight = new(2.7f, 1.35f, 0.55f);
     private const float TorchRadius = 10f;
     private readonly List<(float Away, PointLight Light)> _lampsNear = new();
-    // (A light fades over the last LightFade of its reach instead of going out at once: "dopo un po' vedo nettamente disattivarsi
-    // l'illuminazione dinamica", 2 November 2026. The torches outside light from TorchLit; their flames show as far, Game.TorchFlames.)
-    private const float TorchLit = 90f, LightFade = 0.35f, RankFade = 4f;
+    private const float LampLit = 60f, TorchLit = 250f, LightFade = 0.35f, RankFade = 4f;
     private static float Faded(float away, float reach) => Math.Clamp((reach - away) / (reach * LightFade), 0f, 1f);
-    private void LampLights(List<PointLight> into)
+    private void LampLights(List<PointLight> into, Vector3 eye, Vector3 look, float aspect)
     {
+        // (Whether a light's sphere comes into the view: within the cone round the view's diagonal, widened by the sphere.)
+        float halfView = MathF.Atan(MathF.Tan(ViewAngle / 2f) * MathF.Sqrt(1f + aspect * aspect));
+        bool Seen(Vector3 at, float radius)
+        {
+            var to = at - eye;
+            float d = to.Length();
+            if (d <= radius) return true;
+            float angle = MathF.Acos(Math.Clamp(Vector3.Dot(to / d, look), -1f, 1f));
+            return angle < halfView + MathF.Asin(Math.Min(radius / d, 1f));
+        }
         _lampsNear.Clear();
         foreach (var b in _scene.Buildings)
             for (int i = 0; i < b.Lamps.Count; i++)
             {
-                var foot = b.Lamps[i];
-                float away = Vector3.Distance(foot, _player.Position);
-                if (!b.LampLit(i) || away >= LampDrawn) continue;
+                if (!b.LampLit(i)) continue;
+                var at = Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(b.Lamps[i]));
+                float away = Vector3.Distance(at, eye);
+                if (away >= LampLit || !Seen(at, LanternRadius)) continue;
                 var (min, max) = b.LampRoom(i);
-                _lampsNear.Add((away, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight * Faded(away, LampDrawn), LanternRadius, min, max)));
+                _lampsNear.Add((away, new PointLight(at, LanternLight * Faded(away, LampLit), LanternRadius, min, max)));
             }
-        // (The torches' stays out of their building's rooms: the box inside out. Out of doors, they light from farther.)
+        // (The torches' stays out of their building's rooms: the box inside out. Out of doors, they light from far.)
         foreach (var b in _scene.Buildings)
             foreach (var t in b.Torches)
             {
-                float away = Vector3.Distance(t.Head, _player.Position);
-                if (!t.Lit || away >= TorchLit) continue;
+                if (!t.Lit) continue;
+                var at = t.Head + new Vector3(0f, 0.2f, 0f);
+                float away = Vector3.Distance(at, eye);
+                if (away >= TorchLit || !Seen(at, TorchRadius)) continue;
                 float flicker = 0.9f + 0.1f * MathF.Sin((float)_time * 11f + t.Head.X) * MathF.Sin((float)_time * 7.3f + t.Head.Z);
-                _lampsNear.Add((away, new PointLight(t.Head + new Vector3(0f, 0.2f, 0f), TorchLight * flicker * Faded(away, TorchLit), TorchRadius, b.RoomBox.Max, b.RoomBox.Min)));
+                _lampsNear.Add((away, new PointLight(at, TorchLight * flicker * Faded(away, TorchLit), TorchRadius, b.RoomBox.Max, b.RoomBox.Min)));
             }
         _lampsNear.Sort((a, b) => a.Away.CompareTo(b.Away));
-        // (More than the shader takes: the farthest taken fade out as the first left out comes as near, so none goes out at once.)
         float cut = _lampsNear.Count > MostLamps ? _lampsNear[MostLamps].Away : float.MaxValue;
         for (int i = Math.Min(_lampsNear.Count, MostLamps) - 1; i >= 0; i--)
         {

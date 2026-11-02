@@ -81,12 +81,21 @@ public sealed class Cobbled
     public float Wear(float x, float z)
     {
         float past = Past(x, z);
+        if (past > 2f) return 0f;
         float fade = FadeWidth * (0.7f + 0.6f * Trail.Noise2(x * 0.15f, z * 0.15f, _seed + 17));
-        return MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, past), FadeStart * (1f - Trail.Smooth(0.15f, 0.15f + fade, past)));
+        return MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, past), FadeStart * (1f - Trail.Smooth(0.15f, 0.15f + fade, past))) * Patches(x, z);
+    }
+    // Patches inside where the ground keeps its own colour (2 November 2026: "il sentiero è molto regolare, ci devono essere dei punti interni
+    // dove il colore è normale, quasi fossero delle chiazze"): 1 worn, toward 0 in a patch, some PatchShare of the ground, half a metre to two.
+    private const float PatchShare = 0.3f;
+    private float Patches(float x, float z)
+    {
+        float n = 0.65f * Trail.Noise2(x * 0.75f, z * 0.75f, _seed + 21) + 0.35f * Trail.Noise2(x * 1.9f, z * 1.9f, _seed + 23);
+        return 1f - Trail.Smooth(1f - PatchShare - 0.08f, 1f - PatchShare + 0.08f, n);
     }
     /// <summary>How much of the yards' darker earth it has (2 November 2026, the pale path unseen among the yards and the hay: "va bene anche
     /// solo il colore più scuro"): whole on it, fading just past its edge.</summary>
-    public float Dark(float x, float z) => DarkShare * (1f - Trail.Smooth(-0.2f, 0.5f, Past(x, z)));
+    public float Dark(float x, float z) => DarkShare * (1f - Trail.Smooth(-0.2f, 0.5f, Past(x, z))) * Patches(x, z);
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
     public float Verge(float x, float z) => float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z)));
 }

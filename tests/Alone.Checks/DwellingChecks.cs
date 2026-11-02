@@ -49,6 +49,9 @@ static partial class Checks
             // The lane: from the tower's door, nearly straight along the way it looks, worn.
             Require(Vector2.Distance(walk.Points[0], door) < 1f, $"seme {seed}: il viale non parte dalla porta della torre");
             foreach (var p in walk.Points) Require(MathF.Abs(Vector2.Dot(p - door, across)) < 0.6f, $"seme {seed}: il viale non è dritto");
+            // (Worn along most of its middle, with patches of the land's own colour.)
+            int patched = walk.Points.Count(p => walk.Wear(p.X, p.Y) < 0.5f);
+            Require(patched > 0 && patched < walk.Points.Count * 0.45f, $"seme {seed}: {patched} chiazze su {walk.Points.Count} punti del viale");
             Require(walk.Bare(walk.Points[walk.Points.Count / 2].X, walk.Points[walk.Points.Count / 2].Y) > 0.5f, $"seme {seed}: il viale non consuma il terreno");
             foreach (var p in walk.Points) Require(!tower.Covers(p.X, p.Y) && !houses.Any(h => h.Covers(p.X, p.Y)) || Vector2.Distance(p, door) < 1f, $"seme {seed}: il viale passa sotto una costruzione");
             foreach (var home in houses)
