@@ -99,12 +99,15 @@ static partial class Checks
         terrain.SetSites(new[] { tower.Site }.Concat(houses.Select(h => h.Site)).Concat(flat));
         Require(tower.Torches.Count == 2, "la torre senza torce ai lati della porta");
         Require(houses.Sum(h => h.Torches.Count) >= 3 * 2 + 3, $"{houses.Sum(h => h.Torches.Count)} torce sulle case e sui paletti");
+        foreach (var h in houses.Where(h => h.Plan.Floors == 2))
+            Require(h.Torches.Any(t => t.Head.Y - h.Middle.Y > Dwelling.FloorTop + 1f), "una casa a due piani senza torcia di sopra");
         foreach (var b in houses.Cast<Building>().Append(tower))
             foreach (var t in b.Torches)
             {
                 Require(!t.Lit, "una torcia accesa a inizio partita");
-                float over = t.Head.Y - terrain.Height(t.Head.X, t.Head.Z);
-                Require(over is > 1.5f and < 2.3f, $"{b.Name}: una torcia a {over:0.00} m da terra: non si raggiunge");
+                // (From the ground, or, a house's by the door above, from the landing at the stair's top.)
+                float over = t.Head.Y - terrain.Height(t.Head.X, t.Head.Z), aboveLanding = t.Head.Y - b.Middle.Y - Dwelling.FloorTop;
+                Require(over is > 1.5f and < 2.3f || b is Dwelling && aboveLanding is > 1.5f and < 2.3f, $"{b.Name}: una torcia a {over:0.00} m da terra: non si raggiunge");
             }
         var things = new Belongings();
         Require(things.Find(Item.Torch) >= Belongings.BeltSize && things[0].Item == Item.Bow, "a inizio partita la torcia non è nella borsa");

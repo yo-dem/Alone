@@ -293,6 +293,10 @@ public sealed partial class Game
     private static readonly Vector3 TorchLight = new(2.7f, 1.35f, 0.55f);
     private const float TorchRadius = 10f;
     private readonly List<(float Away, PointLight Light)> _lampsNear = new();
+    // (A light fades over the last LightFade of its reach instead of going out at once: "dopo un po' vedo nettamente disattivarsi
+    // l'illuminazione dinamica", 2 November 2026. The torches outside light from TorchLit; their flames show as far, Game.TorchFlames.)
+    private const float TorchLit = 90f, LightFade = 0.35f, RankFade = 4f;
+    private static float Faded(float away, float reach) => Math.Clamp((reach - away) / (reach * LightFade), 0f, 1f);
     private void LampLights(List<PointLight> into)
     {
         _lampsNear.Clear();
@@ -303,19 +307,25 @@ public sealed partial class Game
                 float away = Vector3.Distance(foot, _player.Position);
                 if (!b.LampLit(i) || away >= LampDrawn) continue;
                 var (min, max) = b.LampRoom(i);
-                _lampsNear.Add((away, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight, LanternRadius, min, max)));
+                _lampsNear.Add((away, new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LampPlaced(foot)), LanternLight * Faded(away, LampDrawn), LanternRadius, min, max)));
             }
-        // (The torches' stays out of their building's rooms: the box inside out.)
+        // (The torches' stays out of their building's rooms: the box inside out. Out of doors, they light from farther.)
         foreach (var b in _scene.Buildings)
             foreach (var t in b.Torches)
             {
                 float away = Vector3.Distance(t.Head, _player.Position);
-                if (!t.Lit || away >= LampDrawn) continue;
+                if (!t.Lit || away >= TorchLit) continue;
                 float flicker = 0.9f + 0.1f * MathF.Sin((float)_time * 11f + t.Head.X) * MathF.Sin((float)_time * 7.3f + t.Head.Z);
-                _lampsNear.Add((away, new PointLight(t.Head + new Vector3(0f, 0.2f, 0f), TorchLight * flicker, TorchRadius, b.RoomBox.Max, b.RoomBox.Min)));
+                _lampsNear.Add((away, new PointLight(t.Head + new Vector3(0f, 0.2f, 0f), TorchLight * flicker * Faded(away, TorchLit), TorchRadius, b.RoomBox.Max, b.RoomBox.Min)));
             }
         _lampsNear.Sort((a, b) => a.Away.CompareTo(b.Away));
-        for (int i = Math.Min(_lampsNear.Count, MostLamps) - 1; i >= 0; i--) into.Insert(0, _lampsNear[i].Light);
+        // (More than the shader takes: the farthest taken fade out as the first left out comes as near, so none goes out at once.)
+        float cut = _lampsNear.Count > MostLamps ? _lampsNear[MostLamps].Away : float.MaxValue;
+        for (int i = Math.Min(_lampsNear.Count, MostLamps) - 1; i >= 0; i--)
+        {
+            var (away, light) = _lampsNear[i];
+            into.Insert(0, light with { Color = light.Color * Math.Clamp((cut - away) / RankFade, 0f, 1f) });
+        }
         if (HeldTorch) into.Insert(0, new PointLight(TorchFireAt() + new Vector3(0f, 0.15f, 0f), TorchLight * (0.9f + 0.1f * MathF.Sin((float)_time * 11f)), TorchRadius));
     }
 

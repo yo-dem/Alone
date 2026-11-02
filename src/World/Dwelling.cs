@@ -178,7 +178,7 @@ public sealed class Dwelling : Building
             houses.MinBy(h => Vector2.Distance(at, new(h.Middle.X, h.Middle.Z)))!.PlantPost(new Vector3(at.X, level, at.Y), key);
         }
         int posts = 0;
-        for (float along = (onRise ? FirstHouseBelow : how.First) - 4f; along <= past + 5f; along += PostEvery, posts++)
+        for (float along = onRise ? FirstHouseBelow - 4f : PostFirst; along <= past + 5f; along += PostEvery, posts++)
             Post(door + ahead * along + aside * (posts % 2 == 0 ? side : -side) * PostOff, posts);
         foreach (var h in houses)
             if (Hash(seed, ++posts, 803) < 0.7f)
@@ -190,7 +190,7 @@ public sealed class Dwelling : Building
         return (houses, new Cobbled(ways, seed), ground);
     }
     private const float LaneMost = 70f, LanePast = 9f, LaneToPath = 16f, FirstHouseBelow = 33f, Setback = 5f, MostBank = 3f;
-    private const float PostEvery = 11f, PostOff = 1.9f, GroundEvery = 12f, FirstGroundBelow = 35f, GroundFlat = 19f, GroundMeet = 14f;
+    private const float PostEvery = 7f, PostFirst = 7f, PostOff = 1.9f, GroundEvery = 12f, FirstGroundBelow = 35f, GroundFlat = 19f, GroundMeet = 14f;
 
     private string? _key;
     public override string? Key => _key;
@@ -285,15 +285,19 @@ public sealed class Dwelling : Building
         if (!two) Band(into, top, 0f, [1, 3], 2, true);
 
         Props(into, FurnishRooms);
-        // A torch by the door, between it and the window, another on the back wall.
-        foreach (var (x, side) in (ReadOnlySpan<(float, int)>)[(DoorX + 1.6f, 0), (0.4f, 2)])
+        // A torch by the door, between it and the window, another on the back wall; with a floor above, one more by its door, over the
+        // stair's top, lit from the landing ("crea più punti di accensione fiaccole sugli edifici (tipo secondo piano)", 2 November 2026).
+        void Torch(float x, float floor, float wall, int side)
         {
             var torch = new List<Piece>();
-            var head = new Vector3(x, TorchHigh, -0.24f);
-            WallTorch(torch, head, 0f);
+            var head = new Vector3(x, floor + TorchHigh, wall - 0.24f);
+            WallTorch(torch, head, wall);
             into.AddRange(torch.Select(p => Face(p, side)));
             _torchHeads.Add(FacePoint(head, side));
         }
+        Torch(DoorX + 1.6f, 0f, 0f, 0);
+        Torch(0.4f, 0f, 0f, 2);
+        if (HasStair) Torch(UpDoorAt + UpDoorHalf + 0.45f, FloorTop, Up, 1);
         Roof(into);
         if (HasStair) { Stair(into); Props(into, Handrail); }
         if (Plan.Veranda) Veranda(into);

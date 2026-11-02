@@ -12,7 +12,7 @@ namespace Alone.Rendering;
 public static class TorchModel
 {
     private const int Across = 2, Along = 16; // (pixels across the stick and up it)
-    private const float Pixel = 0.04f, Foot = -0.4f;
+    private const float Pixel = 0.04f, Thick = 0.065f, Foot = -0.4f; // (a pixel up the stick, and across it: "rendi lo spessore maggiore", 2 November 2026)
     /// <summary>How high the stick's top, where the fire is, stands over the hand.</summary>
     public const float Top = Foot + Along * Pixel;
     private static readonly Vector3[] Woods = [new(0.40f, 0.26f, 0.12f), new(0.31f, 0.19f, 0.09f), new(0.23f, 0.14f, 0.07f), new(0.46f, 0.31f, 0.15f)];
@@ -40,7 +40,7 @@ public static class TorchModel
     public static List<float> Vertices()
     {
         var v = new List<float>();
-        float half = Across * Pixel / 2f;
+        float half = Across * Thick / 2f;
         // The four sides, each a grid of pixels: `right` runs across the face, seen from outside.
         (Vector3 Out, Vector3 Right)[] faces = [(Vector3.UnitZ, Vector3.UnitX), (Vector3.UnitX, -Vector3.UnitZ), (-Vector3.UnitZ, -Vector3.UnitX), (-Vector3.UnitX, Vector3.UnitZ)];
         for (int f = 0; f < faces.Length; f++)
@@ -49,7 +49,7 @@ public static class TorchModel
             for (int row = 0; row < Along; row++)
             for (int col = 0; col < Across; col++)
             {
-                float y0 = Foot + row * Pixel, y1 = y0 + Pixel, x0 = -half + col * Pixel, x1 = x0 + Pixel;
+                float y0 = Foot + row * Pixel, y1 = y0 + Pixel, x0 = -half + col * Thick, x1 = x0 + Thick;
                 Vector3 P(float x, float y) => o * half + r * x + Vector3.UnitY * y;
                 Quad(v, P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), o, Texel(row, f, col));
             }
@@ -57,7 +57,7 @@ public static class TorchModel
         for (int a = 0; a < Across; a++)
         for (int b = 0; b < Across; b++)
         {
-            float x0 = -half + a * Pixel, x1 = x0 + Pixel, z0 = -half + b * Pixel, z1 = z0 + Pixel;
+            float x0 = -half + a * Thick, x1 = x0 + Thick, z0 = -half + b * Thick, z1 = z0 + Thick;
             Quad(v, new(x0, Top, z0), new(x0, Top, z1), new(x1, Top, z1), new(x1, Top, z0), Vector3.UnitY, Texel(Along, 0, 0));
             Quad(v, new(x0, Foot, z0), new(x1, Foot, z0), new(x1, Foot, z1), new(x0, Foot, z1), -Vector3.UnitY, Texel(0, 4, a * Across + b));
         }

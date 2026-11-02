@@ -36,8 +36,9 @@ public sealed class Footpaths
     public float NaturalWear(float x, float z) => _wear(x, z);
     public float Bare(float x, float z) => _bare(x, z);
     public float Verge(float x, float z) => _verge(x, z);
-    /// <summary>How much of a building's darker inner yard is at (x, z) (<see cref="Building.YardDark"/>).</summary>
-    public float Dark(float x, float z) => Yards(x, z, static (b, x, z) => b.YardDark(x, z), 0f, MathF.Max);
+    /// <summary>How much of the darker earth is at (x, z): a building's inner yard (<see cref="Building.YardDark"/>) or a lane (<see cref="Cobbled.Dark"/>).</summary>
+    public float Dark(float x, float z) =>
+        MathF.Max(Yards(x, z, static (b, x, z) => b.YardDark(x, z), 0f, MathF.Max), MathF.Max(Walk?.Dark(x, z) ?? 0f, NearbyWalk?.Invoke(x, z)?.Dark(x, z) ?? 0f));
     /// <summary>How tall a tuft grows at a building's walls (<see cref="Building.WallTuft"/>) at (x, z); 0 none.</summary>
     public float WallTuft(float x, float z) =>
         Yards(x, z, static (b, x, z) => b.WallTuft(x, z), 0f, MathF.Max);

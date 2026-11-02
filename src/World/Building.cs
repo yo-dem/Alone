@@ -401,6 +401,7 @@ public abstract class Building
         TorchBody(post, head);
         Pieces = Pieces.Concat(post.Select(InWorld)).ToArray();
         AddTorch(head);
+        _postFeet.Add(new Vector2(foot.X, foot.Z));
     }
 
     /// <summary>The action key pressed: the nearest lamp one stands within <see cref="LampReach"/> of and looks at is lit or put out. Whether one was.</summary>
@@ -464,12 +465,15 @@ public abstract class Building
     // pieces that stand on the ground, as their collision boxes; +∞ off it.
     private sealed record Footprint(float X0, float Z0, int Width, int Height, float[] Distance);
     private Lazy<Footprint>? _footprint;
+    private readonly List<Vector2> _postFeet = new(); // (in the world)
     private Footprint MakeFootprint()
     {
         var boxes = new List<Box>();
         // (Every piece at the foot, solid or only seen: the rough base and the threshold stand out of the walls.)
         foreach (var piece in Pieces) (piece with { Solid = true }).Colliders(boxes);
         boxes.RemoveAll(b => b.Min.Y > Middle.Y + 0.6f);
+        // (Not the posts planted along the lane: no yard round them, "li non mi piacciono", 2 November 2026.)
+        boxes.RemoveAll(b => _postFeet.Any(p => new Vector2((b.Min.X + b.Max.X) / 2f - p.X, (b.Min.Z + b.Max.Z) / 2f - p.Y).LengthSquared() < 0.6f * 0.6f));
         float margin = YardOut + YardWander + YardFade + YardRise + 2f;
         float x0 = Middle.X - margin, z0 = Middle.Z - margin, x1 = Middle.X + margin, z1 = Middle.Z + margin;
         foreach (var b in boxes) (x0, z0, x1, z1) = (MathF.Min(x0, b.Min.X - margin), MathF.Min(z0, b.Min.Z - margin), MathF.Max(x1, b.Max.X + margin), MathF.Max(z1, b.Max.Z + margin));

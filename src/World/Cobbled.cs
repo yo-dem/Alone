@@ -15,7 +15,7 @@ public sealed class Cobbled
     public const float FromDoor = 0.5f; // (where a way starts before a door)
     public const float LaneHalf = 1.1f, SpurHalf = 0.7f;
     private const float WidthWander = 0.15f, Fray = 0.3f, Lane = 0.5f, Wander = 0.45f, FadeOut = 5f;
-    private const float FadeStart = 0.6f, FadeWidth = 0.9f; // (as the world's path, Trail: the earth's colour past the edge, from FadeStart of it to none)
+    private const float FadeStart = 0.6f, FadeWidth = 0.9f, DarkShare = 1f; // (as the world's path, Trail: the earth's colour past the edge, from FadeStart of it to none)
 
     /// <summary>One way: from, to, its half width, whether it thins out at its end.</summary>
     public readonly record struct Way(Vector2 From, Vector2 To, float Half, bool Fades = false);
@@ -84,6 +84,9 @@ public sealed class Cobbled
         float fade = FadeWidth * (0.7f + 0.6f * Trail.Noise2(x * 0.15f, z * 0.15f, _seed + 17));
         return MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, past), FadeStart * (1f - Trail.Smooth(0.15f, 0.15f + fade, past)));
     }
+    /// <summary>How much of the yards' darker earth it has (2 November 2026, the pale path unseen among the yards and the hay: "va bene anche
+    /// solo il colore più scuro"): whole on it, fading just past its edge.</summary>
+    public float Dark(float x, float z) => DarkShare * (1f - Trail.Smooth(-0.2f, 0.5f, Past(x, z)));
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
     public float Verge(float x, float z) => float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z)));
 }

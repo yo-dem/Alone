@@ -224,12 +224,12 @@ public sealed partial class Game
     }
 
     // The torches lit near by burn (the action key lights them and puts them out: Act).
-    private const float TorchFlames = 45f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
+    private const float TorchFlames = 90f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
     private static readonly bool TestTorches = Environment.GetEnvironmentVariable("ALONE_TORCHES") == "lit", TestTorch = Environment.GetEnvironmentVariable("ALONE_HAND_TORCH") == "1"; // (test views: all lit; the fire steel in the hand)
     private void UpdateTorches(float dt)
     {
         _heldFlames.Update(dt);
-        if (HeldTorch) _heldFlames.Wrap(Vector3.Zero, 0.08f, 0.035f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
+        if (HeldTorch) _heldFlames.Wrap(Vector3.Zero, 0.08f, 0.05f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
         else _heldFlames.Clear();
         if (TestTorch && _carried.HeldItem != Item.Torch)
         {
