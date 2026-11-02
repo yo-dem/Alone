@@ -172,18 +172,26 @@ public sealed partial class Game
     // from behind the arm raised before the chest, Game.Update, and the torch leaning the way one looks.)
     // (Pushed out its foot stays under the screen's edge, or it would show that no hand holds it: "non si deve vedere la sua fine".)
     private static readonly Vector3 TorchReachInEyes = new(0.2f, -0.52f, -1.3f);
-    private const float TorchReachLean = 0.45f, TorchReachLift = -1.2f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
+    private const float TorchReachLean = 0.45f, TorchReachLift = -1.2f, TorchHoldLift = -0.45f; // (radians: the torch leaning ahead; the arm raised, as CarryLift)
     private Vector3 _viewLook = -Vector3.UnitZ;
     private Matrix4x4 TorchInEyes => Matrix4x4.CreateRotationZ(-0.16f * (1f - _torchReach)) * Matrix4x4.CreateRotationX(-0.12f - TorchReachLean * _torchReach)
         * Matrix4x4.CreateTranslation(Vector3.Lerp(TorchHandInEyes, TorchReachInEyes, _torchReach) + HeldSway + ThingBlow); // (in the eye's frame)
+    // From behind it stands in the fist, upright in the body's frame, leaning a little ahead and out, the arm out and a little raised (Game.Update:
+    // CarryOut, CarryLift TorchHoldLift); the hand's position alone, upright, went through the arm hanging at rest ("la posa della torcia è
+    // orribile. Il braccio è a riposo come non tenesse niente", 2 November 2026), and the hand's own frame, as the sword's, held it level.
+    // Pushed out, it leans the farther ahead.
+    private const float TorchHeldAhead = 0.3f, TorchHeldOut = 0.25f; // (radians)
     private Matrix4x4 TorchInHand
     {
         get
         {
-            var ahead = new Vector3(_viewLook.X, 0f, _viewLook.Z);
-            var lean = ahead.LengthSquared() > 1e-6f ? Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, ahead)), TorchReachLean * _torchReach) : Matrix4x4.Identity;
-            return Matrix4x4.CreateTranslation(0f, TorchGripUp, 0f) * Matrix4x4.CreateScale(TorchBehindSize) * Matrix4x4.CreateRotationZ(0.2f * (1f - _torchReach)) * lean
-                * Matrix4x4.CreateTranslation(_cat.Bone("handslot.r", CatFeet, _catHeading).Translation);
+            var at = _cat.Bone("handslot.r", CatFeet, _catHeading).Translation;
+            var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
+            var right = Vector3.Cross(ahead, Vector3.UnitY);
+            var up = Vector3.Normalize(Vector3.UnitY + ahead * MathF.Tan(TorchHeldAhead + TorchReachLean * _torchReach) + right * MathF.Tan(TorchHeldOut));
+            var axis = Vector3.Cross(Vector3.UnitY, up);
+            var lean = axis.LengthSquared() > 1e-8f ? Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Acos(Math.Clamp(up.Y, -1f, 1f))) : Matrix4x4.Identity;
+            return Matrix4x4.CreateTranslation(0f, TorchGripUp, 0f) * Matrix4x4.CreateScale(TorchBehindSize) * lean * Matrix4x4.CreateTranslation(at);
         }
     }
     // What is held is drawn with a narrower view than the world's (DrawCharacter): how much bigger a thing in the world must be, through the eyes, to look as it.

@@ -211,7 +211,7 @@ public sealed partial class Game
         _keptBroken.Clear();
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
-        (_cameraZoom, _eyesChosen, _firstView) = (1f, EyesFirst, EyesFirst ? 1f : 0f); // (the usual view at every new game)
+        (_cameraZoom, _eyesChosen, _firstView) = (1f, StartsAtEyes, StartsAtEyes ? 1f : 0f); // (the usual view at every new game)
         _shown = Chosen;
         BuildWorld();
         Respawn();
