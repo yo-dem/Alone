@@ -545,11 +545,15 @@ public static class TerrainShaders
         // to four times a pixel: the terrain's shading was mostly noise), and the slow ones come
         // from the ground map where it reaches. sandy: rockSand's y, for glitter.
         // The paving inside the hamlet's walls (3 November 2026, from a picture of a town paved in fans of setts): fans FanCell across
-        // on a staggered lattice, each over the ones below it, rings of setts FanSett deep round its middle, each ring cut into setts about
-        // as long, every other ring shifted. Gives how far into its sett the point is (metres from the nearest joint), and the sett's own hash.
-        const float FanCell = 1.5, FanSett = 0.15;
+        // on a staggered lattice, each over the ones below it, rings of setts about FanSett deep round its middle, each ring cut into setts
+        // about as long, every other ring shifted. Then ("troppo ordinato e troppo poco in rilievo"): the ground warped under it so the rings
+        // wander, each fan's setts their own size, each sett its own joint and rounded corners, standing up (gSett, for the light: main).
+        // Gives how far into its sett the point is (metres from its edge; under 0 in the joint) and the sett's own hash.
+        const float FanCell = 1.5, FanSett = 0.15, SettRise = 0.035;
+        float gSett = 0.0; // (how high the sett here stands, 0 to 1: set by terrainAlbedo, read by main for the light)
         vec2 fanSett(vec2 xz)
         {
+            xz += 0.5 * (vec2(noise2(xz * 0.45, 63.0), noise2(xz * 0.45 + 17.3, 64.0)) - 0.5);
             vec2 q = xz / FanCell, best = vec2(0.0);
             float row = floor(q.y * 2.0), top = -1e9;
             for (int dj = -1; dj <= 2; dj++)
@@ -562,11 +566,14 @@ public static class TerrainShaders
                 }
             }
             vec2 d = (q - best) * FanCell;
-            float r = length(d), ring = r / FanSett, k = floor(ring);
-            float count = max(floor(6.2832 * (k + 0.5) / 1.15), 3.0);
-            float around = (atan(d.y, d.x) / 6.2832 + 0.5) * count + 0.5 * mod(k, 2.0);
-            float joint = min(min(fract(ring), 1.0 - fract(ring)) * FanSett, min(fract(around), 1.0 - fract(around)) * 6.2832 * max(r, 0.05) / count);
-            return vec2(joint, hash13(vec3(best * 7.3 + vec2(k, floor(mod(around, count))) * 0.913, 61.0)));
+            float size = FanSett * (0.8 + 0.4 * hash13(vec3(best, 65.0)));
+            float r = length(d), ring = r / size, k = floor(ring);
+            float count = max(floor(6.2832 * (k + 0.5) / (0.9 + 0.5 * hash13(vec3(best, k + 66.0)))), 3.0);
+            float around = (atan(d.y, d.x) / 6.2832 + 0.5) * count + hash13(vec3(best, k + 67.0));
+            float h = hash13(vec3(best * 7.3 + vec2(k, floor(mod(around, count))) * 0.913, 61.0));
+            float jr = min(fract(ring), 1.0 - fract(ring)) * size;
+            float ja = min(fract(around), 1.0 - fract(around)) * 6.2832 * max(r, 0.05) / count;
+            return vec2(jr * ja * inversesqrt(jr * jr + ja * ja + 1e-6) - (0.006 + 0.02 * fract(h * 17.31)), h);
         }
 
         vec3 terrainAlbedo(vec3 p, float slope, float dist, out float sandy)
@@ -625,7 +632,7 @@ public static class TerrainShaders
             vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
-                vec3 trail = texture(uTrail, trailUv).rgb;
+                vec4 trail = texture(uTrail, trailUv);
                 float worn = trail.r;
                 // Far away it fades a little into the land, but stays in sight.
                 float far = mix(1.0, 0.55, smoothstep(30.0, 150.0, dist));
@@ -642,22 +649,37 @@ public static class TerrainShaders
                                  + texture(uGroundHay, mat2(0.6, 0.8, -0.8, 0.6) * xz / (uGroundHayMetres * 1.1)).r * 0.4) * 255.0 / 128.0 - 1.0;
                     albedo *= max(1.0 + weave * 1.4 * onPath * (1.0 - smoothstep(50.0, 120.0, dist)), 0.25);
                 }
-                // The paving (TrailMap's blue): grey setts, each its own shade, a little lighter in its middle, dark joints; where it
-                // thins out the setts go one by one and the meadow shows between them. Far off, their mean colour.
+                // The bare earth round the paving (TrailMap's alpha): brown, mossy green in places, with a little of the hay's fibres.
+                if (trail.a > 0.01)
+                {
+                    vec3 earth = mix(vec3(0.24, 0.17, 0.1), vec3(0.17, 0.2, 0.08), smoothstep(0.45, 0.75, noise2(xz * 0.35, 68.0)));
+                    earth *= 0.85 + 0.3 * noise2(xz * 2.3, 69.0);
+                    float fibres = texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 255.0 / 128.0 - 1.0;
+                    earth *= max(1.0 + fibres * 0.5 * (1.0 - smoothstep(30.0, 80.0, dist)), 0.4);
+                    albedo = mix(albedo, earth, smoothstep(0.0, 1.0, trail.a) * far);
+                }
+                // The paving (TrailMap's blue): grey setts, each its own size, shade and stain (earth-brown or mossy), lighter on top, set
+                // in a joint of earth and moss; where it thins out the setts go one by one and the meadow shows between them, and even where it
+                // is whole one in eight is gone, its earth showing. Far off, their mean colour.
                 float paved = trail.b;
                 if (paved > 0.02)
                 {
-                    const vec3 Sett = vec3(0.36, 0.355, 0.34), Joint = vec3(0.12, 0.115, 0.1);
-                    float near = 1.0 - smoothstep(40.0, 70.0, dist);
-                    vec3 stones = Sett * 0.92;
-                    float here = smoothstep(0.2, 0.75, paved);
+                    const vec3 Sett = vec3(0.36, 0.355, 0.34);
+                    vec3 joint = mix(vec3(0.15, 0.11, 0.07), vec3(0.1, 0.13, 0.05), noise2(xz * 0.9, 66.0));
+                    float near = 1.0 - smoothstep(40.0, 70.0, dist), here = smoothstep(0.2, 0.75, paved);
+                    vec3 stones = mix(Sett * 0.78, joint, 0.3);
                     if (near > 0.0)
                     {
                         vec2 sett = fanSett(xz);
-                        float laid = step(hash13(vec3(sett.y * 91.7, 3.1, 62.0)) * 0.999, here * 1.15);
-                        vec3 stone = Sett * (0.78 + 0.4 * sett.y) * (0.9 + 0.12 * smoothstep(0.0, 0.05, sett.x));
-                        stones = mix(stones, mix(Joint, stone, smoothstep(0.008, 0.022, sett.x)), near);
-                        here = mix(here, laid, near);
+                        float h = sett.y, laid = step(fract(h * 53.7), here * 1.15 - 0.13);
+                        vec3 stain = mix(vec3(1.0), vec3(1.07, 0.96, 0.8), smoothstep(0.55, 1.0, fract(h * 7.13)))
+                                   * mix(vec3(1.0), vec3(0.88, 1.0, 0.82), smoothstep(0.7, 1.0, fract(h * 3.71)));
+                        float up = smoothstep(0.0, 0.04, sett.x);
+                        vec3 stone = mix(joint, Sett * stain * (0.68 + 0.45 * fract(h * 11.3)) * (0.85 + 0.2 * up), smoothstep(-0.004, 0.006, sett.x));
+                        vec3 gone = mix(albedo, joint * 1.4, 0.7);
+                        stones = mix(stones, laid > 0.5 ? stone : gone, near);
+                        here = mix(here, laid > 0.5 ? 1.0 : 0.8 * here, near);
+                        gSett = laid * up * near;
                     }
                     albedo = mix(albedo, stones, here);
                 }
@@ -704,6 +726,14 @@ public static class TerrainShaders
             }
             float sandy;
             vec3 albedo = terrainAlbedo(vWorldPos, vSlope, dist, sandy);
+            // The setts stand up (gSett): the normal bent by how their height changes across the pixel (bump mapping from the screen's
+            // derivatives, no tangents needed), near only.
+            {
+                float h = gSett * SettRise * (1.0 - smoothstep(15.0, 30.0, dist));
+                vec3 dpx = dFdx(vWorldPos), dpy = dFdy(vWorldPos), r1 = cross(dpy, n), r2 = cross(n, dpx);
+                float det = dot(dpx, r1);
+                n = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+            }
             albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo;
             // Sown ground looks watered: darker and a touch cooler on the tile's top, drying as the grass grows.
             albedo *= mix(vec3(1.0), vec3(0.42, 0.40, 0.48), wetGround(vWorldPos) * step(0.7, n.y));

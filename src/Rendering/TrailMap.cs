@@ -48,7 +48,7 @@ public sealed unsafe class TrailMap : IDisposable
 
     private static byte[] Fill(Footpaths paths, Vector2 origin, int width, int height)
     {
-        // (Red the wear, green the darker inner yards round the buildings, blue the paving inside the hamlet's walls.)
+        // (Red the wear, green the darker inner yards round the buildings, blue the paving inside the hamlet's walls, alpha the brown earth round it.)
         var data = new byte[width * height * 4];
         const float step = Extent / Resolution;
         static byte Byte(float v) => (byte)Math.Clamp((int)MathF.Round(255f * v), 0, 255);
@@ -60,6 +60,7 @@ public sealed unsafe class TrailMap : IDisposable
             data[at] = Byte(paths.Wear(wx, wz));
             data[at + 1] = Byte(paths.Dark(wx, wz));
             data[at + 2] = Byte(paths.Paved(wx, wz));
+            data[at + 3] = Byte(paths.Earth(wx, wz));
         }
         return data;
     }

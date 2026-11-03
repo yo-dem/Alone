@@ -78,18 +78,22 @@ public sealed class Cobbled
     }
 
     /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge; and where it is paved, no grass among the stones.</summary>
-    public float Bare(float x, float z) => MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, Past(x, z)), Trail.Smooth(PavedBare - 0.12f, PavedBare + 0.12f, Paved(x, z)));
+    public float Bare(float x, float z) => MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, Past(x, z)),
+        MathF.Max(Trail.Smooth(PavedBare - 0.12f, PavedBare + 0.12f, Paved(x, z)), Trail.Smooth(EarthBare - 0.08f, EarthBare + 0.08f, Earth(x, z))));
 
     // The paving inside the walls (3 November 2026, with a picture of a town paved in fans of setts, grass between its blocks: "all'interno
     // delle mura ci deve essere una sorta di pavimentazione in pietre, che si mischia alla texture dell'erba attuale"): how much of the ground is
-    // paved, drawn by the terrain (TrailMap's blue, the fans in TerrainShaders): in broad patches with the meadow between them, close along the
-    // lane and before the doors, thinning out over PavedEdge metres from the walls; where it thins the stones go one by one (the shader) and
-    // the grass grows among them, none where it is past PavedBare.
+    // paved, drawn by the terrain (TrailMap's blue, the setts in TerrainShaders), thinning out over PavedEdge metres from the walls; where it
+    // thins the setts go one by one (the shader) and the grass grows among them, none where it is past PavedBare. Then ("troppo ordinato...
+    // sembra che tu abbia creato una strada, io vorrei un effetto nello stile di come il pavimento si integra col terreno davanti il portone
+    // dell'immagine... con quel misto di verde e marrone"): not along the lane but before the doors, out some PavedByDoor metres, ragged, and in
+    // scattered patches; round it and here and there bare brown earth (Earth), the meadow between.
     private readonly Vector2[] _walls;
     private readonly Vector2 _wallsMin, _wallsMax;
-    private const float PavedEdge = 2.5f, PavedBare = 0.55f, PavedShare = 0.4f, PavedByLane = 2.5f; // (0.55 and 4 at first: from above a grey square with hardly any meadow)
-    /// <summary>How paved the ground is at (x, z), 0 to 1: inside the hamlet's walls.</summary>
-    public float Paved(float x, float z)
+    private const float PavedEdge = 2.5f, PavedBare = 0.55f, PavedShare = 0.3f, PavedByDoor = 6f, EarthBare = 0.5f, EarthShare = 0.3f;
+
+    // How far inside the walls (x, z) is, fading in from them: 0 outside.
+    private float Within(float x, float z)
     {
         if (_walls.Length == 0 || x < _wallsMin.X || x > _wallsMax.X || z < _wallsMin.Y || z > _wallsMax.Y) return 0f;
         var q = new Vector2(x, z);
@@ -104,12 +108,36 @@ public sealed class Cobbled
             float t = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
             nearest = MathF.Min(nearest, Vector2.Distance(q, a + ab * t));
         }
-        if (!inside) return 0f;
-        float n = 0.6f * Trail.Noise2(x * 0.11f, z * 0.11f, _seed + 31) + 0.4f * Trail.Noise2(x * 0.33f, z * 0.33f, _seed + 33);
-        float patches = Trail.Smooth(1f - PavedShare - 0.1f, 1f - PavedShare + 0.1f, n);
-        float byLane = 1f - Trail.Smooth(0.5f, PavedByLane, Past(x, z));
-        return Trail.Smooth(0.4f, PavedEdge, nearest) * MathF.Max(patches, 0.95f * byLane);
+        return inside ? Trail.Smooth(0.4f, PavedEdge, nearest) : 0f;
     }
+
+    /// <summary>How paved the ground is at (x, z), 0 to 1: inside the hamlet's walls.</summary>
+    public float Paved(float x, float z)
+    {
+        float within = Within(x, z);
+        return within <= 0f ? 0f : within * PavedHere(x, z);
+    }
+    private float PavedHere(float x, float z)
+    {
+        float n = 0.6f * Trail.Noise2(x * 0.13f, z * 0.13f, _seed + 31) + 0.4f * Trail.Noise2(x * 0.4f, z * 0.4f, _seed + 33);
+        float patches = Trail.Smooth(1f - PavedShare - 0.12f, 1f - PavedShare + 0.12f, n);
+        // (Before each door: every way starts at one.)
+        float reach = PavedByDoor * (0.55f + 0.9f * Trail.Noise2(x * 0.45f, z * 0.45f, _seed + 35)), byDoor = 0f;
+        foreach (var s in _strands) byDoor = MathF.Max(byDoor, 1f - Trail.Smooth(0.6f * reach, reach, Vector2.Distance(new(x, z), s.Line[0])));
+        return MathF.Max(patches, byDoor);
+    }
+
+    /// <summary>How much bare brown earth there is at (x, z): round the paving and in patches of its own inside the walls (TrailMap's alpha:
+    /// a brown of its own, mossy in places; the path's pale earth, darkened, read as yellow straw round the setts).</summary>
+    public float Earth(float x, float z)
+    {
+        float within = Within(x, z);
+        if (within <= 0f) return 0f;
+        float paved = within * PavedHere(x, z), n = 0.65f * Trail.Noise2(x * 0.22f, z * 0.22f, _seed + 41) + 0.35f * Trail.Noise2(x * 0.7f, z * 0.7f, _seed + 43);
+        float round = Trail.Smooth(0.04f, 0.35f, paved) * (0.45f + 0.55f * Trail.Noise2(x * 0.5f, z * 0.5f, _seed + 45));
+        return within * MathF.Max(round, Trail.Smooth(1f - EarthShare - 0.1f, 1f - EarthShare + 0.1f, n));
+    }
+
     /// <summary>How much of the path's earth colours the ground: whole on it, fading past its edge as the world's path does.</summary>
     public float Wear(float x, float z)
     {
@@ -130,5 +158,5 @@ public sealed class Cobbled
     /// solo il colore più scuro"): whole on it, fading just past its edge.</summary>
     public float Dark(float x, float z) => DarkShare * (1f - Trail.Smooth(-0.2f, 0.5f, Past(x, z))) * Patches(x, z);
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
-    public float Verge(float x, float z) => MathF.Min(float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z))), 1f - 0.6f * Trail.Smooth(0.15f, PavedBare, Paved(x, z)));
+    public float Verge(float x, float z) => MathF.Min(float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z))), 1f - 0.6f * Trail.Smooth(0.15f, PavedBare, MathF.Max(Paved(x, z), Earth(x, z))));
 }
