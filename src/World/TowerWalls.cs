@@ -6,12 +6,14 @@ namespace Alone.World;
 // per dare tridimensionalità e una parte sommitaria di un materiale diverso... per circondare il villaggio e alcuni devono essere diroccati
 // un po' come quello della torre"): the tower's rubble, big darker stones standing out of both faces, a coping of slates; here and there
 // a stretch fallen away in narrow blocks, as the tower's ruined wall, its stones at its foot. Then ("il muro è troppo regolare. Gli angoli
-// vanno un po' smussati e più parti devono essere sfondate o parti più lunghe. Poi alcune altezze ogni tanto devono cambiare"): its
-// corners rounded, its sides bending a little every few metres, its height changing by courses, more of it fallen, some down to the ground.
+// vanno un po' smussati e più parti devono essere sfondate o parti più lunghe. Poi alcune altezze ogni tanto devono cambiare"): its sides
+// bending a little every few metres, its height changing by courses, more of it fallen, some down to the ground. Its corners were rounded
+// into curves for an evening ("non mi piace... Devono sempre essere angoli ma deve essere evidente che il tempo li ha particolarmente erosi,
+// quindi almeno 2 su 4 devono essere un po' diroccati"): square again, two of the four at least fallen away about the corner itself.
 public sealed partial class Tower
 {
     private const float LowWallHigh = 1.3f, LowWallThick = 0.55f, LaneGate = 1.8f; // (a gate where the lane goes out at the far end)
-    private const float WallCorner = 2.6f, WallBendEvery = 7f, WallBend = 0.6f; // (the corners' reach; the sides bend every 7 to 11 m, up to 0.6 m off the line)
+    private const float WallBendEvery = 7f, WallBend = 0.6f; // (the sides bend every 7 to 11 m, up to 0.6 m off the line)
 
     /// <summary>
     /// Walls round the hamlet, in the tower's frame: from the tower's front corners (from beside its ruined wall on the right) out
@@ -25,7 +27,8 @@ public sealed partial class Tower
         List<Vector2> corners = from > 0f
             ? [new(wide, -from), new(wide, -far), new(-wide, -far), new(-wide, -from)]
             : [new(Half + (Plan.RuinedWall ? 4.8f : 0.4f), line), new(wide, line), new(wide, -far), new(-wide, -far), new(-wide, line), new(-Half - 0.4f, line)];
-        var way = Bent(Rounded(corners));
+        var (way, isCorner) = Bent(corners);
+        _enclosure = way.Select(v => { var w = Point(new Vector3(v.X, 0f, v.Y)); return new Vector2(w.X, w.Z); }).ToArray();
         var pieces = new List<Piece>();
         var feet = new List<(Vector2, Vector2)>();
 
@@ -36,13 +39,20 @@ public sealed partial class Tower
         for (int i = 1; i < way.Count; i++)
             if (float.IsNaN(gate) && way[i - 1].Y < -far + 3f && way[i].Y < -far + 3f && MathF.Sign(way[i - 1].X) != MathF.Sign(way[i].X))
                 gate = lengths[i - 1] + (lengths[i] - lengths[i - 1]) * way[i - 1].X / (way[i - 1].X - way[i].X);
-        // (Fallen: a stretch every 7 to 18 m, seven in ten, 2.5 to 8 m long, down to a third of its height or right through.)
+        // (Fallen about the corners: two of them always, the others one time in three, 1.2 to 2.6 m either way, the corner lowest.)
         var ruins = new List<(float From, float To, float Drop)>();
+        var cornerAt = Enumerable.Range(0, way.Count).Where(i => isCorner[i] && i > 0 && i < way.Count - 1).Select(i => lengths[i]).ToList();
+        foreach (var (at, rank) in cornerAt.OrderBy(c => Hash((int)(c * 10f), 9, 908)).Select((c, r) => (c, r)))
+            if (rank < 2 || Hash((int)(at * 10f), 10, 909) < 0.35f)
+                ruins.Add((at - 1.2f - 1.4f * Hash((int)(at * 10f), 11, 910), at + 1.2f + 1.4f * Hash((int)(at * 10f), 12, 910), 0.55f + 0.4f * Hash((int)(at * 10f), 13, 910)));
+        int cornerRuins = ruins.Count;
+        // (Fallen elsewhere: a stretch every 7 to 18 m, seven in ten, 2.5 to 8 m long, down to a third of its height or right through.)
         for (float c = 4f + 8f * Hash(1, 1, 901); c < total - 2f; c += 7f + 11f * Hash((int)c, 2, 902))
             if (Hash((int)c, 3, 903) < 0.7f)
             {
                 float w = 2.5f + 5.5f * Hash((int)c, 4, 904);
                 if (!float.IsNaN(gate) && c + w / 2f > gate - LaneGate - 1.5f && c - w / 2f < gate + LaneGate + 1.5f) continue;
+                if (ruins.Take(cornerRuins).Any(r => c + w / 2f > r.From - 1f && c - w / 2f < r.To + 1f)) continue;
                 ruins.Add((c - w / 2f, c + w / 2f, 0.6f + 0.5f * Hash((int)c, 5, 905)));
             }
         // (Its height by courses of 3 to 7 m: most as it is, now and then a good deal lower or higher.)
@@ -83,7 +93,8 @@ public sealed partial class Tower
                 if (!fallen) foreach (var r in ruins) if (r.From - s0 > a + 0.05f && r.From - s0 < b) b = r.From - s0;
                 if (length - b < 0.35f) b = length;
                 s = b;
-                float ga = s0 + a, gb = s0 + b, ends = a <= 0f ? 0.08f : 0f, ende = b >= length ? 0.08f : 0f; // (past the ends at a bend)
+                // (Past the ends at a bend; at a corner across the other's thickness, so the two meet whole.)
+                float ga = s0 + a, gb = s0 + b, ends = a > 0f ? 0f : isCorner[i - 1] ? t / 2f + 0.03f : 0.08f, ende = b < length ? 0f : isCorner[i] ? t / 2f + 0.03f : 0.08f;
                 if (!float.IsNaN(gate) && gb > gate - LaneGate && ga < gate + LaneGate)
                 {
                     // (The gap: the wall ends either side of it at a pier of big stones.)
@@ -173,32 +184,14 @@ public sealed partial class Tower
         }
     }
 
-    // The corners of a way rounded: each replaced by a curve from WallCorner before it to WallCorner after, the corner pulling it, seven points.
-    private static List<Vector2> Rounded(List<Vector2> corners)
+    // The long straight parts of a way bent: a point every 7 to 11 m, up to WallBend aside (the corners and the ends stay); which points are corners.
+    private static (List<Vector2> Way, List<bool> Corner) Bent(List<Vector2> corners)
     {
-        var way = new List<Vector2> { corners[0] };
-        for (int i = 1; i < corners.Count - 1; i++)
+        var bent = new List<Vector2> { corners[0] };
+        var corner = new List<bool> { false };
+        for (int i = 1; i < corners.Count; i++)
         {
-            Vector2 p = corners[i], before = corners[i - 1], after = corners[i + 1];
-            float r = MathF.Min(WallCorner, 0.45f * MathF.Min(Vector2.Distance(p, before), Vector2.Distance(p, after)));
-            Vector2 a = p + Vector2.Normalize(before - p) * r, b = p + Vector2.Normalize(after - p) * r;
-            for (int k = 0; k <= 6; k++)
-            {
-                float u = k / 6f;
-                way.Add(Vector2.Lerp(Vector2.Lerp(a, p, u), Vector2.Lerp(p, b, u), u));
-            }
-        }
-        way.Add(corners[^1]);
-        return way;
-    }
-
-    // The long straight parts of a way bent: a point every 7 to 11 m, up to WallBend aside (the corners' curves and the ends stay).
-    private static List<Vector2> Bent(List<Vector2> way)
-    {
-        var bent = new List<Vector2> { way[0] };
-        for (int i = 1; i < way.Count; i++)
-        {
-            Vector2 p = way[i - 1], q = way[i];
+            Vector2 p = corners[i - 1], q = corners[i];
             float length = Vector2.Distance(p, q);
             Vector2 along = (q - p) / length, aside = new(-along.Y, along.X);
             int parts = (int)(length / WallBendEvery);
@@ -206,10 +199,12 @@ public sealed partial class Tower
             {
                 float u = (k + 0.4f * (Hash(i, k, 951) - 0.5f)) / parts;
                 bent.Add(p + (q - p) * u + aside * WallBend * (2f * Hash(i, k, 952) - 1f));
+                corner.Add(false);
             }
             bent.Add(q);
+            corner.Add(i < corners.Count - 1);
         }
-        return bent;
+        return (bent, corner);
     }
 
     // A piece of a stretch (made along +x from 0) set on the way: from `start`, turned `heading` about the upright; a box becomes a block so turned.
@@ -220,6 +215,10 @@ public sealed partial class Tower
             return p with { Kind = PieceKind.Leaning, A = start + Vector3.Transform((p.A + p.B) / 2f, turn), B = (p.B - p.A) / 2f, R0 = heading, R1 = 0f, Axis = 1 };
         return p with { A = start + Vector3.Transform(p.A, turn), R0 = p.R0 + heading };
     }
+
+    private Vector2[] _enclosure = [];
+    /// <summary>The way the walls round the hamlet run, in the world (none without them): what is inside is paved (<see cref="Cobbled.Paved"/>).</summary>
+    public IReadOnlyList<Vector2> Enclosure => _enclosure;
 
     private static readonly Surface Slate = new(Stone.Slate, 0.58f, 2.0f); // (the roofs' slates: at 1 they read pale grey in the sun)
 }

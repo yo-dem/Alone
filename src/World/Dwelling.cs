@@ -214,7 +214,7 @@ public sealed class Dwelling : Building
         var ground = new List<TerrainField.FlatSite>();
         for (float along = onRise ? FirstGroundBelow : 0f; along < MathF.Max(past + GroundEvery, wallsFar + GroundEvery / 2f); along += GroundEvery)
             ground.Add(new TerrainField.FlatSite((door + ahead * along).X, (door + ahead * along).Y, GroundFlat, GroundFlat + GroundMeet, level));
-        return (houses, new Cobbled(ways, seed), ground);
+        return (houses, new Cobbled(ways, seed, tower.Enclosure), ground);
     }
     private const float LaneMost = 70f, LanePast = 9f, LaneToPath = 16f, FirstHouseBelow = 33f, Setback = 5f, MostBank = 3f;
     private const float DoorKeptFree = 9f, DoorKeptWide = 1.6f; // (before a door, out to past the lane, nothing stands: no post, no wall)

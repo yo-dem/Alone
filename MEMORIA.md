@@ -73,7 +73,7 @@ Qui si aggiunge una riga solo se è una regola permanente.
   Mini Dungeon rifiutato. Blender non per la torre intera.
 - **Sentieri**: sassolini dipinti, foto di texture, marrone o scuro, ciuffi di confine, erba sul sentiero,
   cespugli, sentieri che finiscono nel nulla o nell'acqua, reticolo visibile, instradamento su griglia;
-  nei borghi lastre, ciottoli, muschio, fughe verdi e macchie a leopardo (ora la terra delle corti a chiazze irregolari).
+  nei borghi lastre, ciottoli, muschio, fughe verdi e macchie a leopardo sul viale (dentro le mura del borgo sotto La Torre il lastricato a ventaglio è richiesto, 3/11).
   Non cambiare la larghezza (circa 5 m, irregolare) senza richiesta.
 - **Mondo**: isole volanti, cascate, onde frangenti, cristalli giganti, oggetti da raccogliere rimossi, fiori
   nati dalla luce, chiome a cubetti, mela tonda (resta a cubetti), mucche e giraffe, macchie d'erba

@@ -26,9 +26,11 @@ public sealed class Cobbled
     /// <summary>The line along the lane, the first of the ways.</summary>
     public IReadOnlyList<Vector2> Points => _strands[0].Line;
 
-    public Cobbled(IReadOnlyList<Way> ways, int seed)
+    public Cobbled(IReadOnlyList<Way> ways, int seed, IReadOnlyList<Vector2>? walls = null)
     {
         _seed = seed;
+        _walls = walls is { Count: > 2 } ? [.. walls] : [];
+        (_wallsMin, _wallsMax) = _walls.Length == 0 ? (Vector2.Zero, Vector2.Zero) : (_walls.Aggregate(Vector2.Min), _walls.Aggregate(Vector2.Max));
         _strands = ways.Select((w, i) => Make(w, i)).ToArray();
         (_min, _max) = (_strands[0].Line[0], _strands[0].Line[0]);
         foreach (var s in _strands)
@@ -75,8 +77,39 @@ public sealed class Cobbled
         return best + Fray * (Trail.Noise2(x * 0.9f, z * 0.9f, _seed + 11) * 2f - 1f);
     }
 
-    /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge.</summary>
-    public float Bare(float x, float z) => 1f - Trail.Smooth(-0.3f, 0.15f, Past(x, z));
+    /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge; and where it is paved, no grass among the stones.</summary>
+    public float Bare(float x, float z) => MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, Past(x, z)), Trail.Smooth(PavedBare - 0.12f, PavedBare + 0.12f, Paved(x, z)));
+
+    // The paving inside the walls (3 November 2026, with a picture of a town paved in fans of setts, grass between its blocks: "all'interno
+    // delle mura ci deve essere una sorta di pavimentazione in pietre, che si mischia alla texture dell'erba attuale"): how much of the ground is
+    // paved, drawn by the terrain (TrailMap's blue, the fans in TerrainShaders): in broad patches with the meadow between them, close along the
+    // lane and before the doors, thinning out over PavedEdge metres from the walls; where it thins the stones go one by one (the shader) and
+    // the grass grows among them, none where it is past PavedBare.
+    private readonly Vector2[] _walls;
+    private readonly Vector2 _wallsMin, _wallsMax;
+    private const float PavedEdge = 2.5f, PavedBare = 0.55f, PavedShare = 0.4f, PavedByLane = 2.5f; // (0.55 and 4 at first: from above a grey square with hardly any meadow)
+    /// <summary>How paved the ground is at (x, z), 0 to 1: inside the hamlet's walls.</summary>
+    public float Paved(float x, float z)
+    {
+        if (_walls.Length == 0 || x < _wallsMin.X || x > _wallsMax.X || z < _wallsMin.Y || z > _wallsMax.Y) return 0f;
+        var q = new Vector2(x, z);
+        bool inside = false;
+        float nearest = float.MaxValue;
+        for (int i = 0, j = _walls.Length - 1; i < _walls.Length; j = i++)
+        {
+            Vector2 a = _walls[j], b = _walls[i];
+            if ((a.Y > z) != (b.Y > z) && x < a.X + (z - a.Y) * (b.X - a.X) / (b.Y - a.Y)) inside = !inside;
+            if (i == 0) continue; // (the closing side runs past the tower's front, where no wall stands)
+            Vector2 ab = b - a;
+            float t = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
+            nearest = MathF.Min(nearest, Vector2.Distance(q, a + ab * t));
+        }
+        if (!inside) return 0f;
+        float n = 0.6f * Trail.Noise2(x * 0.11f, z * 0.11f, _seed + 31) + 0.4f * Trail.Noise2(x * 0.33f, z * 0.33f, _seed + 33);
+        float patches = Trail.Smooth(1f - PavedShare - 0.1f, 1f - PavedShare + 0.1f, n);
+        float byLane = 1f - Trail.Smooth(0.5f, PavedByLane, Past(x, z));
+        return Trail.Smooth(0.4f, PavedEdge, nearest) * MathF.Max(patches, 0.95f * byLane);
+    }
     /// <summary>How much of the path's earth colours the ground: whole on it, fading past its edge as the world's path does.</summary>
     public float Wear(float x, float z)
     {
@@ -97,5 +130,5 @@ public sealed class Cobbled
     /// solo il colore più scuro"): whole on it, fading just past its edge.</summary>
     public float Dark(float x, float z) => DarkShare * (1f - Trail.Smooth(-0.2f, 0.5f, Past(x, z))) * Patches(x, z);
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
-    public float Verge(float x, float z) => float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z)));
+    public float Verge(float x, float z) => MathF.Min(float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z))), 1f - 0.6f * Trail.Smooth(0.15f, PavedBare, Paved(x, z)));
 }

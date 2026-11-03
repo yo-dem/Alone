@@ -544,6 +544,31 @@ public static class TerrainShaders
         // Each noise is computed once and handed to the material functions (they were computed up
         // to four times a pixel: the terrain's shading was mostly noise), and the slow ones come
         // from the ground map where it reaches. sandy: rockSand's y, for glitter.
+        // The paving inside the hamlet's walls (3 November 2026, from a picture of a town paved in fans of setts): fans FanCell across
+        // on a staggered lattice, each over the ones below it, rings of setts FanSett deep round its middle, each ring cut into setts about
+        // as long, every other ring shifted. Gives how far into its sett the point is (metres from the nearest joint), and the sett's own hash.
+        const float FanCell = 1.5, FanSett = 0.15;
+        vec2 fanSett(vec2 xz)
+        {
+            vec2 q = xz / FanCell, best = vec2(0.0);
+            float row = floor(q.y * 2.0), top = -1e9;
+            for (int dj = -1; dj <= 2; dj++)
+            {
+                float j = row + float(dj), shift = 0.5 * mod(j, 2.0);
+                for (int di = -1; di <= 1; di++)
+                {
+                    vec2 c = vec2(floor(q.x - shift) + float(di) + shift, j * 0.5);
+                    if (c.y > top && length(q - c) < 0.75) { top = c.y; best = c; }
+                }
+            }
+            vec2 d = (q - best) * FanCell;
+            float r = length(d), ring = r / FanSett, k = floor(ring);
+            float count = max(floor(6.2832 * (k + 0.5) / 1.15), 3.0);
+            float around = (atan(d.y, d.x) / 6.2832 + 0.5) * count + 0.5 * mod(k, 2.0);
+            float joint = min(min(fract(ring), 1.0 - fract(ring)) * FanSett, min(fract(around), 1.0 - fract(around)) * 6.2832 * max(r, 0.05) / count);
+            return vec2(joint, hash13(vec3(best * 7.3 + vec2(k, floor(mod(around, count))) * 0.913, 61.0)));
+        }
+
         vec3 terrainAlbedo(vec3 p, float slope, float dist, out float sandy)
         {
             vec2 xz = p.xz;
@@ -600,7 +625,7 @@ public static class TerrainShaders
             vec2 trailUv = (xz - uTrailOrigin) / uTrailSize;
             if (all(greaterThanEqual(trailUv, vec2(0.0))) && all(lessThan(trailUv, vec2(1.0))))
             {
-                vec2 trail = texture(uTrail, trailUv).rg;
+                vec3 trail = texture(uTrail, trailUv).rgb;
                 float worn = trail.r;
                 // Far away it fades a little into the land, but stays in sight.
                 float far = mix(1.0, 0.55, smoothstep(30.0, 150.0, dist));
@@ -616,6 +641,25 @@ public static class TerrainShaders
                     float weave = (texture(uGroundHay, xz / (uGroundHayMetres * 0.6)).r * 0.6
                                  + texture(uGroundHay, mat2(0.6, 0.8, -0.8, 0.6) * xz / (uGroundHayMetres * 1.1)).r * 0.4) * 255.0 / 128.0 - 1.0;
                     albedo *= max(1.0 + weave * 1.4 * onPath * (1.0 - smoothstep(50.0, 120.0, dist)), 0.25);
+                }
+                // The paving (TrailMap's blue): grey setts, each its own shade, a little lighter in its middle, dark joints; where it
+                // thins out the setts go one by one and the meadow shows between them. Far off, their mean colour.
+                float paved = trail.b;
+                if (paved > 0.02)
+                {
+                    const vec3 Sett = vec3(0.36, 0.355, 0.34), Joint = vec3(0.12, 0.115, 0.1);
+                    float near = 1.0 - smoothstep(40.0, 70.0, dist);
+                    vec3 stones = Sett * 0.92;
+                    float here = smoothstep(0.2, 0.75, paved);
+                    if (near > 0.0)
+                    {
+                        vec2 sett = fanSett(xz);
+                        float laid = step(hash13(vec3(sett.y * 91.7, 3.1, 62.0)) * 0.999, here * 1.15);
+                        vec3 stone = Sett * (0.78 + 0.4 * sett.y) * (0.9 + 0.12 * smoothstep(0.0, 0.05, sett.x));
+                        stones = mix(stones, mix(Joint, stone, smoothstep(0.008, 0.022, sett.x)), near);
+                        here = mix(here, laid, near);
+                    }
+                    albedo = mix(albedo, stones, here);
                 }
             }
             return albedo * (0.75 + 0.5 * fine);
