@@ -5,10 +5,13 @@ namespace Alone.World;
 // The low walls round the hamlet (3 November 2026: "qualche muretto, nello stile delle pietre usate per le case, con mattoncini che escono
 // per dare tridimensionalità e una parte sommitaria di un materiale diverso... per circondare il villaggio e alcuni devono essere diroccati
 // un po' come quello della torre"): the tower's rubble, big darker stones standing out of both faces, a coping of slates; here and there
-// a stretch fallen away in narrow blocks, as the tower's ruined wall, its stones at its foot.
+// a stretch fallen away in narrow blocks, as the tower's ruined wall, its stones at its foot. Then ("il muro è troppo regolare. Gli angoli
+// vanno un po' smussati e più parti devono essere sfondate o parti più lunghe. Poi alcune altezze ogni tanto devono cambiare"): its
+// corners rounded, its sides bending a little every few metres, its height changing by courses, more of it fallen, some down to the ground.
 public sealed partial class Tower
 {
     private const float LowWallHigh = 1.3f, LowWallThick = 0.55f, LaneGate = 1.8f; // (a gate where the lane goes out at the far end)
+    private const float WallCorner = 2.6f, WallBendEvery = 7f, WallBend = 0.6f; // (the corners' reach; the sides bend every 7 to 11 m, up to 0.6 m off the line)
 
     /// <summary>
     /// Walls round the hamlet, in the tower's frame: from the tower's front corners (from beside its ruined wall on the right) out
@@ -19,28 +22,46 @@ public sealed partial class Tower
     public void Enclose(float wide, float from, float far, float level, Func<float, float, bool> free)
     {
         float y0 = Local(new Vector3(Middle.X, level, Middle.Z)).Y, t = LowWallThick, line = 0.8f;
+        List<Vector2> corners = from > 0f
+            ? [new(wide, -from), new(wide, -far), new(-wide, -far), new(-wide, -from)]
+            : [new(Half + (Plan.RuinedWall ? 4.8f : 0.4f), line), new(wide, line), new(wide, -far), new(-wide, -far), new(-wide, line), new(-Half - 0.4f, line)];
+        var way = Bent(Rounded(corners));
         var pieces = new List<Piece>();
         var feet = new List<(Vector2, Vector2)>();
-        float near = from > 0f ? -from : line + t / 2f;
-        if (from <= 0f)
-        {
-            float right = Half + (Plan.RuinedWall ? 4.8f : 0.4f), left = Half + 0.4f;
-            Run(new(right, y0, line), 0, wide - t / 2f - right, 1);
-            Run(new(-left, y0, line), 2, wide - t / 2f - left, 2);
-        }
-        Run(new(wide, y0, near), 1, near + far + t / 2f, 3);
-        Run(new(-wide, y0, near), 1, near + far + t / 2f, 4);
-        Run(new(-wide + t / 2f, y0, -far), 0, 2f * wide - t, 5, gate: wide - t / 2f);
-        AddOutworks(pieces, feet);
 
-        // A run of wall from `start` (its foot's middle) `length` metres along +x turned `quarter` quarter turns; `gate`, how far along
-        // the gap for the lane is in the middle of.
-        void Run(Vector3 start, int quarter, float length, int seed, float gate = float.NaN)
+        // Along the whole way (s from its start): where the gate is, where it has fallen, how high it stands.
+        var lengths = new float[way.Count];
+        for (int i = 1; i < way.Count; i++) lengths[i] = lengths[i - 1] + Vector2.Distance(way[i - 1], way[i]);
+        float total = lengths[^1], gate = float.NaN;
+        for (int i = 1; i < way.Count; i++)
+            if (float.IsNaN(gate) && way[i - 1].Y < -far + 3f && way[i].Y < -far + 3f && MathF.Sign(way[i - 1].X) != MathF.Sign(way[i].X))
+                gate = lengths[i - 1] + (lengths[i] - lengths[i - 1]) * way[i - 1].X / (way[i - 1].X - way[i].X);
+        // (Fallen: a stretch every 7 to 18 m, seven in ten, 2.5 to 8 m long, down to a third of its height or right through.)
+        var ruins = new List<(float From, float To, float Drop)>();
+        for (float c = 4f + 8f * Hash(1, 1, 901); c < total - 2f; c += 7f + 11f * Hash((int)c, 2, 902))
+            if (Hash((int)c, 3, 903) < 0.7f)
+            {
+                float w = 2.5f + 5.5f * Hash((int)c, 4, 904);
+                if (!float.IsNaN(gate) && c + w / 2f > gate - LaneGate - 1.5f && c - w / 2f < gate + LaneGate + 1.5f) continue;
+                ruins.Add((c - w / 2f, c + w / 2f, 0.6f + 0.5f * Hash((int)c, 5, 905)));
+            }
+        // (Its height by courses of 3 to 7 m: most as it is, now and then a good deal lower or higher.)
+        var courses = new List<(float To, float High)>();
+        for (float c = 0f; c < total;)
         {
-            if (length < 0.5f) return;
-            var run = new List<Piece>();
-            var turn = Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f);
-            Vector3 Place(Vector3 p) => start + Vector3.Transform(p, turn);
+            float next = c + 3f + 4f * Hash((int)c, 6, 906), r = Hash((int)c, 7, 907);
+            courses.Add((next, LowWallHigh + (r < 0.2f ? -0.4f : r < 0.35f ? -0.2f : r > 0.88f ? 0.35f : r > 0.75f ? 0.18f : 0f)));
+            c = next;
+        }
+        float High(float s) => courses.FirstOrDefault(c => s < c.To, courses[^1]).High;
+
+        for (int i = 1; i < way.Count; i++)
+        {
+            Vector2 p = way[i - 1], q = way[i];
+            float length = lengths[i] - lengths[i - 1], heading = MathF.Atan2(-(q.Y - p.Y), q.X - p.X), s0 = lengths[i - 1];
+            var start = new Vector3(p.X, y0, p.Y);
+            var turn = Matrix4x4.CreateRotationY(heading);
+            Vector3 Place(Vector3 v) => start + Vector3.Transform(v, turn);
             bool Stands(float a, float b)
             {
                 foreach (float s in (ReadOnlySpan<float>)[a, (a + b) / 2f, b])
@@ -51,68 +72,65 @@ public sealed partial class Tower
                     }
                 return true;
             }
-            // Where it has fallen: a stretch every 14 to 30 m, about one in two, 2.4 to 4.8 m long, down to a third of its height or lower.
-            var ruins = new List<(float From, float To, float Drop)>();
-            for (float c = 5f + 12f * Hash(seed, 1, 901); c < length - 3f; c += 14f + 16f * Hash(seed, (int)c, 902))
-                if (Hash(seed, (int)c, 903) < 0.55f)
-                {
-                    float w = 2.4f + 2.4f * Hash(seed, (int)c, 904);
-                    ruins.Add((c - w / 2f, c + w / 2f, 0.55f + 0.4f * Hash(seed, (int)c, 905)));
-                }
-            for (float s = 0f; s < length - 0.05f;)
+            var run = new List<Piece>();
+            for (float s = 0f; s < length - 0.02f;)
             {
-                int k = (int)(s * 10f) + 1000 * seed;
-                float a = s, b = MathF.Min(s + 0.9f + 0.7f * Hash(k, 1, 911), length);
-                if (length - b < 0.4f) b = length;
-                var ruin = ruins.FirstOrDefault(r => b > r.From && a < r.To);
-                if (ruin.To > 0f) b = MathF.Min(b, MathF.Max(a + 0.3f, a < ruin.From ? ruin.From : a + 0.3f));
+                float g = s0 + s;
+                int k = (int)(g * 10f) + 7;
+                var ruin = ruins.FirstOrDefault(r => g >= r.From - 0.01f && g < r.To);
+                bool fallen = ruin.To > 0f;
+                float a = s, b = MathF.Min(s + (fallen ? 0.3f : 0.9f + 0.7f * Hash(k, 1, 911)), length);
+                if (!fallen) foreach (var r in ruins) if (r.From - s0 > a + 0.05f && r.From - s0 < b) b = r.From - s0;
+                if (length - b < 0.35f) b = length;
                 s = b;
-                if (!float.IsNaN(gate) && b > gate - LaneGate && a < gate + LaneGate)
+                float ga = s0 + a, gb = s0 + b, ends = a <= 0f ? 0.08f : 0f, ende = b >= length ? 0.08f : 0f; // (past the ends at a bend)
+                if (!float.IsNaN(gate) && gb > gate - LaneGate && ga < gate + LaneGate)
                 {
-                    // (The gap: the wall ends either side of it a little higher, at a pier of big stones.)
-                    if (a < gate - LaneGate) b = gate - LaneGate; else if (b > gate + LaneGate) a = gate + LaneGate; else continue;
-                    s = b;
-                    if (!Stands(a, b)) continue;
-                    float pier = a < gate ? b - 0.6f : a;
-                    Stretch(run, a, b, LowWallHigh + 0.1f, k, coping: true);
-                    Pier(run, pier, k);
+                    // (The gap: the wall ends either side of it at a pier of big stones.)
+                    if (ga < gate - LaneGate) b = gate - LaneGate - s0; else if (gb > gate + LaneGate) a = gate + LaneGate - s0; else continue;
+                    if (b - a < 0.1f || !Stands(a, b)) continue;
+                    Stretch(run, a, b, High(s0 + (a + b) / 2f) + 0.1f, k, true, 0f, 0f);
+                    Pier(run, ga < gate ? b - 0.6f : a, k);
                     continue;
                 }
                 if (!Stands(a, b)) continue;
-                bool fallen = ruin.To > 0f && a >= ruin.From - 0.01f && b <= ruin.To + 0.31f;
                 if (fallen)
                 {
-                    // (Narrow blocks, each a little lower or higher, as the tower's ruined wall: the coping gone.)
-                    float u = Math.Clamp(((a + b) / 2f - ruin.From) / (ruin.To - ruin.From), 0f, 1f), bump = MathF.Max(0f, MathF.Sin(u * MathF.PI));
-                    float top = LowWallHigh * (1f - ruin.Drop * MathF.Sqrt(bump)) + 0.6f * Ragged(a, seed);
-                    Stretch(run, a, b, MathF.Max(0.2f, top), k, coping: false);
-                    if (Hash(k, 2, 912) < 0.4f)
+                    // (Narrow blocks, each a little lower or higher, as the tower's ruined wall, the coping gone; through, where it is lowest.)
+                    float u = Math.Clamp(((ga + gb) / 2f - ruin.From) / (ruin.To - ruin.From), 0f, 1f), bump = MathF.Max(0f, MathF.Sin(u * MathF.PI));
+                    float top = High(ruin.From) * (1f - ruin.Drop * MathF.Sqrt(bump)) + 0.6f * Ragged(ga, 3f);
+                    if (top > 0.12f) Stretch(run, a, b, top, k, false, ends, ende);
+                    if (Hash(k, 2, 912) < (top > 0.12f ? 0.35f : 0.7f))
                     {
-                        float side = Hash(k, 3, 913) < 0.5f ? -1f : 1f;
-                        Chunk(run, new((a + b) / 2f, 0.14f, side * (t / 2f + 0.25f + 0.5f * Hash(k, 4, 914))), new(0.22f, 0.14f, 0.18f), Hash(k, 5, 915) * 3f, 0.3f, Rock(k, 61));
+                        float side = Hash(k, 3, 913) < 0.5f ? -1f : 1f, off = top > 0.12f ? t / 2f + 0.25f + 0.5f * Hash(k, 4, 914) : (Hash(k, 4, 914) - 0.5f) * 1.6f;
+                        Chunk(run, new((a + b) / 2f, 0.12f, side * off), new(0.2f + 0.08f * Hash(k, 8, 918), 0.13f, 0.17f), Hash(k, 5, 915) * 3f, 0.3f, Rock(k, 61));
                     }
                     continue;
                 }
-                Stretch(run, a, b, LowWallHigh + 0.12f * (Hash(k, 6, 916) - 0.5f), k, coping: true);
+                Stretch(run, a, b, High(s0 + (a + b) / 2f) + 0.08f * (Hash(k, 6, 916) - 0.5f), k, true, ends, ende);
             }
-            foreach (var p in run)
+            foreach (var piece in run)
             {
-                var placed = Shifted(TurnedAbout(p, quarter, Vector3.Zero), start);
-                pieces.Add(placed);
-                if (p.Kind == PieceKind.Box && p.Solid)
-                {
-                    Vector3 lo = Point(placed.A), hi = Point(placed.B);
-                    feet.Add((new(MathF.Min(lo.X, hi.X), MathF.Min(lo.Z, hi.Z)), new(MathF.Max(lo.X, hi.X), MathF.Max(lo.Z, hi.Z))));
-                }
+                pieces.Add(Turned(piece, start, heading));
+                if (piece.Kind != PieceKind.Box || !piece.Solid) continue;
+                Vector2 lo = new(float.MaxValue), hi = new(float.MinValue);
+                foreach (float x in (ReadOnlySpan<float>)[piece.A.X, piece.B.X])
+                    foreach (float z in (ReadOnlySpan<float>)[piece.A.Z, piece.B.Z])
+                    {
+                        var w = Point(Place(new Vector3(x, 0f, z)));
+                        (lo, hi) = (Vector2.Min(lo, new(w.X, w.Z)), Vector2.Max(hi, new(w.X, w.Z)));
+                    }
+                feet.Add((lo, hi));
             }
         }
+        AddOutworks(pieces, feet);
 
-        // A stretch of wall from a to b along x, its top `top` over the ground, a little off the line (never perfectly straight), big stones
-        // standing out of either face, and on top, if it has one, slates laid across, each its own length, thickness and set.
-        void Stretch(List<Piece> into, float a, float b, float top, int k, bool coping)
+        // A stretch of wall from a to b along x (past them by `ends` and `ende` at a bend), its top `top` over the ground, a little off the line,
+        // big stones standing out of either face, and on top, if it has one, slates laid across, each its own length, thickness and set.
+        void Stretch(List<Piece> into, float a, float b, float top, int k, bool coping, float ends, float ende)
         {
-            float off = 0.05f * MathF.Sin(a * 0.45f + k % 7) + 0.03f * (Hash(k, 7, 917) - 0.5f), z0 = off - t / 2f, z1 = off + t / 2f;
-            into.Add(Box(new(a - 0.03f, Low, z0), new(b + 0.03f, top, z1), RubbleFace, coping ? RubbleFace : MossTop));
+            float off = 0.03f * (Hash(k, 7, 917) - 0.5f), z0 = off - t / 2f, z1 = off + t / 2f;
+            into.Add(Box(new(a - 0.03f - ends, Low, z0), new(b + 0.03f + ende, top, z1), RubbleFace, coping ? RubbleFace : MossTop));
             foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
             {
                 int n = (b - a) * (0.9f + 1.2f * Hash(k, side < 0 ? 8 : 9, 918)) is var c && c > 0.6f ? (int)MathF.Round(c) : 0;
@@ -129,11 +147,11 @@ public sealed partial class Tower
                 }
             }
             if (!coping) return;
-            for (float x = a; x < b - 0.05f;)
+            for (float x = a - ends; x < b + ende - 0.05f;)
             {
                 int j = (int)(x * 20f) + k * 13;
-                float l = MathF.Min(0.45f + 0.35f * Hash(j, 1, 931), b - x), thick = 0.07f + 0.04f * Hash(j, 2, 932);
-                if (b - x - l < 0.25f) l = b - x;
+                float l = MathF.Min(0.45f + 0.35f * Hash(j, 1, 931), b + ende - x), thick = 0.07f + 0.04f * Hash(j, 2, 932);
+                if (b + ende - x - l < 0.25f) l = b + ende - x;
                 into.Add(Lean(new(x + l / 2f, top + thick / 2f - 0.01f, off + 0.02f * (Hash(j, 3, 933) - 0.5f)), new(l / 2f - 0.008f, thick / 2f, t / 2f + 0.06f + 0.02f * Hash(j, 4, 934)),
                     0.025f * (Hash(j, 5, 935) - 0.5f), Slate with { Tint = Slate.Tint * (0.85f + 0.3f * Hash(j, 6, 936)) }, 0.03f * (Hash(j, 7, 937) - 0.5f)));
                 x += l;
@@ -153,6 +171,54 @@ public sealed partial class Tower
             into.Add(Box(new(x - 0.02f, Low, -t / 2f - 0.02f), new(x + 0.62f, top, t / 2f + 0.02f), Mortar));
             into.Add(Lean(new(x + 0.3f, top + 0.05f, 0f), new(0.44f, 0.05f, t / 2f + 0.14f), 0f, Slate));
         }
+    }
+
+    // The corners of a way rounded: each replaced by a curve from WallCorner before it to WallCorner after, the corner pulling it, seven points.
+    private static List<Vector2> Rounded(List<Vector2> corners)
+    {
+        var way = new List<Vector2> { corners[0] };
+        for (int i = 1; i < corners.Count - 1; i++)
+        {
+            Vector2 p = corners[i], before = corners[i - 1], after = corners[i + 1];
+            float r = MathF.Min(WallCorner, 0.45f * MathF.Min(Vector2.Distance(p, before), Vector2.Distance(p, after)));
+            Vector2 a = p + Vector2.Normalize(before - p) * r, b = p + Vector2.Normalize(after - p) * r;
+            for (int k = 0; k <= 6; k++)
+            {
+                float u = k / 6f;
+                way.Add(Vector2.Lerp(Vector2.Lerp(a, p, u), Vector2.Lerp(p, b, u), u));
+            }
+        }
+        way.Add(corners[^1]);
+        return way;
+    }
+
+    // The long straight parts of a way bent: a point every 7 to 11 m, up to WallBend aside (the corners' curves and the ends stay).
+    private static List<Vector2> Bent(List<Vector2> way)
+    {
+        var bent = new List<Vector2> { way[0] };
+        for (int i = 1; i < way.Count; i++)
+        {
+            Vector2 p = way[i - 1], q = way[i];
+            float length = Vector2.Distance(p, q);
+            Vector2 along = (q - p) / length, aside = new(-along.Y, along.X);
+            int parts = (int)(length / WallBendEvery);
+            for (int k = 1; k < parts; k++)
+            {
+                float u = (k + 0.4f * (Hash(i, k, 951) - 0.5f)) / parts;
+                bent.Add(p + (q - p) * u + aside * WallBend * (2f * Hash(i, k, 952) - 1f));
+            }
+            bent.Add(q);
+        }
+        return bent;
+    }
+
+    // A piece of a stretch (made along +x from 0) set on the way: from `start`, turned `heading` about the upright; a box becomes a block so turned.
+    private static Piece Turned(Piece p, Vector3 start, float heading)
+    {
+        var turn = Matrix4x4.CreateRotationY(heading);
+        if (p.Kind == PieceKind.Box)
+            return p with { Kind = PieceKind.Leaning, A = start + Vector3.Transform((p.A + p.B) / 2f, turn), B = (p.B - p.A) / 2f, R0 = heading, R1 = 0f, Axis = 1 };
+        return p with { A = start + Vector3.Transform(p.A, turn), R0 = p.R0 + heading };
     }
 
     private static readonly Surface Slate = new(Stone.Slate, 0.58f, 2.0f); // (the roofs' slates: at 1 they read pale grey in the sun)
