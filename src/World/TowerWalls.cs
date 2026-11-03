@@ -16,17 +16,39 @@ public sealed partial class Tower
     private const float WallBendEvery = 7f, WallBend = 0.6f; // (the sides bend every 7 to 11 m, up to 0.6 m off the line)
 
     /// <summary>
+    /// One side of the walls round the hamlet: <paramref name="Near"/> out from the lane; where an alley goes off on that side (3 November 2026),
+    /// <paramref name="Wide"/> out round its houses, from <paramref name="From"/> to <paramref name="To"/> metres out of the door (Wide no more
+    /// than Near: none).
+    /// </summary>
+    public readonly record struct WallSide(float Near, float Wide = 0f, float From = 0f, float To = 0f);
+
+    /// <summary>
     /// Walls round the hamlet, in the tower's frame: from the tower's front corners (from beside its ruined wall on the right) out
-    /// <paramref name="wide"/> either side of the lane, along it to <paramref name="far"/> metres out of the door, across there with a gate.
+    /// to each side's width (<paramref name="right"/> on +x, <paramref name="left"/>), along the lane to <paramref name="far"/> metres out of the
+    /// door, stepping out and in again round an alley's houses, across at the end with a gate.
     /// With <paramref name="from"/> over 0 (the hamlet below a tower on a rise) only the sides, from there. On the ground at
     /// <paramref name="level"/>; a stretch stands only where <paramref name="free"/> (the world's x, z) lets it: paths, houses, water pass.
     /// </summary>
-    public void Enclose(float wide, float from, float far, float level, Func<float, float, bool> free)
+    public void Enclose(WallSide right, WallSide left, float from, float far, float level, Func<float, float, bool> free)
     {
-        float y0 = Local(new Vector3(Middle.X, level, Middle.Z)).Y, t = LowWallThick, line = 0.8f;
-        List<Vector2> corners = from > 0f
-            ? [new(wide, -from), new(wide, -far), new(-wide, -far), new(-wide, -from)]
-            : [new(Half + (Plan.RuinedWall ? 4.8f : 0.4f), line), new(wide, line), new(wide, -far), new(-wide, -far), new(-wide, line), new(-Half - 0.4f, line)];
+        float y0 = Local(new Vector3(Middle.X, level, Middle.Z)).Y, t = LowWallThick, line = 0.8f, z0 = from > 0f ? -from : line;
+        var corners = new List<Vector2>();
+        if (from <= 0f) corners.Add(new(Half + (Plan.RuinedWall ? 4.8f : 0.4f), line));
+        corners.AddRange(Outline(right, 1f));
+        corners.AddRange(Enumerable.Reverse(Outline(left, -1f)));
+        if (from <= 0f) corners.Add(new(-Half - 0.4f, line));
+        // (A side from its start out to the far end: straight, or out round an alley's houses and back; where the step would come
+        // within 3 m of either end, wide all the way from that end.)
+        List<Vector2> Outline(WallSide w, float sx)
+        {
+            if (w.Wide <= w.Near + 1f) return [new(sx * w.Near, z0), new(sx * w.Near, -far)];
+            var o = new List<Vector2>();
+            if (w.From < -z0 + 3f) o.Add(new(sx * w.Wide, z0));
+            else o.AddRange([new(sx * w.Near, z0), new(sx * w.Near, -w.From), new(sx * w.Wide, -w.From)]);
+            if (w.To > far - 3f) o.Add(new(sx * w.Wide, -far));
+            else o.AddRange([new(sx * w.Wide, -w.To), new(sx * w.Near, -w.To), new(sx * w.Near, -far)]);
+            return o;
+        }
         var (way, isCorner) = Bent(corners);
         var pieces = new List<Piece>();
         var feet = new List<(Vector2, Vector2)>();

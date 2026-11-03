@@ -25,7 +25,12 @@ static partial class Checks
             Require(hamlet is not null, $"seme {seed}: nessun posto per il borgo accanto alla torre");
             var (houses, walk, flat) = hamlet!.Value;
             Console.WriteLine($"        seme {seed}: {houses.Count} case");
-            Require(houses.Count == 3, $"seme {seed}: {houses.Count} case lungo il viale, non 3");
+            // (Three along the lane, then two by each alley off it, 3 November 2026: all seven at the first seed.)
+            Require(houses.Count >= 3 && (houses.Count - 3) % 2 == 0, $"seme {seed}: {houses.Count} case, non 3 lungo il viale e due per vicolo");
+            if (seed == 1337) Require(houses.Count == 7, $"seme {seed}: {houses.Count} case nel borgo, non 7");
+            var details = houses.Skip(3).Select(h => h.Plan.Detail).ToList();
+            Require(details.Distinct().Count() == details.Count && details.All(d => d != DwellingDetail.None) && houses.Take(3).All(h => h.Plan.Detail == DwellingDetail.None), $"seme {seed}: le case dei vicoli non hanno ognuna i suoi dettagli");
+            foreach (var h in houses) Require(walk.Bare(h.Threshold(1.2f).X, h.Threshold(1.2f).Y) > 0.5f, $"seme {seed}: una porta senza il suo sentiero");
             Vector2 door = tower.Threshold(0f), ahead = Vector2.Normalize(tower.Threshold(1f) - door), across = new(-ahead.Y, ahead.X);
             float[] natural = [.. houses.Select(h => terrain.Height(h.Middle.X, h.Middle.Z))];
             terrain.SetSites(new[] { tower.Site }.Concat(houses.Select(h => h.Site)).Concat(flat));
@@ -57,11 +62,12 @@ static partial class Checks
             foreach (var home in houses)
             {
             var plan = home.Plan;
-            // Square to the lane, its door to it.
+            // Square to the lane, its door to it (by an alley: square to it, and well apart from the others all the same).
             var look = Vector2.Normalize(home.Threshold(1f) - home.Threshold(0f));
             var off = new Vector2(home.Middle.X, home.Middle.Z) - door;
-            Require(MathF.Abs(Vector2.Dot(look, ahead)) < 0.01f && Vector2.Dot(look, across) * Vector2.Dot(off, across) < 0f, $"seme {seed}: una casa non guarda il viale");
-            foreach (var other in houses) Require(other == home || Vector3.Distance(other.Middle, home.Middle) >= 20f, $"seme {seed}: due case troppo vicine");
+            bool byLane = houses.IndexOf(home) < 3;
+            Require(byLane ? MathF.Abs(Vector2.Dot(look, ahead)) < 0.01f && Vector2.Dot(look, across) * Vector2.Dot(off, across) < 0f : MathF.Abs(Vector2.Dot(look, ahead)) < 0.01f || MathF.Abs(Vector2.Dot(look, across)) < 0.01f, $"seme {seed}: una casa non guarda il viale");
+            foreach (var other in houses) Require(other == home || Vector3.Distance(other.Middle, home.Middle) >= (byLane && houses.IndexOf(other) < 3 ? 20f : 10f), $"seme {seed}: due case troppo vicine, a {Vector3.Distance(other.Middle, home.Middle):0.0} m");
             Near(terrain.Height(home.Threshold(0.3f).X, home.Threshold(0.3f).Y), home.Middle.Y, 0.15f, $"seme {seed}: la porta non è a livello del terreno");
             var architecture = new Structures();
             void Rebuild()

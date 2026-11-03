@@ -6,7 +6,7 @@ namespace Alone.World;
 /// What makes one house of the set: one storey or two, whether it has the little veranda at its side, drawn either way round,
 /// its width and depth, and the seed of every irregularity (0: as first made).
 /// </summary>
-public sealed record DwellingPlan(int Seed = 0, int Floors = 2, bool Veranda = true, bool Flipped = false, float Half = 3.6f, float Depth = 6.4f)
+public sealed record DwellingPlan(int Seed = 0, int Floors = 2, bool Veranda = true, bool Flipped = false, float Half = 3.6f, float Depth = 6.4f, DwellingDetail Detail = DwellingDetail.None)
 {
     /// <summary>The house tried beside the first tower: all it can have, the outer stair and the veranda.</summary>
     public static readonly DwellingPlan Trial = new();
@@ -28,13 +28,22 @@ public sealed record DwellingPlan(int Seed = 0, int Floors = 2, bool Veranda = t
 }
 
 /// <summary>
-/// How a hamlet is laid out: how many houses, how far along the lane the first, how far apart at least; <paramref name="Natural"/>: on the
-/// land as made, its sites not yet known, and always on the tower's level (the towers of the world: <see cref="TowerField"/>).
+/// What a house has that the others of the set lack (3 November 2026, the hamlet under La Torre grown by four houses "con dettagli differenti
+/// ma una base simile"): a stone chimney up the back wall, wooden shutters open beside the windows, a little roof of boards over the door
+/// (only with a floor above: under the eaves it would be lost), a woodpile under a lean-to against the back wall, barrels or crates by the door.
 /// </summary>
-public sealed record HamletRule(int Most, float First, float Apart, bool Natural)
+[Flags]
+public enum DwellingDetail { None = 0, Chimney = 1, Shutters = 2, Canopy = 4, Woodpile = 8, Barrels = 16, Crates = 32 }
+
+/// <summary>
+/// How a hamlet is laid out: how many houses, how far along the lane the first, how far apart at least; <paramref name="Natural"/>: on the
+/// land as made, its sites not yet known, and always on the tower's level (the towers of the world: <see cref="TowerField"/>);
+/// <paramref name="Alleys"/>: how many short lanes branch off the lane, square to it, each with a house at its end looking down it and one beside it.
+/// </summary>
+public sealed record HamletRule(int Most, float First, float Apart, bool Natural, int Alleys = 0)
 {
-    /// <summary>The hamlet under the first tower.</summary>
-    public static readonly HamletRule Under = new(3, 15f, 20f, false);
+    /// <summary>The hamlet under the first tower: three houses along the lane, and two alleys off it with two houses each (3 November 2026).</summary>
+    public static readonly HamletRule Under = new(3, 15f, 20f, false, 2);
     /// <summary>The house or two by every other tower ("attorno alle torri ci deve essere sempre almeno una o due casette"): the path is near.</summary>
     public static readonly HamletRule Beside = new(2, 10.5f, 16f, true);
 }
@@ -78,7 +87,8 @@ public sealed class Dwelling : Building
     private float Near => Wall;
     private float Far => Depth - Wall;
     private bool HasStair => Plan.Floors == 2;
-    private readonly record struct Hole(float At, float Half, float Sill, float Spring, float Bow, bool Door, int Seed);
+    // (Leaves: the shutters open beside a window, 1 on its left, 2 on its right, DwellingDetail.Shutters.)
+    private readonly record struct Hole(float At, float Half, float Sill, float Spring, float Bow, bool Door, int Seed, int Leaves = 0);
     private readonly List<Vector3> _lamps = new();
     private readonly List<Vector3> _torchHeads = new();
 
@@ -164,22 +174,117 @@ public sealed class Dwelling : Building
         bool joins = false;
         for (float l = past + 3f; l <= MathF.Min(length, past + LaneToPath) && !joins; l += 1f)
             if (trail((door + ahead * l).X, (door + ahead * l).Y) > 0.3f) (end, joins) = (l, true);
+        float reachable = length, lastJoint = joins ? end - 4f : reachable - LanePast; // (how far the lane could go on; where an alley may meet it at most)
         length = end;
-        var ways = new List<Cobbled.Way> { new(tower.Threshold(Cobbled.FromDoor), door + ahead * length, Cobbled.LaneHalf, !joins) };
-        foreach (var h in houses)
-        {
-            var from = h.Threshold(Cobbled.FromDoor);
-            ways.Add(new(from, door + ahead * Vector2.Dot(from - door, ahead), Cobbled.SpurHalf));
-        }
-        // (Thick posts with torches: along the lane, each side by turns, and by some of the houses, past their corners. Never before a door,
-        // 3 November 2026: "c'è un palo di illuminazione proprio di fronte a una porta. Questo per regola non deve mai accadere": one that
-        // would be goes a little along the lane, or is left out.)
+        // (Before a door, out past the lane, nothing stands: no post, no wall, no other house.)
         bool BeforeDoor(Vector2 at) => houses.Cast<Building>().Append(tower).Any(b =>
         {
             Vector2 sill = b.Threshold(0f), way = Vector2.Normalize(b.Threshold(1f) - sill), d = at - sill;
             float before = Vector2.Dot(d, way), across = MathF.Abs(d.X * way.Y - d.Y * way.X);
             return before > -0.5f && before < DoorKeptFree && across < DoorKeptWide;
         });
+        // (Alleys, 3 November 2026: "allarga il villaggio principale, crea altre 4 case con dettagli differenti ma una base simile, uniscile alle
+        // altre attraverso i soliti sentieri e allarga le mura o cambiane la forma se necessario". Each a short straight way square off the lane,
+        // one side and then the other, where it meets the lane at least AlleyApart from any other way, so no crossing has more than three ways;
+        // at its end a house looking down it, the way ending at its door, and beside it a house square to it, its door to it.)
+        int main = houses.Count;
+        var alleys = new List<(Vector2 From, Vector2 To)>();
+        var joints = houses.Select(h => Vector2.Dot(h.Threshold(Cobbled.FromDoor) - door, ahead)).Append(0f).ToList();
+        DwellingPlan AlleyPlan(int k)
+        {
+            var plan = DwellingPlan.Vary(seed * 31 + (main + k) * 7 + 1) with { Detail = AlleyDetails[k] };
+            return plan.Detail.HasFlag(DwellingDetail.Canopy) ? plan with { Floors = 2 } : plan;
+        }
+        bool Room(Vector2 at, int quarter, DwellingPlan plan, Dwelling? also, (Vector2 A, Vector2 B)? alley)
+        {
+            if (Vector2.Distance(at, start) < 12f) return false;
+            foreach (var p in Footprint(at, quarter, plan, AlleyRoom))
+            {
+                if (tower.Covers(p.X, p.Y) || taken(p.X, p.Y) || houses.Any(h => h.Covers(p.X, p.Y)) || also?.Covers(p.X, p.Y) == true || BeforeDoor(p)) return false;
+                if (Apart(p, door, door + ahead * (lastJoint + LanePast)) < Cobbled.LaneHalf + 1f || alleys.Any(a => Apart(p, a.From, a.To) < AlleyHalf + 1f)) return false;
+                if (alley is var (a0, a1) && Apart(p, a0, a1) < AlleyHalf + 1f) return false;
+            }
+            return Level(terrain, at, (x, z) => taken(x, z) || tower.Covers(x, z), 6f, 5f, how.Natural) is { } mean && MathF.Abs(mean - level) <= MostBank;
+        }
+        bool Alley(float along, float turn, float reach)
+        {
+            int k = houses.Count - main;
+            if (k + 1 >= AlleyDetails.Length) return false;
+            Vector2 dir = aside * turn, foot = door + ahead * along;
+            var endPlan = AlleyPlan(k);
+            var endAt = foot + dir * (reach + endPlan.Depth / 2f);
+            int endQuarter = QuarterToward(endAt, foot);
+            if (!Room(endAt, endQuarter, endPlan, null, null)) return false;
+            var last = new Dwelling(OriginFor(endAt, level, endQuarter, new Vector3(0f, 0f, endPlan.Depth / 2f)), endQuarter, level, endAt, endPlan) { _key = tower.Key is { } key ? $"{key} casa {houses.Count}" : null };
+            Vector2 from = last.Threshold(Cobbled.FromDoor);
+            float joint = Vector2.Dot(from - door, ahead);
+            Vector2 to = door + ahead * joint;
+            if (joint < AlleyFromTower || joint > lastJoint || joints.Any(j => MathF.Abs(j - joint) < AlleyApart)) return false;
+            float span = Vector2.Distance(from, to);
+            Vector2 way = (from - to) / span, across = new(-way.Y, way.X);
+            for (float s = Cobbled.LaneHalf; s < span - 1f; s += 0.5f)
+                foreach (float o in (ReadOnlySpan<float>)[-1f, 0f, 1f])
+                {
+                    var p = to + way * s + across * o * (AlleyHalf + 0.5f);
+                    if (tower.Covers(p.X, p.Y) || taken(p.X, p.Y) || houses.Any(h => h.Covers(p.X, p.Y)) || height(p.X, p.Y) < TerrainField.WaterLevel + 0.4f) return false;
+                }
+            var sidePlan = AlleyPlan(k + 1);
+            float nearer = Hash(seed, k, 805) < 0.5f ? -1f : 1f;
+            for (float s = AlleySideFirst; s <= span - AlleySideLast; s += 1f)
+                foreach (float u in (ReadOnlySpan<float>)[nearer, -nearer])
+                {
+                    var q = to + way * s;
+                    var at = q + ahead * u * (Setback + sidePlan.Depth / 2f);
+                    int quarter = QuarterToward(at, q);
+                    if (!Room(at, quarter, sidePlan, last, (from, to))) continue;
+                    houses.Add(last);
+                    houses.Add(new Dwelling(OriginFor(at, level, quarter, new Vector3(0f, 0f, sidePlan.Depth / 2f)), quarter, level, at, sidePlan) { _key = tower.Key is { } name ? $"{name} casa {houses.Count}" : null });
+                    alleys.Add((from, to));
+                    joints.Add(joint);
+                    return true;
+                }
+            return false;
+        }
+        float alleySide = Hash(seed, 3, 806) < 0.5f ? -1f : 1f;
+        float firstAlong = onRise ? FirstHouseBelow : how.First - 4f;
+        for (int a = 0; a < how.Alleys; a++)
+        {
+            // (The first a third of the way along the houses, the second three quarters, or as near as will do.)
+            float aim = float.Lerp(firstAlong, past + 4f, a == 0 ? 0.3f : 0.75f);
+            var alongs = Enumerable.Range(0, Math.Max(0, (int)(MathF.Min(past + AlleyBeyond, lastJoint) - firstAlong) + 1)).Select(i => firstAlong + i).OrderBy(l => MathF.Abs(l - aim)).ToList();
+            foreach (float turn in (ReadOnlySpan<float>)[alleySide, -alleySide])
+            {
+                bool made = false;
+                foreach (float along in alongs)
+                {
+                    for (float reach = AlleyLeast; !made && reach <= AlleyMost; reach += 2f) made = Alley(along, turn, reach);
+                    if (made) break;
+                }
+                if (made) { alleySide = -turn; break; }
+            }
+        }
+        // (An alley past the last house: the lane goes on past it, as it did past the last house.)
+        foreach (float joint in joints.Skip(main + 1))
+        {
+            past = MathF.Max(past, joint);
+            if (!joins) length = MathF.Min(reachable, MathF.Max(length, joint + LanePast));
+        }
+        var ways = new List<Cobbled.Way> { new(tower.Threshold(Cobbled.FromDoor), door + ahead * length, Cobbled.LaneHalf, !joins) };
+        for (int i = 0; i < houses.Count; i++)
+        {
+            var from = houses[i].Threshold(Cobbled.FromDoor);
+            if (i < main) ways.Add(new(from, door + ahead * Vector2.Dot(from - door, ahead), Cobbled.SpurHalf));
+            else if ((i - main) % 2 == 0) ways.Add(new(alleys[(i - main) / 2].From, alleys[(i - main) / 2].To, AlleyHalf));
+            else
+            {
+                var (a0, a1) = alleys[(i - main) / 2];
+                var way = Vector2.Normalize(a0 - a1);
+                ways.Add(new(from, a1 + way * Vector2.Dot(from - a1, way), Cobbled.SpurHalf));
+            }
+        }
+        // (Thick posts with torches: along the lane, each side by turns, and by some of the houses, past their corners. Never before a door,
+        // 3 November 2026: "c'è un palo di illuminazione proprio di fronte a una porta. Questo per regola non deve mai accadere": one that
+        // would be goes a little along the lane, or is left out.)
         bool Post(Vector2 at, int key)
         {
             if (tower.Covers(at.X, at.Y) || taken(at.X, at.Y) || houses.Any(h => h.Covers(at.X, at.Y)) || BeforeDoor(at)) return false;
@@ -192,30 +297,86 @@ public sealed class Dwelling : Building
                 if (Post(door + ahead * (along + shift) + aside * (posts % 2 == 0 ? side : -side) * PostOff, posts)) break;
         foreach (var h in houses)
             if (Hash(seed, ++posts, 803) < 0.7f)
-                Post(new Vector2(h.Middle.X, h.Middle.Z) + ahead * (Hash(seed, posts, 804) < 0.5f ? -1f : 1f) * (h.Half + 3f) + Vector2.Normalize(h.Threshold(1f) - h.Threshold(0f)) * (h.Depth / 2f + 1f), posts);
-        // (Walls round it, under La Torre: out past the houses either side, along the lane past the last, a gate where the lane goes out.)
+            {
+                var front = Vector2.Normalize(h.Threshold(1f) - h.Threshold(0f));
+                var by = MathF.Abs(Vector2.Dot(front, ahead)) < 0.5f ? ahead : aside; // (across the house's front)
+                Post(new Vector2(h.Middle.X, h.Middle.Z) + by * (Hash(seed, posts, 804) < 0.5f ? -1f : 1f) * (h.Half + 3f) + front * (h.Depth / 2f + 1f), posts);
+            }
+        // (Walls round it, under La Torre: out past the houses either side, along the lane past the last, a gate where the lane goes out;
+        // where an alley goes off, the wall on that side steps out round its houses and back in past them.)
         float wallsFar = 0f;
         if (!how.Natural)
         {
-            float wide = WallsLeast, far = past + WallsPast;
-            foreach (var h in houses)
+            float far = past + WallsPast;
+            var sides = new (float Near, float Wide, float From, float To)[] { (WallsLeast, 0f, float.MaxValue, float.MinValue), (WallsLeast, 0f, float.MaxValue, float.MinValue) };
+            for (int i = 0; i < houses.Count; i++)
             {
-                var d = new Vector2(h.Middle.X, h.Middle.Z) - door;
-                float reach = MathF.Max(h.Half, h.Depth / 2f);
-                wide = MathF.Max(wide, MathF.Abs(Vector2.Dot(d, aside)) + reach + WallsOff);
-                far = MathF.Max(far, Vector2.Dot(d, ahead) + reach + WallsOff);
+                var h = houses[i];
+                var f = tower.InFrame(h.Middle.X, h.Middle.Z);
+                float reach = MathF.Max(h.Half, h.Depth / 2f), out_ = MathF.Abs(f.X) + reach + WallsOff, along = -f.Y;
+                int s = f.X > 0f ? 0 : 1;
+                far = MathF.Max(far, along + reach + WallsOff);
+                if (i < main) sides[s].Near = MathF.Max(sides[s].Near, out_);
+                else sides[s] = (sides[s].Near, MathF.Max(sides[s].Wide, out_), MathF.Min(sides[s].From, along - reach - WallsOff), MathF.Max(sides[s].To, along + reach + WallsOff));
             }
+            foreach (var (from, to) in alleys)
+            {
+                var f = tower.InFrame(to.X, to.Y);
+                int s = tower.InFrame(from.X, from.Y).X > 0f ? 0 : 1;
+                sides[s] = sides[s] with { From = MathF.Min(sides[s].From, -f.Y - 3f), To = MathF.Max(sides[s].To, -f.Y + 3f) };
+            }
+            Tower.WallSide Side(int s) => new(MathF.Min(sides[s].Near, WallsMost), sides[s].Wide, sides[s].From, sides[s].To);
             wallsFar = far;
-            tower.Enclose(MathF.Min(wide, WallsMost), onRise ? FirstGroundBelow - 2f : 0f, far, level, (x, z) =>
+            tower.Enclose(Side(0), Side(1), onRise ? FirstGroundBelow - 2f : 0f, far, level, (x, z) =>
                 !taken(x, z) && !tower.Covers(x, z) && !houses.Any(h => h.Covers(x, z) || h.PostFeet.Any(p => Vector2.DistanceSquared(p, new(x, z)) < 0.8f * 0.8f))
                 && height(x, z) > TerrainField.WaterLevel + 0.3f && Vector2.Distance(new(x, z), start) > 2.5f && !BeforeDoor(new(x, z)));
         }
-        // (Discs along the lane, one level: where they overlap there is no seam; as far as the walls.)
+        // (Discs along the lane, one level: where they overlap there is no seam; as far as the walls. Along each alley too, to past its end.)
         var ground = new List<TerrainField.FlatSite>();
         for (float along = onRise ? FirstGroundBelow : 0f; along < MathF.Max(past + GroundEvery, wallsFar + GroundEvery / 2f); along += GroundEvery)
             ground.Add(new TerrainField.FlatSite((door + ahead * along).X, (door + ahead * along).Y, GroundFlat, GroundFlat + GroundMeet, level));
+        foreach (var (from, to) in alleys)
+        {
+            float span = Vector2.Distance(from, to);
+            for (float s = GroundEvery; s < span + GroundEvery; s += GroundEvery)
+            {
+                var p = to + (from - to) / span * MathF.Min(s, span + 4f);
+                ground.Add(new TerrainField.FlatSite(p.X, p.Y, GroundFlat, GroundFlat + GroundMeet, level));
+            }
+        }
         return (houses, new Cobbled(ways, seed), ground);
     }
+
+    // Points over the ground a house would take, all round it `margin` more (either way round: the stair on one side, the veranda on the other).
+    private static IEnumerable<Vector2> Footprint(Vector2 at, int quarter, DwellingPlan plan, float margin)
+    {
+        var turn = Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f);
+        float wide = plan.Half + VerandaOut + 0.3f + margin;
+        for (float z = -margin - 0.6f; z <= plan.Depth + margin + 1f; z += 1f)
+            for (float x = -wide; x <= wide; x += 1f)
+            {
+                var p = Vector3.Transform(new Vector3(x, 0f, z - plan.Depth / 2f), turn);
+                yield return at + new Vector2(p.X, p.Z);
+            }
+    }
+
+    // How far `p` is from the segment from `a` to `b`.
+    private static float Apart(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        float t = Math.Clamp(Vector2.Dot(p - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
+        return Vector2.Distance(p, a + ab * t);
+    }
+
+    // The four houses of the alleys, in order: the end of the first, the one beside it, the end of the second, the one beside it.
+    private static readonly DwellingDetail[] AlleyDetails =
+    [
+        DwellingDetail.Chimney | DwellingDetail.Shutters,
+        DwellingDetail.Canopy | DwellingDetail.Barrels,
+        DwellingDetail.Woodpile | DwellingDetail.Chimney,
+        DwellingDetail.Shutters | DwellingDetail.Canopy | DwellingDetail.Crates,
+    ];
+    private const float AlleyHalf = 0.9f, AlleyRoom = 2f, AlleyApart = 5f, AlleyFromTower = 9f, AlleyLeast = 16f, AlleyMost = 30f, AlleySideFirst = 9f, AlleySideLast = 5f, AlleyBeyond = 16f;
     private const float LaneMost = 70f, LanePast = 9f, LaneToPath = 16f, FirstHouseBelow = 33f, Setback = 5f, MostBank = 3f;
     private const float DoorKeptFree = 9f, DoorKeptWide = 1.6f; // (before a door, out to past the lane, nothing stands: no post, no wall)
     private const float WallsLeast = 14f, WallsMost = 17.5f, WallsOff = 4.5f, WallsPast = 7f; // (the walls round it: how far out either side of the lane, past the houses and the last of them)
@@ -226,7 +387,10 @@ public sealed class Dwelling : Building
 
     protected override bool Covers(Vector3 p)
     {
-        bool body = p.X > -Half - 0.4f && p.X < Half + 0.4f && p.Z > -0.4f && p.Z < Depth + 0.4f;
+        // (Past the back wall the chimney and the woodpile, before the front the barrels or crates by the door.)
+        float back = Plan.Detail.HasFlag(DwellingDetail.Woodpile) ? 1.2f : Plan.Detail.HasFlag(DwellingDetail.Chimney) ? 1f : 0.4f;
+        bool before = (Plan.Detail & (DwellingDetail.Barrels | DwellingDetail.Crates)) != 0 && p.X < -Half + 1.4f && p.Z > -1.8f;
+        bool body = p.X > -Half - 0.4f && p.X < Half + 0.4f && (p.Z > -0.4f || before) && p.Z < Depth + back;
         bool stair = HasStair && p.X > -Half - StairWide - 0.3f && p.X < -Half && p.Z > StairFootZ - 0.3f && p.Z < LandingTo + 0.3f;
         bool veranda = Plan.Veranda && p.X > Half && p.X < Half + VerandaOut + 0.3f && p.Z > VerandaFrom - 0.3f && p.Z < Depth - VerandaBack + 0.3f;
         return body || stair || veranda;
@@ -256,17 +420,19 @@ public sealed class Dwelling : Building
         var rubble = RubbleFace;
         bool two = Plan.Floors == 2;
         Hole Door() => new(DoorX, DoorHalf, 0f, Tower.DoorSpring, Tower.DoorBow, true, 10);
-        Hole Window(float at, float floor, int seed) => new(at, Tower.WindowHalf, floor + Tower.SideSill, floor + Tower.SideSpring, Tower.WindowBow, false, seed);
+        bool shutters = Plan.Detail.HasFlag(DwellingDetail.Shutters);
+        Hole Window(float at, float floor, int seed, int leaves = 3) => new(at, Tower.WindowHalf, floor + Tower.SideSill, floor + Tower.SideSpring, Tower.WindowBow, false, seed, shutters ? leaves : 0);
         float belly = FloorTop;
 
-        // The walls round the ground floor, and above them round the floor above.
-        Walls(into, 0, Low, belly, 0f, Wall, [Door(), Window(1.75f, 0f, 20)]);
+        // The walls round the ground floor, and above them round the floor above. (The front window's shutter on its right only: on its
+        // left hangs the torch; none on the dormer's, too narrow for them.)
+        Walls(into, 0, Low, belly, 0f, Wall, [Door(), Window(1.75f, 0f, 20, 2)]);
         Walls(into, 1, Low, belly, 0f, Wall, two ? [] : [Window(H - D / 2f, 0f, 22)]);
         Walls(into, 2, Low, belly, 0f, Wall, []);
         Walls(into, 3, Low, belly, 0f, Wall, [Window(D / 2f - H, 0f, 26)]);
         if (two)
         {
-            Walls(into, 0, FloorTop, top, Up, UpWall, [Window(0.9f, FloorTop, 30)]);
+            Walls(into, 0, FloorTop, top, Up, UpWall, [Window(0.9f, FloorTop, 30, 0)]);
             Walls(into, 1, FloorTop, top, Up, UpWall, [new(UpDoorAt, UpDoorHalf, 0f, FloorTop + UpDoorSpring, UpDoorBow, true, 32)]);
             Walls(into, 2, FloorTop, top, Up, UpWall, []);
             Walls(into, 3, FloorTop, top, Up, UpWall, [Window(2.2f - H, FloorTop, 34)]);
@@ -330,6 +496,9 @@ public sealed class Dwelling : Building
         Roof(into);
         if (HasStair) { Stair(into); Props(into, Handrail); }
         if (Plan.Veranda) Veranda(into);
+        if (Plan.Detail.HasFlag(DwellingDetail.Chimney)) Chimney(into);
+        if (Plan.Detail.HasFlag(DwellingDetail.Woodpile)) Woodpile(into);
+        if (Plan.Detail.HasFlag(DwellingDetail.Canopy) && two) Canopy(into);
     }
 
     // A wall made as a front wall, from `y0` to `y1`, `off` in from the face and `thick` through, round its openings; turned to its face.
@@ -363,6 +532,14 @@ public sealed class Dwelling : Building
                 frame.Add(Box(new(-0.64f, h.Sill - 0.16f, z1 - 0.32f), new(0.64f, h.Sill + 0.03f, z1 + 0.05f), Rock(4, h.Seed, 0.9f), solid: false));
                 Voussoirs(frame, arch, off, 0.33f, 7, h.Seed);
                 Jambs(frame, h.Half, h.Sill + 0.02f, h.Spring, off - 0.03f, 0.27f, h.Seed + 1);
+                foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
+                {
+                    if ((h.Leaves & (s < 0f ? 1 : 2)) == 0) continue;
+                    // (Clear of the corner stones at the wall's ends.)
+                    float inner = s * (h.Half + 0.3f), outer = s * (h.Half + 0.3f + LeafWide);
+                    float lo = MathF.Max(MathF.Min(inner, outer), from + 0.55f - h.At), hi = MathF.Min(MathF.Max(inner, outer), to - 0.55f - h.At);
+                    if (hi - lo > 0.3f) Leaf(frame, lo, hi, h.Sill - 0.04f, h.Spring + 0.5f, off, h.Seed * 2 + (s < 0f ? 0 : 1));
+                }
             }
             wall.AddRange(frame.Select(p => Shifted(p, new Vector3(h.At, 0f, 0f))));
             a = h.At + h.Half;
@@ -602,6 +779,132 @@ public sealed class Dwelling : Building
         into.Add(Box(new(DormerX - 0.09f, top - 0.02f, z0), new(DormerX + 0.09f, top + 0.1f, front + deep - 0.12f), Timber with { Tint = 0.7f }, solid: false)); // (the ridge board stops where the ridge meets the main roof)
     }
 
+    // ---- What one house has and the others lack (DwellingDetail) ----------------------------------------------------
+    private const float LeafWide = 0.42f, ChimneyX = 1.7f, ChimneyRise = 1.6f, WoodFrom = 0.95f, CanopyHalf = 1.35f, CanopyOut = 1f, CanopyDrop = 0.45f;
+
+    // A shutter open flat against the wall beside a window, from x0 to x1 (the window's middle at 0), its face a hand before the wall's at
+    // `face`: upright boards, each its own width and shade, two battens across, an iron strap on each.
+    private static void Leaf(List<Piece> into, float x0, float x1, float y0, float y1, float face, int seed)
+    {
+        float z1 = face - 0.015f, z0 = z1 - 0.045f;
+        int boards = Math.Max(2, (int)MathF.Round((x1 - x0) / 0.15f));
+        for (int i = 0; i < boards; i++)
+        {
+            float a = x0 + (x1 - x0) * i / boards, b = x0 + (x1 - x0) * (i + 1) / boards, drop = 0.03f * Hash(seed, i, 601);
+            into.Add(Box(new(a + 0.006f, y0 + drop, z0 + 0.008f * Hash(seed, i, 602)), new(b - 0.006f, y1 - 0.04f * Hash(seed, i, 603), z1), Grain with { Tint = 0.55f + 0.25f * Hash(seed, i, 604) }, solid: false));
+        }
+        foreach (float y in (ReadOnlySpan<float>)[y0 + 0.22f, y1 - 0.26f])
+        {
+            into.Add(Box(new(x0 + 0.02f, y - 0.06f, z0 - 0.03f), new(x1 - 0.02f, y + 0.06f, z0 + 0.005f), Timber with { Tint = 0.7f + 0.2f * Hash(seed, (int)(y * 10f), 605) }, solid: false));
+            into.Add(Box(new(x0 + 0.04f, y - 0.022f, z0 - 0.045f), new(x1 - 0.06f, y + 0.022f, z0 - 0.025f), Iron, solid: false));
+        }
+    }
+
+    // A chimney up the back wall, outside it, ChimneyX to the left of its middle seen from behind: a broad breast of the walls' rubble to a
+    // ledge of stone, then a narrower stack past the eaves, dark corner stones up it, a course out a hand at its top and a slate over the flue.
+    // Built as a front wall and turned to the back.
+    private void Chimney(List<Piece> into)
+    {
+        var c = new List<Piece>();
+        float cx = -ChimneyX, top = Eaves + ChimneyRise, shoulder = Plan.Floors == 2 ? FloorTop - 0.6f : 1.9f, back = Plan.Floors == 2 ? Up + 0.06f : 0.12f;
+        c.Add(Box(new(cx - 0.62f, Low, -0.78f), new(cx + 0.62f, shoulder, back), RubbleFace));
+        c.Add(Box(new(cx - 0.68f, shoulder, -0.84f), new(cx + 0.68f, shoulder + 0.13f, back), Rock(5, 600, 0.85f), MossTop));
+        c.Add(Box(new(cx - 0.45f, shoulder + 0.13f, -0.6f), new(cx + 0.45f, top, back), RubbleFace));
+        int k = 0;
+        for (float y = shoulder + 0.15f; y < top - 0.3f; k++)
+        {
+            float h = MathF.Min(0.22f + 0.14f * Hash(k, 1, 606), top - 0.3f - y), along = 0.24f + 0.12f * Hash(k, 2, 607), deep = 0.2f + 0.1f * Hash(k, 3, 608);
+            foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                // (Long on the face and short on the side by turns, as the walls' corner stones.)
+                bool face = (k + (s < 0f ? 0 : 1)) % 2 == 0;
+                float x0 = cx + s * 0.47f, x1 = cx + s * (0.47f - (face ? along + 0.1f : deep));
+                c.Add(Box(new(MathF.Min(x0, x1), y + 0.01f, -0.62f), new(MathF.Max(x0, x1), y + h - 0.01f, -0.6f + (face ? deep : along + 0.1f)), Rock(k, 609 + (s < 0f ? 0 : 1), 0.75f), solid: false));
+            }
+            y += h;
+        }
+        c.Add(Box(new(cx - 0.55f, top, -0.7f), new(cx + 0.55f, top + 0.14f, back + 0.08f), Rock(6, 601, 0.8f), MossTop));
+        foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
+            c.Add(Box(new(cx + s * 0.22f - 0.07f, top + 0.14f, -0.42f), new(cx + s * 0.22f + 0.07f, top + 0.32f, -0.1f), Rock(7, 602 + (s < 0f ? 0 : 1), 0.8f), solid: false));
+        c.Add(Lean(new(cx, top + 0.35f, -0.26f), new(0.36f, 0.03f, 0.26f), 0.02f, Slate));
+        into.AddRange(c.Select(p => Face(p, 2)));
+    }
+    private static readonly Surface Slate = new(Stone.Slate, 0.58f, 2.0f); // (the hamlet walls' coping, Tower.Enclose)
+
+    // A woodpile against the back wall, to the right of its middle seen from behind: logs with their cut ends out, row on row, each row
+    // set into the one below, the top row ragged, on two sleepers; over it a lean-to of boards from the wall on two posts. Turned to the back.
+    private void Woodpile(List<Piece> into)
+    {
+        var w = new List<Piece>();
+        float x0 = WoodFrom, x1 = Half - 0.65f, z0 = -0.72f, z1 = -0.1f, high = 1.25f;
+        foreach (float z in (ReadOnlySpan<float>)[z0 + 0.06f, z1 - 0.18f])
+            w.Add(Box(new(x0 - 0.06f, 0f, z), new(x1 + 0.06f, 0.1f, z + 0.12f), Timber with { Tint = 0.55f }, solid: false));
+        int k = 0, row = 0;
+        for (float y = 0.1f; y < high - 0.08f; row++)
+        {
+            float r = 0.085f;
+            for (float x = x0 + r + (row % 2) * r * 0.9f; x < x1 - r; k++)
+            {
+                float rr = 0.07f + 0.035f * Hash(k, 1, 611), long_ = z1 - z0 - 0.1f * Hash(k, 2, 612);
+                bool ragged = y + 2f * r > high - 0.25f && Hash(k, 3, 613) < 0.35f;
+                if (!ragged)
+                    w.Add(new Piece(PieceKind.Drum, new(x, y + rr, z0 + 0.05f * Hash(k, 4, 614)), new(long_, 0f, 0f), rr, rr * (0.92f + 0.12f * Hash(k, 5, 615)), 2,
+                        Timber with { Tint = 0.5f + 0.3f * Hash(k, 6, 616) }, Grain with { Tint = 0.85f + 0.3f * Hash(k, 7, 617) }, false));
+                x += 2f * r + 0.004f;
+            }
+            y += 1.72f * r;
+        }
+        // The lean-to.
+        float roofHigh = high + 0.65f, roofLow = high + 0.35f, out_ = z0 - 0.35f, slope = MathF.Atan2(roofHigh - roofLow, -out_), run = -out_ / MathF.Cos(slope) + 0.08f;
+        int seed = 620;
+        foreach (float x in (ReadOnlySpan<float>)[x0 - 0.05f, x1 + 0.05f])
+            Rail(w, new(x, 0f, out_ + 0.1f), new(x, roofLow - 0.02f, out_ + 0.1f), 0.05f, ref seed, true);
+        Rail(w, new(x0 - 0.2f, roofLow - 0.06f, out_ + 0.1f), new(x1 + 0.2f, roofLow - 0.06f, out_ + 0.1f), 0.055f, ref seed, false);
+        for (float x = x0 - 0.2f; x < x1 + 0.2f - 0.05f;)
+        {
+            int j = (int)(x * 10f) + 70;
+            float bw = MathF.Min(0.22f + 0.14f * Hash(j, 1, 621), x1 + 0.2f - x);
+            w.Add(Tilt(new(x + bw / 2f, (roofHigh + roofLow) / 2f + 0.02f * Hash(j, 2, 622), out_ / 2f), new(bw / 2f - 0.006f, 0.03f, run / 2f), 0.02f * (Hash(j, 3, 623) - 0.5f), -slope, Grain with { Tint = 0.5f + 0.25f * Hash(j, 4, 624) }));
+            x += bw;
+        }
+        into.AddRange(w.Select(p => Face(p, 2)));
+        AddGuard(Face(Box(new(x0 - 0.1f, 0f, out_ + 0.05f), new(x1 + 0.1f, high + 0.4f, 0f), Grain), 2));
+    }
+
+    // A little roof of boards over the door, against the wall above the band, on two struts from beside the doorway: only with a floor
+    // above (under the eaves of a single storey it would be lost).
+    private void Canopy(List<Piece> into)
+    {
+        float x0 = DoorX - CanopyHalf, x1 = DoorX + CanopyHalf, high = FloorTop + 0.35f, low = high - CanopyDrop, slope = MathF.Atan2(CanopyDrop, CanopyOut), run = CanopyOut / MathF.Cos(slope) + 0.1f;
+        int seed = 640;
+        Rail(into, new(x0 - 0.1f, FloorTop + 0.2f, Up - 0.08f), new(x1 + 0.1f, FloorTop + 0.2f, Up - 0.08f), 0.07f, ref seed, false); // (the plate on the wall)
+        float beamY = low - 0.15f, beamZ = -CanopyOut + 0.12f;
+        Rail(into, new(x0 - 0.05f, beamY, beamZ), new(x1 + 0.05f, beamY, beamZ), 0.065f, ref seed, false);
+        foreach (float x in (ReadOnlySpan<float>)[x0 + 0.15f, x1 - 0.15f])
+            Rail(into, new(x, FloorTop - 0.95f, -0.04f), new(x, beamY - 0.04f, beamZ + 0.04f), 0.055f, ref seed, false);
+        into.Add(Tilt(new((x0 + x1) / 2f, (high + low) / 2f - 0.03f, -CanopyOut / 2f + 0.02f), new(CanopyHalf + 0.12f, 0.025f, run / 2f), 0f, -slope, Planks with { Tint = 0.55f }));
+        for (float x = x0 - 0.15f; x < x1 + 0.15f - 0.05f;)
+        {
+            int j = (int)(x * 10f) + 90;
+            float bw = MathF.Min(0.2f + 0.15f * Hash(j, 1, 641), x1 + 0.15f - x);
+            if (x1 + 0.15f - x - bw < 0.12f) bw = x1 + 0.15f - x;
+            into.Add(Tilt(new(x + bw / 2f, (high + low) / 2f + 0.02f + 0.015f * Hash(j, 2, 642), -CanopyOut / 2f), new(bw / 2f - 0.006f, 0.03f, run / 2f + 0.02f * Hash(j, 3, 643)), 0.02f * (Hash(j, 4, 644) - 0.5f), -slope, Grain with { Tint = 0.5f + 0.25f * Hash(j, 5, 645) }));
+            x += bw;
+        }
+    }
+
+    // What stands outside by the door, left of it: barrels, a big one and a small one before it, or a stack of crates.
+    private void Outside(float f)
+    {
+        if (Plan.Detail.HasFlag(DwellingDetail.Barrels))
+        {
+            Furnish("barrel_large", new(-Half + 0.55f, f, -0.6f), 0.4f, 0.95f);
+            Furnish("barrel_small", new(-Half + 0.5f, f, -1.35f), 1.1f, 0.6f);
+        }
+        if (Plan.Detail.HasFlag(DwellingDetail.Crates))
+            Furnish("crates_stacked", new(-Half + 0.65f, f, -0.75f), 0.15f, 1.1f);
+    }
+
     // The stair up the left face, stone built up from below the ground, to a landing before the door of the floor above.
     private void Stair(List<Piece> into)
     {
@@ -716,6 +1019,7 @@ public sealed class Dwelling : Building
     {
         float f = 0.1f, mid = Depth / 2f;
         bool two = Plan.Floors == 2;
+        Outside(0f);
         // The table against the back wall, its two chairs before it; a candle, a plate and a bottle on it.
         float tx = 1.15f, tz = Far - 0.85f;
         Furnish("table_medium", new(tx, f, tz), 0f, TableTop);
