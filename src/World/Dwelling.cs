@@ -171,25 +171,54 @@ public sealed class Dwelling : Building
             var from = h.Threshold(Cobbled.FromDoor);
             ways.Add(new(from, door + ahead * Vector2.Dot(from - door, ahead), Cobbled.SpurHalf));
         }
-        // (Thick posts with torches: along the lane, each side by turns, and by some of the houses, past their corners.)
-        void Post(Vector2 at, int key)
+        // (Thick posts with torches: along the lane, each side by turns, and by some of the houses, past their corners. Never before a door,
+        // 3 November 2026: "c'è un palo di illuminazione proprio di fronte a una porta. Questo per regola non deve mai accadere": one that
+        // would be goes a little along the lane, or is left out.)
+        bool BeforeDoor(Vector2 at) => houses.Cast<Building>().Append(tower).Any(b =>
         {
-            if (tower.Covers(at.X, at.Y) || taken(at.X, at.Y) || houses.Any(h => h.Covers(at.X, at.Y))) return;
+            Vector2 sill = b.Threshold(0f), way = Vector2.Normalize(b.Threshold(1f) - sill), d = at - sill;
+            float before = Vector2.Dot(d, way), across = MathF.Abs(d.X * way.Y - d.Y * way.X);
+            return before > -0.5f && before < DoorKeptFree && across < DoorKeptWide;
+        });
+        bool Post(Vector2 at, int key)
+        {
+            if (tower.Covers(at.X, at.Y) || taken(at.X, at.Y) || houses.Any(h => h.Covers(at.X, at.Y)) || BeforeDoor(at)) return false;
             houses.MinBy(h => Vector2.Distance(at, new(h.Middle.X, h.Middle.Z)))!.PlantPost(new Vector3(at.X, level, at.Y), key);
+            return true;
         }
         int posts = 0;
         for (float along = onRise ? FirstHouseBelow - 4f : PostFirst; along <= past + 5f; along += PostEvery, posts++)
-            Post(door + ahead * along + aside * (posts % 2 == 0 ? side : -side) * PostOff, posts);
+            foreach (float shift in (ReadOnlySpan<float>)[0f, 2.5f, -2.5f])
+                if (Post(door + ahead * (along + shift) + aside * (posts % 2 == 0 ? side : -side) * PostOff, posts)) break;
         foreach (var h in houses)
             if (Hash(seed, ++posts, 803) < 0.7f)
                 Post(new Vector2(h.Middle.X, h.Middle.Z) + ahead * (Hash(seed, posts, 804) < 0.5f ? -1f : 1f) * (h.Half + 3f) + Vector2.Normalize(h.Threshold(1f) - h.Threshold(0f)) * (h.Depth / 2f + 1f), posts);
-        // (Discs along the lane, one level: where they overlap there is no seam.)
+        // (Walls round it, under La Torre: out past the houses either side, along the lane past the last, a gate where the lane goes out.)
+        float wallsFar = 0f;
+        if (!how.Natural)
+        {
+            float wide = WallsLeast, far = past + WallsPast;
+            foreach (var h in houses)
+            {
+                var d = new Vector2(h.Middle.X, h.Middle.Z) - door;
+                float reach = MathF.Max(h.Half, h.Depth / 2f);
+                wide = MathF.Max(wide, MathF.Abs(Vector2.Dot(d, aside)) + reach + WallsOff);
+                far = MathF.Max(far, Vector2.Dot(d, ahead) + reach + WallsOff);
+            }
+            wallsFar = far;
+            tower.Enclose(MathF.Min(wide, WallsMost), onRise ? FirstGroundBelow - 2f : 0f, far, level, (x, z) =>
+                !taken(x, z) && !tower.Covers(x, z) && !houses.Any(h => h.Covers(x, z) || h.PostFeet.Any(p => Vector2.DistanceSquared(p, new(x, z)) < 0.8f * 0.8f))
+                && height(x, z) > TerrainField.WaterLevel + 0.3f && Vector2.Distance(new(x, z), start) > 2.5f && !BeforeDoor(new(x, z)));
+        }
+        // (Discs along the lane, one level: where they overlap there is no seam; as far as the walls.)
         var ground = new List<TerrainField.FlatSite>();
-        for (float along = onRise ? FirstGroundBelow : 0f; along < past + GroundEvery; along += GroundEvery)
+        for (float along = onRise ? FirstGroundBelow : 0f; along < MathF.Max(past + GroundEvery, wallsFar + GroundEvery / 2f); along += GroundEvery)
             ground.Add(new TerrainField.FlatSite((door + ahead * along).X, (door + ahead * along).Y, GroundFlat, GroundFlat + GroundMeet, level));
         return (houses, new Cobbled(ways, seed), ground);
     }
     private const float LaneMost = 70f, LanePast = 9f, LaneToPath = 16f, FirstHouseBelow = 33f, Setback = 5f, MostBank = 3f;
+    private const float DoorKeptFree = 9f, DoorKeptWide = 1.6f; // (before a door, out to past the lane, nothing stands: no post, no wall)
+    private const float WallsLeast = 14f, WallsMost = 17.5f, WallsOff = 4.5f, WallsPast = 7f; // (the walls round it: how far out either side of the lane, past the houses and the last of them)
     private const float PostEvery = 7f, PostFirst = 7f, PostOff = 1.9f, GroundEvery = 12f, FirstGroundBelow = 35f, GroundFlat = 19f, GroundMeet = 14f;
 
     private string? _key;

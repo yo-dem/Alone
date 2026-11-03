@@ -423,7 +423,29 @@ public abstract class Building
     }
 
     /// <summary>Whether (x, z) is under the building or what stands by it (no grass, flowers or stones there).</summary>
-    public bool Covers(float x, float z) => Covers(Local(new Vector3(x, 0f, z)));
+    public bool Covers(float x, float z) => Covers(Local(new Vector3(x, 0f, z))) || Outworks(x, z, 0.1f);
+
+    // What stands off the building, planted after it (the hamlet's walls, Tower.Enclose): its pieces, given in the building's frame, and
+    // their feet in the world: nothing grows in them, no tree within OutworkClear, and no yard round them (their range of Pieces is skipped).
+    private readonly List<(Vector2 Min, Vector2 Max)> _outworks = new();
+    private int _outworksFrom, _outworksTo;
+    private const float OutworkClear = 1.5f;
+    protected void AddOutworks(List<Piece> local, List<(Vector2 Min, Vector2 Max)> feet)
+    {
+        (_outworksFrom, _outworksTo) = (Pieces.Count, Pieces.Count + local.Count);
+        Pieces = Pieces.Concat(local.Select(InWorld)).ToArray();
+        _outworks.AddRange(feet);
+    }
+    private bool Outworks(float x, float z, float margin)
+    {
+        foreach (var (min, max) in _outworks)
+            if (x > min.X - margin && x < max.X + margin && z > min.Y - margin && z < max.Y + margin) return true;
+        return false;
+    }
+    /// <summary>The feet of what stands off the building (the hamlet's walls), in the world.</summary>
+    public IReadOnlyList<(Vector2 Min, Vector2 Max)> OutworkFeet => _outworks;
+    /// <summary>The feet of the posts planted by it, in the world.</summary>
+    public IReadOnlyList<Vector2> PostFeet => _postFeet;
     /// <summary>The same, in the building's frame.</summary>
     protected abstract bool Covers(Vector3 local);
     /// <summary>Whether the ground at <paramref name="local"/> (the building's frame) is bare earth, the inner yard's darkest, with no tuft (a pen's floor).</summary>
@@ -442,7 +464,7 @@ public abstract class Building
     public Vector2 Threshold(float @out) { var p = Point(_doorLocal with { Y = 0f, Z = -@out }); return new(p.X, p.Z); }
 
     /// <summary>Whether a tree at (x, z) would stand too near.</summary>
-    public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room;
+    public bool Crowds(float x, float z) => new Vector2(x - Middle.X, z - Middle.Z).LengthSquared() < Room * Room || Outworks(x, z, OutworkClear);
 
     // The yard (the user's wish, 28 October 2026, for every building: "a terra tutto attorno deve esserci un colore
     // del terreno più chiaro/giallino, un po come fosse un sentiero. Irregolare... elimina l'erba"): bare ground of
@@ -470,7 +492,8 @@ public abstract class Building
     {
         var boxes = new List<Box>();
         // (Every piece at the foot, solid or only seen: the rough base and the threshold stand out of the walls.)
-        foreach (var piece in Pieces) (piece with { Solid = true }).Colliders(boxes);
+        for (int i = 0; i < Pieces.Count; i++)
+            if (i < _outworksFrom || i >= _outworksTo) (Pieces[i] with { Solid = true }).Colliders(boxes);
         boxes.RemoveAll(b => b.Min.Y > Middle.Y + 0.6f);
         // (Not the posts planted along the lane: no yard round them, "li non mi piacciono", 2 November 2026.)
         boxes.RemoveAll(b => _postFeet.Any(p => new Vector2((b.Min.X + b.Max.X) / 2f - p.X, (b.Min.Z + b.Max.Z) / 2f - p.Y).LengthSquared() < 0.6f * 0.6f));

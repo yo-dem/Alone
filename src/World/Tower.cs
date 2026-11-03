@@ -101,7 +101,7 @@ public sealed record TowerPlan(string Name, int Seed = 0, float FloorTop = 5.4f,
     private const float RoofChance = 0.3f; // (how often a tower whose model has none has a roof)
 }
 
-public sealed class Tower : Building
+public sealed partial class Tower : Building
 {
     public const float Wall = 0.9f; // the walls' thickness
     /// <summary>The body's half width and its depth (3.4 and 6.8 for the first; a tower's own since 30 October 2026).</summary>
