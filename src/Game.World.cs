@@ -85,7 +85,7 @@ public sealed partial class Game
         foreach (var torch in world.Torches)
         {
             if (torch.Key is { } key) _keptTorches.GetOrAdd(key, _ => new()).Add(torch.Index);
-            else if (torch.Building >= 0 && torch.Building < fixedOnes.Count) fixedOnes[torch.Building].LightTorch(torch.Index);
+            else if (torch.Building >= 0 && torch.Building < fixedOnes.Count) fixedOnes[torch.Building].ChangeTorch(torch.Index);
         }
         if (_scene.Towers is { } towers)
         {
@@ -154,13 +154,13 @@ public sealed partial class Game
         return saved;
     }
 
-    // The torches lit: as the furniture broken.
+    // The torches lit: as the furniture broken (those by the start, lit at a new game, by those put out: Building.ChangedTorches).
     private List<BrokenSave> SavedTorches()
     {
         var saved = new List<BrokenSave>();
         var fixedOnes = _scene.Buildings.Where(b => b.Key is null).ToList();
         for (int i = 0; i < fixedOnes.Count; i++)
-            foreach (int torch in fixedOnes[i].LitTorches) saved.Add(new BrokenSave(i, torch));
+            foreach (int torch in fixedOnes[i].ChangedTorches) saved.Add(new BrokenSave(i, torch));
         foreach (var t in _scene.Towers?.Known ?? [])
             foreach (int torch in t.LitTorches) saved.Add(new BrokenSave(-1, torch, t.Key));
         foreach (var (key, torches) in _keptTorches) saved.AddRange(torches.Select(p => new BrokenSave(-1, p, key)));

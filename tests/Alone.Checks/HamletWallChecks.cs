@@ -18,6 +18,14 @@ static partial class Checks
             if (Tower.Place(terrain, spawn, Taken, seed) is not { } tower) continue;
             var (houses, walk, _) = Dwelling.Hamlet(terrain, tower, spawn, Taken, paths.TrailBare, seed, DwellingPlan.Trial)!.Value;
             Building[] buildings = [tower, .. houses];
+            // (The village of the start has its torches lit at a new game, 3 November 2026; the save keeps those put out.)
+            foreach (var b in buildings) { b.TorchesLit = true; b.Reset(); }
+            Require(buildings.All(b => b.Torches.All(t => t.Lit)) && buildings.Sum(b => b.Torches.Count) > 20, $"seme {seed}: fiaccole del borgo non tutte accese");
+            houses[0].Torches[0].Lit = false;
+            Require(houses[0].ChangedTorches.SequenceEqual([0]) && buildings.Skip(2).All(b => !b.ChangedTorches.Any()), $"seme {seed}: il salvataggio non tiene la fiaccola spenta");
+            houses[0].Reset();
+            houses[0].ChangeTorch(0);
+            Require(!houses[0].Torches[0].Lit, $"seme {seed}: la fiaccola spenta non torna spenta dal salvataggio");
             var posts = houses.SelectMany(h => h.PostFeet).ToList();
             var walls = tower.OutworkFeet;
             foreach (var b in buildings)

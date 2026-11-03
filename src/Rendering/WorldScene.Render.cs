@@ -162,13 +162,19 @@ public sealed partial class WorldScene
             float away = Vector3.Distance(eye, d.Building.Middle);
             d.Close = away < BuildingNear || (d.Close && away < BuildingFar);
         }
-        void DrawBuildings(Frustum view)
+        foreach (var p in _parts)
+        {
+            float away = Vector3.Distance(eye, p.At);
+            p.Close = away < PartNear || (p.Close && away < PartFar);
+        }
+        void DrawBuildings(Frustum view, bool coarse = false)
         {
             foreach (var d in _drawn)
             {
-                (d.Close && d.Near is { } near ? near : d.Far).Draw(view); // (a tower of the world far until its near mesh is made)
-                foreach (var door in d.Close ? d.Doors : d.DoorsFar) door.Draw(view);
+                (!coarse && d.Close && d.Near is { } near ? near : d.Far).Draw(view); // (a tower of the world far until its near mesh is made)
+                foreach (var door in !coarse && d.Close ? d.Doors : d.DoorsFar) door.Draw(view);
             }
+            foreach (var p in _parts) (!coarse && p.Close ? p.Near : p.Far).Draw(view);
         }
         var shadowCenter = frame.ShadowCenter;
         if (On("shadow")) ShadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
@@ -181,7 +187,9 @@ public sealed partial class WorldScene
             BlockRenderer.Draw(new Frustum(ShadowMap.LightViewProjection));
             if (On("tower"))
             {
-                DrawBuildings(new Frustum(ShadowMap.LightViewProjection));
+                // (Their shadows from the far meshes, 3 November 2026: the near ones, rounded stone by stone, are some 400 thousand points a house and
+                // 1.3 million La Torre with its walls, and the shadow map cannot tell the rounding; with seven houses near they cost a quarter of the frame.)
+                DrawBuildings(new Frustum(ShadowMap.LightViewProjection), coarse: true);
                 foreach (var d in _drawn) if (d.Close) d.Furniture?.Draw();
             }
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
@@ -445,6 +453,7 @@ public sealed partial class WorldScene
     }
 
     /// <summary>The host's own light (the lantern in the hand) first, then the nearest point lights (of the flowers born of light, the crystal and glowstone blocks), into the uniform arrays.</summary>
+    private Vector3 _pointsLow, _pointsHigh; // (the box round every light's reach: the shader looks at none past it)
     private int CollectLights(Vector3 eye, PointLight? first, List<PointLight> more)
     {
         _lightCandidates.Clear();
@@ -460,6 +469,9 @@ public sealed partial class WorldScene
             (_pointPos[i], _pointColor[i], _pointRadius[i]) = (l.Position, l.Color, l.Radius);
             (_pointMin[i], _pointMax[i]) = l.Min == l.Max ? (new Vector3(-1e7f), new Vector3(1e7f)) : (l.Min, l.Max); // (no box: everywhere)
         }
+        (_pointsLow, _pointsHigh) = (new Vector3(1e7f), new Vector3(-1e7f));
+        for (int i = 0; i < count; i++)
+            (_pointsLow, _pointsHigh) = (Vector3.Min(_pointsLow, _pointPos[i] - new Vector3(_pointRadius[i])), Vector3.Max(_pointsHigh, _pointPos[i] + new Vector3(_pointRadius[i])));
         return count;
     }
 
@@ -506,6 +518,8 @@ public sealed partial class WorldScene
         shader.Set("uShadowBias", ShadowMap.DepthBias);
         shader.Set("uLightViewProj", ShadowMap.LightViewProjection);
         shader.Set("uPointCount", _lightCount);
+        shader.Set("uPointsLow", _pointsLow);
+        shader.Set("uPointsHigh", _pointsHigh);
         shader.Set("uPointPos", _pointPos.AsSpan(0, _lightCount));
         shader.Set("uPointColor", _pointColor.AsSpan(0, _lightCount));
         shader.Set("uPointRadius", _pointRadius.AsSpan(0, _lightCount));

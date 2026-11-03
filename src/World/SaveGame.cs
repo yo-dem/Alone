@@ -37,7 +37,7 @@ public sealed class WorldSave
     public List<DroppedSave> Dropped { get; set; } = new(); // (thrown out of the bag, lying about)
     public List<StoreSave> Stores { get; set; } = new(); // (what is kept in the buildings' stores: the wardrobe)
     public List<BrokenSave> Broken { get; set; } = new(); // (the furniture broken)
-    public List<BrokenSave> Torches { get; set; } = new(); // (the torches lit: as the furniture broken)
+    public List<BrokenSave> Torches { get; set; } = new(); // (the torches lit: as the furniture broken; for the buildings by the start, lit at a new game, those put out)
 }
 
 /// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>

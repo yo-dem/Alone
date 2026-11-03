@@ -221,6 +221,7 @@ public static class TerrainShaders
         uniform float uPointRadius[MAX_POINT_LIGHTS];
         uniform vec3 uPointMin[MAX_POINT_LIGHTS]; // the box a light stays in (WorldScene.CollectLights)
         uniform vec3 uPointMax[MAX_POINT_LIGHTS];
+        uniform vec3 uPointsLow, uPointsHigh; // (the box round every light's reach: past it none is looked at, 3 November 2026)
 
         // 1 = fully lit, 0 = in shadow; 3x3 PCF taps for soft edges, fading out
         // toward the border of the area covered by the shadow map.
@@ -284,6 +285,7 @@ public static class TerrainShaders
         // slightly wrapped so it spills softly over the shapes it touches.
         vec3 pointLighting(vec3 pos, vec3 n)
         {
+            if (any(lessThan(pos, uPointsLow)) || any(greaterThan(pos, uPointsHigh))) return vec3(0.0);
             vec3 sum = vec3(0.0), brightest = vec3(0.0);
             for (int i = 0; i < uPointCount; i++)
             {

@@ -139,6 +139,18 @@ public sealed partial class WorldScene : IDisposable
     private readonly List<Drawn> _drawn = [];
     private StructureRenderer? _pictures; // (holds the buildings' stone pictures)
     private const float BuildingNear = 38f, BuildingFar = 42f;
+    // A building's outworks (the hamlet's walls round La Torre, Building.OutworkRange) drawn apart, in squares of PartCell metres, each near or
+    // far by the camera's distance from its own middle (3 November 2026: with the walls grown round seven houses the tower's near mesh was 1.3
+    // million points, all of it drawn whenever the tower was near, the walls across the hamlet with it).
+    private sealed class Part(Vector3 at, StructureRenderer near, StructureRenderer far)
+    {
+        public readonly Vector3 At = at;
+        public readonly StructureRenderer Near = near, Far = far;
+        public bool Close = true;
+        public void Dispose() { Near.Dispose(); Far.Dispose(); }
+    }
+    private readonly List<Part> _parts = [];
+    private const float PartCell = 12f, PartNear = 30f, PartFar = 34f;
     /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
     public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
         ? [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)] : [(Pigs, PigModel), (Rabbits, RabbitModel)];
@@ -212,6 +224,7 @@ public sealed partial class WorldScene : IDisposable
         Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage }.OfType<Building>().Concat(Homes).ToArray();
         Footpaths.Walk = hamlet?.Lane;
         _fixed = Buildings;
+        if (TowerGallery is null) foreach (var b in Buildings) b.TorchesLit = true; // (the village of the start, its torches lit at a new game)
         // The towers of the world, beside the old paths, known wherever anything asks: the land levels itself under each,
         // the yards, grass, trees and stones keep off it (29 October 2026).
         Towers = TowerGallery is null ? new TowerField(TerrainField, Antiquities, (x, z) => Footpaths.TrailBare(x, z) > 0f || Antiquities.Covers(x, z), Footpaths.TrailBare, seed, Spawn) : null;
@@ -242,7 +255,14 @@ public sealed partial class WorldScene : IDisposable
                 mesh.Build(pieces, finish, ground);
                 return mesh;
             }
-            var drawn = new Drawn(b, Mesh(b.Pieces, StructureRenderer.Finish.Weathered), Mesh(b.Pieces, StructureRenderer.Finish.WeatheredFar),
+            var (from, to) = b.OutworkRange;
+            var own = b.Pieces.Take(from).Concat(b.Pieces.Skip(to)).ToArray();
+            foreach (var cell in b.Pieces.Skip(from).Take(to - from).GroupBy(p => ((int)MathF.Floor((p.A.X + p.B.X) / 2f / PartCell), (int)MathF.Floor((p.A.Z + p.B.Z) / 2f / PartCell))))
+            {
+                var at = cell.Aggregate(Vector3.Zero, (sum, p) => sum + (p.A + p.B) / 2f) / cell.Count();
+                _parts.Add(new Part(at, Mesh(cell, StructureRenderer.Finish.Weathered), Mesh(cell, StructureRenderer.Finish.WeatheredFar)));
+            }
+            var drawn = new Drawn(b, Mesh(own, StructureRenderer.Finish.Weathered), Mesh(own, StructureRenderer.Finish.WeatheredFar),
                 b.Doors.Select(d => Mesh(d.Pieces, StructureRenderer.Finish.Weathered)).ToArray(), b.Doors.Select(d => Mesh(d.Pieces, StructureRenderer.Finish.WeatheredFar)).ToArray());
             drawn.Furniture = PropRenderer.Of(_gl, b);
             _drawn.Add(drawn);
@@ -587,6 +607,8 @@ public sealed partial class WorldScene : IDisposable
         Stones?.Dispose();
         foreach (var d in _drawn) d.Dispose();
         _drawn.Clear();
+        foreach (var p in _parts) p.Dispose();
+        _parts.Clear();
         _streamed.Clear();
         _streamGeneration++;
         (_nearby, _looking) = (null, null);

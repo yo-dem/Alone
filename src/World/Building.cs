@@ -278,7 +278,7 @@ public abstract class Building
     {
         foreach (var d in _doors) d.Reset();
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
-        foreach (var t in _torches) t.Lit = false;
+        foreach (var t in _torches) t.Lit = TorchesLit;
         _broken.Clear();
     }
 
@@ -351,6 +351,13 @@ public abstract class Building
     public IReadOnlyList<Torch> Torches => _torches;
     /// <summary>The torches lit (their numbers).</summary>
     public IEnumerable<int> LitTorches => Enumerable.Range(0, _torches.Count).Where(i => _torches[i].Lit);
+    /// <summary>Whether its torches are lit at a new game (3 November 2026: "fai in modo che il villaggio di partenza abbia tutte le fiaccole
+    /// accese": La Torre and the houses of its hamlet, their posts too; the towers of the world keep theirs out).</summary>
+    public bool TorchesLit { get; set; }
+    /// <summary>The torches not as at a new game (their numbers): what the save keeps of a building by the start.</summary>
+    public IEnumerable<int> ChangedTorches => Enumerable.Range(0, _torches.Count).Where(i => _torches[i].Lit != TorchesLit);
+    /// <summary>A torch not as at a new game, from the save.</summary>
+    public void ChangeTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = !TorchesLit; }
     /// <summary>A torch lit, from the save.</summary>
     public void LightTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = true; }
     /// <summary>
@@ -442,6 +449,8 @@ public abstract class Building
             if (x > min.X - margin && x < max.X + margin && z > min.Y - margin && z < max.Y + margin) return true;
         return false;
     }
+    /// <summary>Where what stands off the building lies among its <see cref="Pieces"/> (drawn apart, in pieces: WorldScene).</summary>
+    public (int From, int To) OutworkRange => (_outworksFrom, _outworksTo);
     /// <summary>The feet of what stands off the building (the hamlet's walls), in the world.</summary>
     public IReadOnlyList<(Vector2 Min, Vector2 Max)> OutworkFeet => _outworks;
     /// <summary>The feet of the posts planted by it, in the world.</summary>

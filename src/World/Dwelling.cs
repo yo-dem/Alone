@@ -780,22 +780,23 @@ public sealed class Dwelling : Building
     }
 
     // ---- What one house has and the others lack (DwellingDetail) ----------------------------------------------------
-    private const float LeafWide = 0.42f, ChimneyX = 1.7f, ChimneyRise = 1.6f, WoodFrom = 0.95f, CanopyHalf = 1.35f, CanopyOut = 1f, CanopyDrop = 0.45f;
+    private const float LeafWide = 0.5f, ChimneyX = 1.7f, ChimneyRise = 1.6f, WoodFrom = 0.95f, CanopyHalf = 1.35f, CanopyOut = 1f, CanopyDrop = 0.45f;
 
     // A shutter open flat against the wall beside a window, from x0 to x1 (the window's middle at 0), its face a hand before the wall's at
-    // `face`: upright boards, each its own width and shade, two battens across, an iron strap on each.
+    // `face`: upright boards, each its own width and shade, two battens across, an iron strap on each. (Paler, thicker and further out than at
+    // first, 3 November 2026: thin and dark against the stone they were hardly seen.)
     private static void Leaf(List<Piece> into, float x0, float x1, float y0, float y1, float face, int seed)
     {
-        float z1 = face - 0.015f, z0 = z1 - 0.045f;
+        float z1 = face - 0.03f, z0 = z1 - 0.075f;
         int boards = Math.Max(2, (int)MathF.Round((x1 - x0) / 0.15f));
         for (int i = 0; i < boards; i++)
         {
             float a = x0 + (x1 - x0) * i / boards, b = x0 + (x1 - x0) * (i + 1) / boards, drop = 0.03f * Hash(seed, i, 601);
-            into.Add(Box(new(a + 0.006f, y0 + drop, z0 + 0.008f * Hash(seed, i, 602)), new(b - 0.006f, y1 - 0.04f * Hash(seed, i, 603), z1), Grain with { Tint = 0.55f + 0.25f * Hash(seed, i, 604) }, solid: false));
+            into.Add(Box(new(a + 0.006f, y0 + drop, z0 + 0.008f * Hash(seed, i, 602)), new(b - 0.006f, y1 - 0.04f * Hash(seed, i, 603), z1), Grain with { Tint = 1.1f + 0.3f * Hash(seed, i, 604) }, solid: false));
         }
         foreach (float y in (ReadOnlySpan<float>)[y0 + 0.22f, y1 - 0.26f])
         {
-            into.Add(Box(new(x0 + 0.02f, y - 0.06f, z0 - 0.03f), new(x1 - 0.02f, y + 0.06f, z0 + 0.005f), Timber with { Tint = 0.7f + 0.2f * Hash(seed, (int)(y * 10f), 605) }, solid: false));
+            into.Add(Box(new(x0 + 0.02f, y - 0.06f, z0 - 0.03f), new(x1 - 0.02f, y + 0.06f, z0 + 0.005f), Timber with { Tint = 0.85f + 0.2f * Hash(seed, (int)(y * 10f), 605) }, solid: false));
             into.Add(Box(new(x0 + 0.04f, y - 0.022f, z0 - 0.045f), new(x1 - 0.06f, y + 0.022f, z0 - 0.025f), Iron, solid: false));
         }
     }
@@ -807,26 +808,41 @@ public sealed class Dwelling : Building
     {
         var c = new List<Piece>();
         float cx = -ChimneyX, top = Eaves + ChimneyRise, shoulder = Plan.Floors == 2 ? FloorTop - 0.6f : 1.9f, back = Plan.Floors == 2 ? Up + 0.06f : 0.12f;
-        c.Add(Box(new(cx - 0.62f, Low, -0.78f), new(cx + 0.62f, shoulder, back), RubbleFace));
-        c.Add(Box(new(cx - 0.68f, shoulder, -0.84f), new(cx + 0.68f, shoulder + 0.13f, back), Rock(5, 600, 0.85f), MossTop));
-        c.Add(Box(new(cx - 0.45f, shoulder + 0.13f, -0.6f), new(cx + 0.45f, top, back), RubbleFace));
+        // (Course by course, each a little off the one below and of its own width, the whole narrowing and leaning a hand as it rises: no
+        // edge runs straight from the foot to the top, 3 November 2026, the stack first built as one box: "niente spigoli verticali vivi".)
+        int seed = Plan.Seed;
+        float lean = (Hash(seed, 1, 605) < 0.5f ? -1f : 1f) * (0.008f + 0.008f * Hash(seed, 2, 605));
         int k = 0;
-        for (float y = shoulder + 0.15f; y < top - 0.3f; k++)
+        for (float y = Low; y < shoulder - 0.05f; k++)
         {
-            float h = MathF.Min(0.22f + 0.14f * Hash(k, 1, 606), top - 0.3f - y), along = 0.24f + 0.12f * Hash(k, 2, 607), deep = 0.2f + 0.1f * Hash(k, 3, 608);
+            float h = y < 0f ? 0.3f - y : MathF.Min(0.35f + 0.2f * Hash(k, 1, 603), shoulder - y), t = MathF.Max(y, 0f) / shoulder;
+            float half = 0.62f - 0.05f * t + 0.04f * (Hash(k, 2, 603) - 0.5f), mid = cx + 0.035f * (Hash(k, 3, 603) - 0.5f);
+            c.Add(Box(new(mid - half, y, -0.78f + 0.04f * t + 0.03f * (Hash(k, 4, 603) - 0.5f)), new(mid + half, y + h, back), RubbleFace));
+            y += h;
+        }
+        c.Add(Box(new(cx - 0.66f, shoulder, -0.82f), new(cx + 0.66f, shoulder + 0.13f, back), Rock(5, 600, 0.85f), MossTop));
+        float off = 0f;
+        for (float y = shoulder + 0.13f; y < top - 0.02f; k++)
+        {
+            float h = MathF.Min(0.22f + 0.14f * Hash(k, 1, 606), top - y), along = 0.24f + 0.12f * Hash(k, 2, 607), deep = 0.2f + 0.1f * Hash(k, 3, 608);
+            float u = (y - shoulder) / MathF.Max(top - shoulder, 0.5f);
+            off = lean * (y - shoulder) + 0.03f * (Hash(k, 4, 606) - 0.5f);
+            float half = 0.45f - 0.04f * u + 0.03f * (Hash(k, 5, 606) - 0.5f), front = -0.6f + 0.03f * u + 0.03f * (Hash(k, 6, 606) - 0.5f), mid = cx + off;
+            c.Add(Box(new(mid - half, y, front), new(mid + half, y + h, back), RubbleFace));
             foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
             {
                 // (Long on the face and short on the side by turns, as the walls' corner stones.)
                 bool face = (k + (s < 0f ? 0 : 1)) % 2 == 0;
-                float x0 = cx + s * 0.47f, x1 = cx + s * (0.47f - (face ? along + 0.1f : deep));
-                c.Add(Box(new(MathF.Min(x0, x1), y + 0.01f, -0.62f), new(MathF.Max(x0, x1), y + h - 0.01f, -0.6f + (face ? deep : along + 0.1f)), Rock(k, 609 + (s < 0f ? 0 : 1), 0.75f), solid: false));
+                float x0 = mid + s * (half + 0.02f), x1 = mid + s * (half + 0.02f - (face ? along + 0.1f : deep));
+                c.Add(Box(new(MathF.Min(x0, x1), y + 0.01f, front - 0.02f), new(MathF.Max(x0, x1), y + h - 0.01f, front + (face ? deep : along + 0.1f)), Rock(k, 609 + (s < 0f ? 0 : 1), 0.75f), solid: false));
             }
             y += h;
         }
-        c.Add(Box(new(cx - 0.55f, top, -0.7f), new(cx + 0.55f, top + 0.14f, back + 0.08f), Rock(6, 601, 0.8f), MossTop));
+        float cap = cx + off;
+        c.Add(Box(new(cap - 0.53f, top, -0.68f), new(cap + 0.53f, top + 0.14f, back + 0.08f), Rock(6, 601, 0.8f), MossTop));
         foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
-            c.Add(Box(new(cx + s * 0.22f - 0.07f, top + 0.14f, -0.42f), new(cx + s * 0.22f + 0.07f, top + 0.32f, -0.1f), Rock(7, 602 + (s < 0f ? 0 : 1), 0.8f), solid: false));
-        c.Add(Lean(new(cx, top + 0.35f, -0.26f), new(0.36f, 0.03f, 0.26f), 0.02f, Slate));
+            c.Add(Box(new(cap + s * 0.22f - 0.07f, top + 0.14f, -0.42f), new(cap + s * 0.22f + 0.07f, top + 0.32f, -0.1f), Rock(7, 602 + (s < 0f ? 0 : 1), 0.8f), solid: false));
+        c.Add(Lean(new(cap, top + 0.35f, -0.26f), new(0.36f, 0.03f, 0.26f), 0.02f, Slate));
         into.AddRange(c.Select(p => Face(p, 2)));
     }
     private static readonly Surface Slate = new(Stone.Slate, 0.58f, 2.0f); // (the hamlet walls' coping, Tower.Enclose)
