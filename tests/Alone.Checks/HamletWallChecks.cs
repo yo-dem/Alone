@@ -36,19 +36,21 @@ static partial class Checks
                 Require(!walls.Any(w => p.X > w.Min.X - 0.3f && p.X < w.Max.X + 0.3f && p.Y > w.Min.Y - 0.3f && p.Y < w.Max.Y + 0.3f), $"seme {seed}: il viale passa sotto un muretto a {p.X:0.0} {p.Y:0.0}");
             foreach (var h in houses)
                 Require(!walls.Any(w => h.Covers((w.Min.X + w.Max.X) / 2f, (w.Min.Y + w.Max.Y) / 2f)), $"seme {seed}: un muretto dentro una casa");
-            // Paved inside the walls, in patches with the meadow between; none outside; no grass where it is paved.
-            int inside = 0, paved = 0;
-            var (lo, hi) = (tower.Enclosure.Aggregate(Vector2.Min), tower.Enclosure.Aggregate(Vector2.Max));
-            for (float x = lo.X - 6f; x <= hi.X + 6f; x += 0.7f)
-                for (float z = lo.Y - 6f; z <= hi.Y + 6f; z += 0.7f)
-                {
-                    float p = walk.Paved(x, z);
-                    if (p > 0f) inside++;
-                    if (p > 0.6f) { paved++; Require(walk.Bare(x, z) > 0.5f, $"seme {seed}: erba fra le pietre a {x:0.0} {z:0.0}"); }
-                    if (x < lo.X - 0.5f || x > hi.X + 0.5f || z < lo.Y - 0.5f || z > hi.Y + 0.5f) Require(p == 0f, $"seme {seed}: lastricato fuori dalle mura a {x:0.0} {z:0.0}");
-                }
-            Require(paved > inside * 0.3f && paved < inside * 0.85f, $"seme {seed}: lastricato {paved} punti su {inside} dentro le mura");
-            Console.WriteLine($"        lastricato: {100f * paved / inside:0}% del borgo");
+            // Stones along the lanes' edges, never on them, of all sizes, not evenly spaced, most in the corners where the ways meet.
+            var edge = walk.EdgeStones;
+            Require(edge.Count > 40, $"seme {seed}: solo {edge.Count} sassi ai bordi dei sentieri");
+            Require(edge.Count(e => walk.Bare(e.At.X, e.At.Y) > 0.9f) < edge.Count / 10, $"seme {seed}: sassi in mezzo al sentiero");
+            Require(edge.Max(e => e.Size) > 2.5f * edge.Min(e => e.Size), $"seme {seed}: sassi tutti della stessa misura");
+            var gaps = edge.Zip(edge.Skip(1), (a, b) => Vector2.Distance(a.At, b.At)).Where(d => d < 6f).ToList();
+            Require(gaps.Max() > 2.5f * gaps.Min(), $"seme {seed}: sassi a passo regolare");
+            // (And drawn: the land's loose stones take them, off the paths and the buildings.)
+            paths.Walk = walk;
+            paths.Buildings = buildings; // (their yards: bare ground all round the lanes)
+            var field = new Stones(terrain, null, seed, 4) { Paths = paths, Excluded = (x, z) => buildings.Any(b => b.Covers(x, z)) };
+            var cells = edge.Select(e => (Stones.Cell(e.At.X), Stones.Cell(e.At.Y))).Distinct();
+            int drawn = cells.Sum(c => field.In(c.Item1, c.Item2).Count(st => edge.Any(e => Vector2.Distance(e.At, new(st.At.X, st.At.Z)) < 0.01f)));
+            Require(drawn > edge.Count / 2, $"seme {seed}: disegnati {drawn} sassi dei {edge.Count} ai bordi");
+            Console.WriteLine($"        {edge.Count} sassi ai bordi dei sentieri, {drawn} disegnati, da {edge.Min(e => e.Size):0.00} a {edge.Max(e => e.Size):0.00} m");
             float length = walls.Sum(w => MathF.Max(w.Max.X - w.Min.X, w.Max.Y - w.Min.Y));
             Console.WriteLine($"        seme {seed}: {posts.Count} pali, {walls.Count} tratti di muretto, {length:0} m, {tower.Pieces.Count} pezzi della torre");
         }

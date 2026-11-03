@@ -28,7 +28,6 @@ public sealed partial class Tower
             ? [new(wide, -from), new(wide, -far), new(-wide, -far), new(-wide, -from)]
             : [new(Half + (Plan.RuinedWall ? 4.8f : 0.4f), line), new(wide, line), new(wide, -far), new(-wide, -far), new(-wide, line), new(-Half - 0.4f, line)];
         var (way, isCorner) = Bent(corners);
-        _enclosure = way.Select(v => { var w = Point(new Vector3(v.X, 0f, v.Y)); return new Vector2(w.X, w.Z); }).ToArray();
         var pieces = new List<Piece>();
         var feet = new List<(Vector2, Vector2)>();
 
@@ -215,10 +214,6 @@ public sealed partial class Tower
             return p with { Kind = PieceKind.Leaning, A = start + Vector3.Transform((p.A + p.B) / 2f, turn), B = (p.B - p.A) / 2f, R0 = heading, R1 = 0f, Axis = 1 };
         return p with { A = start + Vector3.Transform(p.A, turn), R0 = p.R0 + heading };
     }
-
-    private Vector2[] _enclosure = [];
-    /// <summary>The way the walls round the hamlet run, in the world (none without them): what is inside is paved (<see cref="Cobbled.Paved"/>).</summary>
-    public IReadOnlyList<Vector2> Enclosure => _enclosure;
 
     private static readonly Surface Slate = new(Stone.Slate, 0.58f, 2.0f); // (the roofs' slates: at 1 they read pale grey in the sun)
 }

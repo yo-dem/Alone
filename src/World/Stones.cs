@@ -98,6 +98,24 @@ public sealed class Stones
         if (_edges.TryGetValue((x, z), out var edge)) stones.AddRange(edge);
         if (Paths is { } paths) stones.RemoveAll(s => paths.Bare(s.At.X, s.At.Z) > 0.5f);
         if (Excluded is { } excluded) stones.RemoveAll(s => excluded(s.At.X, s.At.Z));
+        // (Along the hamlets' lanes, and most in their corners: Cobbled.EdgeStones.)
+        if (Paths is { } near)
+        {
+            var lanes = new HashSet<Cobbled>();
+            if (near.Walk is { } walk) lanes.Add(walk);
+            if (near.NearbyWalk is { } nearby)
+                foreach (var (cx, cz) in (ReadOnlySpan<(float, float)>)[(0.5f, 0.5f), (0f, 0f), (1f, 0f), (0f, 1f), (1f, 1f)])
+                    if (nearby((x + cx) * CellSize, (z + cz) * CellSize) is { } lane) lanes.Add(lane);
+            foreach (var lane in lanes)
+                foreach (var e in lane.EdgeStones)
+                {
+                    if (Cell(e.At.X) != x || Cell(e.At.Y) != z) continue;
+                    float E(int n) => Hash(e.Key, n, _seed + 43);
+                    // (Off the lane itself and the buildings, not off the yards' bare ground, which is all round a hamlet's lanes.)
+                    if (lane.Bare(e.At.X, e.At.Y) > 0.5f || Excluded?.Invoke(e.At.X, e.At.Y) == true) continue;
+                    if (Place(e.At, e.Size, E(0), E(1), E(2), E(3)) is { } stone) stones.Add(stone);
+                }
+        }
         return stones;
     }
 

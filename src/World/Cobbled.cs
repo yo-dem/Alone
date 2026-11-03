@@ -26,15 +26,92 @@ public sealed class Cobbled
     /// <summary>The line along the lane, the first of the ways.</summary>
     public IReadOnlyList<Vector2> Points => _strands[0].Line;
 
-    public Cobbled(IReadOnlyList<Way> ways, int seed, IReadOnlyList<Vector2>? walls = null)
+    public Cobbled(IReadOnlyList<Way> ways, int seed)
     {
         _seed = seed;
-        _walls = walls is { Count: > 2 } ? [.. walls] : [];
-        (_wallsMin, _wallsMax) = _walls.Length == 0 ? (Vector2.Zero, Vector2.Zero) : (_walls.Aggregate(Vector2.Min), _walls.Aggregate(Vector2.Max));
         _strands = ways.Select((w, i) => Make(w, i)).ToArray();
         (_min, _max) = (_strands[0].Line[0], _strands[0].Line[0]);
         foreach (var s in _strands)
             foreach (var p in s.Line) (_min, _max) = (Vector2.Min(_min, p), Vector2.Max(_max, p));
+        _edgeStones = new Lazy<IReadOnlyList<EdgeStone>>(MakeEdgeStones);
+    }
+
+    // Stones along its edges (3 November 2026, the paving inside the walls given up: "lasciamo il sentiero, al limite aggiungiamo qualche sasso
+    // ai bordi dei sentieri, maggiormente sugli angoli, sempre di dimensione diversa e non regolarmente spaziati"): on either side of every way,
+    // a little past its edge, now close, now far apart, now and then a long gap; most small, a few bigger; and where a way from a door meets the
+    // lane, a handful in each of the two corners, bigger. Drawn as the land's loose stones (Stones), which keep them off the paths and buildings.
+    /// <summary>A stone by a way: where, about how big across, its own number (for its shape and turn).</summary>
+    public readonly record struct EdgeStone(Vector2 At, float Size, int Key);
+    private readonly Lazy<IReadOnlyList<EdgeStone>> _edgeStones;
+    /// <summary>The stones along its edges, most in the corners where the ways meet.</summary>
+    public IReadOnlyList<EdgeStone> EdgeStones => _edgeStones.Value;
+    private const float StoneFromDoor = 1.5f, StoneKept = 0.6f;
+
+    private IReadOnlyList<EdgeStone> MakeEdgeStones()
+    {
+        var stones = new List<EdgeStone>();
+        int key = 0;
+        for (int si = 0; si < _strands.Length; si++)
+        {
+            var s = _strands[si];
+            float total = s.Along[^1];
+            foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                for (float a = (si == 0 ? 1f : StoneFromDoor) + 1.5f * Hash(si, side < 0 ? 1 : 2, 51); a < total - 0.6f;)
+                {
+                    key++;
+                    float R(int n) => Hash(key, n, _seed + 53);
+                    var (p, way) = At(s, a);
+                    float half = HalfAt(s, p, a);
+                    if (half > 0.3f && R(0) < StoneKept)
+                    {
+                        var out_ = new Vector2(-way.Y, way.X) * side;
+                        float size = R(1) < 0.15f ? 0.35f + 0.25f * R(2) : 0.12f + 0.25f * R(2) * R(2); // (8 to 50 cm at first: hardly seen)
+                        stones.Add(new(p + out_ * (half + 0.12f + 0.4f * R(3) + size / 2f) + way * 0.3f * (R(4) - 0.5f), size, key));
+                    }
+                    a += R(5) < 0.15f ? 3f + 4f * R(6) : 0.4f + 1.8f * R(6) * R(6);
+                }
+            }
+            // (The corners where a way from a door meets the lane: its end is on the lane's line.)
+            if (si == 0) continue;
+            Vector2 end = s.Line[^1], toward = Vector2.Normalize(end - s.Line[^2]), along = new(-toward.Y, toward.X);
+            foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                var corner = end - toward * (LaneHalf + 0.25f) + along * side * (s.Half + 0.25f);
+                int count = 3 + (int)(4f * Hash(si, side < 0 ? 3 : 4, 55));
+                for (int i = 0; i < count; i++)
+                {
+                    key++;
+                    float R(int n) => Hash(key, n, _seed + 57);
+                    float size = i == 0 ? 0.4f + 0.3f * R(0) : 0.14f + 0.3f * R(0) * R(0);
+                    // (Out of the corner, away from both ways: back along the way from the door and aside from it.)
+                    var at = corner - toward * (0.1f + 0.9f * R(1)) + along * side * (0.1f + 0.9f * R(2)) + new Vector2(R(3) - 0.5f, R(4) - 0.5f) * 0.25f;
+                    stones.Add(new(at, size, key));
+                }
+            }
+        }
+        return stones;
+    }
+
+    // The point `along` metres along a way, and the way it runs there.
+    private static (Vector2 At, Vector2 Way) At(Strand s, float along)
+    {
+        int i = 1;
+        while (i < s.Line.Length - 1 && s.Along[i] < along) i++;
+        Vector2 a = s.Line[i - 1], b = s.Line[i];
+        float t = Math.Clamp((along - s.Along[i - 1]) / MathF.Max(s.Along[i] - s.Along[i - 1], 1e-4f), 0f, 1f);
+        return (Vector2.Lerp(a, b, t), Vector2.Normalize(b - a));
+    }
+
+    private static float Hash(int x, int z, int seed)
+    {
+        unchecked
+        {
+            uint h = (uint)(x * 374761393 + z * 668265263 + seed * 1442695041);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= h >> 16;
+            return ((h ^ (h >> 13)) & 0xFFFF) / 65535f;
+        }
     }
 
     // A way in steps of about half a metre, wandering a little off the straight if it is long enough to (none at its ends).
@@ -77,67 +154,8 @@ public sealed class Cobbled
         return best + Fray * (Trail.Noise2(x * 0.9f, z * 0.9f, _seed + 11) * 2f - 1f);
     }
 
-    /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge; and where it is paved, no grass among the stones.</summary>
-    public float Bare(float x, float z) => MathF.Max(1f - Trail.Smooth(-0.3f, 0.15f, Past(x, z)),
-        MathF.Max(Trail.Smooth(PavedBare - 0.12f, PavedBare + 0.12f, Paved(x, z)), Trail.Smooth(EarthBare - 0.08f, EarthBare + 0.08f, Earth(x, z))));
-
-    // The paving inside the walls (3 November 2026, with a picture of a town paved in fans of setts, grass between its blocks: "all'interno
-    // delle mura ci deve essere una sorta di pavimentazione in pietre, che si mischia alla texture dell'erba attuale"): how much of the ground is
-    // paved, drawn by the terrain (TrailMap's blue, the setts in TerrainShaders), thinning out over PavedEdge metres from the walls; where it
-    // thins the setts go one by one (the shader) and the grass grows among them, none where it is past PavedBare. Then ("troppo ordinato...
-    // sembra che tu abbia creato una strada, io vorrei un effetto nello stile di come il pavimento si integra col terreno davanti il portone
-    // dell'immagine... con quel misto di verde e marrone"): not along the lane but before the doors, out some PavedByDoor metres, ragged, and in
-    // scattered patches; round it and here and there bare brown earth (Earth), the meadow between.
-    private readonly Vector2[] _walls;
-    private readonly Vector2 _wallsMin, _wallsMax;
-    private const float PavedEdge = 2.5f, PavedBare = 0.55f, PavedShare = 0.3f, PavedByDoor = 6f, EarthBare = 0.5f, EarthShare = 0.3f;
-
-    // How far inside the walls (x, z) is, fading in from them: 0 outside.
-    private float Within(float x, float z)
-    {
-        if (_walls.Length == 0 || x < _wallsMin.X || x > _wallsMax.X || z < _wallsMin.Y || z > _wallsMax.Y) return 0f;
-        var q = new Vector2(x, z);
-        bool inside = false;
-        float nearest = float.MaxValue;
-        for (int i = 0, j = _walls.Length - 1; i < _walls.Length; j = i++)
-        {
-            Vector2 a = _walls[j], b = _walls[i];
-            if ((a.Y > z) != (b.Y > z) && x < a.X + (z - a.Y) * (b.X - a.X) / (b.Y - a.Y)) inside = !inside;
-            if (i == 0) continue; // (the closing side runs past the tower's front, where no wall stands)
-            Vector2 ab = b - a;
-            float t = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f);
-            nearest = MathF.Min(nearest, Vector2.Distance(q, a + ab * t));
-        }
-        return inside ? Trail.Smooth(0.4f, PavedEdge, nearest) : 0f;
-    }
-
-    /// <summary>How paved the ground is at (x, z), 0 to 1: inside the hamlet's walls.</summary>
-    public float Paved(float x, float z)
-    {
-        float within = Within(x, z);
-        return within <= 0f ? 0f : within * PavedHere(x, z);
-    }
-    private float PavedHere(float x, float z)
-    {
-        float n = 0.6f * Trail.Noise2(x * 0.13f, z * 0.13f, _seed + 31) + 0.4f * Trail.Noise2(x * 0.4f, z * 0.4f, _seed + 33);
-        float patches = Trail.Smooth(1f - PavedShare - 0.12f, 1f - PavedShare + 0.12f, n);
-        // (Before each door: every way starts at one.)
-        float reach = PavedByDoor * (0.55f + 0.9f * Trail.Noise2(x * 0.45f, z * 0.45f, _seed + 35)), byDoor = 0f;
-        foreach (var s in _strands) byDoor = MathF.Max(byDoor, 1f - Trail.Smooth(0.6f * reach, reach, Vector2.Distance(new(x, z), s.Line[0])));
-        return MathF.Max(patches, byDoor);
-    }
-
-    /// <summary>How much bare brown earth there is at (x, z): round the paving and in patches of its own inside the walls (TrailMap's alpha:
-    /// a brown of its own, mossy in places; the path's pale earth, darkened, read as yellow straw round the setts).</summary>
-    public float Earth(float x, float z)
-    {
-        float within = Within(x, z);
-        if (within <= 0f) return 0f;
-        float paved = within * PavedHere(x, z), n = 0.65f * Trail.Noise2(x * 0.22f, z * 0.22f, _seed + 41) + 0.35f * Trail.Noise2(x * 0.7f, z * 0.7f, _seed + 43);
-        float round = Trail.Smooth(0.04f, 0.35f, paved) * (0.45f + 0.55f * Trail.Noise2(x * 0.5f, z * 0.5f, _seed + 45));
-        return within * MathF.Max(round, Trail.Smooth(1f - EarthShare - 0.1f, 1f - EarthShare + 0.1f, n));
-    }
-
+    /// <summary>How bare the ground is at (x, z): 1 on it, 0 past its edge.</summary>
+    public float Bare(float x, float z) => 1f - Trail.Smooth(-0.3f, 0.15f, Past(x, z));
     /// <summary>How much of the path's earth colours the ground: whole on it, fading past its edge as the world's path does.</summary>
     public float Wear(float x, float z)
     {
@@ -158,5 +176,5 @@ public sealed class Cobbled
     /// solo il colore più scuro"): whole on it, fading just past its edge.</summary>
     public float Dark(float x, float z) => DarkShare * (1f - Trail.Smooth(-0.2f, 0.5f, Past(x, z))) * Patches(x, z);
     /// <summary>How tall the meadow grows beside it, against its own height.</summary>
-    public float Verge(float x, float z) => MathF.Min(float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z))), 1f - 0.6f * Trail.Smooth(0.15f, PavedBare, MathF.Max(Paved(x, z), Earth(x, z))));
+    public float Verge(float x, float z) => float.Lerp(0.25f, 1f, Trail.Smooth(0.1f, 2.2f, Past(x, z)));
 }
