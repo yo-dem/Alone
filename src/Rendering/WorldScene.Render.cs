@@ -78,6 +78,13 @@ public sealed partial class WorldScene
     private readonly Vector3[] _pointMin = new Vector3[TerrainShaders.MaxPointLights];
     private readonly Vector3[] _pointMax = new Vector3[TerrainShaders.MaxPointLights];
     private int _lightCount;
+    // The rooms kept dim this frame (CollectShelters).
+    private readonly Vector3[] _shelterMin = new Vector3[TerrainShaders.MaxShelters];
+    private readonly Vector3[] _shelterMax = new Vector3[TerrainShaders.MaxShelters];
+    private readonly Vector3[] _shelterDoor = new Vector3[TerrainShaders.MaxShelters];
+    private readonly float[] _shelterOpen = new float[TerrainShaders.MaxShelters];
+    private int _shelterCount;
+    private Vector3 _sheltersLow, _sheltersHigh;
     private readonly List<DebrisCube> _cubeList = new();
 
     /// <summary>Gathers what bobs in the water round <paramref name="focus"/> (every <see cref="RipplerRefresh"/> seconds).</summary>
@@ -157,6 +164,7 @@ public sealed partial class WorldScene
         var atmosphere = DayCycle.Sample();
         float time = (float)frame.Time;
         _lightCount = CollectLights(eye, frame.Light, frame.Lights);
+        CollectShelters(eye);
         foreach (var d in _drawn)
         {
             float away = Vector3.Distance(eye, d.Building.Middle);
@@ -475,6 +483,20 @@ public sealed partial class WorldScene
         return count;
     }
 
+    /// <summary>The rooms of the buildings nearest the eye, each dim inside (TerrainShaders: sheltered), into the uniform arrays.</summary>
+    private void CollectShelters(Vector3 eye)
+    {
+        (_shelterCount, _sheltersLow, _sheltersHigh) = (0, new Vector3(1e7f), new Vector3(-1e7f));
+        foreach (var b in Buildings.Where(b => b.RoomBox.Max.X > b.RoomBox.Min.X)
+                     .OrderBy(b => Vector3.DistanceSquared(eye, (b.RoomBox.Min + b.RoomBox.Max) / 2f)).Take(TerrainShaders.MaxShelters))
+        {
+            int i = _shelterCount++;
+            (_shelterMin[i], _shelterMax[i], _shelterDoor[i]) = (b.RoomBox.Min, b.RoomBox.Max, b.DoorMiddle);
+            _shelterOpen[i] = b.Swing * b.Swing * (3f - 2f * b.Swing);
+            (_sheltersLow, _sheltersHigh) = (Vector3.Min(_sheltersLow, b.RoomBox.Min), Vector3.Max(_sheltersHigh, b.RoomBox.Max));
+        }
+    }
+
     /// <summary>Binds a world shader and sets everything it needs for this frame.</summary>
     public void SetWorldUniforms(Shader shader, Matrix4x4 viewProjection, Vector3 eye, in Atmosphere atmosphere, float time)
     {
@@ -490,15 +512,14 @@ public sealed partial class WorldScene
         shader.Set("uAmbient", atmosphere.Ambient);
         shader.Set("uFlash", new Vector3(0.7f, 0.75f, 1f) * Weather.Lightning * 0.9f); // lightning lights the world (outdoors)
         Indoor.SetUniforms(shader);
-        // The room where the sky's light hardly reaches (TerrainShaders: sheltered).
-        // (One room at a time: the nearest building's.)
-        var near = Buildings.MinBy(b => Vector3.DistanceSquared(eye, (b.RoomBox.Min + b.RoomBox.Max) / 2f));
-        var room = near?.RoomBox ?? default;
-        shader.Set("uShelterMin", room.Min);
-        shader.Set("uShelterMax", room.Max);
-        shader.Set("uShelterDoor", near?.DoorMiddle ?? default);
-        float swing = near?.Swing ?? 0f;
-        shader.Set("uShelterOpen", swing * swing * (3f - 2f * swing));
+        // The rooms where the sky's light hardly reaches (TerrainShaders: sheltered), CollectShelters.
+        shader.Set("uShelterCount", _shelterCount);
+        shader.Set("uSheltersLow", _sheltersLow);
+        shader.Set("uSheltersHigh", _sheltersHigh);
+        shader.Set("uShelterMin", _shelterMin.AsSpan(0, _shelterCount));
+        shader.Set("uShelterMax", _shelterMax.AsSpan(0, _shelterCount));
+        shader.Set("uShelterDoor", _shelterDoor.AsSpan(0, _shelterCount));
+        shader.Set("uShelterOpen", _shelterOpen.AsSpan(0, _shelterCount));
         shader.Set("uUnderwater", eye.Y < TerrainField.WaterLevel ? 1f : 0f);
         shader.Set("uWaterLevel", TerrainField.WaterLevel);
         // The sea floor (the water and the lotus read it).

@@ -10,6 +10,8 @@ public static class TerrainShaders
 {
     /// <summary>Most lights the shaders take at once (the nearest ones are sent).</summary>
     public const int MaxPointLights = 32; // (16 until 3 November 2026: a hamlet has some twenty torches, and those past the nearest few lit nothing; keep MAX_POINT_LIGHTS the same)
+    /// <summary>Most rooms the shaders keep dim at once (the nearest buildings'); keep MAX_SHELTERS the same.</summary>
+    public const int MaxShelters = 12; // (La Torre's hamlet is eight buildings)
 
     /// <summary>
     /// Wind displacement for something rooted at <c>p</c>: a few travelling waves plus slow gusts
@@ -250,24 +252,42 @@ public static class TerrainShaders
         // reaches ("l'interno delle costruzioni deve essere poco illuminato. Sembra che invece sia solo
         // un ambiente in ombra. Soprattutto la notte", 26 October 2026), but by the open door; the sun
         // still comes in where the shadow map lets it (through the doorway), and lanterns count in full.
-        uniform vec3 uShelterMin;
-        uniform vec3 uShelterMax;   // none when it is no bigger than uShelterMin
-        uniform vec3 uShelterDoor;  // the doorway's middle
-        uniform float uShelterOpen; // how far the door is open, 0..1
+        // (The rooms of the buildings nearest the eye, WorldScene.CollectShelters; one only, the nearest building's, until 4 November 2026: in
+        // the hamlet, walking away from a house seen through its door, the nearest became another and the room lit up at once, "uno stacco".)
+        #define MAX_SHELTERS 12
+        uniform int uShelterCount;
+        uniform vec3 uShelterMin[MAX_SHELTERS];
+        uniform vec3 uShelterMax[MAX_SHELTERS];
+        uniform vec3 uShelterDoor[MAX_SHELTERS];  // the doorway's middle
+        uniform float uShelterOpen[MAX_SHELTERS]; // how far the door is open, 0..1
+        uniform vec3 uSheltersLow, uSheltersHigh; // the box round them all: past it none is looked at
         const float ShelterSky = 0.1; // of the sky's light, deep in the room
-        // 0 outside, 1 in the room (its walls' inner faces lie well inside the box, their outer faces out of it).
+        // 0 outside, 1 in room i (its walls' inner faces lie well inside the box, their outer faces out of it).
+        float shelteredBy(int i, vec3 p)
+        {
+            vec3 inside = min(p - uShelterMin[i], uShelterMax[i] - p);
+            return smoothstep(0.0, 0.15, min(min(inside.x, inside.y), inside.z));
+        }
+        // 0 outside, 1 in a room (the rooms do not overlap).
         float sheltered(vec3 p)
         {
-            vec3 inside = min(p - uShelterMin, uShelterMax - p);
-            return smoothstep(0.0, 0.15, min(min(inside.x, inside.y), inside.z));
+            if (any(lessThan(p, uSheltersLow)) || any(greaterThan(p, uSheltersHigh))) return 0.0;
+            float s = 0.0;
+            for (int i = 0; i < uShelterCount; i++) s = max(s, shelteredBy(i, p));
+            return s;
         }
         // How much of the sky's light reaches p.
         float shelterSky(vec3 p)
         {
-            float s = sheltered(p);
-            if (s <= 0.0) return 1.0;
-            float spill = uShelterOpen * 0.6 * exp(-distance(p, uShelterDoor) * 0.8);
-            return mix(1.0, ShelterSky + spill, s);
+            if (any(lessThan(p, uSheltersLow)) || any(greaterThan(p, uSheltersHigh))) return 1.0;
+            for (int i = 0; i < uShelterCount; i++)
+            {
+                float s = shelteredBy(i, p);
+                if (s <= 0.0) continue;
+                float spill = uShelterOpen[i] * 0.6 * exp(-distance(p, uShelterDoor[i]) * 0.8);
+                return mix(1.0, ShelterSky + spill, s);
+            }
+            return 1.0;
         }
 
         // Point lights are weaker in daylight, where the sun would drown them out anyway (not in a room).
