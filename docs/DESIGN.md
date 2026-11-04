@@ -114,8 +114,8 @@ riparazione, controlli): si fanno uno alla volta.
 
 ## Sopravvivenza (c'è in forma minima)
 
-Salute con la mela e la percentuale in alto a destra; si perde con colpi e cadute, si recupera coi
-frutti; non cala col tempo né si rigenera da sola. Morendo si lascia a terra parte di ciò che si ha
+Salute con la mela e la percentuale in alto a destra; si perde con colpi, cadute e temperatura (fuori
+da 20-28 gradi, mostrata accanto alla mela; 4 novembre), si recupera coi frutti; non cala col tempo né si rigenera da sola. Morendo si lascia a terra parte di ciò che si ha
 e ci si risveglia alla partenza (col letto: al letto).
 
 ## Audio

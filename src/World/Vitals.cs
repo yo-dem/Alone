@@ -61,6 +61,13 @@ public sealed class Vitals
         Hurt = 1f;
     }
 
+    /// <summary>Takes health away little by little (the cold, the heat): no flash.</summary>
+    public void Wear(float amount)
+    {
+        if (amount <= 0f || Dead) return;
+        Health = MathF.Max(0f, Health - amount);
+    }
+
     /// <summary>Hitting the ground at <paramref name="speed"/> m/s: harmless up to <see cref="SafeLanding"/>.</summary>
     public void Land(float speed) => Damage((speed - SafeLanding) * FallDamage);
 

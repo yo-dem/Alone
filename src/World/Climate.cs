@@ -1,0 +1,41 @@
+namespace Alone.World;
+
+/// <summary>
+/// The air's temperature out of doors, in degrees (4 November 2026: "tra 20 e 28 gradi il personaggio sta bene... La notte deve
+/// abbassare le temperature ma se non piove non scende sotto i 17 gradi. Di giorno in genere ci saranno 27 o 28 gradi"), and what it
+/// costs the player out of <see cref="ComfortLow"/>..<see cref="ComfortHigh"/>. Pure rules: the clock and the weather come in.
+/// </summary>
+public static class Climate
+{
+    public const float Night = 17f, ComfortLow = 20f, ComfortHigh = 28f;
+    /// <summary>The day's warmth: between DayLow and DayHigh, drifting slowly from one day to the next.</summary>
+    public const float DayLow = 27f, DayHigh = 28f;
+    // (The air warms from sunrise, 5, to WarmBy and cools from CoolFrom to ColdBy, the night's from then to sunrise.)
+    private const float WarmBy = 10f, CoolFrom = 17f, ColdBy = 22f;
+    /// <summary>Degrees the rain takes away at its heaviest, the storm more; falling snow brings the air to <see cref="SnowAir"/>.</summary>
+    public const float RainChill = 4f, StormChill = 2f, SnowAir = 2f;
+    /// <summary>Health a second for each degree out of comfort.</summary>
+    public const float HarmPerDegree = 0.01f;
+
+    /// <param name="timeOfDay">0 midnight, 0.5 noon (<see cref="DayCycle.TimeOfDay"/>).</param>
+    /// <param name="days">Days gone by (<see cref="DayCycle.Elapsed"/> over its length): the day's warmth drifts with them.</param>
+    /// <param name="rain">0..1, as <see cref="Weather.Rain"/>; <paramref name="storm"/> and <paramref name="snow"/> the same.</param>
+    public static float Outside(float timeOfDay, double days, float rain, float storm, float snow)
+    {
+        float hour = timeOfDay * 24f;
+        float warm = SmoothStep(DayCycle.SunriseHour, WarmBy, hour) * (1f - SmoothStep(CoolFrom, ColdBy, hour));
+        float day = float.Lerp(DayLow, DayHigh, 0.5f + 0.5f * MathF.Sin((float)(days * 2.3)));
+        float air = float.Lerp(Night, day, warm) - RainChill * rain - StormChill * storm;
+        return float.Lerp(air, SnowAir, snow);
+    }
+
+    /// <summary>Health lost a second at <paramref name="temperature"/>: none within comfort, more the farther from it.</summary>
+    public static float Harm(float temperature) =>
+        HarmPerDegree * (MathF.Max(0f, ComfortLow - temperature) + MathF.Max(0f, temperature - ComfortHigh));
+
+    private static float SmoothStep(float a, float b, float x)
+    {
+        float t = Math.Clamp((x - a) / (b - a), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+}

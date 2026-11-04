@@ -128,7 +128,7 @@ public sealed unsafe class Hud : IDisposable
         foreach (char c in text.Normalize(NormalizationForm.FormD).ToUpperInvariant())
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-            sb.Append(c == '·' ? (char)Middot : c < 128 && Glyph.ContainsKey(c) ? c : ' ');
+            sb.Append(c == '·' ? (char)Middot : (c < 128 || c == '°') && Glyph.ContainsKey(c) ? c : ' ');
         }
         return sb.ToString();
     }
@@ -243,6 +243,7 @@ public sealed unsafe class Hud : IDisposable
         [','] = [".....", ".....", ".....", ".....", ".##..", "..#..", ".#..."],
         ['-'] = [".....", ".....", ".....", "#####", ".....", ".....", "....."],
         ['%'] = ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"],
+        ['°'] = [".##..", "#..#.", ".##..", ".....", ".....", ".....", "....."],
         ['+'] = [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
         ['/'] = [".....", "....#", "...#.", "..#..", ".#...", "#....", "....."],
         ['('] = ["...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."],

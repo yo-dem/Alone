@@ -14,6 +14,9 @@ public sealed partial class Game
     /// <summary>
     /// The damage flash fades; a hard landing hurts. Debug flight has no fall damage.
     /// </summary>
+    /// <summary>The air's temperature out of doors now (Climate), in degrees.</summary>
+    private float Temperature => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
+
     private void UpdateVitals(float dt)
     {
         if (!IntroOver) return;
@@ -21,6 +24,7 @@ public sealed partial class Game
         if (_player.Flying) return;
         float healthBefore = _vitals.Health;
         _vitals.Land(_player.Impact);
+        if (!Dying && !Sleeping) _vitals.Wear(Climate.Harm(Temperature) * dt); // (the air out of comfort, Climate)
         if (_vitals.Health != healthBefore) _dirty = true;
         if (_vitals.Dead) Die();
     }

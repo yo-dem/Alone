@@ -65,8 +65,10 @@ public sealed partial class Game
 
     private void DrawHealthApple(int width, int height, int s)
     {
-        if (_healthShown >= 0f && _vitals.Health != _healthShown) _healthHopAt = _time;
-        _healthShown = _vitals.Health;
+        // (By the percentage shown: the cold and the heat take health little by little, and the apple hopped every frame.)
+        float shown = MathF.Ceiling(100f * _vitals.Health / Vitals.Max);
+        if (_healthShown >= 0f && shown != _healthShown) _healthHopAt = _time;
+        _healthShown = shown;
         float t = (float)(_time - _healthHopAt) / HealthHopSeconds;
         float hop = 0f, swell = 1f;
         if (t is >= 0f and < 1f)
@@ -165,6 +167,11 @@ public sealed partial class Game
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
+        // The air's temperature out of doors (4 November 2026), left of the apple: pale blue below comfort, orange above it (Climate).
+        float air = Temperature;
+        string degrees = $"{(int)MathF.Round(air)}°";
+        var airColor = air < Climate.ComfortLow ? new Vector4(0.6f, 0.8f, 1f, 1f) : air > Climate.ComfortHigh ? new Vector4(1f, 0.65f, 0.3f, 1f) : white;
+        _hud.Text(degrees, width - 55 * s - Hud.TextWidth(degrees, s), 10.5f * s, s, airColor);
 
         for (int i = 0; i < _toasts.Count; i++)
         {

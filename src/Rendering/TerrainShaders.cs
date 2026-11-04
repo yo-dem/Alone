@@ -290,8 +290,22 @@ public static class TerrainShaders
             return 1.0;
         }
 
-        // The snow lying on a surface, none in a building's room (4 November 2026: "l'interno delle case non deve imbiancarsi quando nevica").
-        float snowHere(vec3 pos, float up) { return snowCover(pos, up) * (1.0 - sheltered(pos)); }
+        // The snow lying on a surface, none in a building's room (4 November 2026: "l'interno delle case non deve imbiancarsi quando nevica"),
+        // but by its open door ("se la porta è aperta il pavimento e gli oggetti in casa possono imbiancarsi"): as the door opens, from the
+        // doorway in, fading by SnowIndoors a metre (half at 2 m).
+        const float SnowIndoors = 0.35;
+        float snowHere(vec3 pos, float up)
+        {
+            float cover = snowCover(pos, up);
+            if (cover <= 0.0 || any(lessThan(pos, uSheltersLow)) || any(greaterThan(pos, uSheltersHigh))) return cover;
+            for (int i = 0; i < uShelterCount; i++)
+            {
+                float s = shelteredBy(i, pos);
+                if (s <= 0.0) continue;
+                return cover * mix(1.0, uShelterOpen[i] * exp(-distance(pos, uShelterDoor[i]) * SnowIndoors), s);
+            }
+            return cover;
+        }
 
         // Point lights are weaker in daylight, where the sun would drown them out anyway (not in a room).
         float pointLightScale() { return mix(0.35, 1.0, uNight); }
