@@ -495,6 +495,7 @@ public sealed partial class WorldScene
             _shelterOpen[i] = b.Swing * b.Swing * (3f - 2f * b.Swing);
             (_sheltersLow, _sheltersHigh) = (Vector3.Min(_sheltersLow, b.RoomBox.Min), Vector3.Max(_sheltersHigh, b.RoomBox.Max));
         }
+        Indoor.SetRooms(_shelterMin, _shelterMax, _shelterCount, _sheltersLow, _sheltersHigh); // (no rain, snow or motes in them)
     }
 
     /// <summary>Binds a world shader and sets everything it needs for this frame.</summary>

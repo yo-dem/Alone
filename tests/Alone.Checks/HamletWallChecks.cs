@@ -42,6 +42,10 @@ static partial class Checks
                     Require(!b.AimsBed(outside, outside + new Vector3(0f, 1.1f, 0f), Vector3.Normalize(f.At - outside)), $"seme {seed}: il letto si usa da fuori");
                 }
             Require(beds >= buildings.Length, $"seme {seed}: {beds} letti in {buildings.Length} edifici");
+            // Every floor is in the room box, where no rain or snow falls (a lamp on each, 4 November 2026: "piove e nevica anche dentro le case").
+            foreach (var b in buildings)
+                foreach (var lamp in b.Lamps)
+                    Require(Vector3.Clamp(lamp + new Vector3(0f, 0.5f, 0f), b.RoomBox.Min, b.RoomBox.Max) == lamp + new Vector3(0f, 0.5f, 0f), $"seme {seed}: un piano fuori dalla stanza a {lamp.X:0.0} {lamp.Y:0.0} {lamp.Z:0.0}: ci piove");
             var posts = houses.SelectMany(h => h.PostFeet).ToList();
             var walls = tower.OutworkFeet;
             foreach (var b in buildings)

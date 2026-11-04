@@ -28,6 +28,19 @@ public sealed unsafe class IndoorMap : IDisposable
             vec4 v = texelFetch(uIndoor, c, 0);
             return v.r * step(v.g, p.y) * step(p.y, v.b);
         }
+        // The rooms of the buildings nearest the eye (WorldScene.CollectShelters; 4 November 2026: "piove e nevica anche dentro le case"),
+        // and the box round them all: past it none is looked at.
+        uniform int uRoomCount;
+        uniform vec3 uRoomMin[12], uRoomMax[12]; // (TerrainShaders.MaxShelters)
+        uniform vec3 uRoomsLow, uRoomsHigh;
+        // 1 under a block or in a building's room, 0 elsewhere: where rain, snow and motes do not come.
+        float underRoof(vec3 p)
+        {
+            if (all(greaterThan(p, uRoomsLow)) && all(lessThan(p, uRoomsHigh)))
+                for (int i = 0; i < uRoomCount; i++)
+                    if (all(greaterThan(p, uRoomMin[i])) && all(lessThan(p, uRoomMax[i]))) return 1.0;
+            return indoors(p);
+        }
         // 0..1: how wet the ground of p's column looks (grass sown there, still growing).
         float wetGround(vec3 p)
         {
@@ -103,11 +116,22 @@ public sealed unsafe class IndoorMap : IDisposable
         _gl.ActiveTexture(TextureUnit.Texture0);
     }
 
-    /// <summary>Sets <c>uIndoor</c> and <c>uIndoorOrigin</c> on a shader that pastes <see cref="Glsl"/>.</summary>
+    private Vector3[] _roomMin = [], _roomMax = [];
+    private int _roomCount;
+    private Vector3 _roomsLow, _roomsHigh;
+    /// <summary>The buildings' rooms this frame (at most <see cref="TerrainShaders.MaxShelters"/>), and the box round them all.</summary>
+    public void SetRooms(Vector3[] min, Vector3[] max, int count, Vector3 low, Vector3 high) => (_roomMin, _roomMax, _roomCount, _roomsLow, _roomsHigh) = (min, max, count, low, high);
+
+    /// <summary>Sets <c>uIndoor</c>, <c>uIndoorOrigin</c> and the rooms on a shader that pastes <see cref="Glsl"/>.</summary>
     public void SetUniforms(Shader shader)
     {
         shader.Set("uIndoor", Unit);
         shader.Set("uIndoorOrigin", Origin);
+        shader.Set("uRoomCount", _roomCount);
+        shader.Set("uRoomsLow", _roomsLow);
+        shader.Set("uRoomsHigh", _roomsHigh);
+        shader.Set("uRoomMin", _roomMin.AsSpan(0, _roomCount));
+        shader.Set("uRoomMax", _roomMax.AsSpan(0, _roomCount));
     }
 
     public void Dispose() => _gl.DeleteTexture(_texture);

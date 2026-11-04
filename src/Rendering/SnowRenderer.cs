@@ -52,7 +52,7 @@ public sealed class SnowRenderer : IDisposable
             float fade = smoothstep(1.0, 0.75, max(edge.x, max(edge.y, edge.z))) * smoothstep(0.3, 1.0, dist);
             float size = (0.05 + 0.05 * seed.z) * (1.0 + 0.6 * uBlizzard) * uPixelScale / max(dist, 0.1);
             gl_PointSize = clamp(size, 1.5, 14.0);
-            vAlpha = fade * present * min(size / 1.5, 1.0) * 0.9 * (1.0 - indoors(pos)); // no snow indoors
+            vAlpha = fade * present * min(size / 1.5, 1.0) * 0.9 * (1.0 - underRoof(pos)); // no snow indoors
             vColor = mix(vec3(0.95, 0.97, 1.0), vec3(0.35, 0.4, 0.55), uNight);
             gl_Position = uViewProj * vec4(pos, 1.0);
         }

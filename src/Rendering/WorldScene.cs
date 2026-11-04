@@ -183,6 +183,8 @@ public sealed partial class WorldScene : IDisposable
         CloudNoise = new CloudNoise(gl);
         Motes = new MoteRenderer(gl);
         if (Environment.GetEnvironmentVariable("ALONE_SKY") == "clear") Weather.StartInBreak(); // (a test view: the snowy lands between two spells of snow, under the sun)
+        if (Environment.GetEnvironmentVariable("ALONE_SKY") == "rain") Weather.Toggle(); // (test views: rain or snow falling from the start, as F6 and F7)
+        if (Environment.GetEnvironmentVariable("ALONE_SKY") == "snow") Weather.ToggleSnow();
         FootprintShader = new Shader(gl, TerrainShaders.FootprintVertex, TerrainShaders.FootprintFragment);
         FootprintRenderer = new FootprintRenderer(gl);
         Rain = new RainRenderer(gl);

@@ -68,7 +68,7 @@ public sealed class RainRenderer : IDisposable
             // Pale silver, a touch brighter at night (the rain catches the glow of the world).
             vec3 silver = vec3(0.8, 0.82, 0.9) * mix(0.22, 0.32, uNight) * (0.7 + 0.3 * seed.x);
             // The head of the streak (its lower end) is the brightest.
-            vColor = silver * (thin / width) * mix(1.0, 0.35, along) * fade * present * (1.0 - indoors(pos)); // no rain indoors
+            vColor = silver * (thin / width) * mix(1.0, 0.35, along) * fade * present * (1.0 - underRoof(pos)); // no rain indoors
             vAcross = side;
             gl_Position = uViewProj * vec4(pos, 1.0);
         }
