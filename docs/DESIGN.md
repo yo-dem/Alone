@@ -1,222 +1,159 @@
 # Alone: documento di design
 
-Bozza di lavoro (ottobre 2026), nata da un brainstorming con l'utente. Descrive il gioco che
-vogliamo fare con questo motore: le decisioni prese, quelle ancora aperte e l'ordine in cui
-costruirlo. Il funzionamento del codice di oggi è in `CLAUDE.md`; qui si parla di dove andare.
+Bozza di lavoro, riscritta il 4 novembre 2026 dopo un brainstorming con l'utente (la prima versione,
+di ottobre, parlava di fantasmi di luce, di una base costruita dal giocatore e di uno scafo a
+blocchi: superata). Descrive il gioco che vogliamo fare con questo motore: le decisioni prese,
+quelle ancora aperte e una proposta d'ordine. Il funzionamento del codice di oggi è in `CLAUDE.md`;
+qui si parla di dove andare.
 
 ## In una frase
 
-Sei solo su un pianeta cosmico, sognante e pericoloso: per restare vivo cerchi cibo, cure e
-ripari; esplorando trovi i resti di una tecnologia antica (una nave rotta, poi una mongolfiera)
-che riparandola ti porta sempre più lontano, finché ti costruisci un posto dove prosperare. In
-seguito, fino a 8 giocatori insieme.
+Sei solo su un continente smisurato circondato dall'oceano. All'orizzonte, di notte, arde un
+bagliore rosso: un villaggio fortificato con le mura in fiamme, pieno di nemici. Esplori, ripari,
+raccogli minerali sugli isolotti, ti fai forte, ripari una barca e poi una grande nave (o
+un'antica locomotiva), e alla fine conquisti il villaggio e attivi l'ultima macchina:
+un'intelligenza artificiale che ti rivela di essere il mondo.
 
 ## Pilastri
 
 1. **Atmosfera prima di tutto.** Il mondo è il protagonista: cielo cosmico, crepuscoli lunghi,
-   acqua che di notte specchia la galassia, bioluminescenza. Ogni meccanica nuova deve sembrare
-   nata da questo mondo (le minacce sono di luce, la difesa è la luce).
-2. **Sopravvivenza che conta, ma non che opprime.** Si può morire, e la morte ha un prezzo; i
-   bisogni però sono lenti e leggibili, e il gioco non chiede di gestire dieci barre.
-3. **La scoperta come motore.** Si va avanti trovando e riparando tecnologia antica: ogni mezzo
-   riparato apre una parte nuova del pianeta.
-4. **Costruire un posto proprio.** La base è riparo, difesa (luce) e casa; si migliora nel tempo.
-5. **Semplice e misurato.** Pochi elementi con molto carattere invece di tanti generici; ogni
-   effetto nuovo si misura (le prestazioni contano, vedi `MEMORIA.md`).
+   acqua che di notte specchia la galassia.
+2. **Uno scopo che un mondo aperto non fa perdere.** La meta si vede sempre (il bagliore); gli
+   ostacoli sono il mondo stesso (mare, fiumi, notte), non enigmi messi in un punto; ciò che serve
+   esiste in molte copie; la storia segue il giocatore, non la geografia.
+3. **Esplorare luoghi, trovarci storie e oggetti.** Nessuna costruzione del giocatore nel mondo: si
+   ripara ciò che esiste (ponti, mezzi), non si costruisce.
+4. **Le cose del mondo servono.** Letti, sedie, bauli, fornaci: ciò che si trova nelle case si usa.
+5. **Semplice e misurato.** Pochi elementi con molto carattere; ogni effetto nuovo si misura.
 
-## Il mondo (c'è già)
+## Perché un mondo aperto non fa perdere lo scopo
 
-Un solo pianeta procedurale, deterministico dal seme, con cinque biomi graduali (deserto,
-prateria, colline, isole, terre innevate), laghi, mare, pinnacoli di roccia di blocchi con vene
-di vetro e cristallo, glowstone sui fondali, ciclo giorno/notte di 30 minuti (15 di luce, 15 di notte) con alba alle 5 e tramonto alle 19,
-ore diurne chiare e colori del terreno più tenui, notti di bioluminescenza intensa, meteo (pioggia, neve, temporali, bufere). Vedi `CLAUDE.md`.
+Il problema posto dall'utente: in un mondo aperto un enigma o un ostacolo messo in un punto si può
+mancare esplorando altrove. Le risposte decise:
+- **La meta è sempre visibile**: il bagliore rosso del villaggio finale (vedi sotto).
+- **Ostacoli del mondo, non messi a mano**: il mare, i fiumi, le notti; si incontrano ovunque si vada.
+- **Ridondanza**: relitti, fornaci, ponti, miniere esistono in molte copie; ne basta una.
+- **Storia in ordine di scoperta**: la prima torre in cui entri, qualunque sia, contiene il primo
+  frammento; la seconda il secondo. Si salva a che punto è il giocatore (è un suo cambiamento: il
+  mondo resta deterministico dal seme).
 
-Cosa aggiunge il gioco al mondo:
-- **Pericolo leggibile per luogo e ora**: notti più o meno cariche di fantasmi, laghi abitati
-  dai serpenti di luce (riconoscibili da un bagliore insolito sotto la superficie), cieli alti
-  dove volano le creature alate.
-- **Relitti di tecnologia antica** sparsi per il pianeta, il filo della progressione.
+## Il mondo
 
-## Sopravvivenza
+- **Un continente finito di circa 30 km di diametro** (di corsa circa 80 minuti da costa a costa; con
+  le regole di oggi circa 700 torri). Deve sembrare smisurato: chi è distratto può crederlo infinito.
+- **Oltre la costa l'oceano**, senza fine, con **isolotti procedurali sparsi** sempre più radi
+  allontanandosi: la periferia, lontana dal centro degli eventi.
+- I cinque biomi di oggi, disposti sul continente in modo pensato (sempre dal seme): per esempio
+  montagne e neve da una parte, deserto da un'altra, arcipelago lungo le coste. Da definire.
+- **Fiumi** che scendono dalle montagne al mare, per dare un senso ai ponti (oggi non ce ne sono:
+  è un lavoro sul terreno da valutare; in alternativa gole).
+- **La partenza è casuale**: sulla costa o su un'isola, sempre con un villaggio acceso vicino (come
+  oggi La Torre e il suo borgo), e a una distanza minima dalla meta (circa 10 km, numero mio).
+- Tecnica: una "maschera del continente" (distanza dal centro deformata dal rumore) che fa affondare
+  il terreno nell'oceano. Tocca `TerrainField` e i materiali del terreno col loro gemello GLSL.
 
-### Salute
+## La meta: il villaggio infuocato
 
-| Risorsa | Cala con | Si recupera con | Se si esaurisce |
-|---|---|---|---|
-| **Salute** | colpi delle creature, cadute, freddo estremo | frutti; in futuro erbe mediche e altre cure | si muore |
+- **Un villaggio più grande degli altri, con mura alte, le cime delle mura in fiamme**, che brulica
+  di nemici. Sta oltre il mare: ci si arriva con la grande nave (o con la locomotiva).
+- **Le fiamme sono il bagliore rosso**: di notte una luce rossa all'orizzonte e il suo riflesso sotto
+  le nuvole (si vede anche dietro una montagna, così si sa la direzione); di giorno appena
+  percettibile. Dalle cime si vede meglio. Viaggiare di notte per seguirlo costa rischi.
+- Bisogna **sterminare i nemici** per attivare l'ultima macchina, e si può solo con una forza
+  altissima.
+- **L'ultima macchina** è un'enorme intelligenza artificiale che rivela di essere il mondo, e lo
+  dimostra dando al giocatore capacità nuove, ancora da pensare (pista: poteri sul mondo stesso, il
+  tempo, il giorno e la notte, il terreno, il cielo).
 
-La salute non cala col tempo né si rigenera da sola. All'inizio soltanto i frutti la
-ripristinano; l'HUD la mostra con una mela e la percentuale in alto a destra, senza altre barre.
+## Materiali e riparazioni
 
-### Cibo e cure
+- **Si dà il materiale alla cosa**: ci si avvicina con la legna a un ponte rotto, si preme E, e il
+  ponte la prende e si sistema un po'. Prima idea tecnica: un solo ponte intero generato, con le
+  assi che mancano in un ordine fisso dal seme; ogni carico ne rimette alcune.
+- **Legna** dagli alberi (c'è già), **pietra** col piccone; **cristalli, vetro, ferro e altri
+  minerali rari** quasi solo sugli isolotti, che sono **miniere**: servono alle macchine e alle
+  corazze. Gli isolotti vicini si raggiungono a nuoto, i lontani (più ricchi) con la barca.
 
-- **Frutti** sugli alberi e sui cespugli (da raccogliere senza abbattere: un nuovo modo di
-  "colpire" un albero), che ricrescono col tempo.
-- **Pesci** dei laghi: si pescano (prima versione semplice: avvicinarsi in acqua e prenderli).
-- **Erbe mediche e fiori luminosi** come medicine future: potranno curare.
-- In seguito: cucinare vicino a un fuoco, coltivare (i semi e la semina ci sono già).
+## I mezzi
 
-### Riparo e clima
+1. **La barca**: il primo. Porta agli isolotti e ai minerali.
+2. **La grande nave**, da pilotare: porta alla meta.
+3. **La locomotiva**: la strada alternativa, su un antico sistema di ferrovie da riattivare (anche
+   ponti ferroviari da riparare). La mongolfiera è stata tolta (4 novembre).
 
-- **Al coperto** (`Blocks.Indoors`: un blocco sopra) non arrivano pioggia, neve né fulmini.
-- **Freddo**: nelle terre innevate, di notte, sotto la pioggia, in acqua. Stare al coperto o
-  vicino a una fonte di luce calda (cristallo, fuoco) lo ferma; se dura troppo, toglie salute.
-- **Il letto**: dormire al riparo fa passare la notte (se è sicura) e fissa il punto di risveglio.
-
-## La luce come difesa
-
-Le creature sono fatte di luce e la temono, quindi:
-- **Zone sicure**: i blocchi di cristallo, la glowstone e i fuochi accesi tengono lontani i
-  fantasmi entro un raggio. Il riparo illuminato è la casa.
-- **Difesa attiva semplice**: un "lampo" che disperde le creature vicine, consumando cristallo.
-  Niente armi complesse all'inizio; in seguito, forse una lancia o una lanterna da brandire.
-- La luce costa materiali (cristallo dalle vene dei pinnacoli, glowstone dai fondali), che
-  collega difesa, esplorazione e risorse.
+Ognuno si trova rotto e si ripara coi materiali; ognuno è quasi un gioco a sé (modello, stati di
+riparazione, controlli): si fanno uno alla volta.
 
 ## Le creature
 
-Tutte di luce: niente animazioni scheletriche, forme procedurali e trucchi che il motore ha già
-(punti luminosi additivi come le lucciole, veli semitrasparenti, corpi a segmenti come i pesci,
-stormi come gli uccelli; bloom e foschia fanno metà del lavoro).
+- **Scheletri**: creature esterne, vivono presso le strade (ci sono già, con spada e colpi caricati).
+- **Di notte zombie e altre creature terribili** che si nascondono nel buio e danno la caccia al
+  giocatore, **a meno che non sia in casa**. Il codice dei camminatori notturni (`World/Walkers.cs`,
+  spento dall'8 ottobre) è una base per inseguire e colpire; i modelli vanno rifatti.
+- Il villaggio finale è pieno di nemici.
+- Animali della prateria (maiali, conigli, pulcini) e uccelli, pesci, farfalle ci sono già.
 
-### Fantasmi evanescenti (la notte)
+## Forza, esperienza e corazze
 
-- Compaiono al calar della notte, più numerosi lontano dalle luci e nelle notti cariche.
-- Figure velate che ondeggiano, si avvicinano piano e colpiscono a contatto (salute −).
-- Si dissolvono all'alba, alla luce di un riparo, al lampo di cristallo.
-- Avvisano: un brusio, un freddo sullo schermo (vignetta, colori più spenti) quando sono vicini.
+- La forza cresce **combattendo** (esperienza) e con le **corazze** forgiate nelle **fornaci** che si
+  trovano nel mondo, coi minerali degli isolotti.
+- Il combattimento resta semplice (niente combo né schivate, vedi `MEMORIA.md`): conta la forza.
+- Proposta mia, da decidere: niente barre o numeri a schermo; la forza si vede sul personaggio (le
+  corazze addosso) e nei nemici che cadono con meno colpi; al massimo un numero nella borsa.
+- Proposta mia, da decidere: il pericolo cresce avvicinandosi alla meta (avamposti, torri occupate),
+  così chi vuole farsi forte sa dove andare.
 
-### Serpenti di luce (alcuni laghi)
+## Le cose del mondo che si usano
 
-- Solo in certi laghi, più profondi e scuri; di notte più attivi.
-- Un corpo lungo a segmenti luminosi che segue una curva, risale dal fondo e morde chi nuota o
-  guada (salute −, forse una spinta).
-- Si annunciano col bagliore sotto la superficie, che di notte attraversa lo specchio del cielo.
+- **Letto**: dormire in casa fa passare la notte e fissa il punto di risveglio.
+- **Sedia**: sedersi fa scorrere il tempo più in fretta (aspettare l'alba, la fine della pioggia).
+- **Tavolo**: ci si leggono i frammenti di storia trovati.
+- **Bauli e armadi**: ci si lascia la roba.
+- **Focolare** delle case: cuocere la carne della caccia (oggi la salute torna solo coi frutti).
+- **Fornaci**: le corazze.
 
-### Creature alate di luce (i cieli)
+## Sopravvivenza (c'è in forma minima)
 
-- Volano alte, come gli stormi di oggi; puntano chi sta in alto (pinnacoli, colline, e in futuro
-  la mongolfiera) e scendono in picchiata a colpire.
-- La minaccia naturale del volo: rendono il cielo un luogo da attraversare con cura.
-
-### Animali e creature animate (da valutare)
-
-L'utente vorrebbe anche piccole creature in carne e ossa (polli, topi giganti...), a costo di
-più lavoro. Strada proposta, da provare **prima di decidere** se restare su questo motore o
-passare a uno esistente (Godot 4 con C# sarebbe la scelta):
-- importare modelli animati in **glTF** (`.glb`, con SharpGLTF o Assimp di Silk.NET), con
-  animazione scheletrica nel vertex shader, ossa in una texture per disegnarne tante in
-  istanza, ombre e luce del mondo dallo shader degli oggetti;
-- modelli gratuiti e CC0 già animati (per esempio gli animali low-poly di Quaternius), con i
-  colori portati nella palette del mondo;
-- per creature semplici, in alternativa, animazione procedurale senza scheletro (come pesci e
-  farfalle).
-
-**La prova** (rimandata: prima l'utente vuole consolidare il resto): un pollo da un `.glb` che
-cammina, si ferma e becca sul terreno, poi qualche decina, misurandone il costo. Se va liscia
-(qualche giorno di lavoro), la strada è questa; se diventa macchinosa, valutare Godot. Opinione
-di partenza: restare qui, perché il look (terreno, acqua, cielo) è la parte più difficile da
-rifare, mentre animazioni, audio e rete sono pezzi delimitati da aggiungere.
-
-## Morte e risveglio
-
-- Si muore quando la salute finisce.
-- Ci si risveglia al proprio letto (o, se non c'è, al punto di partenza), con salute a metà.
-- Una parte di ciò che si portava resta dove si è morti, in un mucchietto luminoso da andare a
-  riprendere; il resto si conserva. Quanto si perde è da bilanciare.
-
-## Tecnologia antica e mezzi
-
-Il filo della progressione: relitti di una civiltà scomparsa, da trovare, riparare e usare.
-
-### La nave (prima)
-
-- Un relitto su una riva: uno scafo fatto di blocchi (il sistema `Blocks` c'è già) con dei buchi.
-- I buchi si vedono nel relitto stesso (parti mancanti, segni nel legno o nel metallo antico) e
-  si riempiono con i materiali giusti: vetro per gli oblò, cristallo per il cuore del motore,
-  pietra e legno per lo scafo. Niente anteprime o evidenziazioni artificiali (preferenza
-  dell'utente): il relitto deve parlare da solo.
-- Riparata, si guida sull'acqua (le onde, il moto ondoso e la scia ci sono già); porta oltre il
-  mare, verso altre isole e altri relitti.
-
-### La mongolfiera (poi)
-
-- Qualcosa che vola, lento e contemplativo: si sale col calore (cristallo o fuoco), si va dove
-  porta il vento, si scende con cura.
-- Apre le zone alte e lontane, e incontra le creature alate.
-
-### Oltre
-
-Altri relitti, altre tecnologie: ogni capitolo un mezzo o un congegno, ogni mezzo una parte
-nuova del pianeta. Da definire strada facendo.
-
-## Un posto dove prosperare
-
-La base: ripari di blocchi, luci che la difendono, un letto, in seguito un orto (la semina c'è
-già), un fuoco per cucinare, dove riporre i materiali (un baule: l'inventario è di 8 caselle).
-Prosperare significa che la notte fa meno paura e che il mondo intorno cambia grazie a te.
-
-## Multiplayer (fino a 8 giocatori)
-
-Cooperativa: un giocatore ospita la partita (fa da server), gli altri si collegano.
-
-- **Il mondo non si trasmette**: è deterministico dal seme, ognuno lo genera uguale. Si
-  scambiano solo i cambiamenti, gli stessi che il salvataggio già registra (blocchi, scavato,
-  erba strappata e piantata, cose raccolte, canne piantate, materiali a terra).
-- **Il server decide** salute, creature, meteo e ora del giorno; i giocatori mandano le
-  proprie azioni e ricevono lo stato.
-- **Gli altri giocatori** si vedono come figure luminose stilizzate, coerenti con le creature e
-  senza animazioni pesanti.
-- **Il costo nascosto**: con 8 giocatori sparsi, il mondo va generato intorno a ognuno
-  (terreno, erba, alberi): sul server la simulazione deve funzionare anche senza disegnare.
-
-Da preparare **subito**, anche se la rete viene alla fine:
-- tenere la simulazione (mondo, giocatore, creature, oggetti) separata dal disegno e dagli input;
-- far passare ogni cambiamento del mondo da un unico punto (come già accade per lo più in
-  `Blocks` e `TreeField`), così che diventi un messaggio di rete;
-- nessuno stato importante nei renderer.
+Salute con la mela e la percentuale in alto a destra; si perde con colpi e cadute, si recupera coi
+frutti; non cala col tempo né si rigenera da sola. Morendo si lascia a terra parte di ciò che si ha
+e ci si risveglia alla partenza (col letto: al letto).
 
 ## Audio
 
-Indispensabile, soprattutto con creature che attaccano al buio. Prima versione: vento, acqua
-(riva, nuoto), passi per terreno, pioggia e tuono, i suoni della raccolta e della semina, un
-brusio per i fantasmi, una musica d'ambiente lieve che cambia col giorno e la notte. Va scelta
-una libreria portabile (Windows, Linux, macOS), per esempio OpenAL tramite Silk.NET.
+Indispensabile, soprattutto con creature che cacciano al buio. Vento, acqua, passi, pioggia e
+tuono, torce, una musica lieve che cambia col giorno e la notte. Libreria portabile: OpenAL tramite
+Silk.NET.
 
-## Tappe
+## Multiplayer (fino a 8, in fondo)
 
-Ognuna giocabile, ognuna con un commit e una misura.
+Cooperativa con un giocatore che ospita. Il mondo non si trasmette (è deterministico dal seme): si
+scambiano solo i cambiamenti, gli stessi del salvataggio; il server decide salute, creature, meteo e
+ora. Da rispettare già ora: simulazione separata dal disegno e dagli input, ogni cambiamento del
+mondo da un unico punto, nessuno stato nei renderer.
 
-1. **Salute e cure** (in parte fatta, in forma minima: salute con una mela e la percentuale, frutti da
-   scuotere dagli alberi, cadute, morte con metà dei materiali lasciata a terra e risveglio alla
-   partenza; mancano pesci, erbe mediche, freddo, letto). Salute (stato del giocatore, HUD), cibo
-   (frutti sugli alberi e sui cespugli, pesci), cure future, morte e risveglio.
-   Tocca: `Player`, `Game` (HUD, raccolta), `TreeField`/`TreeModels` (frutti), `Creatures` (pesca),
-   `SaveGame` (stato del giocatore).
-2. **La notte e i fantasmi** (iniziata il 7 ottobre 2026 in forma minima: di notte dei camminatori a
-   blocchetti, tipo zombi, che colpiscono senza ritirarsi e sono tenuti lontani dai blocchi di
-   cristallo e glowstone; i fantasmi di luce velati sono stati provati e scartati dall'utente;
-   mancano lampo, avviso, suoni e letto; l'8 ottobre 2026 anche i camminatori sono stati tolti dal
-   gioco, col codice conservato, in attesa di decidere la direzione). Le prime creature, la luce come difesa (raggio delle luci, lampo di
-   cristallo), il riparo illuminato, il letto.
-   Tocca: nuova classe per le creature ostili (simulazione separata dal disegno), un renderer
-   additivo come `MoteRenderer`, `Blocks.Lights`/`Indoors`.
-3. **Audio di base.** Libreria, suoni d'ambiente, eventi.
-4. **Laghi e serpenti di luce.** Quali laghi (`TerrainField.LakeIn`), il corpo a segmenti, il morso.
-5. **Il primo relitto: la nave.** Il relitto di blocchi, i buchi e i materiali, la guida sull'acqua.
-6. **Creature alate, poi la mongolfiera.**
-7. **Basi per la rete, poi la cooperativa fino a 8.** Separazione simulazione/disegno, messaggi
-   per i cambiamenti del mondo, server ospitato da un giocatore, figure luminose degli altri.
+## Ordine proposto (da confermare)
 
-L'ordine si può cambiare: per provare presto la sensazione delle notti, i fantasmi possono
-venire alla tappa 1 con una salute minima.
+1. Mobili che si usano: letto, sedia, bauli.
+2. Il continente finito, l'oceano, gli isolotti.
+3. Il villaggio infuocato e il suo bagliore (prima solo da lontano).
+4. Materiali e riparazioni: minerali sugli isolotti, un primo ponte di prova.
+5. La barca.
+6. Le notti pericolose (zombie e altre creature; al sicuro in casa).
+7. Forza, esperienza, fornaci e corazze.
+8. La storia in ordine di scoperta.
+9. La grande nave.
+10. Il villaggio finale e l'intelligenza artificiale.
+11. La locomotiva.
+
+Audio quando serve alle notti; multiplayer alla fine.
 
 ## Questioni aperte
 
-- Quanto si perde morendo, e quanto dura la notte rispetto al giorno ora che è pericolosa.
-- Il clima: quanto pesa il freddo, e se il caldo del deserto fa qualcosa.
-- Il "lampo" di cristallo: unica difesa attiva o anche un attrezzo da brandire?
-- Come si trovano i relitti: visibili da lontano (una luce, una sagoma), indizi, o esplorando.
-- Il materiale dello scafo antico: i materiali di oggi o uno nuovo (metallo antico, da trovare).
-- Il multiplayer: in LAN, via internet con un indirizzo, o con un servizio di incontro.
-- Animali animati da modelli glTF qui, o passare a Godot: decide la prova del pollo (vedi Le creature).
+- Le capacità che l'intelligenza artificiale dà al giocatore.
+- Fiumi o gole per i ponti, e quanto costano sul terreno.
+- Come si vede la forza; dove si combatte per farsi esperienza.
+- Quali creature di notte oltre agli zombie; cosa conta come "in casa" (porta chiusa?).
+- Il ruolo delle torce e dei villaggi accesi ora che le notti cacciano.
+- La storia: chi abitava i borghi, cosa raccontano i frammenti.
+- Quanto si perde morendo.
+- Serpenti nei laghi e creature alate (dalla prima versione): non ridiscussi.
