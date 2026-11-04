@@ -26,6 +26,22 @@ static partial class Checks
             houses[0].Reset();
             houses[0].ChangeTorch(0);
             Require(!houses[0].Torches[0].Lit, $"seme {seed}: la fiaccola spenta non torna spenta dal salvataggio");
+            // Every bed is slept in with the action key, looking at it from near by on its floor; not looking away, not from the doorway (4 November 2026).
+            int beds = 0;
+            foreach (var b in buildings)
+                foreach (var f in b.Furniture.Where(f => f.Model.StartsWith("bed_")))
+                {
+                    beds++;
+                    var by = f.At + Vector3.Normalize((b.Middle - f.At) with { Y = 0f }) * 1.3f;
+                    var eye = by + new Vector3(0f, 1.1f, 0f);
+                    var at = Vector3.Normalize(f.At + new Vector3(0f, 0.4f, 0f) - eye);
+                    Require(b.AimsBed(by, eye, at), $"seme {seed}: il letto a {f.At.X:0.0} {f.At.Z:0.0} non si usa guardandolo");
+                    Require(!b.AimsBed(by, eye, -at), $"seme {seed}: il letto si usa senza guardarlo");
+                    var sill = b.Threshold(1.5f);
+                    var outside = new Vector3(sill.X, f.At.Y, sill.Y);
+                    Require(!b.AimsBed(outside, outside + new Vector3(0f, 1.1f, 0f), Vector3.Normalize(f.At - outside)), $"seme {seed}: il letto si usa da fuori");
+                }
+            Require(beds >= buildings.Length, $"seme {seed}: {beds} letti in {buildings.Length} edifici");
             var posts = houses.SelectMany(h => h.PostFeet).ToList();
             var walls = tower.OutworkFeet;
             foreach (var b in buildings)

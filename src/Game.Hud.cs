@@ -88,7 +88,7 @@ public sealed partial class Game
         var red = new Vector4(1f, 0.45f, 0.5f, 1f);
 
         // Dying fades the screen to black, and waking up brings it back; a blow reddens it for a moment.
-        float asleep = Math.Max(1f - (float)Math.Clamp((_time - _wokeAt) / WakeSeconds, 0, 1), DeathBlack);
+        float asleep = Math.Max(Math.Max(1f - (float)Math.Clamp((_time - _wokeAt) / WakeSeconds, 0, 1), DeathBlack), DozeBlack);
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
 

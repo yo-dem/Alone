@@ -1206,6 +1206,7 @@ static partial class Checks
             {
                 Blocks = [new BlockSave(Resource.Glass, 1, 2, 3), new BlockSave(Resource.Wood, 4, 5, 6, BlockShape.Stair, 3)],
                 PickedFruit = [new PickedFruitSave(1.5f, 2f, 3.5f, 123456789)],
+                Bed = new BedSave(-750.5f, 31.2f, -340f),
             },
         };
         data.Options.SaveWorld = false;
@@ -1220,6 +1221,7 @@ static partial class Checks
         // An old save (before health and fruit) still loads, with the defaults.
         var old = JsonSerializer.Deserialize<SaveData>("""{"Seed":5,"World":{"Blocks":[]}}""")!;
         Require(old.Vitals is null && old.World!.PickedFruit.Count == 0 && old.Options.SaveWorld, "un salvataggio vecchio non si legge");
+        Require(back.World.Bed == data.World.Bed && old.World.Bed is null, "il letto dove si è dormito perso, o c'è in un salvataggio vecchio");
         // (The camera's distance is no longer kept: every game starts with the usual view.)
         Require(JsonSerializer.Deserialize<SaveData>("""{"Seed":3,"Options":{"CameraZoom":2.2}}""")!.Seed == 3, "un salvataggio con la distanza della telecamera non si legge");
         // A block saved before the shapes is a whole cube.

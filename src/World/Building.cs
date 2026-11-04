@@ -429,6 +429,24 @@ public abstract class Building
         return true;
     }
 
+    // A bed (4 November 2026, "il letto devo poterlo usare"): looked at from within Reach of its middle on the ground, on the same floor, the view
+    // within BedAimSlack of it (a bed is two metres long: looser than a lamp).
+    private const float BedMiddle = 0.4f, BedAimSlack = 1f, BedFloor = 1f;
+    /// <summary>Whether a bed of the building, whole, is looked at from near by.</summary>
+    public bool AimsBed(Vector3 feet, Vector3 eye, Vector3 look)
+    {
+        for (int i = 0; i < _furniture.Count; i++)
+        {
+            var f = _furniture[i];
+            if (!f.Model.StartsWith("bed_") || _broken.Contains(i) || MathF.Abs(f.At.Y - feet.Y) > BedFloor) continue;
+            var middle = f.At + new Vector3(0f, BedMiddle, 0f);
+            if (new Vector2(feet.X - middle.X, feet.Z - middle.Z).Length() > Reach) continue;
+            float along = Vector3.Dot(middle - eye, look);
+            if (along > 0f && Vector3.Distance(eye + look * along, middle) <= BedAimSlack) return true;
+        }
+        return false;
+    }
+
     /// <summary>Whether (x, z) is under the building or what stands by it (no grass, flowers or stones there).</summary>
     public bool Covers(float x, float z) => Covers(Local(new Vector3(x, 0f, z))) || Outworks(x, z, 0.1f);
 

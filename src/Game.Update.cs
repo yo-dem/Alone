@@ -78,6 +78,35 @@ public sealed partial class Game
         _dirty = true;
     }
 
+    // Sleeping (4 November 2026: "quando mi sveglio è l'alba. Se dormo di giorno quando mi sveglio è il tramonto. Da quel momento alla morte
+    // nasco lì"): the screen fades to black over DozeSeconds, stays black DozeHold, the clock leaps to the dawn (or, slept by day, to the
+    // sunset) and the screen comes back as from dying (WakeSeconds). Where one stood by the bed is where one wakes after dying.
+    private const float DozeSeconds = 1.2f, DozeHold = 0.6f;
+    private double _sleptAt = -1d; // (when the player lay down; negative while awake)
+    private float _wakeHour;
+    private Vector3? _bed;
+    private bool Sleeping => _sleptAt >= 0d;
+    /// <summary>How dark the screen is from falling asleep: 0 awake, 1 asleep.</summary>
+    private float DozeBlack => Sleeping ? Math.Clamp((float)(_time - _sleptAt) / DozeSeconds, 0f, 1f) : 0f;
+
+    private void Sleep()
+    {
+        _sleptAt = _time;
+        _wakeHour = _dayCycle.Dark ? DayCycle.SunriseHour : DayCycle.SunsetHour;
+        _bed = _player.Position;
+        _player.Velocity = _player.Velocity with { X = 0f, Z = 0f };
+        _dirty = true;
+    }
+
+    /// <summary>A step of sleep: at its end, the clock at the hour of waking.</summary>
+    private void UpdateSleep()
+    {
+        if (!Sleeping || _time - _sleptAt < DozeSeconds + DozeHold) return;
+        _dayCycle.TimeOfDay = _wakeHour / 24f;
+        _sleptAt = -1d;
+        _wokeAt = _time;
+    }
+
     private void OnUpdate(double deltaTime)
     {
         PlaceTestBag();
@@ -92,7 +121,7 @@ public sealed partial class Game
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying; // nothing answers the player during the opening, in the menu or dying
+        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !Sleeping; // nothing answers the player during the opening, in the menu, dying or asleep
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -157,6 +186,7 @@ public sealed partial class Game
 
         UpdateVitals(dt);
         UpdateDeath();
+        UpdateSleep();
 
         bool fastTime = playing && _keyboard.IsKeyPressed(Key.T);
         bool reverseTime = playing && _keyboard.IsKeyPressed(Key.R);

@@ -17,7 +17,7 @@ public sealed partial class Game
         _swordSwing.Reset(held: true); _swordPressed = false; _bow.Reset(held: true);
         if (_cat is not null) _cat.CancelStrike();
         var spawn = SpawnAt ?? _scene.Spawn;
-        _player.Position = new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y);
+        _player.Position = afterDeath && _bed is { } bed ? bed : new Vector3(spawn.X, _terrainField.Height(spawn.X, spawn.Y), spawn.Y); // (by the bed last slept in)
         _player.Velocity = Vector3.Zero;
         _catHeading = _player.Yaw + TestTurn; // (ALONE_TURN: the character turned from the view, to see it from aside)
         _player.Flying = SpawnHeight > 0f && !afterDeath;
@@ -93,6 +93,7 @@ public sealed partial class Game
             foreach (var t in towers.Known) RestoreStores(t);
         }
         _scene.FurnitureRestored();
+        _bed = world.Bed is { } bed ? new Vector3(bed.X, bed.Y, bed.Z) : null;
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, int Store), List<Slot>> _keptStores = new();
@@ -139,6 +140,7 @@ public sealed partial class Game
             Stores = SavedStores(),
             Broken = SavedBroken(),
             Torches = SavedTorches(),
+            Bed = _bed is { } bed ? new BedSave(bed.X, bed.Y, bed.Z) : null,
         };
 
     // The furniture broken: as the stores (SavedStores).
@@ -209,6 +211,7 @@ public sealed partial class Game
         _keptStores.Clear(); // (the old world's towers' stores)
         _keptTorches.Clear();
         _keptBroken.Clear();
+        (_bed, _sleptAt) = (null, -1d); // (the old world's bed)
         _arrows.Clear(); // (those about back first: the new game starts with its own)
         _carried.Load(null);
         (_cameraZoom, _eyesChosen, _firstView) = (1f, StartsAtEyes, StartsAtEyes ? 1f : 0f); // (the usual view at every new game)

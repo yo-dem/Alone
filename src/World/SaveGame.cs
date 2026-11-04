@@ -38,7 +38,11 @@ public sealed class WorldSave
     public List<StoreSave> Stores { get; set; } = new(); // (what is kept in the buildings' stores: the wardrobe)
     public List<BrokenSave> Broken { get; set; } = new(); // (the furniture broken)
     public List<BrokenSave> Torches { get; set; } = new(); // (the torches lit: as the furniture broken; for the buildings by the start, lit at a new game, those put out)
+    public BedSave? Bed { get; set; } // (where the player last slept: dying, one wakes there; null: at the start)
 }
+
+/// <summary>Where the player stood by the bed they last slept in (the feet, in the world).</summary>
+public readonly record struct BedSave(float X, float Y, float Z);
 
 /// <summary>A reed clump the player planted: where, and when (Unix ms; it grows from then).</summary>
 public readonly record struct PlantedReedSave(float X, float Y, float Z, long At);
