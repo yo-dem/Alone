@@ -42,6 +42,19 @@ static partial class Checks
                     Require(!b.AimsBed(outside, outside + new Vector3(0f, 1.1f, 0f), Vector3.Normalize(f.At - outside)), $"seme {seed}: il letto si usa da fuori");
                 }
             Require(beds >= buildings.Length, $"seme {seed}: {beds} letti in {buildings.Length} edifici");
+            // A door open, the room's air goes to the air out of doors in ChillSeconds; shut, it comes back in WarmSeconds (4 November 2026).
+            {
+                var b = houses[0];
+                var before = new Vector3(b.Threshold(1.5f).X, b.DoorMiddle.Y - 1f, b.Threshold(1.5f).Y);
+                var eye = before + new Vector3(0f, 1.1f, 0f);
+                Require(b.Chill == 0f && b.Toggle(before, eye, Vector3.Normalize(b.DoorMiddle - eye)), $"seme {seed}: la porta non si apre");
+                for (float t = 0f; t < Building.ChillSeconds / 2f; t += 0.1f) b.Update(0.1f, out _);
+                Require(b.Chill is > 0.4f and < 0.6f, $"seme {seed}: a metà del tempo con la porta aperta la stanza è a {b.Chill:0.00}");
+                for (float t = 0f; t < Building.ChillSeconds; t += 0.1f) b.Update(0.1f, out _);
+                Require(b.Chill == 1f && b.Toggle(before, eye, Vector3.Normalize(b.DoorMiddle - eye)), $"seme {seed}: la stanza non arriva all'aria di fuori, o la porta non si chiude");
+                for (float t = 0f; t < Building.WarmSeconds + 1f; t += 0.1f) b.Update(0.1f, out _);
+                Require(b.Chill == 0f && b.DoorShut, $"seme {seed}: chiusa la porta la stanza non torna calda");
+            }
             // Every floor is in the room box, where no rain or snow falls (a lamp on each, 4 November 2026: "piove e nevica anche dentro le case").
             foreach (var b in buildings)
                 foreach (var lamp in b.Lamps)

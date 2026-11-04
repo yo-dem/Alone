@@ -29,6 +29,17 @@ public static class Climate
         return float.Lerp(air, SnowAir, snow);
     }
 
+    // In a room, shut (4 November 2026: "dentro le case la temperatura in caso di neve o pioggia deve essere superiore di come sarebbe fuori.
+    // Anche la notte"): the air out of doors brought IndoorKeep of the way up to IndoorAim when colder (17 at night is near 21 inside, the
+    // snow's 2 about 17); the day's warmth as out of doors. A door open, it goes to the air out of doors (Building.Chill).
+    public const float IndoorAim = 22f, IndoorKeep = 0.75f;
+    /// <summary>The air in a room, <paramref name="outside"/> the air out of doors, <paramref name="chill"/> how far it has gone to it (<see cref="Building.Chill"/>).</summary>
+    public static float Indoors(float outside, float chill)
+    {
+        float shut = outside < IndoorAim ? float.Lerp(outside, IndoorAim, IndoorKeep) : outside;
+        return float.Lerp(shut, outside, chill);
+    }
+
     /// <summary>Health lost a second at <paramref name="temperature"/>: none within comfort, more the farther from it.</summary>
     public static float Harm(float temperature) =>
         HarmPerDegree * (MathF.Max(0f, ComfortLow - temperature) + MathF.Max(0f, temperature - ComfortHigh));

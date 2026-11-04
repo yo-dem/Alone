@@ -260,6 +260,7 @@ public static class TerrainShaders
         uniform vec3 uShelterMax[MAX_SHELTERS];
         uniform vec3 uShelterDoor[MAX_SHELTERS];  // the doorway's middle
         uniform float uShelterOpen[MAX_SHELTERS]; // how far the door is open, 0..1
+        uniform float uShelterChill[MAX_SHELTERS]; // how far its air has gone to the air out of doors (Building.Chill)
         uniform vec3 uSheltersLow, uSheltersHigh; // the box round them all: past it none is looked at
         const float ShelterSky = 0.1; // of the sky's light, deep in the room
         // 0 outside, 1 in room i (its walls' inner faces lie well inside the box, their outer faces out of it).
@@ -292,7 +293,7 @@ public static class TerrainShaders
 
         // The snow lying on a surface, none in a building's room (4 November 2026: "l'interno delle case non deve imbiancarsi quando nevica"),
         // but by its open door ("se la porta è aperta il pavimento e gli oggetti in casa possono imbiancarsi"): as the door opens, from the
-        // doorway in, fading by SnowIndoors a metre (half at 2 m).
+        // doorway in, fading by SnowIndoors a metre (half at 2 m); and all the room as its air goes to the air out of doors (the chill).
         const float SnowIndoors = 0.35;
         float snowHere(vec3 pos, float up)
         {
@@ -302,7 +303,7 @@ public static class TerrainShaders
             {
                 float s = shelteredBy(i, pos);
                 if (s <= 0.0) continue;
-                return cover * mix(1.0, uShelterOpen[i] * exp(-distance(pos, uShelterDoor[i]) * SnowIndoors), s);
+                return cover * mix(1.0, max(uShelterOpen[i] * exp(-distance(pos, uShelterDoor[i]) * SnowIndoors), uShelterChill[i]), s);
             }
             return cover;
         }

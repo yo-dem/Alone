@@ -277,6 +277,7 @@ public abstract class Building
     public void Reset()
     {
         foreach (var d in _doors) d.Reset();
+        Chill = 0f;
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
         foreach (var t in _torches) t.Lit = TorchesLit;
         _broken.Clear();
@@ -303,15 +304,24 @@ public abstract class Building
     /// <summary>The doors swing toward where they are wanted. Whether one moved, and whether what stops one at a door (<see cref="Doorway.Stop"/>) changed.</summary>
     public bool Update(float dt, out bool stopChanged)
     {
-        bool moved = false;
+        bool moved = false, open = false;
         stopChanged = false;
         foreach (var d in _doors)
         {
             moved |= d.Update(dt, out bool changed);
             stopChanged |= changed;
+            open |= !d.Prop && d.Swing > 0f;
         }
+        Chill = Math.Clamp(Chill + (open ? dt / ChillSeconds : -dt / WarmSeconds), 0f, 1f);
         return moved;
     }
+
+    // How far the room's air has gone to the air out of doors (4 November 2026: "quando la porta è aperta la temperatura scende fino a
+    // raggiungere quella esterna e nel caso di neve si deve imbiancare anche l'interno"): toward 1 over ChillSeconds while a door of it
+    // is open, back to 0 over WarmSeconds once all are shut (Climate.Indoors; the snow laid in the room, TerrainShaders.snowHere).
+    public const float ChillSeconds = 45f, WarmSeconds = 90f;
+    /// <summary>0, the room's own air, to 1, the air out of doors.</summary>
+    public float Chill { get; private set; }
 
     // The lamp: a lantern like the one carried, standing on a shelf in the room (28 October 2026: "una mensola in cui è
     // poggiata una lanterna come quella che ho in mano. Devo poterla accendere o spegnere premendo il tasto azione (E)");

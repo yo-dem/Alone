@@ -15,7 +15,9 @@ public sealed partial class Game
     /// The damage flash fades; a hard landing hurts. Debug flight has no fall damage.
     /// </summary>
     /// <summary>The air's temperature out of doors now (Climate), in degrees.</summary>
-    private float Temperature => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
+    private float Outdoors => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
+    /// <summary>The air about the player: a room's (Climate.Indoors) in a building, else out of doors.</summary>
+    private float Temperature => _scene.Buildings.FirstOrDefault(b => b.Indoors(_player.Position)) is { } room ? Climate.Indoors(Outdoors, room.Chill) : Outdoors;
 
     private void UpdateVitals(float dt)
     {

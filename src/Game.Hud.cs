@@ -167,7 +167,7 @@ public sealed partial class Game
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
-        // The air's temperature out of doors (4 November 2026), left of the apple: pale blue below comfort, orange above it (Climate).
+        // The air's temperature about the player (4 November 2026; out of doors, or the room's), left of the apple: pale blue below comfort, orange above it (Climate).
         float air = Temperature;
         string degrees = $"{(int)MathF.Round(air)}°";
         var airColor = air < Climate.ComfortLow ? new Vector4(0.6f, 0.8f, 1f, 1f) : air > Climate.ComfortHigh ? new Vector4(1f, 0.65f, 0.3f, 1f) : white;

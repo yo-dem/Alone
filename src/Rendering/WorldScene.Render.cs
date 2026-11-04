@@ -83,6 +83,7 @@ public sealed partial class WorldScene
     private readonly Vector3[] _shelterMax = new Vector3[TerrainShaders.MaxShelters];
     private readonly Vector3[] _shelterDoor = new Vector3[TerrainShaders.MaxShelters];
     private readonly float[] _shelterOpen = new float[TerrainShaders.MaxShelters];
+    private readonly float[] _shelterChill = new float[TerrainShaders.MaxShelters];
     private int _shelterCount;
     private Vector3 _sheltersLow, _sheltersHigh;
     private readonly List<DebrisCube> _cubeList = new();
@@ -493,6 +494,7 @@ public sealed partial class WorldScene
             int i = _shelterCount++;
             (_shelterMin[i], _shelterMax[i], _shelterDoor[i]) = (b.RoomBox.Min, b.RoomBox.Max, b.DoorMiddle);
             _shelterOpen[i] = b.Swing * b.Swing * (3f - 2f * b.Swing);
+            _shelterChill[i] = b.Chill;
             (_sheltersLow, _sheltersHigh) = (Vector3.Min(_sheltersLow, b.RoomBox.Min), Vector3.Max(_sheltersHigh, b.RoomBox.Max));
         }
         Indoor.SetRooms(_shelterMin, _shelterMax, _shelterCount, _sheltersLow, _sheltersHigh); // (no rain, snow or motes in them)
@@ -521,6 +523,7 @@ public sealed partial class WorldScene
         shader.Set("uShelterMax", _shelterMax.AsSpan(0, _shelterCount));
         shader.Set("uShelterDoor", _shelterDoor.AsSpan(0, _shelterCount));
         shader.Set("uShelterOpen", _shelterOpen.AsSpan(0, _shelterCount));
+        shader.Set("uShelterChill", _shelterChill.AsSpan(0, _shelterCount));
         shader.Set("uUnderwater", eye.Y < TerrainField.WaterLevel ? 1f : 0f);
         shader.Set("uWaterLevel", TerrainField.WaterLevel);
         // The sea floor (the water and the lotus read it).
