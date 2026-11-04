@@ -290,6 +290,9 @@ public static class TerrainShaders
             return 1.0;
         }
 
+        // The snow lying on a surface, none in a building's room (4 November 2026: "l'interno delle case non deve imbiancarsi quando nevica").
+        float snowHere(vec3 pos, float up) { return snowCover(pos, up) * (1.0 - sheltered(pos)); }
+
         // Point lights are weaker in daylight, where the sun would drown them out anyway (not in a room).
         float pointLightScale() { return mix(0.35, 1.0, uNight); }
 
@@ -682,7 +685,7 @@ public static class TerrainShaders
             }
             float sandy;
             vec3 albedo = terrainAlbedo(vWorldPos, vSlope, dist, sandy);
-            albedo = mix(albedo, SnowColor, snowCover(vWorldPos, n.y)) * vAo;
+            albedo = mix(albedo, SnowColor, snowHere(vWorldPos, n.y)) * vAo;
             // Sown ground looks watered: darker and a touch cooler on the tile's top, drying as the grass grows.
             albedo *= mix(vec3(1.0), vec3(0.42, 0.40, 0.48), wetGround(vWorldPos) * step(0.7, n.y));
             albedo = groundDayColor(albedo);
@@ -853,7 +856,7 @@ public static class TerrainShaders
             vec3 n = normalize(vNormal);
             // Blades are seen from both sides: turn the normal toward the camera, but keep it pointing up.
             if (dot(n.xz, toCamera.xz) < 0.0) n.xz = -n.xz;
-            vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, 1.0) * 0.85);
+            vec3 albedo = mix(vColor, SnowColor, snowHere(vWorldPos, 1.0) * 0.85);
             albedo = groundDayColor(albedo);
             float shadow = shadowAt(vWorldPos, n);
             vec3 color = litColorSky(albedo, vWorldPos, n, 0.6, vSkyFill, shadow);
@@ -968,7 +971,7 @@ public static class TerrainShaders
         {
             vec3 n = normalize(vNormal);
             vec3 rd = normalize(vWorldPos - uCameraPos);
-            vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - vEmissive));
+            vec3 albedo = mix(vColor, SnowColor, snowHere(vWorldPos, n.y) * (1.0 - vEmissive));
             vec3 color = litColor(albedo, vWorldPos, n, vFoliage * 0.5);
             // Foliage glows at the edges against the sun, and takes a soft rim of sky colour.
             color += vColor * uLightColor * pow(max(dot(rd, uLightDir), 0.0), 4.0) * 0.5 * vFoliage;
@@ -1767,7 +1770,7 @@ public static class TerrainShaders
                 FragColor = glassColor(vWorldPos, n, vColor, vEmissive);
                 return;
             }
-            vec3 albedo = mix(vColor, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - vEmissive) * (1.0 - uSnowless));
+            vec3 albedo = mix(vColor, SnowColor, snowHere(vWorldPos, n.y) * (1.0 - vEmissive) * (1.0 - uSnowless));
             // Burnt: darker, a sooty brown, at most to a quarter of its light so its shape still reads;
             // the eyes (fully glowing) shine on, the pale glow of the bones goes. (An orange glow and a
             // char to black were rejected: 23 October 2026.)
@@ -1872,7 +1875,7 @@ public static class TerrainShaders
                     n = relieved(n, uvw, float(textureSize(uBlockAtlas, 0).x));
                 }
             }
-            vec3 albedo = mix(base, SnowColor, snowCover(vWorldPos, n.y) * (1.0 - glow));
+            vec3 albedo = mix(base, SnowColor, snowHere(vWorldPos, n.y) * (1.0 - glow));
             vec3 color = litColor(albedo, vWorldPos, n, 0.0);
             // In the shade the relief still reads: the sky lights from above, so what the bulges
             // turn up is lighter and what they turn down darker (the ambient alone hardly felt them).
@@ -1928,7 +1931,7 @@ public static class TerrainShaders
         {
             float r = length(vUv);
             float shape = (1.0 - smoothstep(0.7, 1.0, r)) * (0.75 + 0.25 * (1.0 - smoothstep(0.0, 0.7, r)));
-            float seen = shape * vFresh * snowCover(vWorldPos, vUp) * (1.0 - smoothstep(45.0, 70.0, length(vWorldPos - uCameraPos)));
+            float seen = shape * vFresh * snowHere(vWorldPos, vUp) * (1.0 - smoothstep(45.0, 70.0, length(vWorldPos - uCameraPos)));
             if (seen < 0.004) discard;
             FragColor = vec4(mix(vec3(1.0), vec3(0.42, 0.5, 0.78), seen), 1.0);
         }
