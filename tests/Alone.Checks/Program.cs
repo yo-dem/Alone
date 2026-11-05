@@ -1399,6 +1399,8 @@ static partial class Checks
             inFlight |= drop >= 0.3f && drop <= 0.75f;
             settled |= drop > 0.75f && MathF.Abs(visualY - Metres(deck)) < 0.01f;
             previousVisualY = visualY;
+            // (Down and landed: walking on, at 5.5 m/s since 6 November 2026, it reached the next step 7 m on, out of this check.)
+            if (settled && descending.StepDropPhase < 0f) break;
         }
         Require(steppedDown && MathF.Abs(descending.VisualPosition.Y - Metres(deck)) < 0.02f,
             "il gattino non completa la discesa della lastra");

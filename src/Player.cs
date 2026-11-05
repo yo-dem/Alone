@@ -20,7 +20,7 @@ public sealed class Player
     private const float Gravity = 28f;
     public const float JumpSpeed = 8f; // (the top of the jump 1.14 m up: over a 1 m block, the user's wish; 6.5 reached 0.75 m)
     private const float MaxFallSpeed = 50f;
-    public const float WalkSpeed = 3f;
+    public const float WalkSpeed = 5.5f; // (3 until 6 November 2026: "aumenta un po' la velocità di base. Falla poco più lenta della corsa attuale"; the skeletons chase at 4.5, so walking now outpaces them)
     private const float SneakSpeed = 0.9f;
     // The run, two taps of W (5 November 2026: "Abbassa la velocità di camminata e rendila uguale sia che abbia un arma sia che non la
     // abbia, reintroduci lo scatto col doppio w"); WalkSpeed otherwise. Over a skeleton's chase, 4.5. (Until then the character always ran,
@@ -69,7 +69,7 @@ public sealed class Player
     private const float SwimSpeed = 4f;
     private const float SwimSprintSpeed = 6.5f;
     private const float SwimAccel = 2.8f;
-    private const float DiveSpeed = WalkSpeed, DiveSprintSpeed = 8.5f, DiveAccel = 3.5f, DiveDepth = 0.5f;
+    private const float DiveSpeed = 3f, DiveSprintSpeed = 8.5f, DiveAccel = 3.5f, DiveDepth = 0.5f;
     private const float SwimDrag = 1.2f;
     private const float SwimDepth = 0.75f;   // feet this far below the surface: swimming
     private const float DiveDownSpeed = 2.5f; // (m/s down with Shift)

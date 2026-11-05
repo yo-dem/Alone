@@ -322,7 +322,7 @@ public sealed partial class Game : IDisposable
         Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
         BuildWorld();
         // The hooded wanderer: the character of the game.
-        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[0].Profile) { RunFrom = Player.WalkSpeed + 0.3f };
+        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[0].Profile) { RunFrom = 3.3f }; // (the run clip from 3.3 m/s, the old walk and a little: the walk at 5.5 shows a light run)
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
