@@ -7,7 +7,8 @@ namespace Alone.World;
 /// </summary>
 public static class Climate
 {
-    public const float Night = 17f, ComfortLow = 20f, ComfortHigh = 28f;
+    // (ComfortLow was 20 until 5 November 2026: "la notte di per se non deve dare danno. quindi abbassiamo la soglia di danno da freddo a sotto i 17 gradi".)
+    public const float Night = 17f, ComfortLow = 17f, ComfortHigh = 28f;
     /// <summary>The day's warmth: between DayLow and DayHigh, drifting slowly from one day to the next.</summary>
     public const float DayLow = 27f, DayHigh = 28f;
     // (The air warms from sunrise, 5, to WarmBy and cools from CoolFrom to ColdBy, the night's from then to sunrise.)

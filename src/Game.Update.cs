@@ -28,12 +28,12 @@ public sealed partial class Game
         if (!IntroOver) return;
         _vitals.Update(dt);
         float harm = Dying || Sleeping || _player.Flying ? 0f : Climate.Harm(Temperature);
-        float aim = harm > 0f ? Math.Clamp(harm / SufferFull, 0.4f, 1f) : 0f;
+        bool hurting = _vitals.Expose(dt, harm); // (the air out of comfort, Climate, once the body's warmth is spent)
+        float aim = hurting ? Math.Clamp(harm / SufferFull, 0.4f, 1f) : 0f;
         _suffering += Math.Clamp(aim - _suffering, -dt / SufferEase, dt / SufferEase);
         if (_player.Flying) return;
         float healthBefore = _vitals.Health;
         _vitals.Land(_player.Impact);
-        _vitals.Wear(harm * dt); // (the air out of comfort, Climate)
         if (_vitals.Health != healthBefore) _dirty = true;
         if (_vitals.Dead) Die();
     }

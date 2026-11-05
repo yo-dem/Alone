@@ -61,6 +61,23 @@ public sealed class Vitals
         Hurt = 1f;
     }
 
+    /// <summary>
+    /// The body's warmth, 1 to 0: spent in <see cref="BodyWarmSeconds"/> out in air that hurts, back in as long out of it; only once it is
+    /// spent does that air take health (5 November 2026: "Finché il corpo è ancora caldo non subiamo danno. Dopo un minuto però sotto la
+    /// neve o sotto la pioggia, il danno deve iniziare").
+    /// </summary>
+    public float Warmth { get; private set; } = 1f;
+    public const float BodyWarmSeconds = 60f;
+
+    /// <summary>A step in air that takes <paramref name="harm"/> health a second (Climate.Harm): the warmth first, then health. Returns whether health went.</summary>
+    public bool Expose(float dt, float harm)
+    {
+        Warmth = Math.Clamp(Warmth + (harm > 0f ? -dt : dt) / BodyWarmSeconds, 0f, 1f);
+        if (harm <= 0f || Warmth > 0f) return false;
+        Wear(harm * dt);
+        return true;
+    }
+
     /// <summary>Takes health away little by little (the cold, the heat): no flash.</summary>
     public void Wear(float amount)
     {
@@ -84,9 +101,9 @@ public sealed class Vitals
     }
 
     /// <summary>Waking up after dying: half health.</summary>
-    public void Revive() => (Health, Hurt, Stamina, Winded) = (Max / 2, 0f, 1f, false);
+    public void Revive() => (Health, Hurt, Stamina, Winded, Warmth) = (Max / 2, 0f, 1f, false, 1f);
 
-    public void Reset() => (Health, Hurt, Stamina, Winded) = (Max, 0f, 1f, false);
+    public void Reset() => (Health, Hurt, Stamina, Winded, Warmth) = (Max, 0f, 1f, false, 1f);
 
     public VitalsSave Save() => new(Health);
 
