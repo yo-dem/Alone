@@ -105,6 +105,7 @@ static partial class Checks
             foreach (var t in b.Torches)
             {
                 Require(!t.Lit, "una torcia accesa a inizio partita");
+                if (t.Flue is not null) continue; // (a hearth's fire, on the hearth: the hamlet's checks)
                 // (From the ground, or, a house's by the door above, from the landing at the stair's top.)
                 float over = t.Head.Y - terrain.Height(t.Head.X, t.Head.Z), aboveLanding = t.Head.Y - b.Middle.Y - Dwelling.FloorTop;
                 Require(over is > 1.5f and < 2.3f || b is Dwelling && aboveLanding is > 1.5f and < 2.3f, $"{b.Name}: una torcia a {over:0.00} m da terra: non si raggiunge");

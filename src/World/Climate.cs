@@ -34,9 +34,10 @@ public static class Climate
 
     // In a room, shut, always IndoorShut (5 November 2026: "dentro casa se la porta è chiusa i gradi devono essere 21"; before, the air out
     // of doors brought most of the way to 22 when colder). A door open, it goes to the air out of doors (Building.Chill).
-    public const float IndoorShut = 21f;
-    /// <summary>The air in a room, <paramref name="outside"/> the air out of doors, <paramref name="chill"/> how far it has gone to it (<see cref="Building.Chill"/>).</summary>
-    public static float Indoors(float outside, float chill) => float.Lerp(IndoorShut, outside, chill);
+    // A fire in the hearth (the same day: "se acceso aumenta la temperatura della stanza") adds HearthWarmth, the door open or shut.
+    public const float IndoorShut = 21f, HearthWarmth = 4f;
+    /// <summary>The air in a room, <paramref name="outside"/> the air out of doors, <paramref name="chill"/> how far it has gone to it (<see cref="Building.Chill"/>), <paramref name="fire"/> whether a hearth burns there.</summary>
+    public static float Indoors(float outside, float chill, bool fire = false) => float.Lerp(IndoorShut, outside, chill) + (fire ? HearthWarmth : 0f);
 
     /// <summary>Health lost a second at <paramref name="temperature"/>: none within comfort, more the farther from it.</summary>
     public static float Harm(float temperature) =>

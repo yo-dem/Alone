@@ -323,6 +323,8 @@ public sealed partial class Game
     private const int MostLamps = 28; // (12 until 3 November 2026: of a hamlet's twenty torches those past the twelfth went dark, "vedo spegnersi improvvisamente l'illuminazione attorno alle fiaccole")
     private static readonly Vector3 TorchLight = new(1.75f, 0.88f, 0.36f); // (2.7, 1.35, 0.55 until 2 November 2026: "rendi meno forte la luce delle fiaccole")
     private const float TorchRadius = 10f;
+    private static readonly Vector3 HearthLight = new(2.2f, 1.0f, 0.38f);
+    private const float HearthRadius = 7f;
     private readonly List<(float Away, PointLight Light)> _lampsNear = new();
     private const float LampLit = 60f, TorchLit = 250f, LightFade = 0.35f, RankFade = 4f;
     private static float Faded(float away, float reach) => Math.Clamp((reach - away) / (reach * LightFade), 0f, 1f);
@@ -354,6 +356,16 @@ public sealed partial class Game
             foreach (var t in b.Torches)
             {
                 if (!t.Lit) continue;
+                if (t.Flue is not null)
+                {
+                    // (A hearth's fire lights its own rooms, as a lamp: the box the right way round.)
+                    var fire = t.Head + new Vector3(0f, 0.35f, 0f);
+                    float off = Vector3.Distance(fire, eye);
+                    if (off >= LampLit || !Seen(fire, HearthRadius)) continue;
+                    float flame = 0.85f + 0.15f * MathF.Sin((float)_time * 9f + t.Head.X) * MathF.Sin((float)_time * 5.7f + t.Head.Z);
+                    _lampsNear.Add((off, new PointLight(fire, HearthLight * flame * Faded(off, LampLit), HearthRadius, b.RoomBox.Min, b.RoomBox.Max)));
+                    continue;
+                }
                 var at = t.Head + new Vector3(0f, 0.2f, 0f);
                 float away = Vector3.Distance(at, eye);
                 if (away >= TorchLit || !Seen(at, TorchRadius)) continue;

@@ -14,6 +14,10 @@ public sealed partial class WorldScene
     /// scene before the post-processing (the opening's title), who walks through the grass and the
     /// plants and what pushes the water.
     /// </summary>
+    private readonly List<Vector3> _flues = new();
+    private const float SmokeSeen = 400f;
+    private static readonly Vector3 SmokeGrey = new(0.8f, 0.8f, 0.82f); // (lit by the ambient and the horizon's colour, not the sun's: by the sun's warm light it read brown)
+
     public sealed class Frame
     {
         public Vector3 Eye, Look;
@@ -434,6 +438,14 @@ public sealed partial class WorldScene
         Motes.Draw(viewProjection, eye, atmosphere, time, heightAboveGround, pointScale, Indoor);
         if (eye.Y > TerrainField.WaterLevel) Rain.Draw(viewProjection, eye, time, Weather.Rain, Weather.Storm, atmosphere.Night, pointScale, Indoor);
         if (eye.Y > TerrainField.WaterLevel) Snow.Draw(viewProjection, eye, time, Weather.Snow, Weather.Blizzard, atmosphere.Night, pointScale, Indoor);
+        // The smoke of the hearths lit, the nearest; grey lit by the sky's light, drifting with the wind (harder in a storm).
+        _flues.Clear();
+        foreach (var b in Buildings)
+            foreach (var t in b.Torches)
+                if (t.Lit && t.Flue is { } flue && Vector3.Distance(flue, eye) < SmokeSeen) _flues.Add(flue);
+        _flues.Sort((a, b) => Vector3.DistanceSquared(a, eye).CompareTo(Vector3.DistanceSquared(b, eye)));
+        Smoke.Draw(viewProjection, eye, time, _flues, SmokeGrey * (atmosphere.Ambient + atmosphere.Horizon * 0.5f),
+            new Vector3(0.35f, 0f, 0.15f) * (1f + 2f * Weather.Storm));
 
         // (The opening's title goes into the scene, so the bloom gives its letters a real glow.)
         frame.BeforePost?.Invoke();

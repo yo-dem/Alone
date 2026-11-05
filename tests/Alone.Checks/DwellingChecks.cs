@@ -130,7 +130,8 @@ static partial class Checks
             {
                 int triangles = StructureRenderer.Vertices(home.Pieces, StructureRenderer.Finish.Weathered, home.Middle.Y - 0.25f).Length / (13 * 3);
                 Console.WriteLine($"        casa vicina: {triangles} triangoli");
-                Require(triangles < 150_000, $"la casa vicina è di {triangles} triangoli");
+                // (160 000 since 5 November 2026: the chimney every house of two storeys has now, some 8 700, and the hearth, some 3 000.)
+                Require(triangles < 160_000, $"la casa vicina è di {triangles} triangoli");
             }
             }
         }

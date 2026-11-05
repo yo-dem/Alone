@@ -301,7 +301,7 @@ public abstract class Building
         foreach (var s in _stores) (s.LidOpen, s.LidSwing) = (false, 0f);
         Chill = 0f;
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
-        foreach (var t in _torches) t.Lit = TorchesLit;
+        foreach (var t in _torches) t.Lit = t.LitAtStart(TorchesLit);
         _broken.Clear();
     }
 
@@ -374,12 +374,18 @@ public abstract class Building
 
     // Torches outside (1 November 2026: "accendere fuochi esterni su torce che piazzerai appese alle case in punti precisi e da me raggiungibili...
     // qualcuna su appositi paletti spessi"): out at a new game, lit with the torch in the hand and the action key (until then with a fire steel, the same day), put out with the key alone.
-    /// <summary>A torch, out or lit: where its head is, in the world.</summary>
-    public sealed class Torch(Vector3 head)
+    /// <summary>A torch, out or lit: where its head is, in the world; or a hearth's fire (<see cref="Flue"/> its chimney's top, where the smoke goes out).</summary>
+    public sealed class Torch(Vector3 head, Vector3? flue = null)
     {
         public Vector3 Head { get; } = head;
         public bool Lit { get; set; }
+        /// <summary>A hearth's fire (5 November 2026: "Rendi possibile l'accensione con la torcia come per le fiaccole"): its chimney's top, in the world; null for a torch.</summary>
+        public Vector3? Flue { get; } = flue;
+        /// <summary>Whether it is lit at a new game: a torch of a building whose torches are (<see cref="TorchesLit"/>), never a hearth.</summary>
+        internal bool LitAtStart(bool torchesLit) => torchesLit && Flue is null;
     }
+    /// <summary>Whether a fire burns in one of its hearths (the room's air the warmer: Climate.Indoors).</summary>
+    public bool Warmed => _torches.Any(t => t.Flue is not null && t.Lit);
     private readonly List<Torch> _torches = new();
     public IReadOnlyList<Torch> Torches => _torches;
     /// <summary>The torches lit (their numbers).</summary>
@@ -388,9 +394,9 @@ public abstract class Building
     /// accese": La Torre and the houses of its hamlet, their posts too; the towers of the world keep theirs out).</summary>
     public bool TorchesLit { get; set; }
     /// <summary>The torches not as at a new game (their numbers): what the save keeps of a building by the start.</summary>
-    public IEnumerable<int> ChangedTorches => Enumerable.Range(0, _torches.Count).Where(i => _torches[i].Lit != TorchesLit);
+    public IEnumerable<int> ChangedTorches => Enumerable.Range(0, _torches.Count).Where(i => _torches[i].Lit != _torches[i].LitAtStart(TorchesLit));
     /// <summary>A torch not as at a new game, from the save.</summary>
-    public void ChangeTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = !TorchesLit; }
+    public void ChangeTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = !_torches[index].LitAtStart(TorchesLit); }
     /// <summary>A torch lit, from the save.</summary>
     public void LightTorch(int index) { if (index >= 0 && index < _torches.Count) _torches[index].Lit = true; }
     /// <summary>
@@ -414,6 +420,8 @@ public abstract class Building
     }
     /// <summary>A torch at <paramref name="head"/>, in the building's frame.</summary>
     protected void AddTorch(Vector3 head) => _torches.Add(new Torch(Point(head)));
+    /// <summary>A hearth's fire at <paramref name="fire"/>, its smoke out at <paramref name="flue"/>, in the building's frame.</summary>
+    protected void AddHearthFire(Vector3 fire, Vector3 flue) => _torches.Add(new Torch(Point(fire), Point(flue)));
     public const float TorchHigh = 1.85f;
     // The torch itself, its head at `head`, in an iron ring.
     private static void TorchBody(List<Piece> into, Vector3 head)

@@ -57,6 +57,7 @@ public sealed partial class WorldScene : IDisposable
     /// <summary>The prints left in the snow (the player's by the host, the herds' here).</summary>
     public Footprints Footprints { get; } = new();
     public RainRenderer Rain { get; }
+    public SmokeRenderer Smoke { get; }
     public SnowRenderer Snow { get; }
     public PostProcess Post { get; }
     public GpuProfiler Profiler { get; }
@@ -188,6 +189,7 @@ public sealed partial class WorldScene : IDisposable
         FootprintShader = new Shader(gl, TerrainShaders.FootprintVertex, TerrainShaders.FootprintFragment);
         FootprintRenderer = new FootprintRenderer(gl);
         Rain = new RainRenderer(gl);
+        Smoke = new SmokeRenderer(gl);
         Snow = new SnowRenderer(gl);
         Post = new PostProcess(gl);
         Profiler = new GpuProfiler(gl);
@@ -633,6 +635,7 @@ public sealed partial class WorldScene : IDisposable
         CloudNoise.Dispose();
         Motes.Dispose();
         Rain.Dispose();
+        Smoke.Dispose();
         Snow.Dispose();
         Post.Dispose();
         WaterShader.Dispose();

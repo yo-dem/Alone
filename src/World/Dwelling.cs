@@ -91,6 +91,12 @@ public sealed class Dwelling : Building
     private readonly record struct Hole(float At, float Half, float Sill, float Spring, float Bow, bool Door, int Seed, int Leaves = 0);
     private readonly List<Vector3> _lamps = new();
     private readonly List<Vector3> _torchHeads = new();
+    private Vector3? _hearthFire; // (the fire's middle on the hearth, Hearth; the chimney's top over the flue, Chimney)
+    private Vector3 _flueTop;
+    // A fireplace only in a house of two storeys, its ground floor wide and the bed above (5 November 2026: "non mettere il camino nelle stanze
+    // piccole e affollate. Mettilo solo dove c'è spazio lontano dalla porta e crea il comignolo"): on the back wall, the chimney outside it.
+    private bool HasHearth => Plan.Floors == 2;
+    private bool HasChimney => HasHearth || Plan.Detail.HasFlag(DwellingDetail.Chimney);
 
     private Dwelling(Vector3 origin, int quarter, float level, Vector2 middle, DwellingPlan plan) : base(origin, quarter, level, middle, 6.5f, 11f, Clear, plan.Flipped)
     {
@@ -105,6 +111,7 @@ public sealed class Dwelling : Building
             new Vector3(-InX - 0.3f, -0.3f, Near - 0.12f), new Vector3(InX + 0.3f, Eaves - 0.2f, Far + 0.3f));
         foreach (var lamp in _lamps) PlaceLamp(lamp);
         foreach (var head in _torchHeads) AddTorch(head);
+        if (_hearthFire is { } fire) AddHearthFire(fire, _flueTop);
         if (HasStair)
         {
             var upper = new List<Piece>();
@@ -388,7 +395,7 @@ public sealed class Dwelling : Building
     protected override bool Covers(Vector3 p)
     {
         // (Past the back wall the chimney and the woodpile, before the front the barrels or crates by the door.)
-        float back = Plan.Detail.HasFlag(DwellingDetail.Woodpile) ? 1.2f : Plan.Detail.HasFlag(DwellingDetail.Chimney) ? 1f : 0.4f;
+        float back = Plan.Detail.HasFlag(DwellingDetail.Woodpile) ? 1.2f : HasChimney ? 1f : 0.4f;
         bool before = (Plan.Detail & (DwellingDetail.Barrels | DwellingDetail.Crates)) != 0 && p.X < -Half + 1.4f && p.Z > -1.8f;
         bool body = p.X > -Half - 0.4f && p.X < Half + 0.4f && (p.Z > -0.4f || before) && p.Z < Depth + back;
         bool stair = HasStair && p.X > -Half - StairWide - 0.3f && p.X < -Half && p.Z > StairFootZ - 0.3f && p.Z < LandingTo + 0.3f;
@@ -496,7 +503,7 @@ public sealed class Dwelling : Building
         Roof(into);
         if (HasStair) { Stair(into); Props(into, Handrail); }
         if (Plan.Veranda) Veranda(into);
-        if (Plan.Detail.HasFlag(DwellingDetail.Chimney)) Chimney(into);
+        if (HasChimney) Chimney(into);
         if (Plan.Detail.HasFlag(DwellingDetail.Woodpile)) Woodpile(into);
         if (Plan.Detail.HasFlag(DwellingDetail.Canopy) && two) Canopy(into);
     }
@@ -843,6 +850,7 @@ public sealed class Dwelling : Building
         foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
             c.Add(Box(new(cap + s * 0.22f - 0.07f, top + 0.14f, -0.42f), new(cap + s * 0.22f + 0.07f, top + 0.32f, -0.1f), Rock(7, 602 + (s < 0f ? 0 : 1), 0.8f), solid: false));
         c.Add(Lean(new(cap, top + 0.35f, -0.26f), new(0.36f, 0.03f, 0.26f), 0.02f, Slate));
+        _flueTop = FacePoint(new(cap, top + 0.3f, -0.26f), 2);
         into.AddRange(c.Select(p => Face(p, 2)));
     }
     private static readonly Surface Slate = new(Stone.Slate, 0.58f, 2.0f); // (the hamlet walls' coping, Tower.Enclose)
@@ -1026,7 +1034,8 @@ public sealed class Dwelling : Building
     }
 
     // ---- The rooms, in KayKit's furniture as the tower's ------------------------------------------------------------
-    private const float FireZ = 1.8f, FireHalf = 0.78f, FireMouth = 0.45f, FireDeep = 0.62f, MantelLow = 1f, MantelHigh = 0.2f;
+    private const float TableZ = 3f; // (along the left wall, between the door's sweep and the shelf by the back)
+    private const float FireHalf = 0.78f, FireMouth = 0.45f, FireDeep = 0.62f, MantelLow = 1f, MantelHigh = 0.2f;
     private const float ChestHigh = 0.75f, ChestDeep = ChestHigh * 1.25f / 1.3f; // (the model 1.3 tall with its domed lid, 1.25 deep)
     private const float Unit = 0.7f, TableTop = 1f * Unit, BedLong = 1.9f, BedWide = BedLong * 2.61f / 3.06f, ShelfTop = 1.05f, ShelfDeep = 0.34f, HungOff = 0.14f;
     private float LampX => Plan.Floors == 2 ? -1.3f : -0.55f;
@@ -1038,14 +1047,18 @@ public sealed class Dwelling : Building
         float f = 0.1f, mid = Depth / 2f;
         bool two = Plan.Floors == 2;
         Outside(0f);
-        // The table against the back wall, its two chairs before it; a candle, a plate and a bottle on it.
-        float tx = 1.15f, tz = Far - 0.85f;
-        Furnish("table_medium", new(tx, f, tz), 0f, TableTop);
-        Furnish("chair", new(tx - 0.45f, f, tz - 1.05f), 0f, 1.23f * Unit);
-        Furnish("chair", new(tx + 0.45f, f, tz - 1.05f), 0f, 1.23f * Unit);
-        Furnish("candle_lit", new(tx - 0.3f, f + TableTop, tz - 0.2f), 0f, 0.25f);
-        Furnish("plate_food_B", new(tx + 0.25f, f + TableTop, tz + 0.1f), 0.5f, 0.3f, byLength: true);
-        Furnish("bottle_A_brown", new(tx + 0.5f, f + TableTop, tz - 0.25f), 0f, 0.25f);
+        // The table against the back wall, its two chairs before it; a candle, a plate and a bottle on it. With a hearth on the back wall, the
+        // table against the left one, its chairs before it toward the room (the table turned a quarter: its frame's −z is the room).
+        int turn = HasHearth ? 3 : 0;
+        float tx = HasHearth ? -InX + 0.85f : 1.15f, tz = HasHearth ? TableZ : Far - 0.85f, face = HasHearth ? -MathF.PI / 2f : 0f;
+        Vector3 AtTable(float x, float y, float z) => new Vector3(tx, y, tz) + (turn == 0 ? new Vector3(x, 0f, z) : new Vector3(-z, 0f, x));
+        Furnish("table_medium", AtTable(0f, f, 0f), face, TableTop);
+        Furnish("chair", AtTable(-0.45f, f, -1.05f), face, 1.23f * Unit);
+        Furnish("chair", AtTable(0.45f, f, -1.05f), face, 1.23f * Unit);
+        Furnish("candle_lit", AtTable(-0.3f, f + TableTop, -0.2f), face, 0.25f);
+        Furnish("plate_food_B", AtTable(0.25f, f + TableTop, 0.1f), face + 0.5f, 0.3f, byLength: true);
+        Furnish("bottle_A_brown", AtTable(0.5f, f + TableTop, -0.25f), face, 0.25f);
+        if (HasHearth) Hearth(into, new(MathF.Min(ChimneyX, InX - FireHalf - 0.12f), f, Far));
         // The shelf with the lamp on the back wall, another by the door.
         Shelf(into, new(LampX, f, Far), 0, true);
         if (two)
@@ -1056,8 +1069,6 @@ public sealed class Dwelling : Building
         Rug(into, -1.3f, 1.3f, 1.55f, 3.3f, f + 0.0f, 1);
         // A chest against the right wall by the front, its lid towards the room (5 November 2026), a store.
         AddChest(new(InX - ChestDeep / 2f - 0.3f, f, Near + 0.75f), -MathF.PI / 2f, ChestHigh);
-        // A fireplace on the left wall, towards the front, before its window (5 November 2026).
-        Hearth(into, new(-InX, f, FireZ));
         // A hanging on the left wall (or by the right window), a bed: above when there is a floor above.
         if (!two)
         {
@@ -1084,11 +1095,11 @@ public sealed class Dwelling : Building
         if (lamp) _lamps.Add(new Vector3(at.X, at.Y + ShelfTop, at.Z - ShelfDeep / 2f));
     }
 
-    // A fireplace of the walls' stone, its back on the left wall's inner face at `at` (5 November 2026: Quaternius' marble one "non mi
+    // A fireplace of the walls' stone, its back on the back wall's inner face at `at`, before the chimney (5 November 2026: Quaternius' marble one "non mi
     // piace... sono certo sarai più bravo a crearne uno compatibile con le case"): a hearth of three slabs a little out of line, two jambs
-    // course by course of the corner stones' rock (each course its own width and depth: no edge straight from foot to top), the back
+    // course by course of the corner stones' rock, a hand apart (each course its own width and depth: no edge straight from foot to top), the back
     // blackened, a beam of timber across for a mantel, over it the breast of the walls' rubble narrowing and stepping back up to the
-    // ceiling, three logs on a bed of ash. Built against a back wall and turned to the left one (as Shelf).
+    // ceiling, three logs on a bed of ash, where the fire is lit (_hearthFire).
     private void Hearth(List<Piece> into, Vector3 at)
     {
         var h = new List<Piece>();
@@ -1105,10 +1116,9 @@ public sealed class Dwelling : Building
         foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
             for (float y = f + 0.07f; y < mantel - 0.03f; k++)
             {
-                float ch = MathF.Min(0.17f + 0.12f * Hash(seed, k, 711), mantel - y);
+                float ch = MathF.Min(0.26f + 0.1f * Hash(seed, k, 711), mantel - y);
                 float inner = FireMouth + 0.03f * (Hash(seed, k, 712) - 0.5f), outer = FireHalf + 0.05f * (Hash(seed, k, 713) - 0.5f);
                 h.Add(Box(new(MathF.Min(s * inner, s * outer), y + 0.006f, -FireDeep - 0.04f * Hash(seed, k, 714)), new(MathF.Max(s * inner, s * outer), y + ch - 0.006f, 0f), Rock(k, 715, 0.78f + 0.2f * Hash(seed, k, 716))));
-                h.Add(Box(new(MathF.Min(s * (inner + 0.01f), s * (outer - 0.01f)), y, -FireDeep + 0.02f), new(MathF.Max(s * (inner + 0.01f), s * (outer - 0.01f)), y + ch, 0f), Mortar, solid: false));
                 y += ch;
             }
         // The back, black with soot; the ash; three logs, two side by side and one across them.
@@ -1126,7 +1136,8 @@ public sealed class Dwelling : Building
             h.Add(Box(new(mid - half, y, -FireDeep + 0.1f + 0.05f * t + 0.012f * Hash(seed, k, 734)), new(mid + half, y + ch, 0f), RubbleFace));
             y += ch;
         }
-        into.AddRange(h.Select(p => Shifted(TurnedAbout(p, 3, Vector3.Zero), at with { Y = 0f })));
+        into.AddRange(h.Select(p => Shifted(p, at with { Y = 0f })));
+        _hearthFire = at + new Vector3(0f, 0.1f, -0.36f);
     }
 
     // A rug of the tower's, with its border.

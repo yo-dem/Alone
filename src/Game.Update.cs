@@ -14,7 +14,7 @@ public sealed partial class Game
     /// <summary>The air's temperature out of doors now (Climate), in degrees.</summary>
     private float Outdoors => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
     /// <summary>The air about the player: a room's (Climate.Indoors) in a building, else out of doors.</summary>
-    private float Temperature => _scene.Buildings.FirstOrDefault(b => b.Indoors(_player.Position)) is { } room ? Climate.Indoors(Outdoors, room.Chill) : Outdoors;
+    private float Temperature => _scene.Buildings.FirstOrDefault(b => b.Indoors(_player.Position)) is { } room ? Climate.Indoors(Outdoors, room.Chill, room.Warmed) : Outdoors;
 
     // How hard the air is hurting the player, 0..1, eased in and out (the red vignette, DrawHud): full at SufferFull health a second.
     private float _suffering;

@@ -20,7 +20,24 @@ static partial class Checks
             Building[] buildings = [tower, .. houses];
             // (The village of the start has its torches lit at a new game, 3 November 2026; the save keeps those put out.)
             foreach (var b in buildings) { b.TorchesLit = true; b.Reset(); }
-            Require(buildings.All(b => b.Torches.All(t => t.Lit)) && buildings.Sum(b => b.Torches.Count) > 20, $"seme {seed}: fiaccole del borgo non tutte accese");
+            Require(buildings.All(b => b.Torches.All(t => t.Lit == t.Flue is null)) && buildings.Sum(b => b.Torches.Count) > 20, $"seme {seed}: fiaccole del borgo non tutte accese, o un camino acceso");
+            // A hearth in each house of two storeys only, on its back half (away from the door), its smoke out over the roof; lit with the torch as a torch (5 November 2026).
+            foreach (var h in houses)
+            {
+                var fires = h.Torches.Where(t => t.Flue is not null).ToList();
+                Require(fires.Count == (h.Plan.Floors == 2 ? 1 : 0), $"seme {seed}: {fires.Count} camini in una casa a {h.Plan.Floors} piani");
+                if (fires.Count == 0) continue;
+                var fire = fires[0];
+                Require(Vector2.Distance(new(fire.Head.X, fire.Head.Z), h.Threshold(0f)) > 4f, $"seme {seed}: il camino vicino alla porta");
+                Require(fire.Flue!.Value.Y > h.RoomBox.Max.Y + 1f, $"seme {seed}: il comignolo non esce sopra il tetto ({fire.Flue.Value.Y:0.0} sulla stanza a {h.RoomBox.Max.Y:0.0})");
+                Require(!h.Warmed, $"seme {seed}: il camino acceso a una partita nuova");
+                var by = fire.Head + Vector3.Normalize((h.Middle - fire.Head) with { Y = 0f }) * 1.6f;
+                by.Y = fire.Head.Y - 0.1f;
+                var look = Vector3.Normalize(fire.Head - (by + new Vector3(0f, 1.2f, 0f)));
+                Require(h.SetTorch(by, by + new Vector3(0f, 1.2f, 0f), look, true) == fire && h.Warmed, $"seme {seed}: il camino non si accende con la torcia");
+                h.Reset();
+                if (seed == 1337) Console.WriteLine($"        camino a {fire.Head.X:0.0} {fire.Head.Y:0.0} {fire.Head.Z:0.0}, fumo da {fire.Flue.Value.X:0.0} {fire.Flue.Value.Y:0.0} {fire.Flue.Value.Z:0.0}");
+            }
             houses[0].Torches[0].Lit = false;
             Require(houses[0].ChangedTorches.SequenceEqual([0]) && buildings.Skip(2).All(b => !b.ChangedTorches.Any()), $"seme {seed}: il salvataggio non tiene la fiaccola spenta");
             houses[0].Reset();

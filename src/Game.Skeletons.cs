@@ -227,6 +227,7 @@ public sealed partial class Game
     // "la mia mano deve spingere la torcia verso l'innesco, una animazione semplice, che resta in posa finché tengo il pulsante premuto"),
     // and once it is out (TorchReachLights) lights that torch; the right button puts one out, whatever is in the hand (OnMouseDown).
     private const float TorchFlames = 250f, TorchRate = 26f, TorchFlame = 0.26f, TorchRise = 0.4f;
+    private const float HearthRate = 70f, HearthFlame = 0.3f, HearthRise = 0.45f, HearthFlameHigh = 0.12f, HearthFlameWide = 0.24f;
     private const float TorchReachRate = 9f, TorchReachLights = 0.85f;
     private float _torchReach; // (0 at rest, 1 pushed out)
     private void ReachWithTorch(float dt)
@@ -262,7 +263,10 @@ public sealed partial class Game
             {
                 float away = Vector3.Distance(t.Head, eye);
                 if (TestTorches) t.Lit = true;
-                if (t.Lit && away < TorchFlames) _flames.Wrap(t.Head + new Vector3(0f, 0.05f, 0f), 0.08f, 0.05f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
+                if (!t.Lit || away >= TorchFlames) continue;
+                // (A hearth's fire: a bed of tongues over the logs, wider and taller than a torch's.)
+                if (t.Flue is not null) _flames.Wrap(t.Head, HearthFlameHigh, HearthFlameWide, (int)(HearthRate * dt + Random.Shared.NextSingle()), HearthFlame, HearthRise);
+                else _flames.Wrap(t.Head + new Vector3(0f, 0.05f, 0f), 0.08f, 0.05f, (int)(TorchRate * dt + Random.Shared.NextSingle()), TorchFlame, TorchRise);
             }
         }
     }
