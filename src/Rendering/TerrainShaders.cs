@@ -274,14 +274,14 @@ public static class TerrainShaders
         {
             if (any(lessThan(p, uSheltersLow)) || any(greaterThan(p, uSheltersHigh))) return 0.0;
             float s = 0.0;
-            for (int i = 0; i < uShelterCount; i++) s = max(s, shelteredBy(i, p));
+            for (int i = 0; i < min(uShelterCount, MAX_SHELTERS); i++) s = max(s, shelteredBy(i, p));
             return s;
         }
         // How much of the sky's light reaches p.
         float shelterSky(vec3 p)
         {
             if (any(lessThan(p, uSheltersLow)) || any(greaterThan(p, uSheltersHigh))) return 1.0;
-            for (int i = 0; i < uShelterCount; i++)
+            for (int i = 0; i < min(uShelterCount, MAX_SHELTERS); i++)
             {
                 float s = shelteredBy(i, p);
                 if (s <= 0.0) continue;
@@ -299,7 +299,7 @@ public static class TerrainShaders
         {
             float cover = snowCover(pos, up);
             if (cover <= 0.0 || any(lessThan(pos, uSheltersLow)) || any(greaterThan(pos, uSheltersHigh))) return cover;
-            for (int i = 0; i < uShelterCount; i++)
+            for (int i = 0; i < min(uShelterCount, MAX_SHELTERS); i++)
             {
                 float s = shelteredBy(i, pos);
                 if (s <= 0.0) continue;
@@ -325,7 +325,7 @@ public static class TerrainShaders
         {
             if (any(lessThan(pos, uPointsLow)) || any(greaterThan(pos, uPointsHigh))) return vec3(0.0);
             vec3 sum = vec3(0.0), brightest = vec3(0.0);
-            for (int i = 0; i < uPointCount; i++)
+            for (int i = 0; i < min(uPointCount, MAX_POINT_LIGHTS); i++)
             {
                 vec3 toLight = uPointPos[i] - pos;
                 float d2 = dot(toLight, toLight), r2 = uPointRadius[i] * uPointRadius[i];
@@ -350,7 +350,7 @@ public static class TerrainShaders
         vec3 lightHalos(vec3 ro, vec3 rd, float dist)
         {
             vec3 sum = vec3(0.0), brightest = vec3(0.0);
-            for (int i = 0; i < uPointCount; i++)
+            for (int i = 0; i < min(uPointCount, MAX_POINT_LIGHTS); i++)
             {
                 vec3 toLight = uPointPos[i] - ro;
                 float t = clamp(dot(toLight, rd), 0.0, dist);
@@ -817,7 +817,7 @@ public static class TerrainShaders
             vec3 push = vec3(0.0);
             float pressed = 0.0;
             float playerPressed = 0.0;
-            for (int i = 0; i < uInteractorCount; i++)
+            for (int i = 0; i < min(uInteractorCount, 16); i++)
             {
                 vec2 delta = root.xz - uInteractors[i].xz;
                 float d = length(delta);
@@ -936,7 +936,7 @@ public static class TerrainShaders
                 {
                     float d = length(away);
                     vec2 push = away / max(d, 0.1) * (1.0 - smoothstep(0.15, 0.6, d)) * (1.0 - smoothstep(0.5, 1.5, abs(foot.y - uWalker.y)));
-                    for (int i = 0; i < uPathCount; i++)
+                    for (int i = 0; i < min(uPathCount, 16); i++)
                     {
                         vec2 from = foot.xz - uPath[i].xz;
                         float gap = length(from);

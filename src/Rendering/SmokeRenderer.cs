@@ -29,7 +29,7 @@ public sealed class SmokeRenderer : IDisposable
         void main()
         {
             int puff = gl_VertexID / 6, corner = gl_VertexID % 6;
-            int flue = puff / 48;
+            int flue = clamp(puff / 48, 0, 7); // (never past uFlues, whatever is drawn)
             float id = float(puff);
             vec3 seed = vec3(hash13(vec3(id, 1.0, 9.0)), hash13(vec3(id, 2.0, 4.0)), hash13(vec3(id, 3.0, 6.0)));
             // (Its age: evenly spread along the stream, a little off, so the puffs come one by one.)

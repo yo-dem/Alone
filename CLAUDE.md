@@ -78,6 +78,7 @@ Render (`Game.OnRender` asks `WorldScene.Render` with a `WorldScene.Frame`: came
 - `System.Numerics` matrices are row-vector and uploaded untransposed: the combined matrix is `view * projection`, shaders compute `uViewProj * vec4(pos, 1)`. Projections map depth to [0, 1] in NDC (`ShadowMap.DepthBias` accounts for it).
 - `Silk.NET.OpenGL` also defines `Shader`: files outside `Alone.Rendering` that import it need `using Shader = Alone.Rendering.Shader;`.
 - Keep GLSL `pow` bases non-negative (some GPUs give NaN), and measure every new effect: performance matters, water most of all.
+- **Every GLSL array index is bounded in the shader itself**: a loop over a uniform count runs to `min(count, SIZE)`, an index from `gl_VertexID`, `gl_InstanceID` or a computed value is clamped. NVIDIA cards stop on "Out Of Range Register" and the game crashes (`nvoglv64.dll`, six times from 29 October to 5 November 2026).
 - Old save files do not matter, but new fields must load with defaults (the checks cover it).
 
 ## Keeping the docs

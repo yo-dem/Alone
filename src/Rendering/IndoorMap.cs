@@ -37,7 +37,7 @@ public sealed unsafe class IndoorMap : IDisposable
         float underRoof(vec3 p)
         {
             if (all(greaterThan(p, uRoomsLow)) && all(lessThan(p, uRoomsHigh)))
-                for (int i = 0; i < uRoomCount; i++)
+                for (int i = 0; i < min(uRoomCount, 12); i++)
                     if (all(greaterThan(p, uRoomMin[i])) && all(lessThan(p, uRoomMax[i]))) return 1.0;
             return indoors(p);
         }

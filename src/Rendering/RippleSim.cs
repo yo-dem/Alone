@@ -85,12 +85,13 @@ public sealed unsafe class RippleSim : IDisposable
         out float vFoam;
         void main()
         {
-            vec4 s = uSource[gl_InstanceID];
+            int k = clamp(gl_InstanceID, 0, {{MaxSources - 1}}); // (never past the arrays)
+            vec4 s = uSource[k];
             vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) - 1.0; // a triangle covering the square -1..1
             corner = corner * 2.0 + 1.0;
             vOffset = corner * 3.0;
             vPush = s.w;
-            vFoam = uSourceFoam[gl_InstanceID];
+            vFoam = uSourceFoam[k];
             vec2 world = s.xy + vOffset * s.z;
             gl_Position = vec4((world - uOrigin) / {{Extent.ToString(System.Globalization.CultureInfo.InvariantCulture)}} * 2.0 - 1.0, 0.0, 1.0);
         }
