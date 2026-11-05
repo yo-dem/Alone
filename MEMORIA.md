@@ -55,6 +55,7 @@ Qui si aggiunge una riga solo se è una regola permanente.
   (`ALONE_HEIGHT=6 ALONE_PITCH=-0.45` mostra la riva). `ALONE_HEIGHT` conta dal terreno.
 - Per capire dove uno shader agisce: colorare i pixel di rosso/verde, fotografare, ripristinare il file.
 - Su Windows, Smart App Control può bloccare `Alone.dll`: disattivarlo è una decisione dell'utente.
+- Prima di misurare o cercare un calo di FPS sul portatile: caricabatteria collegato (a batteria Battery Boost tiene circa 60 FPS).
 
 ## Da non riproporre
 
