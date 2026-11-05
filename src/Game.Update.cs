@@ -27,8 +27,12 @@ public sealed partial class Game
     {
         if (!IntroOver) return;
         _vitals.Update(dt);
-        float harm = Dying || Sleeping || _player.Flying ? 0f : Climate.Harm(Temperature);
-        bool hurting = _vitals.Expose(dt, harm); // (the air out of comfort, Climate, once the body's warmth is spent)
+        // The body's temperature (Vitals.BodyHeat): cold air pulls it down, hot air or running in the day's warmth up (Climate).
+        float air = Temperature;
+        bool still = Dying || Sleeping || _player.Flying, running = _player.Running && !_player.Swimming;
+        int pull = still ? 0 : air < Climate.ComfortLow ? -1 : air > Climate.ComfortHigh || running && air >= Climate.RunHeatFrom ? 1 : 0;
+        float harm = pull == 0 ? 0f : Climate.Harm(air) + (pull > 0 && running ? Climate.RunHarm : 0f);
+        bool hurting = _vitals.Expose(dt, pull, harm);
         float aim = hurting ? Math.Clamp(harm / SufferFull, 0.4f, 1f) : 0f;
         _suffering += Math.Clamp(aim - _suffering, -dt / SufferEase, dt / SufferEase);
         if (_player.Flying) return;
@@ -144,10 +148,9 @@ public sealed partial class Game
         }
 
         bool sneak = playing && !_player.Flying && _keyboard.IsKeyPressed(Key.ShiftLeft);
-        // The sprint: two quick taps of W, kept while W is held. (For now it never runs out: the breath
-        // in Vitals, its bar and the wait once spent were tried on 11 October 2026 and set aside.)
+        // The run: two quick taps of W, kept while W is held. (It never runs out of breath: the breath in Vitals, its bar and the wait
+        // once spent were tried on 11 October 2026 and set aside; the body heats instead, Vitals.BodyHeat.)
         if (move.Y <= 0 || sneak || !playing) _dashing = false;
-        _player.Dash = _dashing && !_player.Swimming && !_player.Flying;
 
         bool scoping = Scoping, atEyes = (_eyesChosen || scoping) && !_vitals.Dead;
         if (scoping && !_wasScoping)
@@ -190,12 +193,11 @@ public sealed partial class Game
         // In the water the hands are empty: what was held is put away, and stays so on coming out
         // (the lantern too).
         if (_player.Swimming && _carried.HeldIndex >= 0) _carried.Empty();
-        _player.EmptyHanded = _carried.EmptyHand;
         _player.Update(_ground, dt, move,
             up: playing && _keyboard.IsKeyPressed(Key.Space),
             down: playing && _keyboard.IsKeyPressed(Key.ShiftLeft),
-            // (On foot the character always runs, at its full speed; in the water and flying Left Ctrl hurries.)
-            sprint: !_player.Swimming && !_player.Flying || _keyboard.IsKeyPressed(Key.ControlLeft));
+            // (On foot the double W runs; in the water and flying Left Ctrl hurries.)
+            sprint: !_player.Swimming && !_player.Flying ? _dashing : _keyboard.IsKeyPressed(Key.ControlLeft));
 
         UpdateVitals(dt);
         UpdateDeath();

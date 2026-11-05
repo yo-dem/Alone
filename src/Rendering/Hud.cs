@@ -106,13 +106,24 @@ public sealed unsafe class Hud : IDisposable
 
         void Band(Vector2 d0, Vector2 d1, float in0, float in1, Vector4 inner, float out0, float out1, Vector4 outer)
         {
-            float u = (Solid % CellsPerRow * CellPixels + 2.5f) / AtlasSize, v = (Solid / CellsPerRow * CellPixels + 2.5f) / AtlasSize; // (the solid cell)
+            var (u, v) = SolidUv;
             Vector2 P(Vector2 d, float r) => new(hw + d.X * hw * r, hh + d.Y * hh * r);
             Vector2 a = P(d0, in0), b = P(d1, in1), c = P(d1, out1), e = P(d0, out0);
             Vertex(a.X, a.Y, u, v, inner); Vertex(b.X, b.Y, u, v, inner); Vertex(c.X, c.Y, u, v, outer);
             Vertex(a.X, a.Y, u, v, inner); Vertex(c.X, c.Y, u, v, outer); Vertex(e.X, e.Y, u, v, outer);
         }
     }
+
+    /// <summary>A rectangle going from <paramref name="left"/> to <paramref name="right"/> across.</summary>
+    public void Gradient(float x, float y, float w, float h, Vector4 left, Vector4 right)
+    {
+        var (u, v) = SolidUv;
+        Vertex(x, y, u, v, left); Vertex(x + w, y, u, v, right); Vertex(x + w, y + h, u, v, right);
+        Vertex(x, y, u, v, left); Vertex(x + w, y + h, u, v, right); Vertex(x, y + h, u, v, left);
+    }
+
+    // The middle of the solid cell's texel.
+    private static (float U, float V) SolidUv => ((Solid % CellsPerRow * CellPixels + 2.5f) / AtlasSize, (Solid / CellsPerRow * CellPixels + 2.5f) / AtlasSize);
 
     /// <summary>A rectangle outline <paramref name="thickness"/> pixels wide.</summary>
     public void Frame(float x, float y, float w, float h, float thickness, Vector4 color)

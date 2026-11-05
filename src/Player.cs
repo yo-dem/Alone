@@ -20,11 +20,12 @@ public sealed class Player
     private const float Gravity = 28f;
     public const float JumpSpeed = 8f; // (the top of the jump 1.14 m up: over a 1 m block, the user's wish; 6.5 reached 0.75 m)
     private const float MaxFallSpeed = 50f;
-    private const float WalkSpeed = 3f;
+    public const float WalkSpeed = 3f;
     private const float SneakSpeed = 0.9f;
-    private const float SprintSpeed = 5f; // (5.5 until "troppo alta, scendila di un pochino", 31 October 2026; still over a skeleton's chase, 4.5)
-    private const float DashFactor = 1.6f; // the sprint (two taps of W, while the breath lasts) over the ordinary run
-    private const float EmptyHandedSprintSpeed = 6.8f; // with nothing in the hand the run is plainly faster
+    // The run, two taps of W (5 November 2026: "Abbassa la velocità di camminata e rendila uguale sia che abbia un arma sia che non la
+    // abbia, reintroduci lo scatto col doppio w"); WalkSpeed otherwise. Over a skeleton's chase, 4.5. (Until then the character always ran,
+    // 5 m/s with something in the hand, 6.8 with none, and the double W was 1.6 times that.)
+    public const float RunSpeed = 6.5f;
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;
     private const float EyeLerpRate = 15f; // how fast the camera drops/rises when sneaking
@@ -82,10 +83,8 @@ public sealed class Player
     public float Yaw;
     public float Pitch;
     public bool Flying;
-    /// <summary>Nothing is held (no sword, no pickaxe): the sprint on foot is faster.</summary>
-    public bool EmptyHanded;
-    /// <summary>Sprinting: on foot the run is <see cref="DashFactor"/> times faster.</summary>
-    public bool Dash;
+    /// <summary>Running on foot (the last update's sprint, not sneaking nor guarding, nor flying).</summary>
+    public bool Running { get; private set; }
     /// <summary>The sword raised to guard (the right button): the character only walks, at <see cref="GuardSpeed"/>.</summary>
     public bool Guarding;
     public const float GuardSpeed = 2.2f;
@@ -197,6 +196,7 @@ public sealed class Player
     public void Update(Ground ground, float dt, Vector2 move, bool up, bool down, bool sprint)
     {
         Impact = 0f;
+        Running = false;
         Swimming = !Flying && Position.Y < TerrainField.WaterLevel - SwimDepth;
         Sneaking = down && !Flying && !Swimming;
         float eyeTarget = Sneaking ? SneakEyeHeight : EyeHeight;
@@ -248,7 +248,8 @@ public sealed class Player
         }
         else
         {
-            float speed = Sneaking ? SneakSpeed : sprint ? (EmptyHanded ? EmptyHandedSprintSpeed : SprintSpeed) * (Dash ? DashFactor : 1f) : WalkSpeed;
+            Running = sprint && !Sneaking && !Guarding && move != Vector2.Zero;
+            float speed = Sneaking ? SneakSpeed : sprint ? RunSpeed : WalkSpeed;
             if (Guarding) speed = MathF.Min(speed, GuardSpeed);
             if (OnGround) speed *= SlopePace(ground, Position, wish);
             var target = wish * speed;

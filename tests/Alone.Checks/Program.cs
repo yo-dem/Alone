@@ -75,7 +75,7 @@ var checks = new List<(string Name, Action Run)>
     ("torce su torri, case e paletti, raggiungibili; torcia nella borsa", Checks.TorchesAndTheTorchHeld),
     ("abitazioni intere: pavimenti fino ai muri, niente fessure nei soffitti", Checks.DwellingsWhole),
     ("borgo: nessun palo né muretto davanti a una porta; muretti attorno, il viale esce dal varco", Checks.HamletDoorsAndWalls),
-    ("temperatura: 27-28 di giorno, 17 di notte senza pioggia, salute persa fuori da 17-28 in proporzione, dopo un minuto di freddo", Checks.TemperatureAndHealth),
+    ("temperatura: 27-28 di giorno, 17 di notte senza pioggia, salute persa fuori da 17-28 in proporzione, dopo un minuto di freddo o di corsa al caldo", Checks.TemperatureAndHealth),
     ("abitazioni: accanto alla torre, vialetto di ciottoli fra le porte, si entra, si sale la scala, letto, tavolo con due sedie, una lampada per piano", Checks.DwellingsByTheTower),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
     ("casetta: accanto alla torre e lontana dalla casa, alla stessa quota, la porta verso la torre; chiusa ferma, aperta si entra", Checks.CottageByTheTower),

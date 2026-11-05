@@ -15,6 +15,8 @@ public static class Climate
     private const float WarmBy = 10f, CoolFrom = 17f, ColdBy = 22f;
     /// <summary>Degrees the rain takes away at its heaviest, the storm more; falling snow brings the air to <see cref="SnowAir"/>.</summary>
     public const float RainChill = 4f, StormChill = 2f, SnowAir = 2f;
+    /// <summary>Running (the double W) in air at least this warm heats the body (the day's 27-28, not the night's 17 nor a rainy day's); overheated, it costs <see cref="RunHarm"/> health a second.</summary>
+    public const float RunHeatFrom = 24f, RunHarm = 0.2f;
     /// <summary>Health a second for each degree out of comfort: the cold twice the heat (5 November 2026: "il freddo deve abbassare il livello di salute in modo più forte che adesso, facciamo il doppio").</summary>
     public const float HarmPerDegree = 0.01f, ColdPerDegree = 2f * HarmPerDegree;
 

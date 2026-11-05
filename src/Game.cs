@@ -322,7 +322,7 @@ public sealed partial class Game : IDisposable
         Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
         BuildWorld();
         // The hooded wanderer: the character of the game.
-        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[0].Profile);
+        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[0].Profile) { RunFrom = Player.WalkSpeed + 0.3f };
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
@@ -464,6 +464,7 @@ public sealed partial class Game : IDisposable
             $"{fps} FPS",
             $"Bioma: {GroundMaterials.BiomeMix.Names[GroundMaterials.Biomes(p.X, p.Z).Dominant()]}",
             $"Tempo: {weather}",
+            $"Temperatura: {(int)MathF.Round(Temperature)}°",
         ];
         _clock = $"Ore {hours:00}:{minutes:00}";
         string hint = _menu.Open

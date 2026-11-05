@@ -82,6 +82,7 @@ public sealed partial class Game
 
     /// <summary>The interface: the health apple, messages and the menu (the kitten carries nothing, so there is no inventory).</summary>
     private const double SufferBeat = 1.4;
+    private const int HeatBarWidth = 34; // (in the font's pixels)
 
     private void DrawHud(int width, int height)
     {
@@ -175,11 +176,16 @@ public sealed partial class Game
         // (Rounded up: any health left never reads 0%.)
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
-        // The air's temperature about the player (4 November 2026; out of doors, or the room's), left of the apple: pale blue below comfort, orange above it (Climate).
-        float air = Temperature;
-        string degrees = $"{(int)MathF.Round(air)}°";
-        var airColor = air < Climate.ComfortLow ? new Vector4(0.6f, 0.8f, 1f, 1f) : air > Climate.ComfortHigh ? new Vector4(1f, 0.65f, 0.3f, 1f) : white;
-        _hud.Text(degrees, width - 55 * s - Hud.TextWidth(degrees, s), 10.5f * s, s, airColor);
+        // The body's temperature, left of the apple (5 November 2026: "barra che al centro è normale poi andando a sinistra va sul blu mentre il
+        // personaggio inizia a congelare... o verso il rosso a destra quando fa troppo caldo"); the air's is in the menu's info.
+        float heatW = HeatBarWidth * s, heatH = 3 * s, heatX = width - 60 * s - heatW, heatY = 12.5f * s;
+        var cold = new Vector4(0.3f, 0.55f, 1f, 0.9f); var well = new Vector4(0.92f, 0.9f, 0.95f, 0.9f); var hot = new Vector4(1f, 0.25f, 0.2f, 0.9f);
+        _hud.Rect(heatX - s, heatY - s, heatW + 2 * s, heatH + 2 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.6f));
+        _hud.Gradient(heatX, heatY, heatW / 2, heatH, cold, well);
+        _hud.Gradient(heatX + heatW / 2, heatY, heatW / 2, heatH, well, hot);
+        float heatAt = heatX + heatW * (0.5f + 0.5f * _vitals.BodyHeat);
+        _hud.Rect(heatAt - 2 * s, heatY - 3 * s, 4 * s, heatH + 6 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.85f));
+        _hud.Rect(heatAt - s, heatY - 2 * s, 2 * s, heatH + 4 * s, white);
 
         for (int i = 0; i < _toasts.Count; i++)
         {

@@ -62,18 +62,20 @@ public sealed class Vitals
     }
 
     /// <summary>
-    /// The body's warmth, 1 to 0: spent in <see cref="BodyWarmSeconds"/> out in air that hurts, back in as long out of it; only once it is
-    /// spent does that air take health (5 November 2026: "Finché il corpo è ancora caldo non subiamo danno. Dopo un minuto però sotto la
-    /// neve o sotto la pioggia, il danno deve iniziare").
+    /// The body's temperature, -1 frozen, 0 well, 1 overheated: it goes towards the cold end in <see cref="BodyTurnSeconds"/> in cold air,
+    /// towards the hot one as long running in the day's warmth or in hot air, and back to 0 as long out of both; only at an end, still
+    /// pulled there, does it take health (5 November 2026: "Finché il corpo è ancora caldo non subiamo danno. Dopo un minuto però sotto la
+    /// neve o sotto la pioggia, il danno deve iniziare"; the same day, a bar for it, and "se corro troppo inizio a surriscaldarmi").
     /// </summary>
-    public float Warmth { get; private set; } = 1f;
-    public const float BodyWarmSeconds = 60f;
+    public float BodyHeat { get; private set; }
+    public const float BodyTurnSeconds = 60f;
 
-    /// <summary>A step in air that takes <paramref name="harm"/> health a second (Climate.Harm): the warmth first, then health. Returns whether health went.</summary>
-    public bool Expose(float dt, float harm)
+    /// <summary>A step pulled towards <paramref name="pull"/> (-1 cold, 1 hot, 0 neither), at an end taking <paramref name="harm"/> health a second. Returns whether health went.</summary>
+    public bool Expose(float dt, int pull, float harm)
     {
-        Warmth = Math.Clamp(Warmth + (harm > 0f ? -dt : dt) / BodyWarmSeconds, 0f, 1f);
-        if (harm <= 0f || Warmth > 0f) return false;
+        float step = dt / BodyTurnSeconds;
+        BodyHeat = pull != 0 ? Math.Clamp(BodyHeat + pull * step, -1f, 1f) : MathF.Sign(BodyHeat) * MathF.Max(0f, MathF.Abs(BodyHeat) - step);
+        if (pull == 0 || BodyHeat != pull || harm <= 0f) return false;
         Wear(harm * dt);
         return true;
     }
@@ -101,9 +103,9 @@ public sealed class Vitals
     }
 
     /// <summary>Waking up after dying: half health.</summary>
-    public void Revive() => (Health, Hurt, Stamina, Winded, Warmth) = (Max / 2, 0f, 1f, false, 1f);
+    public void Revive() => (Health, Hurt, Stamina, Winded, BodyHeat) = (Max / 2, 0f, 1f, false, 0f);
 
-    public void Reset() => (Health, Hurt, Stamina, Winded, Warmth) = (Max, 0f, 1f, false, 1f);
+    public void Reset() => (Health, Hurt, Stamina, Winded, BodyHeat) = (Max, 0f, 1f, false, 0f);
 
     public VitalsSave Save() => new(Health);
 

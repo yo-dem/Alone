@@ -22,16 +22,20 @@ static partial class Checks
         Require(Climate.Harm(16f) > 0f && Climate.Harm(13f) > Climate.Harm(16f) && Climate.Harm(32f) > Climate.Harm(29f), "la salute non si perde di più lontano dai 17-28 gradi");
         Near(Climate.Harm(14f), 3f * Climate.ColdPerDegree, 1e-6f, "il danno non è proporzionale ai gradi");
         Near(Climate.Harm(14f), 2f * Climate.Harm(31f), 1e-6f, "il freddo non fa il doppio del caldo");
-        // The body's warmth (5 November 2026): a minute in the cold without harm, then health goes; out of it, the warmth comes back.
+        // The body's temperature (5 November 2026): a minute in the cold without harm, then health goes; out of it, back to well. Running in the day's warmth the same towards the hot end.
         {
             var body = new Vitals();
             float snow = Climate.Harm(Climate.Outside(0.55f, 0, 0f, 0f, 1f));
-            for (float t = 0f; t < Vitals.BodyWarmSeconds - 1f; t += 0.1f) body.Expose(0.1f, snow);
-            Require(body.Health == Vitals.Max && body.Warmth > 0f, $"nella neve si perde salute prima di un minuto ({body.Health:0.0})");
-            for (float t = 0f; t < 10f; t += 0.1f) body.Expose(0.1f, snow);
-            Require(body.Health < Vitals.Max - 2f, $"nella neve dopo un minuto non si perde salute ({body.Health:0.0})");
-            for (float t = 0f; t < Vitals.BodyWarmSeconds + 1f; t += 0.1f) body.Expose(0.1f, 0f);
-            Require(body.Warmth == 1f, "al riparo il corpo non si riscalda");
+            for (float t = 0f; t < Vitals.BodyTurnSeconds - 1f; t += 0.1f) body.Expose(0.1f, -1, snow);
+            Require(body.Health == Vitals.Max && body.BodyHeat is < 0f and > -1f, $"nella neve si perde salute prima di un minuto ({body.Health:0.0})");
+            for (float t = 0f; t < 10f; t += 0.1f) body.Expose(0.1f, -1, snow);
+            Require(body.Health < Vitals.Max - 2f && body.BodyHeat == -1f, $"nella neve dopo un minuto non si perde salute ({body.Health:0.0})");
+            for (float t = 0f; t < Vitals.BodyTurnSeconds + 1f; t += 0.1f) body.Expose(0.1f, 0, 0f);
+            Require(body.BodyHeat == 0f, "al riparo il corpo non torna normale");
+            float health = body.Health;
+            for (float t = 0f; t < Vitals.BodyTurnSeconds + 10f; t += 0.1f) body.Expose(0.1f, 1, Climate.RunHarm);
+            Require(body.BodyHeat == 1f && body.Health < health - 1f && Climate.Outside(0.55f, 0, 0f, 0f, 0f) >= Climate.RunHeatFrom && Climate.Outside(0.1f, 0, 0f, 0f, 0f) < Climate.RunHeatFrom,
+                "correndo di giorno non ci si surriscalda, o di notte sì");
         }
         // In a shut room always 21; a door open, going to the air out of doors.
         foreach (float outside in (ReadOnlySpan<float>)[27.5f, 17f, 13f, 2f])

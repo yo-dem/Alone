@@ -783,7 +783,7 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         _air = float.Lerp(_air, leaping ? 1f : 0f, 1f - MathF.Exp(-(leaping ? 26f : 12f) * dt));
 
         float desiredWalk = grounded || hopping ? Math.Clamp(horizontalSpeed / (MatchWalk ? 0.25f : 1.2f), 0f, 1f) : 0f;
-        float desiredRun = grounded || hopping ? Math.Clamp((horizontalSpeed - 1.4f) / 2.5f, 0f, 1f) : 0f;
+        float desiredRun = grounded || hopping ? Math.Clamp((horizontalSpeed - RunFrom) / 2.5f, 0f, 1f) : 0f;
         float rate = 1f - MathF.Exp(-8f * dt);
         _walkBlend = float.Lerp(_walkBlend, desiredWalk, rate);
         _runBlend = float.Lerp(_runBlend, desiredRun, rate);
@@ -858,6 +858,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     /// blended with standing: a shorter stride at the clip's own pace, the feet sliding.
     /// </summary>
     public bool MatchWalk { get; set; }
+    /// <summary>Metres a second where the run starts to blend in, full 2.5 over it (the player's, over its walk: 5 November 2026).</summary>
+    public float RunFrom { get; set; } = 1.4f;
 
     /// <summary>
     /// How fast the ground goes by under the planted foot of the walk clip at its own pace (metres a
