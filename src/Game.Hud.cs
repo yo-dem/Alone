@@ -81,6 +81,8 @@ public sealed partial class Game
     }
 
     /// <summary>The interface: the health apple, messages and the menu (the kitten carries nothing, so there is no inventory).</summary>
+    private const double SufferBeat = 1.4;
+
     private void DrawHud(int width, int height)
     {
         _hud.Begin(width, height);
@@ -93,6 +95,12 @@ public sealed partial class Game
         float asleep = Math.Max(Math.Max(1f - (float)Math.Clamp((_time - _wokeAt) / WakeSeconds, 0, 1), DeathBlack), DozeBlack);
         if (asleep > 0f) _hud.Rect(0, 0, width, height, new Vector4(0f, 0f, 0f, asleep * asleep * (3f - 2f * asleep)));
         if (_vitals.Hurt > 0f) _hud.Rect(0, 0, width, height, new Vector4(0.7f, 0.05f, 0.15f, 0.3f * _vitals.Hurt));
+        // Suffering the cold or the heat, a soft red round the view, beating every SufferBeat seconds (5 November 2026).
+        if (_suffering > 0f)
+        {
+            float beat = MathF.Exp(-3f * (float)(_time / SufferBeat % 1.0));
+            _hud.Vignette(new Vector4(0.6f, 0.02f, 0.08f, _suffering * (0.45f + 0.4f * beat)));
+        }
 
         // A small cross where the view meets what a blow would reach (the middle of the screen,
         // through the eyes and from behind: the blow goes along the view).

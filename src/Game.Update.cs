@@ -11,22 +11,29 @@ namespace Alone;
 
 public sealed partial class Game
 {
-    /// <summary>
-    /// The damage flash fades; a hard landing hurts. Debug flight has no fall damage.
-    /// </summary>
     /// <summary>The air's temperature out of doors now (Climate), in degrees.</summary>
     private float Outdoors => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
     /// <summary>The air about the player: a room's (Climate.Indoors) in a building, else out of doors.</summary>
     private float Temperature => _scene.Buildings.FirstOrDefault(b => b.Indoors(_player.Position)) is { } room ? Climate.Indoors(Outdoors, room.Chill) : Outdoors;
 
+    // How hard the air is hurting the player, 0..1, eased in and out (the red vignette, DrawHud): full at SufferFull health a second.
+    private float _suffering;
+    private const float SufferFull = 0.3f, SufferEase = 1.5f;
+
+    /// <summary>
+    /// The damage flash fades; a hard landing hurts. Debug flight has no fall damage.
+    /// </summary>
     private void UpdateVitals(float dt)
     {
         if (!IntroOver) return;
         _vitals.Update(dt);
+        float harm = Dying || Sleeping || _player.Flying ? 0f : Climate.Harm(Temperature);
+        float aim = harm > 0f ? Math.Clamp(harm / SufferFull, 0.4f, 1f) : 0f;
+        _suffering += Math.Clamp(aim - _suffering, -dt / SufferEase, dt / SufferEase);
         if (_player.Flying) return;
         float healthBefore = _vitals.Health;
         _vitals.Land(_player.Impact);
-        if (!Dying && !Sleeping) _vitals.Wear(Climate.Harm(Temperature) * dt); // (the air out of comfort, Climate)
+        _vitals.Wear(harm * dt); // (the air out of comfort, Climate)
         if (_vitals.Health != healthBefore) _dirty = true;
         if (_vitals.Dead) Die();
     }

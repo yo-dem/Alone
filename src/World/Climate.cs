@@ -14,8 +14,8 @@ public static class Climate
     private const float WarmBy = 10f, CoolFrom = 17f, ColdBy = 22f;
     /// <summary>Degrees the rain takes away at its heaviest, the storm more; falling snow brings the air to <see cref="SnowAir"/>.</summary>
     public const float RainChill = 4f, StormChill = 2f, SnowAir = 2f;
-    /// <summary>Health a second for each degree out of comfort.</summary>
-    public const float HarmPerDegree = 0.01f;
+    /// <summary>Health a second for each degree out of comfort: the cold twice the heat (5 November 2026: "il freddo deve abbassare il livello di salute in modo più forte che adesso, facciamo il doppio").</summary>
+    public const float HarmPerDegree = 0.01f, ColdPerDegree = 2f * HarmPerDegree;
 
     /// <param name="timeOfDay">0 midnight, 0.5 noon (<see cref="DayCycle.TimeOfDay"/>).</param>
     /// <param name="days">Days gone by (<see cref="DayCycle.Elapsed"/> over its length): the day's warmth drifts with them.</param>
@@ -42,7 +42,7 @@ public static class Climate
 
     /// <summary>Health lost a second at <paramref name="temperature"/>: none within comfort, more the farther from it.</summary>
     public static float Harm(float temperature) =>
-        HarmPerDegree * (MathF.Max(0f, ComfortLow - temperature) + MathF.Max(0f, temperature - ComfortHigh));
+        ColdPerDegree * MathF.Max(0f, ComfortLow - temperature) + HarmPerDegree * MathF.Max(0f, temperature - ComfortHigh);
 
     private static float SmoothStep(float a, float b, float x)
     {

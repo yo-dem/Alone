@@ -84,6 +84,36 @@ public sealed unsafe class Hud : IDisposable
 
     public void Rect(float x, float y, float w, float h, Vector4 color) => Cell(Solid, x, y, w, h, 1, 1, color);
 
+    /// <summary>
+    /// A soft border of <paramref name="color"/> round the screen: clear inside an ellipse of VignetteClear of the half screen,
+    /// VignetteMid of the colour's alpha at VignetteMiddle, all of it at the edges (vertex colours do the blending, no texture).
+    /// </summary>
+    public void Vignette(Vector4 color)
+    {
+        const int Segments = 48;
+        const float VignetteClear = 0.45f, VignetteMiddle = 0.85f, VignetteMid = 0.35f;
+        float hw = _width / 2f, hh = _height / 2f;
+        var clear = color with { W = 0f };
+        var mid = color with { W = color.W * VignetteMid };
+        for (int i = 0; i < Segments; i++)
+        {
+            float a0 = i * MathF.Tau / Segments, a1 = (i + 1) * MathF.Tau / Segments;
+            Vector2 d0 = new(MathF.Cos(a0), MathF.Sin(a0)), d1 = new(MathF.Cos(a1), MathF.Sin(a1));
+            float e0 = 1f / MathF.Max(MathF.Abs(d0.X), MathF.Abs(d0.Y)), e1 = 1f / MathF.Max(MathF.Abs(d1.X), MathF.Abs(d1.Y));
+            Band(d0, d1, VignetteClear, VignetteClear, clear, VignetteMiddle, VignetteMiddle, mid);
+            Band(d0, d1, VignetteMiddle, VignetteMiddle, mid, e0, e1, color);
+        }
+
+        void Band(Vector2 d0, Vector2 d1, float in0, float in1, Vector4 inner, float out0, float out1, Vector4 outer)
+        {
+            float u = (Solid % CellsPerRow * CellPixels + 2.5f) / AtlasSize, v = (Solid / CellsPerRow * CellPixels + 2.5f) / AtlasSize; // (the solid cell)
+            Vector2 P(Vector2 d, float r) => new(hw + d.X * hw * r, hh + d.Y * hh * r);
+            Vector2 a = P(d0, in0), b = P(d1, in1), c = P(d1, out1), e = P(d0, out0);
+            Vertex(a.X, a.Y, u, v, inner); Vertex(b.X, b.Y, u, v, inner); Vertex(c.X, c.Y, u, v, outer);
+            Vertex(a.X, a.Y, u, v, inner); Vertex(c.X, c.Y, u, v, outer); Vertex(e.X, e.Y, u, v, outer);
+        }
+    }
+
     /// <summary>A rectangle outline <paramref name="thickness"/> pixels wide.</summary>
     public void Frame(float x, float y, float w, float h, float thickness, Vector4 color)
     {

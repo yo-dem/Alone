@@ -20,7 +20,8 @@ static partial class Checks
         Require(Climate.Outside(0.55f, 0, 0f, 0f, 1f) < 10f, "con la neve fa caldo");
         foreach (float ok in (ReadOnlySpan<float>)[20f, 24f, 28f]) Require(Climate.Harm(ok) == 0f, $"a {ok} gradi si perde salute");
         Require(Climate.Harm(17f) > 0f && Climate.Harm(14f) > Climate.Harm(17f) && Climate.Harm(32f) > Climate.Harm(29f), "la salute non si perde di più lontano dai 20-28 gradi");
-        Near(Climate.Harm(17f), 3f * Climate.HarmPerDegree, 1e-6f, "il danno non è proporzionale ai gradi");
+        Near(Climate.Harm(17f), 3f * Climate.ColdPerDegree, 1e-6f, "il danno non è proporzionale ai gradi");
+        Near(Climate.Harm(17f), 2f * Climate.Harm(31f), 1e-6f, "il freddo non fa il doppio del caldo");
         // In a shut room warmer than out of doors when colder there (at night, in rain or snow), as warm by day; a door open, as out of doors.
         foreach (float outside in (ReadOnlySpan<float>)[17f, 13f, 2f])
             Require(Climate.Indoors(outside, 0f) > outside + 2f && Climate.Indoors(outside, 1f) == outside && Climate.Indoors(outside, 0.5f) < Climate.Indoors(outside, 0f), $"in casa a {outside} gradi fuori non fa più caldo, o con la porta aperta non scende");
