@@ -1026,8 +1026,7 @@ public sealed class Dwelling : Building
     }
 
     // ---- The rooms, in KayKit's furniture as the tower's ------------------------------------------------------------
-    private const string Fireplace = "quaternius/fireplace/Fireplace";
-    private const float FireHigh = 1.3f, FireDeep = FireHigh * 1.16f / 2.56f, FireZ = 2.1f; // (the model 3.25 wide, 2.56 tall, 1.16 deep)
+    private const float FireZ = 1.8f, FireHalf = 0.78f, FireMouth = 0.45f, FireDeep = 0.62f, MantelLow = 1f, MantelHigh = 0.2f;
     private const float ChestHigh = 0.75f, ChestDeep = ChestHigh * 1.25f / 1.3f; // (the model 1.3 tall with its domed lid, 1.25 deep)
     private const float Unit = 0.7f, TableTop = 1f * Unit, BedLong = 1.9f, BedWide = BedLong * 2.61f / 3.06f, ShelfTop = 1.05f, ShelfDeep = 0.34f, HungOff = 0.14f;
     private float LampX => Plan.Floors == 2 ? -1.3f : -0.55f;
@@ -1057,8 +1056,8 @@ public sealed class Dwelling : Building
         Rug(into, -1.3f, 1.3f, 1.55f, 3.3f, f + 0.0f, 1);
         // A chest against the right wall by the front, its lid towards the room (5 November 2026), a store.
         AddChest(new(InX - ChestDeep / 2f - 0.3f, f, Near + 0.75f), -MathF.PI / 2f, ChestHigh);
-        // A fireplace on the left wall, towards the front (5 November 2026, a trial: Quaternius' CC0 "Fireplace", marble, no picture).
-        Furnish(Fireplace, new(-InX + FireDeep / 2f + 0.02f, f, FireZ), MathF.PI / 2f, FireHigh);
+        // A fireplace on the left wall, towards the front, before its window (5 November 2026).
+        Hearth(into, new(-InX, f, FireZ));
         // A hanging on the left wall (or by the right window), a bed: above when there is a floor above.
         if (!two)
         {
@@ -1083,6 +1082,51 @@ public sealed class Dwelling : Building
         Tower.Shelf(shelf, 0f, at.Y + ShelfTop, 0f);
         into.AddRange(shelf.Select(p => Shifted(TurnedAbout(p, quarter, Vector3.Zero), at with { Y = 0f })));
         if (lamp) _lamps.Add(new Vector3(at.X, at.Y + ShelfTop, at.Z - ShelfDeep / 2f));
+    }
+
+    // A fireplace of the walls' stone, its back on the left wall's inner face at `at` (5 November 2026: Quaternius' marble one "non mi
+    // piace... sono certo sarai più bravo a crearne uno compatibile con le case"): a hearth of three slabs a little out of line, two jambs
+    // course by course of the corner stones' rock (each course its own width and depth: no edge straight from foot to top), the back
+    // blackened, a beam of timber across for a mantel, over it the breast of the walls' rubble narrowing and stepping back up to the
+    // ceiling, three logs on a bed of ash. Built against a back wall and turned to the left one (as Shelf).
+    private void Hearth(List<Piece> into, Vector3 at)
+    {
+        var h = new List<Piece>();
+        float f = at.Y, top = FloorTop - 0.02f, mantel = f + MantelLow, mouthTop = mantel;
+        int seed = Plan.Seed;
+        float x = -FireHalf - 0.08f;
+        for (int i = 0; i < 3; i++)
+        {
+            float w = i == 2 ? FireHalf + 0.08f - x : (2f * FireHalf + 0.16f) * (0.3f + 0.08f * Hash(seed, i, 701));
+            h.Add(Box(new(x + 0.01f, f - 0.03f, -FireDeep - 0.2f - 0.05f * Hash(seed, i, 702)), new(x + w - 0.01f, f + 0.07f + 0.025f * Hash(seed, i, 703), 0f), Rock(i, 704, 0.8f)));
+            x += w;
+        }
+        int k = 0;
+        foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
+            for (float y = f + 0.07f; y < mantel - 0.03f; k++)
+            {
+                float ch = MathF.Min(0.17f + 0.12f * Hash(seed, k, 711), mantel - y);
+                float inner = FireMouth + 0.03f * (Hash(seed, k, 712) - 0.5f), outer = FireHalf + 0.05f * (Hash(seed, k, 713) - 0.5f);
+                h.Add(Box(new(MathF.Min(s * inner, s * outer), y + 0.006f, -FireDeep - 0.04f * Hash(seed, k, 714)), new(MathF.Max(s * inner, s * outer), y + ch - 0.006f, 0f), Rock(k, 715, 0.78f + 0.2f * Hash(seed, k, 716))));
+                h.Add(Box(new(MathF.Min(s * (inner + 0.01f), s * (outer - 0.01f)), y, -FireDeep + 0.02f), new(MathF.Max(s * (inner + 0.01f), s * (outer - 0.01f)), y + ch, 0f), Mortar, solid: false));
+                y += ch;
+            }
+        // The back, black with soot; the ash; three logs, two side by side and one across them.
+        h.Add(Box(new(-FireMouth - 0.02f, f + 0.07f, -0.05f), new(FireMouth + 0.02f, mouthTop, 0f), Rock(3, 720, 0.25f), solid: false));
+        h.Add(Box(new(-FireMouth + 0.04f, f + 0.07f, -FireDeep + 0.08f), new(FireMouth - 0.04f, f + 0.095f, -0.06f), Rock(4, 721, 0.35f), solid: false));
+        foreach (var (lx, ly, lz, r, len) in (ReadOnlySpan<(float, float, float, float, float)>)[(-0.13f, 0f, -0.5f, 0.065f, 0.4f), (0.12f, 0f, -0.48f, 0.07f, 0.38f), (0f, 0.11f, -0.46f, 0.055f, 0.36f)])
+            h.Add(new Piece(PieceKind.Drum, new(lx, f + 0.095f + ly + r, lz), new(len, 0f, 0f), r, r * 0.93f, 2, Timber with { Tint = 0.45f + 0.2f * Hash(seed, (int)(lx * 100f), 722) }, Grain with { Tint = 0.7f }, false));
+        // The mantel: a beam across, a hand out past the jambs, its ends cut each its own way.
+        h.Add(Lean(new(0.02f * (Hash(seed, 1, 730) - 0.5f), mantel + MantelHigh / 2f, -FireDeep / 2f - 0.05f), new(FireHalf + 0.1f, MantelHigh / 2f, FireDeep / 2f + 0.05f), 0.006f * (Hash(seed, 2, 730) - 0.5f), Timber with { Tint = 0.65f }, solid: true));
+        // The breast, course by course up to the ceiling, narrowing and stepping back a little (a hand in all: more, each course's ledge read as a pale line).
+        for (float y = mantel + MantelHigh; y < top - 0.02f; k++)
+        {
+            float ch = MathF.Min(0.3f + 0.15f * Hash(seed, k, 731), top - y), t = (y - mantel) / MathF.Max(top - mantel, 0.5f);
+            float half = FireHalf - 0.12f - 0.12f * t + 0.03f * (Hash(seed, k, 732) - 0.5f), mid = 0.03f * (Hash(seed, k, 733) - 0.5f);
+            h.Add(Box(new(mid - half, y, -FireDeep + 0.1f + 0.05f * t + 0.012f * Hash(seed, k, 734)), new(mid + half, y + ch, 0f), RubbleFace));
+            y += ch;
+        }
+        into.AddRange(h.Select(p => Shifted(TurnedAbout(p, 3, Vector3.Zero), at with { Y = 0f })));
     }
 
     // A rug of the tower's, with its border.

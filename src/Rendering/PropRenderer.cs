@@ -19,9 +19,7 @@ public sealed unsafe class PropRenderer : IDisposable
     public const int Unit = 15; // (the inactive village's KitAtlas unit)
     private const int Size = 1024; // (each picture's side in the array)
     /// <summary>Where a model named in <see cref="Building.Furnishing"/> is.</summary>
-    public static string FileOf(string model) => model.Contains('/')
-        ? Path.Combine(AppContext.BaseDirectory, "assets", model + ".glb") // (from another pack: its path under assets, "quaternius/fireplace/Fireplace")
-        : Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "dungeon", model + ".glb");
+    public static string FileOf(string model) => Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "dungeon", model + ".glb");
     private readonly GL _gl;
     private readonly List<float> _vertices = new();
     private static readonly List<byte[]> _layers = new(); // (shared by all: the models are read once, their pictures numbered once)
@@ -61,8 +59,6 @@ public sealed unsafe class PropRenderer : IDisposable
 
     // A model's triangles in its own frame: position, normal, picture (u, v, layer).
     private static readonly Dictionary<string, List<(Vector3 P, Vector3 N, Vector3 Uvw)>> _models = new();
-    // Its triangles' colours, one each, where a material has a colour and no picture (Quaternius' fireplace, 5 November 2026); none: white.
-    private static readonly Dictionary<string, List<Vector3>> _tints = new();
 
     // How a model is put with its feet at `feet`, its front (+z) turned by `yaw` about the upright, scaled so that its height
     // (or, by length, its length along the ground) is `size`; a long piece lies with its length along its z (turned a
@@ -134,11 +130,10 @@ public sealed unsafe class PropRenderer : IDisposable
             (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
         }
         bool hung = Hung(file);
-        var tints = _tints.GetValueOrDefault(file);
         for (int i = 0; i + 2 < model.Count; i += 3)
         {
             (Vector3 At, Vector3 N, Vector3 Uvw) Placed((Vector3 P, Vector3 N, Vector3 Uvw) v) => (Vector3.Transform(v.P, place), Vector3.Normalize(Vector3.TransformNormal(v.N, place)), v.Uvw);
-            Triangle(Placed(model[i]), Placed(model[i + 1]), Placed(model[i + 2]), hung, tints?[i / 3] ?? Vector3.One);
+            Triangle(Placed(model[i]), Placed(model[i + 1]), Placed(model[i + 2]), hung);
         }
         return (min, max);
     }
@@ -152,20 +147,20 @@ public sealed unsafe class PropRenderer : IDisposable
 
     // (Cut small enough to follow the wall, HungEdge: the field turns over some 1.3 m and a banner's faces are longer.)
     private const float HungEdge = 0.2f;
-    private void Triangle((Vector3 At, Vector3 N, Vector3 Uvw) a, (Vector3 At, Vector3 N, Vector3 Uvw) b, (Vector3 At, Vector3 N, Vector3 Uvw) c, bool hung, Vector3 tint)
+    private void Triangle((Vector3 At, Vector3 N, Vector3 Uvw) a, (Vector3 At, Vector3 N, Vector3 Uvw) b, (Vector3 At, Vector3 N, Vector3 Uvw) c, bool hung)
     {
         static (Vector3, Vector3, Vector3) Mid((Vector3 At, Vector3 N, Vector3 Uvw) p, (Vector3 At, Vector3 N, Vector3 Uvw) q) =>
             ((p.At + q.At) / 2f, Vector3.Normalize(p.N + q.N), (p.Uvw + q.Uvw) / 2f);
         if (hung && MathF.Max(Vector3.Distance(a.At, b.At), MathF.Max(Vector3.Distance(b.At, c.At), Vector3.Distance(c.At, a.At))) > HungEdge)
         {
             var ab = Mid(a, b); var bc = Mid(b, c); var ca = Mid(c, a);
-            Triangle(a, ab, ca, true, tint); Triangle(ab, b, bc, true, tint); Triangle(ca, bc, c, true, tint); Triangle(ab, bc, ca, true, tint);
+            Triangle(a, ab, ca, true); Triangle(ab, b, bc, true); Triangle(ca, bc, c, true); Triangle(ab, bc, ca, true);
             return;
         }
         foreach (var (at, n, uvw) in (ReadOnlySpan<(Vector3 At, Vector3 N, Vector3 Uvw)>)[a, b, c])
         {
             var p = hung ? StructureRenderer.Bent(at) : at;
-            _vertices.AddRange([p.X, p.Y, p.Z, n.X, n.Y, n.Z, tint.X, tint.Y, tint.Z, 0f, uvw.X, uvw.Y, uvw.Z]);
+            _vertices.AddRange([p.X, p.Y, p.Z, n.X, n.Y, n.Z, 1f, 1f, 1f, 0f, uvw.X, uvw.Y, uvw.Z]);
         }
     }
 
@@ -301,16 +296,6 @@ public sealed unsafe class PropRenderer : IDisposable
             }
 
             var triangles = new List<(Vector3, Vector3, Vector3)>();
-            var tints = new List<Vector3>();
-            bool tinted = false;
-            // A material's colour, where it has no picture.
-            Vector3 TintOf(int material)
-            {
-                if (material < 0 || !root.GetProperty("materials")[material].TryGetProperty("pbrMetallicRoughness", out var pbr)
-                    || pbr.TryGetProperty("baseColorTexture", out _) || !pbr.TryGetProperty("baseColorFactor", out var c)) return Vector3.One;
-                tinted = true;
-                return new(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
-            }
             foreach (var node in root.GetProperty("nodes").EnumerateArray())
             {
                 if (!node.TryGetProperty("mesh", out var meshIndex)) continue;
@@ -321,9 +306,7 @@ public sealed unsafe class PropRenderer : IDisposable
                 int partStart = triangles.Count;
                 foreach (var primitive in root.GetProperty("meshes")[meshIndex.GetInt32()].GetProperty("primitives").EnumerateArray())
                 {
-                    int material = primitive.TryGetProperty("material", out var mat) ? mat.GetInt32() : -1;
-                    int layer = LayerOf(material);
-                    var tint = TintOf(material);
+                    int layer = LayerOf(primitive.TryGetProperty("material", out var mat) ? mat.GetInt32() : -1);
                     var attributes = primitive.GetProperty("attributes");
                     float[] positions = Floats(attributes.GetProperty("POSITION").GetInt32(), 3);
                     float[] normals = Floats(attributes.GetProperty("NORMAL").GetInt32(), 3);
@@ -335,12 +318,10 @@ public sealed unsafe class PropRenderer : IDisposable
                         var p = Vector3.Transform(new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]), local);
                         var n = Vector3.Normalize(Vector3.TransformNormal(new Vector3(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), local));
                         triangles.Add((p, n, new Vector3(uv[v * 2], uv[v * 2 + 1], layer)));
-                        if (i % 3 == 0) tints.Add(tint);
                     }
                 }
                 if (node.TryGetProperty("name", out var name) && name.GetString()!.EndsWith("_lid")) _lids[file] = (partStart, triangles.Count - partStart, local);
             }
-            if (tinted) _tints[file] = tints;
             return _models[file] = triangles;
         }
     }
