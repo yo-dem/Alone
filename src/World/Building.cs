@@ -843,8 +843,10 @@ public abstract class Building
             var middle = new Vector3((x0 + x1) / 2f, y + (h - 0.035f) / 2f, (z0 + z1) / 2f);
             var size = new Vector3((x0 - x1) / 2f, (h - 0.035f) / 2f, (z1 - z0) / 2f);
             into.Add(Lean(middle, size, 0.07f * (Rand(6) - 0.5f), Rock(k, seed * 7 + 1, QuoinShade), 0.07f * (Rand(7) - 0.5f)));
-            float back = x0 - 0.035f, end = x1 - 0.035f;
-            into.Add(Box(new(end, y - 0.005f, z0 + 0.035f), new(back, y + h, z1 + 0.035f), Mortar, solid: false));
+            // (The mortar behind it, kept 1.5 cm behind the outer faces of every corner stone, not only its own: the next one up, standing out
+            // more and tilted, came down on it face to face and the two crossed, 3 November 2026.)
+            float back = MathF.Min(x0 - 0.035f, half + 0.025f), end = x1 - 0.035f;
+            into.Add(Box(new(end, y - 0.005f, MathF.Max(z0 + 0.035f, front - 0.025f)), new(back, y + h, z1 + 0.035f), Mortar, solid: false));
             y += h;
         }
     }

@@ -325,7 +325,8 @@ public sealed partial class Tower : Building
         for (int side = 0; side < 4; side++)
         {
             var corners = new List<Piece>();
-            Quoins(corners, H, 0f, 0.3f, FloorTop - 0.3f, side * 10);
+            // (From over the course of big stones along the foot, at most 0.44 m: from 0.3 the first sank into it and their faces crossed, 3 November 2026.)
+            Quoins(corners, H, 0f, 0.46f, FloorTop - 0.3f, side * 10);
             Quoins(corners, H - Up, Up, FloorTop + 0.1f, Top - 0.2f, side * 10 + 5);
             into.AddRange(corners.Select(p => Face(p, side)));
         }
@@ -459,7 +460,8 @@ public sealed partial class Tower : Building
         int spans = Math.Max(1, (int)MathF.Round(length / 1.15f));
         for (int i = 0; i <= spans; i++, seed++)
         {
-            float x = x0 + (length - 0.16f) * i / spans + 0.08f, top = foot + FenceHigh + 0.1f * Hash(seed, 2, 521);
+            // (The first and the last 11 cm in from the ends: at 8 their sides, turned a little, crossed the end of the stones beside, 3 November 2026.)
+            float x = x0 + (length - 0.22f) * i / spans + 0.11f, top = foot + FenceHigh + 0.1f * Hash(seed, 2, 521);
             into.Add(Lean(new(x, (foot + top) / 2f, z), new(0.05f + 0.02f * Hash(seed, 3, 522), (top - foot) / 2f, 0.05f + 0.02f * Hash(seed, 4, 523)), 0.05f * (Hash(seed, 5, 524) - 0.5f),
                 Grain with { Tint = 0.62f + 0.3f * Hash(seed, 6, 525) }, 0.2f * (Hash(seed, 7, 526) - 0.5f)));
         }
@@ -648,7 +650,9 @@ public sealed partial class Tower : Building
                 int j = side * 8 + (int)((x + H) * 3f) + 64 * seed;
                 float length = MathF.Min(2.2f + 1.6f * Hash(j, 1, 451), H + 0.16f - x), tall = 0.3f + 0.08f * Hash(j, 2, 452), deep = 0.13f + 0.04f * Hash(j, 3, 453);
                 if (H + 0.16f - x - length < 0.8f) length = H + 0.16f - x;
-                band.Add(Lean(new(x + length / 2f, y + 0.02f - tall / 2f - 0.02f * Hash(j, 4, 454), front + 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
+                // (Its top 3 to 5 cm over the ledge it lies on, never down to it: tilted as it is, within 2 cm it crossed the ledge and the two
+                // weaved in stripes, 3 November 2026, seen on a house's band, a copy of this one.)
+                band.Add(Lean(new(x + length / 2f, y + 0.03f + 0.02f * Hash(j, 4, 454) - tall / 2f, front + 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
                     0.02f * (Hash(j, 5, 455) - 0.5f), Timber with { Tint = 0.8f + 0.3f * Hash(j, 6, 456) }, 0.01f * (Hash(j, 7, 457) - 0.5f)));
                 x += length;
             }
@@ -1434,10 +1438,11 @@ public sealed partial class Tower : Building
         into.Add(Box(new(H, 3.42f, z0 - 0.2f), new(H + 0.22f, 3.6f, z1 + 0.2f), Timber, solid: false));
         // The roof: boards side by side across the shed, each its own width, thickness and length, not quite at one slope.
         float dx = BarnOut + 0.3f, dy = 1.0f, slope = MathF.Atan2(dy, dx), length = MathF.Sqrt(dx * dx + dy * dy);
-        for (float z = z0 - 0.2f; z < z1 + 0.2f - 0.05f;)
+        // (From 3 cm inside the beam's ends: from them, the first and the last, askew, crossed its end faces, 3 November 2026.)
+        for (float z = z0 - 0.17f; z < z1 + 0.17f - 0.05f;)
         {
             int k = (int)(z * 10f);
-            float w = MathF.Min(0.2f + 0.16f * Hash(k, 1, 782), z1 + 0.2f - z), thick = 0.05f + 0.03f * Hash(k, 2, 783), longer = 0.2f * (Hash(k, 3, 784) - 0.5f);
+            float w = MathF.Min(0.2f + 0.16f * Hash(k, 1, 782), z1 + 0.17f - z), thick = 0.05f + 0.03f * Hash(k, 2, 783), longer = 0.2f * (Hash(k, 3, 784) - 0.5f);
             into.Add(Lean(new(H + dx / 2f + longer / 2f, 3.6f - dy / 2f + 0.03f * Hash(k, 5, 785), z + w / 2f), new(length / 2f + MathF.Abs(longer) / 2f, thick, w / 2f - 0.01f),
                 -slope + 0.04f * (Hash(k, 4, 786) - 0.5f), Grain with { Tint = 0.55f + 0.3f * Hash(k, 6, 787) }, 0.02f * (Hash(k, 7, 788) - 0.5f), solid: true));
             z += w;
@@ -1607,6 +1612,7 @@ public sealed partial class Tower : Building
             // Patches of walling out of the face: a row or two of blocks side by side, each block its
             // own size and standing out its own amount (the user's word: "pezzi di muretto a blocchi
             // che danno texture al muro").
+            var laid = new List<(float A0, float A1, float Y0, float Y1)>();
             for (int k = 0; k < 4; k++, seed++)
             {
                 float a0 = from + 0.3f + (to - from - 1.6f) * Hash(seed, 6, 427), y0 = 0.5f + (FloorTop - 1.6f) * Hash(seed, 7, 428); // (3.8 for the first)
@@ -1620,7 +1626,10 @@ public sealed partial class Tower : Building
                     {
                         float w = 0.22f + 0.2f * Hash(seed, 12, 433), outward = 0.04f + 0.07f * Hash(seed, 13, 434);
                         if (a + w > to - 0.1f) break;
-                        if (!open(a + w / 2f, y + h / 2f))
+                        // (Not over a block of another patch: two patches overlapping, their blocks crossed, 3 November 2026.)
+                        bool over = laid.Any(o => a < o.A1 + 0.02f && a + w > o.A0 - 0.02f && y < o.Y1 + 0.02f && y + h > o.Y0 - 0.02f);
+                        if (!over) laid.Add((a, a + w, y, y + h));
+                        if (!over && !open(a + w / 2f, y + h / 2f))
                         {
                             var middle = at(a + w / 2f, y + h / 2f) + inward * (outward / 2f - 0.03f);
                             var half = Abs(along * (w / 2f - 0.015f)) + new Vector3(0f, h / 2f - 0.015f, 0f) + Abs(inward * (outward / 2f + 0.03f));
@@ -1635,10 +1644,13 @@ public sealed partial class Tower : Building
         bool Slit(float a, float y) => MathF.Abs(a - SideWindowZ) < WindowHalf + 0.15f && y > SideSill - 0.2f;
         // (Nor behind the shelf, nor round the back window.)
         static bool BackShelf(float a, float y) => MathF.Abs(a) < WindowHalf + 0.15f && y > SideSill - 0.2f || MathF.Abs(a - ShelfX) < ShelfHalf + 0.15f && y > ShelfTop - 0.5f && y < ShelfTop + 0.2f;
-        Course((a, y) => new(a, y, near), Vector3.UnitZ, Vector3.UnitX, -inX, inX, 0, (a, y) => MathF.Abs(a) < DoorHalf + 0.15f && y < DoorSpring + DoorBow + 0.2f);
-        Course((a, y) => new(a, y, far), -Vector3.UnitZ, Vector3.UnitX, -inX, inX, 1, BackShelf);
-        Course((a, y) => new(-inX, y, a), Vector3.UnitX, Vector3.UnitZ, near, far, 2, (_, _) => false);
-        Course((a, y) => new(inX, y, a), -Vector3.UnitX, Vector3.UnitZ, near, far, 3, Slit);
+        // (Each 0.65 m short of the corners, where the corner stones stand, up to 0.6 along either wall: running into them, their faces crossed,
+        // 3 November 2026.)
+        const float shy = 0.65f;
+        Course((a, y) => new(a, y, near), Vector3.UnitZ, Vector3.UnitX, -inX + shy, inX - shy, 0, (a, y) => MathF.Abs(a) < DoorHalf + 0.15f && y < DoorSpring + DoorBow + 0.2f);
+        Course((a, y) => new(a, y, far), -Vector3.UnitZ, Vector3.UnitX, -inX + shy, inX - shy, 1, BackShelf);
+        Course((a, y) => new(-inX, y, a), Vector3.UnitX, Vector3.UnitZ, near + shy, far - shy, 2, (_, _) => false);
+        Course((a, y) => new(inX, y, a), -Vector3.UnitX, Vector3.UnitZ, near + shy, far - shy, 3, Slit);
         // (Fallen stones and a board on the floor were tried the same day: "elimina i detriti di legno
         // all'interno, le uniche irregolarità devono essere pezzi di muretto a blocchi".)
     }

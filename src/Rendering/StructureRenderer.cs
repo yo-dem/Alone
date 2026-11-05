@@ -97,7 +97,7 @@ public sealed unsafe class StructureRenderer : IDisposable
     }
 
     /// <summary>The mesh of <see cref="Build"/> without drawing anything (13 floats a point, three points a triangle): the checks count it.</summary>
-    public static float[] Vertices(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity)
+    public static float[] Vertices(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity, bool swell = true)
     {
         bool soft = finish == Finish.Weathered;
         var m = new Mesh { Soft = soft, Below = below };
@@ -110,9 +110,153 @@ public sealed unsafe class StructureRenderer : IDisposable
             cover.Add(pieces.Where(p => p.Kind is PieceKind.Box or PieceKind.ArchWall or PieceKind.RoundWall).Select(p => p with { Solid = true }));
             m.Covered = cover.Inside;
         }
-        foreach (var piece in pieces) Add(m, piece);
+        var list = pieces as IReadOnlyList<Piece> ?? pieces.ToList();
+        var swells = swell ? Swells(list) : new float[list.Count];
+        for (int i = 0; i < list.Count; i++) Add(m, Swollen(list[i], swells[i]));
         if (finish != Finish.Plain) Weather(m.Vertices, soft ? LongestEdge : FarEdge, below);
         return [.. m.Vertices];
+    }
+
+    // No two pieces' faces on one plane (3 November 2026: a house's band across its upper threshold flickered in stripes, "fa in modo che
+    // non possano mai capitare glitch con superfici che si alternano o si compenetrano"; a stone laid flush on a wall, a board on a board: the
+    // depth cannot tell which is in front, its step some 0.5 mm at 20 m): every piece is drawn swollen by steps of SwellStep, by its size
+    // first (its longest side: 2 m or more, 0 to 5 steps; half a metre or more, 6 to 11; less, 12 to 17: the smaller always in front of the
+    // bigger), then, within its size's range, by the least of SwellTries values a tenth of a millimetre apart that stands SwellApart off
+    // the swell of every touching piece of its size, and, for a block, leaves each of its faces as far off the like face of every touching
+    // block (taken in the list's order). At most 8.5 mm: unseen. (Their colliders and what covers what are the pieces as made.)
+    private const float SwellStep = 0.0005f;
+    private const int SwellColours = 6;
+    /// <summary>How much each piece is swollen when drawn (the checks mesh them one by one as drawn).</summary>
+    public static float[] Swells(IReadOnlyList<Piece> pieces)
+    {
+        var swell = new float[pieces.Count];
+        var tiers = new int[pieces.Count];
+        var bounds = new (Vector3 Min, Vector3 Max)[pieces.Count];
+        var grid = new Dictionary<(int, int, int), List<int>>();
+        var faces = new SwellFace[]?[pieces.Count];
+        var seen = new int[pieces.Count]; // (the piece last found near each, plus one)
+        var near = new List<int>();
+        var spans = new List<(int J, float Low, float High)>();
+        static int Cell(float v) => (int)MathF.Floor(v);
+        for (int i = 0; i < pieces.Count; i++)
+        {
+            var p = pieces[i];
+            (Vector3 size, Vector3 min, Vector3 max) = p.Kind switch
+            {
+                PieceKind.Box => (p.B - p.A, p.A, p.B),
+                PieceKind.Tilted or PieceKind.Leaning => (p.B * 2f, p.A - new Vector3(p.B.Length()), p.A + new Vector3(p.B.Length())),
+                PieceKind.Drum => (new Vector3(p.B.X, 2f * MathF.Max(p.R0, p.R1), 0f), p.A - new Vector3(p.B.X + MathF.Max(p.R0, p.R1)), p.A + new Vector3(p.B.X + MathF.Max(p.R0, p.R1))),
+                _ => (Vector3.Zero, Vector3.Zero, Vector3.Zero),
+            };
+            if (size == Vector3.Zero) { tiers[i] = -1; continue; }
+            float longest = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
+            tiers[i] = longest >= 2f ? 0 : longest >= 0.5f ? 1 : 2;
+            bounds[i] = (min - new Vector3(0.01f), max + new Vector3(0.01f));
+            faces[i] = Faces(p);
+            near.Clear();
+            var (lo, hi) = bounds[i];
+            for (int x = Cell(lo.X); x <= Cell(hi.X); x++)
+            for (int y = Cell(lo.Y); y <= Cell(hi.Y); y++)
+            for (int z = Cell(lo.Z); z <= Cell(hi.Z); z++)
+            {
+                if (!grid.TryGetValue((x, y, z), out var cell)) grid[(x, y, z)] = cell = [];
+                foreach (int j in cell)
+                {
+                    var (jl, jh) = bounds[j];
+                    if (jl.X <= hi.X && jh.X >= lo.X && jl.Y <= hi.Y && jh.Y >= lo.Y && jl.Z <= hi.Z && jh.Z >= lo.Z && seen[j] != i + 1) { seen[j] = i + 1; near.Add(j); }
+                }
+                cell.Add(i);
+            }
+            // (A stone 2 mm off a board came flush with it, swollen 2 mm less: so the faces themselves. For each touching piece, its faces all
+            // but parallel to one of this one's and overlapping it: how far this one's lies before the other's, from corner to corner, before
+            // swelling (a tilted stone's face lies at a slant: a span). Swollen by s against its s', the span moves by s - s'; it must keep
+            // SwellApart clear of naught, neither crossing nor flush. Pieces without faces, drums, keep SwellApart off the swell of their size.
+            // Failing all, the value leaving most.)
+            spans.Clear();
+            var mine = faces[i];
+            foreach (int j in near)
+            {
+                var theirs = faces[j];
+                if (mine is null || theirs is null) { if (tiers[j] == tiers[i]) spans.Add((j, 0f, 0f)); continue; }
+                foreach (var f in mine)
+                foreach (var g in theirs)
+                {
+                    if (Vector3.Dot(f.N, g.N) < SwellParallel || !Overlap(f, g)) continue;
+                    float low = float.MaxValue, high = float.MinValue;
+                    foreach (var c in f.Corners) { float d = Vector3.Dot(c - g.Corners[0], g.N); (low, high) = (MathF.Min(low, d), MathF.Max(high, d)); }
+                    foreach (var c in g.Corners) { float d = -Vector3.Dot(c - f.Corners[0], f.N); (low, high) = (MathF.Min(low, d), MathF.Max(high, d)); }
+                    spans.Add((j, low, high));
+                }
+            }
+            float best = 0f, bestGap = -1f;
+            for (int t = 0; t < SwellTries; t++)
+            {
+                float s = SwellStep * SwellColours * tiers[i] + 0.0001f * t, gap = float.MaxValue;
+                foreach (var (j, low, high) in spans)
+                {
+                    float shift = s - swell[j], l = low + shift, h = high + shift;
+                    gap = MathF.Min(gap, l > 0f ? l : h < 0f ? -h : 0f);
+                }
+                if (gap > bestGap) (best, bestGap) = (s, gap);
+                if (gap >= SwellApart) break;
+            }
+            swell[i] = best;
+        }
+        return swell;
+    }
+    private const float SwellApart = 0.0009f, SwellParallel = 0.99985f; // (within a degree)
+    private const int SwellTries = 26; // (0 to 2.5 mm over its size's least)
+
+    private readonly record struct SwellFace(Vector3 N, Vector3[] Corners, Vector3 Min, Vector3 Max);
+    // A block's six faces, or a leaning or tilted one's, as made; null for what has none to speak of.
+    private static SwellFace[]? Faces(in Piece p)
+    {
+        Vector3 middle, half;
+        Matrix4x4 turn;
+        switch (p.Kind)
+        {
+            case PieceKind.Box: (middle, half, turn) = ((p.A + p.B) / 2f, (p.B - p.A) / 2f, Matrix4x4.Identity); break;
+            case PieceKind.Tilted or PieceKind.Leaning: (middle, half, turn) = (p.A, p.B, p.Turn); break;
+            default: return null;
+        }
+        Span<Vector3> axes = [Vector3.TransformNormal(Vector3.UnitX, turn), Vector3.TransformNormal(Vector3.UnitY, turn), Vector3.TransformNormal(Vector3.UnitZ, turn)];
+        Span<float> halves = [half.X, half.Y, half.Z];
+        var faces = new SwellFace[6];
+        for (int k = 0; k < 3; k++)
+        for (int side = 0; side < 2; side++)
+        {
+            int a = (k + 1) % 3, b = (k + 2) % 3;
+            var n = axes[k] * (side == 0 ? -1f : 1f);
+            var c = middle + n * halves[k];
+            var corners = new[] { c - axes[a] * halves[a] - axes[b] * halves[b], c + axes[a] * halves[a] - axes[b] * halves[b], c + axes[a] * halves[a] + axes[b] * halves[b], c - axes[a] * halves[a] + axes[b] * halves[b] };
+            Vector3 min = corners[0], max = corners[0];
+            foreach (var q in corners) (min, max) = (Vector3.Min(min, q), Vector3.Max(max, q));
+            faces[k * 2 + side] = new(n, corners, min, max);
+        }
+        return faces;
+    }
+    // Whether two faces all but parallel may come to overlap: their boxes within 2 cm of each other every way (swollen, two pieces a
+    // millimetre apart overlap: 3 November 2026, two blocks side by side came together face to face at their feet).
+    private static bool Overlap(in SwellFace f, in SwellFace g)
+    {
+        for (int axis = 0; axis < 3; axis++)
+        {
+            float lo = MathF.Max(Get(f.Min, axis), Get(g.Min, axis)), hi = MathF.Min(Get(f.Max, axis), Get(g.Max, axis));
+            if (hi - lo < -0.02f) return false; // (two centimetres apart, swollen they may meet)
+        }
+        return true;
+    }
+    private static float Get(Vector3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+    /// <summary>A piece swollen by <paramref name="d"/> all round.</summary>
+    public static Piece Swollen(in Piece piece, float d)
+    {
+        if (d <= 0f) return piece;
+        return piece.Kind switch
+        {
+            PieceKind.Box => piece with { A = piece.A - new Vector3(d), B = piece.B + new Vector3(d) },
+            PieceKind.Tilted or PieceKind.Leaning => piece with { B = piece.B + new Vector3(d) },
+            _ => piece with { R0 = piece.R0 + d, R1 = piece.R1 + d },
+        };
     }
 
     private void BuildGl()

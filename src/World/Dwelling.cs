@@ -463,7 +463,8 @@ public sealed class Dwelling : Building
         for (int side = 0; side < 4; side++)
         {
             var corners = new List<Piece>();
-            Quoins(corners, Corner(side), 0f, 0.3f, FloorTop - 0.3f, side * 10 + 200);
+            // (From over the course of big stones along the foot, at most 0.44 m: from 0.3 the first sank into it and their faces crossed, 3 November 2026.)
+            Quoins(corners, Corner(side), 0f, 0.46f, FloorTop - 0.3f, side * 10 + 200);
             if (two) Quoins(corners, Corner(side) - Up, Up, FloorTop + 0.1f, top - 0.2f, side * 10 + 205);
             into.AddRange(corners.Select(p => Face(p, side)));
         }
@@ -647,7 +648,10 @@ public sealed class Dwelling : Building
         bool two = Plan.Floors == 2;
         Course((a, y) => new(a, y, Near), Vector3.UnitZ, Vector3.UnitX, -InX, InX, 0, (a, y) => floor == 0 ? MathF.Abs(a - DoorX) < DoorHalf + 0.15f && y < 3.2f || Pane(a, y, 1.75f, y0 + Tower.SideSill)
             : Pane(a, y, 0.9f, y0 + Tower.SideSill) || MathF.Abs(a - UpShelfX) < 0.75f && y > y0 + 0.5f && y < y0 + 1.3f);
-        Course((a, y) => new(a, y, Far), -Vector3.UnitZ, Vector3.UnitX, -InX, InX, 1, (a, y) => MathF.Abs(a - LampX) < 0.75f && y > y0 + 0.5f && y < y0 + 1.3f);
+        // (Nor behind the hearth: one stood out flush with its blackened back and the two crossed, 5 November 2026.)
+        float hearthX = MathF.Min(ChimneyX, InX - FireHalf - 0.12f);
+        Course((a, y) => new(a, y, Far), -Vector3.UnitZ, Vector3.UnitX, -InX, InX, 1, (a, y) => MathF.Abs(a - LampX) < 0.75f && y > y0 + 0.5f && y < y0 + 1.3f
+            || floor == 0 && HasHearth && MathF.Abs(a - hearthX) < FireHalf + 0.25f);
         Course((a, y) => new(-InX, y, a), Vector3.UnitX, Vector3.UnitZ, Near, Far, 2, (a, y) => floor == 1 ? MathF.Abs(a - UpDoorZ) < UpDoorHalf + 0.2f && y < y0 + 2.4f : MathF.Abs(a - SideShelfZ) < 0.75f && y > y0 + 0.5f && y < y0 + 1.3f || !two && Pane(a, y, Depth / 2f, y0 + Tower.SideSill));
         Course((a, y) => new(InX, y, a), -Vector3.UnitX, Vector3.UnitZ, Near, Far, 3, (a, y) => Pane(a, y, floor == 0 ? Depth / 2f : 2.2f, y0 + Tower.SideSill));
     }
@@ -667,7 +671,14 @@ public sealed class Dwelling : Building
                 // (Not across the dormer's window, Dormer.)
                 if (dormer && side == 0 && x >= DormerX - DormerHalf - 0.01f && x < DormerX + DormerHalf) { x = DormerX + DormerHalf; continue; }
                 if (dormer && side == 0 && x < DormerX - DormerHalf && x + length > DormerX - DormerHalf) length = DormerX - DormerHalf - x;
-                band.Add(Lean(new(x + length / 2f, y + 0.02f - tall / 2f - 0.02f * Hash(j, 4, 454), front + 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
+                // (Nor across the door of the floor above, over the landing: it lay across the threshold, 3 November 2026.)
+                float doorFrom = UpDoorAt - UpDoorHalf - 0.04f, doorTo = UpDoorAt + UpDoorHalf + 0.04f;
+                bool overDoor = HasStair && side == 1 && MathF.Abs(y - FloorTop) < 0.01f;
+                if (overDoor && x >= doorFrom - 0.01f && x < doorTo) { x = doorTo; continue; }
+                if (overDoor && x < doorFrom && x + length > doorFrom) length = doorFrom - x;
+                // (Its top 3 to 5 cm over the ledge it lies on, so that, tilted as it is, it never comes down to it: within 2 cm of the ledge
+                // and crossing it, the two weaved in and out in stripes, seen at the upper door, 3 November 2026.)
+                band.Add(Lean(new(x + length / 2f, y + 0.03f + 0.02f * Hash(j, 4, 454) - tall / 2f, front + 0.01f - deep / 2f), new(length / 2f - 0.01f, tall / 2f, deep / 2f + 0.01f),
                     0.02f * (Hash(j, 5, 455) - 0.5f), Timber with { Tint = 0.8f + 0.3f * Hash(j, 6, 456) }, 0.01f * (Hash(j, 7, 457) - 0.5f)));
                 x += length;
             }
@@ -687,7 +698,8 @@ public sealed class Dwelling : Building
         float reach = W + RoofOver, length = (run + RoofOver) / MathF.Cos(RoofPitch) + 0.1f;
         foreach (float s in (ReadOnlySpan<float>)[-1f, 1f])
         foreach (int way in (ReadOnlySpan<int>)[1, 3])
-            into.Add(new Piece(PieceKind.Ridge, new(s * (W - thick / 2f), Eaves, zc), new(run, rise, thick), rise - 0.05f, 0f, way, RubbleFace, RubbleFace, true, Wander: 0f));
+            // (Its top 2 cm under the slope of the boards and as steep, inside them: falling 5 cm less, it crossed them, 3 November 2026.)
+            into.Add(new Piece(PieceKind.Ridge, new(s * (W - thick / 2f), Eaves - 0.02f, zc), new(run, rise, thick), rise, 0f, way, RubbleFace, RubbleFace, true, Wander: 0f));
         // (With a floor above, the front slope is open under the dormer's roof, Dormer: its overhang before the dormer's face, and its boards
         // where the dormer's slopes stand over them, the opening narrowing up the slope to the valleys where the two roofs meet.)
         bool dormer = Plan.Floors == 2;
@@ -983,7 +995,8 @@ public sealed class Dwelling : Building
     {
         seed++;
         var along = b - a;
-        float flat = MathF.Sqrt(along.X * along.X + along.Z * along.Z), length = along.Length() + 0.08f + 0.1f * Hash(seed, 1, 511);
+        // (Its ends 3 to 6 cm past the posts' middles, inside them: up to 9 they came out flush with a post's face and, askew, crossed it, 3 November 2026.)
+        float flat = MathF.Sqrt(along.X * along.X + along.Z * along.Z), length = along.Length() + 0.06f + 0.06f * Hash(seed, 1, 511);
         bool acrossZ = MathF.Abs(along.Z) > MathF.Abs(along.X);
         float rise = MathF.Atan2(along.Y, flat), slope = acrossZ ? -rise * MathF.Sign(along.Z) : rise * MathF.Sign(along.X);
         into.Add(Lean((a + b) / 2f, new(length / 2f, thick * (0.8f + 0.45f * Hash(seed, 4, 514)), thick * (0.85f + 0.35f * Hash(seed, 5, 515))),

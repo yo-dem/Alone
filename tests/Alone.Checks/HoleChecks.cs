@@ -77,7 +77,9 @@ static partial class Checks
             foreach (var (eye, way) in escaped)
                 {
                     if (way.Y < -0.3f) continue; // (down into the ground, where the mesh stops: the land is there)
-                    if (bare.Hit(eye, eye + way * 60f) is not { } wall || wall.Y < tower.Middle.Y + 0.45f || !bare.Inside(wall + way * 0.3f + Vector3.UnitY * 0.15f)) continue;
+                    // (Deep in the walling, 1.5 cm clear of its faces every way: a ray grazing the side of a pier along the open fence beside it,
+                    // 7 mm inside the pier's box, saw the sky past the fence rightly, 5 November 2026.)
+                    if (bare.Hit(eye, eye + way * 60f) is not { } wall || wall.Y < tower.Middle.Y + 0.45f || !DeepIn(bare, wall + way * 0.3f + Vector3.UnitY * 0.15f)) continue;
                     var u = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY)) * 0.05f;
                     var v = Vector3.Normalize(Vector3.Cross(way, u)) * 0.05f;
                     // (At least 6 mm wide: a hair between two faces that share an edge does not show.)
@@ -96,6 +98,13 @@ static partial class Checks
         foreach (string line in report.Take(40)) Console.WriteLine("      " + line);
         Console.WriteLine($"      {rays / 1000000f:0.0} milioni di raggi, {holes} punti con un buco");
         Require(holes == 0, $"{holes} punti delle torri con un buco");
+    }
+
+    private static bool DeepIn(Structures walling, Vector3 q)
+    {
+        const float m = 0.015f;
+        return walling.Inside(q) && walling.Inside(q + new Vector3(m, 0f, 0f)) && walling.Inside(q - new Vector3(m, 0f, 0f))
+            && walling.Inside(q + new Vector3(0f, 0f, m)) && walling.Inside(q - new Vector3(0f, 0f, m));
     }
 
     /// <summary>In the houses, from the middle of each room: the floor reaches the walls, and nothing shows through the ceiling or along its edges.</summary>

@@ -166,12 +166,18 @@ public sealed partial class Tower
             foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
             {
                 int n = (b - a) * (0.9f + 1.2f * Hash(k, side < 0 ? 8 : 9, 918)) is var c && c > 0.6f ? (int)MathF.Round(c) : 0;
+                var laid = new List<(float U0, float U1, float Y0, float Y1)>();
                 for (int i = 0; i < n; i++)
                 {
                     float R(int salt) => Hash(k * 3 + i, (side < 0 ? 20 : 40) + salt, 921);
                     float l = 0.24f + 0.22f * R(0), h = 0.14f + 0.12f * R(1), stick = 0.03f + 0.05f * R(2);
-                    float u = a + l / 2f + 0.06f + (b - a - l - 0.12f) * (i + R(3)) / MathF.Max(1, n), y = 0.12f + (top - h - 0.42f) * R(4);
-                    if (b - a < l + 0.12f || y + h > top - 0.25f) continue;
+                    // (Clear of the stretch coming in at a bend, past an end by `ends` or `ende`: against its end, their faces crossed, 3 November 2026.)
+                    float lo = a + (ends > 0f ? ends + 0.1f : 0.06f), hi = b - (ende > 0f ? ende + 0.1f : 0.06f);
+                    float u = lo + l / 2f + (hi - lo - l) * (i + R(3)) / MathF.Max(1, n), y = 0.12f + (top - h - 0.42f) * R(4);
+                    if (hi - lo < l || y + h > top - 0.25f) continue;
+                    // (Nor over one laid on this face already, mortar and all: two side by side, overlapping, crossed.)
+                    if (laid.Any(o => u - l / 2f - 0.1f < o.U1 && u + l / 2f + 0.1f > o.U0 && y - 0.05f < o.Y1 && y + h + 0.05f > o.Y0)) continue;
+                    laid.Add((u - l / 2f, u + l / 2f, y, y + h));
                     float face = side < 0 ? z0 : z1;
                     into.Add(Lean(new(u, y + h / 2f, face + side * (stick - 0.08f)), new(l / 2f, h / 2f, 0.08f), 0.08f * (R(5) - 0.5f), Rock(k + i, 77 + (side < 0 ? 0 : 1), 0.6f), 0.06f * (R(6) - 0.5f)));
                     float inner = face - side * 0.06f, outer = face + side * (stick - 0.035f);
