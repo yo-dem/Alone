@@ -54,8 +54,8 @@ public sealed partial class Game
         {
             _testBagSet = true;
             Console.WriteLine($"Baule a {chest.Middle.X:0.0} {chest.Middle.Y:0.0} {chest.Middle.Z:0.0}");
-            OpenStore(owner, chest);
-            if (TestStoreLid) { CloseBag(); owner.OpenStore(chest, true); } // (ALONE_STORE_LID=1: only its lid up, to see it)
+            if (TestStoreLid) owner.OpenStore(chest, true); // (ALONE_STORE_LID=1: only its lid up, to see it)
+            else OpenStore(owner, chest);
             return;
         }
         if (TestStore && !_testBagSet && IntroOver && _scene.Buildings.FirstOrDefault(b => b.Stores.Count > 0) is { } keeper)
@@ -110,12 +110,34 @@ public sealed partial class Game
     private (Building Building, Building.Store Store)? _openStore;
     private const int StoreColumns = 5;
 
+    // (6 November 2026: "prima di vedere la schermata per i trasferimenti voglio vedere l'animazione di apertura del baule o dell'anta, poi
+    // appare la schermata"): the action key starts the doors or the lid opening, and the bag comes up once they stand fully open
+    // (Building.StoreOpened: 0.4 s for a wardrobe's doors, 0.6 for a chest's lid). Walking off past StoreLeave shuts them again.
+    private (Building Building, Building.Store Store)? _storeOpening;
+    private const float StoreLeave = 3f;
+
     private void OpenStore(Building building, Building.Store store)
     {
-        if (_bagOpen || _menu.Open || !IntroOver || _vitals.Dead) return;
-        _openStore = (building, store);
+        if (_bagOpen || _storeOpening is not null || _menu.Open || !IntroOver || _vitals.Dead) return;
+        _storeOpening = (building, store);
         building.OpenStore(store, true);
-        _carried.Things.Attach(store.Slots);
+    }
+
+    /// <summary>A store opening: the bag beside it once it stands open, or shut again if the player went off or something else came first.</summary>
+    private void UpdateStoreOpening()
+    {
+        if (_storeOpening is not { } o) return;
+        var gap = new Vector2(_player.Position.X - o.Store.Middle.X, _player.Position.Z - o.Store.Middle.Z);
+        if (_bagOpen || _vitals.Dead || Dying || Sleeping || gap.Length() > StoreLeave && !TestStore) // (the test views open one from afar)
+        {
+            o.Building.OpenStore(o.Store, false);
+            _storeOpening = null;
+            return;
+        }
+        if (_menu.Open || !o.Building.StoreOpened(o.Store)) return;
+        _storeOpening = null;
+        _openStore = o;
+        _carried.Things.Attach(o.Store.Slots);
         OpenBag();
     }
 

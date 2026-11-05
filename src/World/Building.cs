@@ -294,6 +294,9 @@ public abstract class Building
         store.LidOpen = open;
     }
 
+    /// <summary>Whether a store stands fully open: its lid all the way up, or all its doors wide.</summary>
+    public bool StoreOpened(Store store) => store.Lid >= 0 ? store.LidSwing >= 1f : store.DoorIndices.All(d => _doors[d].Swing >= 1f);
+
     /// <summary>The doors shut again, the lamps lit and the furniture whole, as at a new game.</summary>
     public void Reset()
     {

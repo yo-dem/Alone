@@ -127,6 +127,7 @@ public sealed partial class Game
     private void OnUpdate(double deltaTime)
     {
         PlaceTestBag();
+        UpdateStoreOpening();
         if (_bagOpen && _vitals.Dead) CloseBag(); // (the world goes on with the bag open: dying shuts it)
         if (Paused)
         {
