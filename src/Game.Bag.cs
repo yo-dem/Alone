@@ -27,8 +27,10 @@ public sealed partial class Game
     // A test view (ALONE_BAG=1): once the opening is over the bag opens with the apples put in the
     // hand's place, and the axe taken up and held over the sword by its box's corner.
     private static readonly bool TestBag = Environment.GetEnvironmentVariable("ALONE_BAG") == "1";
-    // A test view (ALONE_STORE=1): once the opening is over the first store about (the wardrobe) opens with the bag.
-    private static readonly bool TestStore = Environment.GetEnvironmentVariable("ALONE_STORE") == "1";
+    // A test view (ALONE_STORE=1): once the opening is over the first store about (the wardrobe) opens with the bag; =chest the nearest chest's.
+    private static readonly string? TestStoreKind = Environment.GetEnvironmentVariable("ALONE_STORE");
+    private static bool TestStore => TestStoreKind is "1" or "chest";
+    private static bool TestStoreLid => Environment.GetEnvironmentVariable("ALONE_STORE_LID") == "1";
     private bool _testBagSet;
 
     // A test view (ALONE_APPLE=1): an apple in the hand once the opening is over.
@@ -46,6 +48,15 @@ public sealed partial class Game
         {
             _testAppleSet = true;
             _carried.Hold(Belongings.HandPlace);
+        }
+        if (TestStoreKind == "chest" && !_testBagSet && IntroOver
+            && _scene.Buildings.SelectMany(b => b.Stores.Where(k => k.Lid >= 0).Select(k => (b, k))).MinBy(c => Vector3.Distance(c.k.Middle, _player.Position)) is ({ } owner, { } chest))
+        {
+            _testBagSet = true;
+            Console.WriteLine($"Baule a {chest.Middle.X:0.0} {chest.Middle.Y:0.0} {chest.Middle.Z:0.0}");
+            OpenStore(owner, chest);
+            if (TestStoreLid) { CloseBag(); owner.OpenStore(chest, true); } // (ALONE_STORE_LID=1: only its lid up, to see it)
+            return;
         }
         if (TestStore && !_testBagSet && IntroOver && _scene.Buildings.FirstOrDefault(b => b.Stores.Count > 0) is { } keeper)
         {
@@ -346,7 +357,7 @@ public sealed partial class Game
         if (_carried.Things.Count > _carried.Things.OwnCount)
         {
             var store = PlaceCorner(_carried.Things.OwnCount, width, height, s);
-            _hud.Text("ARMADIO", store.X, store.Y - 13 * s, s, white);
+            _hud.Text(_openStore?.Store.Lid >= 0 ? "BAULE" : "ARMADIO", store.X, store.Y - 13 * s, s, white);
         }
     }
 

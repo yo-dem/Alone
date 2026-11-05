@@ -55,6 +55,22 @@ static partial class Checks
                 for (float t = 0f; t < Building.WarmSeconds + 1f; t += 0.1f) b.Update(0.1f, out _);
                 Require(b.Chill == 0f && b.DoorShut, $"seme {seed}: chiusa la porta la stanza non torna calda");
             }
+            // Every house has a chest, a store opened from before it, its lid up in LidSeconds and down again (5 November 2026).
+            foreach (var h in houses)
+            {
+                var chest = h.Stores.SingleOrDefault(k => k.Lid >= 0);
+                Require(chest is not null && h.Furniture[chest.Lid].Model == "chest", $"seme {seed}: una casa senza baule");
+                var at = h.Furniture[chest!.Lid];
+                var feet = at.At + new Vector3(MathF.Sin(at.Yaw), 0f, MathF.Cos(at.Yaw)) * 1.4f;
+                var eye = feet + new Vector3(0f, 1.1f, 0f);
+                Require(h.AimedStore(feet, eye, Vector3.Normalize(chest.Middle - eye)) == chest, $"seme {seed}: il baule a {at.At.X:0.0} {at.At.Z:0.0} non si apre guardandolo");
+                h.OpenStore(chest, true);
+                for (float t = 0f; t < Building.LidSeconds + 0.05f; t += 0.05f) h.Update(0.05f, out _);
+                Require(chest.LidSwing == 1f, $"seme {seed}: il coperchio del baule non si alza");
+                h.OpenStore(chest, false);
+                for (float t = 0f; t < Building.LidSeconds + 0.05f; t += 0.05f) h.Update(0.05f, out _);
+                Require(chest.LidSwing == 0f, $"seme {seed}: il coperchio del baule non si abbassa");
+            }
             // Every floor is in the room box, where no rain or snow falls (a lamp on each, 4 November 2026: "piove e nevica anche dentro le case").
             foreach (var b in buildings)
                 foreach (var lamp in b.Lamps)

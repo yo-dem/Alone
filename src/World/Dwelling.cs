@@ -1026,6 +1026,9 @@ public sealed class Dwelling : Building
     }
 
     // ---- The rooms, in KayKit's furniture as the tower's ------------------------------------------------------------
+    private const string Fireplace = "quaternius/fireplace/Fireplace";
+    private const float FireHigh = 1.3f, FireDeep = FireHigh * 1.16f / 2.56f, FireZ = 2.1f; // (the model 3.25 wide, 2.56 tall, 1.16 deep)
+    private const float ChestHigh = 0.75f, ChestDeep = ChestHigh * 1.25f / 1.3f; // (the model 1.3 tall with its domed lid, 1.25 deep)
     private const float Unit = 0.7f, TableTop = 1f * Unit, BedLong = 1.9f, BedWide = BedLong * 2.61f / 3.06f, ShelfTop = 1.05f, ShelfDeep = 0.34f, HungOff = 0.14f;
     private float LampX => Plan.Floors == 2 ? -1.3f : -0.55f;
     private const float UpShelfX = -1.6f; // (the second shelf above, on the front wall)
@@ -1052,6 +1055,10 @@ public sealed class Dwelling : Building
             Furnish("bottle_A_brown", new(-InX + 0.17f, f + ShelfTop, SideShelfZ - 0.2f), 0f, 0.22f);
         }
         Rug(into, -1.3f, 1.3f, 1.55f, 3.3f, f + 0.0f, 1);
+        // A chest against the right wall by the front, its lid towards the room (5 November 2026), a store.
+        AddChest(new(InX - ChestDeep / 2f - 0.3f, f, Near + 0.75f), -MathF.PI / 2f, ChestHigh);
+        // A fireplace on the left wall, towards the front (5 November 2026, a trial: Quaternius' CC0 "Fireplace", marble, no picture).
+        Furnish(Fireplace, new(-InX + FireDeep / 2f + 0.02f, f, FireZ), MathF.PI / 2f, FireHigh);
         // A hanging on the left wall (or by the right window), a bed: above when there is a floor above.
         if (!two)
         {
@@ -1059,7 +1066,7 @@ public sealed class Dwelling : Building
             Furnish(Hash(1, 5, 900) < 0.5f ? "banner_red" : "banner_green", new(InX - HungOff, f + 1.05f, Near + 0.95f), -MathF.PI / 2f, 1.45f);
             return;
         }
-        Furnish(Hash(1, 5, 900) < 0.5f ? "banner_red" : "banner_green", new(-InX + HungOff, f + 1.05f, mid), MathF.PI / 2f, 1.5f);
+        Furnish(Hash(1, 5, 900) < 0.5f ? "banner_red" : "banner_green", new(-InX + HungOff, f + 1.05f, mid + 0.4f), MathF.PI / 2f, 1.5f);
         float up = FloorTop;
         Furnish("bed_decorated", new(InX - BedWide / 2f - 0.03f, up, Far - BedLong / 2f - 0.05f), MathF.PI, BedLong, byLength: true);
         Shelf(into, new(LampX, up, Far), 0, true);

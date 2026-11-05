@@ -389,7 +389,12 @@ public sealed partial class WorldScene : IDisposable
         bool shutChanged = false;
         foreach (var d in _drawn)
         {
-            if (!d.Building.Update(dt, out bool changed)) continue;
+            bool moved = d.Building.Update(dt, out bool changed);
+            // (A chest's lid, drawn as far as it has turned: PropRenderer.Pose does nothing while it stays.)
+            if (d.Furniture is { } furniture)
+                foreach (var store in d.Building.Stores)
+                    if (store.Lid >= 0 && !d.Building.IsBroken(store.Lid)) furniture.Pose(store.Lid, d.Building.Furniture[store.Lid], store.LidSwing);
+            if (!moved) continue;
             d.PlaceDoor();
             shutChanged |= changed;
         }

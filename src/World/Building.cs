@@ -242,24 +242,44 @@ public abstract class Building
     // by, opens its doors and the bag beside it (the game's), and shutting the bag shuts them. What is in a store is saved
     // (WorldSave.Stores); a new game finds them empty, but for the first tower's (Game.StockFirstStore).
     public const int StoreSize = 10;
-    public sealed class Store(Vector3 middle, int[] doors)
+    public sealed class Store(Vector3 middle, int[] doors, int lid = -1)
     {
         /// <summary>Its front's middle, in the world.</summary>
         public Vector3 Middle { get; } = middle;
         /// <summary>The doors in front of it (their numbers among the building's).</summary>
         public IReadOnlyList<int> DoorIndices { get; } = doors;
         public Slot[] Slots { get; } = new Slot[StoreSize];
+        /// <summary>The piece of furniture whose lid covers it (a chest's: its number in <see cref="Furniture"/>), or -1.</summary>
+        public int Lid { get; } = lid;
+        /// <summary>Whether the lid is wanted open, and how far it has turned up (0 shut, 1 open).</summary>
+        public bool LidOpen { get; internal set; }
+        public float LidSwing { get; internal set; }
     }
     private readonly List<Store> _stores = new();
     public IReadOnlyList<Store> Stores => _stores;
     /// <summary>A store whose front's middle is <paramref name="middle"/> (in the building's frame), behind these doors.</summary>
     protected void AddStore(Vector3 middle, params int[] doors) => _stores.Add(new Store(Point(middle), doors));
 
+    // A chest (5 November 2026: "usa il baule chest.glb... Il baule deve aprire una interfaccia come quella dell'armadio"): KayKit's
+    // chest, its lid a part of its own (PropRenderer turns it up on its hinge, LidSwing), a store under it; looked at from its front,
+    // ChestAim of its height up and ChestFront of it out from its foot.
+    private const float ChestAim = 0.7f, ChestFront = 0.55f;
+    /// <summary>Lid seconds to turn up, or down.</summary>
+    public const float LidSeconds = 0.6f;
+    protected void AddChest(Vector3 at, float facing, float size)
+    {
+        Furnish("chest", at, facing, size);
+        var f = _furniture[^1];
+        var front = new Vector3(MathF.Sin(f.Yaw), 0f, MathF.Cos(f.Yaw));
+        _stores.Add(new Store(f.At + new Vector3(0f, ChestAim * size, 0f) + front * (ChestFront * size), [], _furniture.Count - 1));
+    }
+
     /// <summary>The store looked at from near by (within <see cref="Reach"/>, the view within <see cref="LampAimSlack"/> + 0.3 of its front), if any.</summary>
     public Store? AimedStore(Vector3 feet, Vector3 eye, Vector3 look)
     {
         foreach (var s in _stores)
         {
+            if (s.Lid >= 0 && IsBroken(s.Lid)) continue;
             if (new Vector2(feet.X - s.Middle.X, feet.Z - s.Middle.Z).Length() > Reach || MathF.Abs(s.Middle.Y - eye.Y) > LampRise) continue;
             float along = Vector3.Dot(s.Middle - eye, look);
             if (along > 0f && Vector3.Distance(eye + look * along, s.Middle) <= LampAimSlack + 0.3f) return s;
@@ -271,12 +291,14 @@ public abstract class Building
     public void OpenStore(Store store, bool open)
     {
         foreach (int d in store.DoorIndices) _doors[d].Set(open);
+        store.LidOpen = open;
     }
 
     /// <summary>The doors shut again, the lamps lit and the furniture whole, as at a new game.</summary>
     public void Reset()
     {
         foreach (var d in _doors) d.Reset();
+        foreach (var s in _stores) (s.LidOpen, s.LidSwing) = (false, 0f);
         Chill = 0f;
         for (int i = 0; i < _lit.Count; i++) _lit[i] = true;
         foreach (var t in _torches) t.Lit = TorchesLit;
@@ -313,6 +335,7 @@ public abstract class Building
             open |= !d.Prop && d.Swing > 0f;
         }
         Chill = Math.Clamp(Chill + (open ? dt / ChillSeconds : -dt / WarmSeconds), 0f, 1f);
+        foreach (var s in _stores) s.LidSwing = Math.Clamp(s.LidSwing + (s.LidOpen ? dt : -dt) / LidSeconds, 0f, 1f);
         return moved;
     }
 
