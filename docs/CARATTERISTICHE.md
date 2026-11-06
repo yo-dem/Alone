@@ -55,7 +55,7 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 ## Sopravvivenza
 
 330 Salute che si recupera solo mangiando mele; alla morte ci si risveglia alla partenza
-340 Temperatura: freddo di notte, con la neve e in quota; caldo nelle case a porta chiusa (21 gradi)
+340 Temperatura: freddo di notte, con la neve e in quota; caldo nelle case a porta chiusa (21 gradi), di più col camino acceso (25 nella stanza, fino a 30 accanto al fuoco)
 350 Barra della temperatura del corpo; sotto i 17 gradi, dopo un minuto, il gelo fa danno
 360 Vignettatura rossa ai bordi dello schermo quando si prende danno dal freddo
 370 Letto per dormire: di notte ci si sveglia all'alba, di giorno alle 20

@@ -41,7 +41,10 @@ static partial class Checks
         foreach (float outside in (ReadOnlySpan<float>)[27.5f, 17f, 13f, 2f])
             Require(Climate.Indoors(outside, 0f) == 21f && Climate.Indoors(outside, 1f) == outside && MathF.Abs(Climate.Indoors(outside, 0.5f) - (21f + outside) / 2f) < 1e-4f, $"in casa a {outside} gradi fuori non fa 21 a porta chiusa, o con la porta aperta non va a quella di fuori");
         Require(Climate.Harm(Climate.Indoors(2f, 0f)) == 0f, "in casa chiusa si perde salute");
-        Require(Climate.Indoors(2f, 0f, true) > Climate.Indoors(2f, 0f) && Climate.Indoors(2f, 1f, true) > 2f, "il camino acceso non scalda la stanza");
+        Require(Climate.Indoors(2f, 0f, 6f) > Climate.Indoors(2f, 0f) && Climate.Indoors(2f, 1f, 6f) > 2f, "il camino acceso non scalda la stanza");
+        // Close to the fire, shut, over 28; farther in the same room a little less, still warmer than with no fire.
+        float atFire = Climate.Indoors(2f, 0f, 0.8f), across = Climate.Indoors(2f, 0f, 4f);
+        Require(atFire > Climate.ComfortHigh && across < atFire && across > Climate.Indoors(2f, 0f), $"vicino al camino {atFire:0.0} gradi, lontano {across:0.0}: non supera i 28 vicino o non cala allontanandosi");
         var vitals = new Vitals();
         vitals.Wear(1f);
         Require(vitals.Health == Vitals.Max - 1f && vitals.Hurt == 0f, "il freddo fa lampeggiare il rosso, o non toglie salute");

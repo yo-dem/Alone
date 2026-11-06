@@ -389,6 +389,8 @@ public abstract class Building
     }
     /// <summary>Whether a fire burns in one of its hearths (the room's air the warmer: Climate.Indoors).</summary>
     public bool Warmed => _torches.Any(t => t.Flue is not null && t.Lit);
+    /// <summary>How far <paramref name="at"/> stands from the nearest fire burning in its hearths, upstairs the farther (none lit: infinity; Climate.Indoors).</summary>
+    public float FireAway(Vector3 at) => _torches.Where(t => t.Flue is not null && t.Lit).Select(t => Vector3.Distance(t.Head, at)).DefaultIfEmpty(float.PositiveInfinity).Min();
     private readonly List<Torch> _torches = new();
     public IReadOnlyList<Torch> Torches => _torches;
     /// <summary>The torches lit (their numbers).</summary>

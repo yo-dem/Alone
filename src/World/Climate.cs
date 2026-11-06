@@ -34,10 +34,14 @@ public static class Climate
 
     // In a room, shut, always IndoorShut (5 November 2026: "dentro casa se la porta è chiusa i gradi devono essere 21"; before, the air out
     // of doors brought most of the way to 22 when colder). A door open, it goes to the air out of doors (Building.Chill).
-    // A fire in the hearth (the same day: "se acceso aumenta la temperatura della stanza") adds HearthWarmth, the door open or shut.
-    public const float IndoorShut = 21f, HearthWarmth = 4f;
-    /// <summary>The air in a room, <paramref name="outside"/> the air out of doors, <paramref name="chill"/> how far it has gone to it (<see cref="Building.Chill"/>), <paramref name="fire"/> whether a hearth burns there.</summary>
-    public static float Indoors(float outside, float chill, bool fire = false) => float.Lerp(IndoorShut, outside, chill) + (fire ? HearthWarmth : 0f);
+    // A fire in the hearth (the same day: "se acceso aumenta la temperatura della stanza") adds HearthWarmth to the whole room, the door
+    // open or shut, and up to HearthNear more close to it (6 November 2026: "vicino a un camino acceso la temperatura può superare i 28
+    // gradi. Nella stessa stanza se ti allontani la temperatura diminuisce un po'"): all of it within HearthClose of the fire, none from
+    // HearthFar on. Shut, 30 degrees at the fire (a little over ComfortHigh), 25 across the room.
+    public const float IndoorShut = 21f, HearthWarmth = 4f, HearthNear = 5f, HearthClose = 1.2f, HearthFar = 3.5f;
+    /// <summary>The air in a room, <paramref name="outside"/> the air out of doors, <paramref name="chill"/> how far it has gone to it (<see cref="Building.Chill"/>), <paramref name="fireAway"/> how far a fire burns in its hearth (<see cref="Building.FireAway"/>; infinity: none).</summary>
+    public static float Indoors(float outside, float chill, float fireAway = float.PositiveInfinity) =>
+        float.Lerp(IndoorShut, outside, chill) + (float.IsFinite(fireAway) ? HearthWarmth + HearthNear * (1f - SmoothStep(HearthClose, HearthFar, fireAway)) : 0f);
 
     /// <summary>Health lost a second at <paramref name="temperature"/>: none within comfort, more the farther from it.</summary>
     public static float Harm(float temperature) =>
