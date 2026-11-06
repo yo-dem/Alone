@@ -20,12 +20,15 @@ public sealed class Player
     private const float Gravity = 28f;
     public const float JumpSpeed = 8f; // (the top of the jump 1.14 m up: over a 1 m block, the user's wish; 6.5 reached 0.75 m)
     private const float MaxFallSpeed = 50f;
-    public const float WalkSpeed = 5.5f; // (3 until 6 November 2026: "aumenta un po' la velocità di base. Falla poco più lenta della corsa attuale"; the skeletons chase at 4.5, so walking now outpaces them)
+    // (3 until 6 November 2026: "aumenta un po' la velocità di base. Falla poco più lenta della corsa attuale", then 5.5; the same day "mi sembra
+    // troppo veloce la camminata... Fai che questa attuale sia lo sprint mentre il 20% meno è la camminata": the run 5.5, the walk a fifth less,
+    // 4.4. The skeletons chase at 4.5: walking they gain on one a little, running one leaves them.)
+    public const float WalkSpeed = 0.8f * RunSpeed;
     private const float SneakSpeed = 0.9f;
     // The run, two taps of W (5 November 2026: "Abbassa la velocità di camminata e rendila uguale sia che abbia un arma sia che non la
-    // abbia, reintroduci lo scatto col doppio w"); WalkSpeed otherwise. Over a skeleton's chase, 4.5. (Until then the character always ran,
-    // 5 m/s with something in the hand, 6.8 with none, and the double W was 1.6 times that.)
-    public const float RunSpeed = 6.5f;
+    // abbia, reintroduci lo scatto col doppio w"); WalkSpeed otherwise. (Until then the character always ran, 5 m/s with something in the
+    // hand, 6.8 with none, and the double W was 1.6 times that; 6.5 until the day after, then the walk's 5.5.)
+    public const float RunSpeed = 5.5f;
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;
     private const float EyeLerpRate = 15f; // how fast the camera drops/rises when sneaking
