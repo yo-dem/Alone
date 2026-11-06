@@ -759,9 +759,23 @@ public abstract class Building
             if (p.Kind is PieceKind.Leaning) p = p with { R0 = -p.R0, R1 = -p.R1 };
             if (p.Kind is PieceKind.Ridge) p = p with { Axis = Piece.WayOf(Piece.Way(p.Axis) * new Vector3(-1f, 1f, 1f)) };
         }
+        if (Lying(p)) return Laid(p, Point);
         if (p.Kind != PieceKind.Box) return Turned(p, Quarter) with { A = Point(p.A) };
         Vector3 a = Point(p.A), b = Point(p.B);
         return p with { A = Vector3.Min(a, b), B = Vector3.Max(a, b) };
+    }
+
+    // A drum lying along x or z goes from its base A one way only, along +x or +z: moved by a quarter turn or a mirror, the axis was kept
+    // and the base moved alone, so it lay from there the wrong way (6 November 2026: the logs in a hearth "spesso spostata a lato", in the
+    // houses turned a quarter). Its two ends moved instead, it lies between them, along the axis they now differ on.
+    private static bool Lying(Piece p) => p.Kind == PieceKind.Drum && p.Axis != 1;
+    private static Piece Laid(Piece p, Func<Vector3, Vector3> move)
+    {
+        Vector3 a = move(p.A), b = move(p.A + (p.Axis == 0 ? Vector3.UnitX : Vector3.UnitZ) * p.B.X);
+        int axis = MathF.Abs(b.X - a.X) > MathF.Abs(b.Z - a.Z) ? 0 : 2;
+        // (The base the lower end along the new axis; its thicknesses swapped with it when the ends change places.)
+        bool swap = axis == 0 ? b.X < a.X : b.Z < a.Z;
+        return p with { A = swap ? b : a, Axis = axis, R0 = swap ? p.R1 : p.R0, R1 = swap ? p.R0 : p.R1 };
     }
 
     /// <summary>A piece turned by quarter turns about the upright (its place is set by the caller).</summary>
@@ -791,6 +805,7 @@ public abstract class Building
         if (quarter == 0) return p;
         var turn = Matrix4x4.CreateRotationY(quarter * MathF.PI / 2f);
         Vector3 Move(Vector3 v) => pivot + Vector3.Transform(v - pivot, turn);
+        if (Lying(p)) return Laid(p, Move);
         if (p.Kind == PieceKind.Box)
         {
             Vector3 a = Move(p.A), b = Move(p.B);

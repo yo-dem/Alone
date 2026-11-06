@@ -167,7 +167,7 @@ public sealed partial class Game
     // The torch in the hand burns as soon as it is out (not in the water) and lights what is about. Its fire is the walls' torches' (Flames: "molto
     // meglio quella che usi sulle vere torce"; a mesh of its own until then), but kept about its top as it moves (UpdateTorches, DrawSlash).
     private bool HeldTorch => _shown.Thing == Item.Torch && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null && !_player.Swimming;
-    private static readonly Vector3 TorchHandInEyes = new(0.5f, -0.45f, -1f);
+    private static readonly Vector3 TorchHandInEyes = new(0.62f, -0.45f, -1f); // (0.5 across until 6 November 2026: "trasla la torcia che ho in mano leggermente più a destra")
     // (Pushed out toward a torch to light it, ReachWithTorch: through the eyes forward toward the middle of the view, its top leaning ahead;
     // from behind the arm raised before the chest, Game.Update, and the torch leaning the way one looks.)
     // (Pushed out its foot stays under the screen's edge, or it would show that no hand holds it: "non si deve vedere la sua fine".)

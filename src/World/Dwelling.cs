@@ -1136,9 +1136,11 @@ public sealed class Dwelling : Building
             }
         // The back, black with soot; the ash; three logs, two side by side and one across them.
         h.Add(Box(new(-FireMouth - 0.02f, f + 0.07f, -0.05f), new(FireMouth + 0.02f, mouthTop, 0f), Rock(3, 720, 0.25f), solid: false));
-        h.Add(Box(new(-FireMouth + 0.04f, f + 0.07f, -FireDeep + 0.08f), new(FireMouth - 0.04f, f + 0.095f, -0.06f), Rock(4, 721, 0.35f), solid: false));
+        // (The ash a little over the highest slab's top: level with it, the two flickered, 6 November 2026.)
+        float ash = f + 0.07f + 0.025f + 0.015f;
+        h.Add(Box(new(-FireMouth + 0.04f, f + 0.07f, -FireDeep + 0.08f), new(FireMouth - 0.04f, ash, -0.06f), Rock(4, 721, 0.35f), solid: false));
         foreach (var (lx, ly, lz, r, len) in (ReadOnlySpan<(float, float, float, float, float)>)[(-0.13f, 0f, -0.5f, 0.065f, 0.4f), (0.12f, 0f, -0.48f, 0.07f, 0.38f), (0f, 0.11f, -0.46f, 0.055f, 0.36f)])
-            h.Add(new Piece(PieceKind.Drum, new(lx, f + 0.095f + ly + r, lz), new(len, 0f, 0f), r, r * 0.93f, 2, Timber with { Tint = 0.45f + 0.2f * Hash(seed, (int)(lx * 100f), 722) }, Grain with { Tint = 0.7f }, false));
+            h.Add(new Piece(PieceKind.Drum, new(lx, ash + ly, lz), new(len, 0f, 0f), r, r * 0.93f, 2, Timber with { Tint = 0.45f + 0.2f * Hash(seed, (int)(lx * 100f), 722) }, Grain with { Tint = 0.7f }, false));
         // The mantel: a beam across, a hand out past the jambs, its ends cut each its own way.
         h.Add(Lean(new(0.02f * (Hash(seed, 1, 730) - 0.5f), mantel + MantelHigh / 2f, -FireDeep / 2f - 0.05f), new(FireHalf + 0.1f, MantelHigh / 2f, FireDeep / 2f + 0.05f), 0.006f * (Hash(seed, 2, 730) - 0.5f), Timber with { Tint = 0.65f }, solid: true));
         // The breast, course by course up to the ceiling, narrowing and stepping back a little (a hand in all: more, each course's ledge read as a pale line).
