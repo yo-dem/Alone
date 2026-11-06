@@ -104,6 +104,10 @@ public sealed partial class Game
     private float _wakeHour;
     private Vector3? _bed;
     private bool Sleeping => _sleptAt >= 0d;
+    // (And while the screen comes back after sleeping, WakeSeconds, nothing answers either: 6 November 2026, "per il tempo dell'animazione
+    // (fade out e fade in) rendi impossibili i movimenti".)
+    private double _wokeFromBed = double.NegativeInfinity;
+    private bool InBed => Sleeping || _time - _wokeFromBed < WakeSeconds;
     /// <summary>How dark the screen is from falling asleep: 0 awake, 1 asleep.</summary>
     private float DozeBlack => Sleeping ? Math.Clamp((float)(_time - _sleptAt) / DozeSeconds, 0f, 1f) : 0f;
 
@@ -122,7 +126,7 @@ public sealed partial class Game
         if (!Sleeping || _time - _sleptAt < DozeSeconds + DozeHold) return;
         _dayCycle.TimeOfDay = _wakeHour / 24f;
         _sleptAt = -1d;
-        _wokeAt = _time;
+        _wokeAt = _wokeFromBed = _time;
     }
 
     private void OnUpdate(double deltaTime)
@@ -140,7 +144,7 @@ public sealed partial class Game
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !Sleeping; // nothing answers the player during the opening, in the menu, dying or asleep
+        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !InBed; // nothing answers the player during the opening, in the menu, dying or asleep (and waking)
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;

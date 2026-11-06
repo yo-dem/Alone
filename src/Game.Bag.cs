@@ -61,7 +61,10 @@ public sealed partial class Game
         if (TestStore && !_testBagSet && IntroOver && _scene.Buildings.FirstOrDefault(b => b.Stores.Count > 0) is { } keeper)
         {
             _testBagSet = true;
-            OpenStore(keeper, keeper.Stores[0]);
+            var wardrobe = keeper.Stores[0];
+            Console.WriteLine($"Armadio a {wardrobe.Middle.X:0.0} {wardrobe.Middle.Y:0.0} {wardrobe.Middle.Z:0.0}");
+            if (TestStoreLid) keeper.OpenStore(wardrobe, true); // (ALONE_STORE_LID=1: only its doors open, to see in)
+            else OpenStore(keeper, wardrobe);
             return;
         }
         if (!TestBag || _testBagSet || !IntroOver) return;
@@ -128,7 +131,7 @@ public sealed partial class Game
     {
         if (_storeOpening is not { } o) return;
         var gap = new Vector2(_player.Position.X - o.Store.Middle.X, _player.Position.Z - o.Store.Middle.Z);
-        if (_bagOpen || _vitals.Dead || Dying || Sleeping || gap.Length() > StoreLeave && !TestStore) // (the test views open one from afar)
+        if (_bagOpen || _vitals.Dead || Dying || InBed || gap.Length() > StoreLeave && !TestStore) // (the test views open one from afar)
         {
             o.Building.OpenStore(o.Store, false);
             _storeOpening = null;

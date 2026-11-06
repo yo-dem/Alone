@@ -945,12 +945,13 @@ public sealed class Dwelling : Building
     private void Stair(List<Piece> into)
     {
         float x0 = -Half - StairWide, x1 = -Half + 0.02f;
+        // (The treads as dark as the corner stones, as the tower's: 6 November 2026.)
         for (int i = 0; i < StairSteps; i++)
         {
             float z = StairFootZ + i * StairTread;
-            into.Add(Box(new(x0, Low, z), new(x1, (i + 1) * StairRise, z + StairTread), RubbleFace, Rock(StairSteps - i, 480, 0.85f)));
+            into.Add(Box(new(x0, Low, z), new(x1, (i + 1) * StairRise, z + StairTread), RubbleFace, Rock(StairSteps - i, 480, QuoinShade)));
         }
-        into.Add(Box(new(x0, Low, LandingFrom), new(-Half + Up + 0.05f, FloorTop, LandingTo), RubbleFace, Rock(2, 481, 0.85f)));
+        into.Add(Box(new(x0, Low, LandingFrom), new(-Half + Up + 0.05f, FloorTop, LandingTo), RubbleFace, Rock(2, 481, QuoinShade)));
     }
 
     // Its handrail along the open side and across the landing's end, as the tower's, with the unseen guard behind it.

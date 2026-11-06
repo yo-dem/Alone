@@ -1115,20 +1115,22 @@ public sealed partial class Tower : Building
                 float x0 = Dir * t0, x1 = Dir * t1, inner = !corner && top > FloorTop + 0.05f ? Up + 0.05f : 0f;
                 return Box(new(MathF.Min(x0, x1), bottom, -s.Wide), new(MathF.Max(x0, x1), top, inner), rubble, stone);
             }
+            // (The treads of the corner stones' dark rock, 6 November 2026: "Colora la sommità degli scalini di un colore più scuro. come fatto con
+            // le pietre scure verticali in rilievo delle abitazioni"; 0.85 until then.)
             if (s.Steps > 0)
                 for (int i = 0; i < s.Steps; i++, seed++)
                 {
                     float a = s.T0 + i * s.Tread, top = s.Y0 + (i + 1) * s.Rise;
-                    part.Add(Block(a, a + s.Tread, s.Solid ? Low : top - StepDeep, top, Rock(s.Solid ? s.Steps - 1 - i : seed, 480, 0.85f)));
+                    part.Add(Block(a, a + s.Tread, s.Solid ? Low : top - StepDeep, top, Rock(s.Solid ? s.Steps - 1 - i : seed, 480, QuoinShade)));
                     if (!s.Solid && i % 3 == 1) Corbel(part, a + s.Tread / 2f, top - StepDeep, s.Wide, seed);
                 }
             else if (s.Solid || s.Corner && !HighCorner(s))
-                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, 0.85f), s.Corner)); // (the first landing, a low corner's pier: built up from the ground)
+                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, QuoinShade), s.Corner)); // (the first landing, a low corner's pier: built up from the ground)
             else if (s.Corner)
             {
                 // A corner above the first floor: a slab on a bracket of stones stepping out of the tower's corner (piers of
                 // 2 m up to 10 m high looked like a second tower, 29 October 2026).
-                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, 0.85f), true));
+                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, QuoinShade), true));
                 foreach (var (reach, drop, k) in (ReadOnlySpan<(float, float, int)>)[(1.25f, 0.45f, 0), (0.8f, 0.9f, 1), (0.4f, 1.3f, 2)])
                 {
                     float x0 = Dir * Half, x1 = Dir * (Half + reach);
@@ -1137,7 +1139,7 @@ public sealed partial class Tower : Building
             }
             else
             {
-                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, 0.85f)));
+                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, QuoinShade)));
                 for (float c = s.T0 + 0.3f; c < s.T1 - 0.15f; c += 1.0f) Corbel(part, c, s.Y0 - StepDeep, s.Wide, seed++);
             }
             into.AddRange(part.Select(p => Face(p, s.Face)));
@@ -1326,7 +1328,7 @@ public sealed partial class Tower : Building
             else Put("trunk_medium_A", upIn - 0.45f, f, bz0 - 0.42f, -MathF.PI / 2f, 0.73f * Unit);
         }
         // The wardrobe on the left wall away from the door; its two doors open (WardrobeDoors).
-        Cabinet(into, -upIn, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
+        Wardrobe(into, -upIn, WardrobeFront, WardrobeFrom, WardrobeTo, f, 1.95f, 670);
         into.Add(Box(new(-upIn, f + 1.95f, WardrobeFrom - 0.06f), new(WardrobeFront + 0.06f, f + 2.03f, WardrobeTo + 0.06f), Timber with { Tint = 0.6f }, solid: false));
         // The rug, its own size, between the wardrobe and the bed.
         var wool = Wool with { Tint = 0.65f + 0.5f * R(1) };
@@ -1509,11 +1511,52 @@ public sealed partial class Tower : Building
     }
 
     // A box of boards (a chest, a night table, a wardrobe) from x0 to x1, z0 to z1, `high` tall, its lid a little wider.
-    private static void Cabinet(List<Piece> into, float x0, float x1, float z0, float z1, float floor, float high, int seed)
+    // The wardrobe's body, its back on the wall at x0, its front at x1, from z0 to z1 (6 November 2026: "quando apro l'armadio l'interno è troppo
+    // semplice, privo di scaffalature. Realizza qualcosa di più articolato"; a solid box behind its doors until then): sides, back, bottom and
+    // top of boards round a dark inside, a board down the middle; on the left three shelves with folded linen and a jug, on the right a shelf
+    // above a pole with two cloaks hanging (plain dark linen: of the rugs' wool they wore the rug's pattern) and a drawer at the foot. What one walks against is the whole of it (a guard), not its inside.
+    private void Wardrobe(List<Piece> into, float x0, float x1, float z0, float z1, float floor, float high, int seed)
     {
-        into.Add(Box(new(x0, floor, z0), new(x1, floor + high - 0.04f, z1), Grain with { Tint = 0.62f + 0.2f * Hash(seed, 1, 621) }, Timber with { Tint = 0.6f }));
-        into.Add(Box(new(x0 - 0.02f, floor + high - 0.04f, z0 - 0.02f), new(x1 + 0.02f, floor + high + 0.005f * Hash(seed, 2, 622), z1 + 0.02f),
-            Grain with { Tint = 0.7f }, Grain with { Tint = 0.72f + 0.2f * Hash(seed, 3, 623) }));
+        float top = floor + high - 0.04f, bottom = floor + 0.12f, roof = floor + 1.85f, mid = (z0 + z1) / 2f, back = x0 + 0.03f, inner = x1 - 0.03f;
+        var body = Grain with { Tint = 0.62f + 0.2f * Hash(seed, 1, 621) };
+        var board = Grain with { Tint = 0.55f + 0.15f * Hash(seed, 4, 624) };
+        Piece Board(Vector3 a, Vector3 b, Surface s) => Box(Vector3.Min(a, b), Vector3.Max(a, b), s, solid: false);
+        into.Add(Board(new(x0, floor, z0), new(back, top, z1), body with { Tint = 0.34f })); // (the back, dark: the inside's shade)
+        into.Add(Board(new(x0, floor, z0), new(x1, top, z0 + 0.05f), body));
+        into.Add(Board(new(x0, floor, z1 - 0.05f), new(x1, top, z1), body));
+        into.Add(Box(new(x0, floor, z0), new(x1, bottom, z1), body, Timber with { Tint = 0.45f }, solid: false));
+        into.Add(Box(new(x0, roof, z0), new(x1, top, z1), body, Timber with { Tint = 0.6f }, solid: false));
+        into.Add(Board(new(back, bottom, mid - 0.015f), new(inner, roof, mid + 0.015f), board));
+        // The left: three shelves, linen folded in piles of its own height and shade on two, a pewter jug on the top one.
+        float l0 = z0 + 0.05f, l1 = mid - 0.015f;
+        int k = 0;
+        foreach (float y in (ReadOnlySpan<float>)[0.55f, 0.98f, 1.4f])
+        {
+            into.Add(Board(new(back, floor + y - 0.025f, l0), new(inner - 0.02f, floor + y, l1), board with { Tint = board.Tint * (0.95f + 0.1f * Hash(seed, k, 625)) }));
+            if (y < 1.2f)
+                for (float z = l0 + 0.04f; z < l1 - 0.2f; z += 0.24f, k++)
+                {
+                    float pile = 0.12f + 0.14f * Hash(seed, k, 626);
+                    into.Add(Board(new(back + 0.06f, floor + y, z), new(inner - 0.08f - 0.06f * Hash(seed, k, 627), floor + y + pile, z + 0.2f), Linen with { Tint = 0.7f + 0.35f * Hash(seed, k, 628) }));
+                }
+            k++;
+        }
+        float jug = (l0 + l1) / 2f;
+        into.Add(new Piece(PieceKind.Drum, new((back + inner) / 2f, floor + 1.4f, jug), new(0.16f, 0f, 0f), 0.06f, 0.045f, 1, Pewter, Pewter, false));
+        // The right: a shelf up high, the pole under it, two cloaks hanging from it, a drawer at the foot.
+        float r0 = mid + 0.015f, r1 = z1 - 0.05f, pole = floor + 1.5f, across = (back + inner) / 2f;
+        into.Add(Board(new(back, floor + 1.62f - 0.025f, r0), new(inner - 0.02f, floor + 1.62f, r1), board));
+        into.Add(new Piece(PieceKind.Drum, new(across, pole - 0.015f, r0), new(r1 - r0, 0f, 0f), 0.015f, 0.015f, 2, Iron, Iron, false));
+        for (int c = 0; c < 2; c++)
+        {
+            float z = r0 + 0.08f + c * 0.26f + 0.04f * Hash(seed, c, 629), wide = 0.22f, drop = 0.75f + 0.25f * Hash(seed, c, 630);
+            into.Add(Board(new(across - 0.04f - 0.03f * Hash(seed, c, 631), pole - drop, z), new(across + 0.04f + 0.03f * Hash(seed, c, 632), pole + 0.02f, z + wide), Linen with { Tint = 0.3f + 0.25f * Hash(seed, c, 633) }));
+        }
+        into.Add(Board(new(back, bottom, r0), new(inner, bottom + 0.3f, r1), board with { Tint = board.Tint * 1.15f }));
+        into.Add(Board(new(inner, bottom + 0.12f, (r0 + r1) / 2f - 0.05f), new(inner + 0.025f, bottom + 0.17f, (r0 + r1) / 2f + 0.05f), Iron));
+        // The cornice over it all, and what one walks against.
+        into.Add(Box(new(x0 - 0.02f, top, z0 - 0.02f), new(x1 + 0.02f, floor + high + 0.005f * Hash(seed, 2, 622), z1 + 0.02f), Grain with { Tint = 0.7f }, Grain with { Tint = 0.72f + 0.2f * Hash(seed, 3, 623) }, solid: false));
+        AddGuard(Box(new(x0, floor, z0), new(x1, floor + high, z1), Grain));
     }
 
     // A picture on a wall: the canvas in a frame of four battens, its middle `at` on the inner face of the wall, half `w`

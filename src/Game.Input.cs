@@ -14,7 +14,7 @@ public sealed partial class Game
     /// <summary>The action key (E): the lamp looked at near by is lit or put out, else the store (a wardrobe) looked at opens with the bag beside it, else the bed looked at is slept in, else the door or gate looked at near by opens or shuts.</summary>
     private void Act()
     {
-        if (_vitals.Dead || Dying || Sleeping || !_mouseCaptured) return;
+        if (_vitals.Dead || Dying || InBed || !_mouseCaptured) return;
         var hands = HandsNow(playing: true);
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
@@ -117,7 +117,7 @@ public sealed partial class Game
         if (_bagOpen) { _cursor = ToPixels(position); return; }
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
-        if (_lastMouse is { } last && IntroOver && !_menu.Open)
+        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed) // (nor while lying down and getting up)
         {
             // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
             var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);
