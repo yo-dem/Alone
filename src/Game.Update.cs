@@ -97,8 +97,9 @@ public sealed partial class Game
 
     // Sleeping (4 November 2026: "quando mi sveglio è l'alba. Se dormo di giorno quando mi sveglio è il tramonto. Da quel momento alla morte
     // nasco lì"): the screen fades to black over DozeSeconds, stays black DozeHold, the clock leaps to the dawn (or, slept by day, to the
-    // sunset) and the screen comes back as from dying (WakeSeconds). Where one stood by the bed is where one wakes after dying.
-    private const float DozeSeconds = 1.2f, DozeHold = 0.6f;
+    // sunset) and the screen comes back as from dying (WakeSeconds). Where one stood by the bed is where one wakes after dying. Slept by day,
+    // one wakes at DayWakeHour (6 November 2026: "Quando invece è giorno ci si sveglia alle 20 di sera"; the sunset, 19, until then).
+    private const float DozeSeconds = 1.2f, DozeHold = 0.6f, DayWakeHour = 20f;
     private double _sleptAt = -1d; // (when the player lay down; negative while awake)
     private float _wakeHour;
     private Vector3? _bed;
@@ -109,7 +110,7 @@ public sealed partial class Game
     private void Sleep()
     {
         _sleptAt = _time;
-        _wakeHour = _dayCycle.Dark ? DayCycle.SunriseHour : DayCycle.SunsetHour;
+        _wakeHour = _dayCycle.Dark ? DayCycle.SunriseHour : DayWakeHour;
         _bed = _player.Position;
         _player.Velocity = _player.Velocity with { X = 0f, Z = 0f };
         _dirty = true;
