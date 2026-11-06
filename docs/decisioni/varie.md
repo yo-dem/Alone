@@ -38,3 +38,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 [06/11] **"quando si interagisce col letto ed è notte ci si sveglia all'alba come adesso. Quando invece è giorno ci si sveglia alle 20 di sera"**. Fatto: dormendo di giorno ci si sveglia alle 20 (prima al tramonto, le 19); di notte all'alba, le 5, come prima. Non provato col tasto. Da giudicare.
 
 [06/11] **"Quando interagisco con il letto per il tempo dell'animazione (fade out e fade in) rendi impossibili i movimenti"**. Fatto: dal momento in cui ci si sdraia fino a quando lo schermo è tornato chiaro, niente movimento, niente visuale col mouse, niente tasto E. Non provato coi tasti. Da giudicare.
+
+
+[06/11] **"Crea un file con tutte le caratteristiche del gioco elencate brevemente e numerate, tipo: 10 Mondo procedurale a colline, 20 Alberi che possono essere abbattuti..."**. Fatto: `docs/CARATTERISTICHE.md`, 65 voci numerate di dieci in dieci (per inserirne altre in mezzo), divise per area; solo ciò che è già nel gioco, non i piani di `DESIGN.md`. Da giudicare.
