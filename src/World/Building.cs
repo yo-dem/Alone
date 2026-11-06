@@ -843,7 +843,8 @@ public abstract class Building
     // (Later the same day, "la simmetria degli angoli è totale e stona con... una rovina": each stone
     // its own length, standing out its own amount, a little askew; some gone, more of them higher up.)
     // (31 October 2026: "le pietre in rilievo che stanno lì ai bordi della torre... leggermente più scure".)
-    protected const float QuoinShade = 0.5f; // (0.78 at first, in linear light: "rimaste simili a prima"; the steps' tops too since 6 November 2026)
+    protected const float QuoinShade = 0.5f; // (0.78 at first, in linear light: "rimaste simili a prima")
+    protected const float StepShade = 0.3f; // the steps' tops (QuoinShade from 6 November 2026, then darker the same evening: "la parte sommitale dei gradini deve essere più scura")
     protected static void Quoins(List<Piece> into, float half, float front, float from, float to, int seed)
     {
         float y = from;

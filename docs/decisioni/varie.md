@@ -41,3 +41,10 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [06/11] **"Crea un file con tutte le caratteristiche del gioco elencate brevemente e numerate, tipo: 10 Mondo procedurale a colline, 20 Alberi che possono essere abbattuti..."**. Fatto: `docs/CARATTERISTICHE.md`, 65 voci numerate di dieci in dieci (per inserirne altre in mezzo), divise per area; solo ciò che è già nel gioco, non i piani di `DESIGN.md`. Da giudicare.
+
+
+[06/11] **"eliminiamo i file superati. Teniamo e manteniamo il file caratteristiche"**. Fatto: tolto README.md (superato da `docs/CARATTERISTICHE.md`); in CLAUDE.md e MEMORIA.md la regola di tenere aggiornato il file delle caratteristiche a ogni cambiamento.
+
+[06/11] **"fai durare giorno e notte in totale 15 minuti"**. Fatto: `DayCycle.HalfLength` da 900 a 450 s (7,5 minuti di luce e 7,5 di notte); alba e tramonto restano alle 5 e alle 19. Da giudicare.
+
+[06/11] **"alterna più facilmente periodi di pioggia e periodi di neve, falli succedere almeno una volta ogni 2 giorni"**. Fatto: dopo una pausa serena di 2–4,5 minuti viene un periodo di pioggia (80–150 s) o di neve (100–180 s), a turno; così ciascuno torna al più tardi dopo 850 s (due giorni sono 900 s). Scelte mie: la neve dei periodi imbianca il mondo come quella col tasto 7, e il tasto la ferma; nel deserto cade solo il 15% dei periodi, e nelle terre innevate la pioggia non parte (restano le loro nevicate). Più freddo vuol dire anche più danno da gelo. Non visto in gioco. Da giudicare.

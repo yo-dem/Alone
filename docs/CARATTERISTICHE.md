@@ -29,10 +29,10 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 
 ## Cielo e tempo
 
-170 Giornata di 30 minuti: 15 di luce e 15 di notte, alba alle 5 e tramonto alle 19
+170 Giornata di 15 minuti: 7 e mezzo di luce e 7 e mezzo di notte, alba alle 5 e tramonto alle 19
 180 Notte con galassia a spirale, pianeta a falce, aurore e stelle cadenti
 190 Nuvole che passano e ombre in tempo reale
-200 Pioggia, temporali con fulmini, neve e bufere (rara la pioggia, mai nella neve, rarissima nel deserto)
+200 Pioggia e neve a turno, da sole, ciascuna almeno una volta ogni due giorni (mai pioggia nelle terre innevate, di rado nel deserto); temporali con fulmini e bufere
 210 Impronte nella neve: stivali, zoccoli e zampe
 220 Neve e pioggia non entrano nelle case, salvo dalla porta aperta
 
@@ -81,7 +81,7 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 
 490 La Torre di partenza: torre diroccata in pietra grigia, con scala fino in cima, piani alti e recinto con cancelletto
 500 Torri nel mondo di cinque tipi, tutte diverse, una ogni 800 m circa lungo i sentieri, sempre con letto e lampada
-510 Case nello stile della torre, a uno o due piani, con scala esterna, tetto a due spioventi, veranda
+510 Case nello stile della torre, a uno o due piani, con scala esterna dai gradini scuri, tetto a due spioventi, veranda
 520 Dettagli delle case: comignolo, persiane, tettoia, catasta di legna, botti, casse
 530 Borgo di partenza sotto la torre, con vie e vicoli e una cinta di muri, tutte le fiaccole accese
 540 Una o due case accanto a ogni torre del mondo

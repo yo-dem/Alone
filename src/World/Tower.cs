@@ -1121,16 +1121,16 @@ public sealed partial class Tower : Building
                 for (int i = 0; i < s.Steps; i++, seed++)
                 {
                     float a = s.T0 + i * s.Tread, top = s.Y0 + (i + 1) * s.Rise;
-                    part.Add(Block(a, a + s.Tread, s.Solid ? Low : top - StepDeep, top, Rock(s.Solid ? s.Steps - 1 - i : seed, 480, QuoinShade)));
+                    part.Add(Block(a, a + s.Tread, s.Solid ? Low : top - StepDeep, top, Rock(s.Solid ? s.Steps - 1 - i : seed, 480, StepShade)));
                     if (!s.Solid && i % 3 == 1) Corbel(part, a + s.Tread / 2f, top - StepDeep, s.Wide, seed);
                 }
             else if (s.Solid || s.Corner && !HighCorner(s))
-                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, QuoinShade), s.Corner)); // (the first landing, a low corner's pier: built up from the ground)
+                part.Add(Block(s.T0, s.T1, Low, s.Y0, Rock(seed++, 481, StepShade), s.Corner)); // (the first landing, a low corner's pier: built up from the ground)
             else if (s.Corner)
             {
                 // A corner above the first floor: a slab on a bracket of stones stepping out of the tower's corner (piers of
                 // 2 m up to 10 m high looked like a second tower, 29 October 2026).
-                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, QuoinShade), true));
+                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, StepShade), true));
                 foreach (var (reach, drop, k) in (ReadOnlySpan<(float, float, int)>)[(1.25f, 0.45f, 0), (0.8f, 0.9f, 1), (0.4f, 1.3f, 2)])
                 {
                     float x0 = Dir * Half, x1 = Dir * (Half + reach);
@@ -1139,7 +1139,7 @@ public sealed partial class Tower : Building
             }
             else
             {
-                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, QuoinShade)));
+                part.Add(Block(s.T0, s.T1, s.Y0 - StepDeep, s.Y0, Rock(seed++, 482, StepShade)));
                 for (float c = s.T0 + 0.3f; c < s.T1 - 0.15f; c += 1.0f) Corbel(part, c, s.Y0 - StepDeep, s.Wide, seed++);
             }
             into.AddRange(part.Select(p => Face(p, s.Face)));

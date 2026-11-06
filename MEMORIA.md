@@ -18,7 +18,7 @@ Qui si aggiunge una riga solo se è una regola permanente.
 
 ## Come lavorare con l'utente
 
-- **Rispondere sempre in italiano.** Anche stringhe di gioco e README; codice, commenti e CLAUDE.md in inglese.
+- **Rispondere sempre in italiano.** Anche stringhe di gioco e `docs/CARATTERISTICHE.md` (sempre aggiornato); codice, commenti e CLAUDE.md in inglese.
 - **Commit alla fine di ogni lavoro, senza chiedere. Mai push** (salvo richiesta esplicita per quella
   volta). Messaggi in italiano, nello stile della storia, con la riga `Co-Authored-By`.
 - Altri pushano sullo stesso ramo: prima di iniziare `git fetch` e, se il remoto è avanti,

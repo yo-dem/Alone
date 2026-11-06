@@ -10,8 +10,8 @@ namespace Alone.World;
 /// In the snowy lands it snows by itself most of the time (<see cref="Update"/>): spells of snow with
 /// calmer breaks, which stop when the player walks out of them. That snow lays no cover of its own:
 /// the snowy lands are always white (the shaders' snowCover), and the rest of the world stays as it is.
-/// Now and then, rarely, a shower passes by itself anywhere but the snowy lands (seldom over the
-/// desert): see <see cref="Update"/>.
+/// Elsewhere spells of rain and of snow come by themselves by turns, each at least once in two days
+/// (seldom over the desert, never rain in the snowy lands): see <see cref="Update"/>.
 /// </summary>
 public sealed class Weather
 {
@@ -39,11 +39,16 @@ public sealed class Weather
     // In the snowy lands: snow falls for SnowSpell seconds of every SnowCycle.
     private const float SnowCycle = 330f, SnowSpell = 250f;
 
-    // Showers: one may come every ShowerGapMin..ShowerGapMax seconds of play, lasting
-    // ShowerMin..ShowerMax; over the desert most pass it by (DesertShowers of them fall there).
-    private const float ShowerGapMin = 900f, ShowerGapMax = 2100f, ShowerMin = 100f, ShowerMax = 220f, DesertShowers = 0.15f;
-    private float _nextShower = float.NaN, _showerEnd;
-    private bool _localRain; // raining by itself, a passing shower
+    // Spells (6 November 2026, "alterna più facilmente periodi di pioggia e periodi di neve, falli succedere almeno una volta
+    // ogni 2 giorni"; until then only a rare shower, every 900..2100 s): after a clear gap of SpellGapMin..SpellGapMax seconds
+    // of play, a spell of rain (RainMin..RainMax) or of snow (SnowMin..SnowMax), by turns. At the longest a turn of both takes
+    // 2 × 260 + 150 + 180 = 850 s, under two days (2 × DayCycle.DayLength, 900 s). Over the desert most pass it by
+    // (DesertShowers of them fall there). The snow of a spell lays its cover like the snow called by hand.
+    private const float SpellGapMin = 120f, SpellGapMax = 260f, RainMin = 80f, RainMax = 150f, SnowMin = 100f, SnowMax = 180f, DesertShowers = 0.15f;
+    private float _nextSpell = float.NaN, _spellEnd;
+    private bool _nextIsSnow;
+    private bool _localRain; // raining by itself, a passing spell
+    private bool _passingSnow; // snowing by itself out of the snowy lands, a passing spell
     private float _clock, _strikeStart = -100f, _nextStrike;
 
     /// <summary>0 = clear, 1 = full rain.</summary>
@@ -58,14 +63,15 @@ public sealed class Weather
     public void Toggle()
     {
         Raining = !(Raining || _localRain); // stopping a passing shower by hand, too
-        _localRain = false;
+        _localRain = _passingSnow = false;
         Storming = false;
         if (Raining) Snowing = Blizzarding = false;
     }
 
     public void ToggleSnow()
     {
-        Snowing = !Snowing;
+        Snowing = !(Snowing || _passingSnow); // stopping a passing spell by hand, too
+        _passingSnow = false;
         Blizzarding = false;
         if (Snowing) Raining = Storming = _localRain = false;
     }
@@ -83,6 +89,7 @@ public sealed class Weather
     {
         Snowing = Blizzarding = true;
         Raining = Storming = _localRain = false;
+        _passingSnow = false;
     }
 
     /// <summary>Debug: snowing at full strength (a blizzard if asked) with the snow already lying everywhere.</summary>
@@ -90,6 +97,7 @@ public sealed class Weather
     {
         Snowing = true;
         Raining = Storming = _localRain = false;
+        _passingSnow = false;
         Blizzarding = blizzard;
         Snow = 1f;
         Blizzard = blizzard ? 1f : 0f;
@@ -108,27 +116,35 @@ public sealed class Weather
     public void Update(float dt, float snowyLands, float desert)
     {
         _clock += dt;
-        if (float.IsNaN(_nextShower)) _nextShower = _clock + float.Lerp(ShowerGapMin, ShowerGapMax, _random.NextSingle());
-        if (!_localRain && _clock >= _nextShower)
+        if (float.IsNaN(_nextSpell))
         {
-            _nextShower = _clock + float.Lerp(ShowerGapMin, ShowerGapMax, _random.NextSingle());
-            if (snowyLands < 0.3f && !Snowing && _random.NextSingle() < float.Lerp(1f, DesertShowers, desert))
-            {
-                _localRain = true;
-                _showerEnd = _clock + float.Lerp(ShowerMin, ShowerMax, _random.NextSingle());
-            }
+            _nextSpell = _clock + float.Lerp(SpellGapMin, SpellGapMax, _random.NextSingle());
+            _nextIsSnow = _random.NextSingle() < 0.5f;
         }
-        if (_localRain && (_clock >= _showerEnd || snowyLands > 0.55f)) _localRain = false;
+        if (!_localRain && !_passingSnow && _clock >= _nextSpell)
+        {
+            bool snow = _nextIsSnow;
+            _nextIsSnow = !snow;
+            _spellEnd = _clock + (snow ? float.Lerp(SnowMin, SnowMax, _random.NextSingle()) : float.Lerp(RainMin, RainMax, _random.NextSingle()));
+            if (!Raining && !Snowing && _random.NextSingle() < float.Lerp(1f, DesertShowers, desert))
+            {
+                if (snow) _passingSnow = true;
+                else if (snowyLands < 0.3f) _localRain = true;
+            }
+            _nextSpell = _spellEnd + float.Lerp(SpellGapMin, SpellGapMax, _random.NextSingle());
+        }
+        if (_localRain && (_clock >= _spellEnd || snowyLands > 0.55f)) _localRain = false;
+        if (_passingSnow && (_clock >= _spellEnd || Raining)) _passingSnow = false;
         bool raining = Raining || _localRain;
 
         bool spell = _clock % SnowCycle < SnowSpell;
         _localSnow = spell && !raining && (_localSnow ? snowyLands > 0.45f : snowyLands > 0.55f);
         Rain = Ease(Rain, raining, dt);
-        Snow = Ease(Snow, Snowing || _localSnow, dt);
+        Snow = Ease(Snow, Snowing || _localSnow || _passingSnow, dt);
         Storm = Ease(Storm, Storming && Raining, dt);
         Blizzard = Ease(Blizzard, Blizzarding && Snowing, dt);
-        // Only the snow called by hand lays its cover over the whole world.
-        float change = Snowing && Snow > 0.3f ? Snow * (1f + Blizzard) / 75f : -(Rain > 0.3f ? 1f / 40f : 1f / 180f);
+        // Only the snow called by hand, or of a passing spell, lays its cover over the whole world.
+        float change = (Snowing || _passingSnow) && Snow > 0.3f ? Snow * (1f + Blizzard) / 75f : -(Rain > 0.3f ? 1f / 40f : 1f / 180f);
         SnowCover = Math.Clamp(SnowCover + change * dt, 0f, 1f);
 
         // Lightning: a strike every 3 to 12 s in a storm, each a bright flash with a second,

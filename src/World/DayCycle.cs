@@ -28,7 +28,7 @@ public readonly record struct Atmosphere(
 public sealed class DayCycle
 {
     /// <summary>Real seconds from sunrise to sunset, and as many from sunset to sunrise.</summary>
-    public const float HalfLength = 900f;
+    public const float HalfLength = 450f; // (900 until 6 November 2026: "fai durare giorno e notte in totale 15 minuti")
     public const float DayLength = 2f * HalfLength; // seconds for a full cycle
 
     public const float SunriseHour = 5f, SunsetHour = 19f;
