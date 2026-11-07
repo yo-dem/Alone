@@ -59,8 +59,8 @@ public sealed partial class Game
 
     /// <summary>The interface: the health and temperature bars, messages and the menu.</summary>
     private const double SufferBeat = 1.4;
-    private const int BarWidth = 54, BarRight = 10; // (the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 34 wide until the evening of 7 November 2026, "rendiamo entrambe le barre più lunghe", 24 from the right with the icons right of them, 8 for a few hours with no apple, 70 for the temperature's beside the apple before)
-    private const float HealthBarY = 12f, HeatBarY = 36f, CornerIconGap = 14f, CornerIconSize = 12f; // (the bars' tops (28 for the temperature's until "distanziamo di più verticalmente le due barre"), and the apple and the thermometer left of them ("distanziamole anche dalle loro icone che preferisco a sinistra"): their middle that far from the bars' left end, their size)
+    private const int BarWidth = 70, BarRight = 10, BarHeight = 5; // (70 by 5 since the night of 7 November 2026, "rendi più grandi termometro e mela ingrandendo anche le barre corrispondenti", 54 by 3 before; the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 34 wide until the evening of 7 November 2026, "rendiamo entrambe le barre più lunghe", 24 from the right with the icons right of them, 8 for a few hours with no apple, 70 for the temperature's beside the apple before)
+    private const float HealthBarY = 14f, HeatBarY = 44f, CornerIconGap = 19f, CornerIconSize = 18f; // (12, 36, 14 and 12 until the bigger icons and bars; the bars' tops (28 for the temperature's until "distanziamo di più verticalmente le due barre"), and the apple and the thermometer left of them ("distanziamole anche dalle loro icone che preferisco a sinistra"): their middle that far from the bars' left end, their size)
 
     // The apple by the health's bar, slowly turning, and the thermometer by the temperature's (left of them since that evening; at first right) (7 November 2026: "mettessi a destra della barra della
     // salute la mela che gira, e accanto a quella della temperatura un piccolo termometro fatto con grafica simile"; the apple was gone for the morning).
@@ -77,8 +77,8 @@ public sealed partial class Game
         if (t is >= 0f and < 1f) (hop, swell) = (MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 5 * s, 1f + 0.18f * MathF.Sin(MathF.PI * t));
         float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
         float x = width - (BarRight + BarWidth + CornerIconGap) * s;
-        _icons.Draw(Resource.Fruit, 1, x, (HealthBarY + 1.5f) * s - hop, CornerIconSize * s * swell * throb, (float)_time * 1.2f);
-        _icons.DrawThermometer(x, (HeatBarY + 1.5f) * s, CornerIconSize * s, (float)_time * 0.8f);
+        _icons.Draw(Resource.Fruit, 1, x, (HealthBarY + BarHeight / 2f) * s - hop, CornerIconSize * s * swell * throb, (float)_time * 1.2f);
+        _icons.DrawThermometer(x, (HeatBarY + BarHeight / 2f) * s, CornerIconSize * s, (float)_time * 0.8f);
     }
 
     private void DrawHud(int width, int height)
@@ -176,7 +176,7 @@ public sealed partial class Game
         // inizialmente tutta piena poi se perdo salute va sul rosso. Deve sostituire l'attuale percentuale con la mela... una barra con sopra la
         // percentuale di salute, poi sotto la barra con la temperatura ambiente e del corpo"; until then a turning apple with the percentage beside it).
         // First the health: full and green, shorter and redder as it goes, its percentage over it (rounded up: any health left never reads 0%).
-        float cornerW = BarWidth * s, cornerH = 3 * s, barX = width - BarRight * s - cornerW;
+        float cornerW = BarWidth * s, cornerH = BarHeight * s, barX = width - BarRight * s - cornerW;
         float healthY = HealthBarY * s, heatY = HeatBarY * s;
         float left = Math.Clamp(_vitals.Health / Vitals.Max, 0f, 1f);
         var healthy = new Vector4(0.45f, 0.9f, 0.5f, 0.95f); var dying = new Vector4(1f, 0.2f, 0.2f, 0.95f);

@@ -254,11 +254,14 @@ public sealed partial class Game
     // (Its middle under the minimap's since 7 November 2026, "allineata al centro con gli slot dei tools": 10 font pixels from the left, 6 until then.)
     private float ColumnLeft(int s) => MinimapCorner * s + MinimapTexels * s / 2f - BarSlot(s) / 2f;
 
+    private const int ColumnBelowMap = 24;
     private float ColumnTop(int height, int s)
     {
         int belt = Belongings.BeltSize;
         float column = belt * BarSlot(s) + (belt - 2) * BarGap(s) + BarParting(s) + BarParting(s) + LanternBox(s);
-        return (height - column) / 2f;
+        // (Lower than the middle, ColumnBelowMap under the minimap, to keep the two apart: 7 November 2026, "metti gli slot dei tool più in basso per
+        // isolare meglio la minimappa"; in the middle until then. Never past the screen's foot, nor above the middle.)
+        return MathF.Max((height - column) / 2f, MathF.Min((MinimapCorner + MinimapTexels + ColumnBelowMap) * s, height - column - 6 * s));
     }
 
     private Vector2 LanternCorner(int width, int height, int s)

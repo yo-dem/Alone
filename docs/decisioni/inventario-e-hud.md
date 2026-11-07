@@ -148,3 +148,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [07/11] **"la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo"**. Fatto: la mappa grande è opaca al 72%, quindi sotto si intravede il gioco; il nero delle zone inesplorate è trasparente allo stesso modo. Non visto. Da giudicare.
+
+
+[07/11] **"metti gli slot dei tool più in basso per isolare meglio la minimappa. Rendi più grandi termometro e mela ingrandendo anche le barre corrispondenti"**. Fatto: la colonna degli oggetti parte 24 pixel del carattere sotto la minimappa (prima era centrata in altezza: circa 16 pixel più in basso a 1080p ×3 = ~50 px), senza mai uscire dal fondo dello schermo. Mela e termometro da 12 a 18; barre da 54×3 a 70×5, più distanziate (la temperatura a 44 invece di 36). Non visto. Da giudicare.
