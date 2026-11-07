@@ -73,9 +73,25 @@ public sealed partial class Game
     }
     private const float MarkWall = 1.2f;
 
+    // From behind (not through the eyes) the map is a sheet in the hand as the tools are, and nothing of it is on the screen (8 November 2026; the
+    // user's choice): held before the chest, the right arm bent as for an apple, the sheet across the body from the hand, tilted up toward the
+    // face by MapSheetTilt. Through the eyes the big map as before.
+    private bool MapInHand => _mapOpen && !ThroughEyes && _shown == default && !_player.Swimming && !_vitals.Dead;
+    private const float MapSheetTilt = 0.85f, MapSheetIn = 0.16f, MapSheetUp = 0.03f, MapSheetAhead = 0.05f;
+    private Matrix4x4 MapSheetPlaced(Vector3 feet)
+    {
+        var hand = _cat.Bone("handslot.r", feet, _catHeading).Translation;
+        var ahead = new Vector3(MathF.Cos(_catHeading), 0f, MathF.Sin(_catHeading));
+        var right = Vector3.Cross(ahead, Vector3.UnitY);
+        var depth = ahead * MathF.Cos(MapSheetTilt) + Vector3.UnitY * MathF.Sin(MapSheetTilt); // (toward the far edge)
+        var face = Vector3.Cross(-depth, right);
+        var middle = hand - right * MapSheetIn + Vector3.UnitY * MapSheetUp + ahead * MapSheetAhead;
+        return new Matrix4x4(right.X, right.Y, right.Z, 0f, face.X, face.Y, face.Z, 0f, -depth.X, -depth.Y, -depth.Z, 0f, middle.X, middle.Y, middle.Z, 1f);
+    }
+
     private static Vector2 Heading(float yaw) => new(MathF.Cos(yaw), MathF.Sin(yaw));
     // (Not over the black of dying or of sleep.)
-    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !_mapOpen;
+    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !(_mapOpen && ThroughEyes);
 
     /// <summary>The minimap, drawn between the HUD's batches (its frame and the north's letter in the next one: <see cref="DrawMinimapFrame"/>).</summary>
     private void DrawMinimap(int width, int height, int s)
@@ -110,7 +126,7 @@ public sealed partial class Game
         // quindi più il mondo reale"): its far edge FullMapFar of the near one, as tall on the screen as FullMapLean of its picture.
         // It sways with the steps and the turns as what is held in the hand does (the bow: Sway), the far edge more (8 November 2026: "come avviene per
         // l'arco, un movimento del personaggio faccia ondeggiare la mappa in prospettiva"): moved by the sway, its far edge aside and narrower or wider.
-        var sway = Sway with { X = -Sway.X } * (height * MapSwayReach);
+        var sway = Sway with { X = 0f } * (height * MapSwayReach); // (up and down only: "elimina il movimento laterale della mappa perché è troppo a ondeggiare", 8 November 2026)
         float tall = rows * pixel * FullMapLean;
         float x = (width - texels * pixel) / 2f + sway.X, y = height - FullMapFoot * s - tall - sway.Y;
         var at = new Vector2(_player.Position.X, _player.Position.Z);
