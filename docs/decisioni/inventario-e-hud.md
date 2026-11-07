@@ -130,3 +130,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [07/11] **"distanziamo di più verticalmente le due barre. distanziamole anche dalle loro icone che preferisco a sinistra. Rendiamo entrambe le barre più lunghe"**. Fatto: barre lunghe 54 pixel del carattere invece di 34; la barra della temperatura parte 24 pixel sotto quella della salute (prima 16); mela e termometro a sinistra delle barre, con circa 8 pixel di spazio. Non visto: il gioco non disegnava (0 FPS). Da giudicare.
+
+
+[07/11] **"il termometro non mi soddisfa. Prova a farlo più inclinato, forse è troppo dritto"**. Fatto: inclinato di circa 35 gradi sullo schermo; gira attorno al proprio asse, quindi resta inclinato sempre allo stesso modo. Non visto: il gioco non disegnava (0 FPS). Da giudicare.

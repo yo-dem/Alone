@@ -114,10 +114,12 @@ public sealed unsafe class IconRenderer : IDisposable
         _gl.Disable(EnableCap.Blend);
     }
 
-    /// <summary>The thermometer (ItemMeshes.Thermometer) centred on (x, y), <paramref name="size"/> pixels tall, turned by <paramref name="angle"/>, leaning as the fruit.</summary>
+    private const float ThermometerLean = 0.6f; // (radians, about 35 degrees)
+    /// <summary>The thermometer (ItemMeshes.Thermometer) centred on (x, y), <paramref name="size"/> pixels tall, turned about its length by <paramref name="angle"/>, leaning across the screen.</summary>
     public void DrawThermometer(float x, float y, float size, float angle)
     {
-        var turn = Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateRotationX(0.45f);
+        // (Turning about its own length, leaning ThermometerLean across the screen: 7 November 2026, "prova a farlo più inclinato, forse è troppo dritto"; upright until then.)
+        var turn = Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateRotationZ(ThermometerLean) * Matrix4x4.CreateRotationX(0.3f);
         _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
         _shader.Set("uTurn", turn);
         _shader.Set("uGlass", 0f);
