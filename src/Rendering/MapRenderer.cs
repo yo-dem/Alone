@@ -18,12 +18,13 @@ public sealed unsafe class MapRenderer : IDisposable
         uniform vec4 uRect; // x, y, w, h in pixels, top left origin
         uniform vec2 uScreen;
         uniform float uTop; // the far (top) edge's width over the near one's: 1 flat, less a tray seen in perspective
+        uniform float uSkew; // pixels the far edge stands aside from the near one (the tray swaying)
         out vec2 vUv;
         void main()
         {
             vUv = aPos;
             float across = mix(uTop, 1.0, aPos.y);
-            vec2 p = vec2(uRect.x + uRect.z * (0.5 + (aPos.x - 0.5) * across), uRect.y + aPos.y * uRect.w);
+            vec2 p = vec2(uRect.x + uRect.z * (0.5 + (aPos.x - 0.5) * across) + uSkew * (1.0 - aPos.y), uRect.y + aPos.y * uRect.w);
             // (w the inverse of the width there: the picture drawn across the trapezoid as a plane going away, its far rows closer together.)
             float w = 1.0 / across;
             gl_Position = vec4(vec2(p.x / uScreen.x * 2.0 - 1.0, 1.0 - p.y / uScreen.y * 2.0) * w, 0.0, w);
@@ -36,7 +37,7 @@ public sealed unsafe class MapRenderer : IDisposable
         uniform sampler2D uMap;
         uniform float uAlpha;
         out vec4 FragColor;
-        void main() { FragColor = vec4(texture(uMap, vUv).rgb, uAlpha); }
+        void main() { vec4 c = texture(uMap, vUv); FragColor = vec4(c.rgb, c.a * uAlpha); }
         """;
 
     private readonly GL _gl;
@@ -64,7 +65,9 @@ public sealed unsafe class MapRenderer : IDisposable
     ];
     private static readonly float[] Shades = [1.16f, 1f, 0.78f];
     private static readonly uint Unexplored = Rgba(214, 192, 142), Building = Rgba(156, 150, 168), BuildingEdge = Rgba(44, 38, 56),
-        Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30), Ink = Rgba(74, 54, 38), Paper = Rgba(234, 218, 178);
+        Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30), Ink = Rgba(74, 54, 38), Paper = Rgba(234, 218, 178), Char = Rgba(40, 22, 14), Scorch = Rgba(128, 76, 38);
+    private static readonly Vector3 Browned = new(186, 146, 96);
+    private const int Margin = 5; // (texels of ragged paper outside the neat line)
     private static readonly Vector3 GridInk = new(96, 74, 52);
     private const int GridTexels = 16, BorderStep = 4;
 
@@ -100,7 +103,7 @@ public sealed unsafe class MapRenderer : IDisposable
     /// The player's triangle in the middle, pointing <paramref name="facing"/>.
     /// </summary>
     public void Draw(WorldMap map, Vector2 center, Vector2 up, float metres, int texels, int rows, bool fog, IReadOnlyList<Mark> marks,
-        Vector2 facing, float x, float y, int pixel, Vector2 screen, float opacity = 1f, float top = 1f, float tall = -1f, bool rim = false)
+        Vector2 facing, float x, float y, int pixel, Vector2 screen, float opacity = 1f, float top = 1f, float tall = -1f, bool rim = false, float skew = 0f)
     {
         if (_pixels.Length < texels * rows) _pixels = new uint[texels * rows];
         var right = new Vector2(-up.Y, up.X);
@@ -127,21 +130,33 @@ public sealed unsafe class MapRenderer : IDisposable
             else if (InTriangle(along, across, 1.6f)) _pixels[row * texels + col] = ArrowEdge;
         }
         // The border of a chart (8 November 2026: "fai i bordi in modo da sembrare una cartina geografica"), drawn in the picture so it leans with the
-        // tray: an ink line, a band of paper with a chequer of ink and paper every BorderStep along its middle, an ink line in.
+        // tray. Its outside a margin of paper, ragged and burnt as an old map's ("rendi un po' irregolari i bordi e bruciaticci come nelle vere mappe
+        // antiche"): cut away by a wandering depth (clear there), charred, scorched, then the paper browning toward it. Inside it the neat line:
+        // an ink line, a band of paper with a chequer of ink every BorderStep along its middle, an ink line in.
         if (rim)
             for (int row = 0; row < rows; row++)
             for (int col = 0; col < texels; col++)
             {
-                int ring = Math.Min(Math.Min(col, texels - 1 - col), Math.Min(row, rows - 1 - row));
-                if (ring > 4) continue;
-                int along = ring == Math.Min(row, rows - 1 - row) ? col : row;
-                _pixels[row * texels + col] = ring is 0 or 4 ? Ink : ring == 2 && along / BorderStep % 2 == 0 ? Ink : Paper;
+                int fromSide = Math.Min(col, texels - 1 - col), fromEnd = Math.Min(row, rows - 1 - row), ring = Math.Min(fromSide, fromEnd);
+                if (ring >= Margin + 5) continue;
+                bool across = fromEnd <= fromSide; // (on the top or the foot: along the columns)
+                int along = across ? col : row, side = across ? (row < rows / 2 ? 0 : 1) : (col < texels / 2 ? 2 : 3);
+                if (ring >= Margin)
+                {
+                    int band = ring - Margin;
+                    _pixels[row * texels + col] = band is 0 or 4 ? Ink : band == 2 && along / BorderStep % 2 == 0 ? Ink : Paper;
+                    continue;
+                }
+                float cut = 0.6f + 2.4f * Wander(along * 0.11f, side) + (Hash(along, side) < 0.06f ? 1f : 0f); // (a nick here and there)
+                float into = ring + 0.5f - cut;
+                _pixels[row * texels + col] = into < 0f ? 0u : into < 1f ? Char : into < 2f ? Scorch : Blend(Paper, Browned, Math.Clamp(1f - (into - 2f) / 3f, 0f, 1f) * 0.7f);
             }
         Upload(texels, rows);
         _shader.Use();
         _shader.Set("uScreen", screen);
         _shader.Set("uRect", new Vector4(x, y, texels * pixel, tall > 0f ? tall : rows * pixel));
         _shader.Set("uTop", top);
+        _shader.Set("uSkew", skew);
         _shader.Set("uMap", 0);
         _shader.Set("uAlpha", opacity);
         _gl.Enable(EnableCap.Blend);
@@ -177,6 +192,20 @@ public sealed unsafe class MapRenderer : IDisposable
         int kind = cell & 63, shade = cell >> 6;
         var c = Palette[Math.Min(kind, Palette.Length - 1)] * Shades[Math.Min(shade, 2)];
         return Rgba((int)c.X, (int)c.Y, (int)c.Z);
+    }
+
+    // A smooth wandering 0..1 along an edge (value noise from the project's kind of hash), and a hash 0..1.
+    private static float Wander(float t, int side)
+    {
+        int i = (int)MathF.Floor(t);
+        float f = t - i, a = Hash(i, side), b = Hash(i + 1, side);
+        return float.Lerp(a, b, f * f * (3f - 2f * f));
+    }
+    private static float Hash(int i, int side)
+    {
+        uint h = (uint)i * 374761393u + (uint)side * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
     }
 
     private static float Mod(float a, float m) => a - m * MathF.Floor(a / m);

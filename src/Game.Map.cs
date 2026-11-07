@@ -30,6 +30,7 @@ public sealed partial class Game
     private const float FullMapOpacity = 1f; // (0.72 for an evening; "la mappa grande non deve più essere trasparente", 8 November 2026)
     private const int FullMapFoot = 8;
     private const float FullMapFar = 0.62f, FullMapLean = 0.6f;
+    private const float MapSwayReach = 0.9f, MapSwaySkew = 0.8f, MapSwayTilt = 1.5f; // (pixels a metre of sway over the screen's height; the far edge's more; its width's change a metre)
 
     // (Test view: ALONE_MAP=1 opens the full map once the opening is over.)
     private static readonly bool TestMap = Environment.GetEnvironmentVariable("ALONE_MAP") == "1";
@@ -104,10 +105,13 @@ public sealed partial class Game
         int texels = (int)(width * FullMapShare) / pixel, rows = (int)(height * FullMapTall) / pixel;
         // A tray seen in perspective, lying away from the eye (8 November 2026: "la mappa deve essere più a vassoio in prospettiva, e far vedere
         // quindi più il mondo reale"): its far edge FullMapFar of the near one, as tall on the screen as FullMapLean of its picture.
+        // It sways with the steps and the turns as what is held in the hand does (the bow: Sway), the far edge more (8 November 2026: "come avviene per
+        // l'arco, un movimento del personaggio faccia ondeggiare la mappa in prospettiva"): moved by the sway, its far edge aside and narrower or wider.
+        var sway = Sway * (height * MapSwayReach);
         float tall = rows * pixel * FullMapLean;
-        float x = (width - texels * pixel) / 2f, y = height - FullMapFoot * s - tall;
+        float x = (width - texels * pixel) / 2f + sway.X, y = height - FullMapFoot * s - tall - sway.Y;
         var at = new Vector2(_player.Position.X, _player.Position.Z);
-        _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height), FullMapOpacity, FullMapFar, tall, rim: true);
+        _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height), FullMapOpacity, FullMapFar + Sway.Y * MapSwayTilt, tall, rim: true, skew: sway.X * MapSwaySkew);
         _hud.Begin(width, height);
         _hud.Rect(width / 2f - 5 * s, y - 5 * s, 10 * s, 10 * s, new Vector4(0.02f, 0.015f, 0.04f, 1f));
         _hud.TextCentered("N", width / 2f + 0.5f * s, y - 3.5f * s, s, white);
@@ -119,5 +123,21 @@ public sealed partial class Game
         _hud.Rect(bx + bar - s, by - 2 * s, s, 3 * s, ink);
         _hud.Text($"{(int)(10 * MapZooms[_mapZoom])} M", bx + bar + 4 * s, by - 3 * s, s, ink);
         _hud.End();
+    }
+
+    // The map's box's picture: a small chart folded in three, paper with an ink edge, its folds, a road and a red cross (font pixels).
+    private void DrawMapIcon(float cx, float cy, int s)
+    {
+        var paper = new Vector4(234 / 255f, 218 / 255f, 178 / 255f, 1f); var ink = new Vector4(74 / 255f, 54 / 255f, 38 / 255f, 1f);
+        var fold = new Vector4(196 / 255f, 172 / 255f, 128 / 255f, 1f); var red = new Vector4(0.86f, 0.18f, 0.16f, 1f);
+        float x = MathF.Round(cx - 11 * s), y = MathF.Round(cy - 8 * s);
+        _hud.Rect(x, y, 22 * s, 16 * s, ink);
+        _hud.Rect(x + s, y + s, 20 * s, 14 * s, paper);
+        _hud.Rect(x + 7 * s, y + s, s, 14 * s, fold);
+        _hud.Rect(x + 14 * s, y + s, s, 14 * s, fold);
+        foreach (var (px, py) in (ReadOnlySpan<(int, int)>)[(3, 11), (4, 10), (5, 10), (6, 9), (8, 8), (9, 7), (10, 7), (11, 6), (12, 6), (13, 5)])
+            _hud.Rect(x + px * s, y + py * s, s, s, ink);
+        foreach (var (px, py) in (ReadOnlySpan<(int, int)>)[(16, 3), (18, 3), (17, 4), (16, 5), (18, 5)])
+            _hud.Rect(x + px * s, y + py * s, s, s, red);
     }
 }

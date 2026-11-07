@@ -221,6 +221,9 @@ public sealed partial class Game : IDisposable
 
     /// <summary>What the player has chosen for the right hand (taking an apple or putting it away is the same gesture as a tool's, 25 October 2026).</summary>
     private Hand Chosen => new(_carried.Held, _carried.HeldItem);
+    // What the right hand is to show: the chosen thing, or nothing while the map is held (8 November 2026: "se ho la mappa in mano non ho altri tool
+    // concorrenti"): it is put away with the usual gesture and taken out again once the map is shut.
+    private Hand Wanted => _mapOpen ? default : Chosen;
     private double _stowSince = double.NegativeInfinity;
     private bool Stowing => _time - _stowSince < StowSeconds;
     private StaticModel _sword = null!, _pickaxe = null!, _axe = null!, _lantern = null!, _lanternDark = null!, _bowModel = null!, _arrowModel = null!, _torchModel = null!;

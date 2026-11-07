@@ -307,14 +307,14 @@ public sealed partial class Game
         // on what stands before the character. Sword presses are handled once in UpdateSword.
         // What the wheel chose is put away and taken out with a gesture, once the blow under way
         // is over: half-way through it, behind the back, the hand changes what it shows.
-        bool changing = _shown != Chosen;
+        bool changing = _shown != Wanted;
         if (changing && !Stowing && _cat.StrikeProgress < 0f && _hands.EatProgress is null)
         {
             _stowSince = _time;
             _cat.Strike(StowGesture, through: true);
             _stowGesture = true;
         }
-        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
+        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Wanted;
         _lanternUp = Math.Clamp(_lanternUp + (LanternShown ? dt : -dt) / (StowSeconds / 2f), 0f, 1f);
         // (Under the surface the pace counts the way down and up too: a dive is swum, not trodden.)
         _cat.Submerged = Math.Clamp((TerrainField.WaterLevel - Player.FloatDepth - _player.VisualPosition.Y) / SurfaceFade, 0f, 1f);
