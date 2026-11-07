@@ -312,6 +312,48 @@ internal static class ItemMeshes
         }
     }
 
+    /// <summary>
+    /// A thermometer of voxels by the temperature's bar (7 November 2026, "un piccolo termometro fatto con grafica simile" to the apple; on the
+    /// 8th "prova a fare un termometro 3d ispirato all'immagine che ti ho mandato", after a picture in pixel art): a tube three voxels across of
+    /// pale blue glass, white down its left and a deeper blue down its right, red to half way (orange at its heart), navy notches on its right
+    /// and a navy cap, on a round orange bulb with a red rim and a white gleam on its left.
+    /// </summary>
+    public static List<float> Thermometer()
+    {
+        var m = new MeshBuilder();
+        const float v = 0.07f;
+        var glass = new Vector3(0.77f, 0.9f, 0.97f); var gleam = new Vector3(0.96f, 0.98f, 1f); var deep = new Vector3(0.38f, 0.67f, 0.87f);
+        var red = new Vector3(0.93f, 0.17f, 0.12f); var orange = new Vector3(1f, 0.41f, 0.09f); var navy = new Vector3(0.12f, 0.14f, 0.31f);
+        const int bulbMiddle = 3, tubeFrom = 5, tubeTo = 17, redTo = 11; // (rows of voxels, up from the bulb's foot)
+        var origin = new Vector3(0f, -(tubeTo + 1) * v / 2f, 0f);
+        Vector3 At(int x, int y, int z) => origin + new Vector3(x - 0.5f, y, z - 0.5f) * v;
+        void Voxel(int x, int y, int z, Vector3 colour, float glow) => m.Box(At(x, y, z), At(x, y, z) + new Vector3(v), colour, glow);
+        // The bulb: the voxels within 2.7 of its middle.
+        for (int y = 0; y <= 2 * bulbMiddle; y++)
+        for (int z = -3; z <= 3; z++)
+        for (int x = -3; x <= 3; x++)
+        {
+            float d = MathF.Sqrt(x * x + (y - bulbMiddle) * (y - bulbMiddle) + z * z);
+            if (d > 2.7f) continue;
+            var colour = x <= -2 && z >= 0 && y >= 2 ? gleam : d > 2.1f ? red : orange;
+            Voxel(x, y, z, colour * ((x + y + z) % 2 == 0 ? 1f : 0.94f), colour == gleam ? 0.2f : 0.35f);
+        }
+        // The tube, three across: the left column white, the right a deeper blue; red below RedTo.
+        for (int y = tubeFrom; y <= tubeTo; y++)
+        for (int z = -1; z <= 1; z++)
+        for (int x = -1; x <= 1; x++)
+        {
+            bool filled = y <= redTo;
+            var colour = x == -1 ? gleam : filled ? (x == 0 && z == 0 ? orange : red) : x == 1 ? deep : glass;
+            Voxel(x, y, z, colour, filled && x > -1 ? 0.35f : 0.1f);
+        }
+        // Navy notches on the right, every third row, and the cap.
+        for (int y = tubeFrom + 1; y < tubeTo; y += 3)
+            m.Box(At(2, y, -1) + new Vector3(-0.2f * v, 0.2f * v, 0.2f * v), At(2, y, 1) + new Vector3(0.35f * v, 0.8f * v, 0.8f * v), navy);
+        m.Box(At(-1, tubeTo + 1, -1) - new Vector3(0.15f * v, 0f, 0.15f * v), At(1, tubeTo + 1, 1) + new Vector3(1.15f * v, 0.7f * v, 1.15f * v), navy);
+        return m.Vertices;
+    }
+
     // The fruit's voxels, how far its ball hangs below the middle (room for the stalk), its stalk and its leaf.
     private const float FruitVoxel = 0.2f, FruitDrop = 0.06f;
     private static readonly (Vector3 Min, Vector3 Max) FruitStalk = (new(-0.04f, 0.32f, -0.04f), new(0.04f, 0.5f, 0.04f));

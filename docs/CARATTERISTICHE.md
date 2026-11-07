@@ -54,9 +54,9 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 
 ## Sopravvivenza
 
-330 Salute in una barra in alto a destra, piena e verde, sempre più corta e rossa man mano che cala, con la percentuale sopra e alla sua sinistra una mela in pixel art (la mela a cubetti vista di tre quarti) (sobbalza quando la salute cambia); si recupera solo mangiando mele; alla morte ci si risveglia alla partenza
+330 Salute in una barra in alto a destra, piena e verde, sempre più corta e rossa man mano che cala, con la percentuale sopra e alla sua sinistra la mela a cubetti che gira (sobbalza quando la salute cambia); si recupera solo mangiando mele; alla morte ci si risveglia alla partenza
 340 Temperatura dell'aria che cambia piano piano: freddo di notte; con la neve 2 gradi di giorno e fino a -10 di notte; nelle case a porta chiusa 21 gradi, 25 col camino acceso, 34 davanti al fuoco (anche col gelo fuori), dove il corpo gelato torna normale in 10 secondi; toccare il fuoco scotta (5 punti di salute subito, poi ogni 0,6 s)
-350 Barra della temperatura del corpo, con a sinistra un termometro in pixel art e sopra i gradi dell'ambiente (azzurri sotto i 17, arancio sopra i 28); sotto la barra della salute; sotto i 17 gradi, il corpo si raffredda o si scalda tanto più in fretta quanto più l'aria è lontana dal benessere (a 7 gradi un minuto, a -3 mezzo); arrivato in fondo alla barra, il gelo toglie salute 5 punti per volta (in media 0,04 al secondo per grado), e così il caldo oltre i 28 (0,02 per grado) o la corsa al sole troppo a lungo (0,4 al secondo)
+350 Barra della temperatura del corpo, con a sinistra un termometro a cubetti che gira (tubo azzurro, rosso fino a metà, bulbo arancio, tacche blu notte) e sopra i gradi dell'ambiente (azzurri sotto i 17, arancio sopra i 28); sotto la barra della salute; sotto i 17 gradi, il corpo si raffredda o si scalda tanto più in fretta quanto più l'aria è lontana dal benessere (a 7 gradi un minuto, a -3 mezzo); arrivato in fondo alla barra, il gelo toglie salute 5 punti per volta (in media 0,04 al secondo per grado), e così il caldo oltre i 28 (0,02 per grado) o la corsa al sole troppo a lungo (0,4 al secondo)
 360 Vignettatura rossa ai bordi dello schermo quando si prende danno dal freddo
 370 Letto per dormire: di notte ci si sveglia all'alba, di giorno alle 20
 

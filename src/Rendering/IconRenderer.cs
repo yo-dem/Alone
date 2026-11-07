@@ -61,6 +61,7 @@ public sealed unsafe class IconRenderer : IDisposable
     private readonly Shader _shader;
     private readonly (uint Vao, uint Vbo, int Count)[] _models;
     private readonly (uint Vao, uint Vbo, int Count)?[] _glass; // see-through parts (ItemMeshes.GlassOf)
+    private readonly (uint Vao, uint Vbo, int Count) _thermometer; // beside the temperature's bar (Game.DrawHud)
 
     public IconRenderer(GL gl)
     {
@@ -69,6 +70,7 @@ public sealed unsafe class IconRenderer : IDisposable
         // Per material and jar level (only the seeds' jars change with it).
         _models = Enum.GetValues<Resource>().SelectMany(r => Enumerable.Range(0, ItemMeshes.JarLevels).Select(level => Upload(ItemMeshes.Carried(r, level)))).ToArray();
         _glass = Enum.GetValues<Resource>().Select(r => ItemMeshes.GlassOf(r, carried: true) is { } glass ? Upload(glass) : ((uint, uint, int)?)null).ToArray();
+        _thermometer = Upload(ItemMeshes.Thermometer());
     }
 
     /// <summary>Starts drawing icons over a screen of this size (depth cleared, so each model sorts its own faces).</summary>
@@ -110,6 +112,19 @@ public sealed unsafe class IconRenderer : IDisposable
         _shader.Set("uGlass", 0f);
         _gl.DepthMask(true);
         _gl.Disable(EnableCap.Blend);
+    }
+
+    private const float ThermometerLean = 0.6f; // (radians, about 35 degrees)
+    /// <summary>The thermometer (ItemMeshes.Thermometer) centred on (x, y), <paramref name="size"/> pixels tall, turned about its length by <paramref name="angle"/>, leaning across the screen.</summary>
+    public void DrawThermometer(float x, float y, float size, float angle)
+    {
+        // (Turning about its own length, leaning ThermometerLean across the screen: 7 November 2026, "prova a farlo più inclinato, forse è troppo dritto"; upright until then.)
+        var turn = Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateRotationZ(ThermometerLean) * Matrix4x4.CreateRotationX(0.3f);
+        _shader.Set("uTransform", turn * Matrix4x4.CreateScale(size, -size, size) * Matrix4x4.CreateTranslation(x, y, 0) * _screen);
+        _shader.Set("uTurn", turn);
+        _shader.Set("uGlass", 0f);
+        _gl.BindVertexArray(_thermometer.Vao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)_thermometer.Count);
     }
 
     /// <summary>A model (a tool's) centred on (x, y), its longest side <paramref name="size"/> pixels, turned by <paramref name="angle"/> and leaning.</summary>
@@ -169,7 +184,7 @@ public sealed unsafe class IconRenderer : IDisposable
 
     public void Dispose()
     {
-        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()))
+        foreach (var (vao, vbo, _) in _models.Concat(_glass.OfType<(uint, uint, int)>()).Append(_thermometer))
         {
             _gl.DeleteBuffer(vbo);
             _gl.DeleteVertexArray(vao);

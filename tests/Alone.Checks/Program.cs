@@ -77,7 +77,6 @@ var checks = new List<(string Name, Action Run)>
     ("borgo: nessun palo né muretto davanti a una porta; muretti attorno, il viale esce dal varco", Checks.HamletDoorsAndWalls),
     ("temperatura: 27-28 di giorno, 17 di notte senza pioggia, salute persa fuori da 17-28 in proporzione, dopo un minuto di freddo o di corsa al caldo", Checks.TemperatureAndHealth),
     ("mappa: celle calcolate in sottofondo, acqua dove il terreno è sott'acqua, zone esplorate attorno al giocatore e salvate", Checks.WorldMapCells),
-    ("icone: mela e termometro in pixel art pieni, la mela non tagliata", Checks.PixelIconShapes),
     ("superfici: in nessun edificio due facce si contendono lo stesso posto (niente sfarfallii né compenetrazioni a filo)", Checks.NoFightingFaces),
     ("abitazioni: accanto alla torre, vialetto di ciottoli fra le porte, si entra, si sale la scala, letto, tavolo con due sedie, una lampada per piano", Checks.DwellingsByTheTower),
     ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
