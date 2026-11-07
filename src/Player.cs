@@ -28,7 +28,7 @@ public sealed class Player
     // The run, two taps of W (5 November 2026: "Abbassa la velocità di camminata e rendila uguale sia che abbia un arma sia che non la
     // abbia, reintroduci lo scatto col doppio w"); WalkSpeed otherwise. (Until then the character always ran, 5 m/s with something in the
     // hand, 6.8 with none, and the double W was 1.6 times that; 6.5 until the day after, then the walk's 5.5.)
-    public const float RunSpeed = 5.5f;
+    public const float RunSpeed = 6f; // (5.5 until 7 November 2026: "aumenta leggermente la velocità di crociera e di conseguenza quella dello scatto": the walk 4.8)
     private const float FlySpeed = 30f;
     private const float FlySprintSpeed = 50f;
     private const float EyeLerpRate = 15f; // how fast the camera drops/rises when sneaking

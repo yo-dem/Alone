@@ -49,14 +49,14 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 
 290 Il furfante incappucciato di KayKit, alto 1,25 m, con animazioni di passo, corsa, salto, nuoto e colpi
 300 Prima persona di partenza; Ctrl + rotellina per passare alla telecamera alle spalle e regolarne la distanza
-310 Camminata a 4,4 m/s, corsa con doppio W a 5,5 m/s, passo furtivo con Shift
+310 Camminata a 4,8 m/s, corsa con doppio W a 6 m/s, passo furtivo con Shift
 320 Salto, gradini saliti da soli, cadute alte che fanno male
 
 ## Sopravvivenza
 
 330 Salute che si recupera solo mangiando mele; alla morte ci si risveglia alla partenza
 340 Temperatura: freddo di notte, con la neve e in quota; caldo nelle case a porta chiusa (21 gradi), di più col camino acceso (25 nella stanza, fino a 30 accanto al fuoco)
-350 Barra della temperatura del corpo; sotto i 17 gradi, dopo un minuto, il gelo fa danno
+350 Barra della temperatura del corpo con i gradi sopra (37 normale, 35 congelati, 39,5 surriscaldati); sotto i 17 gradi, dopo un minuto, il gelo fa danno (0,04 di salute al secondo per grado), e così il caldo oltre i 28 (0,02 per grado) o la corsa al sole troppo a lungo (0,4 al secondo)
 360 Vignettatura rossa ai bordi dello schermo quando si prende danno dal freddo
 370 Letto per dormire: di notte ci si sveglia all'alba, di giorno alle 20
 

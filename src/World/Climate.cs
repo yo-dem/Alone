@@ -16,9 +16,9 @@ public static class Climate
     /// <summary>Degrees the rain takes away at its heaviest, the storm more; falling snow brings the air to <see cref="SnowAir"/>.</summary>
     public const float RainChill = 4f, StormChill = 2f, SnowAir = 2f;
     /// <summary>Running (the double W) in air at least this warm heats the body (the day's 27-28, not the night's 17 nor a rainy day's); overheated, it costs <see cref="RunHarm"/> health a second.</summary>
-    public const float RunHeatFrom = 24f, RunHarm = 0.2f;
+    public const float RunHeatFrom = 24f, RunHarm = 0.4f; // (0.2 until 7 November 2026, with the air's harm: "Quando si sente freddo fai scendere più velocemente il livello di salute (o quando si ha caldo)")
     /// <summary>Health a second for each degree out of comfort: the cold twice the heat (5 November 2026: "il freddo deve abbassare il livello di salute in modo più forte che adesso, facciamo il doppio").</summary>
-    public const float HarmPerDegree = 0.01f, ColdPerDegree = 2f * HarmPerDegree;
+    public const float HarmPerDegree = 0.02f, ColdPerDegree = 2f * HarmPerDegree; // (0.01 and 0.02 until 7 November 2026: twice as fast)
 
     /// <param name="timeOfDay">0 midnight, 0.5 noon (<see cref="DayCycle.TimeOfDay"/>).</param>
     /// <param name="days">Days gone by (<see cref="DayCycle.Elapsed"/> over its length): the day's warmth drifts with them.</param>
