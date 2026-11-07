@@ -80,9 +80,8 @@ public sealed partial class Game
         float x = width - (BarRight + BarWidth + CornerIconGap) * s;
         float glow = _vitals.Health < Vitals.Max / 4 ? 0.25f * (0.5f + 0.5f * MathF.Sin((float)_time * 7f)) : 0f;
         DrawSprite(PixelIcons.Apple, x, (HealthBarY + BarHeight / 2f) * s - hop, s, glow);
-        DrawSprite(PixelIcons.Thermometer((Temperature - ThermometerCold) / (ThermometerHot - ThermometerCold)), x, (HeatBarY + BarHeight / 2f) * s, s, 0f);
+        DrawSprite(PixelIcons.Thermometer, x, (HeatBarY + BarHeight / 2f) * s, s, 0f);
     }
-    private const float ThermometerCold = -10f, ThermometerHot = 35f;
 
     // A pixel icon centred on (x, y), a square of `pixel` per pixel of it, brightened by `glow`.
     private void DrawSprite(Vector4?[,] icon, float x, float y, int pixel, float glow)
