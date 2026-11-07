@@ -162,11 +162,6 @@ public sealed partial class Game
         var lanternAt = LanternCorner(width, height, s);
         _hud.Rect(lanternAt.X, lanternAt.Y, lanternSize, lanternSize, _carried.LanternLit ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
         _hud.Frame(lanternAt.X, lanternAt.Y, lanternSize, lanternSize, Math.Max(1, _carried.LanternLit ? s : s / 2), _carried.LanternLit ? pink : new Vector4(1f, 1f, 1f, 0.25f));
-        // The map's box (M) beside the lantern's, alike, lit while the map is held (8 November 2026: "aggiungi lo spazio per la mappa su un pulsantino con M
-        // esattamente come abbiamo fatto per la lanterna"; beside it rather than under, so the column stays clear of the minimap).
-        var mapAt = lanternAt + new Vector2(lanternSize + BarGap(s), 0f);
-        _hud.Rect(mapAt.X, mapAt.Y, lanternSize, lanternSize, _mapOpen ? new Vector4(0.3f, 0.1f, 0.3f, 0.65f) : new Vector4(0.08f, 0.05f, 0.14f, 0.55f));
-        _hud.Frame(mapAt.X, mapAt.Y, lanternSize, lanternSize, Math.Max(1, _mapOpen ? s : s / 2), _mapOpen ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         DrawPlaceBoxes(width, height, s, pink);
         _hud.End();
         if (MinimapShown) DrawMinimap(width, height, s);
@@ -180,8 +175,6 @@ public sealed partial class Game
         _hud.Begin(width, height);
         if (MinimapShown) DrawMinimapFrame(s, white);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
-        _hud.Text("M", mapAt.X + 2 * s, mapAt.Y + 2 * s, s, _mapOpen ? white : soft);
-        DrawMapIcon(mapAt.X + lanternSize / 2f, mapAt.Y + lanternSize / 2f + 2 * s, s);
         DrawPlaceCounts(width, height, s, white, soft, red);
         // Two bars in the top right corner, one under the other (7 November 2026: "Per test voglio creare una barra che indichi la salute,
         // inizialmente tutta piena poi se perdo salute va sul rosso. Deve sostituire l'attuale percentuale con la mela... una barra con sopra la

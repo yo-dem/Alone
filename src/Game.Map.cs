@@ -28,9 +28,12 @@ public sealed partial class Game
     // senza però limitare troppo la visuale reale"): its foot FullMapFoot font pixels over the screen's.
     // (Its see-through: "la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo", the same evening.)
     private const float FullMapOpacity = 1f; // (0.72 for an evening; "la mappa grande non deve più essere trasparente", 8 November 2026)
-    private const int FullMapFoot = 8;
+    // (Its near edge under the screen's foot, as the tools' handles are, so no hands are missed holding it: 8 November 2026, "non deve capirsi che mancano
+    // le mani... avviciniamo la mappa al bordo come fatto con gli altri tool per nascondere l'assenza della mano"; 8 font pixels over it until then.)
+    private const int FullMapFoot = -18;
     private const float FullMapFar = 0.62f, FullMapLean = 0.6f;
-    private const float MapSwayReach = 0.9f, MapSwaySkew = 0.8f, MapSwayTilt = 1.5f; // (pixels a metre of sway over the screen's height; the far edge's more; its width's change a metre)
+    private const float MapSwayReach = 0.4f, MapSwaySkew = 0.8f, MapSwayTilt = 0.7f; // (0.9 and 1.5 at first: "i movimenti della mappa devono essere meno evidenti")
+    // (The sway across turned round, as the lantern's in the left hand: "invertire l'inerzia nel movimento destra sinistra un po' come accade con la lanterna".) // (pixels a metre of sway over the screen's height; the far edge's more; its width's change a metre)
 
     // (Test view: ALONE_MAP=1 opens the full map once the opening is over.)
     private static readonly bool TestMap = Environment.GetEnvironmentVariable("ALONE_MAP") == "1";
@@ -107,7 +110,7 @@ public sealed partial class Game
         // quindi più il mondo reale"): its far edge FullMapFar of the near one, as tall on the screen as FullMapLean of its picture.
         // It sways with the steps and the turns as what is held in the hand does (the bow: Sway), the far edge more (8 November 2026: "come avviene per
         // l'arco, un movimento del personaggio faccia ondeggiare la mappa in prospettiva"): moved by the sway, its far edge aside and narrower or wider.
-        var sway = Sway * (height * MapSwayReach);
+        var sway = Sway with { X = -Sway.X } * (height * MapSwayReach);
         float tall = rows * pixel * FullMapLean;
         float x = (width - texels * pixel) / 2f + sway.X, y = height - FullMapFoot * s - tall - sway.Y;
         var at = new Vector2(_player.Position.X, _player.Position.Z);
@@ -117,7 +120,7 @@ public sealed partial class Game
         _hud.TextCentered("N", width / 2f + 0.5f * s, y - 3.5f * s, s, white);
         // The scale: a bar of 10 texels, and the metres it spans.
         var ink = new Vector4(74 / 255f, 54 / 255f, 38 / 255f, 1f); // (the chart's ink: white was lost on the beige)
-        float bar = 10 * pixel, by = y + tall - 18 * s, bx = x + 16 * s; // (inside the chart's border)
+        float bar = 10 * pixel, by = MathF.Min(y + tall, height) - 18 * s, bx = x + 16 * s; // (inside the chart's border, over the screen's foot)
         _hud.Rect(bx, by, bar, s, ink);
         _hud.Rect(bx, by - 2 * s, s, 3 * s, ink);
         _hud.Rect(bx + bar - s, by - 2 * s, s, 3 * s, ink);
@@ -125,19 +128,4 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // The map's box's picture: a small chart folded in three, paper with an ink edge, its folds, a road and a red cross (font pixels).
-    private void DrawMapIcon(float cx, float cy, int s)
-    {
-        var paper = new Vector4(234 / 255f, 218 / 255f, 178 / 255f, 1f); var ink = new Vector4(74 / 255f, 54 / 255f, 38 / 255f, 1f);
-        var fold = new Vector4(196 / 255f, 172 / 255f, 128 / 255f, 1f); var red = new Vector4(0.86f, 0.18f, 0.16f, 1f);
-        float x = MathF.Round(cx - 11 * s), y = MathF.Round(cy - 8 * s);
-        _hud.Rect(x, y, 22 * s, 16 * s, ink);
-        _hud.Rect(x + s, y + s, 20 * s, 14 * s, paper);
-        _hud.Rect(x + 7 * s, y + s, s, 14 * s, fold);
-        _hud.Rect(x + 14 * s, y + s, s, 14 * s, fold);
-        foreach (var (px, py) in (ReadOnlySpan<(int, int)>)[(3, 11), (4, 10), (5, 10), (6, 9), (8, 8), (9, 7), (10, 7), (11, 6), (12, 6), (13, 5)])
-            _hud.Rect(x + px * s, y + py * s, s, s, ink);
-        foreach (var (px, py) in (ReadOnlySpan<(int, int)>)[(16, 3), (18, 3), (17, 4), (16, 5), (18, 5)])
-            _hud.Rect(x + px * s, y + py * s, s, s, red);
-    }
 }
