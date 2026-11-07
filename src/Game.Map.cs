@@ -17,7 +17,7 @@ public sealed partial class Game
     private int _mapZoom = MapZoomStart;
     // The full map's metres a texel, by zoom (the wheel up: nearer), and the minimap's.
     private static readonly float[] MapZooms = [2f, 4f, 8f, 16f, 32f, 64f];
-    private const int MapZoomStart = 2;
+    private const int MapZoomStart = 1; // (4 m, the minimap's own, since the minimap grows on M; 8 m for the big chart)
     private const float MinimapMetres = WorldMap.CellSize;
     // The minimap: its texels across, and its top left corner (font pixels); a texel a font pixel. The full map: a texel two font pixels, inset.
     private const int MinimapTexels = 56, MinimapCorner = 6, FullMapPixel = 2; // (44 texels until the night of 7 November 2026: "fai la minimappa un po' più grande")
@@ -76,7 +76,7 @@ public sealed partial class Game
     // From behind (not through the eyes) the map is a sheet in the hand as the tools are, and nothing of it is on the screen (8 November 2026; the
     // user's choice): held before the chest, the right arm bent as for an apple, the sheet across the body from the hand, tilted up toward the
     // face by MapSheetTilt. Through the eyes the big map as before.
-    private bool MapInHand => _mapOpen && !ThroughEyes && _shown == default && !_player.Swimming && !_vitals.Dead;
+    private bool MapInHand => ChartMap && _mapOpen && !ThroughEyes && _shown == default && !_player.Swimming && !_vitals.Dead;
     private const float MapSheetTilt = 0.85f, MapSheetIn = 0.16f, MapSheetUp = 0.03f, MapSheetAhead = 0.05f;
     private Matrix4x4 MapSheetPlaced(Vector3 feet)
     {
@@ -91,20 +91,37 @@ public sealed partial class Game
 
     private static Vector2 Heading(float yaw) => new(MathF.Cos(yaw), MathF.Sin(yaw));
     // (Not over the black of dying or of sleep.)
-    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !(_mapOpen && ThroughEyes);
+    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !(ChartMap && _mapOpen && ThroughEyes);
 
     /// <summary>The minimap, drawn between the HUD's batches (its frame and the north's letter in the next one: <see cref="DrawMinimapFrame"/>).</summary>
     private void DrawMinimap(int width, int height, int s)
     {
         var at = new Vector2(_player.Position.X, _player.Position.Z);
         var look = Heading(_player.Yaw);
-        _mapPicture.Draw(_map, at, look, MinimapMetres, MinimapTexels, MinimapTexels, false, MapMarks(), look,
-            MinimapCorner * s, MinimapCorner * s, s, new Vector2(width, height));
+        var (x, y, pixel) = MinimapPlace(width, height, s);
+        _mapPicture.Draw(_map, at, look, _mapOpen || _mapGrow > 0f ? MapZooms[_mapZoom] : MinimapMetres, MinimapTexels, MinimapTexels, false, MapMarks(), look,
+            x, y, pixel, new Vector2(width, height));
     }
 
-    private void DrawMinimapFrame(int s, Vector4 white)
+    // M grows the minimap and brings it to the middle of the screen (8 November 2026: "accantoniamo la mappa grande come la vediamo adesso e invece
+    // quando premo M ingrandiamo la minimappa e la portiamo al centro dello schermo"; the big chart and the sheet in the hand kept, off: ChartMap).
+    // Over MapGrowSeconds, eased, to MinimapOpenShare of the screen's height in whole screen pixels a texel; the wheel's zoom while open.
+    private const bool ChartMap = false;
+    private const float MapGrowSeconds = 0.25f, MinimapOpenShare = 0.6f;
+    private float _mapGrow;
+    private (float X, float Y, float Pixel) MinimapPlace(int width, int height, int s)
     {
-        float x = MinimapCorner * s, y = MinimapCorner * s, size = MinimapTexels * s;
+        float t = _mapGrow * _mapGrow * (3f - 2f * _mapGrow);
+        float big = MathF.Max(s, MathF.Floor(height * MinimapOpenShare / MinimapTexels));
+        float pixel = float.Lerp(s, big, t);
+        float size = MinimapTexels * pixel;
+        return (float.Lerp(MinimapCorner * s, (width - size) / 2f, t), float.Lerp(MinimapCorner * s, (height - size) / 2f, t), pixel);
+    }
+
+    private void DrawMinimapFrame(int width, int height, int s, Vector4 white)
+    {
+        var (x, y, pixel) = MinimapPlace(width, height, s);
+        float size = MinimapTexels * pixel;
         _hud.Frame(x - s, y - s, size + 2 * s, size + 2 * s, s, new Vector4(0.05f, 0.03f, 0.1f, 0.9f));
         _hud.Frame(x - 2 * s, y - 2 * s, size + 4 * s, size + 4 * s, s, white with { W = 0.6f });
         // The north (−z) where it lies on the turning map: on the frame, the letter N.

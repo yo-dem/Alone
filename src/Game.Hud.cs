@@ -173,7 +173,7 @@ public sealed partial class Game
 
         _icons.End();
         _hud.Begin(width, height);
-        if (MinimapShown) DrawMinimapFrame(s, white);
+        if (MinimapShown) DrawMinimapFrame(width, height, s, white);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
         DrawPlaceCounts(width, height, s, white, soft, red);
         // Two bars in the top right corner, one under the other (7 November 2026: "Per test voglio creare una barra che indichi la salute,
@@ -219,6 +219,6 @@ public sealed partial class Game
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
 
         _hud.End();
-        if (_mapOpen && ThroughEyes) DrawFullMap(width, height, s, white); // (over the rest, low: the world still seen above it; from behind the sheet is in the hand, MapInHand)
+        if (ChartMap && _mapOpen && ThroughEyes) DrawFullMap(width, height, s, white); // (over the rest, low: the world still seen above it; from behind the sheet is in the hand, MapInHand)
     }
 }

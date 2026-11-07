@@ -103,7 +103,7 @@ public sealed unsafe class MapRenderer : IDisposable
     /// The player's triangle in the middle, pointing <paramref name="facing"/>.
     /// </summary>
     public void Draw(WorldMap map, Vector2 center, Vector2 up, float metres, int texels, int rows, bool fog, IReadOnlyList<Mark> marks,
-        Vector2 facing, float x, float y, int pixel, Vector2 screen, float opacity = 1f, float top = 1f, float tall = -1f, bool rim = false, float skew = 0f)
+        Vector2 facing, float x, float y, float pixel, Vector2 screen, float opacity = 1f, float top = 1f, float tall = -1f, bool rim = false, float skew = 0f)
     {
         if (_pixels.Length < texels * rows) _pixels = new uint[texels * rows];
         var right = new Vector2(-up.Y, up.X);

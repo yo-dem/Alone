@@ -181,3 +181,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [08/11] **"se ho la mappa e uso ctrl + rotellina per andare in terza persona allora deve restarmi la mappa in mano"**. Fatto: Ctrl non chiude più la mappa, e Ctrl + rotellina cambia la visuale come sempre anche con la mappa aperta (la rotellina da sola continua a fare lo zoom della mappa); passando in terza persona resta il foglio in mano, tornando in prima la mappa grande. Non visto. Da giudicare.
+
+
+[08/11] **"ho guardato la mappa. Ho delle riserve. Non voglio gettare il codice ma voglio fare una prova diversa. Accantoniamo la mappa grande come la vediamo adesso e invece quando premo M ingrandiamo la minimappa e la portiamo al centro dello schermo"**. Fatto: M fa crescere la minimappa (in un quarto di secondo) fino al 60% dell'altezza dello schermo, al centro, con cornice e N; continua a girare con la visuale; la rotellina fa lo zoom (si parte dai 4 m per pixel della minimappa). La mappa a cartina antica e il foglio in terza persona restano nel codice, spenti con un interruttore (`ChartMap`). Scelte mie: resta come prima tutto il resto (ci si muove, Ctrl e rotellina non la chiudono, gli altri tasti sì, l'attrezzo viene messo via mentre è aperta); niente beige: nella minimappa ingrandita si vede tutto, come in quella piccola. Non visto. Da giudicare.
