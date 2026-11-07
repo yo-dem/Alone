@@ -119,7 +119,6 @@ public sealed partial class Game
         DrawSkeletons(_cat.BeginShadow(lightViewProjection), _player.Position, ShadowMap.Radius);
         HeldModel?.Draw(_cat.BeginShadow(lightViewProjection), HeldPlaced(CatFeet));
         if (LanternShown) _lantern.Draw(_cat.BeginShadow(lightViewProjection), LanternPlaced(CatFeet));
-        if (MapInHand) _mapSheet.Draw(_cat.BeginShadow(lightViewProjection), MapSheetPlaced(CatFeet));
         DrawLamps(_cat.BeginShadow(lightViewProjection));
     }
 
@@ -140,7 +139,6 @@ public sealed partial class Game
             HeldModel?.Draw(objectShader, HeldPlaced(feet));
             if (HeldTorch) _torchModel.Draw(objectShader, TorchInHand);
             if (LanternShown) _lantern.Draw(objectShader, LanternPlaced(feet));
-            if (MapInHand) _mapSheet.Draw(objectShader, MapSheetPlaced(feet));
             return;
         }
         // (Over everything, as Minecraft draws the hand: in a narrow passage it would be in the wall.

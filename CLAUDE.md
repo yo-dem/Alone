@@ -36,7 +36,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | The world built from the seed, and the frame's passes, glass, lights, uniforms | `Rendering/WorldScene.cs`, `WorldScene.Render.cs` | `docs/engine/rendering.md` |
 | The game's camera and what it adds to a frame (character, held tools) | `src/Game.Render.cs` | `rendering.md` |
 | Opening title and HUD | `src/Game.Hud.cs`, `Rendering/TitleCard.cs`, `Rendering/Hud.cs` | `gameplay.md` |
-| The map: the minimap top left, the full map on M (cells of the world from the seed on the thread pool, what was explored) | `World/WorldMap.cs`, `src/Game.Map.cs`, `Rendering/MapRenderer.cs` | `gameplay.md` |
+| The minimap top left (cells of the world from the seed on the thread pool, what was explored; the big map on M taken out on 7 November 2026) | `World/WorldMap.cs`, `src/Game.Map.cs`, `Rendering/MapRenderer.cs` | `gameplay.md` |
 | Menu (state and keys; returns a `MenuAction`) | `src/Menu.cs` | `gameplay.md` |
 | Eating ground food, breaking trees and blocks (axe, pickaxe, sword; the bar), chips | `src/Interaction.cs`, `World/Fruits.cs`, `World/Debris.cs` | `gameplay.md` |
 | Movement, swimming, falls | `src/Player.cs` | `gameplay.md` |

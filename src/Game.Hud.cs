@@ -219,6 +219,5 @@ public sealed partial class Game
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
 
         _hud.End();
-        if (ChartShown) DrawFullMap(width, height, s, white); // (over the rest, low: the world still seen above it; from behind the sheet is in the hand, MapInHand)
     }
 }

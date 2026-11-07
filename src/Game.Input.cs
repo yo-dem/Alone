@@ -27,23 +27,6 @@ public sealed partial class Game
     {
         if (!_windowFocused || (_menu.Open && !_menu.InputActive)) return;
         if (!IntroOver) return; // no keys during the opening (not even Esc)
-        // The map (M) takes the keys while open: any of them shuts it (7 November 2026: "può essere tolta non solo con esc o M ma anche premendo un
-        // qualsiasi altro tasto"; M or Esc only until then).
-        // The keys that move (WASD, the jump, sneaking) do not: one walks with the map open (the same evening, "permetti al personaggio di muoversi
-        // anche quando c'è la mappa. Quindi lascia che WASD funzionino").
-        if (_mapOpen)
-        {
-            if (key is not (Key.W or Key.A or Key.S or Key.D or Key.Space or Key.ShiftLeft or Key.ShiftRight or Key.ControlLeft or Key.ControlRight)) // (nor Ctrl: with the wheel it changes the view, the map kept, 8 November 2026)
-            {
-                CloseMap();
-                return;
-            }
-        }
-        if (key == Key.M && !_menu.Open && !_bagOpen)
-        {
-            OpenMap();
-            return;
-        }
         // The bag (TAB; E too from 25 to 28 October 2026, when E became the action key) takes the keys while open:
         // TAB or Esc close it.
         if (_bagOpen)
@@ -134,7 +117,7 @@ public sealed partial class Game
         if (_bagOpen) { _cursor = ToPixels(position); return; }
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
-        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed) // (nor while lying down and getting up; with the map open it turns the view, and the triangle on it, 7 November 2026: "permetti di vedere il movimento del triangolino nella mappa quando muovo il mouse")
+        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed) // (nor while lying down and getting up)
         {
             // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
             var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);
@@ -156,7 +139,6 @@ public sealed partial class Game
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
         if (!_windowFocused || !IntroOver) return;
-        if (_mapOpen) return; // (the map open: no blows nor clicks)
         if (_bagOpen)
         {
             BagPress(button);
@@ -201,7 +183,6 @@ public sealed partial class Game
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
-        if (_mapOpen) { if (Ctrl) ZoomMap(wheel.Y); return; } // (the map's zoom with Ctrl, "reagisce a ctrl + rotellina per lo zoom"; the plain wheel does nothing while it is open)
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
         if (Scoping)
         {

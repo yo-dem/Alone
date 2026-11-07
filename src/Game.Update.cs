@@ -148,10 +148,7 @@ public sealed partial class Game
         PlaceTestBag();
         UpdateStoreOpening();
         if (_bagOpen && _vitals.Dead) CloseBag(); // (the world goes on with the bag open: dying shuts it)
-        if (_mapOpen && (_vitals.Dead || Dying || InBed)) CloseMap();
         if (IntroOver && !_player.Flying && _map.Reveal(_player.Position)) _dirty = true; // (what the minimap shows becomes explored)
-        PlaceTestMap();
-        _mapGrow = Math.Clamp(_mapGrow + (_mapOpen ? 1f : -1f) * (float)deltaTime / MapGrowSeconds, 0f, 1f);
         if (Paused)
         {
             UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen
@@ -308,14 +305,14 @@ public sealed partial class Game
         // on what stands before the character. Sword presses are handled once in UpdateSword.
         // What the wheel chose is put away and taken out with a gesture, once the blow under way
         // is over: half-way through it, behind the back, the hand changes what it shows.
-        bool changing = _shown != Wanted;
+        bool changing = _shown != Chosen;
         if (changing && !Stowing && _cat.StrikeProgress < 0f && _hands.EatProgress is null)
         {
             _stowSince = _time;
             _cat.Strike(StowGesture, through: true);
             _stowGesture = true;
         }
-        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Wanted;
+        if (changing && _time - _stowSince >= StowSeconds / 2f && Stowing) _shown = Chosen;
         _lanternUp = Math.Clamp(_lanternUp + (LanternShown ? dt : -dt) / (StowSeconds / 2f), 0f, 1f);
         // (Under the surface the pace counts the way down and up too: a dive is swum, not trodden.)
         _cat.Submerged = Math.Clamp((TerrainField.WaterLevel - Player.FloatDepth - _player.VisualPosition.Y) / SurfaceFade, 0f, 1f);
@@ -334,7 +331,7 @@ public sealed partial class Game
         _cat.Carry = _guarding ? GuardPose : null;
         _cat.CarryAt = GuardPoseAt;
         _cat.CarryTurn = GuardTurn;
-        _cat.RightBend = appleHeld || MapInHand ? AppleBend : HeldTorch ? float.Lerp(TorchHoldBend, 0.3f, _torchReach) : 0f; // (the torch carried before the body, the forearm ahead; pushed out, the arm nearly straight)
+        _cat.RightBend = appleHeld ? AppleBend : HeldTorch ? float.Lerp(TorchHoldBend, 0.3f, _torchReach) : 0f; // (the torch carried before the body, the forearm ahead; pushed out, the arm nearly straight)
         _cat.Crouch = _guarding ? GuardCrouch : 0f;
         _cat.Lean = _guarding ? GuardLean : 0f;
         _guardShown = float.Lerp(_guardShown, _guarding ? 1f : 0f, 1f - MathF.Exp(-14f * dt));
@@ -344,9 +341,9 @@ public sealed partial class Game
         _cat.RightOut = _shown.Tool == Weapon.Bow && !_bow.Drawing && _cat.StrikeProgress < 0f ? BowArmOut : 0f; // (the bow in the right hand held off the legs)
         // (Standing still with the pickaxe, the arm a little raised: hanging at rest its point went a hair into the ground.)
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
-        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld || MapInHand ? AppleLift : HeldTorch ? float.Lerp(TorchHoldLift, TorchReachLift, _torchReach) : 0f;
+        _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld ? AppleLift : HeldTorch ? float.Lerp(TorchHoldLift, TorchReachLift, _torchReach) : 0f;
         _pickaxeTilt = float.Lerp(_pickaxeTilt, _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestTilt : 0f, 1f - MathF.Exp(-12f * dt));
-        bool striking = playing && !_mapOpen && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
+        bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block, or at a skeleton in reach, as what else is held that
         // can hit one. The sword is a gesture.)
         bool fighter = _carried.HeldItem is not Item.Sword && Skeletons.Harm(_carried.HeldItem) > 0f;

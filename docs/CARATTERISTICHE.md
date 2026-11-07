@@ -94,7 +94,7 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 ## Interfaccia e sistema
 
 600 Titolo d'apertura e menu: nuova partita con seme, carica partita, grafica, impostazioni; il mondo si ferma col menu
-605 Mappa: minimappa in alto a sinistra, a pixel grossi, col triangolino al centro e il mondo che gira con la visuale; col tasto M la minimappa si allarga e diventa la mappa antica in prospettiva, in basso al centro (bordi bruciacchiati, reticolo, zone non esplorate color sabbia; dalla terza persona la visuale passa in prima finché è aperta; zoom con Ctrl + rotellina; ci si muove con WASD, salto e passo furtivo; ogni altro tasto la chiude; la mano mette via l'attrezzo); zone esplorate entro 200 m da dove si è passati, ricordate nel salvataggio; colori del mondo ridotti a pochi toni, rilievo in tre ombre, edifici in grigio; la colonna degli oggetti centrata sotto la minimappa. (Il foglio in mano in terza persona è accantonato, spento nel codice.)
+605 Minimappa: in alto a sinistra, a pixel grossi, col triangolino al centro e il mondo che gira con la visuale; colori del mondo ridotti a pochi toni, rilievo in tre ombre, edifici in grigio; la colonna degli oggetti centrata sotto. Le zone esplorate (entro 200 m da dove si è passati) restano registrate nel salvataggio per una mappa futura. (La mappa grande col tasto M, fino all'ultima forma di mappa antica in prospettiva, è stata tolta il 7/11: "per adesso elimina la mappa grande e il modo di entrarci".)
 610 Salvataggio automatico di salute, oggetti e modifiche al mondo (si può disattivare)
 620 Temperatura e FPS nel menu
 630 Foto dello schermo (Ctrl+S), schermo intero (F11), cambio di monitor (F10)
