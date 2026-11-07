@@ -35,6 +35,8 @@ static partial class Checks
                 by.Y = fire.Head.Y - 0.1f;
                 var look = Vector3.Normalize(fire.Head - (by + new Vector3(0f, 1.2f, 0f)));
                 Require(h.SetTorch(by, by + new Vector3(0f, 1.2f, 0f), look, true) == fire && h.Warmed, $"seme {seed}: il camino non si accende con la torcia");
+                var mouth = fire.Head + Vector3.Normalize((h.Middle - fire.Head) with { Y = 0f }) * 0.6f;
+                Require(h.FireTouched(mouth with { Y = fire.Head.Y - 0.1f }) && !h.FireTouched(by), $"seme {seed}: il fuoco non scotta alla bocca del camino, o scotta a 1,6 m");
                 h.Reset();
                 if (seed == 1337) Console.WriteLine($"        camino a {fire.Head.X:0.0} {fire.Head.Y:0.0} {fire.Head.Z:0.0}, fumo da {fire.Flue.Value.X:0.0} {fire.Flue.Value.Y:0.0} {fire.Flue.Value.Z:0.0}");
             }

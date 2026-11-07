@@ -391,6 +391,10 @@ public abstract class Building
     public bool Warmed => _torches.Any(t => t.Flue is not null && t.Lit);
     /// <summary>How far <paramref name="at"/> stands from the nearest fire burning in its hearths, upstairs the farther (none lit: infinity; Climate.Indoors).</summary>
     public float FireAway(Vector3 at) => _torches.Where(t => t.Flue is not null && t.Lit).Select(t => Vector3.Distance(t.Head, at)).DefaultIfEmpty(float.PositiveInfinity).Min();
+    /// <summary>Whether <paramref name="at"/> (the feet) is against a fire burning in a hearth: within <see cref="FireTouch"/> of it across the floor, on its level
+    /// (7 November 2026: "toccare il fuoco invece deve dare danno"; the mantel keeps the body out of the hearth, so it is the mouth pressed against).</summary>
+    public bool FireTouched(Vector3 at) => _torches.Any(t => t.Flue is not null && t.Lit && MathF.Abs(at.Y - t.Head.Y) < 1f && Vector2.Distance(new(t.Head.X, t.Head.Z), new(at.X, at.Z)) < FireTouch);
+    public const float FireTouch = 0.75f;
     private readonly List<Torch> _torches = new();
     public IReadOnlyList<Torch> Torches => _torches;
     /// <summary>The torches lit (their numbers).</summary>

@@ -11,8 +11,11 @@ namespace Alone;
 
 public sealed partial class Game
 {
-    /// <summary>The air's temperature out of doors now (Climate), in degrees.</summary>
-    private float Outdoors => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
+    /// <summary>The air's temperature out of doors (Climate), in degrees: following what the hour and the weather say at Climate.AirPerSecond (7 November 2026, "progressivamente").</summary>
+    private float Outdoors => float.IsNaN(_outdoors) ? OutdoorsNow : _outdoors;
+    private float OutdoorsNow => Climate.Outside(_dayCycle.TimeOfDay, _dayCycle.Elapsed / DayCycle.DayLength, _weather.Rain, _weather.Storm, _weather.Snow);
+    private float _outdoors = float.NaN;
+    private float _burnWait; // (seconds to the fire's next bite, while the fire is touched)
     /// <summary>The air about the player: a room's (Climate.Indoors) in a building, else out of doors.</summary>
     private float Temperature => _scene.Buildings.FirstOrDefault(b => b.Indoors(_player.Position)) is { } room ? Climate.Indoors(Outdoors, room.Chill, room.FireAway(_player.Position)) : Outdoors;
 
@@ -25,17 +28,26 @@ public sealed partial class Game
     /// </summary>
     private void UpdateVitals(float dt)
     {
+        float now = OutdoorsNow;
+        _outdoors = float.IsNaN(_outdoors) ? now : _outdoors + Math.Clamp(now - _outdoors, -Climate.AirPerSecond * dt, Climate.AirPerSecond * dt);
         if (!IntroOver) return;
         _vitals.Update(dt);
-        // The body's temperature (Vitals.BodyHeat): cold air pulls it down, hot air or running in the day's warmth up (Climate).
+        // The body's temperature (Vitals.BodyHeat): cold air pulls it down, hot air or running in the day's warmth up, as hard as the air is far from comfort (Climate.Pull).
         float air = Temperature;
-        bool still = Dying || Sleeping || _player.Flying, running = _player.Running && !_player.Swimming;
-        int pull = still ? 0 : air < Climate.ComfortLow ? -1 : air > Climate.ComfortHigh || running && air >= Climate.RunHeatFrom ? 1 : 0;
-        float harm = pull == 0 ? 0f : Climate.Harm(air) + (pull > 0 && running ? Climate.RunHarm : 0f);
+        bool still = Dying || Sleeping || _player.Flying, running = _player.Running && !_player.Swimming, runningWarm = running && air >= Climate.RunHeatFrom;
+        float pull = still ? 0f : Climate.Pull(air, runningWarm);
+        float harm = pull == 0f ? 0f : Climate.Harm(air) + (pull > 0f && runningWarm ? Climate.RunHarm : 0f);
         bool hurting = _vitals.Expose(dt, pull, harm);
         float aim = hurting ? Math.Clamp(harm / SufferFull, 0.4f, 1f) : 0f;
         _suffering += Math.Clamp(aim - _suffering, -dt / SufferEase, dt / SufferEase);
         if (_player.Flying) return;
+        // Touching a hearth's fire burns: a bite at once, then one every Climate.BurnEvery while still against it.
+        if (!still && _scene.Buildings.Any(b => b.FireTouched(_player.Position)))
+        {
+            _burnWait -= dt;
+            if (_burnWait <= 0f) { _vitals.Damage(Climate.BurnBite); _burnWait = Climate.BurnEvery; _dirty = true; }
+        }
+        else _burnWait = 0f;
         float healthBefore = _vitals.Health;
         _vitals.Land(_player.Impact);
         if (_vitals.Health != healthBefore) _dirty = true;

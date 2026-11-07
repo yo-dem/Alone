@@ -55,8 +55,8 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 ## Sopravvivenza
 
 330 Salute in una barra in alto a destra, piena e verde, sempre più corta e rossa man mano che cala, con la percentuale sopra; si recupera solo mangiando mele; alla morte ci si risveglia alla partenza
-340 Temperatura: freddo di notte, con la neve e in quota; caldo nelle case a porta chiusa (21 gradi), di più col camino acceso (25 nella stanza, fino a 30 accanto al fuoco)
-350 Barra della temperatura del corpo, con sopra i gradi dell'ambiente (azzurri sotto i 17, arancio sopra i 28); sotto la barra della salute; sotto i 17 gradi, dopo un minuto, il gelo toglie salute 5 punti per volta (in media 0,04 al secondo per grado), e così il caldo oltre i 28 (0,02 per grado) o la corsa al sole troppo a lungo (0,4 al secondo)
+340 Temperatura dell'aria che cambia piano piano: freddo di notte; con la neve 2 gradi di giorno e fino a -10 di notte; nelle case a porta chiusa 21 gradi, 25 col camino acceso, 34 davanti al fuoco (anche col gelo fuori); toccare il fuoco scotta (5 punti di salute subito, poi ogni 0,6 s)
+350 Barra della temperatura del corpo, con sopra i gradi dell'ambiente (azzurri sotto i 17, arancio sopra i 28); sotto la barra della salute; sotto i 17 gradi, il corpo si raffredda o si scalda tanto più in fretta quanto più l'aria è lontana dal benessere (a 7 gradi un minuto, a -3 mezzo); arrivato in fondo alla barra, il gelo toglie salute 5 punti per volta (in media 0,04 al secondo per grado), e così il caldo oltre i 28 (0,02 per grado) o la corsa al sole troppo a lungo (0,4 al secondo)
 360 Vignettatura rossa ai bordi dello schermo quando si prende danno dal freddo
 370 Letto per dormire: di notte ci si sveglia all'alba, di giorno alle 20
 

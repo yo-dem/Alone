@@ -46,6 +46,16 @@ static partial class Checks
         // Close to the fire, shut, over 28; farther in the same room a little less, still warmer than with no fire.
         float atFire = Climate.Indoors(2f, 0f, 0.8f), across = Climate.Indoors(2f, 0f, 4f);
         Require(atFire > Climate.ComfortHigh && across < atFire && across > Climate.Indoors(2f, 0f), $"vicino al camino {atFire:0.0} gradi, lontano {across:0.0}: non supera i 28 vicino o non cala allontanandosi");
+        // In front of the fire hot whatever the cold, the door open in the snow at night; the snow at night far under the day's 2.
+        Require(Climate.Indoors(-10f, 1f, 0.8f) > Climate.ComfortHigh, "davanti al camino con la porta aperta nella neve di notte non fa caldo");
+        Require(Climate.Outside(0f, 0, 0f, 0f, 1f) < -9f && MathF.Abs(Climate.Outside(0.5f, 0, 0f, 0f, 1f) - Climate.SnowAir) < 0.01f, $"con la neve di notte {Climate.Outside(0f, 0, 0f, 0f, 1f):0.0} gradi, di giorno {Climate.Outside(0.5f, 0, 0f, 0f, 1f):0.0}");
+        // The body goes to the cold end as fast as the cold is deep: at 7 degrees in BodyTurnSeconds, at -3 in half of it.
+        {
+            var mild = new Vitals(); var deep = new Vitals();
+            for (float t = 0f; t < 10f; t += 0.1f) { mild.Expose(0.1f, Climate.Pull(7f, false), 0f); deep.Expose(0.1f, Climate.Pull(-3f, false), 0f); }
+            Require(MathF.Abs(deep.BodyHeat - 2f * mild.BodyHeat) < 0.01f && mild.BodyHeat < 0f, $"il corpo non si raffredda in proporzione al freddo ({mild.BodyHeat:0.00} a 7 gradi, {deep.BodyHeat:0.00} a -3)");
+            Require(Climate.Pull(20f, false) == 0f && Climate.Pull(20f, true) == Climate.RunPull && Climate.Pull(38f, false) == 1f, "la spinta del caldo o della corsa è sbagliata");
+        }
         var vitals = new Vitals();
         vitals.Wear(1f);
         Require(vitals.Health == Vitals.Max - 1f && vitals.Hurt == 0f, "il freddo fa lampeggiare il rosso, o non toglie salute");

@@ -74,12 +74,17 @@ public sealed class Vitals
     public const float ExposureBite = 5f;
     private float _owed;
 
-    /// <summary>A step pulled towards <paramref name="pull"/> (-1 cold, 1 hot, 0 neither), at an end taking <paramref name="harm"/> health a second. Returns whether health went.</summary>
-    public bool Expose(float dt, int pull, float harm)
+    /// <summary>
+    /// A step pulled towards the cold (<paramref name="pull"/> below 0) or the heat (above 0), or neither (0), as fast as the pull is strong
+    /// (7 November 2026: "la barra di temperatura del corpo deve crescere o diminuire proporzionalmente alla quantità di freddo/caldo c'è
+    /// nell'ambiente"; until then always <see cref="BodyTurnSeconds"/> from well to an end): a pull of 1 takes that long, 2 half of it.
+    /// At an end, still pulled there, it takes <paramref name="harm"/> health a second. Returns whether health went.
+    /// </summary>
+    public bool Expose(float dt, float pull, float harm)
     {
         float step = dt / BodyTurnSeconds;
-        BodyHeat = pull != 0 ? Math.Clamp(BodyHeat + pull * step, -1f, 1f) : MathF.Sign(BodyHeat) * MathF.Max(0f, MathF.Abs(BodyHeat) - step);
-        if (pull == 0 || BodyHeat != pull || harm <= 0f) { _owed = 0f; return false; }
+        BodyHeat = pull != 0f ? Math.Clamp(BodyHeat + pull * step, -1f, 1f) : MathF.Sign(BodyHeat) * MathF.Max(0f, MathF.Abs(BodyHeat) - step);
+        if (pull == 0f || BodyHeat != MathF.Sign(pull) || harm <= 0f) { _owed = 0f; return false; }
         _owed += harm * dt;
         if (_owed >= ExposureBite) { Wear(ExposureBite); _owed -= ExposureBite; }
         return true;
