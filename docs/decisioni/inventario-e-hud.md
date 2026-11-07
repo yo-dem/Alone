@@ -151,3 +151,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [07/11] **"metti gli slot dei tool più in basso per isolare meglio la minimappa. Rendi più grandi termometro e mela ingrandendo anche le barre corrispondenti"**. Fatto: la colonna degli oggetti parte 24 pixel del carattere sotto la minimappa (prima era centrata in altezza: circa 16 pixel più in basso a 1080p ×3 = ~50 px), senza mai uscire dal fondo dello schermo. Mela e termometro da 12 a 18; barre da 54×3 a 70×5, più distanziate (la temperatura a 44 invece di 36). Non visto. Da giudicare.
+
+
+[07/11] **"fai la minimappa un po' più grande e prova a usare icone 2d in pixel art per mela e termometro"**. Fatto: minimappa da 44 a 56 pixel (circa 110 m attorno invece di 90); la colonna degli oggetti la segue (resta centrata sotto e 24 pixel più in basso). Mela e termometro ora piatti in pixel art, un loro pixel per pixel del carattere: mela corallo 16×17 con luce in alto a sinistra, picciolo e foglia, contorno scuro, che sobbalza a scatti di pixel e sotto il 25% lampeggia più chiara; termometro 8×17 con tubo di vetro, tacche e bulbo rosso. Scelta mia: il rosso nel tubo sale con la temperatura dell'aria (vuoto a -10, pieno a 35). Tolto il termometro a cubetti. Non visto. Da giudicare.

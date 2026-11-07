@@ -60,7 +60,7 @@ public sealed partial class Game
     /// <summary>The interface: the health and temperature bars, messages and the menu.</summary>
     private const double SufferBeat = 1.4;
     private const int BarWidth = 70, BarRight = 10, BarHeight = 5; // (70 by 5 since the night of 7 November 2026, "rendi più grandi termometro e mela ingrandendo anche le barre corrispondenti", 54 by 3 before; the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 34 wide until the evening of 7 November 2026, "rendiamo entrambe le barre più lunghe", 24 from the right with the icons right of them, 8 for a few hours with no apple, 70 for the temperature's beside the apple before)
-    private const float HealthBarY = 14f, HeatBarY = 44f, CornerIconGap = 19f, CornerIconSize = 18f; // (12, 36, 14 and 12 until the bigger icons and bars; the bars' tops (28 for the temperature's until "distanziamo di più verticalmente le due barre"), and the apple and the thermometer left of them ("distanziamole anche dalle loro icone che preferisco a sinistra"): their middle that far from the bars' left end, their size)
+    private const float HealthBarY = 14f, HeatBarY = 44f, CornerIconGap = 19f; // (12, 36 and 14 until the bigger icons and bars, the icons 12 then 18 font pixels while they were models; the bars' tops (28 for the temperature's until "distanziamo di più verticalmente le due barre"), and the apple and the thermometer left of them ("distanziamole anche dalle loro icone che preferisco a sinistra"): their middle that far from the bars' left end, their size)
 
     // The apple by the health's bar, slowly turning, and the thermometer by the temperature's (left of them since that evening; at first right) (7 November 2026: "mettessi a destra della barra della
     // salute la mela che gira, e accanto a quella della temperatura un piccolo termometro fatto con grafica simile"; the apple was gone for the morning).
@@ -73,12 +73,25 @@ public sealed partial class Game
         float shown = MathF.Ceiling(100f * _vitals.Health / Vitals.Max);
         if (_healthShown >= 0f && shown != _healthShown) _healthHopAt = _time;
         _healthShown = shown;
-        float t = (float)(_time - _healthHopAt) / HealthHopSeconds, hop = 0f, swell = 1f;
-        if (t is >= 0f and < 1f) (hop, swell) = (MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 5 * s, 1f + 0.18f * MathF.Sin(MathF.PI * t));
-        float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
+        float t = (float)(_time - _healthHopAt) / HealthHopSeconds, hop = 0f;
+        if (t is >= 0f and < 1f) hop = MathF.Round(MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 5) * s; // (by whole pixels)
+        // (Flat pixel art since the night of 7 November 2026, PixelIcons: "prova a usare icone 2d in pixel art per mela e termometro"; turning models
+        // of voxels until then. A pixel of theirs a font pixel; the apple brighter by turns below a quarter, the thermometer red as high as the air is warm.)
         float x = width - (BarRight + BarWidth + CornerIconGap) * s;
-        _icons.Draw(Resource.Fruit, 1, x, (HealthBarY + BarHeight / 2f) * s - hop, CornerIconSize * s * swell * throb, (float)_time * 1.2f);
-        _icons.DrawThermometer(x, (HeatBarY + BarHeight / 2f) * s, CornerIconSize * s, (float)_time * 0.8f);
+        float glow = _vitals.Health < Vitals.Max / 4 ? 0.25f * (0.5f + 0.5f * MathF.Sin((float)_time * 7f)) : 0f;
+        DrawSprite(PixelIcons.Apple, x, (HealthBarY + BarHeight / 2f) * s - hop, s, glow);
+        DrawSprite(PixelIcons.Thermometer((Temperature - ThermometerCold) / (ThermometerHot - ThermometerCold)), x, (HeatBarY + BarHeight / 2f) * s, s, 0f);
+    }
+    private const float ThermometerCold = -10f, ThermometerHot = 35f;
+
+    // A pixel icon centred on (x, y), a square of `pixel` per pixel of it, brightened by `glow`.
+    private void DrawSprite(Vector4?[,] icon, float x, float y, int pixel, float glow)
+    {
+        int w = icon.GetLength(0), h = icon.GetLength(1);
+        float x0 = MathF.Round(x - w * pixel / 2f), y0 = MathF.Round(y - h * pixel / 2f);
+        for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
+            if (icon[i, j] is { } c) _hud.Rect(x0 + i * pixel, y0 + j * pixel, pixel, pixel, glow > 0f ? Vector4.Lerp(c, Vector4.One, glow) with { W = c.W } : c);
     }
 
     private void DrawHud(int width, int height)
@@ -166,10 +179,11 @@ public sealed partial class Game
         if (_carried.Owned.Contains(Weapon.Lantern))
             _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, 0.5f); // (still, as the things)
         DrawPlaceItems(width, height, s);
-        DrawCornerIcons(width, s);
+
         _icons.End();
         _hud.Begin(width, height);
         if (MinimapShown) DrawMinimapFrame(s, white);
+        DrawCornerIcons(width, s);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
         DrawPlaceCounts(width, height, s, white, soft, red);
         // Two bars in the top right corner, one under the other (7 November 2026: "Per test voglio creare una barra che indichi la salute,

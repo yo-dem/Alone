@@ -20,7 +20,7 @@ public sealed partial class Game
     private const int MapZoomStart = 2;
     private const float MinimapMetres = WorldMap.CellSize;
     // The minimap: its texels across, and its top left corner (font pixels); a texel a font pixel. The full map: a texel two font pixels, inset.
-    private const int MinimapTexels = 44, MinimapCorner = 6, FullMapPixel = 2;
+    private const int MinimapTexels = 56, MinimapCorner = 6, FullMapPixel = 2; // (44 texels until the night of 7 November 2026: "fai la minimappa un po' più grande")
     // The big map's share of the screen's width and height, in the middle (7 November 2026: "riduci la dimensione della mappa grande in modo da vedere parte del
     // resto della mappa di gioco"; until then the whole screen, inset 10 font pixels, over a dark ground).
     private const float FullMapShare = 0.62f;
