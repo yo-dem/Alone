@@ -98,30 +98,29 @@ public sealed partial class Game
     {
         var at = new Vector2(_player.Position.X, _player.Position.Z);
         var look = Heading(_player.Yaw);
-        var (x, y, pixel) = MinimapPlace(width, height, s);
-        _mapPicture.Draw(_map, at, look, _mapOpen || _mapGrow > 0f ? MapZooms[_mapZoom] : MinimapMetres, MinimapTexels, MinimapTexels, false, MapMarks(), look,
-            x, y, pixel, new Vector2(width, height));
+        var (x, y, texels) = MinimapPlace(width, height, s);
+        _mapPicture.Draw(_map, at, look, _mapOpen ? MapZooms[_mapZoom] : MinimapMetres, texels, texels, _mapOpen, MapMarks(), look,
+            x, y, s, new Vector2(width, height));
     }
 
-    // M grows the minimap and brings it to the middle of the screen (8 November 2026: "accantoniamo la mappa grande come la vediamo adesso e invece
-    // quando premo M ingrandiamo la minimappa e la portiamo al centro dello schermo"; the big chart and the sheet in the hand kept, off: ChartMap).
-    // Over MapGrowSeconds, eased, to MinimapOpenShare of the screen's height in whole screen pixels a texel; the wheel's zoom while open.
+    // M opens the map in the middle of the screen (8 November 2026: "accantoniamo la mappa grande come la vediamo adesso e invece quando premo M
+    // ingrandiamo la minimappa e la portiamo al centro dello schermo"; the big chart and the sheet in the hand kept, off: ChartMap). Its pixels the
+    // minimap's, a font pixel each, more of them (MinimapOpenShare of the screen's height), the unexplored dark, Ctrl and the wheel its zoom (the
+    // same evening: "quando apro la mappa non devono aumentare le dimensioni dei pixel, semplicemente deve apparire la mappa con le zone oscurate che
+    // reagisce a ctrl + rotellina per lo zoom"; for an hour it grew, its pixels bigger, the plain wheel its zoom).
     private const bool ChartMap = false;
-    private const float MapGrowSeconds = 0.25f, MinimapOpenShare = 0.6f;
-    private float _mapGrow;
-    private (float X, float Y, float Pixel) MinimapPlace(int width, int height, int s)
+    private const float MinimapOpenShare = 0.6f;
+    private (float X, float Y, int Texels) MinimapPlace(int width, int height, int s)
     {
-        float t = _mapGrow * _mapGrow * (3f - 2f * _mapGrow);
-        float big = MathF.Max(s, MathF.Floor(height * MinimapOpenShare / MinimapTexels));
-        float pixel = float.Lerp(s, big, t);
-        float size = MinimapTexels * pixel;
-        return (float.Lerp(MinimapCorner * s, (width - size) / 2f, t), float.Lerp(MinimapCorner * s, (height - size) / 2f, t), pixel);
+        if (!_mapOpen) return (MinimapCorner * s, MinimapCorner * s, MinimapTexels);
+        int texels = Math.Max(MinimapTexels, (int)(height * MinimapOpenShare / s));
+        return (MathF.Round((width - texels * s) / 2f), MathF.Round((height - texels * s) / 2f), texels);
     }
 
     private void DrawMinimapFrame(int width, int height, int s, Vector4 white)
     {
-        var (x, y, pixel) = MinimapPlace(width, height, s);
-        float size = MinimapTexels * pixel;
+        var (x, y, texels) = MinimapPlace(width, height, s);
+        float size = texels * s;
         _hud.Frame(x - s, y - s, size + 2 * s, size + 2 * s, s, new Vector4(0.05f, 0.03f, 0.1f, 0.9f));
         _hud.Frame(x - 2 * s, y - 2 * s, size + 4 * s, size + 4 * s, s, white with { W = 0.6f });
         // The north (−z) where it lies on the turning map: on the frame, the letter N.

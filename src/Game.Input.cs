@@ -201,7 +201,7 @@ public sealed partial class Game
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
-        if (_mapOpen && !Ctrl) { ZoomMap(wheel.Y); return; } // (the full map's zoom; with Ctrl the view changes as ever, the map kept: "se ho la mappa e uso ctrl + rotellina per andare in terza persona allora deve restarmi la mappa in mano")
+        if (_mapOpen) { if (Ctrl) ZoomMap(wheel.Y); return; } // (the map's zoom with Ctrl, "reagisce a ctrl + rotellina per lo zoom"; the plain wheel does nothing while it is open)
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
         if (Scoping)
         {

@@ -151,7 +151,6 @@ public sealed partial class Game
         if (_mapOpen && (_vitals.Dead || Dying || InBed)) CloseMap();
         if (IntroOver && !_player.Flying && _map.Reveal(_player.Position)) _dirty = true; // (what the minimap shows becomes explored)
         PlaceTestMap();
-        _mapGrow = Math.Clamp(_mapGrow + (_mapOpen ? 1f : -1f) * (float)deltaTime / MapGrowSeconds, 0f, 1f);
         if (Paused)
         {
             UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen

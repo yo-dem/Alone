@@ -64,7 +64,7 @@ public sealed unsafe class MapRenderer : IDisposable
         new(242, 232, 204), // path (paler since the unexplored went beige, 8 November 2026; 216, 198, 152 before)
     ];
     private static readonly float[] Shades = [1.16f, 1f, 0.78f];
-    private static readonly uint Unexplored = Rgba(214, 192, 142), Building = Rgba(156, 150, 168), BuildingEdge = Rgba(44, 38, 56),
+    private static readonly uint Unexplored = Rgba(214, 192, 142), Dark = Rgba(10, 8, 18), Building = Rgba(156, 150, 168), BuildingEdge = Rgba(44, 38, 56),
         Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30), Ink = Rgba(74, 54, 38), Paper = Rgba(234, 218, 178), Char = Rgba(40, 22, 14), Scorch = Rgba(128, 76, 38);
     private static readonly Vector3 Browned = new(186, 146, 96);
     private const int Margin = 5; // (texels of ragged paper outside the neat line)
@@ -112,7 +112,7 @@ public sealed unsafe class MapRenderer : IDisposable
         for (int col = 0; col < texels; col++)
         {
             var at = center + right * ((col - midX) * metres) + up * ((midY - row) * metres);
-            uint look = Look(map, at, fog, marks);
+            uint look = Look(map, at, fog, marks, rim ? Unexplored : Dark); // (the chart's unexplored savanna beige, the open minimap's dark: "con le zone oscurate", 8 November 2026)
             // As a chart (rim): a grid of lines fixed on the world, every GridTexels texels (they go with it as one walks), over land and sea.
             if (rim) { float span = GridTexels * metres; if (Mod(at.X, span) < metres || Mod(at.Y, span) < metres) look = Blend(look, GridInk, 0.38f); }
             _pixels[row * texels + col] = look;
@@ -181,9 +181,9 @@ public sealed unsafe class MapRenderer : IDisposable
         return MathF.Abs(across) <= half * grow * t;
     }
 
-    private static uint Look(WorldMap map, Vector2 at, bool fog, IReadOnlyList<Mark> marks)
+    private static uint Look(WorldMap map, Vector2 at, bool fog, IReadOnlyList<Mark> marks, uint unexplored)
     {
-        if (fog && !map.Explored(at.X, at.Y)) return Unexplored;
+        if (fog && !map.Explored(at.X, at.Y)) return unexplored;
         foreach (var m in marks)
             if (at.X >= m.Min.X && at.X <= m.Max.X && at.Y >= m.Min.Y && at.Y <= m.Max.Y)
                 return at.X - m.Min.X < WorldMap.CellSize || m.Max.X - at.X < WorldMap.CellSize || at.Y - m.Min.Y < WorldMap.CellSize || m.Max.Y - at.Y < WorldMap.CellSize
