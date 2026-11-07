@@ -31,6 +31,7 @@ public sealed class GpuProfiler
 
     public void BeginFrame()
     {
+        RenderTrace.Frame();
         if (!Enabled) return;
         _cpu.Restart();
         // Collect the frame issued Latency frames ago.
@@ -50,6 +51,7 @@ public sealed class GpuProfiler
 
     public void Section(string name)
     {
+        RenderTrace.Mark(name);
         if (!Enabled) return;
         if (_open) _gl.EndQuery(QueryTarget.TimeElapsed);
         uint query = _free.Count > 0 ? _free.Pop() : _gl.GenQuery();
@@ -61,6 +63,7 @@ public sealed class GpuProfiler
 
     public void EndFrame()
     {
+        RenderTrace.Mark("fine del fotogramma");
         if (!Enabled) return;
         if (_open) _gl.EndQuery(QueryTarget.TimeElapsed);
         _open = false;

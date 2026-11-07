@@ -55,6 +55,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_SKIP=sky,grass,...` | skips passes: shadow, terrain, grass, trees, sky, water, post, ripples, tower |
 | `ALONE_DOOR=open` | the tower's door starts open (the log prints where the tower is: "Torre a x, z") |
 | `ALONE_GPU_PROFILE=1` | GPU time of each pass (`GpuProfiler`; on Apple GPUs it overstates: compare FPS with passes skipped instead) |
+| `ALONE_TRACE=1` | to find a driver crash: before each pass the GPU finishes what was sent (glFinish) and the pass is written to `%APPDATA%/Alone/traccia.txt`, a file mapped in memory that survives the crash; after one it names the pass that failed and the eight before (`RenderTrace`; costs frames, added 7 November 2026 for the "Out Of Range Register" crashes near buildings) |
 | `ALONE_POS=600,840` | spawns exactly there (in water the player floats up); also where the player wakes after dying |
 | `ALONE_HEIGHT=70` | starts flying that many metres above the ground (it counts from the ground: over a deep lake that is under water) |
 | `ALONE_YAW=3.14`, `ALONE_PITCH=0.3` | the view's heading and pitch (radians) |

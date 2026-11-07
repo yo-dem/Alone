@@ -102,6 +102,7 @@ public sealed partial class Game
         _scene.Render(f);
 
         // (Not over the opening's black: the interface comes once it is over.)
+        RenderTrace.Mark("interfaccia");
         if (IntroOver)
         {
             DrawHud(size.X, size.Y);

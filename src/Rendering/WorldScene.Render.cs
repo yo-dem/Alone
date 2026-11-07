@@ -192,19 +192,25 @@ public sealed partial class WorldScene
         var shadowCenter = frame.ShadowCenter;
         if (On("shadow")) ShadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
         {
+            RenderTrace.Mark("ombre: terreno");
             Terrain.DrawNear(shadowCenter, ShadowMap.Radius * 1.5f);
+            RenderTrace.Mark("ombre: alberi");
             ShadowMap.SetInstanced(true);
             Trees.DrawShadowCasters();
             ShadowMap.SetInstanced(false);
             ShadowMap.SetCasterModel(Matrix4x4.Identity);
+            RenderTrace.Mark("ombre: blocchi");
             BlockRenderer.Draw(new Frustum(ShadowMap.LightViewProjection));
             if (On("tower"))
             {
                 // (Their shadows from the far meshes, 3 November 2026: the near ones, rounded stone by stone, are some 400 thousand points a house and
                 // 1.3 million La Torre with its walls, and the shadow map cannot tell the rounding; with seven houses near they cost a quarter of the frame.)
+                RenderTrace.Mark("ombre: costruzioni");
                 DrawBuildings(new Frustum(ShadowMap.LightViewProjection), coarse: true);
+                RenderTrace.Mark("ombre: mobili");
                 foreach (var d in _drawn) if (d.Close) d.Furniture?.Draw();
             }
+            RenderTrace.Mark("ombre: polli, personaggio, sassi, animali");
             ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
             Stones.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
@@ -218,6 +224,7 @@ public sealed partial class WorldScene
             }
         });
         // Everything from here to the post-process goes into the HDR scene buffer.
+        RenderTrace.Mark("inizio della scena");
         Post.BeginScene();
         _gl.Clear(ClearBufferMask.DepthBufferBit); // the sky covers every pixel
         CloudNoise.Bind(SkyRenderer.CloudNoiseUnit);
@@ -254,6 +261,7 @@ public sealed partial class WorldScene
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uGlass", 0f);
         ObjectShader.Set("uSnowless", 0f);
+        RenderTrace.Mark("sassi");
         if (On("stones")) Stones.Draw(ObjectShader, eye, float.PositiveInfinity);
 
         // Grass blades are seen from both sides.
@@ -275,6 +283,7 @@ public sealed partial class WorldScene
         TrailMap.Bind();
         if (On("terrain")) Terrain.Draw(viewProjection);
         // The footprints in the snow, on the ground just drawn.
+        RenderTrace.Mark("impronte");
         if (On("footprints") && Footprints.All.Count > 0)
         {
             SetWorldUniforms(FootprintShader, viewProjection, eye, atmosphere, time);
@@ -289,7 +298,9 @@ public sealed partial class WorldScene
         SetWorldUniforms(ChickenShader, viewProjection, eye, atmosphere, time);
         ChickenShader.Set("uGlass", 0f);
         ChickenShader.Set("uSnowless", 0f);
+        RenderTrace.Mark("polli");
         ChickenRenderer.Draw(ChickenShader);
+        RenderTrace.Mark("animali");
 
         // The herds (pigs, rabbits, chicks): the same pack's models, one pose each; then what the
         // host draws (the character and what it holds), with the same lighting.
@@ -299,6 +310,7 @@ public sealed partial class WorldScene
         foreach (var (herds, model) in Herds)
         foreach (var pig in herds.All)
             model.DrawAt(ObjectShader, pig.Position, pig.Heading, pig.Scale, pig.Walk, pig.Run, pig.Stride, pig.Eat, pig.EatClip, pig.Tilt, pig.Hop);
+        RenderTrace.Mark("personaggio e attrezzi");
         if (frame.Actors is { } actors)
         {
             ObjectShader.Use();
@@ -311,6 +323,7 @@ public sealed partial class WorldScene
         SetWorldUniforms(BlockShader, viewProjection, eye, atmosphere, time);
         BlockAtlas.Bind();
         BlockShader.Set("uBlockAtlas", BlockAtlas.Unit);
+        RenderTrace.Mark("blocchi");
         BlockRenderer.Draw(inView);
         // The buildings, with their own pictures (StructureRenderer.Unit) through the same shader.
         if (On("tower") && _pictures is not null)
@@ -321,7 +334,9 @@ public sealed partial class WorldScene
             // (Both sides: the rounded and bent edges of stones part by millimetres, and faces inside the walling are left out; through such a
             // crack the sky showed, right through the wall, 31 October 2026: "buchi". Seen from behind a face stops the view, dark.)
             _gl.Disable(EnableCap.CullFace);
+            RenderTrace.Mark("costruzioni", !RenderTrace.Enabled ? "" : $"({_drawn.Count(d => d.Close)} vicine, {_lightCount} luci)");
             DrawBuildings(inView);
+            RenderTrace.Mark("mobili");
             _gl.Enable(EnableCap.CullFace);
             // (Their furniture, KayKit's, with its own pictures: PropRenderer.)
             BlockShader.Set("uBlockAtlas", PropRenderer.Unit);
@@ -349,6 +364,7 @@ public sealed partial class WorldScene
             Cubes.Draw([heldCube]);
             _gl.DepthRange(0.0, 1.0);
         }
+        RenderTrace.Mark("cubetti");
         if (_cubeList.Count > 0)
         {
             SetWorldUniforms(CubeShader, viewProjection, eye, atmosphere, time);
@@ -435,8 +451,11 @@ public sealed partial class WorldScene
         Profiler.Section("pulviscolo+pioggia");
         float heightAboveGround = eye.Y - Ground.Height(eye.X, eye.Z, eye.Y);
         float pointScale = Post.SceneHeight / (2f * MathF.Tan(frame.FieldOfView / 2));
+        RenderTrace.Mark("pulviscolo");
         Motes.Draw(viewProjection, eye, atmosphere, time, heightAboveGround, pointScale, Indoor);
+        RenderTrace.Mark("pioggia");
         if (eye.Y > TerrainField.WaterLevel) Rain.Draw(viewProjection, eye, time, Weather.Rain, Weather.Storm, atmosphere.Night, pointScale, Indoor);
+        RenderTrace.Mark("neve");
         if (eye.Y > TerrainField.WaterLevel) Snow.Draw(viewProjection, eye, time, Weather.Snow, Weather.Blizzard, atmosphere.Night, pointScale, Indoor);
         // The smoke of the hearths lit, the nearest; grey lit by the sky's light, drifting with the wind (harder in a storm).
         _flues.Clear();
@@ -444,10 +463,12 @@ public sealed partial class WorldScene
             foreach (var t in b.Torches)
                 if (t.Lit && t.Flue is { } flue && Vector3.Distance(flue, eye) < SmokeSeen) _flues.Add(flue);
         _flues.Sort((a, b) => Vector3.DistanceSquared(a, eye).CompareTo(Vector3.DistanceSquared(b, eye)));
+        RenderTrace.Mark("fumo", !RenderTrace.Enabled ? "" : $"({_flues.Count} camini)");
         Smoke.Draw(viewProjection, eye, time, _flues, SmokeGrey * (atmosphere.Ambient + atmosphere.Horizon * 0.5f),
             new Vector3(0.35f, 0f, 0.15f) * (1f + 2f * Weather.Storm));
 
         // (The opening's title goes into the scene, so the bloom gives its letters a real glow.)
+        RenderTrace.Mark("titolo");
         frame.BeforePost?.Invoke();
 
         Profiler.Section("post");

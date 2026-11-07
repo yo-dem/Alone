@@ -193,6 +193,7 @@ public sealed partial class WorldScene : IDisposable
         Snow = new SnowRenderer(gl);
         Post = new PostProcess(gl);
         Profiler = new GpuProfiler(gl);
+        RenderTrace.Start(gl);
         WaterShader = new Shader(gl, TerrainShaders.WaterVertex, TerrainShaders.WaterFragment);
         Water = new WaterRenderer(gl);
     }
