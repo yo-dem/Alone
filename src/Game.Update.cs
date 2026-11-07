@@ -367,7 +367,7 @@ public sealed partial class Game
         }
         // (And what was thrown out of the bag, once it has landed and lain a moment.)
         if (playing && !_vitals.Dead && !_player.Flying && _dropped.Gather(_player.Position, AppleGatherReach, _carried.Things)) _dirty = true;
-        _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm ? (AppleInHand(), _hands.Bitten) : null;
+        _fruits.Held = _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm && !ThroughEyes ? (AppleInHand(), _hands.Bitten) : null; // (through the eyes: AppleInEyes)
         // The cat speaks with its head: no to a fruit it has no need of, yes to one eaten up.
         if (_hands.BalkedAt != _balkSeen)
         {

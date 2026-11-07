@@ -30,10 +30,11 @@ static partial class Checks
             Require(body.Health == Vitals.Max && body.BodyHeat is < 0f and > -1f, $"nella neve si perde salute prima di un minuto ({body.Health:0.0})");
             for (float t = 0f; t < 10f; t += 0.1f) body.Expose(0.1f, -1, snow);
             Require(body.Health < Vitals.Max - 2f && body.BodyHeat == -1f, $"nella neve dopo un minuto non si perde salute ({body.Health:0.0})");
+            Require((Vitals.Max - body.Health) % Vitals.ExposureBite == 0f, $"il freddo non toglie la salute a 5 punti per volta ({body.Health:0.0})");
             for (float t = 0f; t < Vitals.BodyTurnSeconds + 1f; t += 0.1f) body.Expose(0.1f, 0, 0f);
             Require(body.BodyHeat == 0f, "al riparo il corpo non torna normale");
             float health = body.Health;
-            for (float t = 0f; t < Vitals.BodyTurnSeconds + 10f; t += 0.1f) body.Expose(0.1f, 1, Climate.RunHarm);
+            for (float t = 0f; t < Vitals.BodyTurnSeconds + 15f; t += 0.1f) body.Expose(0.1f, 1, Climate.RunHarm); // (0.4 a second: a bite of 5 in 12.5 s)
             Require(body.BodyHeat == 1f && body.Health < health - 1f && Climate.Outside(0.55f, 0, 0f, 0f, 0f) >= Climate.RunHeatFrom && Climate.Outside(0.1f, 0, 0f, 0f, 0f) < Climate.RunHeatFrom,
                 "correndo di giorno non ci si surriscalda, o di notte sì");
         }

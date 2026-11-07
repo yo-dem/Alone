@@ -58,7 +58,16 @@ public sealed partial class Game
         var f = _frame;
         (f.Eye, f.Look, f.View, f.Projection, f.FieldOfView, f.Width, f.Height) = (eye, look, view, projection, ViewAngle, size.X, size.Y);
         (f.HeldCube, f.HandCube) = (null, null);
-        if (HeldWood)
+        if (AppleInEyes)
+        {
+            // Raised toward the mouth while eaten, and smaller at every bite (as from behind, Fruits.Held).
+            float toMouth = _hands.EatProgress is { } eat ? MathF.Sin(MathF.PI * eat) : 0f;
+            var at = Vector3.Lerp(BlockInEyes + HeldSway + ThingBlow, AppleAtMouth, toMouth);
+            f.HeldCube = new DebrisCube(Debris.ModelOf(Resource.Fruit), Vector3.Transform(at, _viewWorld),
+                Quaternion.CreateFromRotationMatrix(_viewWorld) * Quaternion.CreateFromYawPitchRoll(0.6f, -0.15f, 0f), AppleInEyesSize * (1f - 0.27f * _hands.Bitten), Vector3.One);
+            f.HandViewProjection = view * Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)size.X / size.Y, NearPlane, FarPlane);
+        }
+        else if (HeldWood)
         {
             if (ThroughEyes)
             {
@@ -164,6 +173,11 @@ public sealed partial class Game
     // The cube of wood in the hand: as the blocks were held until 15 October 2026, the same sizes and place, big enough to hide
     // that no hand is drawn, drawn over everything with the tools' own view and sway (31 October 2026: "proprio come era tempo fa").
     private bool HeldWood => _shown.Thing == Item.Wood && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null;
+    // The apple in the hand, through the eyes: where the wood is, as the tools and the torch are seen (7 November 2026: "quando ho una mela in mano in
+    // prima persona voglio vederla come si vedono i tools o la torcia"; until then it was drawn at the hand, under the view). From behind, Fruits.Held.
+    private bool AppleInEyes => ThroughEyes && _shown.Thing == Item.Apple && !_vitals.Dead && _cat.HasArm;
+    private static readonly Vector3 AppleAtMouth = new(0.08f, -0.22f, -0.45f);
+    private const float AppleInEyesSize = 0.24f;
     // The torch in the hand burns as soon as it is out (not in the water) and lights what is about. Its fire is the walls' torches' (Flames: "molto
     // meglio quella che usi sulle vere torce"; a mesh of its own until then), but kept about its top as it moves (UpdateTorches, DrawSlash).
     private bool HeldTorch => _shown.Thing == Item.Torch && !_vitals.Dead && _cat.HasArm && _hands.EatProgress is null && !_player.Swimming;

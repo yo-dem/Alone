@@ -57,32 +57,9 @@ public sealed partial class Game
         _hud.End();
     }
 
-    // Health: one apple in the top right corner, slowly turning, with the
-    // percentage beside it. The apple hops briefly when health changes and throbs below a quarter.
-    private const float HealthHopSeconds = 0.55f;
-    private float _healthShown = -1f;
-    private double _healthHopAt = double.NegativeInfinity;
-
-    private void DrawHealthApple(int width, int height, int s)
-    {
-        // (By the percentage shown: the cold and the heat take health little by little, and the apple hopped every frame.)
-        float shown = MathF.Ceiling(100f * _vitals.Health / Vitals.Max);
-        if (_healthShown >= 0f && shown != _healthShown) _healthHopAt = _time;
-        _healthShown = shown;
-        float t = (float)(_time - _healthHopAt) / HealthHopSeconds;
-        float hop = 0f, swell = 1f;
-        if (t is >= 0f and < 1f)
-        {
-            hop = MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 5 * s;
-            swell = 1f + 0.18f * MathF.Sin(MathF.PI * t);
-        }
-        float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
-        _icons.Draw(Resource.Fruit, 1, width - 43 * s, 14 * s - hop, 14 * s * swell * throb, (float)_time * 1.2f);
-    }
-
-    /// <summary>The interface: the health apple, messages and the menu (the kitten carries nothing, so there is no inventory).</summary>
+    /// <summary>The interface: the health and temperature bars, messages and the menu.</summary>
     private const double SufferBeat = 1.4;
-    private const int HeatBarWidth = 34, HeatBarRight = 70; // (in the font's pixels: its width, its right end from the screen's)
+    private const int BarWidth = 34, BarRight = 8; // (the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 70 for the temperature's beside the apple until 7 November 2026)
 
     private void DrawHud(int width, int height)
     {
@@ -168,30 +145,34 @@ public sealed partial class Game
         if (_carried.Owned.Contains(Weapon.Lantern))
             _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, 0.5f); // (still, as the things)
         DrawPlaceItems(width, height, s);
-        DrawHealthApple(width, height, s);
         _icons.End();
         _hud.Begin(width, height);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
         DrawPlaceCounts(width, height, s, white, soft, red);
-        // (Rounded up: any health left never reads 0%.)
-        string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
-        _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
-        // The body's temperature, left of the apple (5 November 2026: "barra che al centro è normale poi andando a sinistra va sul blu mentre il
-        // personaggio inizia a congelare... o verso il rosso a destra quando fa troppo caldo"); the air's degrees over it (and in the menu's info).
-        // (Farther from the apple, its degrees over it, 7 November 2026: "Aggiungi sopra la barra della temperatura del corpo, il valore attuale...
-        // distanzia questa barra rispetto alla mela"; until then 60 font pixels from the right, 12.5 down, no number.)
-        float heatW = HeatBarWidth * s, heatH = 3 * s, heatX = width - HeatBarRight * s - heatW, heatY = 15f * s;
+        // Two bars in the top right corner, one under the other (7 November 2026: "Per test voglio creare una barra che indichi la salute,
+        // inizialmente tutta piena poi se perdo salute va sul rosso. Deve sostituire l'attuale percentuale con la mela... una barra con sopra la
+        // percentuale di salute, poi sotto la barra con la temperatura ambiente e del corpo"; until then a turning apple with the percentage beside it).
+        // First the health: full and green, shorter and redder as it goes, its percentage over it (rounded up: any health left never reads 0%).
+        float cornerW = BarWidth * s, cornerH = 3 * s, barX = width - BarRight * s - cornerW;
+        float healthY = 12f * s, heatY = 28f * s;
+        float left = Math.Clamp(_vitals.Health / Vitals.Max, 0f, 1f);
+        var healthy = new Vector4(0.45f, 0.9f, 0.5f, 0.95f); var dying = new Vector4(1f, 0.2f, 0.2f, 0.95f);
+        _hud.Rect(barX - s, healthY - s, cornerW + 2 * s, cornerH + 2 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.6f));
+        _hud.Rect(barX, healthY, cornerW * left, cornerH, Vector4.Lerp(dying, healthy, left));
+        _hud.TextCentered($"{(int)MathF.Ceiling(100f * left)}%", barX + cornerW / 2f, healthY - 8.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
+        // Then the body's temperature (5 November 2026: "barra che al centro è normale poi andando a sinistra va sul blu mentre il personaggio inizia
+        // a congelare... o verso il rosso a destra quando fa troppo caldo"), over it the air's degrees (7 November 2026: "la temperatura visualizzata
+        // deve essere quella dell'ambiente, non del corpo del personaggio"; that morning the body's, 37 at the middle; also in the menu's info):
+        // blue under comfort, orange over it. (The comma by hand: InvariantGlobalization.)
         var cold = new Vector4(0.3f, 0.55f, 1f, 0.9f); var well = new Vector4(0.92f, 0.9f, 0.95f, 0.9f); var hot = new Vector4(1f, 0.25f, 0.2f, 0.9f);
-        _hud.Rect(heatX - s, heatY - s, heatW + 2 * s, heatH + 2 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.6f));
-        _hud.Gradient(heatX, heatY, heatW / 2, heatH, cold, well);
-        _hud.Gradient(heatX + heatW / 2, heatY, heatW / 2, heatH, well, hot);
-        float heatAt = heatX + heatW * (0.5f + 0.5f * _vitals.BodyHeat);
-        _hud.Rect(heatAt - 2 * s, heatY - 3 * s, 4 * s, heatH + 6 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.85f));
-        _hud.Rect(heatAt - s, heatY - 2 * s, 2 * s, heatH + 4 * s, white);
-        // Over it the air's degrees, not the body's (7 November 2026: "la temperatura visualizzata deve essere quella dell'ambiente, non del corpo
-        // del personaggio"; that morning the body's, 37 at the middle): blue under comfort, orange over it. (The comma by hand: InvariantGlobalization.)
+        _hud.Rect(barX - s, heatY - s, cornerW + 2 * s, cornerH + 2 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.6f));
+        _hud.Gradient(barX, heatY, cornerW / 2, cornerH, cold, well);
+        _hud.Gradient(barX + cornerW / 2, heatY, cornerW / 2, cornerH, well, hot);
+        float heatAt = barX + cornerW * (0.5f + 0.5f * _vitals.BodyHeat);
+        _hud.Rect(heatAt - 2 * s, heatY - 3 * s, 4 * s, cornerH + 6 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.85f));
+        _hud.Rect(heatAt - s, heatY - 2 * s, 2 * s, cornerH + 4 * s, white);
         float air = Temperature;
-        _hud.TextCentered(air.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "°", heatX + heatW / 2f, 3.5f * s, s,
+        _hud.TextCentered(air.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "°", barX + cornerW / 2f, heatY - 10.5f * s, s,
             air < Climate.ComfortLow ? new Vector4(0.6f, 0.8f, 1f, 1f) : air > Climate.ComfortHigh ? new Vector4(1f, 0.65f, 0.3f, 1f) : white);
 
         for (int i = 0; i < _toasts.Count; i++)

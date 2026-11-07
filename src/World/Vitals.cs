@@ -69,14 +69,19 @@ public sealed class Vitals
     /// </summary>
     public float BodyHeat { get; private set; }
     public const float BodyTurnSeconds = 60f;
+    /// <summary>What the cold or the heat takes goes in bites of this much health (7 November 2026: "la vita deve scendere di 5 punti percentuali per volta
+    /// durante il freddo o il caldo estremi"): it is owed little by little, at the same pace as before, and taken when a bite is due.</summary>
+    public const float ExposureBite = 5f;
+    private float _owed;
 
     /// <summary>A step pulled towards <paramref name="pull"/> (-1 cold, 1 hot, 0 neither), at an end taking <paramref name="harm"/> health a second. Returns whether health went.</summary>
     public bool Expose(float dt, int pull, float harm)
     {
         float step = dt / BodyTurnSeconds;
         BodyHeat = pull != 0 ? Math.Clamp(BodyHeat + pull * step, -1f, 1f) : MathF.Sign(BodyHeat) * MathF.Max(0f, MathF.Abs(BodyHeat) - step);
-        if (pull == 0 || BodyHeat != pull || harm <= 0f) return false;
-        Wear(harm * dt);
+        if (pull == 0 || BodyHeat != pull || harm <= 0f) { _owed = 0f; return false; }
+        _owed += harm * dt;
+        if (_owed >= ExposureBite) { Wear(ExposureBite); _owed -= ExposureBite; }
         return true;
     }
 
@@ -103,9 +108,9 @@ public sealed class Vitals
     }
 
     /// <summary>Waking up after dying: half health.</summary>
-    public void Revive() => (Health, Hurt, Stamina, Winded, BodyHeat) = (Max / 2, 0f, 1f, false, 0f);
+    public void Revive() => (Health, Hurt, Stamina, Winded, BodyHeat, _owed) = (Max / 2, 0f, 1f, false, 0f, 0f);
 
-    public void Reset() => (Health, Hurt, Stamina, Winded, BodyHeat) = (Max, 0f, 1f, false, 0f);
+    public void Reset() => (Health, Hurt, Stamina, Winded, BodyHeat, _owed) = (Max, 0f, 1f, false, 0f, 0f);
 
     public VitalsSave Save() => new(Health);
 
