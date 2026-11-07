@@ -145,3 +145,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [07/11] **"riduci la dimensione della mappa grande in modo da vedere parte del resto della mappa di gioco, e permetti al personaggio di muoversi anche quando c'è la mappa. Quindi lascia che WASD funzionino"**. Fatto: la mappa grande occupa il 62% della larghezza e dell'altezza, al centro, e attorno si vede il gioco con l'interfaccia (la minimappa nascosta); con la mappa aperta ci si muove: WASD, Spazio e Shift non la chiudono, gli altri tasti sì; il clic non colpisce. Non visto. Da giudicare.
+
+
+[07/11] **"la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo"**. Fatto: la mappa grande è opaca al 72%, quindi sotto si intravede il gioco; il nero delle zone inesplorate è trasparente allo stesso modo. Non visto. Da giudicare.

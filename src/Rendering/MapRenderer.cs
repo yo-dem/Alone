@@ -30,8 +30,9 @@ public sealed unsafe class MapRenderer : IDisposable
         #version 330 core
         in vec2 vUv;
         uniform sampler2D uMap;
+        uniform float uAlpha;
         out vec4 FragColor;
-        void main() { FragColor = texture(uMap, vUv); }
+        void main() { FragColor = vec4(texture(uMap, vUv).rgb, uAlpha); }
         """;
 
     private readonly GL _gl;
@@ -93,7 +94,7 @@ public sealed unsafe class MapRenderer : IDisposable
     /// The player's triangle in the middle, pointing <paramref name="facing"/>.
     /// </summary>
     public void Draw(WorldMap map, Vector2 center, Vector2 up, float metres, int texels, int rows, bool fog, IReadOnlyList<Mark> marks,
-        Vector2 facing, float x, float y, int pixel, Vector2 screen)
+        Vector2 facing, float x, float y, int pixel, Vector2 screen, float opacity = 1f)
     {
         if (_pixels.Length < texels * rows) _pixels = new uint[texels * rows];
         var right = new Vector2(-up.Y, up.X);
@@ -121,12 +122,16 @@ public sealed unsafe class MapRenderer : IDisposable
         _shader.Set("uScreen", screen);
         _shader.Set("uRect", new Vector4(x, y, texels * pixel, rows * pixel));
         _shader.Set("uMap", 0);
+        _shader.Set("uAlpha", opacity);
+        _gl.Enable(EnableCap.Blend);
+        _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
         _gl.Disable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace);
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindTexture(TextureTarget.Texture2D, _texture);
         _gl.BindVertexArray(_vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, 6);
+        _gl.Disable(EnableCap.Blend);
         _gl.Enable(EnableCap.CullFace);
         _gl.Enable(EnableCap.DepthTest);
     }

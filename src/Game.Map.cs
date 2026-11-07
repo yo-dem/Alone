@@ -24,6 +24,8 @@ public sealed partial class Game
     // The big map's share of the screen's width and height, in the middle (7 November 2026: "riduci la dimensione della mappa grande in modo da vedere parte del
     // resto della mappa di gioco"; until then the whole screen, inset 10 font pixels, over a dark ground).
     private const float FullMapShare = 0.62f;
+    // (Its see-through: "la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo", the same evening.)
+    private const float FullMapOpacity = 0.72f;
 
     // (Test view: ALONE_MAP=1 opens the full map once the opening is over.)
     private static readonly bool TestMap = Environment.GetEnvironmentVariable("ALONE_MAP") == "1";
@@ -98,7 +100,7 @@ public sealed partial class Game
         int texels = (int)(width * FullMapShare) / pixel, rows = (int)(height * FullMapShare) / pixel;
         float x = (width - texels * pixel) / 2f, y = (height - rows * pixel) / 2f;
         var at = new Vector2(_player.Position.X, _player.Position.Z);
-        _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height));
+        _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height), FullMapOpacity);
         _hud.Begin(width, height);
         _hud.Frame(x - s, y - s, texels * pixel + 2 * s, rows * pixel + 2 * s, s, white with { W = 0.6f });
         _hud.Rect(width / 2f - 5 * s, y - 5 * s, 10 * s, 10 * s, new Vector4(0.02f, 0.015f, 0.04f, 1f));
