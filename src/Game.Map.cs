@@ -23,9 +23,12 @@ public sealed partial class Game
     private const int MinimapTexels = 56, MinimapCorner = 6, FullMapPixel = 2; // (44 texels until the night of 7 November 2026: "fai la minimappa un po' più grande")
     // The big map's share of the screen's width and height, in the middle (7 November 2026: "riduci la dimensione della mappa grande in modo da vedere parte del
     // resto della mappa di gioco"; until then the whole screen, inset 10 font pixels, over a dark ground).
-    private const float FullMapShare = 0.62f;
+    private const float FullMapShare = 0.56f, FullMapTall = 0.5f; // (its width and height in shares of the screen's: 0.62 of both, in the middle, until 8 November 2026)
+    // Low on the screen, as a map held to look at, the view still open above it (8 November 2026: "deve essere messa un po' in basso come se la consultassi
+    // senza però limitare troppo la visuale reale"): its foot FullMapFoot font pixels over the screen's.
     // (Its see-through: "la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo", the same evening.)
-    private const float FullMapOpacity = 0.72f;
+    private const float FullMapOpacity = 1f; // (0.72 for an evening; "la mappa grande non deve più essere trasparente", 8 November 2026)
+    private const int FullMapFoot = 8;
 
     // (Test view: ALONE_MAP=1 opens the full map once the opening is over.)
     private static readonly bool TestMap = Environment.GetEnvironmentVariable("ALONE_MAP") == "1";
@@ -97,8 +100,8 @@ public sealed partial class Game
     private void DrawFullMap(int width, int height, int s, Vector4 white)
     {
         int pixel = FullMapPixel * s;
-        int texels = (int)(width * FullMapShare) / pixel, rows = (int)(height * FullMapShare) / pixel;
-        float x = (width - texels * pixel) / 2f, y = (height - rows * pixel) / 2f;
+        int texels = (int)(width * FullMapShare) / pixel, rows = (int)(height * FullMapTall) / pixel;
+        float x = (width - texels * pixel) / 2f, y = height - FullMapFoot * s - rows * pixel;
         var at = new Vector2(_player.Position.X, _player.Position.Z);
         _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height), FullMapOpacity);
         _hud.Begin(width, height);

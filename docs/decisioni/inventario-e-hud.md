@@ -160,3 +160,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [08/11] **"la mela non è la mela a cubetti di prima. Nessun frame della precedente mela ci somiglia. Rimetti la mela 3D e prova a fare un termometro 3d ispirato all'immagine che ti ho mandato"**. Fatto: tornata la mela a cubetti che gira (con saltello e pulsazione come prima, grande 18). Termometro nuovo a cubetti da 7 cm, sull'immagine: tubo di tre cubetti di vetro azzurro chiaro, bianco sul lato sinistro e azzurro più scuro sul destro, rosso fino a metà col cuore arancio, tacche blu notte a destra ogni tre file, tappo blu notte, bulbo tondo arancio col bordo rosso e un riflesso bianco a sinistra; gira sul proprio asse ed è inclinato come prima. Tolte le icone in pixel art. Non visto. Da giudicare.
+
+
+[08/11] **"la mappa grande non deve più essere trasparente e deve essere messa un po' in basso come se la consultassi senza però limitare troppo la visuale reale"**. Fatto: opaca; larga il 56% dello schermo e alta il 50%, centrata in orizzontale e appoggiata in basso (8 pixel del carattere dal fondo), così la metà alta della visuale resta libera. Non visto. Da giudicare.
