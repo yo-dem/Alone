@@ -33,7 +33,7 @@ public sealed partial class Game
         // anche quando c'è la mappa. Quindi lascia che WASD funzionino").
         if (_mapOpen)
         {
-            if (key is not (Key.W or Key.A or Key.S or Key.D or Key.Space or Key.ShiftLeft or Key.ShiftRight))
+            if (key is not (Key.W or Key.A or Key.S or Key.D or Key.Space or Key.ShiftLeft or Key.ShiftRight or Key.ControlLeft or Key.ControlRight)) // (nor Ctrl: with the wheel it changes the view, the map kept, 8 November 2026)
             {
                 CloseMap();
                 return;
@@ -201,7 +201,7 @@ public sealed partial class Game
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
-        if (_mapOpen) { ZoomMap(wheel.Y); return; } // (the full map's zoom)
+        if (_mapOpen && !Ctrl) { ZoomMap(wheel.Y); return; } // (the full map's zoom; with Ctrl the view changes as ever, the map kept: "se ho la mappa e uso ctrl + rotellina per andare in terza persona allora deve restarmi la mappa in mano")
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
         if (Scoping)
         {

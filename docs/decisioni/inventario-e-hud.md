@@ -178,3 +178,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [08/11] **"elimina il movimento laterale della mappa perché è troppo a ondeggiare. Poi ho notato che in terza persona la mappa resta attaccata alla camera ma deve comportarsi esattamente come gli altri attrezzi"**. Chiesto come: scelto "mappa 3D in mano, niente a schermo". Fatto: la mappa grande ondeggia solo su e giù. In terza persona, con la mappa aperta, il personaggio tiene nella mano destra un foglio di carta antica (42×30 cm, bordi bruniti e anneriti su entrambe le facce, cornice e reticolo d'inchiostro sul davanti), di traverso davanti al petto, inclinato verso il viso, col braccio piegato come per la mela; a schermo non compare la mappa grande e resta la minimappa. In prima persona come prima. Non visto: posizione del foglio e del braccio scelte a calcolo, da ritoccare guardandoli. Da giudicare.
+
+
+[08/11] **"se ho la mappa e uso ctrl + rotellina per andare in terza persona allora deve restarmi la mappa in mano"**. Fatto: Ctrl non chiude più la mappa, e Ctrl + rotellina cambia la visuale come sempre anche con la mappa aperta (la rotellina da sola continua a fare lo zoom della mappa); passando in terza persona resta il foglio in mano, tornando in prima la mappa grande. Non visto. Da giudicare.
