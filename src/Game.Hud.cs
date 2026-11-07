@@ -59,10 +59,10 @@ public sealed partial class Game
 
     /// <summary>The interface: the health and temperature bars, messages and the menu.</summary>
     private const double SufferBeat = 1.4;
-    private const int BarWidth = 34, BarRight = 24; // (the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 8 for a few hours of 7 November 2026, with no apple; 70 for the temperature's beside the apple until then)
-    private const float HealthBarY = 12f, HeatBarY = 28f, CornerIconX = 13f, CornerIconSize = 12f; // (the bars' tops, and the apple and the thermometer right of them: their middle from the screen's right, their size)
+    private const int BarWidth = 54, BarRight = 10; // (the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 34 wide until the evening of 7 November 2026, "rendiamo entrambe le barre più lunghe", 24 from the right with the icons right of them, 8 for a few hours with no apple, 70 for the temperature's beside the apple before)
+    private const float HealthBarY = 12f, HeatBarY = 36f, CornerIconGap = 14f, CornerIconSize = 12f; // (the bars' tops (28 for the temperature's until "distanziamo di più verticalmente le due barre"), and the apple and the thermometer left of them ("distanziamole anche dalle loro icone che preferisco a sinistra"): their middle that far from the bars' left end, their size)
 
-    // The apple right of the health's bar, slowly turning, and the thermometer right of the temperature's (7 November 2026: "mettessi a destra della barra della
+    // The apple by the health's bar, slowly turning, and the thermometer by the temperature's (left of them since that evening; at first right) (7 November 2026: "mettessi a destra della barra della
     // salute la mela che gira, e accanto a quella della temperatura un piccolo termometro fatto con grafica simile"; the apple was gone for the morning).
     // The apple hops when the percentage shown changes and throbs below a quarter, as it did beside the percentage.
     private const float HealthHopSeconds = 0.55f;
@@ -76,7 +76,7 @@ public sealed partial class Game
         float t = (float)(_time - _healthHopAt) / HealthHopSeconds, hop = 0f, swell = 1f;
         if (t is >= 0f and < 1f) (hop, swell) = (MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 5 * s, 1f + 0.18f * MathF.Sin(MathF.PI * t));
         float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
-        float x = width - CornerIconX * s;
+        float x = width - (BarRight + BarWidth + CornerIconGap) * s;
         _icons.Draw(Resource.Fruit, 1, x, (HealthBarY + 1.5f) * s - hop, CornerIconSize * s * swell * throb, (float)_time * 1.2f);
         _icons.DrawThermometer(x, (HeatBarY + 1.5f) * s, CornerIconSize * s, (float)_time * 0.8f);
     }
