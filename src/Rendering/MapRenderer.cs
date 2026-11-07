@@ -60,11 +60,13 @@ public sealed unsafe class MapRenderer : IDisposable
         new(42, 112, 112),  // turquoise woods
         new(112, 98, 124),  // rock
         new(222, 224, 238), // snow
-        new(216, 198, 152), // path
+        new(242, 232, 204), // path (paler since the unexplored went beige, 8 November 2026; 216, 198, 152 before)
     ];
     private static readonly float[] Shades = [1.16f, 1f, 0.78f];
-    private static readonly uint Unexplored = Rgba(10, 8, 18), Building = Rgba(156, 150, 168), BuildingEdge = Rgba(44, 38, 56),
-        Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30), RimLight = Rgba(214, 204, 228), RimDark = Rgba(30, 24, 44);
+    private static readonly uint Unexplored = Rgba(214, 192, 142), Building = Rgba(156, 150, 168), BuildingEdge = Rgba(44, 38, 56),
+        Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30), Ink = Rgba(74, 54, 38), Paper = Rgba(234, 218, 178);
+    private static readonly Vector3 GridInk = new(96, 74, 52);
+    private const int GridTexels = 16, BorderStep = 4;
 
     public MapRenderer(GL gl)
     {
@@ -107,7 +109,10 @@ public sealed unsafe class MapRenderer : IDisposable
         for (int col = 0; col < texels; col++)
         {
             var at = center + right * ((col - midX) * metres) + up * ((midY - row) * metres);
-            _pixels[row * texels + col] = Look(map, at, fog, marks);
+            uint look = Look(map, at, fog, marks);
+            // As a chart (rim): a grid of lines fixed on the world, every GridTexels texels (they go with it as one walks), over land and sea.
+            if (rim) { float span = GridTexels * metres; if (Mod(at.X, span) < metres || Mod(at.Y, span) < metres) look = Blend(look, GridInk, 0.38f); }
+            _pixels[row * texels + col] = look;
         }
         // The triangle: the way it points as seen on the picture (its up toward `up`), drawn over in the picture's own pixels.
         var dir = Vector2.Normalize(new Vector2(Vector2.Dot(facing, right), Vector2.Dot(facing, up)));
@@ -121,14 +126,16 @@ public sealed unsafe class MapRenderer : IDisposable
             if (InTriangle(along, across, 1f)) _pixels[row * texels + col] = Arrow;
             else if (InTriangle(along, across, 1.6f)) _pixels[row * texels + col] = ArrowEdge;
         }
-        // A rim of two rings, pale outside and dark in (drawn in the picture, so it leans with a tray).
+        // The border of a chart (8 November 2026: "fai i bordi in modo da sembrare una cartina geografica"), drawn in the picture so it leans with the
+        // tray: an ink line, a band of paper with a chequer of ink and paper every BorderStep along its middle, an ink line in.
         if (rim)
             for (int row = 0; row < rows; row++)
             for (int col = 0; col < texels; col++)
             {
                 int ring = Math.Min(Math.Min(col, texels - 1 - col), Math.Min(row, rows - 1 - row));
-                if (ring == 0) _pixels[row * texels + col] = RimLight;
-                else if (ring == 1) _pixels[row * texels + col] = RimDark;
+                if (ring > 4) continue;
+                int along = ring == Math.Min(row, rows - 1 - row) ? col : row;
+                _pixels[row * texels + col] = ring is 0 or 4 ? Ink : ring == 2 && along / BorderStep % 2 == 0 ? Ink : Paper;
             }
         Upload(texels, rows);
         _shader.Use();
@@ -171,6 +178,10 @@ public sealed unsafe class MapRenderer : IDisposable
         var c = Palette[Math.Min(kind, Palette.Length - 1)] * Shades[Math.Min(shade, 2)];
         return Rgba((int)c.X, (int)c.Y, (int)c.Z);
     }
+
+    private static float Mod(float a, float m) => a - m * MathF.Floor(a / m);
+    private static uint Blend(uint c, Vector3 to, float t) =>
+        Rgba((int)float.Lerp(c & 255, to.X, t), (int)float.Lerp(c >> 8 & 255, to.Y, t), (int)float.Lerp(c >> 16 & 255, to.Z, t));
 
     private static uint Rgba(int r, int g, int b) => (uint)Math.Clamp(r, 0, 255) | (uint)Math.Clamp(g, 0, 255) << 8 | (uint)Math.Clamp(b, 0, 255) << 16 | 0xFF000000u;
 

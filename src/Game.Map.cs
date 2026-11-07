@@ -23,7 +23,7 @@ public sealed partial class Game
     private const int MinimapTexels = 56, MinimapCorner = 6, FullMapPixel = 2; // (44 texels until the night of 7 November 2026: "fai la minimappa un po' più grande")
     // The big map's share of the screen's width and height, in the middle (7 November 2026: "riduci la dimensione della mappa grande in modo da vedere parte del
     // resto della mappa di gioco"; until then the whole screen, inset 10 font pixels, over a dark ground).
-    private const float FullMapShare = 0.56f, FullMapTall = 0.5f; // (its width and height in shares of the screen's: 0.62 of both, in the middle, until 8 November 2026)
+    private const float FullMapShare = 0.72f, FullMapTall = 0.7f; // (0.56 and 0.5 until "rendi tutta la mappa più grande", 8 November 2026; its width and height in shares of the screen's: 0.62 of both, in the middle, until 8 November 2026)
     // Low on the screen, as a map held to look at, the view still open above it (8 November 2026: "deve essere messa un po' in basso come se la consultassi
     // senza però limitare troppo la visuale reale"): its foot FullMapFoot font pixels over the screen's.
     // (Its see-through: "la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo", the same evening.)
@@ -112,11 +112,12 @@ public sealed partial class Game
         _hud.Rect(width / 2f - 5 * s, y - 5 * s, 10 * s, 10 * s, new Vector4(0.02f, 0.015f, 0.04f, 1f));
         _hud.TextCentered("N", width / 2f + 0.5f * s, y - 3.5f * s, s, white);
         // The scale: a bar of 10 texels, and the metres it spans.
-        float bar = 10 * pixel, by = y + tall - 8 * s;
-        _hud.Rect(x + 6 * s, by, bar, s, white);
-        _hud.Rect(x + 6 * s, by - 2 * s, s, 3 * s, white);
-        _hud.Rect(x + 6 * s + bar - s, by - 2 * s, s, 3 * s, white);
-        _hud.Text($"{(int)(10 * MapZooms[_mapZoom])} M", x + 6 * s + bar + 4 * s, by - 3 * s, s, white);
+        var ink = new Vector4(74 / 255f, 54 / 255f, 38 / 255f, 1f); // (the chart's ink: white was lost on the beige)
+        float bar = 10 * pixel, by = y + tall - 18 * s, bx = x + 16 * s; // (inside the chart's border)
+        _hud.Rect(bx, by, bar, s, ink);
+        _hud.Rect(bx, by - 2 * s, s, 3 * s, ink);
+        _hud.Rect(bx + bar - s, by - 2 * s, s, 3 * s, ink);
+        _hud.Text($"{(int)(10 * MapZooms[_mapZoom])} M", bx + bar + 4 * s, by - 3 * s, s, ink);
         _hud.End();
     }
 }
