@@ -105,7 +105,7 @@ public sealed partial class Game
     // che abbiamo anche stilato come mappa antica. Se apro la mappa dalla terza persona devo rientrare in prima persona per vederla"): the minimap grows
     // over MapGrowSeconds from its corner to where the chart lies, then the chart is there (DrawFullMap); shut, it shrinks back. Opened from behind,
     // the view goes to the eyes for as long as it is open, and back behind after. (For an hour before, M only showed the minimap bigger, its pixels
-    // the same, the unexplored dark: MinimapOpenShare, kept for the record in MinimapPlace\'s history.)
+    // the same, the unexplored dark.)
     private const bool ChartMap = true;
     private const float MapGrowSeconds = 0.3f;
     private float _mapGrow;
