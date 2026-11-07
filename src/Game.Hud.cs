@@ -83,9 +83,6 @@ public sealed partial class Game
     /// <summary>The interface: the health apple, messages and the menu (the kitten carries nothing, so there is no inventory).</summary>
     private const double SufferBeat = 1.4;
     private const int HeatBarWidth = 34, HeatBarRight = 70; // (in the font's pixels: its width, its right end from the screen's)
-    // The body's temperature in degrees, from Vitals.BodyHeat: BodyWell at the middle, BodyFrozen at the cold end, BodyBurning at the hot one.
-    private const float BodyWell = 37f, BodyFrozen = 35f, BodyBurning = 39.5f;
-    private static float BodyDegrees(float heat) => heat < 0f ? float.Lerp(BodyWell, BodyFrozen, -heat) : float.Lerp(BodyWell, BodyBurning, heat);
 
     private void DrawHud(int width, int height)
     {
@@ -180,7 +177,7 @@ public sealed partial class Game
         string health = $"{(int)MathF.Ceiling(100f * _vitals.Health / Vitals.Max)}%";
         _hud.Text(health, width - 33 * s, 10.5f * s, s, _vitals.Health < Vitals.Max / 4 ? red : white);
         // The body's temperature, left of the apple (5 November 2026: "barra che al centro è normale poi andando a sinistra va sul blu mentre il
-        // personaggio inizia a congelare... o verso il rosso a destra quando fa troppo caldo"); the air's is in the menu's info.
+        // personaggio inizia a congelare... o verso il rosso a destra quando fa troppo caldo"); the air's degrees over it (and in the menu's info).
         // (Farther from the apple, its degrees over it, 7 November 2026: "Aggiungi sopra la barra della temperatura del corpo, il valore attuale...
         // distanzia questa barra rispetto alla mela"; until then 60 font pixels from the right, 12.5 down, no number.)
         float heatW = HeatBarWidth * s, heatH = 3 * s, heatX = width - HeatBarRight * s - heatW, heatY = 15f * s;
@@ -191,9 +188,11 @@ public sealed partial class Game
         float heatAt = heatX + heatW * (0.5f + 0.5f * _vitals.BodyHeat);
         _hud.Rect(heatAt - 2 * s, heatY - 3 * s, 4 * s, heatH + 6 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.85f));
         _hud.Rect(heatAt - s, heatY - 2 * s, 2 * s, heatH + 4 * s, white);
-        float body = BodyDegrees(_vitals.BodyHeat); // (the comma by hand: the game runs without cultures, InvariantGlobalization)
-        _hud.TextCentered(body.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "°", heatX + heatW / 2f, 3.5f * s, s,
-            _vitals.BodyHeat <= -0.5f ? new Vector4(0.6f, 0.8f, 1f, 1f) : _vitals.BodyHeat >= 0.5f ? new Vector4(1f, 0.65f, 0.3f, 1f) : white);
+        // Over it the air's degrees, not the body's (7 November 2026: "la temperatura visualizzata deve essere quella dell'ambiente, non del corpo
+        // del personaggio"; that morning the body's, 37 at the middle): blue under comfort, orange over it. (The comma by hand: InvariantGlobalization.)
+        float air = Temperature;
+        _hud.TextCentered(air.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + "°", heatX + heatW / 2f, 3.5f * s, s,
+            air < Climate.ComfortLow ? new Vector4(0.6f, 0.8f, 1f, 1f) : air > Climate.ComfortHigh ? new Vector4(1f, 0.65f, 0.3f, 1f) : white);
 
         for (int i = 0; i < _toasts.Count; i++)
         {
