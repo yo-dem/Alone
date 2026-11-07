@@ -29,6 +29,7 @@ public sealed partial class Game
     // (Its see-through: "la mappa grande deve essere un po' trasparente, in modo che sia più facile vedere dove mi muovo", the same evening.)
     private const float FullMapOpacity = 1f; // (0.72 for an evening; "la mappa grande non deve più essere trasparente", 8 November 2026)
     private const int FullMapFoot = 8;
+    private const float FullMapFar = 0.62f, FullMapLean = 0.6f;
 
     // (Test view: ALONE_MAP=1 opens the full map once the opening is over.)
     private static readonly bool TestMap = Environment.GetEnvironmentVariable("ALONE_MAP") == "1";
@@ -101,15 +102,17 @@ public sealed partial class Game
     {
         int pixel = FullMapPixel * s;
         int texels = (int)(width * FullMapShare) / pixel, rows = (int)(height * FullMapTall) / pixel;
-        float x = (width - texels * pixel) / 2f, y = height - FullMapFoot * s - rows * pixel;
+        // A tray seen in perspective, lying away from the eye (8 November 2026: "la mappa deve essere più a vassoio in prospettiva, e far vedere
+        // quindi più il mondo reale"): its far edge FullMapFar of the near one, as tall on the screen as FullMapLean of its picture.
+        float tall = rows * pixel * FullMapLean;
+        float x = (width - texels * pixel) / 2f, y = height - FullMapFoot * s - tall;
         var at = new Vector2(_player.Position.X, _player.Position.Z);
-        _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height), FullMapOpacity);
+        _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height), FullMapOpacity, FullMapFar, tall, rim: true);
         _hud.Begin(width, height);
-        _hud.Frame(x - s, y - s, texels * pixel + 2 * s, rows * pixel + 2 * s, s, white with { W = 0.6f });
         _hud.Rect(width / 2f - 5 * s, y - 5 * s, 10 * s, 10 * s, new Vector4(0.02f, 0.015f, 0.04f, 1f));
         _hud.TextCentered("N", width / 2f + 0.5f * s, y - 3.5f * s, s, white);
         // The scale: a bar of 10 texels, and the metres it spans.
-        float bar = 10 * pixel, by = y + rows * pixel - 8 * s;
+        float bar = 10 * pixel, by = y + tall - 8 * s;
         _hud.Rect(x + 6 * s, by, bar, s, white);
         _hud.Rect(x + 6 * s, by - 2 * s, s, 3 * s, white);
         _hud.Rect(x + 6 * s + bar - s, by - 2 * s, s, 3 * s, white);

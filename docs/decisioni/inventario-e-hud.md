@@ -163,3 +163,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [08/11] **"la mappa grande non deve più essere trasparente e deve essere messa un po' in basso come se la consultassi senza però limitare troppo la visuale reale"**. Fatto: opaca; larga il 56% dello schermo e alta il 50%, centrata in orizzontale e appoggiata in basso (8 pixel del carattere dal fondo), così la metà alta della visuale resta libera. Non visto. Da giudicare.
+
+
+[08/11] **"la mappa deve essere più a vassoio in prospettiva, e far vedere quindi più il mondo reale"** (un vassoio come richiesta esplicita, diverso dai "vassoi agli angoli" rifiutati). Fatto: la mappa grande è disegnata come un piano che si allontana: il bordo lontano largo il 62% di quello vicino, l'altezza sullo schermo il 60% di prima (circa il 30% dello schermo invece del 50%), le righe lontane più fitte come in prospettiva vera; bordo di due anelli (chiaro fuori, scuro dentro) disegnato nella mappa, così si inclina con lei; N sul bordo lontano, scala in basso a sinistra. Non visto. Da giudicare.

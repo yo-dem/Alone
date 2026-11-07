@@ -17,12 +17,16 @@ public sealed unsafe class MapRenderer : IDisposable
         layout(location = 0) in vec2 aPos;
         uniform vec4 uRect; // x, y, w, h in pixels, top left origin
         uniform vec2 uScreen;
+        uniform float uTop; // the far (top) edge's width over the near one's: 1 flat, less a tray seen in perspective
         out vec2 vUv;
         void main()
         {
             vUv = aPos;
-            vec2 p = uRect.xy + aPos * uRect.zw;
-            gl_Position = vec4(p.x / uScreen.x * 2.0 - 1.0, 1.0 - p.y / uScreen.y * 2.0, 0.0, 1.0);
+            float across = mix(uTop, 1.0, aPos.y);
+            vec2 p = vec2(uRect.x + uRect.z * (0.5 + (aPos.x - 0.5) * across), uRect.y + aPos.y * uRect.w);
+            // (w the inverse of the width there: the picture drawn across the trapezoid as a plane going away, its far rows closer together.)
+            float w = 1.0 / across;
+            gl_Position = vec4(vec2(p.x / uScreen.x * 2.0 - 1.0, 1.0 - p.y / uScreen.y * 2.0) * w, 0.0, w);
         }
         """;
 
@@ -60,7 +64,7 @@ public sealed unsafe class MapRenderer : IDisposable
     ];
     private static readonly float[] Shades = [1.16f, 1f, 0.78f];
     private static readonly uint Unexplored = Rgba(10, 8, 18), Building = Rgba(156, 150, 168), BuildingEdge = Rgba(44, 38, 56),
-        Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30);
+        Arrow = Rgba(255, 244, 200), ArrowEdge = Rgba(20, 14, 30), RimLight = Rgba(214, 204, 228), RimDark = Rgba(30, 24, 44);
 
     public MapRenderer(GL gl)
     {
@@ -94,7 +98,7 @@ public sealed unsafe class MapRenderer : IDisposable
     /// The player's triangle in the middle, pointing <paramref name="facing"/>.
     /// </summary>
     public void Draw(WorldMap map, Vector2 center, Vector2 up, float metres, int texels, int rows, bool fog, IReadOnlyList<Mark> marks,
-        Vector2 facing, float x, float y, int pixel, Vector2 screen, float opacity = 1f)
+        Vector2 facing, float x, float y, int pixel, Vector2 screen, float opacity = 1f, float top = 1f, float tall = -1f, bool rim = false)
     {
         if (_pixels.Length < texels * rows) _pixels = new uint[texels * rows];
         var right = new Vector2(-up.Y, up.X);
@@ -117,10 +121,20 @@ public sealed unsafe class MapRenderer : IDisposable
             if (InTriangle(along, across, 1f)) _pixels[row * texels + col] = Arrow;
             else if (InTriangle(along, across, 1.6f)) _pixels[row * texels + col] = ArrowEdge;
         }
+        // A rim of two rings, pale outside and dark in (drawn in the picture, so it leans with a tray).
+        if (rim)
+            for (int row = 0; row < rows; row++)
+            for (int col = 0; col < texels; col++)
+            {
+                int ring = Math.Min(Math.Min(col, texels - 1 - col), Math.Min(row, rows - 1 - row));
+                if (ring == 0) _pixels[row * texels + col] = RimLight;
+                else if (ring == 1) _pixels[row * texels + col] = RimDark;
+            }
         Upload(texels, rows);
         _shader.Use();
         _shader.Set("uScreen", screen);
-        _shader.Set("uRect", new Vector4(x, y, texels * pixel, rows * pixel));
+        _shader.Set("uRect", new Vector4(x, y, texels * pixel, tall > 0f ? tall : rows * pixel));
+        _shader.Set("uTop", top);
         _shader.Set("uMap", 0);
         _shader.Set("uAlpha", opacity);
         _gl.Enable(EnableCap.Blend);
