@@ -148,6 +148,9 @@ public sealed partial class Game
         PlaceTestBag();
         UpdateStoreOpening();
         if (_bagOpen && _vitals.Dead) CloseBag(); // (the world goes on with the bag open: dying shuts it)
+        if (_mapOpen && (_vitals.Dead || Dying || InBed)) CloseMap();
+        if (IntroOver && !_player.Flying && _map.Reveal(_player.Position)) _dirty = true; // (what the minimap shows becomes explored)
+        PlaceTestMap();
         if (Paused)
         {
             UpdateTitle(deltaTime); // keep menu statistics current while the world is frozen
@@ -158,7 +161,7 @@ public sealed partial class Game
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !InBed; // nothing answers the player during the opening, in the menu, dying or asleep (and waking)
+        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !InBed && !_mapOpen; // (nor with the map open) nothing answers the player during the opening, in the menu, dying or asleep (and waking)
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;

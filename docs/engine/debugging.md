@@ -63,6 +63,7 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_SWORD=1` | once the opening is over: through the eyes with the sword in hand |
 | `ALONE_TOWERS=1` / `=2` | the five kinds of tower (or four towers varied from seeds) in a row 34 m from the start toward +x, in place of the tower (`ALONE_POS=-772,-336 ALONE_HEIGHT=9 ALONE_YAW=0 ALONE_PITCH=-0.02` frames them at seed 1337) |
 | `ALONE_APPLE=1` | once the opening is over: the apples in the hand (the arm bent) |
+| `ALONE_MAP=1` | once the opening is over: the full map open (M), north up, the black where one has not been (`Game.Map`) |
 | `ALONE_BAG=1` | once the opening is over: the bag open (TAB) with the sword, the bow and the pickaxe in it, and the axe dragged over it |
 | `ALONE_STORE=1` | once the opening is over: the wardrobe upstairs in the tower opened, its doors and the bag with the ARMADIO grid beside it (shoot from the upper room: `ALONE_POS=-755.4,-316 ALONE_HEIGHT=5.6` in the default world); its place written out ("Armadio a x y z"); with `ALONE_STORE_LID=1` only its doors open |
 | `ALONE_STORE=chest` | the nearest chest opened with the bag and the BAULE grid; its place written out ("Baule a x y z"). With `ALONE_STORE_LID=1` the bag shut again, only the lid up (`ALONE_POS=-747.3,-336 ALONE_HEIGHT=1.4 ALONE_YAW=2.16 ALONE_PITCH=-0.4 ALONE_TIME=0.45`, in a house of the hamlet) |

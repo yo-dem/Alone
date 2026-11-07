@@ -236,6 +236,7 @@ public sealed partial class Game : IDisposable
     private const bool WalkersOn = false;
     private Hud _hud = null!;
     private IconRenderer _icons = null!;
+    private MapRenderer _mapPicture = null!;
     private Player _player = new();
 
     // Eating fruit where it lies (left button).
@@ -308,6 +309,7 @@ public sealed partial class Game : IDisposable
 
         _hud = new Hud(_gl);
         _icons = new IconRenderer(_gl);
+        _mapPicture = new MapRenderer(_gl);
         // The saved game: the health now, each world's changes as it is built.
         if (SaveGame.Load() is { } save) _save = save;
         if (_save.Options.SaveWorld && _save.Vitals is { } vitals) _vitals.Load(vitals);
@@ -484,6 +486,7 @@ public sealed partial class Game : IDisposable
         _scene?.Dispose();
         _hud?.Dispose();
         _icons?.Dispose();
+        _mapPicture?.Dispose();
         _cat?.Dispose();
         _sword?.Dispose();
         _pickaxe?.Dispose();

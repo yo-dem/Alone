@@ -31,6 +31,7 @@ public sealed partial class Game
     private void BuildWorld()
     {
         _scene.Build(_save.Seed);
+        _map = new WorldMap(_terrainField, _scene.Footpaths, _treeField);
         _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals) { Furniture = _scene.Smashing, Spilled = (item, count, at, high) => _dropped.Spill(item, count, at, high) };
         BuildSkeletons();
         LoadWorldState();
@@ -62,6 +63,7 @@ public sealed partial class Game
         _treeField.LoadPlantedReeds(world.PlantedReeds.Select(r => (new Vector3(r.X, r.Y, r.Z), r.At)));
         _fruits.Load(world.PickedFruit);
         _dropped.Load(world.Dropped);
+        _map.Load(world.Explored);
         // (What was kept in the stores; a tool kept there is one: not also on the belt or in the bag, where loading put any missing.)
         // A tower of the world is known by its key and may be worked out only later: its stores wait in _keptStores until then.
         _keptStores.Clear();
@@ -141,6 +143,7 @@ public sealed partial class Game
             Broken = SavedBroken(),
             Torches = SavedTorches(),
             Bed = _bed is { } bed ? new BedSave(bed.X, bed.Y, bed.Z) : null,
+            Explored = _map.Save(),
         };
 
     // The furniture broken: as the stores (SavedStores).

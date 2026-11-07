@@ -27,6 +27,17 @@ public sealed partial class Game
     {
         if (!_windowFocused || (_menu.Open && !_menu.InputActive)) return;
         if (!IntroOver) return; // no keys during the opening (not even Esc)
+        // The map (M) takes the keys while open: M or Esc shut it.
+        if (_mapOpen)
+        {
+            if (key is Key.M or Key.Escape) CloseMap();
+            return;
+        }
+        if (key == Key.M && !_menu.Open && !_bagOpen)
+        {
+            OpenMap();
+            return;
+        }
         // The bag (TAB; E too from 25 to 28 October 2026, when E became the action key) takes the keys while open:
         // TAB or Esc close it.
         if (_bagOpen)
@@ -86,7 +97,7 @@ public sealed partial class Game
             case Key.N: // debug: straight to midnight
                 _dayCycle.TimeOfDay = 0f;
                 break;
-            case Key.M: // debug: straight to noon
+            case Key.B: // debug: straight to noon (on M until the map took it, 7 November 2026)
                 _dayCycle.TimeOfDay = 0.5f;
                 break;
             case Key.F10:
@@ -117,7 +128,7 @@ public sealed partial class Game
         if (_bagOpen) { _cursor = ToPixels(position); return; }
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
-        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed) // (nor while lying down and getting up)
+        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed && !_mapOpen) // (nor while lying down and getting up)
         {
             // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
             var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);
@@ -139,6 +150,7 @@ public sealed partial class Game
     private void OnMouseDown(IMouse mouse, MouseButton button)
     {
         if (!_windowFocused || !IntroOver) return;
+        if (_mapOpen) return; // (the map open: no blows nor clicks)
         if (_bagOpen)
         {
             BagPress(button);
@@ -183,6 +195,7 @@ public sealed partial class Game
 
     private void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
+        if (_mapOpen) { ZoomMap(wheel.Y); return; } // (the full map's zoom)
         if (_menu.Open || !_mouseCaptured || !IntroOver || _vitals.Dead) return;
         if (Scoping)
         {

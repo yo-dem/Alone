@@ -86,6 +86,7 @@ public sealed partial class Game
         _hud.Begin(width, height);
         int s = _hud.Scale;
         var white = new Vector4(1f, 0.97f, 1f, 0.95f);
+        if (_mapOpen) { _hud.End(); DrawFullMap(width, height, s, white); return; } // (the map over the whole screen, and nothing else)
         var soft = new Vector4(0.9f, 0.86f, 1f, 0.75f);
         var red = new Vector4(1f, 0.45f, 0.5f, 1f);
 
@@ -161,6 +162,7 @@ public sealed partial class Game
         _hud.Frame(lanternAt.X, lanternAt.Y, lanternSize, lanternSize, Math.Max(1, _carried.LanternLit ? s : s / 2), _carried.LanternLit ? pink : new Vector4(1f, 1f, 1f, 0.25f));
         DrawPlaceBoxes(width, height, s, pink);
         _hud.End();
+        if (MinimapShown) DrawMinimap(width, height, s);
         _icons.Begin(width, height);
         if (_carried.Owned.Contains(Weapon.Lantern))
             _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, 0.5f); // (still, as the things)
@@ -168,6 +170,7 @@ public sealed partial class Game
         DrawCornerIcons(width, s);
         _icons.End();
         _hud.Begin(width, height);
+        if (MinimapShown) DrawMinimapFrame(s, white);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
         DrawPlaceCounts(width, height, s, white, soft, red);
         // Two bars in the top right corner, one under the other (7 November 2026: "Per test voglio creare una barra che indichi la salute,

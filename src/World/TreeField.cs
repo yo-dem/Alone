@@ -699,6 +699,9 @@ public sealed class TreeField : IDisposable
     /// The forest noise at (x, z), which decides where the woods are. Among the islands it rises
     /// toward the middle of each, so their hearts are thickly wooded.
     /// </summary>
+    /// <summary>Whether (x, z), at height <paramref name="y"/>, lies in the woods (the map's woods: WorldMap).</summary>
+    public bool Wooded(float x, float z, float y) => Forest(x, z) > WoodsThreshold(x, z, y);
+
     private float Forest(float x, float z)
     {
         float forest = _forest.Fractal(x * 0.0025f, z * 0.0025f, 3);

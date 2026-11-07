@@ -39,6 +39,7 @@ public sealed class WorldSave
     public List<BrokenSave> Broken { get; set; } = new(); // (the furniture broken)
     public List<BrokenSave> Torches { get; set; } = new(); // (the torches lit: as the furniture broken; for the buildings by the start, lit at a new game, those put out)
     public BedSave? Bed { get; set; } // (where the player last slept: dying, one wakes there; null: at the start)
+    public List<long> Explored { get; set; } = new(); // (the map's cells explored: WorldMap)
 }
 
 /// <summary>Where the player stood by the bed they last slept in (the feet, in the world).</summary>
