@@ -36,12 +36,12 @@ static partial class Checks
         Require(wrong == 0, $"{wrong} celle della mappa d'acqua sulla terra o di terra nell'acqua");
         Require(kinds.Count >= 3, $"la mappa attorno alla partenza ha solo {kinds.Count} tipi di cella ({string.Join(", ", kinds)})");
         var start = new Vector3(spawn.X, 0f, spawn.Y);
-        Require(!map.Explored(spawn.X, spawn.Y) && map.Reveal(start) && map.Explored(spawn.X, spawn.Y) && map.Explored(spawn.X + 80f, spawn.Y)
-            && !map.Explored(spawn.X + 140f, spawn.Y), "la mappa non segna esplorato attorno al giocatore (entro 96 m), o lo segna oltre");
+        Require(!map.Explored(spawn.X, spawn.Y) && map.Reveal(start) && map.Explored(spawn.X, spawn.Y) && map.Explored(spawn.X + 180f, spawn.Y)
+            && !map.Explored(spawn.X + 260f, spawn.Y), "la mappa non segna esplorato attorno al giocatore (entro 200 m), o lo segna oltre");
         var saved = map.Save();
         var again = new WorldMap(terrain, paths, trees);
         again.Load(saved);
-        Require(again.Explored(spawn.X + 80f, spawn.Y) && !again.Explored(spawn.X + 140f, spawn.Y), "le zone esplorate non tornano dal salvataggio");
+        Require(again.Explored(spawn.X + 180f, spawn.Y) && !again.Explored(spawn.X + 260f, spawn.Y), "le zone esplorate non tornano dal salvataggio");
         Console.WriteLine($"        {probes.Count} celle attorno alla partenza: {water} d'acqua, tipi {string.Join(", ", kinds)}; {saved.Count} quadretti esplorati");
     }
 }

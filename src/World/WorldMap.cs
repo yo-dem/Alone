@@ -16,7 +16,7 @@ public sealed class WorldMap
 {
     public const float CellSize = 4f;
     public const int ChunkCells = 64;
-    public const float ExploreCell = 16f, RevealRadius = 96f;
+    public const float ExploreCell = 16f, RevealRadius = 200f; // (96, what the minimap shows, until the evening of 7 November 2026: "vorrei che vedesse un area più grande sbloccata")
 
     /// <summary>What a cell shows.</summary>
     public enum Kind : byte { Pending, DeepWater, Water, Beach, Sand, Hay, Meadow, WoodsIndigo, WoodsPink, WoodsTeal, Rock, Snow, Path }

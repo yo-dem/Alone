@@ -251,7 +251,8 @@ public sealed partial class Game
     private int BarGap(int s) => (int)MathF.Max(1, 3 * s);
     private int LanternBox(int s) => BarSlot(s);
     private float BarParting(int s) => 10 * s;
-    private float ColumnLeft(int s) => 6 * s;
+    // (Its middle under the minimap's since 7 November 2026, "allineata al centro con gli slot dei tools": 10 font pixels from the left, 6 until then.)
+    private float ColumnLeft(int s) => MinimapCorner * s + MinimapTexels * s / 2f - BarSlot(s) / 2f;
 
     private float ColumnTop(int height, int s)
     {
