@@ -20,7 +20,10 @@ public sealed partial class Game
     private const int MapZoomStart = 2;
     private const float MinimapMetres = WorldMap.CellSize;
     // The minimap: its texels across, and its top left corner (font pixels); a texel a font pixel. The full map: a texel two font pixels, inset.
-    private const int MinimapTexels = 44, MinimapCorner = 6, FullMapPixel = 2, FullMapInset = 10;
+    private const int MinimapTexels = 44, MinimapCorner = 6, FullMapPixel = 2;
+    // The big map's share of the screen's width and height, in the middle (7 November 2026: "riduci la dimensione della mappa grande in modo da vedere parte del
+    // resto della mappa di gioco"; until then the whole screen, inset 10 font pixels, over a dark ground).
+    private const float FullMapShare = 0.62f;
 
     // (Test view: ALONE_MAP=1 opens the full map once the opening is over.)
     private static readonly bool TestMap = Environment.GetEnvironmentVariable("ALONE_MAP") == "1";
@@ -62,7 +65,7 @@ public sealed partial class Game
 
     private static Vector2 Heading(float yaw) => new(MathF.Cos(yaw), MathF.Sin(yaw));
     // (Not over the black of dying or of sleep.)
-    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed;
+    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !_mapOpen;
 
     /// <summary>The minimap, drawn between the HUD's batches (its frame and the north's letter in the next one: <see cref="DrawMinimapFrame"/>).</summary>
     private void DrawMinimap(int width, int height, int s)
@@ -88,15 +91,12 @@ public sealed partial class Game
         _hud.TextCentered("N", cx + 0.5f * s, cy - 3.5f * s, s, white);
     }
 
-    /// <summary>The full map over the whole screen (the HUD's other things are not drawn while it is open).</summary>
+    /// <summary>The big map in the middle of the screen, over the rest of the HUD (the minimap hidden): the world goes on round it.</summary>
     private void DrawFullMap(int width, int height, int s, Vector4 white)
     {
-        int pixel = FullMapPixel * s, inset = FullMapInset * s;
-        int texels = (width - 2 * inset) / pixel, rows = (height - 2 * inset) / pixel;
+        int pixel = FullMapPixel * s;
+        int texels = (int)(width * FullMapShare) / pixel, rows = (int)(height * FullMapShare) / pixel;
         float x = (width - texels * pixel) / 2f, y = (height - rows * pixel) / 2f;
-        _hud.Begin(width, height);
-        _hud.Rect(0, 0, width, height, new Vector4(0.02f, 0.015f, 0.04f, 1f));
-        _hud.End();
         var at = new Vector2(_player.Position.X, _player.Position.Z);
         _mapPicture.Draw(_map, at, -Vector2.UnitY, MapZooms[_mapZoom], texels, rows, true, MapMarks(), Heading(_player.Yaw), x, y, pixel, new Vector2(width, height));
         _hud.Begin(width, height);

@@ -86,7 +86,6 @@ public sealed partial class Game
         _hud.Begin(width, height);
         int s = _hud.Scale;
         var white = new Vector4(1f, 0.97f, 1f, 0.95f);
-        if (_mapOpen) { _hud.End(); DrawFullMap(width, height, s, white); return; } // (the map over the whole screen, and nothing else)
         var soft = new Vector4(0.9f, 0.86f, 1f, 0.75f);
         var red = new Vector4(1f, 0.45f, 0.5f, 1f);
 
@@ -216,5 +215,6 @@ public sealed partial class Game
         if (_menu.Open) _menu.Draw(_hud, width, _info, _clock, _time, _window.VSync, _window.WindowState == WindowState.Fullscreen, _save.Options.SaveWorld);
 
         _hud.End();
+        if (_mapOpen) DrawFullMap(width, height, s, white); // (over the rest, in the middle: the world still seen round it)
     }
 }

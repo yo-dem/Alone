@@ -29,10 +29,15 @@ public sealed partial class Game
         if (!IntroOver) return; // no keys during the opening (not even Esc)
         // The map (M) takes the keys while open: any of them shuts it (7 November 2026: "può essere tolta non solo con esc o M ma anche premendo un
         // qualsiasi altro tasto"; M or Esc only until then).
+        // The keys that move (WASD, the jump, sneaking) do not: one walks with the map open (the same evening, "permetti al personaggio di muoversi
+        // anche quando c'è la mappa. Quindi lascia che WASD funzionino").
         if (_mapOpen)
         {
-            CloseMap();
-            return;
+            if (key is not (Key.W or Key.A or Key.S or Key.D or Key.Space or Key.ShiftLeft or Key.ShiftRight))
+            {
+                CloseMap();
+                return;
+            }
         }
         if (key == Key.M && !_menu.Open && !_bagOpen)
         {

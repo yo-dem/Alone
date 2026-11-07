@@ -142,3 +142,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [07/11] **"qualcosa non va nella mappa. Permetti di vedere il movimento del triangolino nella mappa quando muovo il mouse. I tasti la chiudono"**. Fatto: con la mappa grande aperta il mouse gira la visuale, e il triangolino gira con lei; il personaggio resta fermo e qualsiasi tasto chiude la mappa, come prima. Non visto. Da chiarire: cos'altro non va nella mappa.
+
+
+[07/11] **"riduci la dimensione della mappa grande in modo da vedere parte del resto della mappa di gioco, e permetti al personaggio di muoversi anche quando c'è la mappa. Quindi lascia che WASD funzionino"**. Fatto: la mappa grande occupa il 62% della larghezza e dell'altezza, al centro, e attorno si vede il gioco con l'interfaccia (la minimappa nascosta); con la mappa aperta ci si muove: WASD, Spazio e Shift non la chiudono, gli altri tasti sì; il clic non colpisce. Non visto. Da giudicare.

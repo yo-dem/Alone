@@ -161,7 +161,7 @@ public sealed partial class Game
         float dt = (float)Math.Min(deltaTime, 0.05); // avoid huge steps after a hitch
 
         var move = Vector2.Zero;
-        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !InBed && !_mapOpen; // (nor with the map open) nothing answers the player during the opening, in the menu, dying or asleep (and waking)
+        bool playing = _mouseCaptured && IntroOver && !_menu.Open && !Dying && !InBed; // nothing answers the player during the opening, in the menu, dying or asleep (and waking)
         if (playing)
         {
             if (_keyboard.IsKeyPressed(Key.W)) move.Y += 1;
@@ -345,7 +345,7 @@ public sealed partial class Game
         bool still = new Vector2(_player.Velocity.X, _player.Velocity.Z).LengthSquared() < 0.09f && _cat.StrikeProgress < 0f;
         _cat.CarryLift = _shown.Tool is Weapon.Pickaxe ? (still ? PickaxeRestLift : PickaxeLift) : appleHeld ? AppleLift : HeldTorch ? float.Lerp(TorchHoldLift, TorchReachLift, _torchReach) : 0f;
         _pickaxeTilt = float.Lerp(_pickaxeTilt, _shown.Tool is Weapon.Pickaxe && still ? PickaxeRestTilt : 0f, 1f - MathF.Exp(-12f * dt));
-        bool striking = playing && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
+        bool striking = playing && !_mapOpen && !changing && !Stowing && (_mouseCaptured && _input.Mice.Any(m => m.IsButtonPressed(MouseButton.Left)));
         // (Axe and pickaxe are swung only at what they can break: a tree, a block, or at a skeleton in reach, as what else is held that
         // can hit one. The sword is a gesture.)
         bool fighter = _carried.HeldItem is not Item.Sword && Skeletons.Harm(_carried.HeldItem) > 0f;
