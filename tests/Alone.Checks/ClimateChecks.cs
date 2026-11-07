@@ -54,6 +54,10 @@ static partial class Checks
             var mild = new Vitals(); var deep = new Vitals();
             for (float t = 0f; t < 10f; t += 0.1f) { mild.Expose(0.1f, Climate.Pull(7f, false), 0f); deep.Expose(0.1f, Climate.Pull(-3f, false), 0f); }
             Require(MathF.Abs(deep.BodyHeat - 2f * mild.BodyHeat) < 0.01f && mild.BodyHeat < 0f, $"il corpo non si raffredda in proporzione al freddo ({mild.BodyHeat:0.00} a 7 gradi, {deep.BodyHeat:0.00} a -3)");
+            var frozen = new Vitals();
+            for (float t = 0f; t < 70f; t += 0.1f) frozen.Expose(0.1f, -1f, 0f);
+            for (float t = 0f; t < Vitals.BodyTurnSeconds / Climate.HearthPull + 0.5f; t += 0.1f) frozen.Expose(0.1f, Climate.HearthPull * Climate.Before(0.8f), 0f);
+            Require(frozen.BodyHeat >= 0f && Climate.Before(3f) == 0f, $"davanti al camino il corpo congelato non torna normale in 10 s ({frozen.BodyHeat:0.00})");
             Require(Climate.Pull(20f, false) == 0f && Climate.Pull(20f, true) == Climate.RunPull && Climate.Pull(38f, false) == 1f, "la spinta del caldo o della corsa è sbagliata");
         }
         var vitals = new Vitals();

@@ -36,6 +36,8 @@ public sealed partial class Game
         float air = Temperature;
         bool still = Dying || Sleeping || _player.Flying, running = _player.Running && !_player.Swimming, runningWarm = running && air >= Climate.RunHeatFrom;
         float pull = still ? 0f : Climate.Pull(air, runningWarm);
+        if (!still && _vitals.BodyHeat < 0f && _scene.Buildings.FirstOrDefault(b => b.Indoors(_player.Position)) is { } hearthRoom)
+            pull = MathF.Max(pull, Climate.HearthPull * Climate.Before(hearthRoom.FireAway(_player.Position))); // (a cold body warms back fast in front of a fire)
         float harm = pull == 0f ? 0f : Climate.Harm(air) + (pull > 0f && runningWarm ? Climate.RunHarm : 0f);
         bool hurting = _vitals.Expose(dt, pull, harm);
         float aim = hurting ? Math.Clamp(harm / SufferFull, 0.4f, 1f) : 0f;

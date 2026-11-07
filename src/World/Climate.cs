@@ -61,8 +61,13 @@ public static class Climate
         float room = float.Lerp(IndoorShut, outside, chill);
         if (!float.IsFinite(fireAway)) return room;
         room += HearthWarmth;
-        return float.Lerp(room, MathF.Max(room, HearthFront), 1f - SmoothStep(HearthClose, HearthFar, fireAway));
+        return float.Lerp(room, MathF.Max(room, HearthFront), Before(fireAway));
     }
+    /// <summary>How much in front of a fire <paramref name="fireAway"/> metres is: 1 within <see cref="HearthClose"/>, 0 from <see cref="HearthFar"/> (and with no fire, infinity).</summary>
+    public static float Before(float fireAway) => float.IsFinite(fireAway) ? 1f - SmoothStep(HearthClose, HearthFar, fireAway) : 0f;
+    /// <summary>A cold body in front of a fire warms back as fast as a pull of this (<see cref="Vitals.Expose"/>; 7 November 2026: "vicino al camino la velocità di
+    /// recupero del calore del personaggio" much higher): from frozen to well in BodyTurnSeconds / HearthPull, 10 s; past well the air's own pull.</summary>
+    public const float HearthPull = 6f;
     /// <summary>Touching the fire (<see cref="Building.FireTouched"/>): <see cref="BurnBite"/> health every <see cref="BurnEvery"/> seconds, with the red flash of a blow.</summary>
     public const float BurnBite = 5f, BurnEvery = 0.6f;
 

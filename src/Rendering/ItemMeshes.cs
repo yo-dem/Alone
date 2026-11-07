@@ -312,6 +312,37 @@ internal static class ItemMeshes
         }
     }
 
+    /// <summary>
+    /// A small thermometer of voxels, as the fruit is made (7 November 2026: "accanto a quella della temperatura un piccolo termometro fatto con
+    /// grafica simile"): a round red bulb at the foot, a pale glass tube with its red column half way up, notches on one side and a pewter cap.
+    /// </summary>
+    public static List<float> Thermometer()
+    {
+        var m = new MeshBuilder();
+        const float v = 0.12f;
+        var red = new Vector3(0.95f, 0.22f, 0.22f); var glass = new Vector3(0.82f, 0.86f, 0.95f); var pewter = new Vector3(0.6f, 0.62f, 0.7f);
+        var foot = new Vector3(-1.5f * v, -4.5f * v, -1.5f * v);
+        // The bulb: 3×3×3 voxels without their corners.
+        for (int y = 0; y < 3; y++)
+        for (int z = 0; z < 3; z++)
+        for (int x = 0; x < 3; x++)
+        {
+            if ((x is 0 or 2 ? 1 : 0) + (y is 0 or 2 ? 1 : 0) + (z is 0 or 2 ? 1 : 0) == 3) continue;
+            var min = foot + new Vector3(x, y, z) * v;
+            m.Box(min, min + new Vector3(v), red * (0.8f + 0.12f * y) * ((x + y + z) % 2 == 0 ? 1f : 0.92f), 0.35f);
+        }
+        // The tube up from the bulb's middle, red to half way, glass above; a notch beside every other voxel; the cap.
+        for (int y = 3; y < 9; y++)
+        {
+            var min = foot + new Vector3(1, y, 1) * v;
+            m.Box(min, min + new Vector3(v), y < 6 ? red * 0.9f : glass * (y % 2 == 0 ? 1f : 0.94f), y < 6 ? 0.35f : 0.1f);
+            if (y % 2 == 0) m.Box(min + new Vector3(v, 0.35f * v, 0.3f * v), min + new Vector3(1.45f * v, 0.65f * v, 0.7f * v), pewter);
+        }
+        var cap = foot + new Vector3(1, 9, 1) * v;
+        m.Box(cap + new Vector3(-0.1f * v, 0f, -0.1f * v), cap + new Vector3(1.1f * v, 0.6f * v, 1.1f * v), pewter);
+        return m.Vertices;
+    }
+
     // The fruit's voxels, how far its ball hangs below the middle (room for the stalk), its stalk and its leaf.
     private const float FruitVoxel = 0.2f, FruitDrop = 0.06f;
     private static readonly (Vector3 Min, Vector3 Max) FruitStalk = (new(-0.04f, 0.32f, -0.04f), new(0.04f, 0.5f, 0.04f));

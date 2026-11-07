@@ -59,7 +59,27 @@ public sealed partial class Game
 
     /// <summary>The interface: the health and temperature bars, messages and the menu.</summary>
     private const double SufferBeat = 1.4;
-    private const int BarWidth = 34, BarRight = 8; // (the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 70 for the temperature's beside the apple until 7 November 2026)
+    private const int BarWidth = 34, BarRight = 24; // (the health's and the temperature's bars, in the font's pixels: their width, their right end from the screen's; 8 for a few hours of 7 November 2026, with no apple; 70 for the temperature's beside the apple until then)
+    private const float HealthBarY = 12f, HeatBarY = 28f, CornerIconX = 13f, CornerIconSize = 12f; // (the bars' tops, and the apple and the thermometer right of them: their middle from the screen's right, their size)
+
+    // The apple right of the health's bar, slowly turning, and the thermometer right of the temperature's (7 November 2026: "mettessi a destra della barra della
+    // salute la mela che gira, e accanto a quella della temperatura un piccolo termometro fatto con grafica simile"; the apple was gone for the morning).
+    // The apple hops when the percentage shown changes and throbs below a quarter, as it did beside the percentage.
+    private const float HealthHopSeconds = 0.55f;
+    private float _healthShown = -1f;
+    private double _healthHopAt = double.NegativeInfinity;
+    private void DrawCornerIcons(int width, int s)
+    {
+        float shown = MathF.Ceiling(100f * _vitals.Health / Vitals.Max);
+        if (_healthShown >= 0f && shown != _healthShown) _healthHopAt = _time;
+        _healthShown = shown;
+        float t = (float)(_time - _healthHopAt) / HealthHopSeconds, hop = 0f, swell = 1f;
+        if (t is >= 0f and < 1f) (hop, swell) = (MathF.Abs(MathF.Sin(MathF.Tau * t)) * (1f - t) * 5 * s, 1f + 0.18f * MathF.Sin(MathF.PI * t));
+        float throb = _vitals.Health < Vitals.Max / 4 ? 1f + 0.07f * MathF.Sin((float)_time * 7f) : 1f;
+        float x = width - CornerIconX * s;
+        _icons.Draw(Resource.Fruit, 1, x, (HealthBarY + 1.5f) * s - hop, CornerIconSize * s * swell * throb, (float)_time * 1.2f);
+        _icons.DrawThermometer(x, (HeatBarY + 1.5f) * s, CornerIconSize * s, (float)_time * 0.8f);
+    }
 
     private void DrawHud(int width, int height)
     {
@@ -145,6 +165,7 @@ public sealed partial class Game
         if (_carried.Owned.Contains(Weapon.Lantern))
             _icons.Draw(_lantern, lanternAt.X + lanternSize / 2f, lanternAt.Y + lanternSize / 2f, lanternSize * 0.85f, 0f, 0.5f); // (still, as the things)
         DrawPlaceItems(width, height, s);
+        DrawCornerIcons(width, s);
         _icons.End();
         _hud.Begin(width, height);
         _hud.Text("F", lanternAt.X + 2 * s, lanternAt.Y + 2 * s, s, _carried.LanternLit ? white : soft);
@@ -154,7 +175,7 @@ public sealed partial class Game
         // percentuale di salute, poi sotto la barra con la temperatura ambiente e del corpo"; until then a turning apple with the percentage beside it).
         // First the health: full and green, shorter and redder as it goes, its percentage over it (rounded up: any health left never reads 0%).
         float cornerW = BarWidth * s, cornerH = 3 * s, barX = width - BarRight * s - cornerW;
-        float healthY = 12f * s, heatY = 28f * s;
+        float healthY = HealthBarY * s, heatY = HeatBarY * s;
         float left = Math.Clamp(_vitals.Health / Vitals.Max, 0f, 1f);
         var healthy = new Vector4(0.45f, 0.9f, 0.5f, 0.95f); var dying = new Vector4(1f, 0.2f, 0.2f, 0.95f);
         _hud.Rect(barX - s, healthY - s, cornerW + 2 * s, cornerH + 2 * s, new Vector4(0.05f, 0.03f, 0.1f, 0.6f));
