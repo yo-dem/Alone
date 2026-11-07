@@ -129,7 +129,7 @@ public sealed partial class Game
         if (_bagOpen) { _cursor = ToPixels(position); return; }
         if (!_mouseCaptured) return;
         // During the opening the view stays as it is (the position is still followed, so it does not jump after).
-        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed && !_mapOpen) // (nor while lying down and getting up)
+        if (_lastMouse is { } last && IntroOver && !_menu.Open && !InBed) // (nor while lying down and getting up; with the map open it turns the view, and the triangle on it, 7 November 2026: "permetti di vedere il movimento del triangolino nella mappa quando muovo il mouse")
         {
             // (In the bow's sight slower, the more the nearer: ScopeSlow / _scopeZoom.)
             var delta = (position - last) * float.Lerp(1f, ScopeSlow / _scopeZoom, ScopeEased);

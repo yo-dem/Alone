@@ -139,3 +139,6 @@ Cronaca delle richieste e dei giudizi dell'utente. In ordine di scrittura, non s
 
 
 [07/11] **"la mappa grande può essere tolta non solo con esc o M ma anche premendo un qualsiasi altro tasto. Vorrei che vedesse un area più grande sbloccata (senza nero). Fai in modo che la mappa in alto a sinistra sia allineata al centro con gli slot dei tools (che si spostano leggermente a destra)"**. Fatto: qualsiasi tasto chiude la mappa grande; l'area esplorata attorno al personaggio passa da 96 a 200 m di raggio; la colonna degli oggetti si sposta di 4 pixel del carattere a destra, col centro sotto il centro della minimappa. Non visto: il gioco non disegnava (0 FPS). Da giudicare.
+
+
+[07/11] **"qualcosa non va nella mappa. Permetti di vedere il movimento del triangolino nella mappa quando muovo il mouse. I tasti la chiudono"**. Fatto: con la mappa grande aperta il mouse gira la visuale, e il triangolino gira con lei; il personaggio resta fermo e qualsiasi tasto chiude la mappa, come prima. Non visto. Da chiarire: cos'altro non va nella mappa.
