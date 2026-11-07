@@ -50,9 +50,16 @@ public sealed partial class Game
         if (_mapOpen || _bagOpen || _menu.Open || !IntroOver || _vitals.Dead || InBed) return;
         _mapOpen = true;
         _mapZoom = MapZoomStart;
+        _mapFromBehind = !_eyesChosen;
+        _eyesChosen = true;
     }
 
-    private void CloseMap() => _mapOpen = false;
+    private void CloseMap()
+    {
+        _mapOpen = false;
+        if (_mapFromBehind) _eyesChosen = false;
+        _mapFromBehind = false;
+    }
 
     private void ZoomMap(float wheel)
     {
@@ -76,7 +83,8 @@ public sealed partial class Game
     // From behind (not through the eyes) the map is a sheet in the hand as the tools are, and nothing of it is on the screen (8 November 2026; the
     // user's choice): held before the chest, the right arm bent as for an apple, the sheet across the body from the hand, tilted up toward the
     // face by MapSheetTilt. Through the eyes the big map as before.
-    private bool MapInHand => ChartMap && _mapOpen && !ThroughEyes && _shown == default && !_player.Swimming && !_vitals.Dead;
+    private bool MapInHand => MapSheetOn && _mapOpen && !ThroughEyes && _shown == default && !_player.Swimming && !_vitals.Dead;
+    private const bool MapSheetOn = false; // (off since the view goes to the eyes for the map: the sheet kept)
     private const float MapSheetTilt = 0.85f, MapSheetIn = 0.16f, MapSheetUp = 0.03f, MapSheetAhead = 0.05f;
     private Matrix4x4 MapSheetPlaced(Vector3 feet)
     {
@@ -91,36 +99,42 @@ public sealed partial class Game
 
     private static Vector2 Heading(float yaw) => new(MathF.Cos(yaw), MathF.Sin(yaw));
     // (Not over the black of dying or of sleep.)
-    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !(ChartMap && _mapOpen && ThroughEyes);
+    private bool MinimapShown => !_vitals.Dead && !Dying && !InBed && !ChartShown;
+
+    // M (8 November 2026, late: "quando si apre la mappa, anche se l'animazione vede aprire la minimappa, in realtà si apre la mappa precedente, quella
+    // che abbiamo anche stilato come mappa antica. Se apro la mappa dalla terza persona devo rientrare in prima persona per vederla"): the minimap grows
+    // over MapGrowSeconds from its corner to where the chart lies, then the chart is there (DrawFullMap); shut, it shrinks back. Opened from behind,
+    // the view goes to the eyes for as long as it is open, and back behind after. (For an hour before, M only showed the minimap bigger, its pixels
+    // the same, the unexplored dark: MinimapOpenShare, kept for the record in MinimapPlace\'s history.)
+    private const bool ChartMap = true;
+    private const float MapGrowSeconds = 0.3f;
+    private float _mapGrow;
+    private bool _mapFromBehind;
+    private bool ChartShown => ChartMap && _mapOpen && _mapGrow >= 1f && ThroughEyes;
 
     /// <summary>The minimap, drawn between the HUD's batches (its frame and the north's letter in the next one: <see cref="DrawMinimapFrame"/>).</summary>
     private void DrawMinimap(int width, int height, int s)
     {
         var at = new Vector2(_player.Position.X, _player.Position.Z);
         var look = Heading(_player.Yaw);
-        var (x, y, texels) = MinimapPlace(width, height, s);
-        _mapPicture.Draw(_map, at, look, _mapOpen ? MapZooms[_mapZoom] : MinimapMetres, texels, texels, _mapOpen, MapMarks(), look,
-            x, y, s, new Vector2(width, height));
+        var (x, y, pixel) = MinimapPlace(width, height, s);
+        _mapPicture.Draw(_map, at, look, MinimapMetres, MinimapTexels, MinimapTexels, false, MapMarks(), look, x, y, pixel, new Vector2(width, height));
     }
 
-    // M opens the map in the middle of the screen (8 November 2026: "accantoniamo la mappa grande come la vediamo adesso e invece quando premo M
-    // ingrandiamo la minimappa e la portiamo al centro dello schermo"; the big chart and the sheet in the hand kept, off: ChartMap). Its pixels the
-    // minimap's, a font pixel each, more of them (MinimapOpenShare of the screen's height), the unexplored dark, Ctrl and the wheel its zoom (the
-    // same evening: "quando apro la mappa non devono aumentare le dimensioni dei pixel, semplicemente deve apparire la mappa con le zone oscurate che
-    // reagisce a ctrl + rotellina per lo zoom"; for an hour it grew, its pixels bigger, the plain wheel its zoom).
-    private const bool ChartMap = false;
-    private const float MinimapOpenShare = 0.6f;
-    private (float X, float Y, int Texels) MinimapPlace(int width, int height, int s)
+    // Where the minimap is: in its corner, or on its way (eased) to the chart's middle, as tall there as the chart is on the screen.
+    private (float X, float Y, float Pixel) MinimapPlace(int width, int height, int s)
     {
-        if (!_mapOpen) return (MinimapCorner * s, MinimapCorner * s, MinimapTexels);
-        int texels = Math.Max(MinimapTexels, (int)(height * MinimapOpenShare / s));
-        return (MathF.Round((width - texels * s) / 2f), MathF.Round((height - texels * s) / 2f), texels);
+        float t = _mapGrow * _mapGrow * (3f - 2f * _mapGrow);
+        float tall = height * FullMapTall * FullMapLean;
+        float midX = width / 2f, midY = height - FullMapFoot * s - tall / 2f;
+        float pixel = float.Lerp(s, tall / MinimapTexels, t), size = MinimapTexels * pixel;
+        return (float.Lerp(MinimapCorner * s, midX - size / 2f, t), float.Lerp(MinimapCorner * s, midY - size / 2f, t), pixel);
     }
 
     private void DrawMinimapFrame(int width, int height, int s, Vector4 white)
     {
-        var (x, y, texels) = MinimapPlace(width, height, s);
-        float size = texels * s;
+        var (x, y, pixel) = MinimapPlace(width, height, s);
+        float size = MinimapTexels * pixel;
         _hud.Frame(x - s, y - s, size + 2 * s, size + 2 * s, s, new Vector4(0.05f, 0.03f, 0.1f, 0.9f));
         _hud.Frame(x - 2 * s, y - 2 * s, size + 4 * s, size + 4 * s, s, white with { W = 0.6f });
         // The north (−z) where it lies on the turning map: on the frame, the letter N.
