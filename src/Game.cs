@@ -379,7 +379,12 @@ public sealed partial class Game : IDisposable
 
     /// <summary>Whether the lantern shows in the left hand (taken with F; put away in the water, while eating and when dead).</summary>
     private float _lanternUp; // (through the eyes, how far up the lantern has come: 0 out of sight, 1 in the hand)
-    private bool LanternShown => _carried.LanternLit && !_player.Swimming && _hands.EatProgress is null && !_vitals.Dead && _cat.HasArm;
+    // (Drawing the bow takes both hands: the lantern is put down while the arrow is nocked and taken back once it is loosed;
+    // 8 November 2026, the user: "quando incocco la freccia, posa momentaneamente la lanterna per poi riprenderla appena lanciata".)
+    private bool LanternShown => _carried.LanternLit && !_player.Swimming && _hands.EatProgress is null && !_vitals.Dead && _cat.HasArm
+        && !(_shown.Tool == Weapon.Bow && _bow.Drawing);
+    /// <summary>Whether the lantern in the hand gives its light (and its glass shines): only once it has come up, not while it is being taken out.</summary>
+    private bool LanternGlows => LanternShown && _lanternUp >= 1f;
 
     // The lantern: its size beside the pack's own, where on its handle the hand holds it and
     // where its flame is (in the model's units, from its foot), and the light it gives.

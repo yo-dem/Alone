@@ -67,7 +67,7 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 400 Ascia: abbatte gli alberi e combatte anche gli scheletri
 410 Piccone: rompe i blocchi e combatte anche gli scheletri
 420 Torcia: accesa in mano; col sinistro accende fiaccole e caminetti, col destro li spegne
-430 Lanterna nella mano sinistra (F), insieme a qualsiasi attrezzo
+430 Lanterna nella mano sinistra (F), insieme a qualsiasi attrezzo; si posa mentre si incocca una freccia e si riprende appena lanciata; fa luce solo quando è arrivata in mano
 440 Mobili da spaccare (sedie, sgabelli, tavoli, botti, barilotti) per avere legna
 
 ## Inventario

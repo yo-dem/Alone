@@ -461,7 +461,7 @@ public sealed partial class Game
     /// <summary>The light of the lantern in the left hand, if it is there.</summary>
     private PointLight? LanternLit()
     {
-        if (!LanternShown) return null;
+        if (!LanternGlows) return null;
         return new PointLight(Vector3.Transform(new Vector3(0f, LanternFlame, 0f), LanternPlaced(CatFeet)), LanternLight, LanternRadius);
     }
 

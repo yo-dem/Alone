@@ -138,7 +138,7 @@ public sealed partial class Game
             _cat.Draw(objectShader, feet, _catHeading);
             HeldModel?.Draw(objectShader, HeldPlaced(feet));
             if (HeldTorch) _torchModel.Draw(objectShader, TorchInHand);
-            if (LanternShown) _lantern.Draw(objectShader, LanternPlaced(feet));
+            if (LanternShown) (LanternGlows ? _lantern : _lanternDark).Draw(objectShader, LanternPlaced(feet));
             return;
         }
         // (Over everything, as Minecraft draws the hand: in a narrow passage it would be in the wall.
@@ -158,7 +158,7 @@ public sealed partial class Game
         if (_lanternUp > 0f)
         {
             // The lantern on the left, in the character's own left hand: the right arm's mesh mirrored.
-            _lantern.Draw(objectShader, LanternThroughEyes());
+            (LanternGlows ? _lantern : _lanternDark).Draw(objectShader, LanternThroughEyes()); // (its glass shines only once it is up, with its light)
             _gl.Disable(EnableCap.CullFace); // (mirrored, its faces turn the other way)
             _cat.DrawArm(objectShader, Matrix4x4.CreateScale(ArmThick, ArmThick, ArmLong) * Matrix4x4.CreateRotationX(ArmDown) * Matrix4x4.CreateRotationY(ArmAside)
                 * Matrix4x4.CreateScale(-1f, 1f, 1f) * Matrix4x4.CreateTranslation(LeftLanternInEyes + ArmGrip with { X = -ArmGrip.X } + LanternSway) * _viewWorld);
