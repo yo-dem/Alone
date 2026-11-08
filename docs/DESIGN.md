@@ -149,6 +149,8 @@ Audio quando serve alle notti; multiplayer alla fine.
 
 ## Questioni aperte
 
+Idee nuove sul gameplay, non ancora decise (8 novembre 2026): `BRAINSTORMING.md`.
+
 - Le capacità che l'intelligenza artificiale dà al giocatore.
 - Fiumi o gole per i ponti, e quanto costano sul terreno.
 - Come si vede la forza; dove si combatte per farsi esperienza.
