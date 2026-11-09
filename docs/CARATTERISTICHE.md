@@ -80,6 +80,7 @@ Elenco breve di ciò che c'è oggi nel gioco (6 novembre 2026). Dove si sta anda
 ## Edifici
 
 490 La Torre di partenza: torre diroccata in pietra grigia, con scala fino in cima, piani alti e recinto con cancelletto
+495 Due scheletri di guardia alla porta della Torre: parlano con E, la frase sopra la testa di chi parla, una lettera alla volta e nel colore di ciascuno; il mago parla al contrario e la parola segreta va detta per il verso giusto (risposte coi tasti 1-3), poi si fanno da parte e la porta si apre
 500 Torri nel mondo di cinque tipi, tutte diverse, una ogni 800 m circa lungo i sentieri, sempre con letto e lampada
 510 Case nello stile della torre, a uno o due piani, con scala esterna dai gradini scuri, tetto a due spioventi, veranda
 520 Dettagli delle case: comignolo, persiane, tettoia, catasta di legna, botti, casse

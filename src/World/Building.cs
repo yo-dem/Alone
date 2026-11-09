@@ -124,7 +124,9 @@ public abstract class Building
 
         public void Reset() => (Open, Swing, _wasWide) = (false, 0f, false);
         public void OpenAtOnce() => (Open, Swing, _wasWide) = (true, 1f, true);
-        public void Toggle() => Open = !Open;
+        public void Toggle() { if (!Locked) Open = !Open; }
+        /// <summary>Whether the action key leaves it shut (La Torre's, kept by its skeletons until the password is said: <see cref="Gatekeepers"/>).</summary>
+        public bool Locked { get; set; }
 
         /// <summary>How far along the view its middle is, if one stands within <see cref="Reach"/> of it and the view passes near its middle.</summary>
         public float? Aimed(Vector3 feet, Vector3 eye, Vector3 look)

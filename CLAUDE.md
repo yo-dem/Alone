@@ -56,6 +56,7 @@ To see a change: `ALONE_SAVE=none ALONE_SHOT=file.png ALONE_SHOT_AT=16` saves a 
 | Water, ripples, sea floor map | `Rendering/WaterRenderer.cs`, `RippleSim.cs`, `SeaFloorMap.cs` (shader in `TerrainShaders`) | `docs/engine/water.md` |
 | Grass, trees, flowers | `Rendering/GrassRenderer.cs`, `TreeModels.cs`, `TreeRenderer.cs`, `World/TreeField.cs` | `docs/engine/vegetation.md` |
 | Butterflies, birds, fish, pigs, rabbits and chicks (herds: `Pigs` with a `Kind`); the kraft chickens, out of the game unless `WorldScene.KraftOn` is set | `World/Creatures.cs`, `Chickens.cs`, `Pigs.cs`, `Rendering/CreatureRenderer.cs`, `ChickenRenderer.cs`, `KenneyPetRenderer.cs` | `docs/engine/creatures.md` |
+| La Torre's two skeletons at the door and their password (lines over the head, answers on 1-3) | `World/Gatekeepers.cs`, `src/Game.Skeletons.cs` | `gameplay.md` |
 | Skeleton sword attacks, charged strokes, knockdown/get-up | `World/Skeletons.cs`, `SwordSwing.cs`, `src/Game.Skeletons.cs`, `Rendering/SkinnedAnimalRenderer.cs` | `docs/engine/creatures.md`, `gameplay.md` |
 | Walkers of the night (block figures that attack; off unless the constant `Game.WalkersOn` is set) | `World/Walkers.cs` (drawn as cubes by `CubeRenderer`) | `docs/engine/creatures.md` |
 | Rain, snow, storms, motes, day cycle; footprints in the snow; the smoke of hearths lit | `World/Weather.cs`, `DayCycle.cs`, `Footprints.cs`, `Rendering/RainRenderer.cs`, `SnowRenderer.cs`, `MoteRenderer.cs`, `FootprintRenderer.cs`, `SmokeRenderer.cs` | `docs/engine/weather.md`, `rendering.md` |

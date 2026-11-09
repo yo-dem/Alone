@@ -219,6 +219,7 @@ public sealed partial class Game
         _swordSwing.Reset(); _swordPressed = false;
         _sparks.Clear(); _flames.Clear(); _bladePath.Clear(); _flashLeft = 0f; _arrows.Clear();
         _skeletons = new Skeletons(_terrainField, _ground, _treeField, _save.Seed) { Architecture = _scene.Architecture, Paths = _scene.Antiquities };
+        BuildGate();
         if (LogHud) _skeletons.Risen = (home, count) => Console.WriteLine(
             $"Scheletri: {count} arrivano sul sentiero a {home.X:0} {home.Y:0}, a {Vector2.Distance(home, new Vector2(_player.Position.X, _player.Position.Z)):0} m");
     }
@@ -378,6 +379,7 @@ public sealed partial class Game
             // (Their prints too, where their feet come down; not sinking or falling.)
             LeavePrints(-1000 - s.Serial, look.Model, SkeletonFeet(s), s.Heading, SkeletonPrint, s.Speed > 0.3f && s.Sink <= 0f && s.Lift <= 0.01f);
         }
+        UpdateGate(dt);
     }
 
     // Test views (ALONE_SKELETONS), once the opening is over: 1, four standing 9.5 m ahead, facing
@@ -449,6 +451,7 @@ public sealed partial class Game
             if (left is not null) _skeletonGear[left].Draw(shader, SkeletonGearPlaced(s, look.Model, true));
         }
         shader.Set("uCharred", 0f);
+        DrawGate(shader, near, reach);
     }
 
     /// <summary>Over the skeletons struck: a small bar of what is left of them.</summary>
@@ -468,8 +471,131 @@ public sealed partial class Game
         }
     }
 
+    // La Torre's two skeletons at its door (World/Gatekeepers: the password, said the right way round), their models and
+    // their words over their heads, each in its colour (as the adventure games of old: no balloon), coming a letter at a time.
+    private Gatekeepers? _gate;
+    private readonly SkinnedAnimalRenderer?[] _gateLooks = new SkinnedAnimalRenderer?[2];
+    private static readonly Vector4[] GateColors = [new(1f, 0.86f, 0.5f, 1f), new(0.78f, 0.66f, 1f, 1f)];
+    private const float GateLetters = 32f, GateWordsHeight = 1.95f; // (letters a second; metres over the feet)
+    private const int GateLineLetters = 30;
+    private static readonly string? TestGate = Environment.GetEnvironmentVariable("ALONE_GATE");
+    private bool _testGateSet;
+
+    private void BuildGate()
+    {
+        _gate = _scene.Tower is { } t
+            ? new Gatekeepers(t.DoorMiddle, new Vector2(t.DoorMiddle.X - t.Middle.X, t.DoorMiddle.Z - t.Middle.Z), _ground, open: false)
+            : null;
+        for (int i = 0; i < _gateLooks.Length && _gate is not null; i++)
+        {
+            _gateLooks[i] ??= SkeletonModel(_gate.Keepers[i].Kind);
+            _gateLooks[i]!.ReleasePose();
+        }
+    }
+
+    private void UpdateGate(float dt)
+    {
+        if (_gate is not { } gate) return;
+        if (TestGate is not null && !_testGateSet && IntroOver) PlaceTestGate(gate);
+        gate.Update(dt, _player.Position);
+        _scene.Tower!.Doors[0].Locked = !gate.Open;
+        gate.Push(ref _player.Position, Player.BodyRadius);
+        for (int i = 0; i < _gateLooks.Length; i++)
+            _gateLooks[i]?.Update(dt, gate.Keepers[i].Speed, true, false, 0f, Player.JumpSpeed, -1f, -1f, -1f);
+    }
+
+    // Test view (ALONE_GATE), once the opening is over: 4.5 m out of La Torre's door looking at the warden, who is spoken to
+    // (1); the same with the mage heard, so the password is among the answers (2); the password said long ago (open).
+    private void PlaceTestGate(Gatekeepers gate)
+    {
+        _testGateSet = true;
+        if (TestGate == "open") { gate.OpenAtOnce(); return; }
+        var door = _scene.Tower!.DoorMiddle;
+        var outward = Vector2.Normalize(new Vector2(door.X - _scene.Tower.Middle.X, door.Z - _scene.Tower.Middle.Z));
+        var at = new Vector2(door.X, door.Z) + outward * 4.5f;
+        _player.Position = new Vector3(at.X, _ground.Height(at.X, at.Y, door.Y + 1f), at.Y);
+        var warden = gate.Keepers[Gatekeepers.Warden].Position;
+        _player.Yaw = MathF.Atan2(warden.Z - at.Y, warden.X - at.X);
+        _player.Pitch = 0f;
+        var hands = HandsNow(playing: true);
+        var chest = gate.Keepers[TestGate == "2" ? Gatekeepers.Mage : Gatekeepers.Warden].Position + new Vector3(0f, 1f, 0f);
+        gate.Talk(_player.Position, hands.Eye, Vector3.Normalize(chest - hands.Eye));
+        if (TestGate == "2")
+        {
+            while (gate.Saying is not null) gate.Talk(_player.Position, hands.Eye, hands.Look);
+            gate.Talk(_player.Position, hands.Eye, Vector3.Normalize(gate.Keepers[Gatekeepers.Warden].Position + new Vector3(0f, 1f, 0f) - hands.Eye));
+            while (gate.Saying is not null) gate.Talk(_player.Position, hands.Eye, hands.Look);
+        }
+    }
+
+    private void DrawGate(Shader shader, Vector3 near, float reach)
+    {
+        if (_gate is not { } gate) return;
+        for (int i = 0; i < _gateLooks.Length; i++)
+        {
+            var k = gate.Keepers[i];
+            if (_gateLooks[i] is not { } model || Vector3.DistanceSquared(k.Position, near) > reach * reach) continue;
+            model.Draw(shader, k.Position, k.Heading);
+            var (_, right, left, turned) = SkeletonKinds[k.Kind];
+            _skeletonGear[right].Draw(shader, (turned ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * model.Bone("handslot.r", k.Position, k.Heading));
+            if (left is not null) _skeletonGear[left].Draw(shader, model.Bone("handslot.l", k.Position, k.Heading));
+        }
+    }
+
+    /// <summary>The line being said, over the head of who says it (kept on the screen's edge if it is out of the view); the answers at the bottom.</summary>
+    private void DrawGateWords(int width, int height, int s)
+    {
+        if (_gate is not { } gate || _menu.Open) return;
+        if (gate.Saying is { } line)
+        {
+            var k = gate.Keepers[line.Speaker];
+            var clip = Vector4.Transform(new Vector4(k.Position + new Vector3(0f, GateWordsHeight, 0f), 1f), _viewProjection);
+            float x = width / 2f, y = height * 0.3f;
+            if (clip.W > 0.1f) (x, y) = ((clip.X / clip.W * 0.5f + 0.5f) * width, (0.5f - clip.Y / clip.W * 0.5f) * height);
+            int shown = Math.Min(line.Text.Length, (int)(gate.SaidFor * GateLetters));
+            var rows = Wrapped(line.Text, GateLineLetters);
+            float rowHeight = 10 * s, top = y - rows.Count * rowHeight;
+            float widest = rows.Max(r => Hud.TextWidth(r, s));
+            x = Math.Clamp(x, widest / 2f + 8 * s, width - widest / 2f - 8 * s);
+            top = Math.Clamp(top, 8 * s, height - rows.Count * rowHeight - 60 * s);
+            int left = shown;
+            foreach (var row in rows)
+            {
+                // (Each row laid out whole, so the letters do not slide as they come.)
+                string part = row[..Math.Clamp(left, 0, row.Length)];
+                left -= row.Length + 1;
+                _hud.Text(part, x - Hud.TextWidth(row, s) / 2f, top, s, GateColors[line.Speaker]);
+                top += rowHeight;
+            }
+        }
+        var choices = gate.Choices;
+        if (choices.Count == 0) return;
+        float rowsTop = height - (choices.Count + 1) * 11 * s - 20 * s;
+        float wide = choices.Max(c => Hud.TextWidth("1  " + c, s));
+        for (int i = 0; i < choices.Count; i++)
+        {
+            float at = width / 2f - wide / 2f;
+            _hud.Text($"{i + 1}", at, rowsTop + i * 11 * s, s, new Vector4(1f, 0.55f, 0.85f, 1f));
+            _hud.Text(choices[i], at + Hud.TextWidth("1  ", s), rowsTop + i * 11 * s, s, new Vector4(1f, 0.97f, 1f, 0.95f));
+        }
+    }
+
+    private static List<string> Wrapped(string text, int most)
+    {
+        var rows = new List<string>();
+        var row = "";
+        foreach (var word in text.Split(' '))
+        {
+            if (row.Length > 0 && row.Length + 1 + word.Length > most) { rows.Add(row); row = word; }
+            else row = row.Length == 0 ? word : row + " " + word;
+        }
+        rows.Add(row);
+        return rows;
+    }
+
     private void DisposeSkeletons()
     {
+        foreach (var look in _gateLooks) look?.Dispose();
         _slash.Dispose();
         foreach (var look in _skeletonLooks.Values) look.Model.Dispose();
         foreach (var spare in _skeletonSpare.Values)

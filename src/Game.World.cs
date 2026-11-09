@@ -64,6 +64,7 @@ public sealed partial class Game
         _fruits.Load(world.PickedFruit);
         _dropped.Load(world.Dropped);
         _map.Load(world.Explored);
+        if (world.GateOpen) _gate?.OpenAtOnce();
         // (What was kept in the stores; a tool kept there is one: not also on the belt or in the bag, where loading put any missing.)
         // A tower of the world is known by its key and may be worked out only later: its stores wait in _keptStores until then.
         _keptStores.Clear();
@@ -144,6 +145,7 @@ public sealed partial class Game
             Torches = SavedTorches(),
             Bed = _bed is { } bed ? new BedSave(bed.X, bed.Y, bed.Z) : null,
             Explored = _map.Save(),
+            GateOpen = _gate?.Open ?? false,
         };
 
     // The furniture broken: as the stores (SavedStores).
