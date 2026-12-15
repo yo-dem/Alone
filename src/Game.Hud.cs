@@ -12,20 +12,24 @@ namespace Alone;
 // The opening (title, loading bar, fade from black) and the interface over the game.
 public sealed partial class Game
 {
-    // Starting: the black, and in it the title (TitleCard) turning white over TitleInSeconds, with
-    // a loading bar under it that creeps on by itself (never past 90%) while the land, the grass
-    // and the trees around are built (LoadingMaxSeconds at the latest), and then fills up over
-    // BarFillSeconds. Then, and not before WhiteSeconds, the whole screen, black, title and bar
-    // together, fades out over FadeOutSeconds and the world is left. So nothing is ever seen being
-    // built. It is drawn into the scene before the post-processing, so its letters glow (bloom).
-    private const float TitleStart = 0.3f, TitleInSeconds = 0.6f, WhiteSeconds = 2.2f, FadeOutSeconds = 2.4f;
-    private const float LoadingMaxSeconds = 12f, BarFillSeconds = 0.5f, BarPace = 1.8f;
+    // Starting: the black, and in it the title (TitleCard) turning white over TitleInSeconds, from the
+    // first frame, with a loading bar under it that shows how far the game is made: the pieces of
+    // Loading (LoadedShare of it), then the land, the grass, the trees and the buildings round the
+    // start (WorldScene.Readiness; LoadingMaxSeconds at the latest). Full, and not before
+    // WhiteSeconds, the whole screen, black, title and bar together, fades out over FadeOutSeconds
+    // and the world is left. So nothing is ever seen being built. It is drawn into the scene before
+    // the post-processing, so its letters glow (bloom).
+    private const float TitleStart = 0.3f, TitleInSeconds = 0.6f, WhiteSeconds = 2.2f, FadeOutSeconds = 1.6f;
+    private const float LoadingMaxSeconds = 20f, BarFillSeconds = 0.3f, BarFollow = 6f;
+    private float _barShown; // (the bar follows how far the loading is, not jumping)
+    private double _barAt;
     private double _loadedAt = double.NaN; // (seconds into the opening)
     // How far into the opening (a new game plays it again): it moves on at most MaxOpeningStep a
     // frame, so a slow frame (the first ones, compiling and creating buffers) slows the title down
     // instead of making it jump.
     private double _opening;
     private const double MaxOpeningStep = 1.0 / 30;
+    private const double LoadingOpeningStep = 0.12;
     private double Opening => _opening;
     private float _blackShown; // how opaque the opening's black is this frame (the grade keeps it black)
 
@@ -47,9 +51,11 @@ public sealed partial class Game
         float shown = 1f - Smooth((t - FadeFrom) / FadeOutSeconds);
         _blackShown = shown;
         float white = Smooth((t - TitleStart) / TitleInSeconds);
-        // The loading bar is a show: it creeps toward 90% while the world is built, then fills up.
-        static float Creep(double t) => 0.9f * (1f - MathF.Exp(-(float)t / BarPace));
-        float progress = double.IsNaN(_loadedAt) ? Creep(t) : float.Lerp(Creep(_loadedAt), 1f, Smooth((t - _loadedAt) / BarFillSeconds));
+        // The bar: how far the game is made, followed smoothly; once all is ready it fills up.
+        float made = _loading is not null ? _loadedShare : LoadedShare + (1f - LoadedShare) * _scene.Readiness;
+        _barShown += (made - _barShown) * (1f - MathF.Exp(-BarFollow * (float)Math.Max(0.0, t - _barAt)));
+        _barAt = t;
+        float progress = double.IsNaN(_loadedAt) ? _barShown : float.Lerp(_barShown, 1f, Smooth((t - _loadedAt) / BarFillSeconds));
         // (The letters stay white, under the bloom's threshold, so they stay crisp; the glow
         // round them is drawn brighter, for the bloom to blur.)
         _hud.Begin(width, height);

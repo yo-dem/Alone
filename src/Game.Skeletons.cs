@@ -470,7 +470,7 @@ public sealed partial class Game
 
     private void DisposeSkeletons()
     {
-        _slash.Dispose();
+        _slash?.Dispose(); // (made by LoadSkeletons: not yet if closed while loading)
         foreach (var look in _skeletonLooks.Values) look.Model.Dispose();
         foreach (var spare in _skeletonSpare.Values)
             foreach (var model in spare) model.Dispose();

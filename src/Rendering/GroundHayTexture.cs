@@ -12,9 +12,28 @@ public sealed unsafe class GroundHayTexture : IDisposable
     private readonly GL _gl;
     private readonly uint _texture;
 
+    /// <summary>The fibres painted on the thread pool (pure: some half a second), started once and taken by the constructor.</summary>
+    public static readonly Lazy<Task<byte[]>> Painting = new(() => Task.Run(Paint));
+
     public GroundHayTexture(GL gl)
     {
         _gl = gl;
+        var data = Painting.Value.Result;
+        _texture = gl.GenTexture();
+        Bind();
+        gl.ActiveTexture(TextureUnit.Texture0 + Unit);
+        fixed (byte* p = data)
+            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.R8, Size, Size, 0, PixelFormat.Red, PixelType.UnsignedByte, p);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
+        gl.GenerateMipmap(TextureTarget.Texture2D);
+        gl.ActiveTexture(TextureUnit.Texture0);
+    }
+
+    private static byte[] Paint()
+    {
         var values = new float[Size * Size];
         Array.Fill(values, 128f);
         var random = new Random(7319);
@@ -56,18 +75,7 @@ public sealed unsafe class GroundHayTexture : IDisposable
         var data = new byte[values.Length];
         for (int i = 0; i < data.Length; i++)
             data[i] = (byte)Math.Clamp(MathF.Round(128f + values[i] - mean), 72f, 184f);
-
-        _texture = gl.GenTexture();
-        Bind();
-        gl.ActiveTexture(TextureUnit.Texture0 + Unit);
-        fixed (byte* p = data)
-            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.R8, Size, Size, 0, PixelFormat.Red, PixelType.UnsignedByte, p);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
-        gl.GenerateMipmap(TextureTarget.Texture2D);
-        gl.ActiveTexture(TextureUnit.Texture0);
+        return data;
     }
 
     public void Bind()

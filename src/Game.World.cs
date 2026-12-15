@@ -31,6 +31,12 @@ public sealed partial class Game
     private void BuildWorld(WorldScene.Plan? laid = null)
     {
         _scene.Build(laid ?? WorldScene.Lay(_save.Seed));
+        AfterBuild();
+    }
+
+    /// <summary>What the game makes round a world once the scene has built it.</summary>
+    private void AfterBuild()
+    {
         _map = new WorldMap(_terrainField, _scene.Footpaths, _treeField);
         _hands = new Interaction(_terrainField, _blocks, _debris, _treeField, _vitals) { Furniture = _scene.Smashing, Spilled = (item, count, at, high) => _dropped.Spill(item, count, at, high) };
         BuildSkeletons();
@@ -225,6 +231,7 @@ public sealed partial class Game
         SetMouseCaptured(true);
         _opening = 0;
         _loadedAt = double.NaN;
+        (_barShown, _barAt) = (LoadedShare, 0);
         SaveState();
     }
 }

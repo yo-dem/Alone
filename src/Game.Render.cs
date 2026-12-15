@@ -18,12 +18,29 @@ public sealed partial class Game
     private const float WakeDeepest = 1.6f; // (feet under the surface: the head of the 1.25 m character goes under past this)
     private readonly WorldScene.Frame _frame = new();
 
+    /// <summary>The opening's title and bar on black, nothing of the world (loading, or the world not yet built round the start).</summary>
+    private void DrawOpeningOnly(Vector2D<int> size)
+    {
+        _post.BeginScene();
+        _gl.ClearColor(0f, 0f, 0f, 1f);
+        _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        DrawLoadingFade(_post.SceneWidth, _post.SceneHeight);
+        _post.Finish(0f, 0f, 1f);
+        SaveScreenshot(size.X, size.Y);
+    }
+
     private void OnRender(double deltaTime)
     {
         _frames++;
         _shots.Clock += deltaTime;
         var size = _window.FramebufferSize;
         if (size.X == 0 || size.Y == 0) return; // minimised
+        if (!StepLoading())
+        {
+            // Still loading: the title alone (the pieces of Loading made this frame, then it is drawn).
+            DrawOpeningOnly(size);
+            return;
+        }
 
         var eye = ViewEye();
         var look = ViewLook(eye);
@@ -44,13 +61,8 @@ public sealed partial class Game
         // few a second, so the title's glow stuttered. Just the title.
         if (OpeningOpaque)
         {
-            _post.BeginScene();
-            _gl.ClearColor(0f, 0f, 0f, 1f);
-            _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-            DrawLoadingFade(_post.SceneWidth, _post.SceneHeight);
-            _post.Finish(0f, 0f, 1f);
+            DrawOpeningOnly(size);
             _profiler.EndFrame();
-            SaveScreenshot(size.X, size.Y);
             return;
         }
 

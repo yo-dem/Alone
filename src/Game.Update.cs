@@ -127,6 +127,9 @@ public sealed partial class Game
 
     private void OnUpdate(double deltaTime)
     {
+        // (Being loaded: only the title moves, OnRender. Its frames are long, a piece of the loading each: the title's clock
+        // follows the real one more closely then, or it would take seconds to come up.)
+        if (_loading is not null) { _opening += Math.Min(deltaTime, LoadingOpeningStep); return; }
         PlaceTestBag();
         UpdateStoreOpening();
         if (_bagOpen && _vitals.Dead) CloseBag(); // (the world goes on with the bag open: dying shuts it)

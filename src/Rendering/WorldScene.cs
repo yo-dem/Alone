@@ -27,35 +27,35 @@ public sealed partial class WorldScene : IDisposable
     private readonly GL _gl;
 
     // The shaders and what draws for the whole life of the scene, whatever the seed.
-    public Shader TerrainShader { get; }
-    public Shader ObjectShader { get; }
-    public Shader BlockShader { get; }
-    public Shader CubeShader { get; }
-    public Shader GrassShader { get; }
-    public Shader TreeShader { get; }
-    public Shader CreatureShader { get; }
-    public Shader WaterShader { get; }
-    public Shader FootprintShader { get; }
-    public BlockAtlas BlockAtlas { get; }
-    public GroundHayTexture GroundHay { get; }
-    public SkyRenderer Sky { get; }
-    public RippleSim RippleSim { get; }
-    public ShadowMap ShadowMap { get; }
-    public CloudNoise CloudNoise { get; }
-    public MoteRenderer Motes { get; }
-    public FootprintRenderer FootprintRenderer { get; }
+    public Shader TerrainShader { get; private set; } = null!;
+    public Shader ObjectShader { get; private set; } = null!;
+    public Shader BlockShader { get; private set; } = null!;
+    public Shader CubeShader { get; private set; } = null!;
+    public Shader GrassShader { get; private set; } = null!;
+    public Shader TreeShader { get; private set; } = null!;
+    public Shader CreatureShader { get; private set; } = null!;
+    public Shader WaterShader { get; private set; } = null!;
+    public Shader FootprintShader { get; private set; } = null!;
+    public BlockAtlas BlockAtlas { get; private set; } = null!;
+    public GroundHayTexture GroundHay { get; private set; } = null!;
+    public SkyRenderer Sky { get; private set; } = null!;
+    public RippleSim RippleSim { get; private set; } = null!;
+    public ShadowMap ShadowMap { get; private set; } = null!;
+    public CloudNoise CloudNoise { get; private set; } = null!;
+    public MoteRenderer Motes { get; private set; } = null!;
+    public FootprintRenderer FootprintRenderer { get; private set; } = null!;
     /// <summary>The prints left in the snow (the player's by the host, the herds' here).</summary>
     public Footprints Footprints { get; } = new();
-    public RainRenderer Rain { get; }
-    public SmokeRenderer Smoke { get; }
-    public SnowRenderer Snow { get; }
+    public RainRenderer Rain { get; private set; } = null!;
+    public SmokeRenderer Smoke { get; private set; } = null!;
+    public SnowRenderer Snow { get; private set; } = null!;
     public PostProcess Post { get; }
-    public GpuProfiler Profiler { get; }
-    public WaterRenderer Water { get; }
-    public IndoorMap Indoor { get; }
-    public CreatureRenderer CreatureRenderer { get; }
-    public KenneyPetRenderer PigModel { get; }
-    public KenneyPetRenderer RabbitModel { get; }
+    public GpuProfiler Profiler { get; private set; } = null!;
+    public WaterRenderer Water { get; private set; } = null!;
+    public IndoorMap Indoor { get; private set; } = null!;
+    public CreatureRenderer CreatureRenderer { get; private set; } = null!;
+    public KenneyPetRenderer PigModel { get; private set; } = null!;
+    public KenneyPetRenderer RabbitModel { get; private set; } = null!;
     public DayCycle DayCycle { get; } = new();
     public Weather Weather { get; } = new();
 
@@ -141,41 +141,66 @@ public sealed partial class WorldScene : IDisposable
     /// <summary>The herds an arrow sticks in (pigs and rabbits: "fai ciò che è stato fatto per il maialino anche per i conigli", 24 October 2026).</summary>
     public IReadOnlyList<Pigs> Shootable { get; private set; } = [];
 
-    public WorldScene(GL gl)
+    /// <summary>The scene round the host's post-processing (made first, for the opening's title); <see cref="Open"/> makes the rest.</summary>
+    public WorldScene(GL gl, PostProcess post)
     {
         _gl = gl;
-        TerrainShader = new Shader(gl, TerrainShaders.TerrainVertex, TerrainShaders.TerrainFragment);
+        Post = post;
+    }
+
+    /// <summary>
+    /// Makes the shaders and what draws for the whole life of the scene, a piece at a time: the host steps through it a few
+    /// pieces a frame while the opening's title is shown (15 December 2026: in one go the window stayed black for seconds).
+    /// Yields how far it has gone, 0 to 1.
+    /// </summary>
+    public IEnumerable<float> Open()
+    {
+        var gl = _gl;
+        var hay = GroundHayTexture.Painting.Value; // (painted on the thread pool while the first shaders compile)
+        var pieces = new Action[]
+        {
+            () => TerrainShader = new Shader(gl, TerrainShaders.TerrainVertex, TerrainShaders.TerrainFragment),
+            () => ObjectShader = new Shader(gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment),
+            () => BlockShader = new Shader(gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment),
+            () => BlockAtlas = new BlockAtlas(gl),
+            () => CubeShader = new Shader(gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment),
+            () => GrassShader = new Shader(gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment),
+            () => TreeShader = new Shader(gl, TerrainShaders.TreeVertex, TerrainShaders.TreeFragment),
+            () => Indoor = new IndoorMap(gl),
+            () => Sky = new SkyRenderer(gl),
+            () => RippleSim = new RippleSim(gl),
+            () => ShadowMap = new ShadowMap(gl),
+            () => CreatureRenderer = new CreatureRenderer(gl),
+            () => CreatureShader = new Shader(gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment),
+            () =>
+            {
+                string pets = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets");
+                PigModel = new KenneyPetRenderer(gl, pets, "animal-pig.glb");
+                RabbitModel = new KenneyPetRenderer(gl, pets, "animal-bunny.glb");
+            },
+            () => CloudNoise = new CloudNoise(gl),
+            () => Motes = new MoteRenderer(gl),
+            () =>
+            {
+                if (Environment.GetEnvironmentVariable("ALONE_SKY") == "clear") Weather.StartInBreak(); // (a test view: the snowy lands between two spells of snow, under the sun)
+                if (Environment.GetEnvironmentVariable("ALONE_SKY") == "rain") Weather.Toggle(); // (test views: rain or snow falling from the start, as F6 and F7)
+                if (Environment.GetEnvironmentVariable("ALONE_SKY") == "snow") Weather.ToggleSnow();
+                FootprintShader = new Shader(gl, TerrainShaders.FootprintVertex, TerrainShaders.FootprintFragment);
+                FootprintRenderer = new FootprintRenderer(gl);
+            },
+            () => { Rain = new RainRenderer(gl); Smoke = new SmokeRenderer(gl); Snow = new SnowRenderer(gl); },
+            () => { Profiler = new GpuProfiler(gl); RenderTrace.Start(gl); },
+            () => WaterShader = new Shader(gl, TerrainShaders.WaterVertex, TerrainShaders.WaterFragment),
+            () => Water = new WaterRenderer(gl),
+        };
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            pieces[i]();
+            yield return (i + 1f) / (pieces.Length + 1);
+        }
+        while (!hay.IsCompleted) yield return pieces.Length / (pieces.Length + 1f);
         GroundHay = new GroundHayTexture(gl);
-        ObjectShader = new Shader(gl, TerrainShaders.ObjectVertex, TerrainShaders.ObjectFragment);
-        BlockShader = new Shader(gl, TerrainShaders.BlockVertex, TerrainShaders.BlockFragment);
-        BlockAtlas = new BlockAtlas(gl);
-        CubeShader = new Shader(gl, TerrainShaders.CubeVertex, TerrainShaders.ObjectFragment);
-        GrassShader = new Shader(gl, TerrainShaders.GrassVertex, TerrainShaders.GrassFragment);
-        TreeShader = new Shader(gl, TerrainShaders.TreeVertex, TerrainShaders.TreeFragment);
-        Indoor = new IndoorMap(gl);
-        Sky = new SkyRenderer(gl);
-        RippleSim = new RippleSim(gl);
-        ShadowMap = new ShadowMap(gl);
-        CreatureRenderer = new CreatureRenderer(gl);
-        CreatureShader = new Shader(gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
-        string pets = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets");
-        PigModel = new KenneyPetRenderer(gl, pets, "animal-pig.glb");
-        RabbitModel = new KenneyPetRenderer(gl, pets, "animal-bunny.glb");
-        CloudNoise = new CloudNoise(gl);
-        Motes = new MoteRenderer(gl);
-        if (Environment.GetEnvironmentVariable("ALONE_SKY") == "clear") Weather.StartInBreak(); // (a test view: the snowy lands between two spells of snow, under the sun)
-        if (Environment.GetEnvironmentVariable("ALONE_SKY") == "rain") Weather.Toggle(); // (test views: rain or snow falling from the start, as F6 and F7)
-        if (Environment.GetEnvironmentVariable("ALONE_SKY") == "snow") Weather.ToggleSnow();
-        FootprintShader = new Shader(gl, TerrainShaders.FootprintVertex, TerrainShaders.FootprintFragment);
-        FootprintRenderer = new FootprintRenderer(gl);
-        Rain = new RainRenderer(gl);
-        Smoke = new SmokeRenderer(gl);
-        Snow = new SnowRenderer(gl);
-        Post = new PostProcess(gl);
-        Profiler = new GpuProfiler(gl);
-        RenderTrace.Start(gl);
-        WaterShader = new Shader(gl, TerrainShaders.WaterVertex, TerrainShaders.WaterFragment);
-        Water = new WaterRenderer(gl);
+        yield return 1f;
     }
 
     private Vector2? _spawn; // (FindSpawn, found once a world)
@@ -269,7 +294,11 @@ public sealed partial class WorldScene : IDisposable
     public void Build(int seed) => Build(Lay(seed));
 
     /// <summary>Builds the world laid out in <paramref name="plan"/> (<see cref="Lay"/>), dropping what was built before; then <see cref="BuildState"/>.</summary>
-    public void Build(Plan plan)
+    public void Build(Plan plan) { foreach (var _ in Building(plan)) { } }
+
+    /// <summary><see cref="Build"/> a piece at a time (the host steps through it under the opening's title), waiting for the
+    /// far meshes without blocking; yields how far it has gone, 0 to 1.</summary>
+    public IEnumerable<float> Building(Plan plan)
     {
         DisposeWorld();
         Seed = plan.Seed;
@@ -284,24 +313,34 @@ public sealed partial class WorldScene : IDisposable
         _fixed = Buildings;
         Towers = plan.Towers;
         TrailMap = new TrailMap(_gl, Footpaths);
+        yield return 0.05f;
         StoneField = new Stones(TerrainField, Path, Seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         CameraWalls.Clear();
+        yield return 0.15f;
         Stones = new StoneRenderer(_gl, StoneField);
+        yield return 0.3f;
         Terrain = new TerrainRenderer(_gl, TerrainField);
+        yield return 0.38f;
         Grass = new GrassRenderer(_gl, TerrainField);
         Trees = new TreeRenderer(_gl);
+        yield return 0.48f;
         SeaFloor = new SeaFloorMap(_gl, TerrainField);
         GroundMap = new GroundMap(_gl, TerrainShaders.GroundMapFragment);
         BlockRenderer = new BlockRenderer(_gl);
         Cubes = new CubeRenderer(_gl);
+        yield return 0.52f;
         _pictures = new StructureRenderer(_gl);
+        yield return 0.75f;
         StructureRenderer Take(Task<float[]> job)
         {
             var mesh = new StructureRenderer(_gl, pictures: false);
             mesh.Set(job.Result);
             return mesh;
         }
+        // (The far meshes and the doors waited for without blocking: the title goes on meanwhile.)
+        foreach (var job in plan.Cuts.SelectMany(c => c.Parts.Select(p => p.Far).Append(c.Far).Concat(c.Doors).Concat(c.DoorsFar)))
+            while (!job.IsCompleted) yield return 0.8f;
         foreach (var c in plan.Cuts)
         {
             foreach (var part in c.Parts) _parts.Add(new Part(part.At, part.Near, Take(part.Far)));
@@ -309,7 +348,20 @@ public sealed partial class WorldScene : IDisposable
             drawn.Furniture = PropRenderer.Of(_gl, c.Building);
             _drawn.Add(drawn);
         }
+        yield return 0.9f;
         BuildState();
+        yield return 1f;
+    }
+
+    /// <summary>How much of what the opening waits for is built (<see cref="Ready"/>), 0 to 1: the land, the grass, the trees round the start and the buildings' near meshes.</summary>
+    public float Readiness
+    {
+        get
+        {
+            int meshes = _drawn.Count + _parts.Count;
+            float near = meshes == 0 ? 1f : (_drawn.Count(d => d.NearJob is null) + _parts.Count(p => p.NearJob is null)) / (float)meshes;
+            return ((Terrain.Ready ? 1f : 0f) + (Grass.Ready ? 1f : 0f) + (TreeField.Ready ? 1f : 0f) + near) / 4f;
+        }
     }
 
     /// <summary>What the world is as it is lived in (trees, blocks, fruit, creatures, herds), as generated: the host restores its own changes after.</summary>
@@ -679,31 +731,31 @@ public sealed partial class WorldScene : IDisposable
     {
         TreeField?.Dispose();
         DisposeWorld();
-        Indoor.Dispose();
-        CubeShader.Dispose();
-        CloudNoise.Dispose();
-        Motes.Dispose();
-        Rain.Dispose();
-        Smoke.Dispose();
-        Snow.Dispose();
-        Post.Dispose();
-        WaterShader.Dispose();
-        FootprintShader.Dispose();
-        FootprintRenderer.Dispose();
-        CreatureShader.Dispose();
-        PigModel.Dispose();
-        RabbitModel.Dispose();
-        CreatureRenderer.Dispose();
-        Water.Dispose();
-        Sky.Dispose();
-        RippleSim.Dispose();
-        ShadowMap.Dispose();
-        TerrainShader.Dispose();
-        GroundHay.Dispose();
-        ObjectShader.Dispose();
-        BlockShader.Dispose();
-        BlockAtlas.Dispose();
-        GrassShader.Dispose();
-        TreeShader.Dispose();
+        Indoor?.Dispose();
+        CubeShader?.Dispose();
+        CloudNoise?.Dispose();
+        Motes?.Dispose();
+        Rain?.Dispose();
+        Smoke?.Dispose();
+        Snow?.Dispose();
+        Post?.Dispose();
+        WaterShader?.Dispose();
+        FootprintShader?.Dispose();
+        FootprintRenderer?.Dispose();
+        CreatureShader?.Dispose();
+        PigModel?.Dispose();
+        RabbitModel?.Dispose();
+        CreatureRenderer?.Dispose();
+        Water?.Dispose();
+        Sky?.Dispose();
+        RippleSim?.Dispose();
+        ShadowMap?.Dispose();
+        TerrainShader?.Dispose();
+        GroundHay?.Dispose();
+        ObjectShader?.Dispose();
+        BlockShader?.Dispose();
+        BlockAtlas?.Dispose();
+        GrassShader?.Dispose();
+        TreeShader?.Dispose();
     }
 }

@@ -43,7 +43,10 @@ public sealed partial class Game : IDisposable
     private Fruits _fruits => _scene.Fruits;
     private Dropped _dropped => _scene.Dropped;
     private IndoorMap _indoor => _scene.Indoor;
-    private PostProcess _post => _scene.Post;
+    private PostProcess _post = null!; // (made first, for the opening's title; the scene keeps and disposes it)
+    // The game being loaded a piece at a time under the opening's title (Loading); null once it is all made.
+    private IEnumerator<float>? _loading;
+    private float _loadedShare; // (how far Loading has gone, 0 to 1)
     private GpuProfiler _profiler => _scene.Profiler;
     private DayCycle _dayCycle => _scene.DayCycle;
     private Weather _weather => _scene.Weather;
@@ -295,26 +298,57 @@ public sealed partial class Game : IDisposable
         }
         SetMouseCaptured(!_menu.Open && _windowFocused);
 
+        // The title shows from the first frame (15 December 2026: the window stayed black some three seconds while everything
+        // was made here in one go): only what draws it is made now; the rest is Loading, stepped through a few pieces a frame.
         _hud = new Hud(_gl);
-        _icons = new IconRenderer(_gl);
-        _mapPicture = new MapRenderer(_gl);
+        _post = new PostProcess(_gl);
         // The saved game: the health now, each world's changes as it is built.
         if (SaveGame.Load() is { } save) _save = save;
+        _gl.Enable(EnableCap.DepthTest);
+        _gl.Enable(EnableCap.CullFace);
+        OnFramebufferResize(_window.FramebufferSize);
+        SetFullscreen(Environment.GetEnvironmentVariable("ALONE_FULLSCREEN") == "1"); // windowed, for debugging
+        _loading = Loading().GetEnumerator();
+    }
+
+    /// <summary>
+    /// What the game makes before it can be played, a piece at a time, each yielding how far it has gone: the world is laid out on
+    /// a worker thread (WorldScene.Lay) while the scene's shaders compile here, then built; the land, the grass and the trees round
+    /// the start and the buildings' near meshes go on on worker threads, and the opening waits for them (WorldScene.Ready).
+    /// </summary>
+    private IEnumerable<float> Loading()
+    {
+        var laying = Task.Run(() => WorldScene.Lay(_save.Seed));
+        _icons = new IconRenderer(_gl);
+        _mapPicture = new MapRenderer(_gl);
         if (_save.Options.SaveWorld && _save.Vitals is { } vitals) _vitals.Load(vitals);
         _carried.Load(_save.Options.SaveWorld ? _save.Carried : null);
         if (TestBag || TestApple || TestSword is not null) _carried.Things.AllAtHand(); // (what those views need in the hand)
         _arrows.Store = _carried;
         _shown = Chosen;
-        // (The world is laid out on a worker thread while the scene's shaders compile here: WorldScene.Lay.)
-        var laying = Task.Run(() => WorldScene.Lay(_save.Seed));
-        _scene = new WorldScene(_gl);
+        _scene = new WorldScene(_gl, _post);
+        foreach (float done in _scene.Open()) yield return 0.25f * done;
         // The world is built on worker threads (terrain, grass, trees) at a lower priority, and the
         // main thread runs above normal: building the world around (the opening) used to take
         // every core, and the frames went down to a few a second.
         Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
-        BuildWorld(laying.Result);
+        while (!laying.IsCompleted) yield return 0.25f;
+        foreach (float done in _scene.Building(laying.Result)) yield return 0.25f + 0.3f * done;
+        AfterBuild();
+        Respawn();
+        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_TIME"), System.Globalization.CultureInfo.InvariantCulture, out float timeOfDay))
+            _dayCycle.TimeOfDay = timeOfDay;
+        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_PITCH"), System.Globalization.CultureInfo.InvariantCulture, out float pitch))
+            _player.Pitch = pitch;
+        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
+            _player.Yaw = yaw;
+        // From here the land, the grass and the trees round the start are asked for at every frame of the loading (StepLoading):
+        // they are built on worker threads while the models load, not only once the game runs.
+        _priming = true;
+        yield return 0.58f;
         // The hooded wanderer: the character of the game.
         _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Rogue) { RunFrom = 3.3f }; // (the run clip from 3.3 m/s, the old walk and a little: the walk at 5.5 shows a light run)
+        yield return 0.6f;
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
@@ -323,21 +357,41 @@ public sealed partial class Game : IDisposable
         _bowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "bow_withString.gltf"));
         _arrowModel = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "arrow_bow.gltf"));
         _torchModel = new StaticModel(_gl, TorchModel.Vertices());
+        yield return 0.62f;
         LoadSkeletons();
         if (_save.Options.VSync is { } vsync && Environment.GetEnvironmentVariable("ALONE_NO_VSYNC") != "1") _window.VSync = vsync;
 
-        Respawn();
-        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_TIME"), System.Globalization.CultureInfo.InvariantCulture, out float timeOfDay))
-            _dayCycle.TimeOfDay = timeOfDay;
-        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_PITCH"), System.Globalization.CultureInfo.InvariantCulture, out float pitch))
-            _player.Pitch = pitch;
-        if (float.TryParse(Environment.GetEnvironmentVariable("ALONE_YAW"), System.Globalization.CultureInfo.InvariantCulture, out float yaw))
-            _player.Yaw = yaw;
-        _gl.Enable(EnableCap.DepthTest);
-        _gl.Enable(EnableCap.CullFace);
-        OnFramebufferResize(_window.FramebufferSize);
-        SetFullscreen(Environment.GetEnvironmentVariable("ALONE_FULLSCREEN") == "1"); // windowed, for debugging
+        yield return LoadedShare;
     }
+
+    /// <summary>How much of the bar the pieces of <see cref="Loading"/> fill; the rest is the world round the start being built (WorldScene.Readiness).</summary>
+    private const float LoadedShare = 0.65f;
+
+    /// <summary>Steps <see cref="Loading"/> for at most LoadingSliceMs this frame (always one piece): true once it is all made.</summary>
+    private bool StepLoading()
+    {
+        if (_loading is null) return true;
+        if (_priming)
+        {
+            _treeField.Update(_player.Position);
+            _scene.UpdateRenderers(_player.Eye);
+        }
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        do
+        {
+            if (!_loading.MoveNext())
+            {
+                _loading.Dispose();
+                _loading = null;
+                _loadedShare = LoadedShare;
+                return true;
+            }
+            _loadedShare = _loading.Current;
+        } while (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < LoadingSliceMs);
+        return false;
+    }
+    private const double LoadingSliceMs = 40;
+    private bool _priming; // (the world round the start is asked for while loading: StepLoading)
 
     private static readonly Vector2D<int> WindowedSize = new(1280, 720);
 
@@ -474,7 +528,7 @@ public sealed partial class Game : IDisposable
     // Run() destroys the window (and its context) before Dispose is called.
     private void OnClosing()
     {
-        SaveState();
+        if (_loading is null) SaveState(); // (closed while loading: nothing to keep yet)
         _scene?.Dispose();
         _hud?.Dispose();
         _icons?.Dispose();
