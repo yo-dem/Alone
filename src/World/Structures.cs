@@ -2,8 +2,10 @@ using System.Numerics;
 
 namespace Alone.World;
 
-/// <summary>The pictures the architecture of the world is covered with (the layers of the renderer's stone atlas).</summary>
-public enum Stone { Ashlar, Mossy, Carved, Bronze, Paving, Glow, Fluted, Rubble, Boulder, BoulderWarm, Planks, Grain, Timber, Iron, Pewter, Cobbles, Moss, Squared, Slate, Wool, Linen, Canvas, Hay }
+/// <summary>The pictures the architecture of the world is covered with (the layers of the renderer's stone atlas, by number).</summary>
+/// <remarks>Each keeps the number it had (its layer, and the seed of its grain): the old temple's pictures before Fluted
+/// and La Casetta's squared stone before Slate were taken out with what used them, 15 December 2026.</remarks>
+public enum Stone { Fluted = 6, Rubble, Boulder, BoulderWarm, Planks, Grain, Timber, Iron, Pewter, Cobbles, Moss, Slate = 18, Wool, Linen, Canvas, Hay }
 
 /// <summary>What a face is covered with: its picture, a tint over it, and how many metres one tile of the picture spans.</summary>
 public readonly record struct Surface(Stone Stone, float Tint = 1f, float Scale = 2f);
@@ -162,9 +164,10 @@ public readonly record struct Piece(PieceKind Kind, Vector3 A, Vector3 B, float 
 /// (<see cref="GroundBelow"/>, <see cref="ResolveCollision"/>, <see cref="Inside"/>,
 /// <see cref="Overlaps"/>). Pure rules: what is drawn is the renderer's business.
 /// </summary>
-public sealed class Structures
+public sealed class Structures(float cell = Structures.Cell)
 {
     private const float Cell = 4f;
+    private readonly float _cell = cell; // (a finer grid for the renderer's question of what covers what, many times a point)
     private readonly List<Box> _boxes = new();
     private readonly Dictionary<(int X, int Z), List<int>> _grid = new();
     private readonly List<Box> _scratch = new();
@@ -200,7 +203,7 @@ public sealed class Structures
         }
     }
 
-    private static int At(float v) => (int)MathF.Floor(v / Cell);
+    private int At(float v) => (int)MathF.Floor(v / _cell);
 
     /// <summary>
     /// The highest top under a disc of <paramref name="radius"/> around (x, z) among the boxes whose

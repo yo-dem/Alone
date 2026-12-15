@@ -19,19 +19,10 @@ public sealed partial class WorldScene : IDisposable
     private static readonly string Skip = Environment.GetEnvironmentVariable("ALONE_SKIP") ?? "";
     /// <summary>Whether a pass is drawn (ALONE_SKIP=water,grass... leaves passes out, to measure them).</summary>
     public static bool On(string pass) => !Skip.Contains(pass);
-    // The kraft rooster and his hens are out of the game since 12 October 2026 (the chicks took
-    // their place; "we may put it back"): true brings the flocks back.
-    public static readonly bool KraftOn = false;
     // A test view (ALONE_TOWERS=1: the four models of the tower side by side; =2: four towers varied from seeds),
     // GalleryAhead metres from the start toward +x, GallerySpacing apart along z, the doors toward the start.
     public static readonly string? TowerGallery = Environment.GetEnvironmentVariable("ALONE_TOWERS") is "1" or "2" ? Environment.GetEnvironmentVariable("ALONE_TOWERS") : null;
     private const float GalleryAhead = 34f, GallerySpacing = 21f;
-    // The chicks are out of the world for now (24 October 2026, "elimina momentaneamente le galline dal
-    // mondo, lascia il codice"): true brings their broods back.
-    public static readonly bool ChicksOn = false;
-    // La Casa and La Casetta are out of the world for now (28 October 2026, "elimina entrambe le casette per il
-    // momento e concentriamoci sulla torre. Non eliminarne il codice"): true puts them back by the tower.
-    public static readonly bool HousesOn = false;
 
     private readonly GL _gl;
 
@@ -43,7 +34,6 @@ public sealed partial class WorldScene : IDisposable
     public Shader GrassShader { get; }
     public Shader TreeShader { get; }
     public Shader CreatureShader { get; }
-    public Shader ChickenShader { get; }
     public Shader WaterShader { get; }
     public Shader FootprintShader { get; }
     public BlockAtlas BlockAtlas { get; }
@@ -64,10 +54,8 @@ public sealed partial class WorldScene : IDisposable
     public WaterRenderer Water { get; }
     public IndoorMap Indoor { get; }
     public CreatureRenderer CreatureRenderer { get; }
-    public ChickenRenderer ChickenRenderer { get; }
     public KenneyPetRenderer PigModel { get; }
     public KenneyPetRenderer RabbitModel { get; }
-    public KenneyPetRenderer ChickModel { get; }
     public DayCycle DayCycle { get; } = new();
     public Weather Weather { get; } = new();
 
@@ -93,11 +81,8 @@ public sealed partial class WorldScene : IDisposable
     public Dropped Dropped { get; private set; } = null!;
     public Ground Ground { get; private set; } = null!;
     public Creatures Creatures { get; private set; } = null!;
-    public Chickens Chickens { get; private set; } = null!;
     public Pigs Pigs { get; private set; } = null!;
     public Pigs Rabbits { get; private set; } = null!;
-    public Pigs Chicks { get; private set; } = null!;
-    public Walkers Walkers { get; private set; } = null!;
     public AncientWorld Antiquities { get; private set; } = null!;
     public Structures Architecture { get; } = new();
     /// <summary>What the camera stops at: the architecture without its props (furniture, shelves, handrails) and without doors swung open; and the ground it rises over (28 October 2026: near the furniture, turning, the camera jumped over the head).</summary>
@@ -109,14 +94,10 @@ public sealed partial class WorldScene : IDisposable
     public Tower? Tower { get; private set; }
     /// <summary>The towers of the world (none in the gallery test view): known from the seed wherever asked, drawn when near (<see cref="StreamTowers"/>).</summary>
     public TowerField? Towers { get; private set; }
-    /// <summary>"La Casa", beside the tower (none without a tower, or a place by it).</summary>
-    public House? House { get; private set; }
     /// <summary>The houses of the hamlet under the first tower (1 November 2026), along its cobbled lane (<see cref="Footpaths.Walk"/>).</summary>
     public IReadOnlyList<Dwelling> Homes { get; private set; } = [];
     // (A test view, ALONE_HOME=1: the first house of one storey, without its veranda.)
     private static readonly DwellingPlan FirstHome = Environment.GetEnvironmentVariable("ALONE_HOME") == "1" ? DwellingPlan.Trial with { Floors = 1, Veranda = false } : DwellingPlan.Trial;
-    /// <summary>"La Casetta", the simpler cottage by the tower (none without a tower, or a place by it).</summary>
-    public Cottage? Cottage { get; private set; }
     /// <summary>All the buildings, the tower first.</summary>
     public IReadOnlyList<Building> Buildings { get; private set; } = [];
     // Each building drawn near (rounded and bent) or far (plain blocks bent by the same field), by the
@@ -131,6 +112,7 @@ public sealed partial class WorldScene : IDisposable
         public readonly StructureRenderer[] Doors = doors, DoorsFar = doorsFar;
         public bool Close = true;
         public PropRenderer? Furniture; // (its furniture, KayKit's: with the near mesh)
+        public Task<float[]>? NearJob; // (La Torre's and the hamlet's near mesh being cut, taken in once made: TakeNearMeshes)
         public void PlaceDoor()
         {
             for (int i = 0; i < Doors.Length; i++) { Doors[i].Place(Building.Doors[i].Turn); DoorsFar[i].Place(Building.Doors[i].Turn); }
@@ -143,18 +125,19 @@ public sealed partial class WorldScene : IDisposable
     // A building's outworks (the hamlet's walls round La Torre, Building.OutworkRange) drawn apart, in squares of PartCell metres, each near or
     // far by the camera's distance from its own middle (3 November 2026: with the walls grown round seven houses the tower's near mesh was 1.3
     // million points, all of it drawn whenever the tower was near, the walls across the hamlet with it).
-    private sealed class Part(Vector3 at, StructureRenderer near, StructureRenderer far)
+    private sealed class Part(Vector3 at, Task<float[]> nearJob, StructureRenderer far)
     {
         public readonly Vector3 At = at;
-        public readonly StructureRenderer Near = near, Far = far;
+        public StructureRenderer? Near; // (far until its near mesh is made: NearJob, TakeNearMeshes)
+        public Task<float[]>? NearJob = nearJob;
+        public readonly StructureRenderer Far = far;
         public bool Close = true;
-        public void Dispose() { Near.Dispose(); Far.Dispose(); }
+        public void Dispose() { Near?.Dispose(); Far.Dispose(); }
     }
     private readonly List<Part> _parts = [];
     private const float PartCell = 12f, PartNear = 30f, PartFar = 34f;
-    /// <summary>The herds (pigs, rabbits, chicks when ChicksOn), each with its model.</summary>
-    public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => ChicksOn
-        ? [(Pigs, PigModel), (Rabbits, RabbitModel), (Chicks, ChickModel)] : [(Pigs, PigModel), (Rabbits, RabbitModel)];
+    /// <summary>The herds (pigs, rabbits), each with its model.</summary>
+    public IEnumerable<(Pigs Herds, KenneyPetRenderer Model)> Herds => [(Pigs, PigModel), (Rabbits, RabbitModel)];
     /// <summary>The herds an arrow sticks in (pigs and rabbits: "fai ciò che è stato fatto per il maialino anche per i conigli", 24 October 2026).</summary>
     public IReadOnlyList<Pigs> Shootable { get; private set; } = [];
 
@@ -175,12 +158,9 @@ public sealed partial class WorldScene : IDisposable
         ShadowMap = new ShadowMap(gl);
         CreatureRenderer = new CreatureRenderer(gl);
         CreatureShader = new Shader(gl, TerrainShaders.CreatureVertex, TerrainShaders.CreatureFragment);
-        ChickenRenderer = new ChickenRenderer(gl);
-        ChickenShader = new Shader(gl, TerrainShaders.ChickenVertex, TerrainShaders.ObjectFragment);
         string pets = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "kenney", "cube-pets");
         PigModel = new KenneyPetRenderer(gl, pets, "animal-pig.glb");
         RabbitModel = new KenneyPetRenderer(gl, pets, "animal-bunny.glb");
-        ChickModel = new KenneyPetRenderer(gl, pets, "animal-chick.glb");
         CloudNoise = new CloudNoise(gl);
         Motes = new MoteRenderer(gl);
         if (Environment.GetEnvironmentVariable("ALONE_SKY") == "clear") Weather.StartInBreak(); // (a test view: the snowy lands between two spells of snow, under the sun)
@@ -204,41 +184,107 @@ public sealed partial class WorldScene : IDisposable
     public Vector2 Spawn => _spawn ??= FindSpawn(TerrainField);
 
     /// <summary>
+    /// What <see cref="Build"/> makes of a seed without the GPU: the land, the footpath, La Torre and its hamlet (their meshes
+    /// being cut on the thread pool), the towers of the world. Pure, so the host lays it on a worker thread while the scene's
+    /// shaders compile (15 December 2026: the start was some ten seconds, five of them the buildings' meshes cut one by one).
+    /// </summary>
+    public sealed class Plan
+    {
+        public required int Seed { get; init; }
+        public required TerrainField TerrainField { get; init; }
+        public required Vector2 Spawn { get; init; }
+        public required AncientWorld Antiquities { get; init; }
+        public required Footpaths Footpaths { get; init; }
+        public required Tower? Tower { get; init; }
+        public required IReadOnlyList<Dwelling> Homes { get; init; }
+        public required Building[] Buildings { get; init; }
+        public required TowerField? Towers { get; init; }
+        public required Cut[] Cuts { get; init; }
+    }
+
+    // A building's meshes being cut (StructureRenderer.Vertices): its own, near and far, its outworks' squares, its doors.
+    public sealed record Cut(Building Building, (Vector3 At, Task<float[]> Near, Task<float[]> Far)[] Parts, Task<float[]> Near, Task<float[]> Far,
+        Task<float[]>[] Doors, Task<float[]>[] DoorsFar);
+
+    /// <summary>Lays out the world of <paramref name="seed"/> (<see cref="Plan"/>): no GL, any thread.</summary>
+    public static Plan Lay(int seed)
+    {
+        var terrain = new TerrainField(seed);
+        var spawn = FindSpawn(terrain);
+        var antiquities = new AncientWorld(terrain, spawn, seed);
+        terrain.Antiquities = antiquities;
+        var footpaths = new Footpaths(antiquities.FirstTrail, antiquities);
+        // The tower, and the hamlet under it, on ground levelled for them (before anything is built on the terrain's shape).
+        bool Taken(float x, float z) => footpaths.Bare(x, z) > 0f || antiquities.Covers(x, z);
+        var tower = World.Tower.Place(terrain, spawn, Taken, seed);
+        var hamlet = tower is null || TowerGallery is not null ? null : Dwelling.Hamlet(terrain, tower, spawn, Taken, footpaths.TrailBare, seed, FirstHome);
+        IReadOnlyList<Dwelling> homes = hamlet?.Houses ?? [];
+        var buildings = TowerGallery is { } gallery ? Gallery(terrain, spawn, seed, gallery, Taken) : new Building?[] { tower }.OfType<Building>().Concat(homes).ToArray();
+        footpaths.Walk = hamlet?.Lane;
+        // (The meshes are cut on the thread pool, all at once: the far ones and the doors first, which Build waits for, then the
+        // near ones, rounded stone by stone and far slower, which the scene takes in as they come: TakeNearMeshes.)
+        static Task<float[]> Cutting(IEnumerable<Piece> pieces, StructureRenderer.Finish finish, float ground)
+        {
+            var list = pieces.ToArray();
+            return Task.Run(() => StructureRenderer.Vertices(list, finish, ground));
+        }
+        var shapes = buildings.Select(b =>
+        {
+            // (The walls' feet in the levelled ground are left out.)
+            float ground = b.Middle.Y - 0.25f;
+            var (from, to) = b.OutworkRange;
+            var own = b.Pieces.Take(from).Concat(b.Pieces.Skip(to)).ToArray();
+            var cells = b.Pieces.Skip(from).Take(to - from).GroupBy(p => ((int)MathF.Floor((p.A.X + p.B.X) / 2f / PartCell), (int)MathF.Floor((p.A.Z + p.B.Z) / 2f / PartCell)))
+                .Select(cell => (At: cell.Aggregate(Vector3.Zero, (sum, p) => sum + (p.A + p.B) / 2f) / cell.Count(), Pieces: cell.ToArray())).ToArray();
+            return (Building: b, Ground: ground, Own: own, Cells: cells);
+        }).ToArray();
+        var first = shapes.Select(x => (Far: Cutting(x.Own, StructureRenderer.Finish.WeatheredFar, x.Ground),
+            Parts: x.Cells.Select(c => Cutting(c.Pieces, StructureRenderer.Finish.WeatheredFar, x.Ground)).ToArray(),
+            Doors: x.Building.Doors.Select(d => Cutting(d.Pieces, StructureRenderer.Finish.Weathered, x.Ground)).ToArray(),
+            DoorsFar: x.Building.Doors.Select(d => Cutting(d.Pieces, StructureRenderer.Finish.WeatheredFar, x.Ground)).ToArray())).ToArray();
+        var cuts = shapes.Select((x, i) => new Cut(x.Building,
+            x.Cells.Select((c, k) => (c.At, Cutting(c.Pieces, StructureRenderer.Finish.Weathered, x.Ground), first[i].Parts[k])).ToArray(),
+            Cutting(x.Own, StructureRenderer.Finish.Weathered, x.Ground), first[i].Far, first[i].Doors, first[i].DoorsFar)).ToArray();
+        if (TowerGallery is null) foreach (var b in buildings) b.TorchesLit = true; // (the village of the start, its torches lit at a new game)
+        // The towers of the world, beside the old paths, known wherever anything asks: the land levels itself under each,
+        // the yards, grass, trees and stones keep off it (29 October 2026).
+        var towers = TowerGallery is null ? new TowerField(terrain, antiquities, (x, z) => footpaths.TrailBare(x, z) > 0f || antiquities.Covers(x, z), footpaths.TrailBare, seed, spawn) : null;
+        terrain.MoreSites = towers is null ? null : towers.SitesAt;
+        footpaths.Nearby = towers is null ? null : towers.BuildingsAt;
+        footpaths.NearbyWalk = towers is null ? null : (x, z) => towers.SettlementAt(x, z)?.Lane;
+        terrain.SetSites(buildings.Select(b => b.Site).Concat(hamlet?.Ground ?? []));
+        footpaths.Buildings = buildings; // (their yards: bare, pale ground round them)
+        return new Plan
+        {
+            Seed = seed, TerrainField = terrain, Spawn = spawn, Antiquities = antiquities, Footpaths = footpaths,
+            Tower = tower, Homes = homes, Buildings = buildings, Towers = towers, Cuts = cuts,
+        };
+    }
+
+    /// <summary>
     /// Builds everything that depends on the shape of the world of <paramref name="seed"/> with its
     /// (terrain, footpath, grass, trees, stones, blocks, creatures), dropping
     /// what was built before; then <see cref="BuildState"/>.
     /// </summary>
-    public void Build(int seed)
+    public void Build(int seed) => Build(Lay(seed));
+
+    /// <summary>Builds the world laid out in <paramref name="plan"/> (<see cref="Lay"/>), dropping what was built before; then <see cref="BuildState"/>.</summary>
+    public void Build(Plan plan)
     {
         DisposeWorld();
-        Seed = seed;
-        _spawn = null;
-        TerrainField = new TerrainField(seed);
-        Antiquities = new AncientWorld(TerrainField, Spawn, seed);
+        Seed = plan.Seed;
+        _spawn = plan.Spawn;
+        TerrainField = plan.TerrainField;
+        Antiquities = plan.Antiquities;
         Path = Antiquities.FirstTrail;
-        TerrainField.Antiquities = Antiquities;
-        Footpaths = new Footpaths(Path, Antiquities);
-        TrailMap = new TrailMap(_gl, Footpaths);
-        // The tower, and the house by it, on ground levelled for them (before anything is built on the terrain's shape).
-        bool Taken(float x, float z) => Footpaths.Bare(x, z) > 0f || Antiquities.Covers(x, z);
-        Tower = World.Tower.Place(TerrainField, Spawn, Taken, seed);
-        House = Tower is null || !HousesOn ? null : World.House.Place(TerrainField, Tower, Spawn, Taken, seed);
-        Cottage = Tower is null || !HousesOn ? null : World.Cottage.Place(TerrainField, Tower, new Building?[] { Tower, House }.OfType<Building>().ToArray(), Spawn, Taken, seed);
-        var hamlet = Tower is null || TowerGallery is not null ? null : Dwelling.Hamlet(TerrainField, Tower, Spawn, Taken, Footpaths.TrailBare, seed, FirstHome);
-        Homes = hamlet?.Houses ?? [];
-        Buildings = TowerGallery is { } gallery ? Gallery(gallery, Taken) : new Building?[] { Tower, House, Cottage }.OfType<Building>().Concat(Homes).ToArray();
-        Footpaths.Walk = hamlet?.Lane;
+        Footpaths = plan.Footpaths;
+        Tower = plan.Tower;
+        Homes = plan.Homes;
+        Buildings = plan.Buildings;
         _fixed = Buildings;
-        if (TowerGallery is null) foreach (var b in Buildings) b.TorchesLit = true; // (the village of the start, its torches lit at a new game)
-        // The towers of the world, beside the old paths, known wherever anything asks: the land levels itself under each,
-        // the yards, grass, trees and stones keep off it (29 October 2026).
-        Towers = TowerGallery is null ? new TowerField(TerrainField, Antiquities, (x, z) => Footpaths.TrailBare(x, z) > 0f || Antiquities.Covers(x, z), Footpaths.TrailBare, seed, Spawn) : null;
-        TerrainField.MoreSites = Towers is null ? null : Towers.SitesAt;
-        Footpaths.Nearby = Towers is null ? null : Towers.BuildingsAt;
-        Footpaths.NearbyWalk = Towers is null ? null : (x, z) => Towers.SettlementAt(x, z)?.Lane;
-        TerrainField.SetSites(Buildings.Select(b => b.Site).Concat(hamlet?.Ground ?? []));
-        Footpaths.Buildings = Buildings; // (their yards: bare, pale ground round them)
-        StoneField = new Stones(TerrainField, Path, seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
+        Towers = plan.Towers;
+        TrailMap = new TrailMap(_gl, Footpaths);
+        StoneField = new Stones(TerrainField, Path, Seed, StoneRenderer.VariantCount) { Paths = Footpaths, Excluded = Covered };
         Architecture.Clear();
         CameraWalls.Clear();
         Stones = new StoneRenderer(_gl, StoneField);
@@ -250,26 +296,17 @@ public sealed partial class WorldScene : IDisposable
         BlockRenderer = new BlockRenderer(_gl);
         Cubes = new CubeRenderer(_gl);
         _pictures = new StructureRenderer(_gl);
-        foreach (var b in Buildings)
+        StructureRenderer Take(Task<float[]> job)
         {
-            // (The walls' feet in the levelled ground are left out.)
-            float ground = b.Middle.Y - 0.25f;
-            StructureRenderer Mesh(IEnumerable<Piece> pieces, StructureRenderer.Finish finish)
-            {
-                var mesh = new StructureRenderer(_gl, pictures: false);
-                mesh.Build(pieces, finish, ground);
-                return mesh;
-            }
-            var (from, to) = b.OutworkRange;
-            var own = b.Pieces.Take(from).Concat(b.Pieces.Skip(to)).ToArray();
-            foreach (var cell in b.Pieces.Skip(from).Take(to - from).GroupBy(p => ((int)MathF.Floor((p.A.X + p.B.X) / 2f / PartCell), (int)MathF.Floor((p.A.Z + p.B.Z) / 2f / PartCell))))
-            {
-                var at = cell.Aggregate(Vector3.Zero, (sum, p) => sum + (p.A + p.B) / 2f) / cell.Count();
-                _parts.Add(new Part(at, Mesh(cell, StructureRenderer.Finish.Weathered), Mesh(cell, StructureRenderer.Finish.WeatheredFar)));
-            }
-            var drawn = new Drawn(b, Mesh(own, StructureRenderer.Finish.Weathered), Mesh(own, StructureRenderer.Finish.WeatheredFar),
-                b.Doors.Select(d => Mesh(d.Pieces, StructureRenderer.Finish.Weathered)).ToArray(), b.Doors.Select(d => Mesh(d.Pieces, StructureRenderer.Finish.WeatheredFar)).ToArray());
-            drawn.Furniture = PropRenderer.Of(_gl, b);
+            var mesh = new StructureRenderer(_gl, pictures: false);
+            mesh.Set(job.Result);
+            return mesh;
+        }
+        foreach (var c in plan.Cuts)
+        {
+            foreach (var part in c.Parts) _parts.Add(new Part(part.At, part.Near, Take(part.Far)));
+            var drawn = new Drawn(c.Building, null, Take(c.Far), c.Doors.Select(Take).ToArray(), c.DoorsFar.Select(Take).ToArray()) { NearJob = c.Near };
+            drawn.Furniture = PropRenderer.Of(_gl, c.Building);
             _drawn.Add(drawn);
         }
         BuildState();
@@ -295,12 +332,9 @@ public sealed partial class WorldScene : IDisposable
         Ground = new Ground(TerrainField, Blocks, Architecture);
         CameraGround = new Ground(TerrainField, Blocks, CameraWalls);
         Creatures = new Creatures(TerrainField);
-        Chickens = new Chickens(TerrainField, Ground);
         Pigs = new Pigs(TerrainField, Ground, Seed) { TrunkIn = TreeField.TrunkIn, Pens = PensNear, KeptOut = p => Built(p.X, p.Y) };
         Rabbits = new Pigs(TerrainField, Ground, Seed, World.Pigs.Rabbit) { TrunkIn = TreeField.TrunkIn, KeptOut = p => Built(p.X, p.Y) };
-        Chicks = new Pigs(TerrainField, Ground, Seed, World.Pigs.Chick) { TrunkIn = TreeField.TrunkIn, KeptOut = p => Built(p.X, p.Y) };
         Shootable = [Pigs, Rabbits];
-        Walkers = new Walkers(Ground, Blocks);
         // Prints are kept where snow may lie: the snowy lands, fallen snow, the peaks (from a little
         // under the shader's SnowLine, whose edge is ragged); the drawing shows them where it is seen.
         Footprints.Clear();
@@ -320,8 +354,6 @@ public sealed partial class WorldScene : IDisposable
         Creatures.NearBlock = Blocks.Near;
         Creatures.GrassFor = (x, z) => Blocks.Planted(x, z) ? Blocks.GrassGrowth(x, z) >= Interaction.ButterflyGrass
             : Interaction.GrassAt(TerrainField, Blocks, new Vector3(x, TerrainField.Height(x, z), z));
-        Chickens.GrassFor = Creatures.GrassFor;
-        Chickens.TrunkIn = TreeField.TrunkIn;
         Blocks.GroundChanged += TreeField.Refresh;
         Blocks.GrassChanged += Grass.Invalidate;
         _ripplersAt = double.NegativeInfinity;
@@ -405,7 +437,26 @@ public sealed partial class WorldScene : IDisposable
     }
 
     /// <summary>Whether the land, the grass and the trees around have been built.</summary>
-    public bool Ready => Terrain.Ready && Grass.Ready && TreeField.Ready;
+    public bool Ready => Terrain.Ready && Grass.Ready && TreeField.Ready && _drawn.All(d => d.NearJob is null) && _parts.All(p => p.NearJob is null);
+
+    /// <summary>The near meshes of La Torre and its hamlet taken in as they are made (Lay: they are cut while the world is built and the opening plays).</summary>
+    private void TakeNearMeshes()
+    {
+        foreach (var d in _drawn)
+            if (d.NearJob is { IsCompleted: true } job)
+            {
+                d.Near = new StructureRenderer(_gl, pictures: false);
+                d.Near.Set(job.Result);
+                d.NearJob = null;
+            }
+        foreach (var p in _parts)
+            if (p.NearJob is { IsCompleted: true } job)
+            {
+                p.Near = new StructureRenderer(_gl, pictures: false);
+                p.Near.Set(job.Result);
+                p.NearJob = null;
+            }
+    }
 
     /// <summary>
     /// A place to start: the dry, gentle ground nearest the origin in the heart of a prairie (or
@@ -455,17 +506,14 @@ public sealed partial class WorldScene : IDisposable
         Stones.Update(eye);
     }
 
-    /// <summary>The creatures (butterflies, birds, fish), the kraft chickens if on and the herds, round <paramref name="focus"/> (whom they shy from).</summary>
+    /// <summary>The creatures (butterflies, birds, fish), and the herds, round <paramref name="focus"/> (whom they shy from).</summary>
     public void UpdateCreatures(Vector3 focus, float dt)
     {
         Creatures.Wet = Weather.Rain > 0.05f || Weather.Snow > 0.05f;
         Creatures.Update(focus, DayCycle.Sample(), dt);
         CreatureRenderer.Update(Creatures);
-        if (KraftOn) Chickens.Update(focus, dt);
-        ChickenRenderer.Update(Chickens.All);
         Pigs.Update(focus, dt);
         Rabbits.Update(focus, dt);
-        if (ChicksOn) Chicks.Update(focus, dt);
         // The herds' prints, round, sized and spaced by each one's size.
         foreach (var p in Pigs.All)
             Footprints.Walk(p.Id, p.Position, p.Heading, 0.5f * p.Scale, 0.17f * p.Scale, World.Footprints.Kind.Hoof, 0.3f * p.Scale, 0.3f * p.Scale, p.Hop < 0.02f);
@@ -494,16 +542,16 @@ public sealed partial class WorldScene : IDisposable
         }
     }
 
-    private Building[] Gallery(string which, Func<float, float, bool> taken)
+    private static Building[] Gallery(TerrainField terrain, Vector2 spawn, int seed, string which, Func<float, float, bool> taken)
     {
         var towers = new List<Building>();
         int count = which == "1" ? World.TowerPlan.Models.Length : 4; // (every kind, or four varied)
         for (int i = 0; i < count; i++)
         {
-            var plan = which == "1" ? World.TowerPlan.Models[i] : World.TowerPlan.Vary(Seed * 31 + i + 1);
-            var at = Spawn + new Vector2(GalleryAhead, (i - (count - 1) / 2f) * GallerySpacing);
+            var plan = which == "1" ? World.TowerPlan.Models[i] : World.TowerPlan.Vary(seed * 31 + i + 1);
+            var at = spawn + new Vector2(GalleryAhead, (i - (count - 1) / 2f) * GallerySpacing);
             bool Free(float x, float z) => taken(x, z) || towers.Any(t => t.Crowds(x, z));
-            if (World.Tower.PlaceNear(TerrainField, at, Spawn, Free, plan, search: 24f) is { } t) towers.Add(t);
+            if (World.Tower.PlaceNear(terrain, at, spawn, Free, plan, search: 24f) is { } t) towers.Add(t);
             Console.WriteLine($"Torre {i + 1}: {plan.Name}{(towers.Count > 0 && towers[^1] is World.Tower placed && placed.Plan == plan ? $" a {placed.Middle.X:0} {placed.Middle.Z:0}" : " senza posto")}");
         }
         return [.. towers];
@@ -643,11 +691,8 @@ public sealed partial class WorldScene : IDisposable
         FootprintShader.Dispose();
         FootprintRenderer.Dispose();
         CreatureShader.Dispose();
-        ChickenShader.Dispose();
-        ChickenRenderer.Dispose();
         PigModel.Dispose();
         RabbitModel.Dispose();
-        ChickModel.Dispose();
         CreatureRenderer.Dispose();
         Water.Dispose();
         Sky.Dispose();

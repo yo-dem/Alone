@@ -148,6 +148,7 @@ public sealed partial class WorldScene
     /// </summary>
     public bool PrepareFrame(Vector3 eye)
     {
+        TakeNearMeshes();
         GroundMap.Update(eye);
         TrailMap.Update(eye);
         if (!CheckGroundMap) return false;
@@ -184,10 +185,10 @@ public sealed partial class WorldScene
         {
             foreach (var d in _drawn)
             {
-                (!coarse && d.Close && d.Near is { } near ? near : d.Far).Draw(view); // (a tower of the world far until its near mesh is made)
+                (!coarse && d.Close && d.Near is { } near ? near : d.Far).Draw(view); // (far until its near mesh is made)
                 foreach (var door in !coarse && d.Close ? d.Doors : d.DoorsFar) door.Draw(view);
             }
-            foreach (var p in _parts) (!coarse && p.Close ? p.Near : p.Far).Draw(view);
+            foreach (var p in _parts) (!coarse && p.Close && p.Near is { } near ? near : p.Far).Draw(view); // (far until its near mesh is made)
         }
         var shadowCenter = frame.ShadowCenter;
         if (On("shadow")) ShadowMap.Render(shadowCenter, atmosphere.LightDirection, time, () =>
@@ -210,8 +211,7 @@ public sealed partial class WorldScene
                 RenderTrace.Mark("ombre: mobili");
                 foreach (var d in _drawn) if (d.Close) d.Furniture?.Draw();
             }
-            RenderTrace.Mark("ombre: polli, personaggio, sassi, animali");
-            ChickenRenderer.DrawShadow(ShadowMap.LightViewProjection, time); // remaining casters bind their own shaders
+            RenderTrace.Mark("ombre: personaggio, sassi, animali");
             frame.ShadowCasters?.Invoke(ShadowMap.LightViewProjection);
             Stones.Draw(PigModel.BeginShadow(ShadowMap.LightViewProjection), shadowCenter, ShadowMap.Radius);
             foreach (var (herds, model) in Herds)
@@ -269,7 +269,7 @@ public sealed partial class WorldScene
         SetWorldUniforms(GrassShader, viewProjection, eye, atmosphere, time);
         GrassShader.Set("uGrassRadius", GrassRenderer.Radius);
         _gl.Disable(EnableCap.CullFace);
-        if (On("grass")) Grass.Draw(eye, viewProjection, GrassShader, frame.Walker, frame.GrassTrail, Chickens.All);
+        if (On("grass")) Grass.Draw(eye, viewProjection, GrassShader, frame.Walker, frame.GrassTrail);
         _gl.Enable(EnableCap.CullFace);
 
         Profiler.Section("terreno");
@@ -294,15 +294,9 @@ public sealed partial class WorldScene
         // Butterflies, birds and fish (fish before the water, which then refracts them).
         SetWorldUniforms(CreatureShader, viewProjection, eye, atmosphere, time);
         CreatureRenderer.Draw(CreatureShader);
-        // The chickens.
-        SetWorldUniforms(ChickenShader, viewProjection, eye, atmosphere, time);
-        ChickenShader.Set("uGlass", 0f);
-        ChickenShader.Set("uSnowless", 0f);
-        RenderTrace.Mark("polli");
-        ChickenRenderer.Draw(ChickenShader);
         RenderTrace.Mark("animali");
 
-        // The herds (pigs, rabbits, chicks): the same pack's models, one pose each; then what the
+        // The herds (pigs, rabbits): the same pack's models, one pose each; then what the
         // host draws (the character and what it holds), with the same lighting.
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uGlass", 0f);
@@ -348,12 +342,11 @@ public sealed partial class WorldScene
         SetWorldUniforms(ObjectShader, viewProjection, eye, atmosphere, time);
         ObjectShader.Set("uModel", Matrix4x4.Identity);
 
-        // Chips, the fruit, what was thrown out of the bag and the walkers (the object fragment shader, with the cube vertex shader).
+        // Chips, the fruit and what was thrown out of the bag (the object fragment shader, with the cube vertex shader).
         _cubeList.Clear();
         Debris.Collect(_cubeList, time);
         Fruits.Collect(TreeField, TerrainField, eye, _cubeList, time);
         Dropped.Collect(_cubeList, time);
-        Walkers.Collect(_cubeList, time);
         if (frame.HandCube is { } handCube) _cubeList.Add(handCube);
         if (frame.HeldCube is { } heldCube)
         {
@@ -499,7 +492,6 @@ public sealed partial class WorldScene
     private int CollectLights(Vector3 eye, PointLight? first, List<PointLight> more)
     {
         _lightCandidates.Clear();
-        TreeField.FlowerLights(eye, _lightCandidates);
         Blocks.Lights(eye, 64f, _lightCandidates);
         _lightCandidates.Sort((a, b) => Vector3.DistanceSquared(a.Position, eye).CompareTo(Vector3.DistanceSquared(b.Position, eye)));
         _lightCandidates.InsertRange(0, more);

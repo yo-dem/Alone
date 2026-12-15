@@ -22,7 +22,7 @@ public sealed class Stones
     private readonly Trail? _trail;
     private readonly int _seed, _variants;
     public Footpaths? Paths { get; set; }
-    /// <summary>Where no natural stone lies (under a building: Village.Covers).</summary>
+    /// <summary>Where no natural stone lies (under a building).</summary>
     public Func<float, float, bool>? Excluded { get; set; }
     private readonly Dictionary<(int X, int Z), List<Stone>> _edges = new(); // the path's, by cell
 

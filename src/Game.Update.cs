@@ -57,23 +57,6 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// The walkers of the night come for the player (not during the opening, nor in debug flight);
-    /// the lit blocks around keep them away. Out of the game for now (the user's choice, while the
-    /// direction of the nights is rethought): WalkersOn brings them back.
-    /// </summary>
-    private void UpdateWalkers(float dt)
-    {
-        if (!WalkersOn || !IntroOver || _player.Flying) return;
-        _walkerLights.Clear();
-        _blocks.LightsNear(_player.Position, Walkers.LostBeyond + Walkers.LightRadius, _walkerLights);
-        float damage = _walkers.Update(_player.Position, _dayCycle.Dark, _blocks.Indoors(_player.Eye), _walkerLights, dt);
-        if (damage <= 0f) return;
-        _vitals.Damage(damage);
-        _dirty = true;
-        if (_vitals.Dead) Die();
-    }
-
-    /// <summary>
     /// Dying: the player wakes up where the game starts at half health, the screen coming back
     /// from black. Nothing is carried, so nothing is lost.
     /// </summary>
@@ -103,7 +86,6 @@ public sealed partial class Game
         _cat.PoseAt("Death_A", MathF.Min(DeathTime, Skeletons.FallSeconds));
         if (DeathTime < DeathFadeEnd) return;
         Respawn(afterDeath: true);
-        _walkers.Clear();
         _vitals.Revive();
         _wokeAt = _time;
         _dirty = true;
@@ -277,12 +259,6 @@ public sealed partial class Game
             float target = MathF.Atan2(_player.LookDirection.Z, _player.LookDirection.X);
             _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-14f * dt));
         }
-        else if (_hands.EatingAt is { } fruitAt && Vector2.DistanceSquared(new Vector2(fruitAt.X, fruitAt.Z), new Vector2(_player.Position.X, _player.Position.Z)) > 0.01f)
-        {
-            // Standing to eat, it turns its nose to the fruit.
-            float target = MathF.Atan2(fruitAt.Z - _player.Position.Z, fruitAt.X - _player.Position.X);
-            _catHeading += MathF.IEEERemainder(target - _catHeading, MathF.Tau) * (1f - MathF.Exp(-10f * dt));
-        }
         _cat.Update(dt, catMotion.Length(), _player.OnGround, !_player.OnGround && !_player.Swimming && !_player.Flying, _player.Velocity.Y, Player.JumpSpeed,
             _player.StepHopPhase, _player.StepDropPhase, _hands.EatProgress ?? -1f);
         _scene.UpdateRenderers(_player.Eye);
@@ -294,7 +270,6 @@ public sealed partial class Game
         var viewEye = ThroughEyes ? EyesAt : ViewEye();
         _scene.Creatures.View = (viewEye, ThroughEyes ? _player.LookDirection : ViewLook(viewEye));
         _scene.UpdateCreatures(_player.Position, dt);
-        UpdateWalkers(dt);
         UpdateSword(dt, playing);
         UpdateBow(dt, playing);
         UpdateSkeletons(dt);

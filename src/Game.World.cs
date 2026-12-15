@@ -25,14 +25,14 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// Builds the world of the saved seed (WorldScene.Build), then what the game adds:
-    /// the hands that eat and break, and the player's changes to that world.
+    /// Builds the world of the saved seed (WorldScene.Build; from <paramref name="laid"/> if it was laid out already, the
+    /// game's start), then what the game adds: the hands that eat and break, and the player's changes to that world.
     /// </summary>
-    private void BuildWorld()
+    private void BuildWorld(WorldScene.Plan? laid = null)
     {
-        _scene.Build(_save.Seed);
+        _scene.Build(laid ?? WorldScene.Lay(_save.Seed));
         _map = new WorldMap(_terrainField, _scene.Footpaths, _treeField);
-        _hands = new Interaction(_terrainField, _blocks, _debris, _fruits, _treeField, _vitals) { Furniture = _scene.Smashing, Spilled = (item, count, at, high) => _dropped.Spill(item, count, at, high) };
+        _hands = new Interaction(_terrainField, _blocks, _debris, _treeField, _vitals) { Furniture = _scene.Smashing, Spilled = (item, count, at, high) => _dropped.Spill(item, count, at, high) };
         BuildSkeletons();
         LoadWorldState();
     }
@@ -64,7 +64,6 @@ public sealed partial class Game
         _fruits.Load(world.PickedFruit);
         _dropped.Load(world.Dropped);
         _map.Load(world.Explored);
-        if (world.GateOpen) _gate?.OpenAtOnce();
         // (What was kept in the stores; a tool kept there is one: not also on the belt or in the bag, where loading put any missing.)
         // A tower of the world is known by its key and may be worked out only later: its stores wait in _keptStores until then.
         _keptStores.Clear();
@@ -145,7 +144,6 @@ public sealed partial class Game
             Torches = SavedTorches(),
             Bed = _bed is { } bed ? new BedSave(bed.X, bed.Y, bed.Z) : null,
             Explored = _map.Save(),
-            GateOpen = _gate?.Open ?? false,
         };
 
     // The furniture broken: as the stores (SavedStores).

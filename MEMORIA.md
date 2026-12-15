@@ -88,7 +88,7 @@ Qui si aggiunge una riga solo se è una regola permanente.
 Campanelle luminose e lupini; erba, canne e fiori al passaggio; gradini; salto (tre passetti e cambio gamba);
 visuale verso il cielo; telecamera immune ai cambi di livello; lanterna e piccone in prima persona; movimento
 del piccone in terza persona; posizione della spada in guardia; trama a fili di fieno sul terreno; gallo
-origami kraft (modello preferito, spento ma non stravolgerlo). Semina e strappo dell'erba (`Blocks.Plant`,
+kraft (tolto da master 15/12, è su main_line: non stravolgerlo). Semina e strappo dell'erba (`Blocks.Plant`,
 `TearUp`, `CanPlant`, `Planted`, `TornGrass`, `PlantedGrass`): codice da non rimuovere, servirà.
 
 ## Mondo: gusti stabili

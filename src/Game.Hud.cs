@@ -118,7 +118,6 @@ public sealed partial class Game
         }
 
         DrawSkeletonBars(width, height, s);
-        DrawGateWords(width, height, s);
         // (The sword's charge, or how far the bow is drawn: the same bar.)
         if ((_swordSwing.Charging || _bow.Drawing) && !_menu.Open)
         {

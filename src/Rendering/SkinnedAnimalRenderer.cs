@@ -33,9 +33,6 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         string Idle, string Walk, string Run, string Eat, float EatFrom, string? Use, string? Arm, string Leap, float LeapLeaves, float LeapTop, float LeapLands, string? LeapStill,
         string? Lifted, string Head, string? Neck, Vector3 Shake, string? Glow = null, float Pale = 0f);
 
-    public static readonly Profile Fox = new("fox.glb", [], null, 0.9f, [], "Head", "Body",
-        "Idle", "Walk", "Gallop", "Eating", 0.45f, null, null, "Gallop_Jump", 0.42f, 0.71f, 0.92f, null, "Body", "Head", "Neck2", Vector3.UnitZ);
-
     public static readonly Profile Rogue = Adventurer("Rogue_Hooded", "rogue");
 
     /// <summary>
@@ -56,20 +53,6 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     public static Profile Skeleton(string model) => new(model + ".glb",
         ["../adventurers/Rig_Medium_General.glb", "../adventurers/Rig_Medium_MovementBasic.glb", "../adventurers/Rig_Medium_CombatMelee.glb"], "skeleton_texture.png", 1.35f, [], "toes.l", "hips",
         "Idle_B", "Walking_C", "Running_B", "PickUp", 0f, null, "_ArmRight", "Running_B", 0.32f, 0.4f, 0.46f, null, null, "head", null, Vector3.UnitY, Glow: "_Eyes", Pale: 0.3f);
-
-    /// <summary>The characters to choose from: the name kept in the save, the one shown in the menu, the model.</summary>
-    public static readonly (string Key, string Label, Profile Profile)[] Heroes =
-    [
-        ("hooded", "Viandante", Rogue),
-        ("rogue", "Ladra", Adventurer("Rogue", "rogue")),
-        ("ranger", "Arciere", Adventurer("Ranger", "ranger")),
-        ("mage", "Mago", Adventurer("Mage", "mage")),
-        ("knight", "Cavaliere", Adventurer("Knight", "knight")),
-        ("barbarian", "Barbaro", Adventurer("Barbarian", "barbarian")),
-    ];
-
-    /// <summary>Which of <see cref="Heroes"/> has that name (the first, for none or an unknown one).</summary>
-    public static int HeroIndex(string? key) => Math.Max(0, Array.FindIndex(Heroes, hero => hero.Key == key?.ToLowerInvariant()));
 
     private readonly record struct Pose(Vector3 Position, Quaternion Rotation, Vector3 Scale)
     {
@@ -107,9 +90,8 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
     // A nod or a shake of the head (the pack has no such clips): a few swings in a row.
     private const float GestureSeconds = 0.9f, GestureCycles = 3f;
     private const int Stride = 10;
-    // Of the adventurers' PickUp clip, the part played to take food from the ground (the hand is down
-    // at about 0.55 s of it, and up again by the end of this); of Use_Item, the part with the hand up.
-    private const float TakeSeconds = 1.0f, UseFrom = 0.2f, UseTo = 1.45f;
+    // Of Use_Item, the part with the hand up (to the mouth, eating the apple in the hand).
+    private const float UseFrom = 0.2f, UseTo = 1.45f;
 
     private readonly GL _gl;
     private readonly Profile _profile;
@@ -983,10 +965,9 @@ public sealed unsafe class SkinnedAnimalRenderer : IDisposable
         }
         if (_eatBlend > 0.001f)
         {
-            // Bending down for the food while Interaction.TakeShare of the eating lasts, then holding it up.
+            // The food held up to the mouth (in the hand already: the eating starts at Interaction.TakeShare of its way).
             Pose eat = _profile.Use is null ? Sample(_profile.Eat, node, _eatTime)
-                : _eatProgress < Interaction.TakeShare ? Sample(_profile.Eat, node, _eatProgress / Interaction.TakeShare * TakeSeconds)
-                : Sample(_profile.Use, node, float.Lerp(UseFrom, UseTo, (_eatProgress - Interaction.TakeShare) / (1f - Interaction.TakeShare)));
+                : Sample(_profile.Use, node, float.Lerp(UseFrom, UseTo, MathF.Max(0f, _eatProgress - Interaction.TakeShare) / (1f - Interaction.TakeShare)));
             pose = Pose.Blend(pose, eat, _eatBlend);
         }
         if (_air > 0.001f)

@@ -1102,7 +1102,7 @@ static partial class Checks
         }
         // A large frame cannot throw a body through a wall; fatal hits recoil as well.
         var wall = new Piece(PieceKind.Box, player + new Vector3(2f, -2f, -2f), player + new Vector3(2.2f, 4f, 2f),
-            0f, 0f, 0, new(Stone.Ashlar), new(Stone.Ashlar));
+            0f, 0f, 0, new(Stone.Rubble), new(Stone.Rubble));
         architecture.Add([wall]);
         var blocked = At(1.2f);
         skeletons.Strike(player, 0f, 2.3f, Skeletons.Health, 1f);

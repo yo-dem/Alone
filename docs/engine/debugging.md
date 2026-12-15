@@ -68,7 +68,6 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 | `ALONE_STORE=1` | once the opening is over: the wardrobe upstairs in the tower opened, its doors and the bag with the ARMADIO grid beside it (shoot from the upper room: `ALONE_POS=-755.4,-316 ALONE_HEIGHT=5.6` in the default world); its place written out ("Armadio a x y z"); with `ALONE_STORE_LID=1` only its doors open |
 | `ALONE_STORE=chest` | the nearest chest opened with the bag and the BAULE grid; its place written out ("Baule a x y z"). With `ALONE_STORE_LID=1` the bag shut again, only the lid up (`ALONE_POS=-747.3,-336 ALONE_HEIGHT=1.4 ALONE_YAW=2.16 ALONE_PITCH=-0.4 ALONE_TIME=0.45`, in a house of the hamlet) |
 | `ALONE_SKELETONS=1` / `2` | once the opening is over: four skeletons 9.5 m ahead, on fire at four stages of the burn (shoot by day or at dawn, ALONE_TIME=0.23); a pack of four walking the path nearest 14 m ahead (shoot at night). The opening can last ~12 s on Windows: shoot a sequence |
-| `ALONE_GATE=1` / `2` / `open` | once the opening is over, 4.5 m out of La Torre's door: the warden spoken to (his lines over his head); the mage heard and the answers at the bottom; the password said long ago, the two aside. The opening takes ~37 s in Debug on Windows: shoot a sequence from 38 s |
 | `ALONE_PRINTS=1` | once the opening is over: round footprints laid ahead by the distance walked (a straight line of the player's size, a pig's on the right, a rabbit's curving on the left: not by the feet, as the real ones are); shown only on snow (`ALONE_POS=-25,850` is snowy). The real steps: `ALONE_SKELETONS=1 ALONE_SKY=clear ALONE_TIME=0.5` there, the burning skeletons run in circles |
 | `ALONE_SKY=clear` | the weather's clock starts in a break between the snowy lands' spells of snow: the sky is clear there for 80 s (`Weather.StartInBreak`) |
 | `ALONE_SKY=rain` / `snow` | rain or snow falling from the start (as F6 and F7) |
@@ -79,10 +78,10 @@ Always launch with a time limit (see MEMORIA.md). `ALONE_SHOT=file.png` (with `A
 The scenario toggles (weather, herds, skeletons and walkers summoned at the start, scripted combat,
 animation and camera tests, the logs of single checks) were removed on 20 October 2026, with the
 code they drove. To look at one of those again, add the switch back where it is needed: nothing
-about them is kept in the environment. Two feature flags remain as constants, off on purpose:
-`WalkersOn` (Game.cs: the walkers of the night, out of the game since 8 October 2026) and
-`WorldScene.KraftOn` (the kraft rooster and his hens, out since 12 October 2026). Set the constant
-to `true` to bring a feature back.
+about them is kept in the environment. The features that were off behind constants (`WalkersOn`, the walkers
+of the night; `WorldScene.KraftOn`, the kraft rooster and hens; `ChicksOn`; `HousesOn`, La Casa and La Casetta) and
+La Torre's gatekeepers (`ALONE_GATE`) were taken out of the code on 15 December 2026 (branch `master`; they are on
+`main_line`).
 
 `GpuPreference` (src/GpuPreference.cs) sets the Windows per-app "High performance" GPU preference at startup and, the first time, restarts the game once so the discrete GPU is used.
 

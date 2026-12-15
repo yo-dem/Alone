@@ -29,7 +29,7 @@ public struct Pig
 /// wanders about the home and each pig goes its own way round it: walking to a spot, grazing,
 /// standing. Pigs are calm: they only trot a few metres off when the player is nearly on them.
 /// Steps of half a metre are walked over; higher walls, water and trunks turn them back.
-/// The same herds serve other animals of the pack (<see cref="Kind"/>: rabbits, chicks), each with
+/// The same herds serve other animals of the pack (<see cref="Kind"/>: rabbits), each with
 /// its own squares, numbers, sizes and paces.
 /// </summary>
 public sealed class Pigs
@@ -40,20 +40,17 @@ public sealed class Pigs
     /// <paramref name="MaxHerd"/>, the first <paramref name="Grown"/> full grown (their size, as the
     /// model is scaled, and how much it varies) and the rest young; <paramref name="HerdRoam"/> is how
     /// far a herd's centre strays from home and <paramref name="HerdSpread"/> how far round it they
-    /// walk; <paramref name="Open"/> keeps the herd out of the tall grass (which would hide a small
-    /// animal); <paramref name="Desert"/> is how much desert it bears, <paramref name="Cool"/> how cool a climate
+    /// walk (every herd keeps out of the tall grass, which would hide a small animal); <paramref name="Desert"/> is how much desert it bears, <paramref name="Cool"/> how cool a climate
     /// (TerrainField.Cool: up and by the mountains, and the snowy lands for what bears it all; 25 October 2026,
     /// "conigli più adatti alle altitudini elevate"), and <paramref name="Mountains"/> how much likelier a herd
     /// is in a mountain range ("non trovo coniglietti tra le montagne").
     /// </summary>
     public sealed record Kind(int Salt, float HerdChance, int MinHerd, int MaxHerd, int Grown, float GrownSize, float GrownVary,
-        float YoungSize, float YoungVary, float WalkSpeed, float TrotSpeed, float HerdRoam, float HerdSpread, float ShyDistance, bool Open, float Desert, float Cool = 1f, float Mountains = 0f);
+        float YoungSize, float YoungVary, float WalkSpeed, float TrotSpeed, float HerdRoam, float HerdSpread, float ShyDistance, float Desert, float Cool = 1f, float Mountains = 0f);
 
-    public static readonly Kind Pig = new(0, 0.85f, 3, 6, 2, 0.56f, 0.06f, 0.36f, 0.1f, 0.6f, 2.8f, 9f, 3f, 1.5f, true, 0.4f, Cool: 0.3f); // (the lowlands: up a mountain, rabbits)
+    public static readonly Kind Pig = new(0, 0.85f, 3, 6, 2, 0.56f, 0.06f, 0.36f, 0.1f, 0.6f, 2.8f, 9f, 3f, 1.5f, 0.4f, Cool: 0.3f); // (the lowlands: up a mountain, rabbits)
     /// <summary>Rabbits: small, a few together, quick to bolt (they keep their distance from the player).</summary>
-    public static readonly Kind Rabbit = new(303, 0.6f, 2, 5, 2, 0.34f, 0.06f, 0.22f, 0.06f, 0.9f, 4.5f, 10f, 3.5f, 3f, true, 0.4f, Mountains: 0.35f); // (in the ranges nearly every square: 0.95)
-    /// <summary>Chicks: broods of tiny ones close together, where the hens used to live.</summary>
-    public static readonly Kind Chick = new(404, 0.7f, 4, 8, 8, 0.2f, 0.08f, 0.2f, 0.08f, 0.5f, 2.2f, 6f, 2f, 1.2f, true, 0.4f, Cool: 0.3f);
+    public static readonly Kind Rabbit = new(303, 0.6f, 2, 5, 2, 0.34f, 0.06f, 0.22f, 0.06f, 0.9f, 4.5f, 10f, 3.5f, 3f, 0.4f, Mountains: 0.35f); // (in the ranges nearly every square: 0.95)
 
     public const float Cell = 64f;
     private const float WakeDistance = 85f, SleepDistance = 110f;
@@ -323,7 +320,7 @@ public sealed class Pigs
         for (int attempt = 0; attempt < 12; attempt++)
         {
             var at = new Vector2(cellX + 0.1f + 0.8f * Hash(cellX, cellZ, 2 + attempt * 2), cellZ + 0.1f + 0.8f * Hash(cellX, cellZ, 3 + attempt * 2)) * Cell;
-            if (!Pasture(at) || (_kind.Open && !Open(at))) continue;
+            if (!Pasture(at) || !Open(at)) continue;
             home = at;
             return true;
         }
@@ -363,7 +360,7 @@ public sealed class Pigs
                 {
                     float a = herd.Random.NextSingle() * MathF.Tau;
                     var to = herd.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * HerdRoam * MathF.Sqrt(herd.Random.NextSingle());
-                    if (!Pasture(to) || (_kind.Open && !Open(to))) continue;
+                    if (!Pasture(to) || !Open(to)) continue;
                     herd.Center = to;
                     break;
                 }

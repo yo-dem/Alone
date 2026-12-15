@@ -3,8 +3,7 @@ using System.Numerics;
 namespace Alone.World;
 
 /// <summary>
-/// What every building of the world has in common ("La Torre" first, then "La Casa": 27 October
-/// 2026, toward a medieval village): its pieces built in its own frame (x across the front as the
+/// What every building of the world has in common (La Torre, the towers of the world and the houses by them): its pieces built in its own frame (x across the front as the
 /// builder sees it from in front, z inward from the front, y up from the levelled ground; the door
 /// looks to −z) and turned by quarter turns into the world; the levelled <see cref="Site"/> it stands
 /// on; one door that the right button opens or shuts from near it (<see cref="Toggle"/>), swinging in
@@ -37,17 +36,12 @@ public abstract class Building
     public IReadOnlyList<Doorway> Doors => _doors;
     private readonly List<Doorway> _doors = new();
     // (The first door, as it was when a building had one.)
-    public IReadOnlyList<Piece> DoorPieces => _doors[0].Pieces;
-    public Piece DoorBlock => _doors[0].Block;
     public Piece DoorOpenBlock => _doors[0].OpenBlock;
-    public Piece DoorStop => _doors[0].Stop;
-    public bool DoorWide => _doors[0].Wide;
     public Vector3 Hinge => _doors[0].Hinge;
     public Vector3 DoorMiddle => _doors[0].Middle;
     public bool Open => _doors[0].Open;
     public float Swing => _doors[0].Swing;
     public bool DoorShut => _doors[0].Shut;
-    public Matrix4x4 DoorTurn => _doors[0].Turn;
     /// <summary>The room as a world box for the light (the shaders' shelter): its walls' inner faces inside it, the door's outer face just out of it.</summary>
     public (Vector3 Min, Vector3 Max) RoomBox { get; private set; }
 
@@ -124,9 +118,7 @@ public abstract class Building
 
         public void Reset() => (Open, Swing, _wasWide) = (false, 0f, false);
         public void OpenAtOnce() => (Open, Swing, _wasWide) = (true, 1f, true);
-        public void Toggle() { if (!Locked) Open = !Open; }
-        /// <summary>Whether the action key leaves it shut (La Torre's, kept by its skeletons until the password is said: <see cref="Gatekeepers"/>).</summary>
-        public bool Locked { get; set; }
+        public void Toggle() => Open = !Open;
 
         /// <summary>How far along the view its middle is, if one stands within <see cref="Reach"/> of it and the view passes near its middle.</summary>
         public float? Aimed(Vector3 feet, Vector3 eye, Vector3 look)

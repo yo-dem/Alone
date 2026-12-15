@@ -186,7 +186,7 @@ public sealed unsafe class GrassRenderer : IDisposable
 
     // Conservative bounds include the tallest blades, wind and contact displacement.
     private const float LeanMargin = 5f;
-    // (As many as GrassVertex's arrays hold: the player, the trail it left, a few chickens.)
+    // (As many as GrassVertex's arrays hold: the player and the trail it left.)
     private readonly Vector3[] _interactors = new Vector3[16];
     private readonly float[] _interactionRadii = new float[16], _interactionStrength = new float[16];
     // (No wider than the body brushes: grass that parted before the player reached it looked wrong.)
@@ -194,7 +194,7 @@ public sealed unsafe class GrassRenderer : IDisposable
     private const int MaxTrailPerTile = 11;
 
     /// <param name="trail">Where the player walked lately, newest last: the place and how flat the grass still lies there (1 to 0).</param>
-    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader, Vector3 player, IReadOnlyList<Vector4> trail, IReadOnlyList<Chicken> chickens)
+    public void Draw(Vector3 camera, Matrix4x4 viewProj, Shader shader, Vector3 player, IReadOnlyList<Vector4> trail)
     {
         var frustum = new Frustum(viewProj);
         // Nearest tiles first: the near blades fill the depth buffer, so the fragments of the far
@@ -236,15 +236,6 @@ public sealed unsafe class GrassRenderer : IDisposable
                 _interactionStrength[interactions] = trail[i].W;
                 _interactionRadii[interactions++] = TrailRadius;
                 taken++;
-            }
-            shader.Set("uPlayerInteractor", interactions);
-            foreach (var chicken in chickens)
-            {
-                if (interactions == _interactors.Length) break;
-                if (DistanceToTile(chicken.Position, key.X, key.Z) >= 0.65f) continue;
-                _interactors[interactions] = chicken.Position;
-                _interactionStrength[interactions] = 1f;
-                _interactionRadii[interactions++] = 0.65f;
             }
             shader.Set("uInteractorCount", interactions);
             if (interactions > 0)

@@ -80,7 +80,7 @@ public sealed unsafe class KenneyPetRenderer : IDisposable
     private float _gestureTime;
     private Matrix4x4[] _world = [];
 
-    public KenneyPetRenderer(GL gl, string directory, string model = "animal-cat.glb")
+    public KenneyPetRenderer(GL gl, string directory, string model)
     {
         _gl = gl;
         _shadowShader = new Shader(gl, TerrainShaders.ObjectVertex, "#version 330 core\nvoid main() { }\n");

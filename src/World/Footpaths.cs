@@ -33,7 +33,6 @@ public sealed class Footpaths
     /// <summary>The paths alone, without the yards (where a building of the world may not stand).</summary>
     public float TrailBare(float x, float z) => MathF.Max(_natural.Bare(x, z), _ancient?.Bare(x, z) ?? 0f);
     public float Wear(float x, float z) => _wear(x, z);
-    public float NaturalWear(float x, float z) => _wear(x, z);
     public float Bare(float x, float z) => _bare(x, z);
     public float Verge(float x, float z) => _verge(x, z);
     /// <summary>How much of the darker earth is at (x, z): a building's inner yard (<see cref="Building.YardDark"/>) or a lane (<see cref="Cobbled.Dark"/>).</summary>

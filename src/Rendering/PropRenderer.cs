@@ -16,7 +16,7 @@ namespace Alone.Rendering;
 /// </summary>
 public sealed unsafe class PropRenderer : IDisposable
 {
-    public const int Unit = 15; // (the inactive village's KitAtlas unit)
+    public const int Unit = 15;
     private const int Size = 1024; // (each picture's side in the array)
     /// <summary>Where a model named in <see cref="Building.Furnishing"/> is.</summary>
     public static string FileOf(string model) => Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "dungeon", model + ".glb");

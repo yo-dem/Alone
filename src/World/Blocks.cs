@@ -875,13 +875,6 @@ public sealed class Blocks
         }
     }
 
-    /// <summary>Adds where the crystal blocks within <paramref name="radius"/> are (what the walkers of the night keep away from).</summary>
-    public void LightsNear(Vector3 center, float radius, List<Vector3> into)
-    {
-        foreach (var p in _crystals)
-            if (Vector3.DistanceSquared(p.Center, center) < radius * radius) into.Add(p.Center);
-    }
-
     private readonly List<(float Distance, PointLight Light)> _lightScratch = new();
 }
 

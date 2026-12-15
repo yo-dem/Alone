@@ -196,7 +196,7 @@ static partial class Checks
         var dropped = new Dropped();
         var gone = new List<int>();
         var smashing = new Smashing(solid, f => PropRenderer.Bounds(PropRenderer.FileOf(f.Model), f.At, f.Yaw, f.Size, f.ByLength), () => [tower]) { Gone = (_, pieces) => gone.AddRange(pieces) };
-        var hands = new Interaction(terrain, blocks, debris, new Fruits(), trees, new Vitals()) { Furniture = smashing, Spilled = (item, n, at, high) => dropped.Spill(item, n, at, high) };
+        var hands = new Interaction(terrain, blocks, debris, trees, new Vitals()) { Furniture = smashing, Spilled = (item, n, at, high) => dropped.Spill(item, n, at, high) };
         Hands Aim(Vector3 eye, Vector3 at, double time) => new(eye with { Y = eye.Y - 1.5f }, true, time, eye, eye, eye, Vector3.Normalize(at - eye), -0.5f, Sighted: true);
         var room = (tower.RoomBox.Min + tower.RoomBox.Max) / 2f;
         // The table, with what stands on it.

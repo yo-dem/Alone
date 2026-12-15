@@ -34,7 +34,6 @@ public sealed class Fruits
     private int _shownVersion = -1;
     private long _shownAt;
     private const float HeldSize = 0.275f; // (in the hand: the size it had there when the fruit on the ground was bigger)
-    private (Vector3 At, int Bites, Vector3? Held)? _bitten; // the fruit being eaten, how many bites it has lost, where the hand has it
 
     /// <summary>Fruit resting near a fruit tree, at a stable position on the terrain.</summary>
     public static Vector3 GroundSpot(TreeInstance tree, int index, TerrainField terrain)
@@ -78,10 +77,6 @@ public sealed class Fruits
         return found;
     }
 
-    /// <summary>The fruit being eaten shows the bites taken out of it (null: none is, and any left unfinished is whole again).</summary>
-    /// <param name="held">Where the hand holds it (null: still where it lay).</param>
-    public void Bite(GroundFruit? fruit, int bites, Vector3? held) => _bitten = fruit is { } f ? (f.At, bites, held) : null;
-
     /// <summary>The apple in the hand, if any: where, and how many bites it has lost (drawn with the fruit).</summary>
     public (Vector3 At, int Bites)? Held { get; set; }
 
@@ -90,7 +85,6 @@ public sealed class Fruits
     {
         _picked[(fruit.Key, fruit.Index)] = Now;
         _shownVersion = -1;
-        _bitten = null;
     }
 
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -121,12 +115,6 @@ public sealed class Fruits
             into.Add(new DebrisCube(model, held.At, Quaternion.Identity, HeldSize * (1f - 0.27f * held.Bites), Vector3.One));
         foreach (var (position, turn) in _shown)
         {
-            if (_bitten is { } bitten && Vector3.DistanceSquared(position, bitten.At) < 1e-4f)
-            {
-                // Held still, in the hand once taken, a good piece smaller at every bite.
-                into.Add(new DebrisCube(model, bitten.Held ?? position, Quaternion.CreateFromYawPitchRoll(turn, 0f, 0f), (bitten.Held is null ? FruitSize : HeldSize) * (1f - 0.27f * bitten.Bites), Vector3.One));
-                continue;
-            }
             var rotation = Quaternion.CreateFromYawPitchRoll(turn + time * 0.6f, 0f, 0f);
             into.Add(new DebrisCube(model, position + Vector3.UnitY * (0.025f * MathF.Sin(time * 2f + turn)), rotation, FruitSize, Vector3.One));
         }

@@ -92,18 +92,6 @@ public sealed class Weather
         _passingSnow = false;
     }
 
-    /// <summary>Debug: snowing at full strength (a blizzard if asked) with the snow already lying everywhere.</summary>
-    public void StartSnowed(bool blizzard = false)
-    {
-        Snowing = true;
-        Raining = Storming = _localRain = false;
-        _passingSnow = false;
-        Blizzarding = blizzard;
-        Snow = 1f;
-        Blizzard = blizzard ? 1f : 0f;
-        SnowCover = 1f;
-    }
-
     /// <summary>Debug (ALONE_SKY=clear): the snowy lands' clock in a break between spells, so the sky starts clear there.</summary>
     public void StartInBreak() => _clock = SnowSpell;
 

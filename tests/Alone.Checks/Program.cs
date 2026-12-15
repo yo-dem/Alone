@@ -18,13 +18,11 @@ var checks = new List<(string Name, Action Run)>
     ("biomi: quote che sommano a 1, deserto e neve mai insieme", Checks.BiomesBlend),
     ("prato: fieno per circa il 60%, verde il resto, nessuna macchia cosmica per ora", Checks.MeadowPalette),
     ("giorno: alba alle 5, tramonto alle 19, zenit a mezzogiorno", Checks.SunFollowsTheClock),
-    ("camminatori: solo di notte, fermati dalla luce e dai muri, colpiscono senza ritirarsi", Checks.WalkersFearTheLight),
     ("salute: danni, cure, tempo, cadute, risveglio", Checks.VitalsRules),
     ("giocatore: una caduta alta fa male, un gradino no", Checks.FallsHurt),
     ("pendii: correndo e saltando in salita e in discesa si resta sul terreno, senza fermarsi", Checks.SlopesAreRunSmoothly),
     ("acqua: Shift scende verso il fondale, si resta dove si è, Spazio riporta a galla", Checks.DivingDown),
     ("sentiero: dal seme, vicino alla partenza, lungo, all'asciutto, consumato al centro e non fuori; irregolare, con biforcazioni che si riuniscono, il bordo sfuma con sassi; sassi sparsi ovunque", Checks.FootpathIsLaid),
-    ("supporto case inattivo: moduli, texture e collisioni conservati", Checks.VillageTest),
     ("radure: sentieri dal seme, nessuna rovina o piattaforma residua, regioni lontane", Checks.AncientDestinations),
     ("spada: carica e rilascio, laterale al clic e dall'alto a carica piena", Checks.SwordSwingRules),
     ("ritmo spada: secondo colpo piu' rapido dopo un impatto, bonus che scade", Checks.SwordHitRhythm),
@@ -46,7 +44,7 @@ var checks = new List<(string Name, Action Run)>
     ("forme: lastre e scale si posano, si salgono, si mirano e si salvano", Checks.SlabsAndStairs),
     ("blocchi del mondo: disegni dei materiali", Checks.BlockPicturesAreValid),
     ("alberi: stesso seme, stessi alberi; frutti stabili", Checks.TreesAndFruitAreDeterministic),
-    ("mele: mangiate da terra a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
+    ("mele: raccolte da terra, mangiate dalla mano a morsi, intere se lasciate, rifiutate a salute piena", Checks.GroundForaging),
     ("ascia e piccone: i colpi abbattono un albero", Checks.PickaxeBreaks),
     ("piante: steli di fiori e canne con il loro piede, per piegarsi al passaggio", Checks.PlantStems),
     ("impronte: dove si posa un piede (nessuna da fermi), un passo a ogni falcata per i branchi, solo sulla neve e a terra, poi svaniscono", Checks.FootprintsInTheSnow),
@@ -64,7 +62,6 @@ var checks = new List<(string Name, Action Run)>
     ("recinto della torre: terra nuda, la staccionata ferma, due o tre maialini di cui uno piccolo che non ne escono", Checks.TowerPen),
     ("pavimenti: in ogni stanza di sopra le assi arrivano sotto il piede dei muri", Checks.FloorsReachTheWalls),
     ("recinto: il cancelletto si apre col tasto azione, chiuso ferma, aperto si entra", Checks.PenGateOpens),
-    ("guardiani della torre: la porta resta chiusa finché non si dice la parola giusta, poi si fanno da parte", Checks.GatekeepersKeepTheDoor),
     ("tavoli: al massimo due sedie, tutte rivolte al tavolo", Checks.ChairsFaceTheirTable),
     ("mobili: dalla porta si arriva a tutta la stanza, su ogni piano di ogni tipo di torre", Checks.FurnitureLeavesTheWayFree),
     ("porte: saltando davanti gli occhi restano fuori dal muro, la freccia piantata gira con la porta", Checks.DoorKeepsEyesAndArrows),
@@ -80,8 +77,6 @@ var checks = new List<(string Name, Action Run)>
     ("mappa: celle calcolate in sottofondo, acqua dove il terreno è sott'acqua, zone esplorate attorno al giocatore e salvate", Checks.WorldMapCells),
     ("superfici: in nessun edificio due facce si contendono lo stesso posto (niente sfarfallii né compenetrazioni a filo)", Checks.NoFightingFaces),
     ("abitazioni: accanto alla torre, vialetto di ciottoli fra le porte, si entra, si sale la scala, letto, tavolo con due sedie, una lampada per piano", Checks.DwellingsByTheTower),
-    ("casa: accanto alla torre alla stessa quota, la porta verso la torre, senza toccarla; chiusa ferma, aperta si entra nella stanza", Checks.HouseByTheTower),
-    ("casetta: accanto alla torre e lontana dalla casa, alla stessa quota, la porta verso la torre; chiusa ferma, aperta si entra", Checks.CottageByTheTower),
 };
 
 int failed = 0;
@@ -232,98 +227,8 @@ static partial class Checks
         Require(day.Dark, "giorno a mezzanotte meno un'ora");
     }
 
-    public static void WalkersFearTheLight()
-    {
-        var terrain = new TerrainField(1337);
-        var blocks = new Blocks(terrain);
-        var ground = new Ground(terrain, blocks);
-        // (A stretch of land well above the water all round, so they can rise anywhere.)
-        var (px, pz) = Grid(400f, 40f).First(g => Grid(48f, 12f).All(o => terrain.Height(g.X + o.X, g.Z + o.Z) > TerrainField.WaterLevel + 0.5f));
-        var player = new Vector3(px, terrain.Height(px, pz), pz);
-        Vector3[] none = [];
-        const float dt = 1f / 30f;
-
-        // By day none appears.
-        var walkers = new Walkers(ground, blocks);
-        float damage = 0f;
-        for (float t = 0f; t < 60f; t += dt) damage += walkers.Update(player, night: false, sheltered: false, none, dt);
-        Require(walkers.Count == 0 && damage == 0f, "camminatori di giorno");
-
-        // By night they rise far off, a few, and come.
-        for (float t = 0f; t < 3f; t += dt) walkers.Update(player, night: true, sheltered: false, none, dt);
-        Require(walkers.Count == 1, $"camminatori dopo tre secondi di notte: {walkers.Count}");
-        float born = Vector3.Distance(walkers.Positions.First(), player);
-        Require(born > Walkers.SpawnNear - 6f && born < Walkers.SpawnFar + 6f, $"camminatore nato a {born} m");
-        // Once there they strike again and again, without drawing back.
-        int blows = 0;
-        float farthestAfterFirst = 0f;
-        for (float t = 0f; t < 60f; t += dt)
-        {
-            float hurt = walkers.Update(player, night: true, sheltered: false, none, dt);
-            Require(hurt == 0f || hurt % Walkers.Damage == 0f, $"danno di un colpo: {hurt}");
-            if (hurt > 0f) blows += (int)(hurt / Walkers.Damage);
-            damage += hurt;
-            Require(walkers.Count <= Walkers.Max, "troppi camminatori");
-            if (blows > 0) farthestAfterFirst = MathF.Max(farthestAfterFirst, walkers.Positions.Min(p => Vector2.Distance(new(p.X, p.Z), new(player.X, player.Z))));
-        }
-        Require(blows >= 10, $"i camminatori colpiscono poco: {blows} colpi in un minuto");
-        Require(farthestAfterFirst < Walkers.Reach, $"il camminatore si allontana dopo il colpo: {farthestAfterFirst} m");
-        Require(damage <= 60f / Walkers.StrikeEvery * Walkers.Max * Walkers.Damage + Walkers.Max * Walkers.Damage, $"colpi senza tregua: {damage}");
-
-        // At dawn they all sink away.
-        for (float t = 0f; t < 3f; t += dt) walkers.Update(player, night: false, sheltered: false, none, dt);
-        Require(walkers.Count == 0, "camminatori dopo l'alba");
-
-        // A light by the player: none appears; one already about never comes within its reach, nor strikes.
-        Vector3[] lamp = [player + new Vector3(1f, 1f, 0f)];
-        walkers = new Walkers(ground, blocks);
-        damage = 0f;
-        for (float t = 0f; t < 30f; t += dt) damage += walkers.Update(player, night: true, sheltered: false, lamp, dt);
-        Require(walkers.Count == 0 && damage == 0f, "camminatori accanto a una luce");
-        walkers.Summon(player.X + 20f, player.Z);
-        float nearest = float.MaxValue;
-        for (float t = 0f; t < 40f; t += dt)
-        {
-            damage += walkers.Update(player, night: true, sheltered: false, lamp, dt);
-            foreach (var p in walkers.Positions) nearest = MathF.Min(nearest, Vector3.Distance(p, lamp[0]));
-        }
-        Require(damage == 0f && walkers.Count == 1, "la luce non ferma il camminatore");
-        Require(nearest >= Walkers.LightRadius - 0.01f && nearest < Walkers.LightRadius + 1.5f, $"il camminatore si ferma a {nearest} m dalla luce");
-        // Lit where it stands, it sinks away; under a roof, none appears.
-        Vector3[] onIt = [walkers.Positions.First()];
-        for (float t = 0f; t < 3f; t += dt) walkers.Update(player, night: true, sheltered: true, onIt, dt); // (sheltered: no new ones meanwhile)
-        Require(walkers.Count == 0, "un camminatore resta nella luce");
-        for (float t = 0f; t < 30f; t += dt) walkers.Update(player, night: true, sheltered: true, none, dt);
-        Require(walkers.Count == 0, "camminatori mentre si è al coperto");
-
-        // A wall two blocks high between it and the player stops it.
-        walkers.Summon(player.X + 8f, player.Z);
-        for (int z = -6; z <= 6; z++)
-        for (int y = 0; y < 3; y++)
-        {
-            int wx = (int)MathF.Floor(player.X + 4f), wz = (int)MathF.Floor(player.Z) + z;
-            blocks.Add(new BlockPos(wx, (int)MathF.Floor(terrain.Height(wx + 0.5f, wz + 0.5f) / Blocks.Step) + y * (int)(Blocks.Size / Blocks.Step), wz), Resource.Stone);
-        }
-        damage = 0f;
-        for (float t = 0f; t < 20f; t += dt) damage += walkers.Update(player, night: true, sheltered: true, none, dt);
-        float behind = walkers.Positions.First().X - player.X;
-        Require(damage == 0f && behind > 4f, $"il muro non ferma il camminatore: è a {behind} m, danno {damage}");
-    }
-
     public static void VitalsRules()
     {
-        // The breath: a sprint lasts SprintSeconds, comes back in RestSeconds, and a fruit gives it all back.
-        var runner = new Vitals();
-        int sprinted = 0;
-        while (runner.Sprint(0.1f, true)) sprinted++;
-        Require(Math.Abs(sprinted * 0.1f - Vitals.SprintSeconds) < 0.25f && runner.Winded, $"lo scatto dura {sprinted * 0.1f} s");
-        // Out of breath there is no sprint, asked for or not, until the breath is all back.
-        for (int i = 0; i < 10; i++) Require(!runner.Sprint(1f, true), "senza fiato si scatta ancora");
-        Near(runner.Stamina, 10f / Vitals.RestSeconds, 0.02f, "il fiato non torna piano da solo");
-        for (int i = 0; i < 25; i++) runner.Sprint(1f, false);
-        Require(runner.Stamina == 1f && !runner.Winded && runner.Sprint(0.1f, true), "a fiato pieno non si torna a scattare");
-        runner.Tire(0f);
-        Require(runner.CanEat && runner.Eat() && runner.Stamina == 1f && runner.Health == Vitals.Max && !runner.CanEat, "la mela non ridà tutto il fiato");
         var v = new Vitals();
         v.Update(2400f);
         Near(v.Health, Vitals.Max, 0.01f, "la salute cala da sola");
@@ -765,77 +670,6 @@ static partial class Checks
         Require(again.Held == Weapon.Bow && !again.LanternLit && again.Things.Total(Item.Apple) == 0, "un salvataggio senza armi non riparte dal solo arco");
         again.Load(JsonSerializer.Deserialize<SaveData>("{}")!.Carried);
         Require(again.Held == Weapon.Bow, "un salvataggio vecchio non riparte dall'arco");
-    }
-
-    public static void VillageTest()
-    {
-        var terrain = new TerrainField(1337);
-        var start = WorldScene.FindSpawn(terrain);
-        var trail = Trail.Lay(terrain, start + new Vector2(4f, 0f), 0f, 1337);
-        var village = Village.Near(terrain, start, trail.Distance);
-        Require(village is not null, "nessun posto per il villaggio vicino alla partenza");
-        var v = village!;
-        float away = Vector2.Distance(v.Center, start);
-        Require(away is >= 29.9f and <= 150f && trail.Distance(v.Center.X, v.Center.Y) > 20f, $"villaggio a {away} m dalla partenza, {trail.Distance(v.Center.X, v.Center.Y)} m dal sentiero");
-        terrain.SetSites([v.Site]);
-        Require(v.Site.Level > TerrainField.WaterLevel + 1f, "il villaggio è in acqua");
-        Require(v.Houses.Count >= 4, $"solo {v.Houses.Count} case");
-        // Every house on level ground, under its own footprint, apart from the others and off the street.
-        foreach (var house in v.Houses)
-        {
-            var front = new Vector2(MathF.Cos(house.Facing), MathF.Sin(house.Facing));
-            var aside = new Vector2(-front.Y, front.X);
-            foreach (var (f, a2) in new[] { (0f, 0f), (1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f) })
-            {
-                var corner = house.Center + front * (f * house.HalfDepth) + aside * (a2 * house.HalfWidth);
-                Near(terrain.Height(corner.X, corner.Y), v.Site.Level, 0.001f, "il terreno sotto una casa non è piano");
-            }
-            Require(Vector2.Distance(house.Center, v.Center) > 3f + house.HalfDepth, "una casa sulla strada");
-            foreach (var other in v.Houses)
-                if (other != house)
-                    Require(Vector2.Distance(other.Center, house.Center) > MathF.Max(house.HalfWidth, other.HalfWidth) * 2f, "due case si sovrappongono");
-        }
-        // Its pieces all read, with the pack's pictures, the roofs over one or two storeys.
-        float top = float.MinValue;
-        foreach (var piece in v.Pieces)
-        {
-            var model = BuildingKit.Piece(piece.Name);
-            Require(model.Count > 0 && model.Count % BuildingKit.Stride == 0, $"pezzo {piece.Name} vuoto");
-            for (int i = 0; i < model.Count; i += BuildingKit.Stride)
-            {
-                Require(model[i + 12] >= -1f && model[i + 12] < KitAtlas.Pictures.Length, $"pezzo {piece.Name}: figura {model[i + 12]} fuori dall'atlante");
-                top = MathF.Max(top, Vector3.Transform(new Vector3(model[i], model[i + 1], model[i + 2]), piece.Place).Y);
-            }
-        }
-        Require(v.Pieces.Count > 300 && top - v.Site.Level is > 9f and < 14f, $"{v.Pieces.Count} pezzi, tetti fino a {top - v.Site.Level} m");
-        // The walls block the way, but not the doorway (the first house's door is in the middle of
-        // its front): walking at the door from outside leads in; walking at a wall stops at it.
-        var first = v.Houses[0];
-        var ahead = new Vector2(MathF.Cos(first.Facing), MathF.Sin(first.Facing));
-        var across = new Vector2(-ahead.Y, ahead.X);
-        Vector3 Walk(Vector2 from, Vector2 to)
-        {
-            var p = new Vector3(from.X, v.Site.Level, from.Y);
-            for (int i = 1; i <= 200; i++)
-            {
-                var step = (to - from) / 200f;
-                p += new Vector3(step.X, 0f, step.Y);
-                v.ResolveCollision(ref p, Player.BodyRadius);
-            }
-            return p;
-        }
-        var inside = first.Center + across * 0.1f;
-        var throughDoor = Walk(first.Center + ahead * (first.HalfDepth + 2f) + across * 0.1f, inside);
-        Require(Vector2.Distance(new Vector2(throughDoor.X, throughDoor.Z), inside) < 0.3f, "dalla porta non si entra");
-        var atWall = Walk(first.Center + ahead * (first.HalfDepth + 2f) + across * 1.5f, first.Center + across * 1.5f);
-        float stopped = Vector2.Dot(new Vector2(atWall.X, atWall.Z) - first.Center, ahead);
-        Require(stopped > first.HalfDepth, $"si attraversa il muro: fermi a {stopped} m dal centro (il muro a {first.HalfDepth})");
-        var flying = new Vector3(first.Center.X, v.Site.Level + 20f, first.Center.Y);
-        var before = flying;
-        v.ResolveCollision(ref flying, Player.BodyRadius);
-        Require(flying == before, "in volo sopra le case i muri fermano");
-        // Nothing grows on the street nor in the houses.
-        Require(v.Covers(v.Center.X, v.Center.Y, 0f) && v.Covers(first.Center.X, first.Center.Y, 0f), "erba sulla strada o in casa");
     }
 
     public static void SkeletonsOfTheNight()
@@ -1545,7 +1379,7 @@ static partial class Checks
         var blocks = new Blocks(terrain);
         var trees = Grown(1337, out var center, terrain);
         var debris = new Debris();
-        var hands = new Interaction(terrain, blocks, debris, new Fruits(), trees, new Vitals());
+        var hands = new Interaction(terrain, blocks, debris, trees, new Vitals());
         var near = new List<TreeInstance>();
         trees.Near(center, 400f, near);
         // A tree that gives wood, struck from two metres away at the height of the chest.
@@ -1640,7 +1474,7 @@ static partial class Checks
         var fruit = new Fruits();
         var debris = new Debris();
         var vitals = new Vitals();
-        var hands = new Interaction(terrain, blocks, debris, fruit, trees, vitals);
+        var hands = new Interaction(terrain, blocks, debris, trees, vitals);
         var near = new List<TreeInstance>();
         trees.Near(center, 400f, near);
         var tree = near.First(t => Fruits.CountOn(t) > 0);
@@ -1650,53 +1484,37 @@ static partial class Checks
             "nessun cibo a terra nei pressi della partenza");
         var spot = Fruits.GroundSpot(tree, 0, terrain);
         var feet = new Vector3(spot.X, terrain.Height(spot.X, spot.Z), spot.Z);
-        var model = Debris.ModelOf(Resource.Fruit);
-        var inHand = feet + new Vector3(0.6f, 0.5f, 0f);
-        float Size()
-        {
-            visible.Clear();
-            fruit.Collect(trees, terrain, spot, visible, 0f);
-            // (Where it lies, or in the hand that took it.)
-            var here = visible.Where(c => c.Model == model && (Vector3.Distance(c.Position, spot) < 0.1f || Vector3.Distance(c.Position, inHand) < 0.1f)).ToList();
-            return here.Count == 0 ? 0f : here[0].Size;
-        }
-        float whole = Size();
-        Require(whole > 0f, "la mela non si vede");
-        var beside = new Hands(feet + new Vector3(0.6f, 0f, 0f), true, 0, inHand, feet + new Vector3(0.6f, 0.9f, 0f));
+        var held = new Hands(feet, true, 0, feet + new Vector3(0.6f, 0.5f, 0f), feet + new Vector3(0f, 0.9f, 0f));
+        int eaten = 0;
 
-        // At full health the click is refused and the apple stays.
-        hands.Interact(beside);
-        Require(hands.EatProgress is null && hands.BalkedAt == 0 && Size() == whole, "a salute piena la mela viene mangiata");
-        // Out of reach nothing happens.
+        // At full health the apple in the hand is refused.
+        hands.EatHeld(held, () => eaten++);
+        Require(hands.EatProgress is null && hands.BalkedAt == 0 && eaten == 0, "a salute piena la mela viene mangiata");
+
+        // Begun and left off (the menu, dying): whole again, still in the hand, and nothing gained.
         vitals.Load(new VitalsSave(50f));
-        hands.Interact(beside with { Feet = feet + new Vector3(3f, 0f, 0f), Time = 1 });
-        Require(hands.EatProgress is null, "si mangia da lontano");
+        hands.EatHeld(held with { Time = 1 }, () => eaten++);
+        Require(hands.EatProgress is > 0f, "il clic sulla mela in mano non la fa mangiare");
+        for (int i = 1; i <= 45; i++) hands.Update(held with { Time = 1 + i / 60.0 });
+        Require(hands.Bitten > 0, "nessun morso alla mela");
+        hands.Update(held with { Active = false, Time = 1.8 });
+        Require(hands.EatProgress is null && hands.Bitten == 0 && eaten == 0 && vitals.Health == 50f && !hands.TakeChanged(), "la mela lasciata a metà non torna intera");
 
-        // Begun and left half way: the apple is whole again and gives nothing.
-        hands.Interact(beside with { Time = 1 });
-        Require(hands.EatProgress == 0f && hands.EatingAt == spot, "il clic sulla mela non la fa mangiare");
-        hands.Update(beside with { Time = 1.1 });
-        Require(Size() == whole, "la mela è in mano prima di essere presa");
-        for (int i = 1; i <= 45; i++) hands.Update(beside with { Time = 1 + i / 60.0 });
-        visible.Clear();
-        fruit.Collect(trees, terrain, spot, visible, 0f);
-        Require(visible.Any(c => c.Model == model && Vector3.Distance(c.Position, inHand) < 0.01f) && Size() < whole && Size() > 0.25f, "la mela presa non è in mano");
-        hands.Update(beside with { Feet = feet + new Vector3(2f, 0f, 0f), Time = 1.8 });
-        Require(hands.EatProgress is null && Size() == whole && vitals.Health == 50f && !hands.TakeChanged(), "la mela lasciata a metà non torna intera");
-
-        // Eaten to the end: smaller at every bite, then gone, and the health is restored once.
-        hands.Interact(beside with { Time = 2 });
-        float last = whole;
-        for (int i = 1; i <= 180; i++)
+        // Eaten to the end: a bite at a time, then gone, and the health is restored once.
+        hands.EatHeld(held with { Time = 2 }, () => eaten++);
+        for (int i = 1, last = 0; i <= 180; i++)
         {
-            hands.Update(beside with { Time = 2 + i / 60.0 });
-            float now = Size();
-            Require(now <= last, "la mela ricresce mentre viene mangiata");
-            last = now;
+            hands.Update(held with { Time = 2 + i / 60.0 });
+            Require(hands.EatProgress is null || hands.Bitten >= last, "la mela ricresce mentre viene mangiata");
+            last = hands.Bitten;
         }
-        Require(last == 0f && hands.EatProgress is null && vitals.Health == 50f + Vitals.FruitHealth && hands.TakeChanged() && hands.AteAt > 2,
+        Require(eaten == 1 && hands.EatProgress is null && vitals.Health == 50f + Vitals.FruitHealth && hands.TakeChanged() && hands.AteAt > 2,
             "la mela finita non cura");
-        Require(!fruit.Nearest(trees, terrain, feet, Interaction.Reach, out var other) || other.At != spot, "la mela mangiata resta a terra");
+
+        // Gathered from the ground (walked over: Fruits.Eat), it is gone from there.
+        Require(fruit.Nearest(trees, terrain, feet, 0.9f, out var lying) && lying.At == spot, "la mela a terra non si trova");
+        fruit.Eat(lying);
+        Require(!fruit.Nearest(trees, terrain, feet, 0.9f, out var other) || other.At != spot, "la mela raccolta resta a terra");
         Require(blocks.Count == 0 && Standing(trees, tree), "mangiare cambia il mondo");
     }
 
@@ -1856,11 +1674,10 @@ static partial class Checks
         var pigs = new Pigs(terrain, ground, 1337);
         var again = new Pigs(terrain, ground, 1337);
         var other = new Pigs(terrain, ground, 4242);
-        // Rabbits and chicks are herds of the same making, in squares of their own.
+        // Rabbits are herds of the same making, in squares of their own.
         var rabbits = new Pigs(terrain, ground, 1337, Pigs.Rabbit);
-        var chicks = new Pigs(terrain, ground, 1337, Pigs.Chick);
-        int rabbitHerds = 0, chickHerds = 0, shared = 0;
-        Vector2? nearRabbits = null, nearChicks = null;
+        int rabbitHerds = 0, shared = 0;
+        Vector2? nearRabbits = null;
         var spawn = new Vector2(-517f, 128f);
         for (int z = -12; z <= 12; z++)
         for (int x = -12; x <= 12; x++)
@@ -1873,14 +1690,8 @@ static partial class Checks
                 if (pig && rabbitHome == pigHome) shared++;
                 if (nearRabbits is not { } r || Vector2.DistanceSquared(rabbitHome, spawn) < Vector2.DistanceSquared(r, spawn)) nearRabbits = rabbitHome;
             }
-            if (chicks.HerdAt(x, z, out var chickHome, out int chickCount))
-            {
-                chickHerds++;
-                Require(chickCount is >= 4 and <= 8, $"una covata di {chickCount}");
-                if (nearChicks is not { } k || Vector2.DistanceSquared(chickHome, spawn) < Vector2.DistanceSquared(k, spawn)) nearChicks = chickHome;
-            }
         }
-        Require(rabbitHerds is > 60 and < 330 && chickHerds is > 60 and < 380, $"{rabbitHerds} gruppi di conigli e {chickHerds} covate in 625 riquadri");
+        Require(rabbitHerds is > 60 and < 330, $"{rabbitHerds} gruppi di conigli in 625 riquadri");
         Require(shared == 0, "conigli e maiali nello stesso punto");
         // The same seed puts the same herds in the same squares; another seed, others.
         var homes = new List<Vector2>();

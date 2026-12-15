@@ -729,7 +729,6 @@ public static class TerrainShaders
         uniform float uTime;
         uniform float uGrowthElapsed;
         uniform int uInteractorCount;
-        uniform int uPlayerInteractor; // the first interactors are the player and the trail it left
         uniform vec3 uInteractors[16]; // feet; only actors touching this sector are sent
         uniform float uInteractionRadii[16];
         uniform float uInteractionStrength[16]; // 1, or less where the trail is fading
@@ -816,7 +815,6 @@ public static class TerrainShaders
             }
             vec3 push = vec3(0.0);
             float pressed = 0.0;
-            float playerPressed = 0.0;
             for (int i = 0; i < min(uInteractorCount, 16); i++)
             {
                 vec2 delta = root.xz - uInteractors[i].xz;
@@ -824,16 +822,14 @@ public static class TerrainShaders
                 float contact = (1.0 - smoothstep(0.0, uInteractionRadii[i], d))
                               * (1.0 - smoothstep(0.5, 1.5, abs(root.y - uInteractors[i].y)))
                               * uInteractionStrength[i];
-                // (The player parts the grass more widely than a chicken does.)
-                push.xz += delta / max(d, 0.1) * contact * (i < uPlayerInteractor ? 1.0 : 0.65);
+                push.xz += delta / max(d, 0.1) * contact;
                 pressed = max(pressed, contact);
-                if (i < uPlayerInteractor) playerPressed = max(playerPressed, contact);
             }
             // Several actors can overlap: bound their combined push and the sector's culling margin.
             push /= max(1.0, length(push) / 1.2);
             float curve = t * t;
             vec3 pos = root + across * blade.x * width
-                     + vec3(0.0, height * rise * (1.0 - max(pressed * 0.4, playerPressed * 0.9) * t), 0.0)
+                     + vec3(0.0, height * rise * (1.0 - pressed * 0.9 * t), 0.0)
                      + (lean + push * min(height, 1.2)) * curve;
 
             // Roots match the ground, tips are lighter and sometimes sun-bleached.
@@ -1592,113 +1588,6 @@ public static class TerrainShaders
             vec3 color = litColor(vColor, vWorldPos, vec3(0.0, 1.0, 0.0), 0.8);
             color = mix(color, vColor * mix(1.4, 2.4, uNight), vEmissive);
             FragColor = finishColor(color, vWorldPos, 1.0 - 0.6 * vEmissive);
-        }
-        """;
-
-    // ---- Chickens ------------------------------------------------------------------------
-
-    /// <summary>
-    /// The chickens (ChickenRenderer): each part turns about its pivot (in the chicken's own frame:
-    /// +X forward, Y up, feet at the origin, ~0.65 m tall at scale 1): the legs swing in turn
-    /// while walking, the feet lifted as they come forward; the head bobs with the steps, looks
-    /// about when idle, and pecks (the head lowered, jabbing) with the body tipped forward; in a
-    /// hop the legs tuck back, the body tips up and the wings flap. Every vertex glows: the
-    /// colour's weights take the chicken's two glow colours (picked by its phase) and the eyes'
-    /// pale light, pulsing gently. Drawn with <see cref="ObjectFragment"/>.
-    /// </summary>
-    public const string ChickenVertex = """
-        #version 330 core
-        layout(location = 0) in vec3 aPos;
-        layout(location = 1) in vec3 aNormal;
-        layout(location = 2) in vec3 aColor;
-        layout(location = 3) in float aEmissive;
-        layout(location = 4) in float aPart;     // 0 body, 1 head, 2 left leg, 3 right leg, 4 wings, 5/6 the comb (smooth, pointed)
-        layout(location = 5) in vec4 aInstance;  // position, heading
-        layout(location = 6) in vec4 aState;     // scale, phase, walk, peck
-        layout(location = 7) in vec2 aMotion;    // stride (radians stepped), hop (0 on the ground .. 1 at the top)
-
-        uniform mat4 uViewProj;
-        uniform float uTime;
-        uniform float uNight;
-
-        out vec3 vWorldPos;
-        out vec3 vNormal;
-        out vec3 vColor;
-        out float vEmissive;
-
-        // Pivots of the model drawn (ChickenRenderer: each model its own), in metres at scale 1.
-        uniform vec3 uHip;
-        uniform vec3 uNeck;
-        uniform vec2 uShoulder; // the wings' hinge: height and how far out to the side
-        uniform vec3 uPeck;     // a peck: the body tipping forward, the neck turning down, its jab (radians)
-        #define Hip uHip
-        #define Neck uNeck
-
-        mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-        // Turns about the Z axis (forward toward up), the Y axis or the X axis, round a pivot.
-        void turnZ(inout vec3 p, inout vec3 n, vec3 pivot, float a) { mat2 r = rot(a); p.xy = pivot.xy + r * (p.xy - pivot.xy); n.xy = r * n.xy; }
-        void turnY(inout vec3 p, inout vec3 n, vec3 pivot, float a) { mat2 r = rot(a); p.xz = pivot.xz + r * (p.xz - pivot.xz); n.xz = r * n.xz; }
-        void turnX(inout vec3 p, inout vec3 n, vec3 pivot, float a) { mat2 r = rot(a); p.yz = pivot.yz + r * (p.yz - pivot.yz); n.yz = r * n.yz; }
-
-        void main()
-        {
-            float t = uTime + aState.y, walk = aState.z, peck = aState.w;
-            float stride = aMotion.x, hop = aMotion.y;
-            int part = int(aPart + 0.5);
-            // The comb: smooth on some chickens, pointed on others (by the phase); it moves with
-            // the head, and the one this chicken does not have is dropped (collapsed to a point).
-            if (part >= 5)
-            {
-                bool pointed = fract(aState.y * 0.37) < 0.5;
-                if (pointed != (part == 6)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-                part = 1;
-            }
-            vec3 p = aPos, n = aNormal;
-            if (part == 1)
-            {
-                // Looking about when idle, bobbing with the steps, pecking: lowered, jabbing.
-                float idle = (1.0 - walk) * (1.0 - peck);
-                turnY(p, n, Neck, idle * (0.55 * sin(t * 0.7) + 0.25 * sin(t * 1.9)));
-                float jab = pow(max(sin(t * 10.0), 0.0), 3.0);
-                turnZ(p, n, Neck, -peck * (uPeck.y + uPeck.z * jab));
-                p.x += walk * 0.008 * sin(stride * 2.0); // only a little to and fro while walking
-            }
-            else if (part == 2 || part == 3)
-            {
-                float step = stride + (part == 3 ? 3.14159 : 0.0);
-                turnZ(p, n, Hip, walk * 0.55 * sin(step) - hop * 0.8); // tucked back in a hop
-                p.y += walk * 0.04 * max(cos(step), 0.0) * smoothstep(0.08, 0.0, aPos.y); // the foot lifts coming forward
-            }
-            else if (part == 4)
-            {
-                // The wings flap in a hop, out from their top edge.
-                float side = sign(aPos.z);
-                float flap = hop * (0.9 + 0.6 * sin(uTime * 35.0));
-                turnX(p, n, vec3(0.0, uShoulder.x, uShoulder.y * side), -side * flap);
-            }
-            if (part != 2 && part != 3)
-            {
-                turnZ(p, n, Hip, -peck * uPeck.x + hop * 0.2);
-                p.y += walk * 0.015 * abs(sin(stride));
-            }
-
-            float c = cos(aInstance.w), s = sin(aInstance.w);
-            p *= aState.x;
-            vec3 world = aInstance.xyz + vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
-            vWorldPos = world;
-            vNormal = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
-
-            // Two glow colours each (the body's, the second), in pairs: cyan and pink, violet and
-            // gold, pink and cyan, gold and violet.
-            float k = fract(aState.y * 0.618);
-            vec3 cyan = vec3(0.3, 1.0, 0.9), violet = vec3(0.55, 0.45, 1.0), pink = vec3(1.0, 0.4, 0.8), gold = vec3(1.0, 0.8, 0.4);
-            vec3 main = k < 0.25 ? cyan : k < 0.5 ? violet : k < 0.75 ? pink : gold;
-            vec3 second = k < 0.25 ? pink : k < 0.5 ? gold : k < 0.75 ? cyan : violet;
-            vec3 glow = (aColor.r * main + aColor.g * second + aColor.b * vec3(0.9, 1.0, 1.0)) * mix(1.0, 0.75, uNight); // (at night a soft glow, not a lamp)
-            // (A negative glow: a fixed colour, the beak's and the wattle's, glowing that much.)
-            vColor = aEmissive < 0.0 ? aColor * mix(1.0, 0.7, uNight) : aEmissive > 0.0 ? glow : aColor;
-            vEmissive = abs(aEmissive) * (0.85 + 0.15 * sin(t * 1.7)) * mix(1.0, 0.45, uNight);
-            gl_Position = uViewProj * vec4(world, 1.0);
         }
         """;
 

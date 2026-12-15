@@ -38,24 +38,29 @@ public sealed unsafe class StructureRenderer : IDisposable
         _gl = gl;
         if (!pictures) return;
         const int size = StonePictures.Size;
+        // (One layer a number, up to the last: the numbers of the pictures taken out are left empty, Stone.)
         var stones = Enum.GetValues<Stone>();
-        var data = new byte[size * size * 4 * stones.Length];
-        foreach (var stone in stones)
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
+        int layers = (int)stones.Max() + 1;
+        var data = new byte[size * size * 4 * layers];
+        // (Each picture painted on a worker of its own: one after another they held up the start for half a second.)
+        Parallel.ForEach(stones, stone =>
         {
-            var (color, emissive) = StonePictures.Texel(stone, x, y);
-            int i = (((int)stone * size + y) * size + x) * 4;
-            data[i] = Byte(color.X);
-            data[i + 1] = Byte(color.Y);
-            data[i + 2] = Byte(color.Z);
-            data[i + 3] = Byte(emissive);
-        }
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var (color, emissive) = StonePictures.Texel(stone, x, y);
+                int i = (((int)stone * size + y) * size + x) * 4;
+                data[i] = Byte(color.X);
+                data[i + 1] = Byte(color.Y);
+                data[i + 2] = Byte(color.Z);
+                data[i + 3] = Byte(emissive);
+            }
+        });
         _texture = gl.GenTexture();
         gl.ActiveTexture(TextureUnit.Texture0 + Unit);
         gl.BindTexture(TextureTarget.Texture2DArray, _texture);
         fixed (byte* p = data)
-            gl.TexImage3D(TextureTarget.Texture2DArray, 0, InternalFormat.Rgba8, size, size, (uint)stones.Length, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+            gl.TexImage3D(TextureTarget.Texture2DArray, 0, InternalFormat.Rgba8, size, size, (uint)layers, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
         gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
         gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
         gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
@@ -96,6 +101,9 @@ public sealed unsafe class StructureRenderer : IDisposable
         BuildGl();
     }
 
+    // (The grid of what covers what, finer than the colliders' 4 m: a wall of a thousand stones was asked of hundreds of boxes a point, and
+    // La Torre's hamlet took some two seconds a mesh to cut, 15 December 2026.)
+    private const float CoverCell = 1f;
     /// <summary>The mesh of <see cref="Build"/> without drawing anything (13 floats a point, three points a triangle): the checks count it.</summary>
     public static float[] Vertices(IEnumerable<Piece> pieces, Finish finish = Finish.Plain, float below = float.NegativeInfinity, bool swell = true)
     {
@@ -106,7 +114,7 @@ public sealed unsafe class StructureRenderer : IDisposable
             // (What stands where: an edge with more of the walling beyond it is not rounded, and a
             // stretch of face inside other walling is not drawn. Walls and blocks only: what leans
             // or lies askew is too roughly boxed to tell.)
-            var cover = new Structures();
+            var cover = new Structures(CoverCell);
             cover.Add(pieces.Where(p => p.Kind is PieceKind.Box or PieceKind.ArchWall or PieceKind.RoundWall).Select(p => p with { Solid = true }));
             m.Covered = cover.Inside;
         }

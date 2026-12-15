@@ -34,17 +34,14 @@ public sealed partial class Game : IDisposable
     private TreeField _treeField => _scene.TreeField;
     private TreeRenderer _trees => _scene.Trees;
     private GrassRenderer _grass => _scene.Grass;
-    private TerrainRenderer _terrain => _scene.Terrain;
     private SeaFloorMap _seaFloor => _scene.SeaFloor;
     private Ground _ground => _scene.Ground;
-    private Chickens _chickens => _scene.Chickens;
     private Pigs _pigs => _scene.Pigs;
     private Blocks _blocks => _scene.Blocks;
     private BlockRenderer _blockRenderer => _scene.BlockRenderer;
     private Debris _debris => _scene.Debris;
     private Fruits _fruits => _scene.Fruits;
     private Dropped _dropped => _scene.Dropped;
-    private Walkers _walkers => _scene.Walkers;
     private IndoorMap _indoor => _scene.Indoor;
     private PostProcess _post => _scene.Post;
     private GpuProfiler _profiler => _scene.Profiler;
@@ -119,14 +116,6 @@ public sealed partial class Game : IDisposable
     // the arch, and the room showed ("come se penetrassi nel muro", 31 October 2026). Under anything the view stays EyesClear below it.
     private const float EyesClear = 0.15f, EyesSpread = 0.2f, EyesBackRate = 10f;
     private float _eyesDown;
-    private Vector3 CameraRight
-    {
-        get
-        {
-            float yaw = _player.Yaw + _orbitYaw;
-            return new(-MathF.Sin(yaw), 0f, MathF.Cos(yaw));
-        }
-    }
     // (With the sword in hand the right button guards instead: UpdateSword; with the bow it looks through the sight.)
     private bool FreeLook => _mouseCaptured && !_menu.Open && _carried.Held is not (Weapon.Sword or Weapon.Bow) && RightHeld;
     // The right button held for the view, the guard or the sight (from 26 to 28 October 2026 it also opened doors: now the action key, E).
@@ -233,9 +222,6 @@ public sealed partial class Game : IDisposable
     private float _cameraZoom = 1f; // the third-person camera's distance, as a multiple of the usual one (Ctrl + wheel); not kept: every game starts with the usual view (24 October 2026)
     private double _balkSeen = double.NegativeInfinity, _ateSeen = double.NegativeInfinity;
     private float _catHeading;
-    private readonly List<Vector3> _walkerLights = new();
-    // The walkers of the night are out of the game since 8 October 2026 (their code is kept): true brings them back.
-    private const bool WalkersOn = false;
     private Hud _hud = null!;
     private IconRenderer _icons = null!;
     private MapRenderer _mapPicture = null!;
@@ -319,14 +305,16 @@ public sealed partial class Game : IDisposable
         if (TestBag || TestApple || TestSword is not null) _carried.Things.AllAtHand(); // (what those views need in the hand)
         _arrows.Store = _carried;
         _shown = Chosen;
+        // (The world is laid out on a worker thread while the scene's shaders compile here: WorldScene.Lay.)
+        var laying = Task.Run(() => WorldScene.Lay(_save.Seed));
         _scene = new WorldScene(_gl);
         // The world is built on worker threads (terrain, grass, trees) at a lower priority, and the
         // main thread runs above normal: building the world around (the opening) used to take
         // every core, and the frames went down to a few a second.
         Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
-        BuildWorld();
+        BuildWorld(laying.Result);
         // The hooded wanderer: the character of the game.
-        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Heroes[0].Profile) { RunFrom = 3.3f }; // (the run clip from 3.3 m/s, the old walk and a little: the walk at 5.5 shows a light run)
+        _cat = new SkinnedAnimalRenderer(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers"), SkinnedAnimalRenderer.Rogue) { RunFrom = 3.3f }; // (the run clip from 3.3 m/s, the old walk and a little: the walk at 5.5 shows a light run)
         _sword = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "adventurers", "sword_1handed.gltf"));
         _pickaxe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "pickaxe.gltf"));
         _axe = new StaticModel(_gl, Path.Combine(AppContext.BaseDirectory, "assets", "kaykit", "tools", "axe.gltf"));
@@ -354,10 +342,7 @@ public sealed partial class Game : IDisposable
     private static readonly Vector2D<int> WindowedSize = new(1280, 720);
 
     // Debug environment variables are listed in docs/engine/debugging.md.
-    private static readonly string Skip = Environment.GetEnvironmentVariable("ALONE_SKIP") ?? "";
-    private static bool On(string pass) => !Skip.Contains(pass);
-    // Where the game starts: a meadow by a lake. ALONE_POS overrides it.
-    private static readonly Vector2 Spawn = new(-517f, 128f);
+    // Where the game starts (ALONE_POS; else the scene's spawn, WorldScene.Spawn).
     private static readonly Vector2? SpawnAt = ParsePosition(Environment.GetEnvironmentVariable("ALONE_POS"));
     private static Vector2? ParsePosition(string? text)
     {
@@ -480,7 +465,7 @@ public sealed partial class Game : IDisposable
             ? (_menu.InputActive ? "" : " | clicca per usare il menu")
             : (_mouseCaptured ? "" : " | clicca per giocare");
         _window.Title = $"Alone | {string.Join(" | ", _info)} | {_clock}{hint}";
-        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | polli {_chickens.All.Count} | maiali {_pigs.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
+        if (LogHud) Console.WriteLine($"{_window.Title} | fili d'erba {_grass.DrawnBlades} | maiali {_pigs.All.Count} | salute {_vitals.Health:0} | alberi per livello " + string.Join(" ", _trees.Drawn.Select(d => $"{d.Instances}/{d.Vertices / 1000}k")));
         _titleTimer = 0;
         _frames = 0;
     }

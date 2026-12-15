@@ -256,35 +256,6 @@ public sealed class TreeField : IDisposable
         GatheredVersion++;
     }
 
-    /// <summary>
-    /// The reed clump the view ray passes through nearest (within <paramref name="maxDistance"/>),
-    /// each aimed at as a vertical capsule as wide as its stems spread and as tall as they stand,
-    /// so the stems, the base or the ground under them all aim at it; and how far along the ray.
-    /// </summary>
-    public (TreeInstance Reed, float Distance)? PickReed(Vector3 origin, Vector3 direction, float maxDistance)
-    {
-        int reeds = TreeModels.VariantOf(TreeModels.Decoration.Reeds);
-        (TreeInstance, float)? best = null;
-        float nearest = maxDistance;
-        var near = new List<TreeInstance[]> { PlantedNow() };
-        int reach = (int)MathF.Ceiling(maxDistance / CellSize);
-        int ox = (int)MathF.Floor(origin.X / CellSize), oz = (int)MathF.Floor(origin.Z / CellSize);
-        for (int dz = -reach; dz <= reach; dz++)
-        for (int dx = -reach; dx <= reach; dx++)
-            if (_cells.TryGetValue((ox + dx, oz + dz), out var cell)) near.Add(cell);
-        foreach (var trees in near)
-        foreach (var tree in trees)
-        {
-            if (tree.Variant != reeds || Vector3.DistanceSquared(tree.Position, origin) > (maxDistance + 6f) * (maxDistance + 6f)) continue;
-            // (The stems spread up to 0.9 m and lean out a little more; they stand 2 to 5 m tall.)
-            var (t, miss) = ClosestToSegment(origin, direction, tree.Position - new Vector3(0, 0.3f, 0), 3.5f * tree.Scale);
-            if (t < 0 || t > nearest || miss > 1.0f * tree.Scale) continue;
-            nearest = t;
-            best = (tree, t);
-        }
-        return best;
-    }
-
     /// <summary>Where the things broken stood, for saving.</summary>
     public List<Vector3> SaveGathered() => _gathered.Keys.ToList();
 
@@ -315,42 +286,6 @@ public sealed class TreeField : IDisposable
         }
         return false;
     }
-
-    /// <summary>
-    /// Adds the coloured lights of the nearest flowers born of light (at most <paramref name="max"/>,
-    /// within <paramref name="radius"/>) to <paramref name="into"/>. Each fades out toward a cutoff that moves smoothly with the
-    /// distance of the first flower left out, so lights never pop as the player walks.
-    /// </summary>
-    public void FlowerLights(Vector3 center, List<PointLight> into, float radius = 14f, int max = 8)
-    {
-        _flowerScratch.Clear();
-        int reach = (int)MathF.Ceiling(radius / CellSize);
-        int cx = (int)MathF.Floor(center.X / CellSize), cz = (int)MathF.Floor(center.Z / CellSize);
-        for (int dz = -reach; dz <= reach; dz++)
-        for (int dx = -reach; dx <= reach; dx++)
-        {
-            if (!_cells.TryGetValue((cx + dx, cz + dz), out var trees)) continue;
-            foreach (var tree in trees)
-            {
-                if (TreeModels.FlowerLight(tree.Variant) is null) continue;
-                float d = Vector3.Distance(tree.Position, center);
-                if (d < radius) _flowerScratch.Add((d, tree));
-            }
-        }
-        _flowerScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        float cutoff = _flowerScratch.Count > max ? _flowerScratch[max].Distance : radius;
-        for (int i = 0; i < Math.Min(max, _flowerScratch.Count); i++)
-        {
-            var (d, tree) = _flowerScratch[i];
-            float t = Math.Clamp((cutoff - d) / (cutoff * 0.4f), 0f, 1f);
-            float fade = t * t * (3 - 2 * t);
-            if (fade <= 0f) continue;
-            var color = TreeModels.FlowerLight(tree.Variant)!.Value;
-            into.Add(new PointLight(tree.Position + new Vector3(0, 0.8f * tree.Scale, 0), color * 0.7f * fade, 4f * tree.Scale));
-        }
-    }
-
-    private readonly List<(float Distance, TreeInstance Tree)> _flowerScratch = new();
 
     /// <summary>
     /// What stands in the water and stirs rings on it (reed clumps rising out of it, lotus) within
@@ -397,18 +332,11 @@ public sealed class TreeField : IDisposable
         }
     }
 
-    /// <summary>
-    /// Gardens of flowers born of light (irises, poppies, lilies), the only place they grow: glowing
-    /// patches under the thick woods (a garden noise picks about half of them), densest at their
-    /// heart and where the trees crowd. The biome picks the kind. Switched off for now
-    /// (<see cref="PlaceLightGardens"/>).
-    /// </summary>
-    private static readonly bool PlaceLightGardens = false;
-
+    // Gardens of flowers born of light once grew here (out of the world, then taken out on 15 December 2026):
+    // their draws are still made, so the decorations placed after them stay where they were.
     private void AddLightGardens(List<TreeInstance> list, int cx, int cz, Random random)
     {
         const float water = TerrainField.WaterLevel;
-        TreeModels.Decoration[] kinds = [TreeModels.Decoration.Irises, TreeModels.Decoration.Poppies, TreeModels.Decoration.Lilies];
         for (int i = 0; i < 45; i++)
         {
             var (x, z, y) = _terrain.At((cx + random.NextSingle()) * CellSize, (cz + random.NextSingle()) * CellSize);
@@ -419,16 +347,11 @@ public sealed class TreeField : IDisposable
             float density = Math.Clamp(garden / 0.15f, 0f, 1f) * float.Lerp(woods * 0.04f, 1f, accent);
             if (random.NextSingle() >= density * 0.8f) continue;
             if (y < water + 2f || _terrain.Normal(x, z, 1f).Y < 0.8f) continue;
-            // Each wood has its flower: irises in the indigo woods, poppies in the pink, lilies in the
-            // turquoise; none in the desert or the snow.
             int biome = PickBiome(x, z, y, random);
             if (biome is DesertBiome or SnowBiome) continue;
-            var kind = kinds[random.NextSingle() < 0.15f ? random.Next(kinds.Length) : biome];
-            float yaw = random.NextSingle() * MathF.Tau, scale = 1.1f + 0.45f * random.NextSingle();
-            // Flowers born of light are kept out of the world for now (the models stay in TreeModels);
-            // the draws above are still made, so the decorations placed after them stay where they were.
-            if (!PlaceLightGardens) continue;
-            list.Add(new TreeInstance(new Vector3(x, y - 0.03f, z), yaw, scale, TreeModels.VariantOf(kind)));
+            if (random.NextSingle() < 0.15f) random.Next(3); // (the kind: one of three, now and then not the biome's)
+            random.NextSingle(); // (the turn)
+            random.NextSingle(); // (the size)
         }
     }
 

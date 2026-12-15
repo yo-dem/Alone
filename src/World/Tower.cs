@@ -1099,8 +1099,6 @@ public sealed partial class Tower : Building
     }
     /// <summary>Where one comes out on the top from the stair (past the gap in the parapet), if it goes up there.</summary>
     public Vector3? Terrace => _arrival is { } a ? Point(OnFace(a.Face, a.T, -(Up + 1.2f), Top)) : null;
-    /// <summary>Each floor above: before its door, on the landing, in the world.</summary>
-    public IEnumerable<Vector3> Landings => _upDoors.Select((d, i) => Point(OnFace(d.Face, d.T, (i == 0 ? StairWide : UpperWide) / 2f, d.Floor)));
 
     private void Stair(List<Piece> into)
     {

@@ -16,7 +16,6 @@ public sealed partial class Game
     {
         if (_vitals.Dead || Dying || InBed || !_mouseCaptured) return;
         var hands = HandsNow(playing: true);
-        if (_gate?.Talk(_player.Position, hands.Eye, hands.Look) == true) return; // (La Torre's skeletons spoken to, or their line passed on)
         if (_scene.Buildings.Any(b => b.ToggleLamp(_player.Position, hands.Eye, hands.Look))) return;
         foreach (var b in _scene.Buildings)
             if (b.AimedStore(_player.Position, hands.Eye, hands.Look) is { } store) { OpenStore(b, store); return; }
@@ -66,7 +65,6 @@ public sealed partial class Game
                 break;
             case >= Key.Number1 and <= Key.Number5: // the belt's places (the four tools, then the hand's; 1 to 8 for an afternoon, 25 October 2026)
                 if (!_mouseCaptured || _vitals.Dead) break;
-                if (_gate?.Choose(key - Key.Number1) == true) { _dirty |= _gate.Open; break; } // (an answer to the warden, while he asks)
                 _carried.Hold(key - Key.Number1);
                 CarriedChanged();
                 break;
